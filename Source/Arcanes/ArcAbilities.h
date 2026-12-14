@@ -1,4 +1,4 @@
-// Données de jeu : classes, capacités, améliorations, objets.
+﻿// Données de jeu : classes, capacités, améliorations, objets.
 // Pour ajouter une capacité, une classe ou un objet : ajoute une entrée dans ArcAbilities.cpp. Rien d'autre à toucher.
 #pragma once
 
@@ -44,6 +44,9 @@ struct FArcAbility
 	float SelfHeal = 0.f;
 	bool bHeavy = false;
 	bool bCleanse = false;
+	bool bHasSelfStatus = false;
+	EArcStatus SelfStatus = EArcStatus::Frenzy; // statut que le lanceur se donne
+	float SelfStatusDur = 0.f;
 
 	// Zone laissée à l'impact
 	bool bLeaveZone = false;
@@ -65,7 +68,7 @@ struct FArcAbility
 /** Ce qu'un héros a réellement en main, recalculé à partir de sa classe, de ses améliorations et de son équipement. */
 struct FArcKit
 {
-	TArray<FArcAbility> Abilities; // 0 = attaque de base, 1..3 = capacités, 4 = relique (peut être vide)
+	TArray<FArcAbility> Abilities; // 0 = attaque de base, 1..4 = sorts (Q W E R), 5 = relique (D, peut être vide)
 	float MaxHealthMul = 1.f;
 	float Armor = 0.f;
 	float DamageMul = 1.f;
@@ -98,7 +101,7 @@ struct FArcClassDef
 	float Speed = 600.f;
 	FLinearColor Color = FLinearColor::White;
 	FLinearColor Trim = FLinearColor::White;
-	TArray<FArcAbility> Abilities; // 4 entrées : base + 3
+	TArray<FArcAbility> Abilities; // 5 entrées : attaque de base + 4 sorts (Q W E R)
 	TArray<FArcUpgradeDef> Upgrades;
 };
 
@@ -115,6 +118,9 @@ struct FArcItemDef
 
 namespace ArcData
 {
+	constexpr int32 NumSlots = 6; // base + QWER + relique
+	constexpr int32 RelicSlot = 5;
+
 	const TArray<FArcClassDef>& Classes();
 	const FArcClassDef* FindClass(FName Id);
 	const TArray<FArcUpgradeDef>& GenericUpgrades();

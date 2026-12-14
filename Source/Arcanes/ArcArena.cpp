@@ -1,0 +1,380 @@
+﻿#include "ArcArena.h"
+#include "ArcTypes.h"
+#include "ArcWater.h"
+#include "ArcGameState.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Engine/World.h"
+
+namespace
+{
+	constexpr float Ext = 4000.f;     // demi-taille de l'arène (80 m de côté)
+	constexpr float Bottom = -800.f;
+	constexpr float RampartZ = 400.f;
+}
+
+AArcArena::AArcArena()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.05f;
+	bReplicates = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+UInstancedStaticMeshComponent* AArcArena::MakeISM(const TCHAR* Shape, const FLinearColor& Color, bool bCollide)
+{
+	UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(this);
+	I->SetStaticMesh(Arc::Shape(Shape));
+	I->SetMobility(EComponentMobility::Movable);
+	I->SetupAttachment(RootComponent);
+	if (bCollide)
+	{
+		I->SetCollisionProfileName(TEXT("BlockAll"));
+		I->SetCollisionObjectType(ECC_WorldStatic);
+	}
+	else
+	{
+		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	I->RegisterComponent();
+	AddInstanceComponent(I);
+	Arc::Paint(I, Color, 0.f);
+	return I;
+}
+
+void AArcArena::Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, float Y0, float Y1, float Z0, float Z1)
+{
+	const FVector C((X0 + X1) * 0.5f, (Y0 + Y1) * 0.5f, (Z0 + Z1) * 0.5f);
+	const FVector S(FMath::Abs(X1 - X0) / 100.f, FMath::Abs(Y1 - Y0) / 100.f, FMath::Abs(Z1 - Z0) / 100.f);
+	ISM->AddInstance(FTransform(FRotator::ZeroRotator, C, S), true);
+}
+
+void AArcArena::Stairs(float X0, float X1, float Y0, float Y1, float TopZ, int32 Steps, int32 Axis, int32 Sign)
+{
+	// Axis 0 = les marches descendent le long de X, 1 = le long de Y. Sign = sens de la descente.
+	const float Rise = TopZ / (Steps + 1);
+	const float Run = 60.f;
+	for (int32 i = 0; i < Steps; ++i)
+	{
+		const float Top = TopZ - Rise * (i + 1);
+		if (Axis == 0)
+		{
+			const float A = X0 + Sign * Run * i;
+			const float B = X0 + Sign * Run * (i + 1);
+			Box(Stone, FMath::Min(A, B), FMath::Max(A, B), Y0, Y1, 0.f, Top);
+		}
+		else
+		{
+			const float A = Y0 + Sign * Run * i;
+			const float B = Y0 + Sign * Run * (i + 1);
+			Box(Stone, X0, X1, FMath::Min(A, B), FMath::Max(A, B), 0.f, Top);
+		}
+	}
+}
+
+void AArcArena::Torch(const FVector& At, bool bBrazier)
+{
+	if (bBrazier)
+	{
+		Box(Wall, At.X - 40, At.X + 40, At.Y - 40, At.Y + 40, At.Z, At.Z + 110);
+		UStaticMeshComponent* F = Arc::AddPart(this, RootComponent, TEXT("Cone"), At + FVector(0, 0, 150), FVector(0.7f, 0.7f, 0.9f), FRotator::ZeroRotator, FLinearColor(1.f, 0.5f, 0.1f), 12.f);
+		F->SetCastShadow(false);
+	}
+	else
+	{
+		UStaticMeshComponent* F = Arc::AddPart(this, RootComponent, TEXT("Cone"), At, FVector(0.25f, 0.25f, 0.4f), FRotator::ZeroRotator, FLinearColor(1.f, 0.55f, 0.15f), 15.f);
+		F->SetCastShadow(false);
+	}
+	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+	L->SetupAttachment(RootComponent);
+	L->SetMobility(EComponentMobility::Movable);
+	L->SetRelativeLocation(At + FVector(0, 0, bBrazier ? 200 : 40));
+	L->SetIntensityUnits(ELightUnits::Candelas);
+	const float I = bBrazier ? 140.f : 70.f;
+	L->SetIntensity(I);
+	L->SetAttenuationRadius(bBrazier ? 1500.f : 1000.f);
+	L->SetLightColor(FLinearColor(1.f, 0.55f, 0.22f));
+	L->SetCastShadows(bBrazier);
+	L->RegisterComponent();
+	Flames.Add(L);
+	FlameBase.Add(I);
+}
+
+void AArcArena::Tree(const FVector& At, float Scale)
+{
+	const FLinearColor Bark(0.15f, 0.1f, 0.07f);
+	Arc::AddPart(this, RootComponent, TEXT("Cylinder"), At + FVector(0, 0, 220 * Scale), FVector(0.45f, 0.45f, 4.4f) * Scale, FRotator(FMath::FRandRange(-6, 6), 0, FMath::FRandRange(-6, 6)), Bark);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float A = FMath::FRand() * 360.f;
+		Arc::AddPart(this, RootComponent, TEXT("Cylinder"), At + FVector(0, 0, (300 + i * 40) * Scale), FVector(0.12f, 0.12f, 2.2f) * Scale, FRotator(55, A, 0), Bark);
+	}
+	Arc::AddPart(this, RootComponent, TEXT("Sphere"), At + FVector(0, 0, 470 * Scale), FVector(2.6f, 2.6f, 1.8f) * Scale, FRotator::ZeroRotator, FLinearColor(0.08f, 0.14f, 0.07f));
+}
+
+void AArcArena::BuildGeometry()
+{
+	Stone = MakeISM(TEXT("Cube"), FLinearColor(0.15f, 0.15f, 0.16f));
+	Wall = MakeISM(TEXT("Cube"), FLinearColor(0.09f, 0.085f, 0.09f));
+	Moss = MakeISM(TEXT("Cube"), FLinearColor(0.11f, 0.16f, 0.07f));
+	Wood = MakeISM(TEXT("Cube"), FLinearColor(0.32f, 0.2f, 0.1f));
+	Metal = MakeISM(TEXT("Cylinder"), FLinearColor(0.5f, 0.52f, 0.56f));
+	Columns = MakeISM(TEXT("Cylinder"), FLinearColor(0.2f, 0.19f, 0.18f));
+
+	// ----- Sol (sommet à 0) -----
+	struct FR { float X0, X1, Y0, Y1; };
+	const FR Ground[] = {
+		{1000, Ext, 250, Ext}, {250, 1000, 1000, Ext},               // nord-est
+		{-Ext, -1000, 250, Ext}, {-1000, -250, 1000, Ext},           // nord-ouest (jardin)
+		{1000, Ext, -Ext, -250}, {250, 1000, -Ext, -1000},           // sud-est
+		{-Ext, -1000, -1800, -250}, {-1000, -250, -Ext, -1000},      // sud-ouest autour du marais
+		{-1600, -1000, -Ext, -1800}, {-Ext, -1600, -Ext, -3500}, {-Ext, -3800, -3500, -1800},
+	};
+	for (const FR& R : Ground)
+	{
+		const bool bGarden = R.X1 <= -250 && R.Y0 >= 250;
+		Box(bGarden ? Moss : Stone, R.X0, R.X1, R.Y0, R.Y1, Bottom, 0.f);
+	}
+
+	// ----- Canaux (fond à -120) et bassin (fond à -600) -----
+	Box(Wall, 1000, Ext, -250, 250, Bottom, -120);
+	Box(Wall, -Ext, -1000, -250, 250, Bottom, -120);
+	Box(Wall, -250, 250, 1000, Ext, Bottom, -120);
+	Box(Wall, -250, 250, -Ext, -1000, Bottom, -120);
+	Box(Wall, -1000, 1000, -1000, 1000, Bottom, -600);
+	// marais (fond à -150)
+	Box(Moss, -3800, -1600, -3500, -1800, Bottom, -150);
+
+	// passerelles au ras de l'eau
+	Box(Stone, 2300, 2700, -260, 260, -40, 0);
+	Box(Stone, -2700, -2300, -260, 260, -40, 0);
+	Box(Stone, -260, 260, 2300, 2700, -40, 0);
+	Box(Stone, -260, 260, -2700, -2300, -40, 0);
+
+	// ----- Murs extérieurs -----
+	Box(Wall, -Ext - 200, Ext + 200, Ext, Ext + 200, Bottom, 900);
+	Box(Wall, -Ext - 200, Ext + 200, -Ext - 200, -Ext, Bottom, 900);
+	Box(Wall, Ext, Ext + 200, -Ext, Ext, Bottom, 900);
+	Box(Wall, -Ext - 200, -Ext, -Ext, Ext, Bottom, 900);
+
+	// ----- Remparts nord + chemin de ronde au-dessus du canal nord -----
+	Box(Stone, 2600, Ext, 2600, Ext, 0, RampartZ);
+	Box(Stone, -Ext, -2600, 2600, Ext, 0, RampartZ);
+	Box(Stone, -2600, 2600, 3500, Ext, RampartZ - 50, RampartZ);           // pont de pierre
+	for (float X = -2400; X <= 2400; X += 800)
+	{
+		if (FMath::Abs(X) > 300) Box(Columns, X - 60, X + 60, 3690, 3810, 0, RampartZ - 50); // piliers sous le pont
+	}
+	Box(Wall, -2600, 2600, 3480, 3500, RampartZ, RampartZ + 90);           // parapet
+	Stairs(3300, 3800, 2600, 2600, RampartZ, 15, 1, -1);
+	Stairs(-3800, -3300, 2600, 2600, RampartZ, 15, 1, -1);
+
+	// ----- Marais et pont de bois entre deux remparts -----
+	Box(Stone, -3200, -2400, -1800, -1100, 0, RampartZ);
+	Box(Stone, -3200, -2400, -Ext, -3500, 0, RampartZ);
+	Box(Wood, -2950, -2650, -3500, -1800, RampartZ - 40, RampartZ);
+	for (float Y = -3400; Y <= -1900; Y += 300)
+	{
+		Box(Wood, -2970, -2950, Y - 15, Y + 15, RampartZ, RampartZ + 110);
+		Box(Wood, -2650, -2630, Y - 15, Y + 15, RampartZ, RampartZ + 110);
+		Box(Wood, -2830, -2770, Y - 30, Y + 30, -150, RampartZ - 40);      // pilotis
+	}
+	Stairs(-2400, -2400, -1700, -1200, RampartZ, 15, 0, 1);
+	Stairs(-2400, -2400, -3950, -3550, RampartZ, 15, 0, 1);
+
+	// ----- Salle en ruine au sud-est -----
+	Box(Wall, 1500, 2400, -1560, -1500, 0, 380);
+	Box(Wall, 2800, 3800, -1560, -1500, 0, 380);
+	Box(Wall, 1500, 1560, -2500, -1500, 0, 380);
+	Box(Wall, 1500, 1560, -3800, -2900, 0, 380);
+	Box(Wall, 1500, 3800, -3860, -3800, 0, 380);
+	Box(Stone, 2300, 2500, -2700, -2500, 0, 60);   // muret à escalader
+	Box(Stone, 3000, 3400, -3300, -3100, 0, 120);
+
+	// ----- Piliers de métal (relais de foudre) -----
+	const FVector MetalAt[] = { FVector(650, 650, 0), FVector(-650, 650, 0), FVector(650, -650, 0), FVector(-650, -650, 0), FVector(2400, -2200, 0), FVector(3200, -2200, 0) };
+	AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
+	if (GS) GS->MetalPoints.Reset();
+	for (const FVector& M : MetalAt)
+	{
+		const float Z0 = (FMath::Abs(M.X) < 1000 && FMath::Abs(M.Y) < 1000) ? -600.f : 0.f;
+		Metal->AddInstance(FTransform(FRotator::ZeroRotator, FVector(M.X, M.Y, (Z0 + 420.f) * 0.5f), FVector(1.1f, 1.1f, (420.f - Z0) / 100.f)), true);
+		Arc::AddPart(this, RootComponent, TEXT("Sphere"), FVector(M.X, M.Y, 440.f), FVector(0.6f), FRotator::ZeroRotator, FLinearColor(0.4f, 0.8f, 1.f), 4.f);
+		if (GS) GS->MetalPoints.Add(FVector(M.X, M.Y, 0));
+	}
+
+	// ----- Colonnes autour du bassin -----
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float A = i * PI / 4.f + PI / 8.f;
+		const FVector P(FMath::Cos(A) * 1350.f, FMath::Sin(A) * 1350.f, 0);
+		if (FMath::Abs(P.X) < 300 || FMath::Abs(P.Y) < 300) continue;
+		const float H = (i % 3 == 0) ? 250.f : 600.f; // certaines sont brisées
+		Columns->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, H * 0.5f), FVector(1.4f, 1.4f, H / 100.f)), true);
+	}
+
+	// ----- Jardin mort au nord-ouest -----
+	const FVector Trees[] = { FVector(-3300, 1200, 0), FVector(-2500, 1900, 0), FVector(-1700, 1100, 0), FVector(-3000, 2200, 0), FVector(-1500, 2300, 0), FVector(-2200, 700, 0) };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Trees); ++i)
+	{
+		Tree(Trees[i], 0.9f + 0.15f * (i % 3));
+	}
+	for (int32 i = 0; i < 14; ++i)
+	{
+		const FVector P(FMath::FRandRange(-3800, -1200), FMath::FRandRange(500, 2500), 0);
+		Arc::AddPart(this, RootComponent, TEXT("Sphere"), P + FVector(0, 0, 25), FVector(FMath::FRandRange(0.8f, 1.6f), FMath::FRandRange(0.8f, 1.6f), 0.6f), FRotator::ZeroRotator, FLinearColor(0.1f, 0.18f, 0.06f));
+	}
+
+	// ----- Éboulis -----
+	for (int32 i = 0; i < 20; ++i)
+	{
+		FVector P(FMath::FRandRange(-3700, 3700), FMath::FRandRange(-3700, 3700), 0);
+		if (FMath::Abs(P.X) < 1200 && FMath::Abs(P.Y) < 1200) continue;
+		if (FMath::Abs(P.X) < 400 || FMath::Abs(P.Y) < 400) continue;
+		if (P.X < -1500 && P.X > -3900 && P.Y < -1700 && P.Y > -3600) continue;
+		const float S = FMath::FRandRange(0.6f, 1.5f);
+		Stone->AddInstance(FTransform(FRotator(FMath::FRandRange(0, 30), FMath::FRandRange(0, 360), FMath::FRandRange(0, 30)), P + FVector(0, 0, 20), FVector(S, S * 0.8f, S * 0.6f)), true);
+	}
+}
+
+void AArcArena::BuildLighting()
+{
+	// Lune froide et brume bleutée ; la chaleur vient des braseros. La lumière soutient l'action sans la dominer.
+	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(this);
+	Moon->SetMobility(EComponentMobility::Movable);
+	Moon->SetupAttachment(RootComponent);
+	Moon->SetIntensity(3.f);
+	Moon->SetLightColor(FLinearColor(0.62f, 0.72f, 1.f));
+	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
+	Moon->SetAtmosphereSunLight(true);
+	Moon->RegisterComponent();
+
+	USkyLightComponent* Sky = NewObject<USkyLightComponent>(this);
+	Sky->SetMobility(EComponentMobility::Movable);
+	Sky->SetupAttachment(RootComponent);
+	Sky->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+	Sky->bRealTimeCapture = true;
+	Sky->SetIntensity(1.2f);
+	Sky->SetLightColor(FLinearColor(0.55f, 0.65f, 0.9f));
+	Sky->SetLowerHemisphereColor(FLinearColor(0.05f, 0.06f, 0.08f));
+	Sky->RegisterComponent();
+
+	UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
+	Fog->SetupAttachment(RootComponent);
+	Fog->SetRelativeLocation(FVector(0, 0, -200));
+	Fog->SetFogDensity(0.035f);
+	Fog->SetFogHeightFalloff(0.35f);
+	Fog->SetFogInscatteringColor(FLinearColor(0.08f, 0.11f, 0.16f));
+	Fog->SetVolumetricFog(true);
+	Fog->RegisterComponent();
+
+	UPostProcessComponent* PP = NewObject<UPostProcessComponent>(this);
+	PP->SetupAttachment(RootComponent);
+	PP->bUnbound = true;
+	PP->Settings.bOverride_BloomIntensity = true;
+	PP->Settings.BloomIntensity = 1.2f;
+	PP->Settings.bOverride_VignetteIntensity = true;
+	PP->Settings.VignetteIntensity = 0.55f;
+	PP->Settings.bOverride_AutoExposureBias = true;
+	PP->Settings.AutoExposureBias = 0.6f;
+	PP->Settings.bOverride_ColorSaturation = true;
+	PP->Settings.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.f);
+	PP->RegisterComponent();
+
+	// braseros autour du bassin et dans les quartiers
+	Torch(FVector(1300, 1300, 0), true);
+	Torch(FVector(-1300, 1300, 0), true);
+	Torch(FVector(1300, -1300, 0), true);
+	Torch(FVector(-1300, -1300, 0), true);
+	Torch(FVector(3300, 3300, RampartZ), true);
+	Torch(FVector(-3300, 3300, RampartZ), true);
+	Torch(FVector(2600, -2800, 0), true);
+	Torch(FVector(-2800, -1450, RampartZ), true);
+	// torches murales
+	for (float T = -3000; T <= 3000; T += 1500)
+	{
+		Torch(FVector(T, Ext - 30, 350), false);
+		Torch(FVector(T, -Ext + 30, 350), false);
+		Torch(FVector(Ext - 30, T, 350), false);
+		Torch(FVector(-Ext + 30, T, 350), false);
+	}
+}
+
+void AArcArena::SpawnWaters()
+{
+	UWorld* W = GetWorld();
+	if (!W || W->GetNetMode() == NM_Client) return;
+	struct FWDef { float X0, X1, Y0, Y1, Surface, Floor; uint8 Group; bool bMurky; };
+	const FWDef Defs[] = {
+		{-1000, 1000, -1000, 1000, -60, -600, 1, false},  // bassin
+		{1000, Ext, -250, 250, -60, -120, 1, false},       // canaux
+		{-Ext, -1000, -250, 250, -60, -120, 1, false},
+		{-250, 250, 1000, Ext, -60, -120, 1, false},
+		{-250, 250, -Ext, -1000, -60, -120, 1, false},
+		{-3800, -1600, -3500, -1800, -80, -150, 2, true},  // marais
+	};
+	for (const FWDef& D : Defs)
+	{
+		const FTransform T(FVector((D.X0 + D.X1) * 0.5f, (D.Y0 + D.Y1) * 0.5f, D.Surface));
+		AArcWater* Wt = W->SpawnActorDeferred<AArcWater>(AArcWater::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!Wt) continue;
+		Wt->Min = FVector2D(D.X0, D.Y0);
+		Wt->Max = FVector2D(D.X1, D.Y1);
+		Wt->SurfaceZ = D.Surface;
+		Wt->FloorZ = D.Floor;
+		Wt->Group = D.Group;
+		Wt->bMurky = D.bMurky;
+		Wt->FinishSpawning(T);
+	}
+}
+
+void AArcArena::BeginPlay()
+{
+	Super::BeginPlay();
+	BuildGeometry();
+	BuildLighting();
+	SpawnWaters();
+}
+
+void AArcArena::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	Time += DeltaSeconds;
+	for (int32 i = 0; i < Flames.Num(); ++i)
+	{
+		if (Flames[i])
+		{
+			const float F = 0.85f + 0.1f * FMath::Sin(Time * 9.f + i * 1.3f) + 0.05f * FMath::Sin(Time * 23.f + i);
+			Flames[i]->SetIntensity(FlameBase[i] * F);
+		}
+	}
+}
+
+TArray<FVector> AArcArena::MonsterSpawns()
+{
+	return {
+		FVector(3600, 1500, 0), FVector(3600, -1000, 0), FVector(-3600, 1500, 0), FVector(-3500, -800, 0),
+		FVector(1500, 3600, 0), FVector(-1500, 3600, 0), FVector(1500, -3600, 0), FVector(-700, -3600, 0),
+		FVector(3300, 3300, RampartZ), FVector(-3300, 3300, RampartZ), FVector(2600, -2600, 0), FVector(-2800, -1450, RampartZ),
+	};
+}
+
+TArray<FVector> AArcArena::WaterSpawns()
+{
+	return { FVector(3600, 0, -60), FVector(-3600, 0, -60), FVector(0, 3600, -60), FVector(0, -3600, -60), FVector(-2700, -2600, -80) };
+}
+
+TArray<FVector> AArcArena::OilSpots()
+{
+	return { FVector(2600, -2400, 0), FVector(3300, -2900, 0), FVector(2000, -3300, 0), FVector(-1700, 1500, 0), FVector(1800, 2900, 0) };
+}
+
+FVector AArcArena::HeroSpawn(int32 Index)
+{
+	return FVector(1900 + (Index % 2) * 250.f, 1500 + (Index / 2) * 250.f, 150.f);
+}

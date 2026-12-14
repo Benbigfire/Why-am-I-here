@@ -1,0 +1,819 @@
+﻿#include "ArcHero.h"
+#include "ArcStatusComponent.h"
+#include "ArcProjectile.h"
+#include "ArcRules.h"
+#include "ArcZone.h"
+#include "ArcGameState.h"
+#include "ArcGameMode.h"
+#include "EngineUtils.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerState.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "TimerManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Net/UnrealNetwork.h"
+
+AArcHero::AArcHero()
+{
+	Team = EArcTeam::Heroes;
+	GetCapsuleComponent()->InitCapsuleSize(38.f, 92.f);
+	Visual->SetRelativeLocation(FVector(0, 0, -92.f));
+
+	// Caméra isométrique fixe, façon arène vue de haut.
+	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+	CameraArm->SetupAttachment(GetCapsuleComponent());
+	CameraArm->SetUsingAbsoluteRotation(true);
+	CameraArm->SetRelativeRotation(FRotator(-56.f, 0.f, 0.f));
+	CameraArm->TargetArmLength = 2000.f;
+	CameraArm->bDoCollisionTest = false;
+	CameraArm->bInheritPitch = false;
+	CameraArm->bInheritYaw = false;
+	CameraArm->bInheritRoll = false;
+	CameraArm->bEnableCameraLag = true;
+	CameraArm->CameraLagSpeed = 8.f;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
+	Camera->SetFieldOfView(55.f);
+	Camera->bUsePawnControlRotation = false;
+
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	M->bOrientRotationToMovement = true;
+	M->RotationRate = FRotator(0, 900, 0);
+	M->bConstrainToPlane = false;
+	M->MaxAcceleration = 3000.f;
+	M->BrakingDecelerationWalking = 3000.f;
+}
+
+void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AArcHero, ClassId);
+	DOREPLIFETIME(AArcHero, Upgrades);
+	DOREPLIFETIME(AArcHero, Equipped);
+	DOREPLIFETIME(AArcHero, Level);
+	DOREPLIFETIME(AArcHero, Resource);
+	DOREPLIFETIME(AArcHero, MaxResource);
+	DOREPLIFETIME(AArcHero, CastCounter);
+	DOREPLIFETIME(AArcHero, PlayerSlot);
+	DOREPLIFETIME_CONDITION(AArcHero, bClassChosen, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AArcHero, XP, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AArcHero, Offers, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AArcHero, ReadyAt, COND_OwnerOnly);
+}
+
+void AArcHero::BeginPlay()
+{
+	Super::BeginPlay();
+	ReadyAt.Init(0.0, ArcData::NumSlots);
+	LocalReady.Init(0.0, ArcData::NumSlots);
+	RebuildKit();
+	if (HasAuthority())
+	{
+		Health = MaxHealth;
+		Resource = MaxResource;
+	}
+}
+
+FString AArcHero::GetDisplayName() const
+{
+	if (const APlayerState* PS = GetPlayerState())
+	{
+		return PS->GetPlayerName();
+	}
+	return TEXT("Héros");
+}
+
+FLinearColor AArcHero::GetPlayerColor() const
+{
+	static const FLinearColor Cols[] = {
+		FLinearColor(0.25f, 0.65f, 1.f), FLinearColor(1.f, 0.35f, 0.3f), FLinearColor(0.45f, 1.f, 0.5f), FLinearColor(1.f, 0.85f, 0.3f)
+	};
+	return Cols[PlayerSlot % 4];
+}
+
+// ------------------------------------------------------------------------------------------------
+// Kit, classe, apparence
+// ------------------------------------------------------------------------------------------------
+
+void AArcHero::OnRep_Kit()
+{
+	RebuildKit();
+}
+
+void AArcHero::RebuildKit()
+{
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!C) return;
+	Kit = ArcData::BuildKit(ClassId, Upgrades, Equipped);
+	BaseSpeed = C->Speed;
+	SpeedMul = Kit.SpeedMul;
+	DamageMul = Kit.DamageMul;
+	if (HasAuthority())
+	{
+		const float Ratio = MaxHealth > 0 ? Health / MaxHealth : 1.f;
+		MaxHealth = FMath::RoundToFloat(C->Health * Kit.MaxHealthMul * (1.f + 0.06f * (Level - 1)));
+		Health = FMath::Clamp(MaxHealth * Ratio, 1.f, MaxHealth);
+		MaxResource = C->Resource;
+		Resource = FMath::Min(Resource, MaxResource);
+		Armor = Kit.Armor;
+		bMetal = Kit.bMetal;
+		bFireImmune = Kit.bFireImmune;
+		bSwimAlways = Kit.bSwimAlways;
+		bStormborn = Kit.bStormborn;
+	}
+	BuildBody(); // l'équipement change aussi l'apparence (arme élémentaire, armure de métal)
+}
+
+void AArcHero::BuildBody()
+{
+	if (GetNetMode() == NM_DedicatedServer) return;
+	for (UStaticMeshComponent* P : BodyParts)
+	{
+		if (P) P->DestroyComponent();
+	}
+	BodyParts.Reset();
+	Tints.Reset();
+	if (WeaponPivot) { WeaponPivot->DestroyComponent(); WeaponPivot = nullptr; }
+	BuiltClass = ClassId;
+
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!C) return;
+	const FLinearColor Main = C->Color;
+	const FLinearColor Trim = Kit.bMetal ? FLinearColor(0.7f, 0.74f, 0.8f) : C->Trim;
+	const FLinearColor Skin(0.85f, 0.68f, 0.55f);
+	const FLinearColor Dark(0.08f, 0.07f, 0.06f);
+	auto P = [&](const TCHAR* S, FVector L, FVector Sc, FRotator R, FLinearColor Col, float G = 0.f)
+	{
+		UStaticMeshComponent* M = Part(S, L, Sc, R, Col, G);
+		BodyParts.Add(M);
+		return M;
+	};
+
+	// Anneau de joueur au sol : on se repère immédiatement en vue de haut.
+	UStaticMeshComponent* Ring = Arc::AddPart(this, Visual, TEXT("Cylinder"), FVector(0, 0, 2), FVector(1.1f, 1.1f, 0.02f), FRotator::ZeroRotator, GetPlayerColor(), 3.f);
+	Ring->SetCastShadow(false);
+	BodyParts.Add(Ring);
+
+	// Silhouette commune : jambes, torse, épaules, tête.
+	P(TEXT("Cylinder"), FVector(0, -13, 40), FVector(0.22f, 0.22f, 0.8f), FRotator::ZeroRotator, Dark);
+	P(TEXT("Cylinder"), FVector(0, 13, 40), FVector(0.22f, 0.22f, 0.8f), FRotator::ZeroRotator, Dark);
+	P(TEXT("Cylinder"), FVector(0, 0, 112), FVector(0.62f, 0.62f, 0.75f), FRotator::ZeroRotator, Main);
+	P(TEXT("Cube"), FVector(0, 0, 145), FVector(0.4f, 0.8f, 0.18f), FRotator::ZeroRotator, Trim);
+	P(TEXT("Sphere"), FVector(0, 0, 170), FVector(0.36f), FRotator::ZeroRotator, Skin);
+	P(TEXT("Cylinder"), FVector(0, -36, 118), FVector(0.17f, 0.17f, 0.6f), FRotator(0, 0, 10), Main);
+	P(TEXT("Cylinder"), FVector(0, 36, 118), FVector(0.17f, 0.17f, 0.6f), FRotator(0, 0, -10), Main);
+
+	WeaponPivot = NewObject<USceneComponent>(this);
+	WeaponPivot->SetupAttachment(Visual);
+	WeaponPivot->SetRelativeLocation(FVector(10, 40, 110));
+	WeaponPivot->RegisterComponent();
+
+	auto W = [&](const TCHAR* S, FVector L, FVector Sc, FRotator R, FLinearColor Col, float G = 0.f)
+	{
+		UStaticMeshComponent* M = Arc::AddPart(this, WeaponPivot, S, L, Sc, R, Col, G);
+		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) RegisterTint(MID, Col, G);
+		BodyParts.Add(M);
+		return M;
+	};
+
+	const FLinearColor WeaponGlow = Kit.Abilities.Num() > 0 && Kit.Abilities[0].Element != EArcElement::None ? Arc::ElementColor(Kit.Abilities[0].Element) : FLinearColor(0.75f, 0.75f, 0.8f);
+	const float WGlow = Kit.Abilities.Num() > 0 && Kit.Abilities[0].Element != EArcElement::None ? 4.f : 0.3f;
+
+	if (ClassId == TEXT("guerrier"))
+	{
+		P(TEXT("Sphere"), FVector(0, 0, 178), FVector(0.4f, 0.4f, 0.3f), FRotator::ZeroRotator, Trim);           // casque
+		P(TEXT("Cube"), FVector(18, -48, 110), FVector(0.12f, 0.75f, 0.9f), FRotator::ZeroRotator, Trim);       // bouclier
+		P(TEXT("Cube"), FVector(22, -48, 110), FVector(0.05f, 0.3f, 0.35f), FRotator::ZeroRotator, Main, 0.5f);
+		W(TEXT("Cube"), FVector(45, 0, 0), FVector(1.1f, 0.08f, 0.16f), FRotator::ZeroRotator, WeaponGlow, WGlow); // épée
+		W(TEXT("Cube"), FVector(0, 0, 0), FVector(0.06f, 0.35f, 0.08f), FRotator::ZeroRotator, Trim);
+	}
+	else if (ClassId == TEXT("mage"))
+	{
+		P(TEXT("Cone"), FVector(0, 0, 210), FVector(0.55f, 0.55f, 0.8f), FRotator(0, 0, 0), Main);              // chapeau pointu
+		P(TEXT("Cylinder"), FVector(0, 0, 188), FVector(0.85f, 0.85f, 0.04f), FRotator::ZeroRotator, Main);     // bord
+		P(TEXT("Cone"), FVector(0, 0, 60), FVector(0.8f, 0.8f, 1.0f), FRotator::ZeroRotator, Main);              // robe
+		W(TEXT("Cylinder"), FVector(0, 0, 20), FVector(0.07f, 0.07f, 1.9f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.2f, 0.12f)); // bâton
+		W(TEXT("Sphere"), FVector(0, 0, 118), FVector(0.24f), FRotator::ZeroRotator, Kit.Abilities.Num() > 0 && Kit.Abilities[0].Element != EArcElement::None ? WeaponGlow : FLinearColor(0.7f, 0.5f, 1.f), 10.f);
+	}
+	else if (ClassId == TEXT("clerc"))
+	{
+		P(TEXT("Cylinder"), FVector(0, 0, 200), FVector(0.5f, 0.5f, 0.03f), FRotator::ZeroRotator, FLinearColor(1.f, 0.85f, 0.4f), 6.f); // auréole
+		P(TEXT("Cone"), FVector(0, 0, 60), FVector(0.75f, 0.75f, 1.0f), FRotator::ZeroRotator, Main);
+		P(TEXT("Cube"), FVector(-25, 0, 115), FVector(0.05f, 0.5f, 0.8f), FRotator::ZeroRotator, Trim);         // tabard
+		W(TEXT("Cylinder"), FVector(30, 0, 0), FVector(0.07f, 0.07f, 0.7f), FRotator(-90, 0, 0), FLinearColor(0.4f, 0.3f, 0.2f));
+		W(TEXT("Sphere"), FVector(65, 0, 0), FVector(0.3f), FRotator::ZeroRotator, WeaponGlow, WGlow + 1.f);   // masse
+	}
+	else // archer
+	{
+		P(TEXT("Cone"), FVector(-4, 0, 186), FVector(0.48f, 0.48f, 0.5f), FRotator(-12, 0, 0), Main);            // capuche
+		P(TEXT("Cylinder"), FVector(-28, 12, 140), FVector(0.14f, 0.14f, 0.6f), FRotator(20, 0, 0), FLinearColor(0.4f, 0.28f, 0.15f)); // carquois
+		W(TEXT("Cylinder"), FVector(10, 0, 40), FVector(0.05f, 0.05f, 0.85f), FRotator(0, 0, -25), FLinearColor(0.45f, 0.3f, 0.15f));
+		W(TEXT("Cylinder"), FVector(10, 0, -40), FVector(0.05f, 0.05f, 0.85f), FRotator(0, 0, 25), FLinearColor(0.45f, 0.3f, 0.15f));
+		W(TEXT("Cylinder"), FVector(-6, 0, 0), FVector(0.012f, 0.012f, 1.5f), FRotator::ZeroRotator, WeaponGlow, WGlow + 1.f);   // corde
+	}
+}
+
+void AArcHero::SetClass(FName NewClass)
+{
+	if (!HasAuthority() || !ArcData::FindClass(NewClass)) return;
+	ClassId = NewClass;
+	bClassChosen = true;
+	// les améliorations de l'ancienne classe ne s'appliquent plus ; les génériques restent
+	const FArcClassDef* C = ArcData::FindClass(NewClass);
+	Upgrades.RemoveAll([C](const FName& U) { return ArcData::FindUpgrade(C->Id, U) == nullptr; });
+	RebuildKit();
+	Health = MaxHealth;
+	Resource = MaxResource;
+	ReadyAt.Init(0.0, ArcData::NumSlots);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Commandes locales
+// ------------------------------------------------------------------------------------------------
+
+void AArcHero::SetMoveTarget(const FVector& Target)
+{
+	MoveTarget = Target;
+	bHasMoveTarget = true;
+}
+
+void AArcHero::Zoom(float Delta)
+{
+	CameraArm->TargetArmLength = FMath::Clamp(CameraArm->TargetArmLength - Delta * 150.f, 1200.f, 2800.f);
+}
+
+float AArcHero::GetCooldownLeft(int32 Slot) const
+{
+	const double T = Arc::Now(this);
+	double R = 0.0;
+	if (ReadyAt.IsValidIndex(Slot)) R = FMath::Max(R, ReadyAt[Slot]);
+	if (LocalReady.IsValidIndex(Slot)) R = FMath::Max(R, LocalReady[Slot]);
+	return FMath::Max(0.f, float(R - T));
+}
+
+void AArcHero::FaceTowards(const FVector& Point)
+{
+	FVector D = Point - GetActorLocation();
+	D.Z = 0;
+	if (D.SizeSquared() > 1.f) SetActorRotation(FRotator(0, D.Rotation().Yaw, 0));
+}
+
+bool AArcHero::TryCast(int32 Slot)
+{
+	if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) return false;
+	if (!CanAct() || NeedsClassChoice()) return false;
+	const FArcAbility& A = Kit.Abilities[Slot];
+	if (GetCooldownLeft(Slot) > 0.f) return false;
+	if (Resource < A.Cost) return false;
+	LocalReady[Slot] = Arc::Now(this) + A.Cooldown;
+	FaceTowards(AimPoint);
+	if (A.Form == EArcForm::Melee || Slot == 0) bHasMoveTarget = false;
+	if (A.Form == EArcForm::Dash)
+	{
+		FVector D = AimPoint - GetActorLocation();
+		D.Z = 0;
+		StartDash(D.GetSafeNormal(), A.Range / 0.3f, 0.3f);
+		bHasMoveTarget = false;
+	}
+	ServerCast(Slot, AimPoint);
+	CastAnim = 0.25f;
+	return true;
+}
+
+void AArcHero::TryDodge()
+{
+	if (!CanAct()) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	if (T < DodgeReady) return;
+	DodgeReady = T + 1.1;
+	FVector D = GetLastMovementInputVector();
+	D.Z = 0;
+	if (D.SizeSquared() < 0.01f)
+	{
+		D = AimPoint - GetActorLocation();
+		D.Z = 0;
+	}
+	D = D.GetSafeNormal();
+	if (D.IsNearlyZero()) D = GetActorForwardVector();
+	StartDash(D, 1700.f, 0.22f);
+	bHasMoveTarget = false;
+	ServerDodge(D);
+}
+
+void AArcHero::ChooseOffer(int32 Index)
+{
+	if (Offers.IsValidIndex(Index)) ServerChooseOffer(Index);
+}
+
+void AArcHero::ChooseClass(int32 Index)
+{
+	const TArray<FArcClassDef>& C = ArcData::Classes();
+	if (C.IsValidIndex(Index)) ServerChooseClass(C[Index].Id);
+}
+
+void AArcHero::ServerChooseClass_Implementation(FName NewClass)
+{
+	SetClass(NewClass);
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		if (const FArcClassDef* C = ArcData::FindClass(NewClass))
+		{
+			GS->MulticastFeed(FString::Printf(TEXT("%s joue %s"), *GetDisplayName(), *C->Name), GetPlayerColor());
+		}
+	}
+}
+
+void AArcHero::ServerDodge_Implementation(FVector Dir)
+{
+	if (!CanAct()) return;
+	StartDash(Dir.GetSafeNormal2D(), 1700.f, 0.22f);
+	InvulnUntil = Arc::Now(this) + 0.3;
+}
+
+float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
+{
+	return Arc::Now(this) < InvulnUntil ? 0.f : 1.f;
+}
+
+void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
+{
+	DashDir = Dir.GetSafeNormal2D();
+	DashSpeed = Speed;
+	DashLeft = Duration;
+	DashHit.Reset();
+}
+
+void AArcHero::ServerChooseOffer_Implementation(int32 Index)
+{
+	if (!Offers.IsValidIndex(Index)) return;
+	const FName Pick = Offers[Index];
+	Upgrades.Add(Pick);
+	Offers.Reset();
+	RebuildKit();
+	if (const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Pick))
+	{
+		if (AArcGameState* GS = ArcRules::GS(this))
+		{
+			GS->MulticastText(GetActorLocation() + FVector(0, 0, 220), U->Name, FLinearColor(1.f, 0.85f, 0.4f), true);
+		}
+	}
+	if (PendingLevels > 0)
+	{
+		--PendingLevels;
+		RollOffers();
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Serveur : niveaux, butin, résurrection
+// ------------------------------------------------------------------------------------------------
+
+void AArcHero::AddXP(int32 Amount)
+{
+	if (!HasAuthority() || bDead) return;
+	XP += Amount;
+	while (XP >= XPToNext())
+	{
+		XP -= XPToNext();
+		++Level;
+		RebuildKit();
+		Heal(MaxHealth * 0.3f, false);
+		if (AArcGameState* GS = ArcRules::GS(this))
+		{
+			GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
+			GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
+		}
+		if (Offers.Num() == 0) RollOffers();
+		else ++PendingLevels;
+	}
+}
+
+void AArcHero::RollOffers()
+{
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!C) return;
+	TArray<FName> Pool;
+	for (const FArcUpgradeDef& U : C->Upgrades)
+	{
+		if (!Upgrades.Contains(U.Id)) Pool.Add(U.Id);
+	}
+	for (const FArcUpgradeDef& U : ArcData::GenericUpgrades())
+	{
+		Pool.Add(U.Id);
+	}
+	Offers.Reset();
+	while (Offers.Num() < 2 && Pool.Num() > 0)
+	{
+		const int32 I = FMath::RandRange(0, Pool.Num() - 1);
+		Offers.Add(Pool[I]);
+		Pool.RemoveAt(I);
+	}
+}
+
+void AArcHero::Equip(FName ItemId)
+{
+	const FArcItemDef* D = ArcData::FindItem(ItemId);
+	if (!HasAuthority() || !D) return;
+	Equipped.RemoveAll([D](const FName& Id)
+	{
+		const FArcItemDef* O = ArcData::FindItem(Id);
+		return O && O->Slot == D->Slot;
+	});
+	Equipped.Add(ItemId);
+	RebuildKit();
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastPillar(GetActorLocation(), 60.f, D->Color);
+		GS->MulticastText(GetActorLocation() + FVector(0, 0, 240), D->Name, D->Color, true);
+		GS->MulticastFeed(FString::Printf(TEXT("%s obtient %s (%s)"), *GetDisplayName(), *D->Name, *ArcData::SlotName(D->Slot)), D->Color);
+	}
+}
+
+void AArcHero::Revive(const FVector& At)
+{
+	if (!HasAuthority()) return;
+	bDead = false;
+	OnRep_Dead();
+	Status->Clear();
+	Health = MaxHealth;
+	Resource = MaxResource;
+	SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	InvulnUntil = Arc::Now(this) + 2.0;
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastPillar(At, 60.f, GetPlayerColor());
+	}
+}
+
+void AArcHero::OnDied(AArcCharacterBase* Killer)
+{
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastFeed(FString::Printf(TEXT("%s est tombé"), *GetDisplayName()), FLinearColor(1.f, 0.4f, 0.35f));
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Capacités (serveur)
+// ------------------------------------------------------------------------------------------------
+
+void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim)
+{
+	if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid() || !CanAct()) return;
+	const FArcAbility& A = Kit.Abilities[Slot];
+	const double T = Arc::Now(this);
+	if (ReadyAt[Slot] > T + 0.1) return; // petite tolérance réseau
+	if (Resource < A.Cost) return;
+	Resource -= A.Cost;
+	ReadyAt[Slot] = T + A.Cooldown;
+	FaceTowards(Aim);
+	++CastCounter;
+	ExecuteAbility(A, Aim);
+}
+
+FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
+{
+	FVector D = Aim - GetActorLocation();
+	D.Z = 0;
+	if (D.Size() > Range) D = D.GetSafeNormal() * Range;
+	return ArcRules::GroundPoint(GetWorld(), GetActorLocation() + D + FVector(0, 0, 200));
+}
+
+void AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg)
+{
+	const float CosHalf = FMath::Cos(FMath::DegreesToRadians(AngleDeg * 0.5f));
+	bool bAny = false;
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Reach, 220.f))
+	{
+		if (!IsEnemyOf(C)) continue;
+		FVector To = C->GetActorLocation() - GetActorLocation();
+		To.Z = 0;
+		if (To.Size() > 60.f && FVector::DotProduct(To.GetSafeNormal(), Dir) < CosHalf) continue;
+		FArcHit H;
+		H.Damage = A.Damage * DamageScale();
+		H.Element = A.Element;
+		H.bHeavy = A.bHeavy;
+		H.Stun = A.Stun;
+		H.Bleed = A.Bleed;
+		H.Push = A.Push;
+		H.Mark = A.Mark;
+		H.From = GetActorLocation();
+		C->ReceiveHit(H, this);
+		bAny = true;
+	}
+	if (bAny && A.SelfHeal > 0.f) Heal(A.SelfHeal, false);
+}
+
+void AArcHero::NovaHit(const FArcAbility& A, float DmgScale)
+{
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), A.Radius, 250.f))
+	{
+		if (!IsEnemyOf(C)) continue;
+		FArcHit H;
+		H.Damage = A.Damage * DmgScale;
+		H.Element = A.Element;
+		H.bHeavy = A.bHeavy;
+		H.Stun = A.Stun;
+		H.Bleed = A.Bleed;
+		H.Push = A.Push;
+		H.From = GetActorLocation();
+		C->ReceiveHit(H, this);
+	}
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastRing(GetActorLocation() - FVector(0, 0, 85), A.Radius, A.Color);
+		GS->MulticastBurst(GetActorLocation(), A.Radius * 0.45f, A.Color);
+	}
+	ArcRules::ElementAt(GetWorld(), GetActorLocation(), A.Radius, A.Element, this, A.Damage);
+}
+
+void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim)
+{
+	UWorld* W = GetWorld();
+	AArcGameState* GS = ArcRules::GS(this);
+	const FVector Origin = GetActorLocation() + GetActorForwardVector() * 50.f + FVector(0, 0, 25.f);
+	FVector Dir = Aim - GetActorLocation();
+	Dir.Z = 0;
+	Dir = Dir.IsNearlyZero() ? GetActorForwardVector() : Dir.GetSafeNormal();
+	const float DS = DamageScale();
+
+	switch (A.Form)
+	{
+	case EArcForm::Melee:
+	{
+		MeleeHit(A, Dir, A.Range, A.AngleDeg);
+		if (GS)
+		{
+			const FVector Front = GetActorLocation() + Dir * A.Range * 0.55f;
+			GS->MulticastBurst(Front, A.Range * 0.35f, A.Color);
+			GS->MulticastRing(Front - FVector(0, 0, 85), A.Range * 0.5f, A.Color);
+		}
+		if (A.Element != EArcElement::None) ArcRules::ElementAt(W, GetActorLocation() + Dir * A.Range * 0.6f, A.Range * 0.4f, A.Element, this, A.Damage);
+		break;
+	}
+	case EArcForm::Projectile:
+	{
+		bool bIgnite = false;
+		if (A.IgniteEvery > 0)
+		{
+			++OilShots;
+			bIgnite = (OilShots % A.IgniteEvery) == 0;
+		}
+		for (int32 i = 0; i < FMath::Max(1, A.Count); ++i)
+		{
+			const float Off = (i - (A.Count - 1) * 0.5f) * A.SpreadDeg;
+			const FVector D = Dir.RotateAngleAxis(Off, FVector::UpVector);
+			AArcProjectile::Launch(W, A, Origin, D, this, DS, bIgnite);
+		}
+		break;
+	}
+	case EArcForm::Cone:
+	{
+		MeleeHit(A, Dir, A.Range, A.AngleDeg);
+		if (GS)
+		{
+			for (int32 i = 1; i <= 4; ++i)
+			{
+				const FVector P = GetActorLocation() + Dir * A.Range * (i / 4.5f);
+				GS->MulticastBurst(P, 70.f + 40.f * i, A.Color);
+			}
+			if (A.Element == EArcElement::Water) GS->MulticastSplash(GetActorLocation() + Dir * A.Range * 0.5f - FVector(0, 0, 80), A.Range * 0.4f);
+		}
+		const FVector Mid = GetActorLocation() + Dir * A.Range * 0.55f;
+		ArcRules::ElementAt(W, Mid, A.Range * 0.45f, A.Element, this, A.Damage);
+		if (A.bLeaveZone)
+		{
+			FArcZoneSpec Z;
+			Z.Kind = A.LeaveKind; Z.Radius = A.LeaveRadius; Z.Duration = A.LeaveDuration; Z.Dps = A.LeaveDps;
+			Z.Element = A.LeaveKind == EArcZoneKind::Fire ? EArcElement::Fire : EArcElement::None;
+			ArcRules::SpawnZone(W, Mid, Z, this);
+			ArcRules::SpawnZone(W, GetActorLocation() + Dir * A.Range * 0.9f, Z, this);
+		}
+		break;
+	}
+	case EArcForm::Nova:
+	{
+		NovaHit(A, DS);
+		for (int32 i = 1; i < A.Hits; ++i)
+		{
+			FTimerHandle H;
+			const FArcAbility Copy = A;
+			W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Copy, DS]() { if (!IsDead()) NovaHit(Copy, DS); }), 0.35f * i, false);
+		}
+		break;
+	}
+	case EArcForm::Dash:
+	{
+		StartDash(Dir, A.Range / 0.3f, 0.3f);
+		DashAbility = A;
+		bDashHits = true;
+		break;
+	}
+	case EArcForm::Chain:
+	{
+		// première cible : l'ennemi le plus proche du curseur, sinon celui le plus proche de l'axe de visée
+		TSet<AArcCharacterBase*> Hit;
+		AArcCharacterBase* Cur = nullptr;
+		float Best = 600.f;
+		for (TActorIterator<AArcCharacterBase> It(W); It; ++It)
+		{
+			AArcCharacterBase* C = *It;
+			if (C->IsDead() || !IsEnemyOf(C)) continue;
+			if (FVector::Dist2D(C->GetActorLocation(), GetActorLocation()) > A.Range) continue;
+			const float D = FVector::Dist2D(C->GetActorLocation(), Aim);
+			if (D < Best) { Best = D; Cur = C; }
+		}
+		FVector From = Origin + FVector(0, 0, 40);
+		float Dmg = A.Damage * DS;
+		if (!Cur)
+		{
+			const FVector To = ClampToRange(Aim, A.Range);
+			if (GS) GS->MulticastBeam(From, To + FVector(0, 0, 30), A.Color, true);
+			ArcRules::ElementAt(W, To, 200.f, A.Element, this, Dmg);
+			break;
+		}
+		for (int32 b = 0; b <= A.Bounces && Cur; ++b)
+		{
+			Hit.Add(Cur);
+			if (GS) GS->MulticastBeam(From, Cur->GetActorLocation() + FVector(0, 0, 30), A.Color, true);
+			FArcHit H;
+			H.Damage = Dmg;
+			H.Element = A.Element;
+			H.Stun = A.Stun;
+			Cur->ReceiveHit(H, this);
+			From = Cur->GetActorLocation() + FVector(0, 0, 30);
+			Dmg *= 0.88f;
+			AArcCharacterBase* Next = nullptr;
+			float ND = 950.f;
+			for (TActorIterator<AArcCharacterBase> It(W); It; ++It)
+			{
+				AArcCharacterBase* C = *It;
+				if (C->IsDead() || Hit.Contains(C) || !IsEnemyOf(C)) continue;
+				const float D = FVector::Dist(C->GetActorLocation(), From);
+				if (D < ND) { ND = D; Next = C; }
+			}
+			Cur = Next;
+		}
+		break;
+	}
+	case EArcForm::Zone:
+	{
+		const FVector At = ClampToRange(Aim, A.Range);
+		FArcZoneSpec Z;
+		Z.Kind = A.ZoneKind;
+		Z.Radius = A.Radius;
+		Z.Duration = A.ZoneDuration;
+		Z.Damage = A.Damage * DS;
+		Z.Dps = A.ZoneDps * DS;
+		Z.Heal = A.Heal;
+		Z.Stun = A.Stun;
+		Z.Element = A.Element;
+		ArcRules::SpawnZone(W, At, Z, this);
+		if (A.bLeaveZone)
+		{
+			FArcZoneSpec L;
+			L.Kind = A.LeaveKind; L.Radius = A.LeaveRadius; L.Duration = A.LeaveDuration; L.Dps = A.LeaveDps;
+			ArcRules::SpawnZone(W, At, L, this);
+		}
+		if (GS) GS->MulticastRing(At, A.Radius, A.Color);
+		break;
+	}
+	case EArcForm::Heal:
+	{
+		for (AArcCharacterBase* C : ArcRules::CharactersIn(W, GetActorLocation(), A.Radius, 400.f))
+		{
+			if (IsEnemyOf(C)) continue;
+			C->Heal(A.Heal);
+			if (A.bCleanse)
+			{
+				for (EArcStatus S : { EArcStatus::Burning, EArcStatus::Poisoned, EArcStatus::Frozen, EArcStatus::Stunned, EArcStatus::Chilled, EArcStatus::Bleeding })
+				{
+					C->GetStatus()->Remove(S);
+				}
+			}
+			if (GS) GS->MulticastPillar(C->GetActorLocation() - FVector(0, 0, 90), 45.f, A.Color);
+		}
+		if (GS) GS->MulticastRing(GetActorLocation() - FVector(0, 0, 85), A.Radius, A.Color);
+		break;
+	}
+	case EArcForm::Blink:
+	{
+		const FVector Start = GetActorLocation();
+		const FVector To = ClampToRange(Aim, A.Range) + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 10.f);
+		ArcRules::Explode(W, Start - FVector(0, 0, 80), A.Radius, A.Damage * DS, A.Element, this, A.Stun);
+		SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics);
+		if (GS) GS->MulticastBeam(Start, To, A.Color, true);
+		ArcRules::Explode(W, To - FVector(0, 0, 80), A.Radius, A.Damage * DS, A.Element, this, A.Stun);
+		break;
+	}
+	case EArcForm::Leap:
+	{
+		const FVector To = ClampToRange(Aim, A.Range);
+		const FVector D = To - GetActorLocation();
+		const float Flight = 0.6f;
+		const FVector V(D.X / Flight, D.Y / Flight, 0.5f * 980.f * Flight + D.Z / Flight);
+		LaunchCharacter(V, true, true);
+		FTimerHandle H;
+		const FArcAbility Copy = A;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Copy, DS]() { if (!IsDead()) NovaHit(Copy, DS); }), Flight, false);
+		break;
+	}
+	case EArcForm::BackLeap:
+	{
+		LaunchCharacter(-Dir * 900.f + FVector(0, 0, 450.f), true, true);
+		break;
+	}
+	}
+
+	if (A.bHasSelfStatus)
+	{
+		AddStatus(A.SelfStatus, A.SelfStatusDur);
+	}
+}
+
+void AArcHero::OnRep_Cast()
+{
+	CastAnim = 0.25f;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Tick
+// ------------------------------------------------------------------------------------------------
+
+void AArcHero::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (IsDead()) return;
+
+	if (HasAuthority())
+	{
+		if (const FArcClassDef* C = ArcData::FindClass(ClassId))
+		{
+			Resource = FMath::Min(MaxResource, Resource + C->Regen * DeltaSeconds);
+		}
+	}
+
+	// Charge / roulade : vitesse imposée des deux côtés (serveur et joueur local)
+	if (DashLeft > 0.f)
+	{
+		DashLeft -= DeltaSeconds;
+		UCharacterMovementComponent* M = GetCharacterMovement();
+		M->Velocity = FVector(DashDir.X * DashSpeed, DashDir.Y * DashSpeed, M->Velocity.Z);
+		SetActorRotation(FRotator(0, DashDir.Rotation().Yaw, 0));
+		if (HasAuthority() && bDashHits)
+		{
+			for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), DashAbility.Radius, 200.f))
+			{
+				if (!IsEnemyOf(C) || DashHit.Contains(C)) continue;
+				DashHit.Add(C);
+				FArcHit H;
+				H.Damage = DashAbility.Damage * DamageScale();
+				H.Stun = DashAbility.Stun;
+				H.Push = DashAbility.Push > 0.f ? DashAbility.Push : 500.f;
+				H.bHeavy = true;
+				H.From = GetActorLocation() - DashDir * 100.f;
+				C->ReceiveHit(H, this);
+				if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(C->GetActorLocation(), 120.f, DashAbility.Color);
+			}
+		}
+		if (DashLeft <= 0.f)
+		{
+			bDashHits = false;
+			M->Velocity = FVector(M->Velocity.X * 0.2f, M->Velocity.Y * 0.2f, M->Velocity.Z);
+		}
+	}
+
+	if (IsLocallyControlled())
+	{
+		// déplacement : stick prioritaire, sinon clic droit
+		if (!StickMove.IsNearlyZero(0.15f))
+		{
+			bHasMoveTarget = false;
+			AddMovementInput(FVector(StickMove.Y, StickMove.X, 0.f), StickMove.Size());
+		}
+		else if (bHasMoveTarget && CanAct())
+		{
+			FVector D = MoveTarget - GetActorLocation();
+			D.Z = 0;
+			if (D.Size() < 40.f) bHasMoveTarget = false;
+			else AddMovementInput(D.GetSafeNormal(), 1.f);
+		}
+		if (bAttackHeld)
+		{
+			TryCast(0);
+		}
+	}
+
+	// petite animation de lancer
+	if (WeaponPivot)
+	{
+		CastAnim = FMath::Max(0.f, CastAnim - DeltaSeconds);
+		const float K = FMath::Sin((CastAnim / 0.25f) * PI);
+		WeaponPivot->SetRelativeRotation(FRotator(-60.f * K, -40.f * K, 0));
+	}
+}

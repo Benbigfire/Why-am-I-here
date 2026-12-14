@@ -1,0 +1,93 @@
+﻿// Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E R sorts, D relique,
+// Espace roulade. Manette : stick gauche bouger, stick droit viser, RT attaque, X Y B RB sorts, LB relique, A roulade.
+// Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "InputActionValue.h"
+#include "ArcPlayerController.generated.h"
+
+class UInputAction;
+class UInputMappingContext;
+class AArcHero;
+
+UCLASS()
+class ARCANES_API AArcPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	AArcPlayerController();
+
+	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
+	virtual void PlayerTick(float DeltaTime) override;
+
+	AArcHero* GetHero() const;
+	bool IsUsingGamepad() const { return bGamepadAim; }
+
+	// ----- Commandes console (touche ² ou `) -----
+	UFUNCTION(Exec) void Arc_Aide();
+	UFUNCTION(Exec) void Arc_Dieu();
+	UFUNCTION(Exec) void Arc_Monstre(const FString& Kind);
+	UFUNCTION(Exec) void Arc_Statut(const FString& Name);
+	UFUNCTION(Exec) void Arc_Element(const FString& Name);
+	UFUNCTION(Exec) void Arc_Niveau();
+	UFUNCTION(Exec) void Arc_Manche(int32 Round);
+	UFUNCTION(Exec) void Arc_Tuer();
+	UFUNCTION(Exec) void Arc_Objet(const FString& Id);
+	UFUNCTION(Exec) void Arc_Boss(const FString& Which);
+	UFUNCTION(Exec) void Arc_Classe(const FString& Id);
+	UFUNCTION(Exec) void Arc_Heberger();
+	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
+
+	UFUNCTION(Server, Reliable)
+	void ServerDebug(const FString& Cmd, const FString& Arg, FVector Aim);
+
+private:
+	UInputAction* MakeAction(const TCHAR* Name, bool bAxis2D = false, bool bAxis1D = false);
+	void MapKey(UInputAction* A, const FKey& K, bool bDeadZone = false);
+
+	void OnMoveHeld(const FInputActionValue& V);
+	void OnMoveStarted(const FInputActionValue& V);
+	void OnAttackStart(const FInputActionValue& V);
+	void OnAttackStop(const FInputActionValue& V);
+	void OnStickMove(const FInputActionValue& V);
+	void OnStickMoveStop(const FInputActionValue& V);
+	void OnStickAim(const FInputActionValue& V);
+	void OnZoom(const FInputActionValue& V);
+	void OnDodge(const FInputActionValue& V);
+	void CastSlot(int32 Slot);
+	void Pick(int32 Index);
+	void OnQ() { CastSlot(1); }
+	void OnW() { CastSlot(2); }
+	void OnE() { CastSlot(3); }
+	void OnR() { CastSlot(4); }
+	void OnRelic() { CastSlot(5); }
+	void OnPick1() { Pick(0); }
+	void OnPick2() { Pick(1); }
+	void OnPick3() { Pick(2); }
+	void OnPick4() { Pick(3); }
+	void OnDbgGod() { Debug(TEXT("dieu")); }
+	void OnDbgMonster() { Debug(TEXT("monstre")); }
+	void OnDbgLevel() { Debug(TEXT("niveau")); }
+	void OnDbgRound() { Debug(TEXT("manche")); }
+	void OnDbgItem() { Debug(TEXT("objet")); }
+	void OnDbgOcto() { Debug(TEXT("boss"), TEXT("pieuvre")); }
+	void OnDbgDragon() { Debug(TEXT("boss"), TEXT("dragon")); }
+	void ToggleDebug();
+	void Debug(FString Cmd, FString Arg = FString());
+	bool CursorGround(FVector& Out) const;
+
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> Context;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInputAction>> Actions;
+
+	FVector2D AimStick = FVector2D::ZeroVector;
+	bool bGamepadAim = false;
+	double LastStickAim = -10.0;
+	double LastClickFx = 0.0;
+};

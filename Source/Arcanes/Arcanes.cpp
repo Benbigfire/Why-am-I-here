@@ -1,4 +1,4 @@
-#include "Arcanes.h"
+﻿#include "Arcanes.h"
 #include "Modules/ModuleManager.h"
 
 DEFINE_LOG_CATEGORY(LogArcanes);

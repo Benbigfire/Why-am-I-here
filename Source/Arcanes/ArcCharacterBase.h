@@ -1,0 +1,180 @@
+﻿// Base commune des héros, monstres et boss : vie, statuts, règles élémentaires, eau, escalade.
+// Les règles sont indépendantes les unes des autres : c'est leur combinaison qui crée les situations
+// (étourdi dans l'eau profonde = on coule, mouillé + foudre = étourdi, huilé + feu = explosion...).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "ArcTypes.h"
+#include "ArcCharacterBase.generated.h"
+
+class UArcStatusComponent;
+class AArcWater;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+
+USTRUCT()
+struct FArcTintPart
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> MID = nullptr;
+
+	FLinearColor Base = FLinearColor::White;
+	float BaseGlow = 0.f;
+};
+
+UCLASS(Abstract)
+class ARCANES_API AArcCharacterBase : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AArcCharacterBase();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
+
+	// ----- Combat (serveur) -----
+	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source);
+	void ApplyElement(EArcElement El, AArcCharacterBase* Source);
+	void AddStatus(EArcStatus S, float Duration);
+	void Heal(float Amount, bool bShowText = true);
+	void Kill(AArcCharacterBase* Killer);
+
+	bool HasStatus(EArcStatus S) const;
+	bool IsDead() const { return bDead; }
+	bool CanAct() const;
+	bool IsConductive() const;
+	bool IsEnemyOf(const AArcCharacterBase* Other) const;
+	EArcTeam GetTeam() const { return Team; }
+	float GetHealth() const { return Health; }
+	float GetMaxHealth() const { return MaxHealth; }
+	float GetHealthPct() const { return MaxHealth > 0 ? Health / MaxHealth : 0.f; }
+	UArcStatusComponent* GetStatus() const { return Status; }
+
+	// ----- Eau -----
+	bool IsInWater() const { return bInWater; }
+	bool IsInDeepWater() const { return bInWater && bDeep; }
+	bool IsSinking() const { return bSinking; }
+	AArcWater* GetCurrentWater() const { return CurrentWater; }
+
+	/** Hauteur visuelle pour les barres de vie et les textes. */
+	virtual float GetVisualHeight() const;
+	FVector GetCenter() const;
+	virtual FString GetDisplayName() const { return TEXT("?"); }
+	/** Distance horizontale au sol des pieds. */
+	float GetFeetZ() const;
+
+	UPROPERTY(Replicated)
+	bool bMetal = false;
+
+	UPROPERTY(Replicated)
+	bool bFireCreature = false;
+
+	UPROPERTY(Replicated)
+	bool bBones = false;
+
+	UPROPERTY(Replicated)
+	bool bAquatic = false;
+
+	UPROPERTY(Replicated)
+	bool bBoss = false;
+
+	UPROPERTY(Replicated)
+	bool bFireImmune = false;
+
+	UPROPERTY(Replicated)
+	bool bSwimAlways = false;
+
+	UPROPERTY(Replicated)
+	bool bStormborn = false;
+
+	UPROPERTY(Replicated)
+	float Armor = 0.f;
+
+	/** Ne subit ni l'eau ni la gravité (feux follets, dragon). */
+	bool bHovering = false;
+	/** Insensible à l'étourdissement et au gel (tentacules...). */
+	bool bControlImmune = false;
+	bool bGodMode = false;
+
+	float BaseSpeed = 600.f;
+	float SpeedMul = 1.f;
+	float DamageMul = 1.f;
+
+	/** Dernier coup reçu, pour créditer l'élimination (huile, noyade...). */
+	TWeakObjectPtr<AArcCharacterBase> LastHitBy;
+
+protected:
+	virtual void OnDied(AArcCharacterBase* Killer) {}
+	virtual float IncomingDamageMul(const FArcHit& Hit) const { return 1.f; }
+	virtual float OutgoingDamageMul(EArcElement El) const;
+	virtual void UpdateMovementSpeed();
+
+	/** Enregistre un morceau de corps pour la teinte des statuts. */
+	void RegisterTint(UMaterialInstanceDynamic* MID, const FLinearColor& Base, float Glow = 0.f);
+	class UStaticMeshComponent* Part(const TCHAR* Shape, const FVector& Loc, const FVector& Scale, const FRotator& Rot, const FLinearColor& Color, float Glow = 0.f);
+
+	UFUNCTION(Server, Reliable)
+	void ServerLaunch(FVector Velocity);
+
+	UFUNCTION()
+	void OnRep_Dead();
+
+	UFUNCTION()
+	void OnRep_Hurt();
+
+	void FloatText(const FString& Text, const FLinearColor& Color, bool bBig = false);
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcStatusComponent> Status;
+
+	/** Racine des morceaux visuels (penche à la mort). */
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USceneComponent> Visual;
+
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> StatusLight;
+
+	UPROPERTY()
+	TArray<FArcTintPart> Tints;
+
+	UPROPERTY(Replicated)
+	float Health = 100.f;
+
+	UPROPERTY(Replicated)
+	float MaxHealth = 100.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Dead)
+	bool bDead = false;
+
+	UPROPERTY(Replicated)
+	EArcTeam Team = EArcTeam::Monsters;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Hurt)
+	uint8 HurtCounter = 0;
+
+	double LastHurtLocal = -10.0;
+	float DeathAge = 0.f;
+
+private:
+	void UpdateWater(float Dt);
+	void TryMantle();
+	void ServerStatusTick(float Dt);
+	void UpdateTint(float Dt);
+
+	UPROPERTY()
+	TObjectPtr<AArcWater> CurrentWater = nullptr;
+
+	bool bInWater = false;
+	bool bDeep = false;
+	bool bSinking = false;
+	bool bHeadUnder = false;
+	bool bWasInWater = false;
+	double NextMantle = 0.0;
+	float DotAccum = 0.f;
+	float TintPhase = 0.f;
+};

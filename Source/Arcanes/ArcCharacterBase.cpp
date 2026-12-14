@@ -1,0 +1,602 @@
+﻿#include "ArcCharacterBase.h"
+#include "ArcStatusComponent.h"
+#include "ArcWater.h"
+#include "ArcRules.h"
+#include "ArcGameState.h"
+#include "ArcGameMode.h"
+#include "ArcFx.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/World.h"
+#include "Net/UnrealNetwork.h"
+
+AArcCharacterBase::AArcCharacterBase()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	SetReplicateMovement(true);
+
+	Status = CreateDefaultSubobject<UArcStatusComponent>(TEXT("Status"));
+
+	Visual = CreateDefaultSubobject<USceneComponent>(TEXT("Visual"));
+	Visual->SetupAttachment(GetCapsuleComponent());
+	Visual->SetRelativeLocation(FVector(0, 0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+
+	GetMesh()->SetVisibility(false);
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	M->bOrientRotationToMovement = true;
+	M->RotationRate = FRotator(0, 720, 0);
+	M->MaxStepHeight = 50.f;
+	M->JumpZVelocity = 520.f;
+	M->AirControl = 0.35f;
+	M->BrakingDecelerationFlying = 1200.f;
+	M->MaxFlySpeed = 300.f;
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+}
+
+void AArcCharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AArcCharacterBase, Health);
+	DOREPLIFETIME(AArcCharacterBase, MaxHealth);
+	DOREPLIFETIME(AArcCharacterBase, bDead);
+	DOREPLIFETIME(AArcCharacterBase, Team);
+	DOREPLIFETIME(AArcCharacterBase, HurtCounter);
+	DOREPLIFETIME(AArcCharacterBase, bMetal);
+	DOREPLIFETIME(AArcCharacterBase, bFireCreature);
+	DOREPLIFETIME(AArcCharacterBase, bBones);
+	DOREPLIFETIME(AArcCharacterBase, bAquatic);
+	DOREPLIFETIME(AArcCharacterBase, bBoss);
+	DOREPLIFETIME(AArcCharacterBase, bFireImmune);
+	DOREPLIFETIME(AArcCharacterBase, bSwimAlways);
+	DOREPLIFETIME(AArcCharacterBase, bStormborn);
+	DOREPLIFETIME(AArcCharacterBase, Armor);
+}
+
+void AArcCharacterBase::BeginPlay()
+{
+	Super::BeginPlay();
+	StatusLight = NewObject<UPointLightComponent>(this);
+	StatusLight->SetupAttachment(GetCapsuleComponent());
+	StatusLight->SetIntensityUnits(ELightUnits::Candelas);
+	StatusLight->SetAttenuationRadius(500.f);
+	StatusLight->SetCastShadows(false);
+	StatusLight->SetIntensity(0.f);
+	StatusLight->RegisterComponent();
+}
+
+UStaticMeshComponent* AArcCharacterBase::Part(const TCHAR* Shape, const FVector& Loc, const FVector& Scale, const FRotator& Rot, const FLinearColor& Color, float Glow)
+{
+	UStaticMeshComponent* C = Arc::AddPart(this, Visual, Shape, Loc, Scale, Rot, Color, Glow);
+	if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(C->GetMaterial(0)))
+	{
+		RegisterTint(MID, Color, Glow);
+	}
+	return C;
+}
+
+void AArcCharacterBase::RegisterTint(UMaterialInstanceDynamic* MID, const FLinearColor& Base, float Glow)
+{
+	FArcTintPart P;
+	P.MID = MID;
+	P.Base = Base;
+	P.BaseGlow = Glow;
+	Tints.Add(P);
+}
+
+float AArcCharacterBase::GetVisualHeight() const
+{
+	return GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f + 30.f;
+}
+
+FVector AArcCharacterBase::GetCenter() const
+{
+	return GetActorLocation();
+}
+
+float AArcCharacterBase::GetFeetZ() const
+{
+	return GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+}
+
+bool AArcCharacterBase::HasStatus(EArcStatus S) const
+{
+	return Status && Status->Has(S);
+}
+
+bool AArcCharacterBase::CanAct() const
+{
+	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen);
+}
+
+bool AArcCharacterBase::IsConductive() const
+{
+	return bMetal || bInWater || HasStatus(EArcStatus::Wet);
+}
+
+bool AArcCharacterBase::IsEnemyOf(const AArcCharacterBase* Other) const
+{
+	if (!Other || Other == this) return false;
+	if (Team == EArcTeam::Neutral || Other->Team == EArcTeam::Neutral) return true;
+	return Team != Other->Team;
+}
+
+float AArcCharacterBase::OutgoingDamageMul(EArcElement El) const
+{
+	float M = DamageMul;
+	if (HasStatus(EArcStatus::Frenzy)) M *= 1.35f;
+	if (bStormborn && El == EArcElement::Lightning) M *= 1.3f;
+	return M;
+}
+
+void AArcCharacterBase::FloatText(const FString& Text, const FLinearColor& Color, bool bBig)
+{
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-30, 30), FMath::FRandRange(-30, 30), GetVisualHeight() * 0.6f), Text, Color, bBig);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Statuts et éléments : chaque règle est indépendante.
+// ------------------------------------------------------------------------------------------------
+
+void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
+{
+	if (!HasAuthority() || bDead || Duration <= 0.f) return;
+	if (bBoss && (S == EArcStatus::Stunned || S == EArcStatus::Frozen)) Duration *= 0.4f;
+	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed)) return;
+	if (S == EArcStatus::Wet && bFireCreature)
+	{
+		FloatText(TEXT("Éteint"), Arc::StatusColor(EArcStatus::Wet), true);
+		Kill(LastHitBy.Get());
+		return;
+	}
+	if (S == EArcStatus::Burning && (bFireCreature || bFireImmune || HasStatus(EArcStatus::Shielded))) return;
+	if (S == EArcStatus::Frozen && bFireCreature) return;
+	if (S == EArcStatus::Poisoned && bBones) return;
+	if ((S == EArcStatus::Stunned || S == EArcStatus::Frozen) && !HasStatus(S))
+	{
+		FloatText(Arc::StatusName(S), Arc::StatusColor(S));
+	}
+	Status->Add(S, Duration);
+}
+
+void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
+{
+	if (!HasAuthority() || bDead) return;
+	AArcGameState* GS = ArcRules::GS(this);
+	switch (El)
+	{
+	case EArcElement::Fire:
+		if (HasStatus(EArcStatus::Frozen))
+		{
+			Status->Remove(EArcStatus::Frozen);
+			FloatText(TEXT("Dégel"), FLinearColor(1.f, 0.6f, 0.35f));
+		}
+		if (HasStatus(EArcStatus::Wet) && !bInWater)
+		{
+			Status->Remove(EArcStatus::Wet);
+			FloatText(TEXT("Vapeur"), FLinearColor(0.85f, 0.9f, 0.95f));
+			if (GS) GS->MulticastBurst(GetActorLocation() + FVector(0, 0, 60), 140.f, FLinearColor(0.8f, 0.85f, 0.9f));
+			return;
+		}
+		if (HasStatus(EArcStatus::Oiled))
+		{
+			Status->Remove(EArcStatus::Oiled);
+			ArcRules::OilBlast(GetWorld(), GetActorLocation(), Source);
+			AddStatus(EArcStatus::Burning, 8.f);
+			return;
+		}
+		if (!bInWater) AddStatus(EArcStatus::Burning, 4.f);
+		break;
+
+	case EArcElement::Cold:
+		if (HasStatus(EArcStatus::Burning))
+		{
+			Status->Remove(EArcStatus::Burning);
+			FloatText(TEXT("Éteint"), Arc::StatusColor(EArcStatus::Chilled));
+			return;
+		}
+		if (HasStatus(EArcStatus::Wet) || HasStatus(EArcStatus::Chilled) || bInWater)
+		{
+			Status->Remove(EArcStatus::Chilled);
+			AddStatus(EArcStatus::Frozen, 2.5f);
+		}
+		else
+		{
+			AddStatus(EArcStatus::Chilled, 4.f);
+		}
+		break;
+
+	case EArcElement::Lightning:
+		AddStatus(EArcStatus::Shocked, 1.3f);
+		if ((HasStatus(EArcStatus::Wet) || bInWater) && !bStormborn)
+		{
+			AddStatus(EArcStatus::Stunned, 1.2f);
+		}
+		break;
+
+	case EArcElement::Water:
+		if (HasStatus(EArcStatus::Burning))
+		{
+			Status->Remove(EArcStatus::Burning);
+			if (GS) GS->MulticastBurst(GetActorLocation() + FVector(0, 0, 60), 120.f, FLinearColor(0.8f, 0.85f, 0.9f));
+		}
+		AddStatus(EArcStatus::Wet, 8.f);
+		break;
+
+	case EArcElement::Oil:
+		AddStatus(EArcStatus::Oiled, 10.f);
+		if (HasStatus(EArcStatus::Burning))
+		{
+			Status->Remove(EArcStatus::Burning);
+			Status->Remove(EArcStatus::Oiled);
+			ArcRules::OilBlast(GetWorld(), GetActorLocation(), Source);
+			AddStatus(EArcStatus::Burning, 8.f);
+		}
+		break;
+
+	case EArcElement::Poison:
+		AddStatus(EArcStatus::Poisoned, 5.f);
+		break;
+
+	default:
+		break;
+	}
+}
+
+float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
+{
+	if (!HasAuthority() || bDead) return 0.f;
+	AArcGameState* GS = ArcRules::GS(this);
+
+	float M = 1.f;
+	if (Source && Source != this) M *= Source->OutgoingDamageMul(H.Element);
+	if (HasStatus(EArcStatus::Marked)) M *= 1.3f;
+	if (HasStatus(EArcStatus::Shielded)) M *= 0.5f;
+	M *= FMath::Clamp(1.f - Armor, 0.15f, 1.f);
+	if (H.bHeavy && HasStatus(EArcStatus::Frozen))
+	{
+		M *= 1.8f;
+		Status->Remove(EArcStatus::Frozen);
+		FloatText(TEXT("Brisé"), Arc::StatusColor(EArcStatus::Frozen), true);
+		if (GS) GS->MulticastBurst(GetActorLocation(), 160.f, Arc::StatusColor(EArcStatus::Frozen));
+	}
+	if (H.Element == EArcElement::Lightning && IsConductive()) M *= 1.5f;
+	if (H.Element == EArcElement::Fire && (HasStatus(EArcStatus::Wet) || bInWater)) M *= 0.5f;
+	if (H.Element == EArcElement::Fire && (bFireCreature || bFireImmune)) M = 0.f;
+	if (H.Element == EArcElement::Poison && bBones) M = 0.f;
+	M *= IncomingDamageMul(H);
+
+	const float Amount = FMath::RoundToFloat(H.Damage * M);
+	if (Amount > 0.f)
+	{
+		if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
+		if (Source) LastHitBy = Source;
+		if (!H.bDot)
+		{
+			++HurtCounter;
+			OnRep_Hurt();
+		}
+		const bool bHeroVictim = Team == EArcTeam::Heroes;
+		FLinearColor Col = bHeroVictim ? FLinearColor(1.f, 0.3f, 0.25f) : (H.Element != EArcElement::None ? Arc::ElementColor(H.Element) : FLinearColor(1.f, 0.9f, 0.7f));
+		if (GS && (!H.bDot || Amount >= 3.f))
+		{
+			GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-40, 40), FMath::FRandRange(-40, 40), GetVisualHeight() * 0.5f),
+				FString::FromInt(int32(Amount)), Col, Amount >= 40.f);
+		}
+		if (Source && Source->HasStatus(EArcStatus::Frenzy))
+		{
+			Source->Heal(Amount * 0.2f, false);
+		}
+	}
+	else if (M == 0.f && H.Element != EArcElement::None && !H.bDot)
+	{
+		FloatText(TEXT("Immunisé"), FLinearColor(0.7f, 0.7f, 0.7f));
+	}
+
+	if (H.Element != EArcElement::None) ApplyElement(H.Element, Source);
+	if (H.Stun > 0.f) AddStatus(EArcStatus::Stunned, H.Stun);
+	if (H.Bleed > 0.f) AddStatus(EArcStatus::Bleeding, H.Bleed);
+	if (H.Mark > 0.f) AddStatus(EArcStatus::Marked, H.Mark);
+	if (H.Push > 0.f && !bBoss && !bDead)
+	{
+		FVector D = GetActorLocation() - H.From;
+		D.Z = 0;
+		if (D.IsNearlyZero()) D = FVector(FMath::FRandRange(-1, 1), FMath::FRandRange(-1, 1), 0);
+		LaunchCharacter(D.GetSafeNormal() * H.Push + FVector(0, 0, 250), true, true);
+	}
+
+	// La foudre saute d'un conducteur à l'autre, et électrifie l'eau où l'on se tient.
+	if (H.Element == EArcElement::Lightning && !H.bNoChain)
+	{
+		ArcRules::LightningChain(this, Source, H.Damage);
+		if (bInWater && CurrentWater) CurrentWater->Electrify(Source, H.Damage);
+	}
+
+	if (Health <= 0.f && !bDead)
+	{
+		Kill(Source ? Source : LastHitBy.Get());
+	}
+	return Amount;
+}
+
+void AArcCharacterBase::Heal(float Amount, bool bShowText)
+{
+	if (!HasAuthority() || bDead || Amount <= 0.f) return;
+	const float Before = Health;
+	Health = FMath::Min(MaxHealth, Health + Amount);
+	if (bShowText && Health - Before >= 1.f)
+	{
+		FloatText(FString::Printf(TEXT("+%d"), int32(Health - Before)), FLinearColor(0.45f, 1.f, 0.45f));
+	}
+}
+
+void AArcCharacterBase::Kill(AArcCharacterBase* Killer)
+{
+	if (!HasAuthority() || bDead) return;
+	bDead = true;
+	Health = 0.f;
+	Status->Clear();
+	OnRep_Dead();
+	OnDied(Killer);
+	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>())
+	{
+		GM->NotifyDeath(this, Killer);
+	}
+}
+
+void AArcCharacterBase::OnRep_Dead()
+{
+	if (bDead)
+	{
+		GetCharacterMovement()->StopMovementImmediately();
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		DeathAge = 0.f;
+		if (StatusLight) StatusLight->SetIntensity(0.f);
+	}
+	else
+	{
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		if (Visual) Visual->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+}
+
+void AArcCharacterBase::OnRep_Hurt()
+{
+	LastHurtLocal = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+}
+
+void AArcCharacterBase::ServerLaunch_Implementation(FVector Velocity)
+{
+	if (bDead) return;
+	LaunchCharacter(Velocity, true, true);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Tick
+// ------------------------------------------------------------------------------------------------
+
+void AArcCharacterBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (bDead)
+	{
+		DeathAge += DeltaSeconds;
+		if (Visual)
+		{
+			const float P = FMath::Clamp(DeathAge / 0.5f, 0.f, 1.f);
+			Visual->SetRelativeRotation(FRotator(-85.f * P, 0, 0));
+		}
+		return;
+	}
+
+	UpdateWater(DeltaSeconds);
+	if (HasAuthority() || IsLocallyControlled())
+	{
+		UpdateMovementSpeed();
+		TryMantle();
+	}
+	if (HasAuthority())
+	{
+		ServerStatusTick(DeltaSeconds);
+	}
+	UpdateTint(DeltaSeconds);
+}
+
+void AArcCharacterBase::UpdateMovementSpeed()
+{
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	float K = SpeedMul;
+	if (HasStatus(EArcStatus::Chilled)) K *= 0.6f;
+	if (HasStatus(EArcStatus::Slowed)) K *= 0.5f;
+	if (HasStatus(EArcStatus::Frenzy)) K *= 1.15f;
+	if (bInWater && !bDeep && !bAquatic) K *= 0.75f;
+	if (bSinking) K *= 0.35f;
+	if (!CanAct()) K = 0.f;
+	M->MaxWalkSpeed = BaseSpeed * K;
+	M->MaxFlySpeed = bHovering ? BaseSpeed * K : BaseSpeed * K * (bAquatic ? 1.2f : 0.55f);
+}
+
+void AArcCharacterBase::UpdateWater(float Dt)
+{
+	UWorld* W = GetWorld();
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Loc = GetActorLocation();
+	const float Feet = Loc.Z - Half;
+
+	CurrentWater = bHovering ? nullptr : AArcWater::FindAt(W, Loc);
+	bInWater = CurrentWater && Feet < CurrentWater->SurfaceZ - 5.f;
+	bDeep = false;
+	if (CurrentWater)
+	{
+		const float Floor = ArcRules::FloorZ(W, Loc, 0.f, 3000.f);
+		bDeep = (CurrentWater->SurfaceZ - Floor) > 140.f;
+	}
+	bHeadUnder = bInWater && (Loc.Z + Half * 0.6f) < CurrentWater->SurfaceZ;
+
+	if (bInWater && !bWasInWater && W && W->GetNetMode() != NM_DedicatedServer)
+	{
+		AArcFx::Splash(W, FVector(Loc.X, Loc.Y, CurrentWater->SurfaceZ), 120.f, FLinearColor(0.6f, 0.8f, 1.f));
+	}
+	bWasInWater = bInWater;
+
+	if (bHovering || !(HasAuthority() || IsLocallyControlled())) return;
+
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	const bool bCanSwim = bAquatic || bSwimAlways || !(bMetal || HasStatus(EArcStatus::Stunned) || HasStatus(EArcStatus::Frozen));
+	if (bInWater && bDeep)
+	{
+		if (bCanSwim)
+		{
+			bSinking = false;
+			M->GravityScale = 1.f;
+			if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
+			const float Target = CurrentWater->SurfaceZ - Half * (bAquatic ? 0.9f : 0.45f);
+			M->Velocity.Z = FMath::Clamp((Target - Loc.Z) * 4.f, -400.f, 350.f);
+		}
+		else
+		{
+			// Étourdi, gelé ou en armure : on coule.
+			if (M->MovementMode == MOVE_Flying) M->SetMovementMode(MOVE_Falling);
+			M->GravityScale = 0.25f;
+			bSinking = true;
+		}
+	}
+	else
+	{
+		if (M->MovementMode == MOVE_Flying) M->SetMovementMode(MOVE_Falling);
+		M->GravityScale = 1.f;
+		bSinking = false;
+	}
+}
+
+void AArcCharacterBase::TryMantle()
+{
+	// Grimpe automatiquement un rebord bas (sortir d'un canal, d'un bassin, monter sur un muret).
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	if (bHovering || bSinking || !CanAct()) return;
+	if (M->MovementMode != MOVE_Walking && M->MovementMode != MOVE_Flying) return;
+	UWorld* W = GetWorld();
+	const double T = W->GetTimeSeconds();
+	if (T < NextMantle) return;
+	FVector Dir = GetLastMovementInputVector();
+	Dir.Z = 0;
+	if (Dir.SizeSquared() < 0.04f) return;
+	Dir.Normalize();
+
+	const float R = GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const float Feet = GetFeetZ();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ArcMantle), false, this);
+	FCollisionObjectQueryParams O(ECC_WorldStatic);
+	FHitResult Hit;
+	const FVector Start(GetActorLocation().X, GetActorLocation().Y, Feet + 30.f);
+	if (!W->LineTraceSingleByObjectType(Hit, Start, Start + Dir * (R + 45.f), O, Q)) return;
+
+	const FVector Top = FVector(GetActorLocation().X, GetActorLocation().Y, Feet) + Dir * (R + 55.f);
+	if (!W->LineTraceSingleByObjectType(Hit, Top + FVector(0, 0, 230.f), Top + FVector(0, 0, 25.f), O, Q)) return;
+	if (Hit.ImpactNormal.Z < 0.7f) return;
+	const float Height = Hit.ImpactPoint.Z - Feet;
+	if (Height < 35.f || Height > 210.f) return;
+
+	const float Vz = FMath::Sqrt(2.f * 980.f * (Height + 45.f));
+	const FVector V = Dir * 260.f + FVector(0, 0, Vz);
+	NextMantle = T + 0.6;
+	if (M->MovementMode == MOVE_Flying) M->SetMovementMode(MOVE_Falling);
+	LaunchCharacter(V, true, true);
+	if (!HasAuthority()) ServerLaunch(V);
+}
+
+void AArcCharacterBase::ServerStatusTick(float Dt)
+{
+	if (bInWater)
+	{
+		if (!HasStatus(EArcStatus::Wet) || Status->Remaining(EArcStatus::Wet) < 3.f) AddStatus(EArcStatus::Wet, 4.f);
+		if (HasStatus(EArcStatus::Burning)) Status->Remove(EArcStatus::Burning);
+		if (CurrentWater && CurrentWater->IsToxic()) AddStatus(EArcStatus::Poisoned, 2.f);
+	}
+	if (bHeadUnder && !bAquatic)
+	{
+		if (Status->Remaining(EArcStatus::Drowning) < 0.4f)
+		{
+			if (!HasStatus(EArcStatus::Drowning)) FloatText(TEXT("Coule !"), Arc::StatusColor(EArcStatus::Drowning), true);
+			Status->Add(EArcStatus::Drowning, 0.6f);
+		}
+	}
+
+	DotAccum += Dt;
+	if (DotAccum < 0.5f) return;
+	DotAccum -= 0.5f;
+
+	float Dps = 0.f;
+	EArcElement El = EArcElement::None;
+	if (HasStatus(EArcStatus::Burning)) { Dps += 10.f + MaxHealth * 0.01f; El = EArcElement::Fire; }
+	if (HasStatus(EArcStatus::Poisoned)) Dps += 6.f + MaxHealth * 0.006f;
+	if (HasStatus(EArcStatus::Bleeding)) Dps += 6.f;
+	if (HasStatus(EArcStatus::Drowning)) Dps += MaxHealth * 0.08f;
+	if (Dps > 0.f)
+	{
+		FArcHit H;
+		H.Damage = Dps * 0.5f;
+		H.bDot = true;
+		// pas d'élément ici : le feu déjà appliqué ne doit pas se ré-appliquer
+		(void)El;
+		AArcCharacterBase* Src = LastHitBy.Get();
+		// le dégât sur la durée ignore l'armure et les multiplicateurs du lanceur
+		if (!bGodMode) Health = FMath::Max(0.f, Health - H.Damage);
+		if (AArcGameState* GS = ArcRules::GS(this))
+		{
+			GS->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), FString::FromInt(FMath::RoundToInt(H.Damage)),
+				FLinearColor(0.9f, 0.6f, 0.4f) * 0.9f, false);
+		}
+		if (Health <= 0.f) Kill(Src);
+	}
+}
+
+void AArcCharacterBase::UpdateTint(float Dt)
+{
+	if (GetNetMode() == NM_DedicatedServer) return;
+	TintPhase += Dt;
+	FLinearColor Over = FLinearColor::Transparent;
+	float Glow = 0.f;
+	FLinearColor LightCol = FLinearColor::Black;
+	float LightI = 0.f;
+	const float Flick = 0.6f + 0.4f * FMath::Sin(TintPhase * 22.f);
+
+	if (HasStatus(EArcStatus::Frozen)) { Over = FLinearColor(0.75f, 0.95f, 1.f, 0.85f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
+	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 4.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 60.f * Flick; }
+	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 6.f * Flick; LightCol = Over; LightI = 70.f * Flick; }
+	else if (HasStatus(EArcStatus::Poisoned)) { Over = FLinearColor(0.4f, 1.f, 0.2f, 0.4f); Glow = 1.f; LightCol = Over; LightI = 8.f; }
+	else if (HasStatus(EArcStatus::Oiled)) { Over = FLinearColor(0.25f, 0.16f, 0.05f, 0.55f); }
+	else if (HasStatus(EArcStatus::Frenzy)) { Over = FLinearColor(1.f, 0.1f, 0.05f, 0.35f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
+	else if (HasStatus(EArcStatus::Shielded)) { Over = FLinearColor(0.5f, 0.85f, 1.f, 0.35f); Glow = 2.f; LightCol = Over; LightI = 20.f; }
+
+	const bool bWet = HasStatus(EArcStatus::Wet);
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float HurtK = FMath::Clamp(1.f - float(Now - LastHurtLocal) / 0.12f, 0.f, 1.f);
+
+	for (FArcTintPart& P : Tints)
+	{
+		if (!P.MID) continue;
+		FLinearColor C = P.Base;
+		if (bWet) C *= 0.6f;
+		C = FMath::Lerp(C, FLinearColor(Over.R, Over.G, Over.B), Over.A);
+		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.8f);
+		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 5.f);
+	}
+	if (StatusLight)
+	{
+		StatusLight->SetLightColor(LightCol);
+		StatusLight->SetIntensity(LightI);
+	}
+}

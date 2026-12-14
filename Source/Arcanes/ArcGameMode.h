@@ -1,0 +1,53 @@
+﻿// Boucle de jeu coop : manches de monstres de plus en plus nombreuses, boss toutes les 5 manches
+// (la Matriarche, puis Vorgath, puis les deux reviennent plus forts), butin entre les manches. Sans fin.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "ArcMonster.h"
+#include "ArcGameMode.generated.h"
+
+class AArcCharacterBase;
+class AArcHero;
+class AArcPlayerController;
+
+UCLASS()
+class ARCANES_API AArcGameMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	AArcGameMode();
+
+	virtual void StartPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
+
+	void NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Killer);
+	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
+
+private:
+	void StartRound(int32 N);
+	void StartBoss(bool bDragon);
+	void EndRound();
+	void Defeat();
+	void ResetRun();
+	void SpawnFromQueue();
+	void RefreshOil();
+	float HealthScale() const;
+	float DamageScale() const;
+	int32 NumHeroes(bool bAliveOnly) const;
+	TArray<AArcHero*> Heroes() const;
+	void DropRandomItem(const FVector& At, bool bBoss);
+	EArcMonsterKind RollKind() const;
+	class AArcGameState* GS() const;
+
+	TArray<EArcMonsterKind> Queue;
+	float SpawnCd = 0.f;
+	double NextPhase = 0.0;
+	bool bWaitingNext = true;
+	TMap<TWeakObjectPtr<AController>, double> RespawnAt;
+	int32 NextSlot = 0;
+	int32 BossesBeaten = 0;
+};

@@ -1,0 +1,482 @@
+﻿#include "ArcMonster.h"
+#include "ArcStatusComponent.h"
+#include "ArcProjectile.h"
+#include "ArcRules.h"
+#include "ArcWater.h"
+#include "ArcZone.h"
+#include "ArcGameState.h"
+#include "ArcHero.h"
+#include "AIController.h"
+#include "EngineUtils.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Net/UnrealNetwork.h"
+
+namespace
+{
+	TArray<FArcMonsterDef> BuildDefs()
+	{
+		TArray<FArcMonsterDef> D;
+		D.SetNum(int32(EArcMonsterKind::Dragon) + 1);
+		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
+		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
+		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.3f, 0.45f, 0.15f);
+
+		auto& Sq = D[int32(EArcMonsterKind::Squelette)];
+		Sq.Name = TEXT("Squelette archer"); Sq.Health = 50; Sq.Speed = 380; Sq.Damage = 12; Sq.Cooldown = 2.2f; Sq.Range = 1500; Sq.Windup = 0.6f;
+		Sq.bRanged = true; Sq.ProjSpeed = 1500; Sq.ProjSize = 14; Sq.bBones = true; Sq.XP = 12; Sq.Color = FLinearColor(0.85f, 0.82f, 0.7f);
+
+		auto& Ar = D[int32(EArcMonsterKind::Armure)];
+		Ar.Name = TEXT("Armure creuse"); Ar.Health = 170; Ar.Speed = 340; Ar.Damage = 18; Ar.Cooldown = 1.6f; Ar.Range = 220; Ar.Windup = 0.6f;
+		Ar.bMetal = true; Ar.Radius = 42; Ar.HalfHeight = 95; Ar.XP = 22; Ar.Color = FLinearColor(0.55f, 0.58f, 0.62f);
+
+		auto& Fo = D[int32(EArcMonsterKind::Follet)];
+		Fo.Name = TEXT("Feu follet"); Fo.Health = 40; Fo.Speed = 420; Fo.Damage = 10; Fo.Cooldown = 2.f; Fo.Range = 1100; Fo.Windup = 0.5f;
+		Fo.bRanged = true; Fo.ProjSpeed = 1100; Fo.ProjSize = 26; Fo.Element = EArcElement::Fire; Fo.bFire = true; Fo.bHover = true; Fo.XP = 14;
+		Fo.Radius = 30; Fo.HalfHeight = 40; Fo.Color = FLinearColor(1.f, 0.5f, 0.1f);
+
+		auto& Mu = D[int32(EArcMonsterKind::Mutant)];
+		Mu.Name = TEXT("Mutant toxique"); Mu.Health = 95; Mu.Speed = 430; Mu.Damage = 12; Mu.Cooldown = 2.f; Mu.Range = 950; Mu.Windup = 0.55f;
+		Mu.bRanged = true; Mu.ProjSpeed = 1100; Mu.ProjSize = 30; Mu.Element = EArcElement::Poison; Mu.bAquatic = true; Mu.XP = 16;
+		Mu.Radius = 40; Mu.HalfHeight = 75; Mu.Color = FLinearColor(0.35f, 0.6f, 0.15f);
+
+		auto& An = D[int32(EArcMonsterKind::Anguille)];
+		An.Name = TEXT("Anguillard"); An.Health = 85; An.Speed = 520; An.Damage = 14; An.Cooldown = 1.4f; An.Range = 200; An.Windup = 0.4f;
+		An.Element = EArcElement::Lightning; An.bAquatic = true; An.XP = 16; An.Radius = 36; An.HalfHeight = 80; An.Color = FLinearColor(0.15f, 0.3f, 0.45f);
+
+		auto& Og = D[int32(EArcMonsterKind::Ogre)];
+		Og.Name = TEXT("Ogre"); Og.Health = 360; Og.Speed = 330; Og.Damage = 34; Og.Cooldown = 2.6f; Og.Range = 300; Og.Windup = 0.95f; Og.AoE = 330;
+		Og.Radius = 75; Og.HalfHeight = 150; Og.XP = 45; Og.Color = FLinearColor(0.45f, 0.35f, 0.25f);
+
+		auto& Te = D[int32(EArcMonsterKind::Tentacule)];
+		Te.Name = TEXT("Tentacule"); Te.Health = 200; Te.Speed = 0; Te.Damage = 26; Te.Cooldown = 2.4f; Te.Range = 700; Te.Windup = 0.9f;
+		Te.bAquatic = true; Te.bHover = true; Te.Radius = 55; Te.HalfHeight = 200; Te.XP = 8; Te.Color = FLinearColor(0.45f, 0.15f, 0.5f);
+
+		auto& Pi = D[int32(EArcMonsterKind::Pieuvre)];
+		Pi.Name = TEXT("La Matriarche des égouts"); Pi.Health = 4200; Pi.Speed = 0; Pi.Damage = 20; Pi.Cooldown = 2.f; Pi.Range = 3000;
+		Pi.bAquatic = true; Pi.bHover = true; Pi.Radius = 230; Pi.HalfHeight = 240; Pi.XP = 300; Pi.Color = FLinearColor(0.35f, 0.1f, 0.4f);
+
+		auto& Dr = D[int32(EArcMonsterKind::Dragon)];
+		Dr.Name = TEXT("Vorgath, Fléau de Cendre"); Dr.Health = 5200; Dr.Speed = 1400; Dr.Damage = 38; Dr.Cooldown = 2.f; Dr.Range = 450;
+		Dr.bHover = true; Dr.bFire = false; Dr.Radius = 200; Dr.HalfHeight = 200; Dr.XP = 400; Dr.Color = FLinearColor(0.35f, 0.05f, 0.03f);
+		return D;
+	}
+}
+
+const FArcMonsterDef& AArcMonster::Def(EArcMonsterKind K)
+{
+	static const TArray<FArcMonsterDef> Defs = BuildDefs();
+	return Defs[FMath::Clamp(int32(K), 0, Defs.Num() - 1)];
+}
+
+bool AArcMonster::ParseKind(const FString& S, EArcMonsterKind& Out)
+{
+	const FString L = S.ToLower();
+	if (L == TEXT("gobelin")) { Out = EArcMonsterKind::Gobelin; return true; }
+	if (L == TEXT("squelette")) { Out = EArcMonsterKind::Squelette; return true; }
+	if (L == TEXT("armure")) { Out = EArcMonsterKind::Armure; return true; }
+	if (L == TEXT("follet")) { Out = EArcMonsterKind::Follet; return true; }
+	if (L == TEXT("mutant")) { Out = EArcMonsterKind::Mutant; return true; }
+	if (L == TEXT("anguille") || L == TEXT("anguillard")) { Out = EArcMonsterKind::Anguille; return true; }
+	if (L == TEXT("ogre")) { Out = EArcMonsterKind::Ogre; return true; }
+	if (L == TEXT("tentacule")) { Out = EArcMonsterKind::Tentacule; return true; }
+	return false;
+}
+
+AArcMonster::AArcMonster()
+{
+	Team = EArcTeam::Monsters;
+	AIControllerClass = AAIController::StaticClass();
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	SetNetUpdateFrequency(20.f);
+	GetCharacterMovement()->RotationRate = FRotator(0, 540, 0);
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+}
+
+AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float InHealthMul, float InDamageMul)
+{
+	if (!W) return nullptr;
+	const FArcMonsterDef& D = Def(K);
+	const FTransform T(FRotator(0, FMath::FRandRange(0, 360), 0), At + FVector(0, 0, D.HalfHeight + 10.f));
+	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (!M) return nullptr;
+	M->Kind = K;
+	M->HealthMul = InHealthMul;
+	M->DamageMul = InDamageMul;
+	M->FinishSpawning(T);
+	return M;
+}
+
+void AArcMonster::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AArcMonster, Kind);
+}
+
+void AArcMonster::BeginPlay()
+{
+	const FArcMonsterDef& D = Def(Kind);
+	GetCapsuleComponent()->SetCapsuleSize(D.Radius, D.HalfHeight);
+	Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight));
+	BaseSpeed = D.Speed;
+	bHovering = D.bHover;
+	if (HasAuthority())
+	{
+		MaxHealth = FMath::RoundToFloat(D.Health * HealthMul);
+		Health = MaxHealth;
+		bMetal = D.bMetal;
+		bFireCreature = D.bFire;
+		bBones = D.bBones;
+		bAquatic = D.bAquatic;
+		Armor = D.bMetal ? 0.3f : 0.f;
+		AttackCd = FMath::FRandRange(0.5f, 1.5f);
+		SpecialCd = FMath::FRandRange(3.f, 6.f);
+	}
+	if (bHovering) GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+	Super::BeginPlay();
+	BuildBody();
+}
+
+void AArcMonster::BuildBody()
+{
+	if (GetNetMode() == NM_DedicatedServer) return;
+	const FArcMonsterDef& D = Def(Kind);
+	const FLinearColor C = D.Color;
+	const FLinearColor Dark = C * 0.45f;
+	const FLinearColor Eye(1.f, 0.2f, 0.1f);
+	switch (Kind)
+	{
+	case EArcMonsterKind::Gobelin:
+		Part(TEXT("Cylinder"), FVector(0, 0, 30), FVector(0.35f, 0.35f, 0.55f), FRotator::ZeroRotator, Dark);
+		Part(TEXT("Sphere"), FVector(0, 0, 75), FVector(0.65f, 0.6f, 0.55f), FRotator::ZeroRotator, C);
+		Part(TEXT("Sphere"), FVector(8, 0, 112), FVector(0.45f), FRotator::ZeroRotator, C);
+		Part(TEXT("Cone"), FVector(0, -28, 120), FVector(0.12f, 0.12f, 0.35f), FRotator(0, 0, 70), C);
+		Part(TEXT("Cone"), FVector(0, 28, 120), FVector(0.12f, 0.12f, 0.35f), FRotator(0, 0, -70), C);
+		Part(TEXT("Sphere"), FVector(28, -9, 118), FVector(0.07f), FRotator::ZeroRotator, Eye, 8.f);
+		Part(TEXT("Sphere"), FVector(28, 9, 118), FVector(0.07f), FRotator::ZeroRotator, Eye, 8.f);
+		Part(TEXT("Cube"), FVector(30, 30, 70), FVector(0.6f, 0.06f, 0.1f), FRotator(0, 0, 0), FLinearColor(0.5f, 0.5f, 0.5f));
+		break;
+	case EArcMonsterKind::Squelette:
+		Part(TEXT("Cylinder"), FVector(0, -10, 40), FVector(0.08f, 0.08f, 0.8f), FRotator::ZeroRotator, C);
+		Part(TEXT("Cylinder"), FVector(0, 10, 40), FVector(0.08f, 0.08f, 0.8f), FRotator::ZeroRotator, C);
+		Part(TEXT("Cube"), FVector(0, 0, 115), FVector(0.25f, 0.45f, 0.6f), FRotator::ZeroRotator, C * 0.8f);
+		Part(TEXT("Sphere"), FVector(0, 0, 165), FVector(0.33f), FRotator::ZeroRotator, C);
+		Part(TEXT("Sphere"), FVector(14, -7, 168), FVector(0.06f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.8f, 1.f), 10.f);
+		Part(TEXT("Sphere"), FVector(14, 7, 168), FVector(0.06f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.8f, 1.f), 10.f);
+		Part(TEXT("Cylinder"), FVector(25, 30, 110), FVector(0.04f, 0.04f, 1.4f), FRotator::ZeroRotator, FLinearColor(0.35f, 0.25f, 0.15f));
+		break;
+	case EArcMonsterKind::Armure:
+		Part(TEXT("Cylinder"), FVector(0, -15, 45), FVector(0.3f, 0.3f, 0.9f), FRotator::ZeroRotator, C * 0.7f);
+		Part(TEXT("Cylinder"), FVector(0, 15, 45), FVector(0.3f, 0.3f, 0.9f), FRotator::ZeroRotator, C * 0.7f);
+		Part(TEXT("Cube"), FVector(0, 0, 130), FVector(0.55f, 0.85f, 0.8f), FRotator::ZeroRotator, C);
+		Part(TEXT("Cube"), FVector(0, 0, 190), FVector(0.4f, 0.4f, 0.4f), FRotator::ZeroRotator, C * 1.1f);
+		Part(TEXT("Cube"), FVector(21, 0, 192), FVector(0.02f, 0.3f, 0.05f), FRotator::ZeroRotator, FLinearColor(0.2f, 0.9f, 1.f), 10.f);
+		Part(TEXT("Cube"), FVector(40, 50, 110), FVector(1.4f, 0.1f, 0.2f), FRotator(20, 0, 0), C * 1.2f);
+		break;
+	case EArcMonsterKind::Follet:
+		Part(TEXT("Sphere"), FVector(0, 0, 40), FVector(0.7f), FRotator::ZeroRotator, FLinearColor(1.f, 0.55f, 0.1f), 15.f);
+		Part(TEXT("Sphere"), FVector(0, 0, 40), FVector(1.f), FRotator::ZeroRotator, FLinearColor(1.f, 0.25f, 0.02f), 6.f);
+		Part(TEXT("Cone"), FVector(0, 0, 90), FVector(0.5f, 0.5f, 0.8f), FRotator::ZeroRotator, FLinearColor(1.f, 0.8f, 0.3f), 15.f);
+		break;
+	case EArcMonsterKind::Mutant:
+		Part(TEXT("Sphere"), FVector(0, 0, 60), FVector(1.0f, 0.95f, 1.1f), FRotator::ZeroRotator, C);
+		Part(TEXT("Sphere"), FVector(25, 20, 110), FVector(0.4f), FRotator::ZeroRotator, FLinearColor(0.5f, 0.9f, 0.2f), 3.f);  // pustules
+		Part(TEXT("Sphere"), FVector(-15, -30, 95), FVector(0.3f), FRotator::ZeroRotator, FLinearColor(0.5f, 0.9f, 0.2f), 3.f);
+		Part(TEXT("Sphere"), FVector(10, 0, 130), FVector(0.45f), FRotator::ZeroRotator, C * 0.8f);
+		Part(TEXT("Sphere"), FVector(30, -8, 138), FVector(0.08f), FRotator::ZeroRotator, FLinearColor(0.8f, 1.f, 0.2f), 10.f);
+		Part(TEXT("Sphere"), FVector(30, 8, 138), FVector(0.08f), FRotator::ZeroRotator, FLinearColor(0.8f, 1.f, 0.2f), 10.f);
+		Part(TEXT("Cylinder"), FVector(0, -45, 60), FVector(0.15f, 0.15f, 0.9f), FRotator(0, 0, 25), Dark);
+		Part(TEXT("Cylinder"), FVector(0, 45, 60), FVector(0.15f, 0.15f, 0.9f), FRotator(0, 0, -25), Dark);
+		break;
+	case EArcMonsterKind::Anguille:
+		Part(TEXT("Cylinder"), FVector(0, 0, 80), FVector(0.45f, 0.45f, 1.5f), FRotator(10, 0, 0), C);
+		Part(TEXT("Sphere"), FVector(20, 0, 160), FVector(0.5f, 0.4f, 0.4f), FRotator::ZeroRotator, C);
+		Part(TEXT("Cube"), FVector(-5, 0, 110), FVector(0.05f, 0.05f, 1.2f), FRotator::ZeroRotator, FLinearColor(1.f, 0.95f, 0.4f), 6.f); // crête électrique
+		Part(TEXT("Sphere"), FVector(42, -10, 165), FVector(0.07f), FRotator::ZeroRotator, FLinearColor(1.f, 1.f, 0.5f), 12.f);
+		Part(TEXT("Sphere"), FVector(42, 10, 165), FVector(0.07f), FRotator::ZeroRotator, FLinearColor(1.f, 1.f, 0.5f), 12.f);
+		break;
+	case EArcMonsterKind::Ogre:
+		Part(TEXT("Cylinder"), FVector(0, -30, 60), FVector(0.6f, 0.6f, 1.2f), FRotator::ZeroRotator, Dark);
+		Part(TEXT("Cylinder"), FVector(0, 30, 60), FVector(0.6f, 0.6f, 1.2f), FRotator::ZeroRotator, Dark);
+		Part(TEXT("Sphere"), FVector(0, 0, 190), FVector(1.9f, 1.8f, 1.7f), FRotator::ZeroRotator, C);
+		Part(TEXT("Sphere"), FVector(35, 0, 285), FVector(0.7f), FRotator::ZeroRotator, C * 0.9f);
+		Part(TEXT("Sphere"), FVector(68, -14, 292), FVector(0.1f), FRotator::ZeroRotator, Eye, 8.f);
+		Part(TEXT("Sphere"), FVector(68, 14, 292), FVector(0.1f), FRotator::ZeroRotator, Eye, 8.f);
+		Part(TEXT("Cylinder"), FVector(60, 90, 170), FVector(0.4f, 0.4f, 1.8f), FRotator(-40, 0, 0), FLinearColor(0.3f, 0.2f, 0.1f)); // massue
+		break;
+	case EArcMonsterKind::Tentacule:
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const float K = 1.f - i * 0.13f;
+			Part(TEXT("Cylinder"), FVector(i * 6.f, 0, 40 + i * 65.f), FVector(0.9f * K, 0.9f * K, 0.7f), FRotator(i * 4.f, 0, 0), i % 2 ? C : C * 0.8f);
+			Part(TEXT("Sphere"), FVector(i * 6.f + 35.f * K, 0, 40 + i * 65.f), FVector(0.18f * K), FRotator::ZeroRotator, FLinearColor(0.9f, 0.6f, 0.8f), 1.f); // ventouses
+		}
+		Part(TEXT("Cone"), FVector(40, 0, 440), FVector(0.4f, 0.4f, 0.7f), FRotator(15, 0, 0), C);
+		break;
+	default:
+		break;
+	}
+}
+
+AArcCharacterBase* AArcMonster::FindTarget(float MaxDist) const
+{
+	AArcCharacterBase* Best = nullptr;
+	float BestD = MaxDist;
+	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+	{
+		AArcCharacterBase* C = *It;
+		if (C->IsDead() || !IsEnemyOf(C) || C->GetTeam() != EArcTeam::Heroes) continue;
+		const float D = FVector::Dist(C->GetActorLocation(), GetActorLocation());
+		if (D < BestD) { BestD = D; Best = C; }
+	}
+	return Best;
+}
+
+void AArcMonster::Face(const FVector& P, float Dt, float Rate)
+{
+	FVector D = P - GetActorLocation();
+	D.Z = 0;
+	if (D.SizeSquared() < 1.f) return;
+	const FRotator Want(0, D.Rotation().Yaw, 0);
+	SetActorRotation(FMath::RInterpTo(GetActorRotation(), Want, Dt, Rate));
+}
+
+void AArcMonster::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (IsDead()) return;
+	Life += DeltaSeconds;
+
+	// Animation locale : rebond de marche, flottement.
+	BobPhase += DeltaSeconds * (GetVelocity().Size2D() > 30.f ? 12.f : 2.f);
+	const FArcMonsterDef& D = Def(Kind);
+	if (Visual && Kind != EArcMonsterKind::Tentacule)
+	{
+		const float Bob = bHovering ? FMath::Sin(BobPhase * 0.8f) * 15.f : FMath::Abs(FMath::Sin(BobPhase)) * 6.f;
+		const float Lunge = WindupLeft > 0.f ? -15.f : 0.f;
+		Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight + Bob));
+		Visual->SetRelativeRotation(FRotator(Lunge, 0, 0));
+	}
+	else if (Visual && Kind == EArcMonsterKind::Tentacule)
+	{
+		const float Rise = FMath::Clamp(Life / 0.5f, 0.f, 1.f);
+		Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight - 400.f * (1.f - Rise)));
+		Visual->SetRelativeRotation(FRotator(12.f * FMath::Sin(Life * 2.3f) + (WindupLeft > 0 ? -25.f : 0.f), 0, 10.f * FMath::Cos(Life * 1.7f)));
+	}
+
+	if (HasAuthority())
+	{
+		ThinkAI(DeltaSeconds);
+	}
+}
+
+void AArcMonster::ThinkAI(float Dt)
+{
+	const FArcMonsterDef& D = Def(Kind);
+	AttackCd -= Dt;
+	SpecialCd -= Dt;
+
+	if (Kind == EArcMonsterKind::Tentacule && Life > 14.f)
+	{
+		// se retire sous l'eau (ce n'est pas une victoire : la Matriarche n'est pas blessée)
+		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSplash(GetActorLocation(), 220.f);
+		Destroy();
+		return;
+	}
+
+	if (!CanAct())
+	{
+		WindupLeft = 0.f;
+		return;
+	}
+
+	// Pouvoirs des mutants : ils transforment l'eau.
+	if (SpecialCd <= 0.f && IsInWater())
+	{
+		AArcGameState* GS = ArcRules::GS(this);
+		if (Kind == EArcMonsterKind::Mutant && GetCurrentWater())
+		{
+			GetCurrentWater()->Poison(6.f);
+			if (GS) GS->MulticastBurst(GetActorLocation(), 260.f, Arc::ElementColor(EArcElement::Poison));
+			SpecialCd = 8.f;
+		}
+		else if (Kind == EArcMonsterKind::Anguille && GetCurrentWater())
+		{
+			if (GS) GS->MulticastBurst(GetActorLocation(), 220.f, Arc::ElementColor(EArcElement::Lightning));
+			GetCurrentWater()->Electrify(this, 14.f * DamageMul);
+			SpecialCd = 5.f;
+		}
+	}
+
+	if (!Target.IsValid() || Target->IsDead() || FMath::FRand() < Dt * 0.5f)
+	{
+		Target = FindTarget();
+	}
+	AArcCharacterBase* T = Target.Get();
+	if (!T)
+	{
+		return;
+	}
+
+	const FVector ToT = T->GetActorLocation() - GetActorLocation();
+	const float Dist = ToT.Size2D();
+
+	if (WindupLeft > 0.f)
+	{
+		WindupLeft -= Dt;
+		if (!D.AoE) Face(T->GetActorLocation(), Dt, 3.f);
+		if (WindupLeft <= 0.f)
+		{
+			PerformAttack();
+			AttackCd = D.Cooldown;
+		}
+		return;
+	}
+
+	Face(T->GetActorLocation(), Dt);
+
+	const float Want = D.bRanged ? D.Range * 0.7f : D.Range * 0.85f;
+	if (D.Speed > 0.f && Dist > Want)
+	{
+		FVector Dir = ToT;
+		if (!bHovering) Dir.Z = 0;
+		else Dir.Z = (ArcRules::FloorZ(GetWorld(), GetActorLocation()) + 160.f - GetActorLocation().Z) / 300.f; // les follets flottent
+		AddMovementInput(Dir.GetSafeNormal(), 1.f);
+	}
+	else if (D.bRanged && Dist < D.Range * 0.35f && D.Speed > 0.f)
+	{
+		AddMovementInput(-ToT.GetSafeNormal2D(), 0.7f); // garde ses distances
+	}
+
+	if (AttackCd <= 0.f && Dist <= D.Range + T->GetSimpleCollisionRadius())
+	{
+		WindupLeft = D.Windup;
+		LockedTarget = T->GetActorLocation();
+		AArcGameState* GS = ArcRules::GS(this);
+		if (GS)
+		{
+			if (D.AoE > 0.f)
+			{
+				LockedTarget = GetActorLocation() + ToT.GetSafeNormal2D() * FMath::Min(Dist, D.Range * 0.7f);
+				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), LockedTarget), D.AoE, D.Windup);
+			}
+			else if (Kind == EArcMonsterKind::Tentacule)
+			{
+				const FVector A = GetActorLocation();
+				const FVector B = A + ToT.GetSafeNormal2D() * D.Range;
+				LockedTarget = B;
+				GS->MulticastTelegraphLine(ArcRules::GroundPoint(GetWorld(), A), ArcRules::GroundPoint(GetWorld(), B), 220.f, D.Windup);
+			}
+			else if (!D.bRanged)
+			{
+				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), GetActorLocation() + ToT.GetSafeNormal2D() * D.Range * 0.55f), D.Range * 0.5f, D.Windup);
+			}
+		}
+	}
+}
+
+void AArcMonster::PerformAttack()
+{
+	const FArcMonsterDef& D = Def(Kind);
+	UWorld* W = GetWorld();
+	AArcGameState* GS = ArcRules::GS(this);
+	AArcCharacterBase* T = Target.Get();
+
+	if (D.bRanged)
+	{
+		if (!T) return;
+		FArcAbility A;
+		A.Id = TEXT("monstre");
+		A.Damage = D.Damage;
+		A.Speed = D.ProjSpeed;
+		A.Size = D.ProjSize;
+		A.Element = D.Element;
+		A.Life = 3.f;
+		A.bArrow = Kind == EArcMonsterKind::Squelette;
+		A.Color = D.Element != EArcElement::None ? Arc::ElementColor(D.Element) : FLinearColor(0.8f, 0.75f, 0.6f);
+		if (Kind == EArcMonsterKind::Mutant)
+		{
+			A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = 200; A.LeaveDuration = 6;
+		}
+		const FVector From = GetActorLocation() + GetActorForwardVector() * (D.Radius + 30.f) + FVector(0, 0, 20);
+		FVector Dir = (T->GetActorLocation() + T->GetVelocity() * 0.25f) - From;
+		Dir.Z = 0;
+		AArcProjectile::Launch(W, A, From, Dir.GetSafeNormal(), this, 1.f);
+		return;
+	}
+
+	if (Kind == EArcMonsterKind::Tentacule)
+	{
+		// coup de fouet en ligne : mouille et repousse
+		const FVector A = GetActorLocation();
+		const FVector Dir = (LockedTarget - A).GetSafeNormal2D();
+		for (AArcCharacterBase* C : ArcRules::CharactersIn(W, A + Dir * D.Range * 0.5f, D.Range * 0.55f, 300.f))
+		{
+			if (!IsEnemyOf(C)) continue;
+			const FVector To = C->GetActorLocation() - A;
+			const float Along = FVector::DotProduct(To, Dir);
+			const float Side = FMath::Abs(FVector::CrossProduct(Dir, To.GetSafeNormal2D()).Z) * To.Size2D();
+			if (Along < 0.f || Along > D.Range || Side > 140.f) continue;
+			FArcHit H;
+			H.Damage = D.Damage;
+			H.Element = EArcElement::Water;
+			H.Push = 900.f;
+			H.From = A;
+			C->ReceiveHit(H, this);
+		}
+		if (GS)
+		{
+			for (int32 i = 1; i <= 4; ++i) GS->MulticastSplash(ArcRules::GroundPoint(W, A + Dir * D.Range * (i / 4.f)), 160.f);
+		}
+		return;
+	}
+
+	if (D.AoE > 0.f)
+	{
+		const FVector P = ArcRules::GroundPoint(W, LockedTarget);
+		for (AArcCharacterBase* C : ArcRules::CharactersIn(W, P, D.AoE, 250.f))
+		{
+			if (!IsEnemyOf(C)) continue;
+			FArcHit H;
+			H.Damage = D.Damage;
+			H.Stun = 0.6f;
+			H.Push = 700.f;
+			H.From = P;
+			H.bHeavy = true;
+			C->ReceiveHit(H, this);
+		}
+		if (GS)
+		{
+			GS->MulticastRing(P, D.AoE * 1.2f, FLinearColor(0.7f, 0.55f, 0.35f));
+			GS->MulticastBurst(P, D.AoE * 0.5f, FLinearColor(0.6f, 0.5f, 0.35f));
+		}
+		ArcRules::ElementAt(W, P, D.AoE, EArcElement::None, this, D.Damage);
+		return;
+	}
+
+	// mêlée : arc devant soi
+	const FVector Fwd = GetActorForwardVector();
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(W, GetActorLocation(), D.Range + 40.f, 200.f))
+	{
+		if (!IsEnemyOf(C)) continue;
+		const FVector To = (C->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		if (FVector::DotProduct(To, Fwd) < 0.2f) continue;
+		FArcHit H;
+		H.Damage = D.Damage;
+		H.Element = D.Element;
+		H.bHeavy = Kind == EArcMonsterKind::Armure;
+		H.From = GetActorLocation();
+		H.Push = Kind == EArcMonsterKind::Armure ? 500.f : 0.f;
+		C->ReceiveHit(H, this);
+	}
+	if (GS) GS->MulticastBurst(GetActorLocation() + Fwd * D.Range * 0.6f, 80.f, D.Element != EArcElement::None ? Arc::ElementColor(D.Element) : FLinearColor(1.f, 0.85f, 0.7f));
+}
+
+void AArcMonster::OnDied(AArcCharacterBase* Killer)
+{
+	SetLifeSpan(2.5f);
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastBurst(GetActorLocation(), 90.f + Def(Kind).Radius, Def(Kind).Color);
+	}
+}

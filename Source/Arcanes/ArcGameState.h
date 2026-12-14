@@ -1,0 +1,86 @@
+﻿// État de partie répliqué (manche, boss, phase) + relais des effets visuels vers tous les joueurs.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameStateBase.h"
+#include "ArcGameState.generated.h"
+
+class AArcCharacterBase;
+class AArcArena;
+
+UENUM()
+enum class EArcPhase : uint8
+{
+	Intermission, // pause entre deux manches : butin, soins
+	Fight,        // manche en cours
+	Boss,         // combat de boss
+	Defeat        // tout le groupe est tombé
+};
+
+UCLASS()
+class ARCANES_API AArcGameState : public AGameStateBase
+{
+	GENERATED_BODY()
+
+public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void BeginPlay() override;
+
+	UPROPERTY(Replicated)
+	int32 Round = 0;
+
+	UPROPERTY(Replicated)
+	int32 EnemiesLeft = 0;
+
+	UPROPERTY(Replicated)
+	EArcPhase Phase = EArcPhase::Intermission;
+
+	UPROPERTY(Replicated)
+	double PhaseEnd = 0.0;
+
+	UPROPERTY(Replicated)
+	TObjectPtr<AArcCharacterBase> Boss = nullptr;
+
+	UPROPERTY(Replicated)
+	FString BossName;
+
+	UPROPERTY(Replicated)
+	int32 BestRound = 0;
+
+	/** Points métalliques du décor (piliers) : relais de foudre. Rempli localement par l'arène. */
+	TArray<FVector> MetalPoints;
+
+	UPROPERTY()
+	TObjectPtr<AArcArena> Arena = nullptr;
+
+	// ----- Effets (serveur -> tout le monde) -----
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastBurst(FVector Loc, float Radius, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastRing(FVector Loc, float Radius, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastBeam(FVector A, FVector B, FLinearColor Color, bool bZigzag);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastTelegraph(FVector Loc, float Radius, float Life);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastTelegraphLine(FVector A, FVector B, float Width, float Life);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastSplash(FVector Loc, float Radius);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPillar(FVector Loc, float Radius, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastText(FVector Loc, const FString& Text, FLinearColor Color, bool bBig);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastAnnounce(const FString& Title, const FString& Sub, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastFeed(const FString& Line, FLinearColor Color);
+};

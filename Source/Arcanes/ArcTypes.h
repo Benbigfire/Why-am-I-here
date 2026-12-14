@@ -1,8 +1,18 @@
-// Types communs : éléments, statuts, paramètres de coups.
+﻿// Types communs : éléments, statuts, paramètres de coups.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "ArcTypes.generated.h"
+
+class UObject;
+class UWorld;
+class AActor;
+class USceneComponent;
+class UMeshComponent;
+class UStaticMeshComponent;
+class UStaticMesh;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 UENUM(BlueprintType)
 enum class EArcElement : uint8
@@ -113,16 +123,16 @@ namespace Arc
 	bool ParseStatus(const FString& S, EArcStatus& Out);
 
 	/** Charge une forme de base du moteur : Cube, Sphere, Cylinder, Cone, Plane. */
-	class UStaticMesh* Shape(const TCHAR* Name);
+	UStaticMesh* Shape(const TCHAR* Name);
 	/** Matériau de base : /Game/Arc/M_Arc s'il existe (paramètres Color + Glow), sinon BasicShapeMaterial. */
-	class UMaterialInterface* BaseMaterial();
+	UMaterialInterface* BaseMaterial();
 	/** Crée un matériau dynamique coloré sur un composant (slot 0). Glow > 0 = lumineux si M_Arc existe. */
-	class UMaterialInstanceDynamic* Paint(class UMeshComponent* Comp, const FLinearColor& Color, float Glow = 0.f);
-	void SetColor(class UMaterialInstanceDynamic* MID, const FLinearColor& Color, float Glow = 0.f);
+	UMaterialInstanceDynamic* Paint(UMeshComponent* Comp, const FLinearColor& Color, float Glow = 0.f);
+	void SetColor(UMaterialInstanceDynamic* MID, const FLinearColor& Color, float Glow = 0.f);
 	/** Ajoute un morceau de mesh visuel (sans collision) attaché à Parent. Utilisé pour bâtir les personnages. */
-	class UStaticMeshComponent* AddPart(class AActor* Owner, class USceneComponent* Parent, const TCHAR* ShapeName,
+	UStaticMeshComponent* AddPart(AActor* Owner, USceneComponent* Parent, const TCHAR* ShapeName,
 		const FVector& Loc, const FVector& Scale, const FRotator& Rot, const FLinearColor& Color, float Glow = 0.f);
 
 	/** Heure serveur partagée (statuts, recharges). */
-	double Now(const class UObject* WorldContext);
+	double Now(const UObject* WorldContext);
 }

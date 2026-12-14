@@ -1,0 +1,323 @@
+﻿#include "ArcPlayerController.h"
+#include "ArcHero.h"
+#include "ArcHUD.h"
+#include "ArcGameMode.h"
+#include "ArcFx.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "InputCoreTypes.h"
+
+AArcPlayerController::AArcPlayerController()
+{
+	bShowMouseCursor = true;
+	DefaultMouseCursor = EMouseCursor::Crosshairs;
+	bEnableClickEvents = false;
+}
+
+void AArcPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+	if (IsLocalController())
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen);
+		SetInputMode(Mode);
+	}
+}
+
+AArcHero* AArcPlayerController::GetHero() const
+{
+	return Cast<AArcHero>(GetPawn());
+}
+
+UInputAction* AArcPlayerController::MakeAction(const TCHAR* Name, bool bAxis2D, bool bAxis1D)
+{
+	UInputAction* A = NewObject<UInputAction>(this, FName(Name));
+	A->ValueType = bAxis2D ? EInputActionValueType::Axis2D : (bAxis1D ? EInputActionValueType::Axis1D : EInputActionValueType::Boolean);
+	Actions.Add(A);
+	return A;
+}
+
+void AArcPlayerController::MapKey(UInputAction* A, const FKey& K, bool bDeadZone)
+{
+	FEnhancedActionKeyMapping& M = Context->MapKey(A, K);
+	if (bDeadZone)
+	{
+		UInputModifierDeadZone* DZ = NewObject<UInputModifierDeadZone>(this);
+		DZ->LowerThreshold = 0.2f;
+		M.Modifiers.Add(DZ);
+	}
+}
+
+void AArcPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+
+	Context = NewObject<UInputMappingContext>(this, TEXT("ArcContext"));
+
+	UInputAction* Move = MakeAction(TEXT("Deplacer"));
+	UInputAction* Attack = MakeAction(TEXT("Attaque"));
+	UInputAction* S1 = MakeAction(TEXT("SortQ"));
+	UInputAction* S2 = MakeAction(TEXT("SortW"));
+	UInputAction* S3 = MakeAction(TEXT("SortE"));
+	UInputAction* S4 = MakeAction(TEXT("SortR"));
+	UInputAction* S5 = MakeAction(TEXT("Relique"));
+	UInputAction* Dodge = MakeAction(TEXT("Roulade"));
+	UInputAction* P1 = MakeAction(TEXT("Choix1"));
+	UInputAction* P2 = MakeAction(TEXT("Choix2"));
+	UInputAction* P3 = MakeAction(TEXT("Choix3"));
+	UInputAction* P4 = MakeAction(TEXT("Choix4"));
+	UInputAction* StickMove = MakeAction(TEXT("StickDeplacer"), true);
+	UInputAction* StickAim = MakeAction(TEXT("StickViser"), true);
+	UInputAction* ZoomA = MakeAction(TEXT("Zoom"), false, true);
+	UInputAction* Dbg = MakeAction(TEXT("Debug"));
+	UInputAction* DGod = MakeAction(TEXT("DbgDieu"));
+	UInputAction* DMon = MakeAction(TEXT("DbgMonstre"));
+	UInputAction* DLvl = MakeAction(TEXT("DbgNiveau"));
+	UInputAction* DRound = MakeAction(TEXT("DbgManche"));
+	UInputAction* DItem = MakeAction(TEXT("DbgObjet"));
+	UInputAction* DOcto = MakeAction(TEXT("DbgPieuvre"));
+	UInputAction* DDrag = MakeAction(TEXT("DbgDragon"));
+
+	MapKey(Move, EKeys::RightMouseButton);
+	MapKey(Attack, EKeys::LeftMouseButton);
+	MapKey(Attack, EKeys::Gamepad_RightTrigger);
+	// Q W E R (et A Z pour les claviers AZERTY)
+	MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A); MapKey(S1, EKeys::Gamepad_FaceButton_Left);
+	MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z); MapKey(S2, EKeys::Gamepad_FaceButton_Top);
+	MapKey(S3, EKeys::E); MapKey(S3, EKeys::Gamepad_FaceButton_Right);
+	MapKey(S4, EKeys::R); MapKey(S4, EKeys::Gamepad_RightShoulder);
+	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder);
+	MapKey(Dodge, EKeys::SpaceBar); MapKey(Dodge, EKeys::Gamepad_FaceButton_Bottom);
+	MapKey(P1, EKeys::One); MapKey(P1, EKeys::Gamepad_DPad_Left);
+	MapKey(P2, EKeys::Two); MapKey(P2, EKeys::Gamepad_DPad_Right);
+	MapKey(P3, EKeys::Three); MapKey(P3, EKeys::Gamepad_DPad_Up);
+	MapKey(P4, EKeys::Four); MapKey(P4, EKeys::Gamepad_DPad_Down);
+	MapKey(StickMove, EKeys::Gamepad_Left2D, true);
+	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
+	MapKey(ZoomA, EKeys::MouseWheelAxis);
+	MapKey(Dbg, EKeys::F2); MapKey(Dbg, EKeys::Gamepad_Special_Left);
+	MapKey(DGod, EKeys::F3);
+	MapKey(DMon, EKeys::F4);
+	MapKey(DLvl, EKeys::F5);
+	MapKey(DRound, EKeys::F6);
+	MapKey(DItem, EKeys::F7);
+	MapKey(DOcto, EKeys::F8);
+	MapKey(DDrag, EKeys::F9);
+
+	if (ULocalPlayer* LP = GetLocalPlayer())
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Sub = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+		{
+			Sub->AddMappingContext(Context, 0);
+		}
+	}
+
+	UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent);
+	if (!EIC) return;
+	EIC->BindAction(Move, ETriggerEvent::Started, this, &AArcPlayerController::OnMoveStarted);
+	EIC->BindAction(Move, ETriggerEvent::Triggered, this, &AArcPlayerController::OnMoveHeld);
+	EIC->BindAction(Attack, ETriggerEvent::Started, this, &AArcPlayerController::OnAttackStart);
+	EIC->BindAction(Attack, ETriggerEvent::Completed, this, &AArcPlayerController::OnAttackStop);
+	EIC->BindAction(S1, ETriggerEvent::Started, this, &AArcPlayerController::OnQ);
+	EIC->BindAction(S2, ETriggerEvent::Started, this, &AArcPlayerController::OnW);
+	EIC->BindAction(S3, ETriggerEvent::Started, this, &AArcPlayerController::OnE);
+	EIC->BindAction(S4, ETriggerEvent::Started, this, &AArcPlayerController::OnR);
+	EIC->BindAction(S5, ETriggerEvent::Started, this, &AArcPlayerController::OnRelic);
+	EIC->BindAction(Dodge, ETriggerEvent::Started, this, &AArcPlayerController::OnDodge);
+	EIC->BindAction(P1, ETriggerEvent::Started, this, &AArcPlayerController::OnPick1);
+	EIC->BindAction(P2, ETriggerEvent::Started, this, &AArcPlayerController::OnPick2);
+	EIC->BindAction(P3, ETriggerEvent::Started, this, &AArcPlayerController::OnPick3);
+	EIC->BindAction(P4, ETriggerEvent::Started, this, &AArcPlayerController::OnPick4);
+	EIC->BindAction(StickMove, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickMove);
+	EIC->BindAction(StickMove, ETriggerEvent::Completed, this, &AArcPlayerController::OnStickMoveStop);
+	EIC->BindAction(StickAim, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickAim);
+	EIC->BindAction(ZoomA, ETriggerEvent::Triggered, this, &AArcPlayerController::OnZoom);
+	EIC->BindAction(Dbg, ETriggerEvent::Started, this, &AArcPlayerController::ToggleDebug);
+	EIC->BindAction(DGod, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgGod);
+	EIC->BindAction(DMon, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgMonster);
+	EIC->BindAction(DLvl, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgLevel);
+	EIC->BindAction(DRound, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgRound);
+	EIC->BindAction(DItem, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgItem);
+	EIC->BindAction(DOcto, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgOcto);
+	EIC->BindAction(DDrag, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgDragon);
+}
+
+bool AArcPlayerController::CursorGround(FVector& Out) const
+{
+	FVector Origin, Dir;
+	if (!DeprojectMousePositionToWorld(Origin, Dir)) return false;
+	FHitResult Hit;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ArcCursor), false, GetPawn());
+	FCollisionObjectQueryParams O(ECC_WorldStatic);
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, Origin, Origin + Dir * 30000.f, O, Q))
+	{
+		Out = Hit.ImpactPoint;
+		return true;
+	}
+	// sinon, plan horizontal aux pieds du héros
+	const float PlaneZ = GetPawn() ? GetPawn()->GetActorLocation().Z - 90.f : 0.f;
+	if (FMath::Abs(Dir.Z) < 1e-3f) return false;
+	const float T = (PlaneZ - Origin.Z) / Dir.Z;
+	if (T <= 0) return false;
+	Out = Origin + Dir * T;
+	return true;
+}
+
+void AArcPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+	AArcHero* H = GetHero();
+	if (!H) return;
+
+	const double T = GetWorld()->GetTimeSeconds();
+	bGamepadAim = (T - LastStickAim) < 1.5;
+	if (bGamepadAim)
+	{
+		// Le stick droit vise dans sa direction ; écran = monde (caméra regarde vers +X).
+		FVector2D S = AimStick;
+		if (S.IsNearlyZero(0.2f))
+		{
+			const FVector F = H->GetActorForwardVector();
+			S = FVector2D(F.Y, F.X);
+		}
+		const FVector D = FVector(S.Y, S.X, 0).GetSafeNormal();
+		H->SetAim(H->GetActorLocation() + D * 900.f - FVector(0, 0, 90));
+	}
+	else
+	{
+		FVector P;
+		if (CursorGround(P)) H->SetAim(P);
+	}
+}
+
+void AArcPlayerController::OnMoveStarted(const FInputActionValue& V)
+{
+	FVector P;
+	if (CursorGround(P))
+	{
+		AArcFx::Ring(GetWorld(), P + FVector(0, 0, 4), 60.f, FLinearColor(0.4f, 1.f, 0.5f), 0.35f);
+	}
+	OnMoveHeld(V);
+}
+
+void AArcPlayerController::OnMoveHeld(const FInputActionValue& V)
+{
+	AArcHero* H = GetHero();
+	FVector P;
+	if (H && CursorGround(P)) H->SetMoveTarget(P);
+}
+
+void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
+}
+
+void AArcPlayerController::OnAttackStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->SetAttackHeld(false);
+}
+
+void AArcPlayerController::OnStickMove(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->SetStickMove(V.Get<FVector2D>());
+}
+
+void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->SetStickMove(FVector2D::ZeroVector);
+}
+
+void AArcPlayerController::OnStickAim(const FInputActionValue& V)
+{
+	AimStick = V.Get<FVector2D>();
+	LastStickAim = GetWorld()->GetTimeSeconds();
+}
+
+void AArcPlayerController::OnZoom(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->Zoom(V.Get<float>());
+}
+
+void AArcPlayerController::OnDodge(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->TryDodge();
+}
+
+void AArcPlayerController::CastSlot(int32 Slot)
+{
+	if (AArcHero* H = GetHero()) H->TryCast(Slot);
+}
+
+void AArcPlayerController::Pick(int32 Index)
+{
+	AArcHero* H = GetHero();
+	if (!H) return;
+	if (H->NeedsClassChoice()) H->ChooseClass(Index);
+	else H->ChooseOffer(Index);
+}
+
+void AArcPlayerController::ToggleDebug()
+{
+	if (AArcHUD* HUD = Cast<AArcHUD>(GetHUD())) HUD->bShowArcDebug = !HUD->bShowArcDebug;
+}
+
+void AArcPlayerController::Debug(FString Cmd, FString Arg)
+{
+	AArcHero* H = GetHero();
+	ServerDebug(Cmd, Arg, H ? H->GetAimPoint() : FVector::ZeroVector);
+}
+
+void AArcPlayerController::ServerDebug_Implementation(const FString& Cmd, const FString& Arg, FVector Aim)
+{
+	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>())
+	{
+		GM->HandleDebug(this, Cmd, Arg, Aim);
+	}
+}
+
+void AArcPlayerController::Arc_Aide()
+{
+	const TCHAR* Lines[] = {
+		TEXT("Arc_Heberger | Arc_Rejoindre <ip> | Arc_Classe guerrier/mage/clerc/archer"),
+		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/dragon"),
+		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
+		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
+		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
+	};
+	for (const TCHAR* L : Lines)
+	{
+		ClientMessage(L);
+		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(255, 220, 140), L);
+	}
+}
+
+void AArcPlayerController::Arc_Dieu() { Debug(TEXT("dieu")); }
+void AArcPlayerController::Arc_Monstre(const FString& Kind) { Debug(TEXT("monstre"), Kind); }
+void AArcPlayerController::Arc_Statut(const FString& Name) { Debug(TEXT("statut"), Name); }
+void AArcPlayerController::Arc_Element(const FString& Name) { Debug(TEXT("element"), Name); }
+void AArcPlayerController::Arc_Niveau() { Debug(TEXT("niveau")); }
+void AArcPlayerController::Arc_Manche(int32 Round) { Debug(TEXT("manche"), FString::FromInt(Round)); }
+void AArcPlayerController::Arc_Tuer() { Debug(TEXT("tuer")); }
+void AArcPlayerController::Arc_Objet(const FString& Id) { Debug(TEXT("objet"), Id); }
+void AArcPlayerController::Arc_Boss(const FString& Which) { Debug(TEXT("boss"), Which); }
+void AArcPlayerController::Arc_Classe(const FString& Id) { Debug(TEXT("classe"), Id); }
+
+void AArcPlayerController::Arc_Heberger()
+{
+	// Relance la carte en mode serveur : tes amis peuvent te rejoindre avec ton adresse IP (port UDP 7777).
+	const FString Map = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
+	ClientTravel(Map + TEXT("?listen"), TRAVEL_Absolute);
+}
+
+void AArcPlayerController::Arc_Rejoindre(const FString& Address)
+{
+	ClientTravel(Address, TRAVEL_Absolute);
+}

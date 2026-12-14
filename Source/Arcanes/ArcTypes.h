@@ -1,0 +1,128 @@
+// Types communs : éléments, statuts, paramètres de coups.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ArcTypes.generated.h"
+
+UENUM(BlueprintType)
+enum class EArcElement : uint8
+{
+	None,
+	Fire,
+	Cold,
+	Lightning,
+	Water,
+	Oil,
+	Poison
+};
+
+UENUM(BlueprintType)
+enum class EArcStatus : uint8
+{
+	Wet,        // Mouillé
+	Burning,    // En feu
+	Chilled,    // Refroidi
+	Frozen,     // Gelé
+	Shocked,    // Électrifié
+	Stunned,    // Étourdi
+	Oiled,      // Huilé
+	Poisoned,   // Empoisonné
+	Bleeding,   // Saignement
+	Marked,     // Marqué
+	Slowed,     // Ralenti
+	Drowning,   // Coule
+	Shielded,   // Bouclier / bulle
+	Frenzy,     // Frénésie
+	MAX UMETA(Hidden)
+};
+
+UENUM()
+enum class EArcTeam : uint8
+{
+	Heroes,
+	Monsters,
+	Neutral
+};
+
+/** Comment une capacité se manifeste. Ajouter une forme = un case dans AArcHero::ExecuteAbility. */
+UENUM()
+enum class EArcForm : uint8
+{
+	Melee,       // arc de frappe devant soi
+	Projectile,  // projectile (flèche, boule de feu...)
+	Cone,        // souffle / vague devant soi
+	Nova,        // zone autour de soi
+	Dash,        // charge vers l'avant
+	Chain,       // éclair qui rebondit de cible en cible
+	Zone,        // zone posée au réticule (nuage, pluie de flèches, tentacules)
+	Heal,        // soin de zone sur les alliés
+	Leap,        // bond vers le réticule
+	BackLeap,    // saut arrière
+	Blink        // téléportation au réticule
+};
+
+UENUM()
+enum class EArcZoneKind : uint8
+{
+	Oil,        // flaque d'huile (s'enflamme)
+	Fire,       // sol en feu
+	Puddle,     // flaque d'eau (mouille)
+	Ice,        // plaque de glace (marchable sur l'eau)
+	Toxic,      // boue toxique
+	StormCloud, // nuage d'orage : pluie + foudre
+	ArrowRain,  // pluie de flèches
+	Sanctuary,  // zone sacrée : soigne les alliés, brûle les ennemis
+	Tentacles,  // tentacules qui frappent
+	FireLine    // traînée de feu du dragon (télégraphiée)
+};
+
+UENUM()
+enum class EArcItemSlot : uint8
+{
+	Weapon,
+	Armor,
+	Relic   // capacité supplémentaire (touche 4)
+};
+
+/** Paramètres d'un coup. Tout passe par AArcCharacterBase::ReceiveHit. */
+USTRUCT()
+struct FArcHit
+{
+	GENERATED_BODY()
+
+	float Damage = 0.f;
+	EArcElement Element = EArcElement::None;
+	bool bHeavy = false;       // coup lourd : brise la glace
+	bool bProjectile = false;
+	bool bDot = false;         // dégât sur la durée (pas de recul, pas de gros chiffre)
+	bool bNoChain = false;     // la foudre ne rebondit plus
+	float Stun = 0.f;
+	float Bleed = 0.f;
+	float Push = 0.f;
+	float Mark = 0.f;
+	FVector From = FVector::ZeroVector;
+};
+
+namespace Arc
+{
+	FString StatusName(EArcStatus S);
+	FLinearColor StatusColor(EArcStatus S);
+	FLinearColor ElementColor(EArcElement E);
+	FString ElementName(EArcElement E);
+	EArcElement ParseElement(const FString& S);
+	bool ParseStatus(const FString& S, EArcStatus& Out);
+
+	/** Charge une forme de base du moteur : Cube, Sphere, Cylinder, Cone, Plane. */
+	class UStaticMesh* Shape(const TCHAR* Name);
+	/** Matériau de base : /Game/Arc/M_Arc s'il existe (paramètres Color + Glow), sinon BasicShapeMaterial. */
+	class UMaterialInterface* BaseMaterial();
+	/** Crée un matériau dynamique coloré sur un composant (slot 0). Glow > 0 = lumineux si M_Arc existe. */
+	class UMaterialInstanceDynamic* Paint(class UMeshComponent* Comp, const FLinearColor& Color, float Glow = 0.f);
+	void SetColor(class UMaterialInstanceDynamic* MID, const FLinearColor& Color, float Glow = 0.f);
+	/** Ajoute un morceau de mesh visuel (sans collision) attaché à Parent. Utilisé pour bâtir les personnages. */
+	class UStaticMeshComponent* AddPart(class AActor* Owner, class USceneComponent* Parent, const TCHAR* ShapeName,
+		const FVector& Loc, const FVector& Scale, const FRotator& Rot, const FLinearColor& Color, float Glow = 0.f);
+
+	/** Heure serveur partagée (statuts, recharges). */
+	double Now(const class UObject* WorldContext);
+}

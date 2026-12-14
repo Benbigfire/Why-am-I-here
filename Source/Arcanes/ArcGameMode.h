@@ -10,6 +10,7 @@
 class AArcCharacterBase;
 class AArcHero;
 class AArcPlayerController;
+class AArcStairs;
 
 UCLASS()
 class ARCANES_API AArcGameMode : public AGameModeBase
@@ -33,6 +34,11 @@ private:
 	void EndRound();
 	void Defeat();
 	void ResetRun();
+	void OpenStairs();
+	void UpdateDescent(float DeltaSeconds);
+	void Descend();
+	void SpawnTreasure();
+	void ClearFloor();
 	void SpawnFromQueue();
 	void RefreshOil();
 	float HealthScale() const;
@@ -50,4 +56,8 @@ private:
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;
 	int32 NextSlot = 0;
 	int32 BossesBeaten = 0;
+	float DescendHold = 0.f;
+
+	UPROPERTY()
+	TObjectPtr<AArcStairs> Stairs = nullptr;
 };

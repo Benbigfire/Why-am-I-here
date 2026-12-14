@@ -20,6 +20,10 @@ public:
 	void AddFeed(const FString& Line, const FLinearColor& Color);
 
 	bool bShowArcDebug = false;
+	bool bBigMap = false;
+
+	/** Nouvel étage : fondu au noir et carte à redécouvrir. */
+	void OnFloorChanged(int32 NewFloor);
 
 private:
 	struct FFloat { FVector Loc; FString Text; FLinearColor Color; bool bBig; float Age; };
@@ -33,6 +37,9 @@ private:
 	void DrawClassChoice(AArcHero* Me);
 	void DrawOffers(AArcHero* Me);
 	void DrawDebug();
+	void DrawIntro(class AArcIntro* Intro);
+	void DrawMap(AArcHero* Me);
+	void DashedLine(const FVector2D& A, const FVector2D& B, const FLinearColor& C, float Thick, float Dash, float Gap);
 
 	TArray<FFloat> Floats;
 	TArray<FLine> Feed;
@@ -42,4 +49,9 @@ private:
 	float U = 1.f; // échelle de l'écran
 	double LastTime = 0.0;
 	float HelpAge = 0.f;
+	float FloorFade = 0.f;
+
+	// brouillard de la carte : cases déjà vues par le groupe
+	TArray<uint8> Revealed;
+	int32 RevealedFloor = -1;
 };

@@ -11,6 +11,8 @@
 #include "ArcWater.h"
 #include "ArcStatusComponent.h"
 #include "ArcAbilities.h"
+#include "ArcStairs.h"
+#include "ArcSound.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
@@ -34,7 +36,8 @@ AArcGameState* AArcGameMode::GS() const
 void AArcGameMode::StartPlay()
 {
 	Super::StartPlay();
-	NextPhase = Arc::Now(this) + 10.0;
+	// laisse le temps à la cinématique d'ouverture (~29 s, on peut la passer)
+	NextPhase = Arc::Now(this) + 32.0;
 	bWaitingNext = true;
 	if (AArcGameState* G = GS())
 	{
@@ -42,6 +45,7 @@ void AArcGameMode::StartPlay()
 		G->PhaseEnd = NextPhase;
 	}
 	RefreshOil();
+	SpawnTreasure();
 }
 
 void AArcGameMode::PostLogin(APlayerController* NewPlayer)
@@ -99,19 +103,28 @@ int32 AArcGameMode::NumHeroes(bool bAliveOnly) const
 EArcMonsterKind AArcGameMode::RollKind() const
 {
 	const int32 R = GS() ? GS()->Round : 1;
+	const int32 Theme = AArcArena::Theme(GS() ? GS()->Floor : 1).Kind;
 	struct FW { EArcMonsterKind K; int32 MinRound; float W; };
 	const FW Table[] = {
 		{EArcMonsterKind::Gobelin, 1, 10.f}, {EArcMonsterKind::Squelette, 2, 6.f}, {EArcMonsterKind::Follet, 2, 4.f},
 		{EArcMonsterKind::Mutant, 3, 5.f}, {EArcMonsterKind::Anguille, 3, 4.f}, {EArcMonsterKind::Armure, 4, 4.f},
 		{EArcMonsterKind::Ogre, 6, 1.5f},
 	};
+	// chaque étage a ses habitants favoris : squelettes dans la crypte, follets et armures dans la forge
+	auto Weight = [Theme](const FW& E)
+	{
+		if (Theme == 1 && E.K == EArcMonsterKind::Squelette) return E.W * 2.5f;
+		if (Theme == 2 && (E.K == EArcMonsterKind::Follet || E.K == EArcMonsterKind::Armure)) return E.W * 2.f;
+		if (Theme == 0 && (E.K == EArcMonsterKind::Mutant || E.K == EArcMonsterKind::Anguille)) return E.W * 1.5f;
+		return E.W;
+	};
 	float Total = 0.f;
-	for (const FW& E : Table) if (R >= E.MinRound) Total += E.W;
+	for (const FW& E : Table) if (R >= E.MinRound) Total += Weight(E);
 	float Pick = FMath::FRand() * Total;
 	for (const FW& E : Table)
 	{
 		if (R < E.MinRound) continue;
-		Pick -= E.W;
+		Pick -= Weight(E);
 		if (Pick <= 0.f) return E.K;
 	}
 	return EArcMonsterKind::Gobelin;
@@ -290,12 +303,18 @@ void AArcGameMode::ResetRun()
 	}
 	RespawnAt.Reset();
 	BossesBeaten = 0;
+	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
 	if (G)
 	{
 		G->Round = 0;
 		G->Boss = nullptr;
 		G->Phase = EArcPhase::Intermission;
+		G->bStairsOpen = false;
+		G->bTreasureFound = false;
+		G->Floor = 1;
+		G->RebuildArena();
 	}
+	SpawnTreasure();
 	NextPhase = Arc::Now(this) + 10.0;
 	if (G) G->PhaseEnd = NextPhase;
 	bWaitingNext = true;
@@ -312,6 +331,12 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	if (G->Phase == EArcPhase::Defeat)
 	{
 		if (T >= NextPhase) ResetRun();
+		return;
+	}
+
+	if (G->Phase == EArcPhase::Descent)
+	{
+		UpdateDescent(DeltaSeconds);
 		return;
 	}
 
@@ -405,7 +430,7 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 			AArcPickup::Drop(W, LootAt + FVector(i * 200.f, 150, 0), EArcPickupKind::Item, Relic);
 		}
 		Queue.Reset();
-		EndRound();
+		OpenStairs();
 		return;
 	}
 
@@ -488,4 +513,131 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		H->SetClass(FName(*Arg.ToLower()));
 	}
+	else if (Cmd == TEXT("etage"))
+	{
+		Descend();
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Étages : trésor, escalier, descente
+// ------------------------------------------------------------------------------------------------
+
+void AArcGameMode::SpawnTreasure()
+{
+	AArcGameState* G = GS();
+	if (!G) return;
+	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It)
+	{
+		if (It->Kind == EArcPickupKind::Chest) It->Destroy();
+	}
+	if (!G->bTreasureFound)
+	{
+		AArcPickup::SpawnChest(GetWorld(), AArcArena::TreasureSpot(G->Floor));
+	}
+}
+
+void AArcGameMode::OpenStairs()
+{
+	AArcGameState* G = GS();
+	if (!G) return;
+	// les derniers sbires s'effondrent avec leur maître
+	TArray<AArcMonster*> Left;
+	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead()) Left.Add(*It);
+	}
+	for (AArcMonster* M : Left) M->Kill(nullptr);
+	Queue.Reset();
+
+	G->Phase = EArcPhase::Descent;
+	G->bStairsOpen = true;
+	bWaitingNext = true;
+	DescendHold = 0.f;
+	const FVector At = AArcArena::StairsSpot(G->Floor);
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (Stairs) Stairs->Destroy();
+	Stairs = GetWorld()->SpawnActor<AArcStairs>(AArcStairs::StaticClass(), FTransform(At), P);
+	for (AArcHero* H : Heroes())
+	{
+		if (H->IsDead()) H->Revive(AArcArena::HeroSpawn(H->PlayerSlot));
+		else H->Heal(H->GetMaxHealth());
+	}
+	RespawnAt.Reset();
+	G->MulticastAnnounce(TEXT("Un escalier s'ouvre dans le noir"), TEXT("Ramassez le butin, puis réunissez tout le groupe sur l'escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
+}
+
+void AArcGameMode::UpdateDescent(float DeltaSeconds)
+{
+	AArcGameState* G = GS();
+	if (!G || !Stairs) return;
+	const FVector At = Stairs->GetActorLocation();
+	int32 Needed = 0, On = 0;
+	for (AArcHero* H : Heroes())
+	{
+		if (H->IsDead())
+		{
+			H->Revive(AArcArena::HeroSpawn(H->PlayerSlot));
+			continue;
+		}
+		++Needed;
+		const FVector L = H->GetActorLocation();
+		if (FVector::Dist2D(L, At) < 380.f && FMath::Abs(L.Z - At.Z) < 300.f) ++On;
+	}
+	G->OnStairs = uint8(On);
+	G->NeededOnStairs = uint8(Needed);
+	if (Needed > 0 && On >= Needed)
+	{
+		DescendHold += DeltaSeconds;
+		if (DescendHold >= 2.5f) Descend();
+	}
+	else
+	{
+		DescendHold = 0.f;
+	}
+}
+
+void AArcGameMode::ClearFloor()
+{
+	Queue.Reset();
+	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
+	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
+}
+
+void AArcGameMode::Descend()
+{
+	AArcGameState* G = GS();
+	if (!G) return;
+	ClearFloor();
+	G->Boss = nullptr;
+	G->Floor += 1;
+	G->bTreasureFound = false;
+	G->bStairsOpen = false;
+	G->OnStairs = 0;
+	G->RebuildArena();
+
+	for (AArcHero* H : Heroes())
+	{
+		const FVector Spawn = AArcArena::HeroSpawn(H->PlayerSlot);
+		if (H->IsDead()) H->Revive(Spawn);
+		else
+		{
+			H->TeleportTo(Spawn, H->GetActorRotation());
+			H->Heal(H->GetMaxHealth());
+		}
+		H->ClientResetMove();
+	}
+	RespawnAt.Reset();
+
+	G->Phase = EArcPhase::Intermission;
+	bWaitingNext = true;
+	NextPhase = Arc::Now(this) + 14.0;
+	G->PhaseEnd = NextPhase;
+	RefreshOil();
+	SpawnTreasure();
+	G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
+	G->MulticastFeed(TEXT("Un coffre est caché quelque part : cherchez le X sur la carte"), FLinearColor(1.f, 0.8f, 0.35f));
 }

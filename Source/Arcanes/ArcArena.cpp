@@ -82,12 +82,12 @@ void AArcArena::Torch(const FVector& At, bool bBrazier)
 	if (bBrazier)
 	{
 		Box(Wall, At.X - 40, At.X + 40, At.Y - 40, At.Y + 40, At.Z, At.Z + 110);
-		UStaticMeshComponent* F = Arc::AddPart(this, RootComponent, TEXT("Cone"), At + FVector(0, 0, 150), FVector(0.7f, 0.7f, 0.9f), FRotator::ZeroRotator, FLinearColor(1.f, 0.5f, 0.1f), 12.f);
+		UStaticMeshComponent* F = Arc::AddPart(this, RootComponent, TEXT("Cone"), At + FVector(0, 0, 150), FVector(0.7f, 0.7f, 0.9f), FRotator::ZeroRotator, Th.Flame, 12.f);
 		F->SetCastShadow(false);
 	}
 	else
 	{
-		UStaticMeshComponent* F = Arc::AddPart(this, RootComponent, TEXT("Cone"), At, FVector(0.25f, 0.25f, 0.4f), FRotator::ZeroRotator, FLinearColor(1.f, 0.55f, 0.15f), 15.f);
+		UStaticMeshComponent* F = Arc::AddPart(this, RootComponent, TEXT("Cone"), At, FVector(0.25f, 0.25f, 0.4f), FRotator::ZeroRotator, Th.Flame, 15.f);
 		F->SetCastShadow(false);
 	}
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
@@ -98,7 +98,7 @@ void AArcArena::Torch(const FVector& At, bool bBrazier)
 	const float I = bBrazier ? 140.f : 70.f;
 	L->SetIntensity(I);
 	L->SetAttenuationRadius(bBrazier ? 1500.f : 1000.f);
-	L->SetLightColor(FLinearColor(1.f, 0.55f, 0.22f));
+	L->SetLightColor(Th.Flame);
 	L->SetCastShadows(bBrazier);
 	L->RegisterComponent();
 	Flames.Add(L);
@@ -107,24 +107,25 @@ void AArcArena::Torch(const FVector& At, bool bBrazier)
 
 void AArcArena::Tree(const FVector& At, float Scale)
 {
-	const FLinearColor Bark(0.15f, 0.1f, 0.07f);
-	Arc::AddPart(this, RootComponent, TEXT("Cylinder"), At + FVector(0, 0, 220 * Scale), FVector(0.45f, 0.45f, 4.4f) * Scale, FRotator(FMath::FRandRange(-6, 6), 0, FMath::FRandRange(-6, 6)), Bark);
+	const FLinearColor Bark = Th.Kind == 1 ? FLinearColor(0.22f, 0.22f, 0.25f) : FLinearColor(0.15f, 0.1f, 0.07f);
+	const FLinearColor Crown = Th.Kind == 1 ? FLinearColor(0.75f, 0.82f, 0.9f) : (Th.Kind == 2 ? FLinearColor(0.12f, 0.08f, 0.06f) : FLinearColor(0.08f, 0.14f, 0.07f));
+	Arc::AddPart(this, RootComponent, TEXT("Cylinder"), At + FVector(0, 0, 220 * Scale), FVector(0.45f, 0.45f, 4.4f) * Scale, FRotator(Rng.FRandRange(-6, 6), 0, Rng.FRandRange(-6, 6)), Bark);
 	for (int32 i = 0; i < 4; ++i)
 	{
-		const float A = FMath::FRand() * 360.f;
+		const float A = Rng.FRand() * 360.f;
 		Arc::AddPart(this, RootComponent, TEXT("Cylinder"), At + FVector(0, 0, (300 + i * 40) * Scale), FVector(0.12f, 0.12f, 2.2f) * Scale, FRotator(55, A, 0), Bark);
 	}
-	Arc::AddPart(this, RootComponent, TEXT("Sphere"), At + FVector(0, 0, 470 * Scale), FVector(2.6f, 2.6f, 1.8f) * Scale, FRotator::ZeroRotator, FLinearColor(0.08f, 0.14f, 0.07f));
+	Arc::AddPart(this, RootComponent, TEXT("Sphere"), At + FVector(0, 0, 470 * Scale), FVector(2.6f, 2.6f, 1.8f) * Scale, FRotator::ZeroRotator, Crown);
 }
 
 void AArcArena::BuildGeometry()
 {
-	Stone = MakeISM(TEXT("Cube"), FLinearColor(0.15f, 0.15f, 0.16f));
-	Wall = MakeISM(TEXT("Cube"), FLinearColor(0.09f, 0.085f, 0.09f));
-	Moss = MakeISM(TEXT("Cube"), FLinearColor(0.11f, 0.16f, 0.07f));
-	Wood = MakeISM(TEXT("Cube"), FLinearColor(0.32f, 0.2f, 0.1f));
+	Stone = MakeISM(TEXT("Cube"), Th.Stone);
+	Wall = MakeISM(TEXT("Cube"), Th.Wall);
+	Moss = MakeISM(TEXT("Cube"), Th.Moss);
+	Wood = MakeISM(TEXT("Cube"), Th.Wood);
 	Metal = MakeISM(TEXT("Cylinder"), FLinearColor(0.5f, 0.52f, 0.56f));
-	Columns = MakeISM(TEXT("Cylinder"), FLinearColor(0.2f, 0.19f, 0.18f));
+	Columns = MakeISM(TEXT("Cylinder"), Th.Stone * 1.3f);
 
 	// ----- Sol (sommet à 0) -----
 	struct FR { float X0, X1, Y0, Y1; };
@@ -226,19 +227,19 @@ void AArcArena::BuildGeometry()
 	}
 	for (int32 i = 0; i < 14; ++i)
 	{
-		const FVector P(FMath::FRandRange(-3800, -1200), FMath::FRandRange(500, 2500), 0);
-		Arc::AddPart(this, RootComponent, TEXT("Sphere"), P + FVector(0, 0, 25), FVector(FMath::FRandRange(0.8f, 1.6f), FMath::FRandRange(0.8f, 1.6f), 0.6f), FRotator::ZeroRotator, FLinearColor(0.1f, 0.18f, 0.06f));
+		const FVector P(Rng.FRandRange(-3800, -1200), Rng.FRandRange(500, 2500), 0);
+		Arc::AddPart(this, RootComponent, TEXT("Sphere"), P + FVector(0, 0, 25), FVector(Rng.FRandRange(0.8f, 1.6f), Rng.FRandRange(0.8f, 1.6f), 0.6f), FRotator::ZeroRotator, Th.Moss * 1.2f);
 	}
 
 	// ----- Éboulis -----
 	for (int32 i = 0; i < 20; ++i)
 	{
-		FVector P(FMath::FRandRange(-3700, 3700), FMath::FRandRange(-3700, 3700), 0);
+		FVector P(Rng.FRandRange(-3700, 3700), Rng.FRandRange(-3700, 3700), 0);
 		if (FMath::Abs(P.X) < 1200 && FMath::Abs(P.Y) < 1200) continue;
 		if (FMath::Abs(P.X) < 400 || FMath::Abs(P.Y) < 400) continue;
 		if (P.X < -1500 && P.X > -3900 && P.Y < -1700 && P.Y > -3600) continue;
-		const float S = FMath::FRandRange(0.6f, 1.5f);
-		Stone->AddInstance(FTransform(FRotator(FMath::FRandRange(0, 30), FMath::FRandRange(0, 360), FMath::FRandRange(0, 30)), P + FVector(0, 0, 20), FVector(S, S * 0.8f, S * 0.6f)), true);
+		const float S = Rng.FRandRange(0.6f, 1.5f);
+		Stone->AddInstance(FTransform(FRotator(Rng.FRandRange(0, 30), Rng.FRandRange(0, 360), Rng.FRandRange(0, 30)), P + FVector(0, 0, 20), FVector(S, S * 0.8f, S * 0.6f)), true);
 	}
 }
 
@@ -248,8 +249,8 @@ void AArcArena::BuildLighting()
 	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(this);
 	Moon->SetMobility(EComponentMobility::Movable);
 	Moon->SetupAttachment(RootComponent);
-	Moon->SetIntensity(3.f);
-	Moon->SetLightColor(FLinearColor(0.62f, 0.72f, 1.f));
+	Moon->SetIntensity(Th.MoonIntensity);
+	Moon->SetLightColor(Th.Moon);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
 	Moon->RegisterComponent();
@@ -260,16 +261,16 @@ void AArcArena::BuildLighting()
 	Sky->SourceType = ESkyLightSourceType::SLS_CapturedScene;
 	Sky->bRealTimeCapture = true;
 	Sky->SetIntensity(1.2f);
-	Sky->SetLightColor(FLinearColor(0.55f, 0.65f, 0.9f));
+	Sky->SetLightColor(Th.Sky);
 	Sky->SetLowerHemisphereColor(FLinearColor(0.05f, 0.06f, 0.08f));
 	Sky->RegisterComponent();
 
 	UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetRelativeLocation(FVector(0, 0, -200));
-	Fog->SetFogDensity(0.035f);
+	Fog->SetFogDensity(Th.FogDensity);
 	Fog->SetFogHeightFalloff(0.35f);
-	Fog->SetFogInscatteringColor(FLinearColor(0.08f, 0.11f, 0.16f));
+	Fog->SetFogInscatteringColor(Th.Fog);
 	Fog->SetVolumetricFog(true);
 	Fog->RegisterComponent();
 
@@ -309,7 +310,7 @@ void AArcArena::SpawnWaters()
 {
 	UWorld* W = GetWorld();
 	if (!W || W->GetNetMode() == NM_Client) return;
-	struct FWDef { float X0, X1, Y0, Y1, Surface, Floor; uint8 Group; bool bMurky; };
+	struct FWDef { float X0, X1, Y0, Y1, Surface, Bed; uint8 Group; bool bMurky; };
 	const FWDef Defs[] = {
 		{-1000, 1000, -1000, 1000, -60, -600, 1, false},  // bassin
 		{1000, Ext, -250, 250, -60, -120, 1, false},       // canaux
@@ -326,7 +327,7 @@ void AArcArena::SpawnWaters()
 		Wt->Min = FVector2D(D.X0, D.Y0);
 		Wt->Max = FVector2D(D.X1, D.Y1);
 		Wt->SurfaceZ = D.Surface;
-		Wt->FloorZ = D.Floor;
+		Wt->FloorZ = D.Bed;
 		Wt->Group = D.Group;
 		Wt->bMurky = D.bMurky;
 		Wt->FinishSpawning(T);
@@ -336,7 +337,11 @@ void AArcArena::SpawnWaters()
 void AArcArena::BeginPlay()
 {
 	Super::BeginPlay();
+	Th = Theme(Floor);
+	Rng.Initialize(7919 * Floor + 17);
 	BuildGeometry();
+	BuildBones();
+	BuildThemeDecor();
 	BuildLighting();
 	SpawnWaters();
 }
@@ -377,4 +382,243 @@ TArray<FVector> AArcArena::OilSpots()
 FVector AArcArena::HeroSpawn(int32 Index)
 {
 	return FVector(1900 + (Index % 2) * 250.f, 1500 + (Index / 2) * 250.f, 150.f);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Étages : ambiance, trésor, escalier
+// ------------------------------------------------------------------------------------------------
+
+FArcFloorTheme AArcArena::Theme(int32 InFloor)
+{
+	FArcFloorTheme R;
+	R.Kind = (FMath::Max(1, InFloor) - 1) % 3;
+	switch (R.Kind)
+	{
+	case 1: // Crypte gelée : pierre pâle, givre, feux bleus
+		R.Name = TEXT("La Crypte gelée");
+		R.Stone = FLinearColor(0.32f, 0.36f, 0.42f); R.Wall = FLinearColor(0.12f, 0.14f, 0.2f);
+		R.Moss = FLinearColor(0.7f, 0.76f, 0.82f); R.Wood = FLinearColor(0.25f, 0.22f, 0.22f);
+		R.Bone = FLinearColor(0.85f, 0.88f, 0.9f);
+		R.Fog = FLinearColor(0.25f, 0.32f, 0.45f); R.Flame = FLinearColor(0.45f, 0.75f, 1.f);
+		R.Moon = FLinearColor(0.75f, 0.85f, 1.f); R.Sky = FLinearColor(0.6f, 0.72f, 1.f);
+		R.FogDensity = 0.05f; R.MoonIntensity = 4.f;
+		break;
+	case 2: // Forge noyée : roche brûlée, braises, brume rouge
+		R.Name = TEXT("La Forge noyée");
+		R.Stone = FLinearColor(0.16f, 0.11f, 0.09f); R.Wall = FLinearColor(0.08f, 0.05f, 0.04f);
+		R.Moss = FLinearColor(0.18f, 0.16f, 0.15f); R.Wood = FLinearColor(0.2f, 0.12f, 0.07f);
+		R.Bone = FLinearColor(0.7f, 0.6f, 0.48f);
+		R.Fog = FLinearColor(0.25f, 0.09f, 0.04f); R.Flame = FLinearColor(1.f, 0.4f, 0.1f);
+		R.Moon = FLinearColor(1.f, 0.6f, 0.4f); R.Sky = FLinearColor(0.6f, 0.35f, 0.25f);
+		R.FogDensity = 0.04f; R.MoonIntensity = 2.f;
+		break;
+	default: // Égouts engloutis
+		R.Name = TEXT("Les Égouts engloutis");
+		R.Stone = FLinearColor(0.15f, 0.15f, 0.16f); R.Wall = FLinearColor(0.09f, 0.085f, 0.09f);
+		R.Moss = FLinearColor(0.11f, 0.16f, 0.07f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
+		R.Bone = FLinearColor(0.78f, 0.72f, 0.6f);
+		R.Fog = FLinearColor(0.08f, 0.11f, 0.16f); R.Flame = FLinearColor(1.f, 0.55f, 0.2f);
+		R.Moon = FLinearColor(0.62f, 0.72f, 1.f); R.Sky = FLinearColor(0.55f, 0.65f, 0.9f);
+		R.FogDensity = 0.035f; R.MoonIntensity = 3.f;
+		break;
+	}
+	return R;
+}
+
+FString AArcArena::FloorName(int32 InFloor)
+{
+	const FString Base = Theme(InFloor).Name;
+	return InFloor > 3 ? FString::Printf(TEXT("%s, profondeur %d"), *Base, InFloor) : Base;
+}
+
+FVector AArcArena::TreasureSpot(int32 InFloor)
+{
+	static const FVector Spots[] = {
+		FVector(-3400, 2000, 0), FVector(3400, -3400, 0), FVector(-3400, 3400, RampartZ), FVector(3400, 3400, RampartZ),
+		FVector(-3500, -1000, 0), FVector(1800, -2000, 0), FVector(-2800, -2650, RampartZ), FVector(3600, -600, 0),
+	};
+	return Spots[(FMath::Max(1, InFloor) * 5 + 2) % UE_ARRAY_COUNT(Spots)];
+}
+
+FVector AArcArena::StairsSpot(int32 InFloor)
+{
+	static const FVector Spots[] = { FVector(-2900, 1600, 0), FVector(-1300, -2600, 0), FVector(1600, 3000, 0), FVector(3300, 700, 0) };
+	return Spots[(FMath::Max(1, InFloor) * 3) % UE_ARRAY_COUNT(Spots)];
+}
+
+TArray<FVector> AArcArena::SkullPiles()
+{
+	return {
+		FVector(2350, 1250, 0), FVector(1500, 2150, 0), FVector(1200, 1550, 0), FVector(-2800, -2600, RampartZ),
+		FVector(2700, -3100, 0), FVector(-2500, 1500, 0), FVector(-3300, 3100, RampartZ), FVector(600, -1300, 0),
+	};
+}
+
+const TArray<FArcMapRect>& AArcArena::MapRects()
+{
+	static TArray<FArcMapRect> R;
+	if (R.Num() == 0)
+	{
+		auto Add = [](float X0, float X1, float Y0, float Y1, uint8 K) { R.Add({ X0, X1, Y0, Y1, K }); };
+		// sol
+		Add(1000, Ext, 250, Ext, 0); Add(250, 1000, 1000, Ext, 0);
+		Add(-Ext, -1000, 250, Ext, 0); Add(-1000, -250, 1000, Ext, 0);
+		Add(1000, Ext, -Ext, -250, 0); Add(250, 1000, -Ext, -1000, 0);
+		Add(-Ext, -1000, -1800, -250, 0); Add(-1000, -250, -Ext, -1000, 0);
+		Add(-1600, -1000, -Ext, -1800, 0); Add(-Ext, -1600, -Ext, -3500, 0); Add(-Ext, -3800, -3500, -1800, 0);
+		// eau
+		Add(-1000, 1000, -1000, 1000, 1);
+		Add(1000, Ext, -250, 250, 1); Add(-Ext, -1000, -250, 250, 1);
+		Add(-250, 250, 1000, Ext, 1); Add(-250, 250, -Ext, -1000, 1);
+		Add(-3800, -1600, -3500, -1800, 3);
+		// remparts
+		Add(2600, Ext, 2600, Ext, 2); Add(-Ext, -2600, 2600, Ext, 2); Add(-2600, 2600, 3500, Ext, 2);
+		Add(-3200, -2400, -1800, -1100, 2); Add(-3200, -2400, -Ext, -3500, 2);
+		// ponts et passerelles
+		Add(-2950, -2650, -3500, -1800, 4);
+		Add(2300, 2700, -260, 260, 4); Add(-2700, -2300, -260, 260, 4); Add(-260, 260, 2300, 2700, 4); Add(-260, 260, -2700, -2300, 4);
+		// murs de la salle en ruine
+		Add(1500, 2400, -1560, -1500, 5); Add(2800, 3800, -1560, -1500, 5); Add(1500, 1560, -2500, -1500, 5);
+		Add(1500, 1560, -3800, -2900, 5); Add(1500, 3800, -3860, -3800, 5);
+	}
+	return R;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Crânes et ossements : ceux qui sont arrivés ici avant nous
+// ------------------------------------------------------------------------------------------------
+
+void AArcArena::Skull(const FVector& At, float Yaw, float S, float Tilt)
+{
+	const FQuat Q = FRotator(Tilt, Yaw, 0.f).Quaternion();
+	const FRotator R = Q.Rotator();
+	auto Put = [&](UInstancedStaticMeshComponent* ISM, const FVector& Local, const FVector& Scale)
+	{
+		ISM->AddInstance(FTransform(R, At + Q.RotateVector(Local * S), Scale * S), true);
+	};
+	Put(BoneSpheres, FVector(0, 0, 17), FVector(0.30f, 0.26f, 0.27f));   // crâne
+	Put(BoneSpheres, FVector(9, 0, 9), FVector(0.20f, 0.22f, 0.16f));    // face
+	Put(BoneJaws, FVector(11, 0, 2), FVector(0.12f, 0.18f, 0.05f));      // mâchoire
+	Put(Sockets, FVector(16, 6, 15), FVector(0.08f));                    // orbites
+	Put(Sockets, FVector(16, -6, 15), FVector(0.08f));
+	Put(Sockets, FVector(19, 0, 9), FVector(0.03f, 0.04f, 0.05f));       // nez
+}
+
+void AArcArena::SkullPile(const FVector& At, int32 Count)
+{
+	const float Spread = 60.f * FMath::Sqrt(float(Count));
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const float A = Rng.FRand() * 2.f * PI;
+		const float D = Rng.FRand() * Spread;
+		const bool bStack = i > 2 && Rng.FRand() < 0.35f;
+		const FVector P = At + FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, bStack ? 26.f : 0.f);
+		Skull(P, Rng.FRandRange(0, 360), Rng.FRandRange(0.9f, 1.25f), Rng.FRandRange(-25, 25));
+	}
+	for (int32 i = 0; i < Count * 2; ++i)
+	{
+		const float A = Rng.FRand() * 2.f * PI;
+		const float D = Rng.FRand() * Spread * 1.3f;
+		const FVector P = At + FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 5.f);
+		const float Yaw = Rng.FRandRange(0, 360);
+		const float Len = Rng.FRandRange(0.35f, 0.6f);
+		BoneSticks->AddInstance(FTransform(FRotator(90.f, Yaw, 0.f), P, FVector(0.07f, 0.07f, Len)), true);
+		const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+		BoneSpheres->AddInstance(FTransform(FRotator::ZeroRotator, P + Dir * Len * 50.f, FVector(0.1f)), true);
+		BoneSpheres->AddInstance(FTransform(FRotator::ZeroRotator, P - Dir * Len * 50.f, FVector(0.1f)), true);
+	}
+}
+
+void AArcArena::BuildBones()
+{
+	BoneSpheres = MakeISM(TEXT("Sphere"), Th.Bone, false);
+	BoneSticks = MakeISM(TEXT("Cylinder"), Th.Bone * 0.9f, false);
+	BoneJaws = MakeISM(TEXT("Cube"), Th.Bone * 0.85f, false);
+	Sockets = MakeISM(TEXT("Sphere"), FLinearColor(0.01f, 0.01f, 0.01f), false);
+	for (UInstancedStaticMeshComponent* I : { BoneSpheres.Get(), BoneSticks.Get(), BoneJaws.Get(), Sockets.Get() })
+	{
+		I->SetCastShadow(true);
+	}
+
+	const int32 Counts[] = { 7, 9, 6, 4, 6, 5, 4, 5 };
+	const TArray<FVector> Piles = SkullPiles();
+	for (int32 i = 0; i < Piles.Num(); ++i)
+	{
+		SkullPile(Piles[i], Counts[i % UE_ARRAY_COUNT(Counts)]);
+	}
+
+	// crânes isolés, différents à chaque étage
+	int32 Placed = 0;
+	for (int32 Try = 0; Try < 200 && Placed < 26; ++Try)
+	{
+		const FVector P(Rng.FRandRange(-3800, 3800), Rng.FRandRange(-3800, 3800), 0.f);
+		bool bGround = false, bBlocked = false;
+		for (const FArcMapRect& R : MapRects())
+		{
+			const bool bIn = P.X > R.X0 + 60 && P.X < R.X1 - 60 && P.Y > R.Y0 + 60 && P.Y < R.Y1 - 60;
+			if (!bIn) continue;
+			if (R.Kind == 0) bGround = true;
+			else bBlocked = true;
+		}
+		if (!bGround || bBlocked) continue;
+		Skull(P, Rng.FRandRange(0, 360), Rng.FRandRange(0.85f, 1.15f), Rng.FRandRange(-40, 40));
+		++Placed;
+	}
+}
+
+void AArcArena::BuildThemeDecor()
+{
+	if (Th.Kind == 1)
+	{
+		// Crypte : sarcophages alignés et cristaux de givre
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const float Y = 1400.f + i * 550.f;
+			Box(Stone, 520, 740, Y - 110, Y + 110, 0, 75);
+			Box(Wall, 500, 760, Y - 125, Y + 125, 75, 95);
+		}
+		for (int32 i = 0; i < 30; ++i)
+		{
+			const FVector P(Rng.FRandRange(-3800, 3800), Rng.FRandRange(-3800, 3800), 0.f);
+			if (FMath::Abs(P.X) < 1100 && FMath::Abs(P.Y) < 1100) continue;
+			if (FMath::Abs(P.X) < 300 || FMath::Abs(P.Y) < 300) continue;
+			const float H = Rng.FRandRange(0.6f, 1.6f);
+			UStaticMeshComponent* C = Arc::AddPart(this, RootComponent, TEXT("Cone"), P + FVector(0, 0, 50 * H),
+				FVector(0.35f, 0.35f, H), FRotator(Rng.FRandRange(-15, 15), 0, Rng.FRandRange(-15, 15)), FLinearColor(0.6f, 0.85f, 1.f), 2.5f);
+			C->SetCastShadow(false);
+		}
+	}
+	else if (Th.Kind == 2)
+	{
+		// Forge : fissures de braise au sol et enclumes
+		for (int32 i = 0; i < 28; ++i)
+		{
+			const FVector P(Rng.FRandRange(-3800, 3800), Rng.FRandRange(-3800, 3800), 0.f);
+			if (FMath::Abs(P.X) < 1100 && FMath::Abs(P.Y) < 1100) continue;
+			if (FMath::Abs(P.X) < 300 || FMath::Abs(P.Y) < 300) continue;
+			UStaticMeshComponent* C = Arc::AddPart(this, RootComponent, TEXT("Cube"), P + FVector(0, 0, 1),
+				FVector(Rng.FRandRange(1.5f, 4.f), Rng.FRandRange(0.06f, 0.15f), 0.02f), FRotator(0, Rng.FRandRange(0, 180), 0), FLinearColor(1.f, 0.35f, 0.05f), 10.f);
+			C->SetCastShadow(false);
+		}
+		const FVector Anvils[] = { FVector(2100, -2300, 0), FVector(3300, -1900, 0), FVector(-1800, 3000, 0) };
+		for (const FVector& A : Anvils)
+		{
+			Box(Wall, A.X - 50, A.X + 50, A.Y - 40, A.Y + 40, 0, 70);
+			Box(Wall, A.X - 90, A.X + 90, A.Y - 45, A.Y + 45, 70, 100);
+		}
+	}
+	else
+	{
+		// Égouts : grilles rouillées dans les murs du bassin (décor sans collision)
+		const FVector Grates[] = { FVector(1000, 600, -90), FVector(-1000, -600, -90), FVector(600, -1000, -90), FVector(-600, 1000, -90) };
+		for (const FVector& G : Grates)
+		{
+			const bool bAlongY = FMath::Abs(G.X) > 900.f;
+			for (int32 b = -3; b <= 3; ++b)
+			{
+				const FVector Off = bAlongY ? FVector(0, b * 35.f, 0) : FVector(b * 35.f, 0, 0);
+				Arc::AddPart(this, RootComponent, TEXT("Cylinder"), G + Off, FVector(0.07f, 0.07f, 1.4f), FRotator::ZeroRotator, FLinearColor(0.35f, 0.2f, 0.12f));
+			}
+		}
+	}
 }

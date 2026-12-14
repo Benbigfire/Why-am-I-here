@@ -3,6 +3,7 @@
 #include "ArcHUD.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
+#include "ArcIntro.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -29,7 +30,24 @@ void AArcPlayerController::BeginPlay()
 		Mode.SetHideCursorDuringCapture(false);
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen);
 		SetInputMode(Mode);
+		// « Why Am I Here » : on se réveille sans savoir comment on est arrivé là
+		AArcIntro::Start(this, false);
 	}
+}
+
+bool AArcPlayerController::InIntro() const
+{
+	return AArcIntro::IsPlaying(GetWorld());
+}
+
+void AArcPlayerController::OnSkip()
+{
+	if (AArcIntro* I = AArcIntro::Get(GetWorld())) I->Skip();
+}
+
+void AArcPlayerController::ToggleMap()
+{
+	if (AArcHUD* HUD = Cast<AArcHUD>(GetHUD())) HUD->bBigMap = !HUD->bBigMap;
 }
 
 AArcHero* AArcPlayerController::GetHero() const
@@ -85,6 +103,9 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* DItem = MakeAction(TEXT("DbgObjet"));
 	UInputAction* DOcto = MakeAction(TEXT("DbgPieuvre"));
 	UInputAction* DDrag = MakeAction(TEXT("DbgDragon"));
+	UInputAction* DFloor = MakeAction(TEXT("DbgEtage"));
+	UInputAction* Skip = MakeAction(TEXT("Passer"));
+	UInputAction* MapA = MakeAction(TEXT("Carte"));
 
 	MapKey(Move, EKeys::RightMouseButton);
 	MapKey(Attack, EKeys::LeftMouseButton);
@@ -111,6 +132,9 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(DItem, EKeys::F7);
 	MapKey(DOcto, EKeys::F8);
 	MapKey(DDrag, EKeys::F9);
+	MapKey(DFloor, EKeys::F10);
+	MapKey(Skip, EKeys::Escape); MapKey(Skip, EKeys::Enter);
+	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_Special_Right);
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
 	{
@@ -148,6 +172,9 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(DItem, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgItem);
 	EIC->BindAction(DOcto, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgOcto);
 	EIC->BindAction(DDrag, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgDragon);
+	EIC->BindAction(DFloor, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgFloor);
+	EIC->BindAction(Skip, ETriggerEvent::Started, this, &AArcPlayerController::OnSkip);
+	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
 }
 
 bool AArcPlayerController::CursorGround(FVector& Out) const
@@ -200,6 +227,7 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 
 void AArcPlayerController::OnMoveStarted(const FInputActionValue& V)
 {
+	if (InIntro()) return;
 	FVector P;
 	if (CursorGround(P))
 	{
@@ -212,11 +240,12 @@ void AArcPlayerController::OnMoveHeld(const FInputActionValue& V)
 {
 	AArcHero* H = GetHero();
 	FVector P;
-	if (H && CursorGround(P)) H->SetMoveTarget(P);
+	if (H && !InIntro() && CursorGround(P)) H->SetMoveTarget(P);
 }
 
 void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
 {
+	if (InIntro()) return;
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
 }
 
@@ -248,18 +277,20 @@ void AArcPlayerController::OnZoom(const FInputActionValue& V)
 
 void AArcPlayerController::OnDodge(const FInputActionValue& V)
 {
+	if (InIntro()) { OnSkip(); return; }
 	if (AArcHero* H = GetHero()) H->TryDodge();
 }
 
 void AArcPlayerController::CastSlot(int32 Slot)
 {
+	if (InIntro()) return;
 	if (AArcHero* H = GetHero()) H->TryCast(Slot);
 }
 
 void AArcPlayerController::Pick(int32 Index)
 {
 	AArcHero* H = GetHero();
-	if (!H) return;
+	if (!H || InIntro()) return;
 	if (H->NeedsClassChoice()) H->ChooseClass(Index);
 	else H->ChooseOffer(Index);
 }
@@ -291,6 +322,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
+		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : descendre à l'étage suivant | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)
 	{
@@ -321,3 +353,10 @@ void AArcPlayerController::Arc_Rejoindre(const FString& Address)
 {
 	ClientTravel(Address, TRAVEL_Absolute);
 }
+
+void AArcPlayerController::Arc_Intro()
+{
+	AArcIntro::Start(this, true);
+}
+
+void AArcPlayerController::Arc_Etage() { Debug(TEXT("etage")); }

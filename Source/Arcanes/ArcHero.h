@@ -44,6 +44,10 @@ public:
 	void SetClass(FName NewClass);
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }
 
+	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
+	UFUNCTION(Client, Reliable)
+	void ClientResetMove();
+
 	// ----- Lecture (ATH) -----
 	const FArcKit& GetKit() const { return Kit; }
 	const FArcClassDef* GetClassDef() const { return ArcData::FindClass(ClassId); }
@@ -165,4 +169,6 @@ private:
 	TSet<TWeakObjectPtr<AArcCharacterBase>> DashHit;
 
 	float CastAnim = 0.f;
+	float StepTimer = 0.f;
+	bool bLyingForIntro = false;
 };

@@ -1,4 +1,5 @@
 ﻿#include "ArcProjectile.h"
+#include "ArcSound.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
 #include "ArcWater.h"
@@ -93,6 +94,13 @@ void AArcProjectile::BeginPlay()
 		Move->Velocity = GetActorForwardVector() * Speed;
 	}
 	BuildLook();
+	switch (Look)
+	{
+	case EArcProjLook::Arrow: ArcSound::Play(this, EArcSfx::Arrow, GetActorLocation(), 0.8f); break;
+	case EArcProjLook::Fireball: ArcSound::Play(this, EArcSfx::Whoosh, GetActorLocation(), 1.f); break;
+	case EArcProjLook::Orb: ArcSound::Play(this, EArcSfx::Zap, GetActorLocation(), 0.5f); break;
+	default: ArcSound::Play(this, EArcSfx::Whoosh, GetActorLocation(), 0.6f); break;
+	}
 }
 
 void AArcProjectile::BuildLook()

@@ -14,7 +14,8 @@ enum class EArcPickupKind : uint8
 {
 	HealthOrb,
 	EssenceOrb,
-	Item
+	Item,
+	Chest     // coffre au trésor de l'étage (marqué d'un X sur la carte)
 };
 
 UCLASS()
@@ -26,6 +27,8 @@ public:
 	AArcPickup();
 
 	static AArcPickup* Drop(UWorld* W, const FVector& At, EArcPickupKind Kind, FName ItemId = NAME_None);
+	/** Pose le coffre au trésor (sans rebond, ne disparaît pas). */
+	static AArcPickup* SpawnChest(UWorld* W, const FVector& Ground);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
@@ -45,6 +48,7 @@ private:
 	void OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
 	void TryGive(AArcHero* H);
+	void OpenChest(AArcHero* H);
 
 	UPROPERTY()
 	TObjectPtr<USphereComponent> Sphere;

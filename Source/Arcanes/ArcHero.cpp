@@ -5,6 +5,8 @@
 #include "ArcZone.h"
 #include "ArcGameState.h"
 #include "ArcGameMode.h"
+#include "ArcSound.h"
+#include "ArcIntro.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -290,6 +292,7 @@ void AArcHero::TryDodge()
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < DodgeReady) return;
 	DodgeReady = T + 1.1;
+	ArcSound::Play(this, EArcSfx::Whoosh, GetActorLocation(), 0.7f);
 	FVector D = GetLastMovementInputVector();
 	D.Z = 0;
 	if (D.SizeSquared() < 0.01f)
@@ -750,6 +753,31 @@ void AArcHero::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (IsDead()) return;
 
+	// Cinématique d'ouverture : les héros sont étendus au sol, inconscients, puis se relèvent.
+	const float Wake = AArcIntro::WakeAlpha(GetWorld());
+	if (Wake < 1.f && Visual)
+	{
+		const float Lie = 1.f - Wake;
+		Visual->SetRelativeRotation(FRotator(-85.f * Lie, 0.f, 8.f * FMath::Sin(Wake * PI)));
+		bLyingForIntro = true;
+	}
+	else if (bLyingForIntro && Visual)
+	{
+		Visual->SetRelativeRotation(FRotator::ZeroRotator);
+		bLyingForIntro = false;
+	}
+
+	// bruits de pas (sur chaque machine, ils résonnent dans le donjon)
+	if (GetCharacterMovement()->IsMovingOnGround() && GetVelocity().Size2D() > 150.f)
+	{
+		StepTimer -= DeltaSeconds;
+		if (StepTimer <= 0.f)
+		{
+			StepTimer = 0.36f;
+			ArcSound::Play(this, EArcSfx::Step, GetActorLocation() - FVector(0, 0, 90), IsLocallyControlled() ? 0.4f : 0.25f);
+		}
+	}
+
 	if (HasAuthority())
 	{
 		if (const FArcClassDef* C = ArcData::FindClass(ClassId))
@@ -788,7 +816,7 @@ void AArcHero::Tick(float DeltaSeconds)
 		}
 	}
 
-	if (IsLocallyControlled())
+	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()))
 	{
 		// déplacement : stick prioritaire, sinon clic droit
 		if (!StickMove.IsNearlyZero(0.15f))
@@ -816,4 +844,11 @@ void AArcHero::Tick(float DeltaSeconds)
 		const float K = FMath::Sin((CastAnim / 0.25f) * PI);
 		WeaponPivot->SetRelativeRotation(FRotator(-60.f * K, -40.f * K, 0));
 	}
+}
+
+void AArcHero::ClientResetMove_Implementation()
+{
+	bHasMoveTarget = false;
+	StickMove = FVector2D::ZeroVector;
+	DashLeft = 0.f;
 }

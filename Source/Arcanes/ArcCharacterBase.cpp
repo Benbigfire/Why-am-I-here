@@ -320,7 +320,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	if (H.Element == EArcElement::Lightning && !H.bNoChain)
 	{
 		ArcRules::LightningChain(this, Source, H.Damage);
-		if (bInWater && CurrentWater) CurrentWater->Electrify(Source, H.Damage);
+		if (bInWater && IsValid(CurrentWater)) CurrentWater->Electrify(Source, H.Damage);
 	}
 
 	if (Health <= 0.f && !bDead)

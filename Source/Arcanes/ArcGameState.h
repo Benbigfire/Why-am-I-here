@@ -3,10 +3,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
+#include "ArcSound.h"
 #include "ArcGameState.generated.h"
 
 class AArcCharacterBase;
 class AArcArena;
+class AArcAmbience;
 
 UENUM()
 enum class EArcPhase : uint8
@@ -14,7 +16,8 @@ enum class EArcPhase : uint8
 	Intermission, // pause entre deux manches : butin, soins
 	Fight,        // manche en cours
 	Boss,         // combat de boss
-	Defeat        // tout le groupe est tombé
+	Defeat,       // tout le groupe est tombé
+	Descent       // boss vaincu : l'escalier vers l'étage suivant est ouvert
 };
 
 UCLASS()
@@ -47,11 +50,37 @@ public:
 	UPROPERTY(Replicated)
 	int32 BestRound = 0;
 
+	// ----- Étages -----
+	UPROPERTY(ReplicatedUsing = OnRep_Floor)
+	int32 Floor = 1;
+
+	UPROPERTY(Replicated)
+	bool bTreasureFound = false;
+
+	UPROPERTY(Replicated)
+	bool bStairsOpen = false;
+
+	/** Héros réunis sur l'escalier / héros vivants (pour l'ATH). */
+	UPROPERTY(Replicated)
+	uint8 OnStairs = 0;
+
+	UPROPERTY(Replicated)
+	uint8 NeededOnStairs = 0;
+
+	/** Reconstruit le décor pour l'étage courant (serveur : appelé par le mode de jeu ; clients : à la réplication). */
+	void RebuildArena();
+
+	UFUNCTION()
+	void OnRep_Floor();
+
 	/** Points métalliques du décor (piliers) : relais de foudre. Rempli localement par l'arène. */
 	TArray<FVector> MetalPoints;
 
 	UPROPERTY()
 	TObjectPtr<AArcArena> Arena = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AArcAmbience> Ambience = nullptr;
 
 	// ----- Effets (serveur -> tout le monde) -----
 	UFUNCTION(NetMulticast, Unreliable)
@@ -83,4 +112,7 @@ public:
 
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastFeed(const FString& Line, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastSound(EArcSfx Sfx, FVector Loc, float Volume, bool b2D);
 };

@@ -3,9 +3,19 @@
 #include "ArcHUD.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
+#include "ArcWater.h"
+#include "ArcSound.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
+
+static AArcHUD* LocalHUD(const UWorld* W)
+{
+	if (!W) return nullptr;
+	APlayerController* PC = W->GetFirstPlayerController();
+	return PC ? Cast<AArcHUD>(PC->GetHUD()) : nullptr;
+}
 
 void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -17,58 +27,100 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, Boss);
 	DOREPLIFETIME(AArcGameState, BossName);
 	DOREPLIFETIME(AArcGameState, BestRound);
+	DOREPLIFETIME(AArcGameState, Floor);
+	DOREPLIFETIME(AArcGameState, bTreasureFound);
+	DOREPLIFETIME(AArcGameState, bStairsOpen);
+	DOREPLIFETIME(AArcGameState, OnStairs);
+	DOREPLIFETIME(AArcGameState, NeededOnStairs);
 }
 
 void AArcGameState::BeginPlay()
 {
 	Super::BeginPlay();
 	// Le décor statique est construit sur chaque machine (pas répliqué). L'eau et les zones viennent du serveur.
-	FActorSpawnParameters P;
-	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	Arena = GetWorld()->SpawnActor<AArcArena>(AArcArena::StaticClass(), FTransform::Identity, P);
+	RebuildArena();
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Ambience = GetWorld()->SpawnActor<AArcAmbience>(AArcAmbience::StaticClass(), FTransform::Identity, P);
+	}
 }
 
-static AArcHUD* LocalHUD(const UWorld* W)
+void AArcGameState::OnRep_Floor()
 {
-	if (!W) return nullptr;
-	APlayerController* PC = W->GetFirstPlayerController();
-	return PC ? Cast<AArcHUD>(PC->GetHUD()) : nullptr;
+	if (HasActorBegunPlay()) RebuildArena();
 }
+
+void AArcGameState::RebuildArena()
+{
+	UWorld* W = GetWorld();
+	if (!W) return;
+	if (Arena && Arena->Floor == Floor) return;
+	const bool bChanged = Arena != nullptr;
+	if (Arena) Arena->Destroy();
+	if (HasAuthority())
+	{
+		// l'eau est répliquée : le serveur la recrée avec le nouvel étage
+		for (TActorIterator<AArcWater> It(W); It; ++It) It->Destroy();
+	}
+	const FTransform T = FTransform::Identity;
+	Arena = W->SpawnActorDeferred<AArcArena>(AArcArena::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Arena)
+	{
+		Arena->Floor = Floor;
+		Arena->FinishSpawning(T);
+	}
+	if (bChanged)
+	{
+		if (AArcHUD* H = LocalHUD(W)) H->OnFloorChanged(Floor);
+		ArcSound::Play2D(this, EArcSfx::Descend, 0.9f);
+	}
+}
+
 
 void AArcGameState::MulticastBurst_Implementation(FVector Loc, float Radius, FLinearColor Color)
 {
 	AArcFx::Burst(GetWorld(), Loc, Radius, Color);
+	ArcSound::Play(this, Radius > 140.f ? EArcSfx::Boom : EArcSfx::Thump, Loc, FMath::Clamp(Radius / 250.f, 0.35f, 1.f));
 }
 
 void AArcGameState::MulticastRing_Implementation(FVector Loc, float Radius, FLinearColor Color)
 {
 	AArcFx::Ring(GetWorld(), Loc, Radius, Color);
+	ArcSound::Play(this, EArcSfx::Thump, Loc, 0.6f);
 }
 
 void AArcGameState::MulticastBeam_Implementation(FVector A, FVector B, FLinearColor Color, bool bZigzag)
 {
 	AArcFx::Beam(GetWorld(), A, B, Color, 0.28f, bZigzag, bZigzag ? 14.f : 30.f);
 	if (bZigzag) AArcFx::Beam(GetWorld(), A, B, FLinearColor::White, 0.15f, true, 6.f);
+	ArcSound::Play(this, bZigzag ? EArcSfx::Zap : EArcSfx::Whoosh, (A + B) * 0.5f, 0.9f);
+	if (bZigzag && FVector::Dist(A, B) > 900.f) ArcSound::Play(this, EArcSfx::Thunder, B, 0.7f);
 }
 
 void AArcGameState::MulticastTelegraph_Implementation(FVector Loc, float Radius, float Life)
 {
 	AArcFx::Telegraph(GetWorld(), Loc, Radius, Life);
+	ArcSound::Play(this, EArcSfx::Warn, Loc, 0.6f);
 }
 
 void AArcGameState::MulticastTelegraphLine_Implementation(FVector A, FVector B, float Width, float Life)
 {
 	AArcFx::TelegraphLine(GetWorld(), A, B, Width, Life);
+	ArcSound::Play(this, EArcSfx::Warn, A, 0.6f);
 }
 
 void AArcGameState::MulticastSplash_Implementation(FVector Loc, float Radius)
 {
 	AArcFx::Splash(GetWorld(), Loc, Radius, FLinearColor(0.5f, 0.75f, 1.f));
+	ArcSound::Play(this, EArcSfx::Splash, Loc, FMath::Clamp(Radius / 200.f, 0.4f, 1.f));
 }
 
 void AArcGameState::MulticastPillar_Implementation(FVector Loc, float Radius, FLinearColor Color)
 {
 	AArcFx::Pillar(GetWorld(), Loc, Radius, Color);
+	ArcSound::Play(this, EArcSfx::Summon, Loc, 0.45f);
 }
 
 void AArcGameState::MulticastText_Implementation(FVector Loc, const FString& Text, FLinearColor Color, bool bBig)
@@ -79,9 +131,16 @@ void AArcGameState::MulticastText_Implementation(FVector Loc, const FString& Tex
 void AArcGameState::MulticastAnnounce_Implementation(const FString& Title, const FString& Sub, FLinearColor Color)
 {
 	if (AArcHUD* H = LocalHUD(GetWorld())) H->Announce(Title, Sub, Color);
+	ArcSound::Play2D(this, EArcSfx::Gong, 0.7f);
 }
 
 void AArcGameState::MulticastFeed_Implementation(const FString& Line, FLinearColor Color)
 {
 	if (AArcHUD* H = LocalHUD(GetWorld())) H->AddFeed(Line, Color);
+}
+
+void AArcGameState::MulticastSound_Implementation(EArcSfx Sfx, FVector Loc, float Volume, bool b2D)
+{
+	if (b2D) ArcSound::Play2D(this, Sfx, Volume);
+	else ArcSound::Play(this, Sfx, Loc, Volume);
 }

@@ -4,6 +4,9 @@
 //  - Nord : remparts surélevés reliés par un chemin de ronde au-dessus du canal.
 //  - Sud-ouest : marais vaseux traversé par un pont de bois entre deux remparts.
 //  - Sud-est : salle en ruine avec flaques d'huile.  Nord-ouest : jardin mort.
+// Chaque étage garde ce plan mais change d'ambiance (Égouts, Crypte gelée, Forge noyée), de décor,
+// d'emplacement du trésor et de l'escalier. Le décor est tiré au sort avec une graine = étage,
+// donc identique sur toutes les machines.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -12,6 +15,24 @@
 
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;
+
+/** Ambiance d'un étage. */
+struct FArcFloorTheme
+{
+	FString Name;
+	FLinearColor Stone, Wall, Moss, Wood, Bone;
+	FLinearColor Fog, Flame, Moon, Sky;
+	float FogDensity = 0.035f;
+	float MoonIntensity = 3.f;
+	int32 Kind = 0; // 0 égouts, 1 crypte gelée, 2 forge noyée
+};
+
+/** Rectangle de la mini-carte (coordonnées monde). */
+struct FArcMapRect
+{
+	float X0, X1, Y0, Y1;
+	uint8 Kind; // 0 sol, 1 eau, 2 rempart, 3 marais, 4 pont, 5 mur de ruine
+};
 
 UCLASS()
 class ARCANES_API AArcArena : public AActor
@@ -30,12 +51,28 @@ public:
 	static FVector PoolCenter() { return FVector(0, 0, -60); }
 	static FVector LootCenter() { return FVector(2000, 1800, 0); }
 
+	// ----- Étages -----
+	static FArcFloorTheme Theme(int32 Floor);
+	static FString FloorName(int32 Floor);
+	static FVector TreasureSpot(int32 Floor);
+	static FVector StairsSpot(int32 Floor);
+	/** Tas de crânes fixes (la cinématique d'ouverture les filme). */
+	static TArray<FVector> SkullPiles();
+	static const TArray<FArcMapRect>& MapRects();
+
+	/** Étage construit (réglé avant FinishSpawning). */
+	int32 Floor = 1;
+
 private:
 	UInstancedStaticMeshComponent* MakeISM(const TCHAR* Shape, const FLinearColor& Color, bool bCollide = true);
 	void Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, float Y0, float Y1, float Z0, float Z1);
 	void Stairs(float X0, float X1, float Y0, float Y1, float TopZ, int32 Steps, int32 Axis, int32 Sign);
 	void Torch(const FVector& At, bool bBrazier);
 	void Tree(const FVector& At, float Scale);
+	void Skull(const FVector& At, float Yaw, float Scale, float Tilt = 0.f);
+	void SkullPile(const FVector& At, int32 Count);
+	void BuildBones();
+	void BuildThemeDecor();
 	void BuildGeometry();
 	void BuildLighting();
 	void SpawnWaters();
@@ -59,7 +96,22 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> Columns;
 
 	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> BoneSpheres;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> BoneSticks;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> BoneJaws;
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> Sockets;
+
+	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Flames;
+
+	FArcFloorTheme Th;
+	FRandomStream Rng;
 
 	TArray<float> FlameBase;
 	float Time = 0.f;

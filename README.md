@@ -1,10 +1,27 @@
-# Arène des Arcanes (Unreal Engine 5)
+# Why Am I Here (Unreal Engine 5)
+
+*Vous vous réveillez au fond d'un donjon, entourés de crânes. Aucun souvenir d'être arrivés ici.
+D'autres sont venus avant vous. Aucun n'est reparti.*
 
 Jeu d'action coop en vue de haut (style arène isométrique), dark fantasy, avec des éléments qui réagissent entre eux.
 Tout est en C++ : l'arène, les personnages et les effets sont construits par le code avec les formes de base du moteur.
 **Il n'y a aucune carte ni aucun fichier d'art à créer pour jouer.**
 
 ## Ce qu'il y a dans le jeu
+
+- **Cinématique d'ouverture** : gros plans sur les crânes de ceux venus avant vous, le bassin noir, un grand zoom
+  arrière sur le donjon, puis la caméra redescend sur vos héros étendus au sol qui se relèvent. Espace, Échap ou A
+  pour la passer ; `Arc_Intro` dans la console pour la revoir.
+- **Étages** : chaque étage dure 5 manches et se termine par un boss. Le boss vaincu, un **escalier** s'ouvre :
+  tout le groupe doit s'y tenir pour descendre. Chaque étage change d'ambiance (Égouts engloutis, Crypte gelée
+  aux feux bleus, Forge noyée rougeoyante, puis on recommence plus profond), de décor, de monstres favoris,
+  et cache un **coffre au trésor**.
+- **Carte au trésor** (en haut à droite, M ou Tab pour l'agrandir) : un parchemin aux bords brûlés qui se dessine
+  à mesure que le groupe explore, avec un **X rouge** sur le coffre, un chemin en pointillés jusqu'à lui,
+  puis jusqu'à l'escalier une fois le boss vaincu.
+- **Ambiance sonore avec écho** : tous les sons sont fabriqués par le code (gouttes, pas, éclairs, explosions,
+  rugissements au loin, nappe grave, vent glacé dans la crypte, enclumes dans la forge), avec un écho de pierre
+  intégré et une réverbération de grande salle.
 
 - **4 classes**, chacune avec une attaque de base (clic gauche) et 4 sorts (Q W E R) :
   - **Guerrier** : Taille, Charge, Tourbillon, Marteau lancé, Cri de guerre
@@ -44,10 +61,12 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Roulade | Espace | A |
 | Choisir classe / amélioration | 1 2 3 4 | Croix directionnelle |
 | Zoom | Molette | |
+| Carte (grande / petite) | M ou Tab | Bouton Menu |
+| Passer la cinématique | Espace, Échap ou Entrée | A |
 | Menu debug | F2 | Bouton Vue |
 
 Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
-F8 boss Matriarche, F9 boss Vorgath. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
+F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
 
 ## Installer et lancer (Windows)
 
@@ -105,9 +124,12 @@ Zippe le dossier `Windows` obtenu et envoie-le à tes amis (ils n'ont besoin ni 
 | `ArcZone` | Zones au sol : huile, feu, flaque, glace, poison, orage, pluie de flèches, sanctuaire, tentacules. |
 | `ArcWater` | Plans d'eau reliés : électrifiés ou empoisonnés ensemble. |
 | `ArcRules` | Règles du monde : chaînes de foudre, explosions d'huile, effet des éléments sur le décor. |
-| `ArcArena` | Construction de l'arène et de la lumière. |
-| `ArcGameMode` / `ArcGameState` | Manches, boss, butin, défaite, réseau des effets. |
-| `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface. |
+| `ArcArena` | Construction de l'arène, des ossements et de la lumière ; ambiance de chaque étage, emplacements du trésor et de l'escalier, plan de la carte. |
+| `ArcIntro` | Cinématique d'ouverture (plans de caméra, sous-titres, réveil des héros). |
+| `ArcSound` | Synthèse des sons avec écho, ambiance du donjon et réverbération. |
+| `ArcStairs` | Escalier vers l'étage suivant. |
+| `ArcGameMode` / `ArcGameState` | Manches, boss, étages, trésor, butin, défaite, réseau des effets et des sons. |
+| `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface (dont la carte au trésor). |
 
 **Ajouter une capacité** : dans `ArcAbilities.cpp`, crée un `FArcAbility` avec une forme existante
 (`Projectile`, `Melee`, `Cone`, `Nova`, `Dash`, `Chain`, `Zone`, `Heal`, `Leap`, `BackLeap`, `Blink`)

@@ -41,6 +41,8 @@ public:
 	UFUNCTION(Exec) void Arc_Classe(const FString& Id);
 	UFUNCTION(Exec) void Arc_Heberger();
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
+	UFUNCTION(Exec) void Arc_Intro();
+	UFUNCTION(Exec) void Arc_Etage();
 
 	UFUNCTION(Server, Reliable)
 	void ServerDebug(const FString& Cmd, const FString& Arg, FVector Aim);
@@ -77,6 +79,10 @@ private:
 	void OnDbgOcto() { Debug(TEXT("boss"), TEXT("pieuvre")); }
 	void OnDbgDragon() { Debug(TEXT("boss"), TEXT("dragon")); }
 	void ToggleDebug();
+	void ToggleMap();
+	void OnSkip();
+	bool InIntro() const;
+	void OnDbgFloor() { Debug(TEXT("etage")); }
 	void Debug(FString Cmd, FString Arg = FString());
 	bool CursorGround(FVector& Out) const;
 

@@ -6,6 +6,7 @@
 #include "Components/SceneComponent.h"
 #include "ArcModel.generated.h"
 
+class UArcHeroAnim;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
@@ -61,6 +62,7 @@ public:
 
 private:
 	void SetFace(EArcFace F);
+	void PoseHero(float Dt);
 	void Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offset = FVector::ZeroVector, const FVector& Scale = FVector::OneVector);
 
 	UPROPERTY()
@@ -68,6 +70,10 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> Faces;
+
+	/** Animations propres aux héros ; vide pour les autres. */
+	UPROPERTY()
+	TObjectPtr<UArcHeroAnim> HeroAnim;
 
 	TMap<FName, FVector> Pivots;
 	EArcFace Face = EArcFace::Count;

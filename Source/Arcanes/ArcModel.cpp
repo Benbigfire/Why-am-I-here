@@ -1,4 +1,5 @@
 #include "ArcModel.h"
+#include "ArcHeroAnim.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
@@ -94,6 +95,8 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 	}
 	M->Size = FMath::Clamp(Top / 220.f, 0.5f, 1.6f);
 	M->SetFace(EArcFace::Neutre);
+	M->HeroAnim = UArcHeroAnim::For(Owner, Model);
+	if (M->HeroAnim) M->PoseHero(0.f); // corps reconstruit en plein geste : pas d'image au repos
 	return M;
 }
 
@@ -132,16 +135,34 @@ void UArcModel::Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offs
 	C->SetRelativeScale3D(Scale);
 }
 
+void UArcModel::PoseHero(float Dt)
+{
+	for (const FArcHeroPiece& H : HeroAnim->Evaluate(Dt)) Pose(H.Name, H.Rot, H.Offset, H.Scale);
+	SetFace(EArcFace(HeroAnim->GetFace()));
+}
+
 void UArcModel::Animate(float Dt, const FArcPose& P)
 {
 	// Stop motion : la pose reste figée entre deux images. Seule l'image est saccadée, jamais le déplacement ni les coups.
 	// Un changement d'expression ou le départ d'une frappe tombe toujours sur une nouvelle image, pour rester lisible.
 	Held += Dt;
-	const bool bCue = P.Face != Face || (P.Strike > 0.f && !bStriking);
+	bool bCue = P.Face != Face || (P.Strike > 0.f && !bStriking);
+	if (HeroAnim)
+	{
+		bCue = HeroAnim->Watch(Dt, P);
+		// Les héros ont leur propre chute et leur propre réveil : on annule la bascule d'un bloc.
+		if (USceneComponent* Up = GetAttachParent()) Up->SetRelativeRotation(FRotator::ZeroRotator);
+	}
 	if (CVarArcStopMotion.GetValueOnGameThread() != 0 && !bCue && Held < 1.f / FMath::Clamp(CVarArcStopMotionFps.GetValueOnGameThread(), 2.f, 60.f)) return;
 	Dt = Held;
 	Held = 0.f;
 	bStriking = P.Strike > 0.f;
+
+	if (HeroAnim)
+	{
+		PoseHero(Dt);
+		return;
+	}
 
 	SetFace(P.Face);
 	if (P.Face == EArcFace::Mort) return; // la chute est faite par la racine du personnage

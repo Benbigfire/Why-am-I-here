@@ -1,4 +1,4 @@
-﻿#include "ArcCharacterBase.h"
+#include "ArcCharacterBase.h"
 #include "ArcStatusComponent.h"
 #include "ArcWater.h"
 #include "ArcRules.h"
@@ -13,6 +13,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
 
 AArcCharacterBase::AArcCharacterBase()
 {
@@ -315,6 +316,18 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		if (D.IsNearlyZero()) D = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), 0);
 		LaunchCharacter(D.GetSafeNormal() * H.Push + FVector(0, 0, 250), true, true);
 	}
+	else if (Amount > 0.f && !H.bDot && !bBoss && BaseSpeed > 0.f && Team == EArcTeam::Monsters && !H.From.IsZero())
+	{
+		// petit recul à chaque coup : l'ennemi accuse le choc (les gros bougent moins), sans pouvoir être bloqué en boucle
+		const double T = GetWorld()->GetTimeSeconds();
+		const FVector D = (GetActorLocation() - H.From).GetSafeNormal2D();
+		if (T >= NextFlinch && !D.IsNearlyZero())
+		{
+			NextFlinch = T + 0.3;
+			const float Weight = FMath::Clamp(34.f / GetCapsuleComponent()->GetScaledCapsuleRadius(), 0.3f, 1.1f);
+			GetCharacterMovement()->AddImpulse(D * (H.bHeavy ? 420.f : 280.f) * Weight, true);
+		}
+	}
 
 	// La foudre saute d'un conducteur à l'autre, et électrifie l'eau où l'on se tient.
 	if (H.Element == EArcElement::Lightning && !H.bNoChain)
@@ -327,6 +340,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	{
 		Kill(Source ? Source : LastHitBy.Get());
 	}
+	if (Source && Source != this && Amount > 0.f && !H.bDot) Source->OnDealtHit(this, H, Amount, bDead);
 	return Amount;
 }
 
@@ -373,7 +387,32 @@ void AArcCharacterBase::OnRep_Dead()
 
 void AArcCharacterBase::OnRep_Hurt()
 {
-	LastHurtLocal = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	UWorld* W = GetWorld();
+	LastHurtLocal = W ? W->GetTimeSeconds() : 0.0;
+	// Arrêt sur impact : le monstre touché se fige un instant, le coup paraît plus lourd. Jamais les héros ni les boss.
+	if (W && Team == EArcTeam::Monsters && !bBoss && !bDead && LastHurtLocal >= NextFreeze)
+	{
+		NextFreeze = LastHurtLocal + 0.25;
+		CustomTimeDilation = 0.05f;
+		FTimerHandle H;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { CustomTimeDilation = 1.f; }), 0.05f, false);
+	}
+}
+
+void AArcCharacterBase::UpdateHurtPunch()
+{
+	if (!Visual || Team != EArcTeam::Monsters || GetNetMode() == NM_DedicatedServer) return;
+	// Écrasement bref du corps au moment du choc, sur la racine : marche avec n'importe quel modèle.
+	const float T = float(GetWorld()->GetTimeSeconds() - LastHurtLocal) / 0.18f;
+	if (T >= 1.f)
+	{
+		if (bPunched) Visual->SetRelativeScale3D(FVector::OneVector);
+		bPunched = false;
+		return;
+	}
+	bPunched = true;
+	const float K = (bBoss ? 0.04f : 0.16f) * (1.f - T) * FMath::Cos(T * 5.f);
+	Visual->SetRelativeScale3D(FVector(1.f + K, 1.f + K, 1.f - K));
 }
 
 void AArcCharacterBase::ServerLaunch_Implementation(FVector Velocity)
@@ -389,6 +428,7 @@ void AArcCharacterBase::ServerLaunch_Implementation(FVector Velocity)
 void AArcCharacterBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateHurtPunch();
 
 	if (bDead)
 	{

@@ -1,4 +1,4 @@
-﻿#include "ArcSound.h"
+#include "ArcSound.h"
 #include "ArcArena.h"
 #include "ArcGameState.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -316,6 +316,29 @@ namespace ArcSynth
 			}
 			return ToPCM(B, 0.4f);
 		}
+		// Coups : pas d'écho, sinon le combat devient brouillon. Un claquement net + un corps grave très court.
+		case EArcSfx::Hit:
+		{
+			FSynth B(0.14f, 29);
+			AddNoise(B, 0.f, 0.05f, 700.f, 4500.f, [](float T) { return 1.1f * Env(T, 0.0005f, 0.010f); });
+			AddTone(B, 0.f, 0.13f, [](float T) { return 95.f + 160.f * FMath::Exp(-T * 55.f); }, [](float T) { return 0.9f * Env(T, 0.001f, 0.032f); });
+			return ToPCM(B, 0.7f);
+		}
+		case EArcSfx::HitHeavy:
+		{
+			FSynth B(0.26f, 30);
+			AddNoise(B, 0.f, 0.09f, 300.f, 3000.f, [](float T) { return 1.3f * Env(T, 0.0005f, 0.018f); });
+			AddTone(B, 0.f, 0.25f, [](float T) { return 55.f + 130.f * FMath::Exp(-T * 32.f); }, [](float T) { return 1.2f * Env(T, 0.001f, 0.065f); });
+			return ToPCM(B, 0.85f);
+		}
+		case EArcSfx::Kill:
+		{
+			FSynth B(0.4f, 31);
+			AddNoise(B, 0.f, 0.12f, 250.f, 3500.f, [](float T) { return 1.3f * Env(T, 0.0005f, 0.022f); });
+			AddTone(B, 0.f, 0.36f, [](float T) { return 48.f + 170.f * FMath::Exp(-T * 24.f); }, [](float T) { return 1.2f * Env(T, 0.001f, 0.09f); });
+			AddNoise(B, 0.05f, 0.2f, 1500.f, 6000.f, [](float T) { return 0.35f * Env(T, 0.005f, 0.05f); });
+			return ToPCM(B, 0.85f);
+		}
 		default:
 			break;
 		}
@@ -378,22 +401,22 @@ namespace ArcSynth
 
 namespace ArcSound
 {
-	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume)
+	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume, float Pitch)
 	{
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
 		USoundWaveProcedural* Wave = ArcSynth::MakeWave(Sfx);
-		UAudioComponent* AC = UGameplayStatics::SpawnSoundAtLocation(W, Wave, At, FRotator::ZeroRotator, Volume, 1.f, 0.f, ArcSynth::Attenuation());
+		UAudioComponent* AC = UGameplayStatics::SpawnSoundAtLocation(W, Wave, At, FRotator::ZeroRotator, Volume, Pitch, 0.f, ArcSynth::Attenuation());
 		// un son procédural ne s'arrête pas toujours seul à la fin des données : on le coupe après sa durée
 		if (AC) AC->StopDelayed(Wave->Duration + 0.1f);
 	}
 
-	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume)
+	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume, float Pitch)
 	{
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
 		USoundWaveProcedural* Wave = ArcSynth::MakeWave(Sfx);
-		UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, Wave, Volume);
+		UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, Wave, Volume, Pitch);
 		if (AC) AC->StopDelayed(Wave->Duration + 0.1f);
 	}
 }

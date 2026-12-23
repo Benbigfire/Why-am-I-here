@@ -1,4 +1,4 @@
-﻿// Projectile répliqué : flèches (vraies flèches), boules de feu (vraies boules), marteaux, orbes.
+// Projectile répliqué : flèches (vraies flèches), boules de feu (vraies boules), marteaux, orbes.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -38,7 +38,7 @@ public:
 
 	/** Serveur : tire un projectile décrit par une capacité. */
 	static AArcProjectile* Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src,
-		float DamageScale = 1.f, bool bIgnite = false);
+		float DamageScale = 1.f, bool bIgnite = false, AArcCharacterBase* AimTarget = nullptr, float BendDegPerSec = 0.f);
 
 	UPROPERTY(Replicated)
 	FLinearColor Color = FLinearColor::White;
@@ -90,6 +90,9 @@ private:
 	float DamageScale = 1.f;
 	bool bIgnite = false;
 	int32 BouncesLeft = 0;
+	/** Visée assistée : courbe très légèrement vers cette cible. */
+	TWeakObjectPtr<AArcCharacterBase> BendTarget;
+	float BendRate = 0.f;
 	bool bDone = false;
 	EArcTeam SourceTeam = EArcTeam::Neutral;
 	TWeakObjectPtr<AArcCharacterBase> Source;

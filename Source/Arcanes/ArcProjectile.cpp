@@ -1,5 +1,6 @@
-﻿#include "ArcProjectile.h"
+#include "ArcProjectile.h"
 #include "ArcSound.h"
+#include "ArcAim.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
 #include "ArcWater.h"
@@ -51,7 +52,7 @@ void AArcProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AArcProjectile, Element);
 }
 
-AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src, float InDamageScale, bool bInIgnite)
+AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src, float InDamageScale, bool bInIgnite, AArcCharacterBase* AimTarget, float BendDegPerSec)
 {
 	if (!W) return nullptr;
 	const FTransform T(Dir.Rotation(), From);
@@ -62,6 +63,8 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	P->bIgnite = bInIgnite;
 	P->BouncesLeft = Ab.Bounces;
 	P->Source = Src;
+	P->BendTarget = AimTarget;
+	P->BendRate = BendDegPerSec;
 	P->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
 	P->Color = bInIgnite ? Arc::ElementColor(EArcElement::Fire) : Ab.Color;
 	P->Size = Ab.Size;
@@ -195,6 +198,15 @@ void AArcProjectile::Tick(float DeltaSeconds)
 	}
 
 	if (!HasAuthority() || bDone) return;
+	if (AArcCharacterBase* T = BendRate > 0.f ? BendTarget.Get() : nullptr)
+	{
+		if (T->IsDead() || AlreadyHit.Num() > 0) BendTarget.Reset();
+		else
+		{
+			const FVector To = ArcAim::LeadPoint(GetActorLocation(), T->GetActorLocation(), T->GetVelocity(), Speed, FArcAimTuning().Lead);
+			Move->Velocity = ArcAim::Bend(Move->Velocity, GetActorLocation(), To, BendRate * DeltaSeconds);
+		}
+	}
 	// L'eau arrête les projectiles : c'est là que le froid gèle et que la foudre électrifie.
 	if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
 	{

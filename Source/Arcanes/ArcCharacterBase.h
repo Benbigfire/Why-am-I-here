@@ -1,4 +1,4 @@
-﻿// Base commune des héros, monstres et boss : vie, statuts, règles élémentaires, eau, escalade.
+// Base commune des héros, monstres et boss : vie, statuts, règles élémentaires, eau, escalade.
 // Les règles sont indépendantes les unes des autres : c'est leur combinaison qui crée les situations
 // (étourdi dans l'eau profonde = on coule, mouillé + foudre = étourdi, huilé + feu = explosion...).
 #pragma once
@@ -111,6 +111,8 @@ public:
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) {}
 	virtual float IncomingDamageMul(const FArcHit& Hit) const { return 1.f; }
+	/** Serveur : ce personnage vient de toucher quelqu'un (retour de coup pour le joueur). */
+	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) {}
 	virtual float OutgoingDamageMul(EArcElement El) const;
 	virtual void UpdateMovementSpeed();
 
@@ -165,6 +167,7 @@ private:
 	void TryMantle();
 	void ServerStatusTick(float Dt);
 	void UpdateTint(float Dt);
+	void UpdateHurtPunch();
 
 	UPROPERTY()
 	TObjectPtr<AArcWater> CurrentWater = nullptr;
@@ -177,4 +180,7 @@ private:
 	double NextMantle = 0.0;
 	float DotAccum = 0.f;
 	float TintPhase = 0.f;
+	bool bPunched = false;
+	double NextFlinch = 0.0;
+	double NextFreeze = 0.0;
 };

@@ -1,4 +1,4 @@
-﻿// Héros joué. Vue isométrique : la caméra est indépendante, le héros se tourne vers sa cible.
+// Héros joué. Vue isométrique : la caméra est indépendante, le héros se tourne vers sa cible.
 // Toutes les capacités passent par ExecuteAbility (serveur), décrites par les données d'ArcAbilities.
 #pragma once
 
@@ -28,9 +28,13 @@ public:
 	void SetMoveTarget(const FVector& Target);
 	void ClearMoveTarget() { bHasMoveTarget = false; }
 	void SetStickMove(const FVector2D& Stick) { StickMove = Stick; }
-	void SetAim(const FVector& Point) { AimPoint = Point; }
+	void SetAim(const FVector& Point) { AimPoint = Point; bAimRay = false; }
+	/** Souris : garde aussi le rayon caméra -> curseur, pour viser le corps qu'on voit et pas le sol derrière. */
+	void SetAimRay(const FVector& Point, const FVector& RayO, const FVector& RayD) { AimPoint = Point; AimRayO = RayO; AimRayD = RayD; bAimRay = true; }
 	void SetAttackHeld(bool bHeld) { bAttackHeld = bHeld; }
 	bool TryCast(int32 Slot);
+	/** Lance le sort, ou le garde en mémoire un court instant s'il n'est pas encore prêt. */
+	void RequestCast(int32 Slot);
 	void TryDodge();
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
@@ -63,16 +67,32 @@ public:
 	FVector GetAimPoint() const { return AimPoint; }
 	int32 XPToNext() const { return 50 + 35 * (Level - 1); }
 
+	/** Banc d'essai (ArcAimRange) : visée simulée et compteur de projectiles au but. */
+	bool bBotAim = false;
+	int32 ShotsLanded = 0;
+	float LastCorrectionDeg = 0.f;
+
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	uint8 PlayerSlot = 0;
 
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) override;
 
 private:
 	UFUNCTION(Server, Reliable)
-	void ServerCast(int32 Slot, FVector Aim);
+	void ServerCast(int32 Slot, FVector Aim, AArcCharacterBase* AimTarget);
+
+	/** Retour de coup, seulement chez le joueur qui a frappé. */
+	UFUNCTION(Client, Unreliable)
+	void ClientHitFeedback(bool bHeavy, bool bKilled);
+
+	/** Visée assistée : corrige discrètement la visée et désigne l'ennemi aidé (peut être nul). */
+	AArcCharacterBase* AssistAim(const FArcAbility& A, FVector& InOutAim);
+	/** Petit pas vers un ennemi juste hors de portée de mêlée. */
+	void MeleeStep(const FArcAbility& A, const AArcCharacterBase* AimTarget);
+	void UpdateShake(float Dt);
 
 	UFUNCTION(Server, Reliable)
 	void ServerDodge(FVector Dir);
@@ -91,7 +111,7 @@ private:
 
 	void RebuildKit();
 	void BuildBody();
-	void ExecuteAbility(const FArcAbility& A, const FVector& Aim);
+	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
 	void NovaHit(const FArcAbility& A, float DmgScale);
 	void StartDash(const FVector& Dir, float Speed, float Duration);
@@ -156,6 +176,14 @@ private:
 	FVector MoveTarget = FVector::ZeroVector;
 	FVector2D StickMove = FVector2D::ZeroVector;
 	FVector AimPoint = FVector::ZeroVector;
+	bool bAimRay = false;
+	FVector AimRayO = FVector::ZeroVector;
+	FVector AimRayD = FVector::ZeroVector;
+	TWeakObjectPtr<AArcCharacterBase> StickyTarget;
+	double StickyUntil = 0.0;
+	int32 BufferedSlot = INDEX_NONE;
+	double BufferedUntil = 0.0;
+	float Trauma = 0.f; // secousse de caméra, 0 à 1
 	bool bAttackHeld = false;
 	double DodgeReady = 0.0;
 	double InvulnUntil = 0.0;

@@ -1,4 +1,4 @@
-﻿// Sons fabriqués en code (aucun fichier audio) : gouttes, pas, sorts, explosions, gong, rugissements.
+// Sons fabriqués en code (aucun fichier audio) : gouttes, pas, sorts, explosions, gong, rugissements.
 // Chaque son est synthétisé une fois puis gardé en mémoire, avec un écho de donjon intégré
 // (plusieurs retours de plus en plus sourds), et une réverbération globale est activée par AArcAmbience.
 #pragma once
@@ -30,15 +30,18 @@ enum class EArcSfx : uint8
 	Chest,     // coffre au trésor
 	Descend,   // descente d'escalier
 	Wind,      // courant d'air glacé (crypte)
+	Hit,       // coup qui touche (net et court)
+	HitHeavy,  // coup lourd qui touche
+	Kill,      // ennemi achevé
 	Count UMETA(Hidden)
 };
 
 namespace ArcSound
 {
 	/** Joue un son placé dans le monde (atténué avec la distance). Local à cette machine. */
-	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume = 1.f);
+	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume = 1.f, float Pitch = 1.f);
 	/** Joue un son sans position (ambiance, annonces). */
-	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume = 1.f);
+	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume = 1.f, float Pitch = 1.f);
 }
 
 /** Ambiance sonore locale : nappe grave, gouttes autour du joueur, échos lointains, réverbération du donjon. */

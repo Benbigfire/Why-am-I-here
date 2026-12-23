@@ -1,4 +1,4 @@
-﻿#include "ArcHero.h"
+#include "ArcHero.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -7,6 +7,9 @@
 #include "ArcGameMode.h"
 #include "ArcSound.h"
 #include "ArcIntro.h"
+#include "ArcAim.h"
+#include "ArcWater.h"
+#include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -17,6 +20,9 @@
 #include "TimerManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+
+static TAutoConsoleVariable<float> CVarArcShake(TEXT("arc.Shake"), 1.f,
+	TEXT("Force des secousses de caméra quand tes coups touchent (0 = aucune)."));
 
 AArcHero::AArcHero()
 {
@@ -272,7 +278,9 @@ bool AArcHero::TryCast(int32 Slot)
 	if (GetCooldownLeft(Slot) > 0.f) return false;
 	if (Resource < A.Cost) return false;
 	LocalReady[Slot] = Arc::Now(this) + A.Cooldown;
-	FaceTowards(AimPoint);
+	FVector Aim = AimPoint;
+	AArcCharacterBase* AimTarget = AssistAim(A, Aim);
+	FaceTowards(Aim);
 	if (A.Form == EArcForm::Melee || Slot == 0) bHasMoveTarget = false;
 	if (A.Form == EArcForm::Dash)
 	{
@@ -281,9 +289,109 @@ bool AArcHero::TryCast(int32 Slot)
 		StartDash(D.GetSafeNormal(), A.Range / 0.3f, 0.3f);
 		bHasMoveTarget = false;
 	}
-	ServerCast(Slot, AimPoint);
+	if (A.Form == EArcForm::Melee && !HasAuthority()) MeleeStep(A, AimTarget);
+	ServerCast(Slot, Aim, AimTarget);
 	CastAnim = 0.25f;
 	return true;
+}
+
+void AArcHero::RequestCast(int32 Slot)
+{
+	if (TryCast(Slot))
+	{
+		BufferedSlot = INDEX_NONE;
+		return;
+	}
+	// touche pressée un poil trop tôt : on la garde au lieu de l'ignorer
+	BufferedSlot = Slot;
+	BufferedUntil = GetWorld()->GetTimeSeconds() + 0.22;
+}
+
+AArcCharacterBase* AArcHero::AssistAim(const FArcAbility& A, FVector& InOutAim)
+{
+	LastCorrectionDeg = 0.f;
+	const bool bMelee = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone;
+	if (!ArcAim::Enabled() || !(bMelee || A.Form == EArcForm::Projectile || A.Form == EArcForm::Chain)) return nullptr;
+
+	FArcAimQuery Q;
+	Q.Origin = GetActorLocation() + FVector(0, 0, 25.f);
+	Q.AimPoint = AimPoint;
+	Q.bHasRay = bAimRay;
+	Q.RayOrigin = AimRayO;
+	Q.RayDir = AimRayD;
+	Q.Speed = A.Form == EArcForm::Projectile ? A.Speed : 0.f;
+	Q.Range = A.Form == EArcForm::Projectile ? FMath::Min(2500.f, A.Speed * A.Life) : A.Range + (A.Form == EArcForm::Melee ? 160.f : 0.f);
+	const double T = GetWorld()->GetTimeSeconds();
+
+	TArray<FArcAimTarget> Targets;
+	TArray<AArcCharacterBase*> Who;
+	FCollisionQueryParams P(SCENE_QUERY_STAT(ArcAimLos), false, this);
+	const FCollisionObjectQueryParams O(ECC_WorldStatic);
+	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+	{
+		AArcCharacterBase* C = *It;
+		if (C->IsDead() || !IsEnemyOf(C)) continue;
+		const FVector L = C->GetActorLocation();
+		if (FVector::Dist2D(L, Q.Origin) > Q.Range + 100.f || FMath::Abs(L.Z - Q.Origin.Z) > (bMelee ? 220.f : 450.f)) continue; // le dragon en vol reste hors d'atteinte
+		if (GetWorld()->LineTraceTestByObjectType(Q.Origin, L, O, P)) continue; // derrière un mur
+		FArcAimTarget E;
+		E.Id = Who.Num();
+		E.Pos = L;
+		E.Vel = C->GetVelocity();
+		E.Radius = C->GetSimpleCollisionRadius();
+		E.HalfHeight = C->GetSimpleCollisionHalfHeight();
+		if (C == StickyTarget.Get() && T < StickyUntil) Q.StickyId = E.Id;
+		Targets.Add(E);
+		Who.Add(C);
+	}
+
+	const FArcAimTuning Tuning = bMelee ? ArcAim::MeleeTuning(!bAimRay) : ArcAim::ProjectileTuning(!bAimRay);
+	const FArcAimResult R = ArcAim::Solve(Q, Targets, Tuning);
+	if (!Who.IsValidIndex(R.TargetId)) return nullptr;
+	AArcCharacterBase* C = Who[R.TargetId];
+	StickyTarget = C;
+	StickyUntil = T + 1.0;
+	LastCorrectionDeg = R.CorrectionDeg;
+	if (A.Form == EArcForm::Chain) InOutAim = C->GetActorLocation();
+	else InOutAim = GetActorLocation() + R.Dir * FMath::Max(100.f, FVector::Dist2D(C->GetActorLocation(), GetActorLocation()));
+	return C;
+}
+
+void AArcHero::MeleeStep(const FArcAbility& A, const AArcCharacterBase* AimTarget)
+{
+	if (!AimTarget || DashLeft > 0.f || !GetCharacterMovement()->IsMovingOnGround()) return;
+	const FVector D = AimTarget->GetActorLocation() - GetActorLocation();
+	const float Gap = D.Size2D() - A.Range * 0.8f;
+	if (Gap < 15.f || Gap > 230.f || FMath::Abs(AimTarget->GetFeetZ() - GetFeetZ()) > 60.f || AimTarget->IsInWater()) return;
+	const float Step = FMath::Min(Gap, 130.f);
+	// jamais de pas dans le vide ni dans l'eau
+	const FVector To = GetActorLocation() + D.GetSafeNormal2D() * (Step + 60.f);
+	if (AArcWater::FindAt(GetWorld(), To) || FMath::Abs(ArcRules::FloorZ(GetWorld(), To) - GetFeetZ()) > 60.f) return;
+	StartDash(D, Step / 0.1f, 0.1f);
+}
+
+void AArcHero::OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled)
+{
+	if (Hit.bProjectile || (bBotAim && Hit.bHeavy)) ++ShotsLanded;
+	ClientHitFeedback(Hit.bHeavy, bKilled);
+}
+
+void AArcHero::ClientHitFeedback_Implementation(bool bHeavy, bool bKilled)
+{
+	const float Add = bKilled ? 0.34f : (bHeavy ? 0.26f : 0.15f);
+	Trauma = FMath::Min(0.7f, FMath::Max(Trauma, Add) + Add * 0.25f);
+	// la hauteur varie un peu : cent coups d'affilée ne sonnent pas comme une machine
+	const float Pitch = FMath::FRandRange(0.92f, 1.08f);
+	ArcSound::Play2D(this, bKilled ? EArcSfx::Kill : (bHeavy ? EArcSfx::HitHeavy : EArcSfx::Hit), bKilled ? 0.6f : 0.45f, Pitch);
+}
+
+void AArcHero::UpdateShake(float Dt)
+{
+	if (Trauma <= 0.f) return;
+	Trauma = FMath::Max(0.f, Trauma - 2.4f * Dt);
+	const float K = Trauma * Trauma * 60.f * CVarArcShake.GetValueOnGameThread(); // cm, vu à 20 m : quelques pixels
+	const float T = GetWorld()->GetTimeSeconds();
+	Camera->SetRelativeLocation(FVector(0.f, K * FMath::PerlinNoise1D(T * 28.f), K * FMath::PerlinNoise1D(T * 28.f + 57.3f)));
 }
 
 void AArcHero::TryDodge()
@@ -465,7 +573,7 @@ void AArcHero::OnDied(AArcCharacterBase* Killer)
 // Capacités (serveur)
 // ------------------------------------------------------------------------------------------------
 
-void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim)
+void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim, AArcCharacterBase* AimTarget)
 {
 	if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid() || !CanAct()) return;
 	const FArcAbility& A = Kit.Abilities[Slot];
@@ -476,7 +584,9 @@ void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim)
 	ReadyAt[Slot] = T + A.Cooldown;
 	FaceTowards(Aim);
 	++CastCounter;
-	ExecuteAbility(A, Aim);
+	if (AimTarget && (AimTarget->IsDead() || !IsEnemyOf(AimTarget))) AimTarget = nullptr;
+	ExecuteAbility(A, Aim, AimTarget);
+	if (A.Form == EArcForm::Melee) MeleeStep(A, AimTarget);
 }
 
 FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
@@ -535,7 +645,7 @@ void AArcHero::NovaHit(const FArcAbility& A, float DmgScale)
 	ArcRules::ElementAt(GetWorld(), GetActorLocation(), A.Radius, A.Element, this, A.Damage);
 }
 
-void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim)
+void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget)
 {
 	UWorld* W = GetWorld();
 	AArcGameState* GS = ArcRules::GS(this);
@@ -549,7 +659,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim)
 	{
 	case EArcForm::Melee:
 	{
-		MeleeHit(A, Dir, A.Range, A.AngleDeg);
+		MeleeHit(A, Dir, A.Range + (AimTarget ? 80.f : 0.f), A.AngleDeg); // le petit pas vers la cible compte dans l'allonge
 		if (GS)
 		{
 			const FVector Front = GetActorLocation() + Dir * A.Range * 0.55f;
@@ -570,8 +680,19 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim)
 		for (int32 i = 0; i < FMath::Max(1, A.Count); ++i)
 		{
 			const float Off = (i - (A.Count - 1) * 0.5f) * A.SpreadDeg;
-			const FVector D = Dir.RotateAngleAxis(Off, FVector::UpVector);
-			AArcProjectile::Launch(W, A, Origin, D, this, DS, bIgnite);
+			FVector D = Dir.RotateAngleAxis(Off, FVector::UpVector);
+			const bool bAided = AimTarget && FMath::IsNearlyZero(Off);
+			if (AimTarget)
+			{
+				// ennemi plus haut ou plus bas (rempart, bassin) : le tir suit la pente
+				const float HH = AimTarget->GetSimpleCollisionHalfHeight() * 0.5f;
+				const float Z = AimTarget->GetActorLocation().Z;
+				const float Dz = FMath::Clamp(Origin.Z, Z - HH, Z + HH) - Origin.Z;
+				const float Flat = FMath::Max(80.f, FVector::Dist2D(AimTarget->GetActorLocation(), Origin));
+				D.Z = FMath::Clamp(Dz / Flat, -0.7f, 0.7f);
+				D.Normalize();
+			}
+			AArcProjectile::Launch(W, A, Origin, D, this, DS, bIgnite, bAided ? AimTarget : nullptr, bAided ? FArcAimTuning().BendDegPerSec : 0.f);
 		}
 		break;
 	}
@@ -831,10 +952,15 @@ void AArcHero::Tick(float DeltaSeconds)
 			if (D.Size() < 40.f) bHasMoveTarget = false;
 			else AddMovementInput(D.GetSafeNormal(), 1.f);
 		}
+		if (BufferedSlot != INDEX_NONE)
+		{
+			if (GetWorld()->GetTimeSeconds() > BufferedUntil || TryCast(BufferedSlot)) BufferedSlot = INDEX_NONE;
+		}
 		if (bAttackHeld)
 		{
 			TryCast(0);
 		}
+		UpdateShake(DeltaSeconds);
 	}
 
 	// petite animation de lancer

@@ -1,4 +1,4 @@
-﻿// Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E R sorts, D relique,
+// Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E R sorts, D relique,
 // Espace roulade. Manette : stick gauche bouger, stick droit viser, RT attaque, X Y B RB sorts, LB relique, A roulade.
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
 #pragma once
@@ -95,5 +95,7 @@ private:
 	FVector2D AimStick = FVector2D::ZeroVector;
 	bool bGamepadAim = false;
 	double LastStickAim = -10.0;
+	double LastPad = -10.0;   // dernière utilisation d'un stick
+	double LastMouse = -10.0; // dernier mouvement de souris
 	double LastClickFx = 0.0;
 };

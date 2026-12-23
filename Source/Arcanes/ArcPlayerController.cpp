@@ -1,9 +1,12 @@
-﻿#include "ArcPlayerController.h"
+#include "ArcPlayerController.h"
 #include "ArcHero.h"
 #include "ArcHUD.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
 #include "ArcIntro.h"
+#include "ArcAimRange.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -32,6 +35,12 @@ void AArcPlayerController::BeginPlay()
 		SetInputMode(Mode);
 		// « Why Am I Here » : on se réveille sans savoir comment on est arrivé là
 		AArcIntro::Start(this, false);
+#if !UE_BUILD_SHIPPING
+		if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("ArcBanc")))
+		{
+			if (AArcAimRange* Range = GetWorld()->SpawnActor<AArcAimRange>()) Range->PC = this;
+		}
+#endif
 	}
 }
 
@@ -205,12 +214,16 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 	if (!H) return;
 
 	const double T = GetWorld()->GetTimeSeconds();
-	bGamepadAim = (T - LastStickAim) < 1.5;
+	if (H->bBotAim) return; // banc d'essai : la visée est simulée
+	float MX = 0.f, MY = 0.f;
+	GetInputMouseDelta(MX, MY);
+	if (FMath::Abs(MX) + FMath::Abs(MY) > 0.01f) LastMouse = T;
+	bGamepadAim = LastPad > LastMouse; // le dernier appareil utilisé décide
 	if (bGamepadAim)
 	{
 		// Le stick droit vise dans sa direction ; écran = monde (caméra regarde vers +X).
 		FVector2D S = AimStick;
-		if (S.IsNearlyZero(0.2f))
+		if (S.IsNearlyZero(0.2f) || T - LastStickAim > 0.2)
 		{
 			const FVector F = H->GetActorForwardVector();
 			S = FVector2D(F.Y, F.X);
@@ -221,7 +234,12 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 	else
 	{
 		FVector P;
-		if (CursorGround(P)) H->SetAim(P);
+		if (CursorGround(P))
+		{
+			FVector O, D;
+			if (DeprojectMousePositionToWorld(O, D)) H->SetAimRay(P, O, D);
+			else H->SetAim(P);
+		}
 	}
 }
 
@@ -256,6 +274,7 @@ void AArcPlayerController::OnAttackStop(const FInputActionValue& V)
 
 void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 {
+	LastPad = GetWorld()->GetTimeSeconds();
 	if (AArcHero* H = GetHero()) H->SetStickMove(V.Get<FVector2D>());
 }
 
@@ -268,6 +287,7 @@ void AArcPlayerController::OnStickAim(const FInputActionValue& V)
 {
 	AimStick = V.Get<FVector2D>();
 	LastStickAim = GetWorld()->GetTimeSeconds();
+	LastPad = LastStickAim;
 }
 
 void AArcPlayerController::OnZoom(const FInputActionValue& V)
@@ -284,7 +304,7 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 void AArcPlayerController::CastSlot(int32 Slot)
 {
 	if (InIntro()) return;
-	if (AArcHero* H = GetHero()) H->TryCast(Slot);
+	if (AArcHero* H = GetHero()) H->RequestCast(Slot);
 }
 
 void AArcPlayerController::Pick(int32 Index)

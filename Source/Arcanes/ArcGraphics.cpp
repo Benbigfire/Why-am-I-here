@@ -43,6 +43,7 @@ void FArcGraphics::Load()
 {
 	// ce que le joueur voit avant d'avoir touché à quoi que ce soit
 	SetQuality(UArcDeck::IsDeck() ? 0 : 3);
+	UArcDeck::SetFast(Quality == 0 && !GIsEditor);
 	if (!GConfig) return;
 	GConfig->GetBool(GraphicsSection, TEXT("Compteur"), bShowFps, GGameUserSettingsIni);
 	int32 Saved = 0;
@@ -77,6 +78,8 @@ void FArcGraphics::Apply() const
 	UGameUserSettings* S = GEngine && !GIsEditor ? GEngine->GetGameUserSettings() : nullptr;
 	if (!S) return;
 	const int32 Q = Quality;
+	const bool bDeck = UArcDeck::IsDeck();
+	UArcDeck::SetFast(Q == 0); // les lumières de la salle suivent à l'étage suivant
 	S->SetViewDistanceQuality(FMath::Max(2, Q));
 	S->SetAntiAliasingQuality(FMath::Max(1, Q));
 	S->SetShadowQuality(Shadows);
@@ -84,10 +87,10 @@ void FArcGraphics::Apply() const
 	S->SetReflectionQuality(bRichLight ? FMath::Max(2, Q) : 0);
 	S->SetPostProcessingQuality(FMath::Max(1, Q));
 	S->SetTextureQuality(FMath::Max(2, Q));
-	S->SetVisualEffectQuality(FMath::Max(1, Q));
+	S->SetVisualEffectQuality(Q);
 	S->SetFoliageQuality(Q);
 	S->SetShadingQuality(FMath::Max(1, Q));
-	S->SetResolutionScaleValueEx(Resolution > 0 ? float(Resolution) : UArcDeck::IsDeck() ? 65.f : 100.f);
+	S->SetResolutionScaleValueEx(Resolution > 0 ? float(Resolution) : bDeck ? 60.f : 100.f);
 	S->SetFrameRateLimit(float(MaxFps));
 	S->SetVSyncEnabled(bVSync);
 	S->ApplyNonResolutionSettings();
@@ -100,11 +103,13 @@ void FArcGraphics::Apply() const
 	SetVar(TEXT("r.VolumetricFog"), Q >= 2 ? 1.f : 0.f);
 	SetVar(TEXT("r.AntiAliasingMethod"), Q >= 1 ? 4.f : 2.f); // TSR, ou TAA plus léger
 	SetVar(TEXT("r.AmbientOcclusionLevels"), Q >= 1 ? -1.f : 0.f);
+	SetVar(TEXT("r.BloomQuality"), Q >= 1 ? 5.f : 2.f);
 
 	// automatique : l'image perd en finesse pendant les gros combats, puis la retrouve. L'ATH reste toujours net.
 	SetVar(TEXT("r.DynamicRes.MinScreenPercentage"), 50.f);
-	SetVar(TEXT("r.DynamicRes.MaxScreenPercentage"), UArcDeck::IsDeck() ? 80.f : 100.f);
-	SetVar(TEXT("r.DynamicRes.FrameTimeBudget"), 930.f / (MaxFps > 0 ? MaxFps : 60)); // en ms, avec un peu de marge
+	SetVar(TEXT("r.DynamicRes.MaxScreenPercentage"), !bDeck ? 100.f : Q == 0 ? 70.f : 80.f);
+	// en ms, avec un peu de marge ; sans limite, la Deck vise les 90 images par seconde de son écran OLED
+	SetVar(TEXT("r.DynamicRes.FrameTimeBudget"), MaxFps > 0 ? 930.f / MaxFps : bDeck ? 10.8f : 15.5f);
 	SetVar(TEXT("r.DynamicRes.OperationMode"), Resolution > 0 ? 0.f : 2.f);
 	UE_LOG(LogArcanes, Display, TEXT("Graphismes : qualité %d, résolution %d, ombres %d, lumière %d, limite %d"), Q, Resolution, Shadows, bRichLight ? 1 : 0, MaxFps);
 }

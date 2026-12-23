@@ -208,6 +208,10 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		{
 			Say(TEXT("L'hôte peut relancer la partie."), Cx, Y + 30 * U, 28.f * U, MenuGold, 0.5f, true);
 		}
+		else if (bDense && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::Quality)
+		{
+			Say(TEXT("Les lumières de la salle changent à l'étage suivant."), Cx, 344 * U, 25.f * U, MenuGold, 0.5f, true, 0.f, true);
+		}
 		const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 		const bool bPad = PC && PC->IsUsingGamepad();
 		FString Help = bPad ? TEXT("Stick gauche ou croix : changer    A : choisir") : TEXT("Clic, ou flèches et Entrée");

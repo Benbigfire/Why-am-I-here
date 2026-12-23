@@ -5,6 +5,7 @@
 #include "ArcFx.h"
 #include "ArcIntro.h"
 #include "ArcAimRange.h"
+#include "ArcShowroom.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "HAL/IConsoleManager.h"
@@ -40,6 +41,10 @@ void AArcPlayerController::BeginPlay()
 		if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("ArcBanc")))
 		{
 			if (AArcAimRange* Range = GetWorld()->SpawnActor<AArcAimRange>()) Range->PC = this;
+		}
+		if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("ArcVitrine")))
+		{
+			if (AArcShowroom* Room = GetWorld()->SpawnActor<AArcShowroom>()) Room->PC = this;
 		}
 #endif
 	}

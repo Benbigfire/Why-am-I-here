@@ -1,4 +1,4 @@
-﻿#include "ArcArena.h"
+#include "ArcArena.h"
 #include "ArcTypes.h"
 #include "ArcModel.h"
 #include "Engine/StaticMesh.h"
@@ -106,7 +106,7 @@ void AArcArena::WallTiles(const FVector& From, const FVector& To, float Height, 
 	{
 		for (int32 i = 0; i < N; ++i)
 		{
-			Decor(TEXT("mur"), From + D * ((i + 0.5f) / N) + FVector(0, 0, r * RowH), D.Rotation().Yaw + 90.f, FVector(Len / 199.f, Depth / 88.f, RowH / 240.f), Th.Clay());
+			Decor(TEXT("mur"), From + D * ((i + 0.5f) / N) + FVector(0, 0, r * RowH), D.Rotation().Yaw + 90.f, FVector(Len / 199.f, Depth / 88.f, RowH / 240.f), Th.ClayStone());
 		}
 	}
 }
@@ -211,7 +211,7 @@ void AArcArena::BuildGeometry()
 		{
 			Box(Blocker, R.X0, R.X1, R.Y0, R.Y1, Bottom, 0.f);
 			Box(Wall, R.X0, R.X1, R.Y0, R.Y1, Bottom, -7.f); // joints sombres entre les dalles
-			Slabs(R.X0, R.X1, R.Y0, R.Y1, 0.f, bGarden ? Th.ClayMoss() : Th.Clay());
+			Slabs(R.X0, R.X1, R.Y0, R.Y1, 0.f, bGarden ? Th.ClayMoss() : Th.ClayStone());
 		}
 		else Box(bGarden ? Moss : Stone, R.X0, R.X1, R.Y0, R.Y1, Bottom, 0.f);
 	}
@@ -318,8 +318,8 @@ void AArcArena::BuildGeometry()
 		if (bClay)
 		{
 			Box(Blocker, P.X - 60, P.X + 60, P.Y - 60, P.Y + 60, 0, H);
-			if (H < 300.f) Decor(TEXT("pilier_casse"), P, i * 77.f, FVector(1.35f, 1.35f, H / 126.f), Th.Clay());
-			else Decor(TEXT("pilier"), P, 0.f, FVector(1.35f, 1.35f, H / 341.f), Th.Clay());
+			if (H < 300.f) Decor(TEXT("pilier_casse"), P, i * 77.f, FVector(1.35f, 1.35f, H / 126.f), Th.ClayStone());
+			else Decor(TEXT("pilier"), P, 0.f, FVector(1.35f, 1.35f, H / 341.f), Th.ClayStone());
 		}
 		else Columns->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, H * 0.5f), FVector(1.4f, 1.4f, H / 100.f)), true);
 	}

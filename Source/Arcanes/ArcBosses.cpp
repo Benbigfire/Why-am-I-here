@@ -1,4 +1,5 @@
 ﻿#include "ArcBosses.h"
+#include "ArcMonsterAnim.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -170,12 +171,14 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	{
 		TentacleCd = (bSurfaced ? 6.f : 4.f) / Rage;
 		const int32 N = FMath::Min(1 + Heroes.Num() / 2 + (GetHealthPct() < 0.5f ? 1 : 0), 7 - Alive);
+		if (N > 0) Anim->ServerPlay(EArcMonsterAct::PieuvreInvoque, 1.f);
 		for (int32 i = 0; i < N; ++i) SummonTentacle(Heroes[FMath::RandRange(0, Heroes.Num() - 1)]);
 	}
 
 	if (InkCd <= 0.f)
 	{
 		InkCd = 16.f;
+		Anim->ServerPlay(EArcMonsterAct::PieuvreEncre, 0.f);
 		if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
 		{
 			Wt->Poison(7.f);
@@ -193,6 +196,7 @@ void AArcBossOctopus::ThinkAI(float Dt)
 		if (SpitCd <= 0.f)
 		{
 			SpitCd = 1.4f / Rage;
+			Anim->ServerPlay(EArcMonsterAct::PieuvreCrache, 0.f);
 			AArcCharacterBase* T = Heroes[FMath::RandRange(0, Heroes.Num() - 1)];
 			FArcAbility A;
 			A.Id = TEXT("encre");
@@ -359,6 +363,7 @@ void AArcBossDragon::BreathLine()
 	const FVector A = ArcRules::GroundPoint(GetWorld(), Mid - Dir * 700.f);
 	const FVector B = ArcRules::GroundPoint(GetWorld(), Mid + Dir * 700.f);
 	WindupLeft = WindupTotal = 1.3f;
+	Anim->ServerPlay(EArcMonsterAct::DragonSouffleCiel, 1.3f);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastTelegraphLine(A, B, 340.f, 1.3f);
@@ -397,6 +402,7 @@ void AArcBossDragon::GroundAttack()
 	const int32 Which = GroundAtkIndex++ % 3;
 	const float DM = DamageMul;
 	WindupLeft = WindupTotal = Which == 0 ? 0.7f : Which == 1 ? 0.9f : 1.f; // pour l'animation
+	Anim->ServerPlay(Which == 0 ? EArcMonsterAct::DragonMorsure : Which == 1 ? EArcMonsterAct::DragonQueue : EArcMonsterAct::DragonSouffleSol, WindupTotal);
 
 	if (Which == 0)
 	{
@@ -431,7 +437,6 @@ void AArcBossDragon::GroundAttack()
 				C->ReceiveHit(Hh, this);
 			}
 			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, FLinearColor(0.9f, 0.5f, 0.3f));
-			SetActorRotation(GetActorRotation() + FRotator(0, 180, 0));
 		}), 0.9f, false);
 	}
 	else

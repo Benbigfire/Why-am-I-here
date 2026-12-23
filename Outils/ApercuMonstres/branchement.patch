@@ -1,0 +1,142 @@
+diff --git a/Source/Arcanes/ArcBosses.cpp b/Source/Arcanes/ArcBosses.cpp
+index 2c589a6..83b2824 100644
+--- a/Source/Arcanes/ArcBosses.cpp
++++ b/Source/Arcanes/ArcBosses.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "ArcBosses.h"
++#include "ArcMonsterAnim.h"
+ #include "ArcStatusComponent.h"
+ #include "ArcProjectile.h"
+ #include "ArcRules.h"
+@@ -170,12 +171,14 @@ void AArcBossOctopus::ThinkAI(float Dt)
+ 	{
+ 		TentacleCd = (bSurfaced ? 6.f : 4.f) / Rage;
+ 		const int32 N = FMath::Min(1 + Heroes.Num() / 2 + (GetHealthPct() < 0.5f ? 1 : 0), 7 - Alive);
++		if (N > 0) Anim->ServerPlay(EArcMonsterAct::PieuvreInvoque, 1.f);
+ 		for (int32 i = 0; i < N; ++i) SummonTentacle(Heroes[FMath::RandRange(0, Heroes.Num() - 1)]);
+ 	}
+ 
+ 	if (InkCd <= 0.f)
+ 	{
+ 		InkCd = 16.f;
++		Anim->ServerPlay(EArcMonsterAct::PieuvreEncre, 0.f);
+ 		if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
+ 		{
+ 			Wt->Poison(7.f);
+@@ -193,6 +196,7 @@ void AArcBossOctopus::ThinkAI(float Dt)
+ 		if (SpitCd <= 0.f)
+ 		{
+ 			SpitCd = 1.4f / Rage;
++			Anim->ServerPlay(EArcMonsterAct::PieuvreCrache, 0.f);
+ 			AArcCharacterBase* T = Heroes[FMath::RandRange(0, Heroes.Num() - 1)];
+ 			FArcAbility A;
+ 			A.Id = TEXT("encre");
+@@ -359,6 +363,7 @@ void AArcBossDragon::BreathLine()
+ 	const FVector A = ArcRules::GroundPoint(GetWorld(), Mid - Dir * 700.f);
+ 	const FVector B = ArcRules::GroundPoint(GetWorld(), Mid + Dir * 700.f);
+ 	WindupLeft = WindupTotal = 1.3f;
++	Anim->ServerPlay(EArcMonsterAct::DragonSouffleCiel, 1.3f);
+ 	if (AArcGameState* GS = ArcRules::GS(this))
+ 	{
+ 		GS->MulticastTelegraphLine(A, B, 340.f, 1.3f);
+@@ -397,6 +402,7 @@ void AArcBossDragon::GroundAttack()
+ 	const int32 Which = GroundAtkIndex++ % 3;
+ 	const float DM = DamageMul;
+ 	WindupLeft = WindupTotal = Which == 0 ? 0.7f : Which == 1 ? 0.9f : 1.f; // pour l'animation
++	Anim->ServerPlay(Which == 0 ? EArcMonsterAct::DragonMorsure : Which == 1 ? EArcMonsterAct::DragonQueue : EArcMonsterAct::DragonSouffleSol, WindupTotal);
+ 
+ 	if (Which == 0)
+ 	{
+@@ -431,7 +437,6 @@ void AArcBossDragon::GroundAttack()
+ 				C->ReceiveHit(Hh, this);
+ 			}
+ 			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, FLinearColor(0.9f, 0.5f, 0.3f));
+-			SetActorRotation(GetActorRotation() + FRotator(0, 180, 0));
+ 		}), 0.9f, false);
+ 	}
+ 	else
+diff --git a/Source/Arcanes/ArcModel.cpp b/Source/Arcanes/ArcModel.cpp
+index 4a5e230..4c9d311 100644
+--- a/Source/Arcanes/ArcModel.cpp
++++ b/Source/Arcanes/ArcModel.cpp
+@@ -1,4 +1,5 @@
+ #include "ArcModel.h"
++#include "ArcMonsterAnim.h"
+ #include "Components/StaticMeshComponent.h"
+ #include "Engine/StaticMesh.h"
+ #include "GameFramework/Actor.h"
+@@ -137,6 +138,16 @@ void UArcModel::Animate(float Dt, const FArcPose& P)
+ 	// Stop motion : la pose reste figée entre deux images. Seule l'image est saccadée, jamais le déplacement ni les coups.
+ 	// Un changement d'expression ou le départ d'une frappe tombe toujours sur une nouvelle image, pour rester lisible.
+ 	Held += Dt;
++	if (UArcMonsterAnim* Anim = GetOwner() ? GetOwner()->FindComponentByClass<UArcMonsterAnim>() : nullptr)
++	{
++		// Monstres et boss : animations détaillées (ArcMonsterAnimCore), même réglage de stop motion.
++		if (CVarArcStopMotion.GetValueOnGameThread() != 0 && !Anim->HasCue(Dt) && Held < 1.f / FMath::Clamp(CVarArcStopMotionFps.GetValueOnGameThread(), 2.f, 60.f)) return;
++		Anim->Step(Held, GetAttachParent(), float(GetRelativeScale3D().X));
++		Held = 0.f;
++		SetFace(EArcFace(Anim->GetFace()));
++		Anim->ForEachPiece([this](const TCHAR* Name, const FRotator& Rot, const FVector& Offset, const FVector& Scale) { Pose(Name, Rot, Offset, Scale); });
++		return;
++	}
+ 	const bool bCue = P.Face != Face || (P.Strike > 0.f && !bStriking);
+ 	if (CVarArcStopMotion.GetValueOnGameThread() != 0 && !bCue && Held < 1.f / FMath::Clamp(CVarArcStopMotionFps.GetValueOnGameThread(), 2.f, 60.f)) return;
+ 	Dt = Held;
+diff --git a/Source/Arcanes/ArcMonster.cpp b/Source/Arcanes/ArcMonster.cpp
+index 61def96..3f2660e 100644
+--- a/Source/Arcanes/ArcMonster.cpp
++++ b/Source/Arcanes/ArcMonster.cpp
+@@ -1,5 +1,6 @@
+ ﻿#include "ArcMonster.h"
+ #include "ArcModel.h"
++#include "ArcMonsterAnim.h"
+ #include "ArcStatusComponent.h"
+ #include "ArcProjectile.h"
+ #include "ArcRules.h"
+@@ -87,6 +88,7 @@ bool AArcMonster::ParseKind(const FString& S, EArcMonsterKind& Out)
+ AArcMonster::AArcMonster()
+ {
+ 	Team = EArcTeam::Monsters;
++	Anim = CreateDefaultSubobject<UArcMonsterAnim>(TEXT("Anim"));
+ 	AIControllerClass = AAIController::StaticClass();
+ 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+ 	SetNetUpdateFrequency(20.f);
+@@ -319,12 +321,14 @@ void AArcMonster::ThinkAI(float Dt)
+ 			GetCurrentWater()->Poison(6.f);
+ 			if (GS) GS->MulticastBurst(GetActorLocation(), 260.f, Arc::ElementColor(EArcElement::Poison));
+ 			SpecialCd = 8.f;
++			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
+ 		}
+ 		else if (Kind == EArcMonsterKind::Anguille && GetCurrentWater())
+ 		{
+ 			if (GS) GS->MulticastBurst(GetActorLocation(), 220.f, Arc::ElementColor(EArcElement::Lightning));
+ 			GetCurrentWater()->Electrify(this, 14.f * DamageMul);
+ 			SpecialCd = 5.f;
++			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
+ 		}
+ 	}
+ 
+@@ -371,6 +375,7 @@ void AArcMonster::ThinkAI(float Dt)
+ 	if (AttackCd <= 0.f && Dist <= D.Range + T->GetSimpleCollisionRadius())
+ 	{
+ 		WindupLeft = WindupTotal = D.Windup;
++		Anim->ServerPlay(EArcMonsterAct::Attaque, D.Windup);
+ 		LockedTarget = T->GetActorLocation();
+ 		AArcGameState* GS = ArcRules::GS(this);
+ 		if (GS)
+diff --git a/Source/Arcanes/ArcMonster.h b/Source/Arcanes/ArcMonster.h
+index 2bb4923..4e45923 100644
+--- a/Source/Arcanes/ArcMonster.h
++++ b/Source/Arcanes/ArcMonster.h
+@@ -83,6 +83,11 @@ protected:
+ 	float AttackCd = 1.f;
+ 	float WindupLeft = 0.f;
+ 	float WindupTotal = 0.f;
++
++	/** Animations du corps ; ServerPlay annonce chaque attaque à tous les joueurs. */
++	UPROPERTY()
++	TObjectPtr<class UArcMonsterAnim> Anim;
++
+ 	float StrikeAge = 10.f;  // temps depuis la dernière frappe (animation)
+ 	bool bWasWinding = false;
+ 	FVector LockedTarget = FVector::ZeroVector;

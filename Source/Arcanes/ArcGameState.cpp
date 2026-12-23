@@ -98,7 +98,6 @@ void AArcGameState::MulticastRing_Implementation(FVector Loc, float Radius, FLin
 void AArcGameState::MulticastSlash_Implementation(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color)
 {
 	AArcFx::Slash(GetWorld(), Loc, Dir, Range, AngleDeg, Color);
-	ArcSound::Play(this, EArcSfx::Whoosh, Loc, 0.7f);
 }
 
 void AArcGameState::MulticastCone_Implementation(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color)

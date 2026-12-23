@@ -412,7 +412,6 @@ void AArcHero::TryDodge()
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < DodgeReady) return;
 	DodgeReady = T + 1.1;
-	ArcSound::Play(this, EArcSfx::Whoosh, GetActorLocation(), 0.7f);
 	FVector D = GetLastMovementInputVector();
 	D.Z = 0;
 	if (D.SizeSquared() < 0.01f)

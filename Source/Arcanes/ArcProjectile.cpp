@@ -1,6 +1,5 @@
 #include "ArcProjectile.h"
 #include "ArcClay.h"
-#include "ArcSound.h"
 #include "ArcAim.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
@@ -98,13 +97,7 @@ void AArcProjectile::BeginPlay()
 		Move->Velocity = GetActorForwardVector() * Speed;
 	}
 	BuildLook();
-	switch (Look)
-	{
-	case EArcProjLook::Arrow: ArcSound::Play(this, EArcSfx::Arrow, GetActorLocation(), 0.8f); break;
-	case EArcProjLook::Fireball: ArcSound::Play(this, EArcSfx::Whoosh, GetActorLocation(), 1.f); break;
-	case EArcProjLook::Orb: ArcSound::Play(this, EArcSfx::Zap, GetActorLocation(), 0.5f); break;
-	default: ArcSound::Play(this, EArcSfx::Whoosh, GetActorLocation(), 0.6f); break;
-	}
+	// Pas de son au départ : répété à chaque sort, il devenait pénible. Seul l'impact s'entend.
 }
 
 namespace ArcProj

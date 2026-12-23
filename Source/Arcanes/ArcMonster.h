@@ -77,6 +77,8 @@ protected:
 	virtual float FlyAmount() const { return 0.f; }
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	AArcCharacterBase* FindTarget(float MaxDist = 6000.f) const;
+	/** Hauteur de vol des petits ennemis volants : à portée d'épée au-dessus du sol, plus haut au-dessus de l'eau. */
+	float HoverZ() const;
 	void Face(const FVector& P, float Dt, float Rate = 8.f);
 
 	TWeakObjectPtr<AArcCharacterBase> Target;

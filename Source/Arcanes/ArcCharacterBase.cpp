@@ -182,9 +182,8 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed)) return;
 	if (S == EArcStatus::Wet && bFireCreature)
 	{
-		FloatText(TEXT("Éteint"), Arc::StatusColor(EArcStatus::Wet), true);
-		Kill(LastHitBy.Get());
-		return;
+		Douse();
+		if (bDead) return;
 	}
 	if (S == EArcStatus::Burning && (bFireCreature || bFireImmune || HasStatus(EArcStatus::Shielded))) return;
 	if (S == EArcStatus::Frozen && bFireCreature) return;
@@ -194,6 +193,26 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 		FloatText(Arc::StatusName(S), Arc::StatusColor(S));
 	}
 	Status->Add(S, Duration);
+}
+
+void AArcCharacterBase::Douse()
+{
+	// Au plus une fois par seconde : la pluie et les flaques mouillent sans arrêt.
+	const double T = GetWorld()->GetTimeSeconds();
+	if (T < NextDouse) return;
+	NextDouse = T + 1.0;
+
+	const float Amount = FMath::RoundToFloat(bBoss ? MaxHealth * 0.15f : FMath::Max(40.f, MaxHealth * 0.8f));
+	if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
+	++HurtCounter;
+	OnRep_Hurt();
+	FloatText(TEXT("Éteint"), Arc::StatusColor(EArcStatus::Wet), true);
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight()), FString::FromInt(int32(Amount)), Arc::ElementColor(EArcElement::Water), true);
+		GS->MulticastBurst(GetActorLocation(), 180.f, FLinearColor(0.8f, 0.85f, 0.9f));
+	}
+	if (Health <= 0.f) Kill(LastHitBy.Get());
 }
 
 void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
@@ -257,6 +276,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 			Status->Remove(EArcStatus::Burning);
 			if (GS) GS->MulticastBurst(GetActorLocation() + FVector(0, 0, 60), 120.f, FLinearColor(0.8f, 0.85f, 0.9f));
 		}
+		if (bFireCreature && Source && IsEnemyOf(Source)) LastHitBy = Source; // l'élimination revient à celui qui l'a mouillée
 		AddStatus(EArcStatus::Wet, 8.f);
 		break;
 
@@ -334,7 +354,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	if (H.Stun > 0.f) AddStatus(EArcStatus::Stunned, H.Stun);
 	if (H.Bleed > 0.f) AddStatus(EArcStatus::Bleeding, H.Bleed);
 	if (H.Mark > 0.f) AddStatus(EArcStatus::Marked, H.Mark);
-	if (H.Push > 0.f && !bBoss && !bDead)
+	if (H.Push > 0.f && !bBoss && !bDead && BaseSpeed > 0.f) // un tentacule est ancré : il ne s'envole pas
 	{
 		FVector D = GetActorLocation() - H.From;
 		D.Z = 0;
@@ -501,14 +521,16 @@ void AArcCharacterBase::UpdateWater(float Dt)
 	const FVector Loc = GetActorLocation();
 	const float Feet = Loc.Z - Half;
 
-	CurrentWater = bHovering ? nullptr : AArcWater::FindAt(W, Loc);
-	bInWater = CurrentWater && Feet < CurrentWater->SurfaceZ - 5.f;
+	// Les créatures volantes ignorent l'eau, sauf celles de feu : elles y tombent et s'y éteignent.
+	CurrentWater = bHovering && !bFireCreature ? nullptr : AArcWater::FindAt(W, Loc);
 	bDeep = false;
 	if (CurrentWater)
 	{
 		const float Floor = ArcRules::FloorZ(W, Loc, 0.f, 3000.f);
 		bDeep = (CurrentWater->SurfaceZ - Floor) > 140.f;
+		if (bHovering && Floor > CurrentWater->SurfaceZ) CurrentWater = nullptr; // au-dessus d'un pont ou d'une plaque de glace
 	}
+	bInWater = CurrentWater && Feet < CurrentWater->SurfaceZ + (bHovering ? 40.f : -5.f);
 	bHeadUnder = bInWater && (Loc.Z + Half * 0.6f) < CurrentWater->SurfaceZ;
 
 	if (bInWater && !bWasInWater && W && W->GetNetMode() != NM_DedicatedServer)
@@ -517,9 +539,25 @@ void AArcCharacterBase::UpdateWater(float Dt)
 	}
 	bWasInWater = bInWater;
 
-	if (bHovering || !(HasAuthority() || IsLocallyControlled())) return;
-
 	UCharacterMovementComponent* M = GetCharacterMovement();
+	if (bHovering)
+	{
+		if (!HasAuthority()) return;
+		const bool bAboveWater = CurrentWater && Feet > CurrentWater->SurfaceZ - 20.f;
+		if (M->MovementMode == MOVE_Flying && bAboveWater && !CanAct())
+		{
+			M->SetMovementMode(MOVE_Falling); // étourdie au-dessus de l'eau : elle tombe dedans
+		}
+		else if (M->MovementMode == MOVE_Walking || (M->MovementMode == MOVE_Falling && CurrentWater && !bAboveWater))
+		{
+			M->SetMovementMode(MOVE_Flying); // repoussée puis retombée : elle reprend son vol
+		}
+		// repoussée au-dessus de l'eau, elle pique dedans au lieu de la survoler
+		M->GravityScale = CurrentWater && M->MovementMode == MOVE_Falling ? 6.f : 1.f;
+		return;
+	}
+	if (!(HasAuthority() || IsLocallyControlled())) return;
+
 	const bool bCanSwim = bAquatic || bSwimAlways || !(bMetal || HasStatus(EArcStatus::Stunned) || HasStatus(EArcStatus::Frozen));
 	if (bInWater && bDeep)
 	{
@@ -588,6 +626,7 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 	if (bInWater)
 	{
 		if (!HasStatus(EArcStatus::Wet) || Status->Remaining(EArcStatus::Wet) < 3.f) AddStatus(EArcStatus::Wet, 4.f);
+		if (bDead) return; // créature de feu éteinte
 		if (HasStatus(EArcStatus::Burning)) Status->Remove(EArcStatus::Burning);
 		if (CurrentWater && CurrentWater->IsToxic()) AddStatus(EArcStatus::Poisoned, 2.f);
 	}

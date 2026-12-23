@@ -715,8 +715,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			if (A.Element == EArcElement::Water) GS->MulticastSplash(GetActorLocation() + Dir * A.Range * 0.5f - FVector(0, 0, 80), A.Range * 0.4f);
 		}
 		const FVector Mid = GetActorLocation() + Dir * A.Range * 0.55f;
-		ArcRules::ElementAt(W, Mid, A.Range * 0.45f, A.Element, this, A.Damage);
-		if (A.bLeaveZone)
+		if (A.bLeaveZone) // avant l'effet de l'élément : le feu sécherait la flaque censée l'arrêter
 		{
 			FArcZoneSpec Z;
 			Z.Kind = A.LeaveKind; Z.Radius = A.LeaveRadius; Z.Duration = A.LeaveDuration; Z.Dps = A.LeaveDps;
@@ -724,6 +723,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			ArcRules::SpawnZone(W, Mid, Z, this);
 			ArcRules::SpawnZone(W, GetActorLocation() + Dir * A.Range * 0.9f, Z, this);
 		}
+		ArcRules::ElementAt(W, Mid, A.Range * 0.45f, A.Element, this, A.Damage);
 		break;
 	}
 	case EArcForm::Nova:

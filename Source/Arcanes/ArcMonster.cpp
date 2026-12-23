@@ -241,6 +241,30 @@ AArcCharacterBase* AArcMonster::FindTarget(float MaxDist) const
 	return Best;
 }
 
+float AArcMonster::HoverZ() const
+{
+	const FVector L = GetActorLocation();
+	const FVector Ahead = L + GetLastMovementInputVector().GetSafeNormal2D() * (GetSimpleCollisionRadius() + 90.f);
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(ArcHover), false, this);
+	const FCollisionObjectQueryParams O(ECC_WorldStatic);
+	float Best = -MAX_flt;
+	auto Look = [&](const FVector& P, float Up)
+	{
+		FHitResult Hit;
+		// départ dans la pierre = mur trop haut pour passer par-dessus : on l'ignore
+		if (!GetWorld()->LineTraceSingleByObjectType(Hit, P + FVector(0, 0, Up), P - FVector(0, 0, 4000.f), O, Q) || Hit.bStartPenetrating) return;
+		float Z = Hit.ImpactPoint.Z + 85.f;
+		if (const AArcWater* Wt = AArcWater::FindAt(GetWorld(), P))
+		{
+			if (Wt->SurfaceZ > Hit.ImpactPoint.Z) Z = Wt->SurfaceZ + 180.f;
+		}
+		Best = FMath::Max(Best, Z);
+	};
+	Look(L, 0.f);
+	Look(Ahead, 220.f);
+	return Best > -MAX_flt ? Best : L.Z;
+}
+
 void AArcMonster::Face(const FVector& P, float Dt, float Rate)
 {
 	FVector D = P - GetActorLocation();
@@ -306,10 +330,23 @@ void AArcMonster::ThinkAI(float Dt)
 		return;
 	}
 
+	// Les petits volants restent près du sol : sans cela, ils gardaient leur hauteur d'apparition, hors d'atteinte des épées.
+	if (bHovering && D.Speed > 0.f && GetCharacterMovement()->MovementMode == MOVE_Flying)
+	{
+		GetCharacterMovement()->Velocity.Z = FMath::Clamp((HoverZ() - GetActorLocation().Z) * 4.f, -400.f, 350.f);
+	}
+
 	if (!CanAct())
 	{
 		WindupLeft = 0.f;
 		return;
+	}
+
+	// Éteint : une créature de feu mouillée ne peut plus lancer de feu tant qu'elle n'a pas séché.
+	if (bFireCreature && HasStatus(EArcStatus::Wet))
+	{
+		WindupLeft = 0.f;
+		AttackCd = FMath::Max(AttackCd, 0.5f);
 	}
 
 	// Pouvoirs des mutants : ils transforment l'eau.
@@ -363,8 +400,7 @@ void AArcMonster::ThinkAI(float Dt)
 	if (D.Speed > 0.f && Dist > Want)
 	{
 		FVector Dir = ToT;
-		if (!bHovering) Dir.Z = 0;
-		else Dir.Z = (ArcRules::FloorZ(GetWorld(), GetActorLocation()) + 160.f - GetActorLocation().Z) / 300.f; // les follets flottent
+		Dir.Z = 0; // la hauteur des volants est réglée plus haut
 		AddMovementInput(Dir.GetSafeNormal(), 1.f);
 	}
 	else if (D.bRanged && Dist < D.Range * 0.35f && D.Speed > 0.f)
@@ -453,6 +489,7 @@ void AArcMonster::PerformAttack()
 		{
 			for (int32 i = 1; i <= 4; ++i) GS->MulticastSplash(ArcRules::GroundPoint(W, A + Dir * D.Range * (i / 4.f)), 160.f);
 		}
+		for (int32 i = 1; i <= 4; ++i) ArcRules::DouseFires(W, ArcRules::GroundPoint(W, A + Dir * D.Range * (i / 4.f)), 120.f);
 		return;
 	}
 

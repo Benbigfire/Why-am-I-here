@@ -35,10 +35,13 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   mouillé + foudre = étourdi ; étourdi, gelé ou en armure dans l'eau profonde = tu coules ;
   huile + feu = explosion ; froid sur l'eau = plaque de glace sur laquelle on marche ;
   la foudre dans l'eau électrifie tout le canal ; les piliers de métal relaient la foudre ;
-  le feu fait fondre la glace, la pluie éteint le feu, etc.
+  le feu fait fondre la glace, etc.
+- **L'eau éteint le feu**, partout : vague, pluie, flaque ou tir d'eau éteignent le sol en feu (celui du dragon aussi)
+  et les alliés qui brûlent ; le feu ne prend pas sur l'eau. Un ennemi de feu mouillé ou poussé dans l'eau s'éteint,
+  perd au moins 80 % de sa vie (15 % pour un boss) et ne peut plus lancer de feu tant qu'il n'a pas séché.
 - **Arène des égouts engloutis** : bassin central profond, canaux, marais avec pont de bois entre deux remparts,
   chemin de ronde surélevé, salle en ruine avec flaques d'huile, jardin mort. On escalade les rebords bas automatiquement.
-- **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (s'éteignent dans l'eau),
+- **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (volent à portée d'épée, s'éteignent dans l'eau),
   ogres, et des **mutants des égouts** : le mutant toxique empoisonne l'eau, l'anguillard l'électrifie.
 - **Boss** toutes les 5 manches :
   - **La Matriarche des égouts** (manche 5) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules

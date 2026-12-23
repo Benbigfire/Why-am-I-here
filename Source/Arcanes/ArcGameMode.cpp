@@ -65,11 +65,14 @@ void AArcGameMode::StartPlay()
 
 void AArcGameMode::PostLogin(APlayerController* NewPlayer)
 {
-	// couch coop : « Joueur 2 » plutôt que le nom du PC, le même pour tous
-	if (const ULocalPlayer* LP = NewPlayer ? NewPlayer->GetLocalPlayer() : nullptr)
+	// « Joueur 1 » plutôt que le nom du PC suivi d'un code, seul comme à plusieurs : le premier numéro libre
+	if (NewPlayer && GameState)
 	{
-		const int32 Index = GetGameInstance()->GetLocalPlayers().IndexOfByKey(LP);
-		if (Index > 0) ChangeName(NewPlayer, FString::Printf(TEXT("Joueur %d"), Index + 1), false);
+		FString Name;
+		int32 Number = 0;
+		do Name = FString::Printf(TEXT("Joueur %d"), ++Number);
+		while (GameState->PlayerArray.ContainsByPredicate([&Name](const APlayerState* P) { return P && P->GetPlayerName() == Name; }));
+		ChangeName(NewPlayer, Name, false);
 	}
 	Super::PostLogin(NewPlayer);
 	if (AArcGameState* G = GS())

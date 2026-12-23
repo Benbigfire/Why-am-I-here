@@ -1,5 +1,6 @@
 ﻿// Moteur des effets : crée les pièces, les anime, et aiguille chaque appel vers la bonne famille.
 #include "ArcFx.h"
+#include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"

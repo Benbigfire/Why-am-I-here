@@ -27,6 +27,7 @@ class ARCANES_API AArcGameState : public AGameStateBase
 
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void PostInitializeComponents() override;
 	virtual void BeginPlay() override;
 
 	UPROPERTY(Replicated)
@@ -53,6 +54,10 @@ public:
 	// ----- Étages -----
 	UPROPERTY(ReplicatedUsing = OnRep_Floor)
 	int32 Floor = 1;
+
+	/** Graine des étages de cette partie : une nouvelle partie, de nouvelles maps. */
+	UPROPERTY(ReplicatedUsing = OnRep_Floor)
+	int32 MapSeed = 1;
 
 	UPROPERTY(Replicated)
 	bool bTreasureFound = false;

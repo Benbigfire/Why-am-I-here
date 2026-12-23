@@ -22,7 +22,6 @@ namespace
 	const FLinearColor Dim(0.6f, 0.56f, 0.5f);
 	constexpr float SmallPx = 17.f, MediumPx = 26.f, LargePx = 44.f; // hauteurs de texte pour un écran de 1080
 	constexpr int32 HudMapCells = 28;
-	constexpr float HudMapExt = 4200.f;
 	const FLinearColor MapInk(0.28f, 0.17f, 0.08f);
 	const FLinearColor MapPaper(0.82f, 0.7f, 0.48f);
 }
@@ -411,6 +410,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		Revealed.Init(0, HudMapCells * HudMapCells);
 		RevealedFloor = G->Floor;
 	}
+	const float HudMapExt = AArcArena::MapExtent();
 	const float Cell = 2.f * HudMapExt / HudMapCells;
 	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
 	{

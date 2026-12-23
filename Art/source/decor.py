@@ -64,9 +64,127 @@ def banniere():
     for i in range(n):
         for j in range(4): a=i*5+j; f.append((a,a+1,a+6,a+5))
     o=mesh(v,f); q=o.modifiers.new('t','SOLIDIFY'); q.thickness=.035; link(o,mat('#8a2a24',.95),r.body); tube([(-.52,0,1.61),(.52,0,1.61)],.04,wood(),r.body); skull(r.body,mat(GOLD,.6),(0,-.07,.98),(0,0,0),.55); return r
-DECOR={'dalle_1':lambda:dalle(0),'dalle_2':lambda:dalle(1),'dalle_3':lambda:dalle(2),'pilier':pilier,'pilier_casse':pilier_casse,'brasero':brasero,'crane':crane,'tas_de_cranes':tas_de_cranes,'os':os_,'champignons':champignons,'bougies':bougies,'caisse':caisse,'pot':pot,'mur':mur,'planche':planche,'banniere':banniere}
-BUDD={'dalle_1':300,'dalle_2':400,'dalle_3':400,'pilier':1500,'pilier_casse':1500,'brasero':1800,'crane':1200,'tas_de_cranes':3000,'os':250,'champignons':700,'bougies':900,'caisse':900,'pot':700,'mur':1500,'planche':200,'banniere':1400}
+# ----- La tour : ce qui s'accroche aux murs, l'eau, et le décor propre à chaque étage. Les murs regardent -Y, le mur est derrière. -----
+def eau_(): return mat('#18b8a8',.2,emit=.35)
+def mur_fenetre():
+    r=base('m'); R.seed(3); b=r.body
+    for k in range(4):
+        z=.3+k*.6
+        if k in(1,2): l=[(-1.,.47),(.53,.47)]
+        else: l=[(-1.,.9),(-.1,1.1)]
+        for x,w in l: box((x+w/2,R.uniform(-.03,.03),z),(w-.03,.8,.57),mat(R.choice(SC),.9),b,rot=(0,R.uniform(-1,1),0),bevel=.07,wob=.05)
+    box((0,-.36,.62),(1.25,.3,.12),mat(SC[2],.9),b,bevel=.04,wob=.03); box((0,-.36,1.83),(1.3,.26,.14),mat(SC[2],.9),b,bevel=.04,wob=.03)
+    box((0,.3,1.2),(1.1,.05,1.25),mat('#7fa8e0',emit=.55),b,bevel=0); sph((.2,.25,1.42),(.17,.03,.17),mat('#fff2c8',emit=1.),b,seg=16)
+    for x in(-.33,-.11,.11,.33): tube([(x,-.3,.6),(x+R.uniform(-.03,.03),-.3,1.2),(x,-.3,1.85)],.032,diron(),b)
+    for z in(.98,1.45): tube([(-.5,-.3,z),(.5,-.3,z)],.026,diron(),b)
+    return r
+def porte():
+    r=base('p'); b=r.body; R.seed(6)
+    for q in(-1,1):
+        for k in range(4): box((q*.68,-.02,.24+k*.46),(.26,.32,.44),mat(SC[(k+q)%4],.9),b,bevel=.05,wob=.04)
+    for i in range(7):
+        a=math.radians(180-i*30); box((.68*math.cos(a),-.02,1.72+.5*math.sin(a)),(.3,.34,.26),mat(SC[i%4],.9),b,rot=(0,90-math.degrees(a),0),bevel=.05,wob=.04)
+    for i in range(5):
+        x=(i-2)*.22; h=1.72+.42*math.sqrt(max(0,1-(x/.6)**2)); box((x,.0,h/2),(.2,.12,h),mat(WOOD,.85),b,bevel=.02,wob=.03)
+    for z in(.42,1.45): box((0,-.08,z),(1.05,.05,.11),diron(),b,bevel=.02)
+    for z in(.42,1.45):
+        for x in(-.4,-.13,.13,.4): sph((x,-.12,z),(.035,.03,.035),mat(GOLD,.5),b,seg=10)
+    torus((.3,-.13,.95),.09,.022,mat(GOLD,.5),b,rot=(90,0,0)); return r
+def _cadre(w,h,n):
+    r=base('t'); b=r.body; box((0,.02,0),(w,.05,h),mat({1:'#4a6a86',2:'#4a3a78',3:'#6a3a30'}[n],.9),b,bevel=0)
+    for z in(-1,1): box((0,-.02,z*h/2),(w+.16,.13,.13),mat(GOLD,.55),b,bevel=.035,wob=.03)
+    for x in(-1,1): box((x*w/2,-.02,0),(.13,.13,h+.1),mat(GOLD,.55),b,bevel=.035,wob=.03)
+    for x in(-1,1):
+        for z in(-1,1): sph((x*w/2,-.05,z*h/2),(.09,.06,.09),mat(GOLD,.5),b,seg=12)
+    return r
+def tableau_1():
+    r=_cadre(.85,1.05,1); b=r.body; skull(b,bone(),(0,-.04,-.05),(0,0,0),.62,0); cyl((0,-.06,.2),.17,.21,.13,mat(GOLD,.5),b); box((0,-.03,-.4),(.55,.07,.22),mat('#7a2a30',.95),b,bevel=.05); return r
+def tableau_2():
+    r=_cadre(1.3,.85,2); b=r.body; sph((.35,-.01,.2),(.13,.03,.13),mat('#ffe9a8',emit=.7),b,seg=16); poly([(-.6,-.38),(-.6,-.12),(-.35,.02),(-.1,-.16),(.2,-.05),(.6,-.2),(.6,-.38)],.05,mat('#5a86b0',.9),b)
+    poly([(-.2,-.38),(-.17,.12),(-.23,.14),(-.23,.24),(-.14,.24),(-.14,.18),(-.06,.18),(-.06,.24),(.02,.24),(.02,.18),(.1,.18),(.1,.24),(.17,.24),(.17,.14),(.11,.12),(.14,-.38)],.09,mat('#d8d4c4',.9),b); box((-.03,-.05,.0),(.06,.03,.1),mat('#ffb52e',emit=.9),b,bevel=.01); return r
+def tableau_3():
+    r=_cadre(.95,.95,3); b=r.body; sph((0,-.03,.02),(.27,.09,.26),mat('#b5402a',.85),b); sph((0,-.1,-.1),(.18,.09,.12),mat('#d8643a',.85),b)
+    for q in(-1,1):
+        sph((q*.12,-.12,.08),(.075,.05,.09),mat('#ffd84a',emit=.8),b,seg=14); sph((q*.11,-.165,.08),(.02,.015,.06),void(),b,seg=10); tube([(q*.15,-.03,.2),(q*.26,-.03,.32),(q*.24,-.03,.42)],[.05,.035,.006],bone(),b); sph((q*.06,-.18,-.07),(.02,.015,.02),void(),b,seg=8)
+    return r
+def arche():
+    """Passage de 3,4 m entre deux salles"""
+    r=base('a'); b=r.body; R.seed(12)
+    for q in(-1,1):
+        for k in range(4): box((q*1.98,0,.29+k*.55),(.58+.08*(k==0),.98+.1*(k==0),.54),mat(SC[(k+q)%4],.9),b,rot=(0,R.uniform(-2,2),0),bevel=.07,wob=.05)
+    n=7
+    for i in range(n):
+        u=(i-(n-1)/2)/((n-1)/2); box((u*1.98,0,2.36+.34*(1-u*u)),(.7,.72,.42),mat(SC[i%4],.9),b,rot=(0,u*19,0),bevel=.07,wob=.05)
+    skull(b,bone(),(0,-.42,2.72),(-14,0,0),.62,0); return r
+def bouche():
+    """Sortie d'eau dans le mur"""
+    r=base('b'); b=r.body
+    for i in range(9):
+        a=math.radians(i*22.5); box((.55*math.cos(a),0,.5+.5*math.sin(a)),(.24,.34,.25),mat(SC[i%4],.9),b,rot=(0,90-math.degrees(a),0),bevel=.04,wob=.03)
+    for q in(-1,1): box((q*.56,0,.2),(.26,.36,.5),mat(SC[1],.9),b,bevel=.05,wob=.03)
+    box((0,.06,.5),(.85,.05,.95),void(),b,bevel=0)
+    for x in(-.24,0,.24): tube([(x,-.08,.1),(x,-.08,.95)],.03,diron(),b)
+    v=[(-.4,-.04,.34),(.4,-.04,.34),(-.43,-.3,.26),(.43,-.3,.26),(-.46,-.44,-.12),(.46,-.44,-.12)]; o=mesh(v,[(0,1,3,2),(2,3,5,4)]); s=o.modifiers.new('t','SOLIDIFY'); s.thickness=.05; link(o,eau_(),b,sub=1); return r
+def fontaine():
+    r=base('f'); b=r.body; R.seed(15); n=14
+    for i in range(n):
+        a=2*math.pi*i/n; box((2.02*math.cos(a),2.02*math.sin(a),-.13),(.78,.86,.32),mat(SC[i%4],.9),b,rot=(0,0,math.degrees(a)),bevel=.06,wob=.04)
+    cyl((0,0,-.3),.5,.42,.4,mat(SC[2],.9),b,wob=.04); cyl((0,0,.1),.24,.2,.75,mat(SC[0],.9),b,wob=.04)
+    lathe([(.0005,0),(.35,.02),(.72,.2),(.78,.32),(.66,.33),(.55,.24),(.0005,.22)],mat(SC[2],.9),b,loc=(0,0,.8),wob=.03); lathe([(.0005,0),(.62,0),(.0005,.02)],eau_(),b,loc=(0,0,1.06),smooth=False)
+    skull(b,bone(),(0,-.02,1.36),(-8,0,0),.95,14)
+    for i in range(5):
+        a=math.radians(-90+i*72); c,s=math.cos(a),math.sin(a); tube([(.7*c,.7*s,1.1),(.92*c,.92*s,.95),(1.02*c,1.02*s,.4),(1.05*c,1.05*s,-.14)],[.034,.034,.03,.045],eau_(),b)
+    return r
+def palissade():
+    r=base('p'); b=r.body; R.seed(18); n=6
+    for i in range(n):
+        x=(i-(n-1)/2)*.335; h=R.uniform(1.75,2.2); a=R.uniform(-3,3)
+        lathe([(.165,0),(.175,h*.5),(.155,h-.36),(.0005,h)],mat(R.choice([WOOD,'#5a3d26','#4a3322']),.9),b,seg=12,loc=(x,R.uniform(-.04,.04),0),rot=(R.uniform(-3,3),a,0),wob=.03,smooth=False)
+    for z in(.6,1.35): box((0,-.17,z),(2.06,.09,.16),mat('#4a3322',.9),b,rot=(0,R.uniform(-2,2),0),bevel=.025,wob=.03)
+    for i in(1,4):
+        for z in(.6,1.35): torus(((i-2.5)*.335,-.08,z),.2,.028,mat('#c8b48a',.95),b,rot=(0,0,0),scale=(1,1,1.6))
+    return r
+def tas_d_or():
+    r=base('t'); b=r.body; R.seed(21); g=mat(GOLD,.4); lathe([(1.15,0),(.95,.14),(.55,.42),(.2,.6),(.0005,.64)],g,b,wob=.12)
+    for i in range(34):
+        a=R.uniform(0,6.28); d=R.uniform(.2,1.35); z=max(.03,.62*(1-(d/1.15)**1.4)+.02); cyl((d*math.cos(a),d*math.sin(a),z),.085,.085,.03,g,b,rot=(R.uniform(-40,40),R.uniform(-40,40),0),seg=10,bevel=0,smooth=False)
+    cyl((.35,-.42,.42),.1,.16,.24,g,b,rot=(25,20,0)); skull(b,bone(),(-.45,-.4,.45),(-10,8,-20),.6,10); sph((.1,-.62,.36),(.1,.1,.12),mat('#d02a3c',.3,emit=.4),b,seg=8); sph((-.1,.1,.66),(.09,.09,.11),mat('#2ac0a0',.3,emit=.4),b,seg=8); return r
+def tombe():
+    r=base('t'); b=r.body; box((0,0,.3),(1.05,2.0,.6),mat(SC[1],.9),b,bevel=.06,wob=.04); box((0,0,.06),(1.25,2.2,.14),mat(SC[3],.9),b,bevel=.04,wob=.03); box((.1,.05,.68),(1.15,2.1,.18),mat(SC[2],.9),b,rot=(0,0,7),bevel=.06,wob=.04)
+    skull(b,mat(SC[0],.9),(.12,.6,.86),(-70,0,7),.6); box((.12,-.2,.8),(.12,1.,.1),mat(SC[0],.9),b,rot=(0,0,7),bevel=.03); box((.14,.02,.8),(.5,.12,.1),mat(SC[0],.9),b,rot=(0,0,7),bevel=.03); return r
+def enclume():
+    r=base('e'); b=r.body; cyl((0,0,0),.42,.38,.5,wood(),b,wob=.04); box((0,0,.58),(.5,.34,.16),diron(),b,bevel=.04); box((0,0,.72),(.3,.24,.16),diron(),b,bevel=.04); box((.05,0,.88),(.85,.36,.2),diron(),b,bevel=.05); lathe([(.15,0),(.11,.2),(.0005,.42)],diron(),b,loc=(-.36,0,.88),rot=(0,-90,0),seg=14)
+    box((.16,-.02,1.0),(.42,.1,.05),mat('#ff5a14',emit=1.1),b,rot=(0,0,20),bevel=.01); tube([(.25,.12,1.02),(.55,.3,1.05)],.03,wood(),b); box((.24,.11,1.05),(.14,.22,.13),diron(),b,rot=(0,0,30),bevel=.02); return r
+def pave(i):
+    """Le sol du menu principal : dalle de 0,96 x 0,66 m, bords ronds, assez de sommets dessus pour porter les taches"""
+    import bmesh
+    r=base('p'); o=box((0,0,-.1),(.96,.66,.2),mat(SC[i],.9),r.body,bevel=.045,wob=.03); m=bmesh.new(); m.from_mesh(o.data)
+    m.faces.ensure_lookup_table(); bmesh.ops.delete(m,geom=[f for f in m.faces if f.normal.z<-.5],context='FACES')
+    top=[f for f in m.faces if f.normal.z>.5][0]; bmesh.ops.inset_region(m,faces=[top],thickness=.075)
+    for ax,n in((0,8),(1,5)):
+        w=(.96,.66)[ax]-.106
+        for k in range(1,n):
+            c=Vector((0,0,.1)); c[ax]=-w/2+w*k/n; q=Vector((0,0,0)); q[ax]=1
+            g=[f for f in m.faces if all(v.co.z>.09 and abs(v.co.x)<.435 and abs(v.co.y)<.285 for v in f.verts)]
+            bmesh.ops.bisect_plane(m,geom=g+list({e for f in g for e in f.edges})+list({v for f in g for v in f.verts}),plane_co=c,plane_no=q)
+    m.to_mesh(o.data); m.free()
+    for p in o.data.polygons: p.use_smooth=True
+    return r
+def tapis():
+    r=base('t'); b=r.body; R.seed(25); box((0,0,.005),(2.0,3.2,.05),mat('#6e1f28',.95),b,bevel=.015,wob=.03,sub=1); box((0,0,.014),(1.7,2.9,.05),mat('#b8883a',.95),b,bevel=.01,wob=.03,sub=1); box((0,0,.022),(1.55,2.75,.05),mat('#7c2630',.95),b,bevel=.01,wob=.03,sub=1)
+    for k in(-1,0,1): box((0,k*.85,.03),(.5,.5,.05),mat('#b8883a',.95),b,rot=(0,0,45),bevel=.01)
+    for q in(-1,1):
+        for i in range(9): tube([((i-4)*.23,q*1.58,.02),((i-4)*.23+R.uniform(-.04,.04),q*1.74,.015)],.022,mat('#c8b48a',.95),b)
+    return r
+DECOR={'dalle_1':lambda:dalle(0),'dalle_2':lambda:dalle(1),'dalle_3':lambda:dalle(2),'pilier':pilier,'pilier_casse':pilier_casse,'brasero':brasero,'crane':crane,'tas_de_cranes':tas_de_cranes,'os':os_,'champignons':champignons,'bougies':bougies,'caisse':caisse,'pot':pot,'mur':mur,'planche':planche,'banniere':banniere,
+ 'mur_fenetre':mur_fenetre,'porte':porte,'tableau_1':tableau_1,'tableau_2':tableau_2,'tableau_3':tableau_3,'arche':arche,'bouche':bouche,'fontaine':fontaine,'palissade':palissade,'tas_d_or':tas_d_or,'tombe':tombe,'enclume':enclume,'tapis':tapis,
+ 'pave_1':lambda:pave(0),'pave_2':lambda:pave(1),'pave_3':lambda:pave(2),'pave_4':lambda:pave(3)}
+BUDD={'dalle_1':300,'dalle_2':400,'dalle_3':400,'pilier':1500,'pilier_casse':1500,'brasero':1800,'crane':1200,'tas_de_cranes':3000,'os':250,'champignons':700,'bougies':900,'caisse':900,'pot':700,'mur':1500,'planche':200,'banniere':1400,
+ 'mur_fenetre':1900,'porte':1800,'tableau_1':1300,'tableau_2':1000,'tableau_3':1500,'arche':2200,'bouche':1200,'fontaine':3200,'palissade':1300,'tas_d_or':2200,'tombe':1300,'enclume':1200,'tapis':900,'pave_1':420,'pave_2':420,'pave_3':420,'pave_4':420}
 if __name__=='__main__':
     from export_ue import *
+    import export_ue as X
     for n,f in DECOR.items():
+        if len(sys.argv)>1 and n not in sys.argv[1].split(','): continue  # noms choisis seulement
+        X.TACHE,X.GRAINE=(2.6,7.*int(n[-1])) if n.startswith('pave') else (5.5,0.)
         e=export(n,f,None,BUDD[n],'decor'); json.dump(e,open(f'/home/user/art/man_z_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'])

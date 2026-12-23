@@ -3,6 +3,7 @@
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
+#include "ArcArena.h"
 #include "ArcWater.h"
 #include "ArcZone.h"
 #include "ArcGameState.h"
@@ -105,13 +106,8 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 		const float D = Near ? FVector::Dist2D(P, Near->GetActorLocation()) : FMath::FRand();
 		if (D < BestD) { BestD = D; Best = P; }
 	}
-	if (Near && BestD > 1100.f)
-	{
-		// le héros est loin de l'eau : un tentacule sort quand même au bord du bassin, vers lui
-		const FVector Dir = (Near->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-		Best = GetActorLocation() + Dir * 800.f;
-	}
-	Best += FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 0);
+	const FVector Jitter = Best + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 0);
+	if (AArcWater::FindAt(W, Jitter, -40.f)) Best = Jitter; // un tentacule sort de l'eau, jamais du sol
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastTelegraph(Best, 220.f, 1.0f, FLinearColor(0.6f, 0.15f, 0.8f));
@@ -340,12 +336,11 @@ FVector AArcBossDragon::PickLanding() const
 	{
 		FVector P = Heroes.Num() ? Heroes[FMath::RandRange(0, Heroes.Num() - 1)]->GetActorLocation() : FVector::ZeroVector;
 		P += FVector(FMath::FRandRange(-600.f, 600.f), FMath::FRandRange(-600.f, 600.f), 0);
-		P.X = FMath::Clamp(P.X, -3400.f, 3400.f);
-		P.Y = FMath::Clamp(P.Y, -3400.f, 3400.f);
-		if (AArcWater::FindAt(GetWorld(), P, 250.f)) continue;
+		P = AArcArena::Safe(P, 230.f);
+		if (AArcWater::FindAt(GetWorld(), P)) continue;
 		return ArcRules::GroundPoint(GetWorld(), FVector(P.X, P.Y, 1200.f));
 	}
-	return FVector(2200, 2200, 0);
+	return AArcArena::StairsSpot(1); // toujours dégagé
 }
 
 void AArcBossDragon::BreathLine()
@@ -480,7 +475,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		AddsCd = 22.f;
 		for (int32 i = 0; i < 3; ++i)
 		{
-			SpawnMonster(W, EArcMonsterKind::Follet, FVector(FMath::FRandRange(-3000.f, 3000.f), FMath::FRandRange(-3000.f, 3000.f), 300.f), HealthMul * 0.1f, DamageMul);
+			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(FVector(FMath::FRandRange(-2000.f, 2000.f), FMath::FRandRange(-2000.f, 2000.f), 300.f), 40.f), HealthMul * 0.1f, DamageMul);
 		}
 	}
 
@@ -489,7 +484,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 	case EArcDragonState::Sky:
 	{
 		Orbit += Dt * 0.3f;
-		FlyTowards(FVector(FMath::Cos(Orbit) * 2600.f, FMath::Sin(Orbit) * 2600.f, SkyZ), 1300.f);
+		FlyTowards(FVector(FMath::Cos(Orbit) * 1600.f, FMath::Sin(Orbit) * 1600.f, SkyZ), 1300.f);
 		BreathCd -= Dt;
 		if (BreathCd <= 0.f)
 		{

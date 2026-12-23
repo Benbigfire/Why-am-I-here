@@ -15,10 +15,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Cinématique d'ouverture** : gros plans sur les crânes de ceux venus avant vous, le bassin noir, un grand zoom
   arrière sur le donjon, puis la caméra redescend sur vos héros étendus au sol qui se relèvent. Espace, Échap ou A
   pour la passer ; `Arc_Intro` dans la console pour la revoir.
-- **Étages** : chaque étage dure 5 manches et se termine par un boss. Le boss vaincu, un **escalier** s'ouvre :
-  tout le groupe doit s'y tenir pour descendre. Chaque étage change d'ambiance (Égouts engloutis, Crypte gelée
-  aux feux bleus, Forge noyée rougeoyante, puis on recommence plus profond), de décor, de monstres favoris,
-  et cache un **coffre au trésor**.
+- **Une tour de cinq étages** : on se réveille au fond et on monte. Égouts engloutis (la pieuvre), Crypte gelée,
+  Forge noyée, Galerie des portraits (un gardien chacun), puis le Sommet à ciel ouvert, où attend le dragon. Un étage dure
+  3 manches plus son boss. Le boss vaincu, un **escalier** s'ouvre : tout le groupe doit s'y tenir pour monter.
+  Chaque étage a sa forme, son décor, ses monstres favoris, et cache un **coffre au trésor**.
 - **Carte au trésor** (en haut à droite, M ou Tab pour l'agrandir) : un parchemin aux bords brûlés qui se dessine
   à mesure que le groupe explore, avec un **X rouge** sur le coffre, un chemin en pointillés jusqu'à lui,
   puis jusqu'à l'escalier une fois le boss vaincu.
@@ -37,22 +37,23 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Butin** : armes (changent l'élément de ton attaque), armures (changent tes règles : la cuirasse d'acier
   protège mais conduit la foudre et te fait couler), reliques (un sort de plus sur la touche D).
 - **Éléments et statuts** qui se combinent sans être scriptés :
-  mouillé + foudre = étourdi ; étourdi, gelé ou en armure dans l'eau profonde = tu coules ;
+  mouillé + foudre = étourdi ; l'eau est toujours à portée de sort ;
   huile + feu = explosion ; froid sur l'eau = plaque de glace sur laquelle on marche ;
   la foudre dans l'eau électrifie tout le canal ; les piliers de métal relaient la foudre ;
   le feu fait fondre la glace, etc.
 - **L'eau éteint le feu**, partout : vague, pluie, flaque ou tir d'eau éteignent le sol en feu (celui du dragon aussi)
   et les alliés qui brûlent ; le feu ne prend pas sur l'eau. Un ennemi de feu mouillé ou poussé dans l'eau s'éteint,
   perd au moins 80 % de sa vie (15 % pour un boss) et ne peut plus lancer de feu tant qu'il n'a pas séché.
-- **Arène des égouts engloutis** : bassin central profond, canaux, marais avec pont de bois entre deux remparts,
-  chemin de ronde surélevé, salle en ruine avec flaques d'huile, jardin mort. On escalade les rebords bas automatiquement.
+- **Une map tirée au sort à chaque étage et à chaque partie** : cloisons, passages, fontaines et
+  décor des murs (portes, tableaux, bannières, grillages sur le dehors sauf au fond de la tour) changent à chaque fois.
+  Environ 1 150 m² par étage, tout est plat, on a pied partout dans l'eau, et tout point peut être rejoint à pied.
 - **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (volent à portée d'épée, s'éteignent dans l'eau),
   ogres, et des **mutants des égouts** : le mutant toxique empoisonne l'eau, l'anguillard l'électrifie.
-- **Boss** toutes les 5 manches :
-  - **La Matriarche des égouts** (manche 5) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules
+- **Boss** à la fin de chaque étage (4e manche) :
+  - **La Matriarche des égouts** (étage 1) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules
     dans l'eau près de vous, empoisonne les égouts et ne remonte à la surface que par moments.
     Tuer ses tentacules la blesse et la force à remonter. La foudre dans l'eau la frappe aussi.
-  - **Vorgath, Fléau de Cendre** (manche 10) : dragon qui tourne dans le ciel en crachant des traînées de feu,
+  - **Vorgath, Fléau de Cendre** (étage 5, au sommet) : dragon qui tourne dans le ciel en crachant des traînées de feu,
     et qui se pose toutes les 5 à 30 secondes. C'est au sol qu'il est vulnérable ; le geler ou l'étourdir le retient.
   - Ensuite les manches continuent sans fin et les boss reviennent plus forts.
 - **Couch coop** jusqu'à 4 joueurs sur le même PC, une manette chacun (un seul peut prendre le clavier et la souris).
@@ -149,7 +150,8 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcZone` | Zones au sol : huile, feu, flaque, glace, poison, orage, pluie de flèches, sanctuaire, tentacules. |
 | `ArcWater` | Plans d'eau reliés : électrifiés ou empoisonnés ensemble. |
 | `ArcRules` | Règles du monde : chaînes de foudre, explosions d'huile, effet des éléments sur le décor. |
-| `ArcArena` | Construction de l'arène, des ossements et de la lumière ; ambiance de chaque étage, emplacements du trésor et de l'escalier, plan de la carte. |
+| `ArcArena` | Pose dans le monde le plan de `ArcMapCore` : collisions, décor, eau, lumière ; ambiance de chaque étage. |
+| `ArcMapCore` | Génération des maps et chemins des monstres, sans Unreal (vérifiable avec `Outils/ApercuMap`). |
 | `ArcIntro` | Cinématique d'ouverture (plans de caméra, sous-titres, réveil des héros). |
 | `ArcSound` | Synthèse des sons avec écho, ambiance du donjon et réverbération. |
 | `ArcStairs` | Escalier vers l'étage suivant. |

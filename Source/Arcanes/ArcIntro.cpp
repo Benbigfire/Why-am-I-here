@@ -107,15 +107,17 @@ void AArcIntro::BuildShots()
 	Heroes.Z = 0.f;
 	// caméra finale = même cadrage que la caméra de jeu (bras de 20 m incliné à 56°)
 	const FVector GameCam = Heroes + FVector(-FMath::Cos(FMath::DegreesToRadians(56.f)) * 2000.f, 0.f, FMath::Sin(FMath::DegreesToRadians(56.f)) * 2000.f);
-	const FVector High(4200.f, 4200.f, 7800.f);
+	const FVector High(-2300.f, 2300.f, 5200.f);
+	// au ras du sol, la caméra reste dans la salle
+	auto In = [](const FVector& P) { return AArcArena::Safe(P, 40.f); };
 
 	Shots = {
 		// 1. Au ras du sol, lent travelling le long d'un tas de crânes
-		{ 0.f, 6.f, P0 + FVector(-520, -320, 55), P0 + FVector(-240, 170, 40), P0 + FVector(0, 0, 25), P0 + FVector(30, 40, 20), 40.f, 34.f },
+		{ 0.f, 6.f, In(P0 + FVector(-520, -320, 55)), In(P0 + FVector(-240, 170, 40)), P0 + FVector(0, 0, 25), P0 + FVector(30, 40, 20), 40.f, 34.f },
 		// 2. Un second charnier, la caméra tourne autour
-		{ 6.f, 11.f, P1 + FVector(380, -380, 130), P1 + FVector(-380, -300, 90), P1 + FVector(0, 0, 15), P1 + FVector(0, 0, 25), 45.f, 40.f },
+		{ 6.f, 11.f, In(P1 + FVector(380, -380, 130)), In(P1 + FVector(-380, -300, 90)), P1 + FVector(0, 0, 15), P1 + FVector(0, 0, 25), 45.f, 40.f },
 		// 3. Des crânes au bord du bassin, le regard glisse vers l'eau noire
-		{ 11.f, 16.f, P2 + FVector(260, 300, 70), P2 + FVector(220, 260, 320), P2 + FVector(0, 0, 20), Pool, 45.f, 55.f },
+		{ 11.f, 16.f, In(P2 + FVector(260, 300, 70)), P2 + FVector(220, 260, 320), P2 + FVector(0, 0, 20), Pool, 45.f, 55.f },
 		// 4. Grand zoom arrière : toute l'arène, perdue dans le noir
 		{ 16.f, 22.5f, P2 + FVector(220, 260, 320), High, Pool, FVector(0, 0, -150), 55.f, 62.f },
 		// 5. La caméra redescend sur les héros étendus au sol, qui se réveillent

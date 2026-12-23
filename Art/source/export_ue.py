@@ -6,6 +6,7 @@ import faces as FX
 from mathutils import noise
 from mathutils.bvhtree import BVHTree
 OUT='/home/user/why-am-i-here/Art/'
+TACHE=5.5; GRAINE=0.  # taille et tirage des taches de couleur (decor.py les change pour les pavés)
 NOM={'root':'racine','body':'corps','head':'tete','handL':'bras_d','handR':'bras_d','footL':'jambe_g','footR':'jambe_d','weapon':'arme','shield':'bouclier','pot':'casserole','jaw':'machoire','crown':'couronne','mid':'milieu','tip':'bout'}
 # l'export est en miroir (x -> -x) : handR (à droite de l'image) devient la vraie main droite du personnage
 NOM.update(handL='bras_g',handR='bras_d')
@@ -51,7 +52,7 @@ def bake(me,mats,ratio,piv,bvh,face,seed):
         r,g,b,e=mats[vm[i]]; w=v.co+piv
         if e: col[i]=(r,g,b,e); continue
         N=v.normal; l=(nb[i]/max(1,ct[i])-v.co); cv=l.dot(N)/(l.length+.012)
-        wear=max(.62,min(1.45,1-cv*1.1)); q=w*5.5
+        wear=max(.62,min(1.45,1-cv*1.1)); q=w*TACHE+Vector((0,GRAINE,0))
         bl=.5+.5*max(-1,min(1,1.5*noise.noise(q+Vector((seed,0,0)))+.6*noise.noise(q*2.7))); k=.72+.5*bl
         ao=1.
         if bvh and not face:

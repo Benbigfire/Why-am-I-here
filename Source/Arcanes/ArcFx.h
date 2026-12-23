@@ -36,6 +36,7 @@ struct FArcFxPart
 	float Glow = 0.f;
 	float GlowEnd = 0.f;
 	float FloorZ = -1e6f;                           // la pièce ne descend pas plus bas (pose au sol)
+	bool bEau = false;                              // vague d'eau : elle s'affaisse et rentre dans le sol au lieu de se déchirer
 	float Vague = 0.f;                              // > 0 : pan de vague qui s'étale du centre jusqu'à ce rayon (cm), vers Rot.Yaw
 };
 
@@ -68,7 +69,7 @@ public:
 	FArcFxPart& Add(const TCHAR* Piece, const FVector& Pos, const FVector& Scale, const FLinearColor& Color, float Glow, float PartLife, float Delay = 0.f);
 	void AddLight(const FLinearColor& Color, float Radius, float Intensity, const FVector& Pos = FVector::ZeroVector);
 	/** Vague en rond, d'un seul tenant : part du centre, roule et retombe exactement à Radius. Renvoie sa durée. */
-	float AddWave(const TCHAR* Piece, float Radius, float Height, const FLinearColor& A, const FLinearColor& B, float Glow, float Rugosite = 1.f);
+	float AddWave(const TCHAR* Piece, float Radius, float Height, const FLinearColor& A, const FLinearColor& B, float Glow, float Rugosite = 1.f, bool bEau = false);
 	/** Miettes de pâte projetées. */
 	void AddCrumbs(int32 N, float Speed, float Size, const FLinearColor& Color, float Glow, float PartLife);
 

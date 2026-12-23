@@ -805,20 +805,50 @@ def pan_feu(e):
     petrir(e, .015, .02, 10, .1, .03, 3.2)
 
 
-@piece(3000)
-def pan_eau(e):
-    nappe_pan(e, [(-1, 0), (-.72, .1), (-.45, .3), (-.25, .62), (-.1, .84), (-.02, .8), (0, .66), (-.1, .6), (-.16, .4), (-.1, .16), (-.04, 0)], '#4a9cea')
-    # filets d'eau en biais et coupes : des bandes completes feraient une cible une fois les pans cote a cote
-    haut = lambda x: .02 + (.1 * (1 + x) / .28 if x < -.72 else .1 + .2 * (x + .72) / .27 if x < -.45 else .3 + .54 * (x + .45) / .35)
-    for x, y, l, biais, r, c in ((-.8, -.12, .2, .1, .04, '#5aa6ee'), (-.62, .2, .24, -.12, .045, '#7cc0f8'), (-.55, -.3, .2, .12, .04, '#5aa6ee'), (-.4, .02, .26, .1, .05, '#8ccaff'), (-.3, .36, .18, -.1, .045, '#6cb4f4'), (-.24, -.32, .2, -.08, .045, '#8ccaff')):
-        tube([(x + biais * s, y + l * s, haut(x + biais * s)) for s in (-1, -.4, .3, 1)], [r * .2, r, r * 1.2, r * .15], T(c), e, res=4, wob=.03)
-    for i in range(9):
-        y = -.52 + 1.04 * i / 8
-        r = (.12, .08, .1)[i % 3]  # aplaties en X : le jeu etire le pan dans ce sens
-        sph((-.03 + .03 * math.sin(i * 2.3), y, .82 + .04 * math.sin(i * 1.7)), (r * .42, r, r), T(('#ffffff', '#e2f3ff')[i % 2]), e, wob=r * .1, seg=16)
-    for i in range(3): sph((-.13 - .05 * (i % 2), -.35 + .33 * i, .8), (.025, .06, .05), T('#eaf7ff'), e, wob=.005, seg=12)
-    petrir(e, .01, .012, 6, .09, .022, 3.2)
+def bruit_rond(x, y, fx, fy, k=0.):
+    """Bruit qui se repete d'un pan a l'autre (pas de 1 / 1.22 m, voir AddWave) : aucun raccord visible sur la crete."""
+    from mathutils import noise
+    u = 2 * math.pi * y * 1.22; r = fy / 1.22 / (2 * math.pi)
+    return noise.noise(Vector((r * math.cos(u) + k, r * math.sin(u), x * fx + k)))
 
+
+@piece(3400)
+def pan_eau(e):
+    """Houle lisse d'un seul morceau : dos rond, crete qui s'enroule, mousse gonflee dans la meme pate. Rien de rapporte dessus :
+    toute piece posee s'etire avec le pan et devient une pointe. Les couleurs sont peintes par peindre_eau."""
+    prof = [(-1, 0), (-.9, .025), (-.78, .075), (-.66, .15), (-.54, .25), (-.42, .38), (-.31, .53), (-.21, .68), (-.12, .8), (-.03, .85), (.04, .8), (.06, .69), (.02, .58), (-.04, .46), (-.06, .3), (-.03, .14), (.02, 0)]
+    N = 25; n = len(prof); v = []; f = []
+    for j in range(N):
+        t = j / (N - 1) * 2 - 1
+        for i, (x, z) in enumerate(prof):
+            y = t * (.36 + .2 * min(1, 1 + x))
+            u = 2 * math.pi * y * 1.22
+            houle = .03 * math.sin(u + x * 5) * min(1, z * 3)
+            # bourrelets de mousse : bosses rondes, creux doux entre elles
+            m = max(0, min(1, (z - .5) / .25)) * (.05 + .05 * math.sin(u + 1.3 * math.sin(x * 24)) * math.sin(x * 30 + 1.2 * math.sin(u)) + .02 * math.sin(u * 2 - x * 17))
+            v.append((x + m * .2 - .045 * t * t * (1 + x), y, max(0, z + houle + m) if 0 < i < n - 1 else 0))
+    for j in range(N - 1):
+        for i in range(n - 1): f.append((j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i))
+    link(mesh(v, f), T('#ffffff'), e, sub=1)
+    petrir(e, .0, .0, 4, .13, .012, 2.4)
+
+
+def peindre_eau(d):
+    """Degrade du bleu au turquoise vers la crete, puis dentelle d'ecume. d[0] = (x, hauteur, y)."""
+    tons = [lib.lin(h) for h in ('#5c9ad6', '#7cbcec', '#aee4f6', '#ffffff')]
+    def fondu(a, b, k): k = max(0, min(1, k)); k = k * k * (3 - 2 * k); return [p + (q - p) * k for p, q in zip(a, b)]
+    for p, c in zip(d[0], d[3]):
+        x, z, y = p; w = bruit_rond(x, y, 4.5, 1.6) * .16
+        t = fondu(tons[0], tons[1], (x + .95 + w) / .45); t = fondu(t, tons[2], (x + .5 + w) / .4)
+        ecume = (z - .66 + .1 * bruit_rond(x, y, 8, 2.6, 3)) / .1
+        dentelle = (.07 - abs(bruit_rond(x + w * .3, y, 9, 2.6, 9))) / .06 * max(0, min(1, (x + .8) / .3)) * .4
+        t = fondu(t, tons[3], max(ecume, min(.55, dentelle)))
+        k = .8 + .2 * min(1, max(c[0], c[1], c[2]))
+        for j in range(3): c[j] = min(1, t[j] * k)
+    # le jeu etire le pan deux fois plus en longueur : on resserre la texture d'autant, sinon l'eau a l'air brossee
+    for i, (p, uv) in enumerate(zip(d[0], d[2])):
+        if abs(abs(uv[0]) - abs(p[0]) * 2) < 1e-3: d[2][i] = (uv[0] * 2.2, uv[1])
+    return d
 
 @piece(2600)
 def pan_choc(e):
@@ -834,8 +864,9 @@ def pan_choc(e):
     petrir(e, .02, .028, 10, .1, .035, 3.2)
 
 
-for n_, t_ in (('pan_feu', ((1.35, .62, .5), (.62, .4, .5))), ('pan_eau', ((.6, .75, .85), (1.25, 1.2, 1.1))), ('pan_choc', ((.72, .66, .64), (1.2, 1.18, 1.15)))):
+for n_, t_ in (('pan_feu', ((1.35, .62, .5), (.62, .4, .5))), ('pan_choc', ((.72, .66, .64), (1.2, 1.18, 1.15)))):
     RETOUCHE[n_] = marbrer(*t_, vert=.62 if n_ == 'pan_feu' else 9.)
+RETOUCHE['pan_eau'] = peindre_eau
 
 
 def exporter(nom):

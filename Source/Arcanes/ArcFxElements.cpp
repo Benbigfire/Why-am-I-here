@@ -244,7 +244,7 @@ void AArcFx::RingElement(UWorld* W, const FVector& Loc, float Radius, const FLin
 	case EArcStyle::Eau:
 	{
 		// une seule vague qui part du centre et se brise à la limite, avec quelques gouttes
-		F->AddWave(TEXT("pan_eau"), Radius, FMath::Clamp(Radius * 0.26f, 45.f, 130.f), ArcFxElem::Blanc, FLinearColor(0.82f, 0.9f, 1.f), 0.15f, 0.55f);
+		F->AddWave(TEXT("pan_eau"), Radius, FMath::Clamp(Radius * 0.26f, 45.f, 130.f), ArcFxElem::Blanc, ArcFxElem::Blanc, 0.12f, 0.45f, true);
 		for (int32 i = 0; i < 6; ++i)
 		{
 			FArcFxPart& P = F->Add(TEXT("goutte"), FVector::ZeroVector, FVector(FMath::Clamp(S * ArcFxElem::Alea(0.07f, 0.12f), 0.18f, 0.5f)), Color, 0.15f, InLife);

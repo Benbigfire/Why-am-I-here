@@ -23,6 +23,29 @@ enum class EArcProjLook : uint8
 	Spit
 };
 
+/** Une pièce de pâte du projectile, animée par une formule du temps (rejouable par paliers). */
+USTRUCT()
+struct FArcProjPart
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Comp = nullptr;
+
+	FVector Pos = FVector::ZeroVector;
+	FQuat Rot = FQuat::Identity;
+	FVector Scale = FVector::OneVector;
+	FRotator Sway = FRotator::ZeroRotator;   // balancement, en degrés
+	FRotator Spin = FRotator::ZeroRotator;   // degrés/s, autour des axes de la pièce
+	float Pulse = 0.f;                       // gonflement, en part de la taille
+	float Freq = 14.f;
+	float Phase = 0.f;
+	float Jerk = 0.f;                        // foudre : change de pose par à-coups, tant de fois par seconde
+	bool bTail = false;                      // queue : s'allonge en X avec la distance parcourue
+	float Shed = 0.f;                        // > 0 : morceau semé derrière, qui rapetisse pendant cette durée puis recommence
+	FVector Drift = FVector::ZeroVector;     // dérive d'un morceau semé, cm/s
+};
+
 UCLASS()
 class ARCANES_API AArcProjectile : public AActor
 {
@@ -78,12 +101,27 @@ private:
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
 
-	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Trail;
+	// Apparence : pièces de pâte (référence rendue valable jusqu'au prochain ajout)
+	FArcProjPart& AddPiece(const TCHAR* Piece, const FVector& Pos, const FQuat& Rot, const FVector& Scale, const FLinearColor& Tint, float Glow, bool bTurns = true);
+	/** Morceaux semés derrière le projectile, décalés régulièrement. */
+	void AddShed(const TCHAR* Piece, int32 N, float Period, float PieceScale, const FLinearColor& Tint, float Glow, const FVector& Drift);
+	void AddTail(float Back, float Length, float Width, const FLinearColor& Tint, float Glow);
+	void AddLight(float Intensity, float Radius);
+	void BuildFire(float K, int32 Flames);
+	void BuildArrow();
+	void BuildHammer();
+	void BuildDrop(float K);
+	void BuildOrb(float K);
+	void PoseLook();
 
-	TArray<FVector> History;
-	float HistAccum = 0.f;
-	float Spin = 0.f;
+	UPROPERTY()
+	TArray<FArcProjPart> Pieces;
+
+	FQuat LookBase = FQuat::Identity;
+	FRotator LookSpin = FRotator::ZeroRotator;   // rotation de l'ensemble, degrés/s
+	FVector LaunchedFrom = FVector::ZeroVector;
+	float LookAge = 0.f;
+	float LightPeak = 0.f;
 
 	// Serveur
 	FArcAbility Ability;

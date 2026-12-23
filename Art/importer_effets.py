@@ -1,7 +1,7 @@
 # Importe les pieces de Art/effets/ dans Unreal et cree le materiau des effets en pate a modeler.
 # Usage : UnrealEditor-Cmd.exe Arcanes.uproject -run=pythonscript -script="<chemin>/Art/importer_effets.py" -nullrhi
 # Resultat : /Game/Arc/Effets/M_ArgileFx, T_ArgileFx_N et /Game/Arc/Effets/SM_<piece>.
-# ARC_SEUL="flamme_1,boule" ne reimporte que ces pieces.
+# ARC_SEUL="flamme_1,boule" ne reimporte que ces pieces ; le nom "matiere" refait le materiau et ses textures (Art/source/texture_effets.py).
 import glob
 import os
 
@@ -14,24 +14,24 @@ MEL = unreal.MaterialEditingLibrary
 OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
 
 
-def importer_normale():
+def importer_texture(fichier, nom, normale):
     t = unreal.AssetImportTask()
-    t.filename = os.path.join(ART, "argile_normal.png")
+    t.filename = os.path.join(ART, fichier)
     t.destination_path = RACINE
-    t.destination_name = "T_ArgileFx_N"
+    t.destination_name = nom
     t.automated = True
     t.replace_existing = True
     t.save = False
     OUTILS.import_asset_tasks([t])
-    tex = EAL.load_asset(RACINE + "/T_ArgileFx_N")
-    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+    tex = EAL.load_asset(RACINE + "/" + nom)
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if normale else unreal.TextureCompressionSettings.TC_MASKS)
     tex.set_editor_property("srgb", False)
-    tex.set_editor_property("flip_green_channel", True)
+    tex.set_editor_property("flip_green_channel", normale)
     EAL.save_loaded_asset(tex)
     return tex
 
 
-def creer_materiau(tex):
+def creer_materiau(tex, masques):
     chemin = RACINE + "/M_ArgileFx"
     if EAL.does_asset_exist(chemin):
         mat = EAL.load_asset(chemin)
@@ -53,9 +53,26 @@ def creer_materiau(tex):
     lin = noeud(unreal.MaterialExpressionPower, -1000, 0, const_exponent=2.2)
     lier(vc, lin, "Base")
     teinte = noeud(unreal.MaterialExpressionVectorParameter, -1200, 250, parameter_name="Color", default_value=unreal.LinearColor(1, 1, 1, 1))
-    base = noeud(unreal.MaterialExpressionMultiply, -750, 50)
-    lier(lin, base, "A")
-    lier(teinte, base, "B")
+    unie = noeud(unreal.MaterialExpressionMultiply, -900, 50)
+    lier(lin, unie, "A")
+    lier(teinte, unie, "B")
+
+    # Deux pates mal melangees : la teinte, et la meme en plus sombre et plus franche (l'orange tire vers le rouge).
+    # Le tout est assombri au fond des plis ; la lueur part de cette couleur, donc le detail reste visible meme allume.
+    detail = noeud(unreal.MaterialExpressionTextureSample, -1200, -400, texture=masques, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    franche = noeud(unreal.MaterialExpressionPower, -850, -100, const_exponent=1.35)
+    lier(unie, franche, "Base")
+    sombre = noeud(unreal.MaterialExpressionMultiply, -700, -100, const_b=0.72)
+    lier(franche, sombre, "A")
+    marbre = noeud(unreal.MaterialExpressionLinearInterpolate, -550, 0)
+    lier(sombre, marbre, "A")
+    lier(unie, marbre, "B")
+    lier(detail, marbre, "Alpha", "R")
+    creux = noeud(unreal.MaterialExpressionLinearInterpolate, -700, -300, const_a=0.12, const_b=1.1)
+    lier(detail, creux, "Alpha", "G")
+    base = noeud(unreal.MaterialExpressionMultiply, -400, 0)
+    lier(marbre, base, "A")
+    lier(creux, base, "B")
 
     # Lueur interieure : forte face a la camera, faible sur les bords, pour garder le relief de la pate.
     eclat = noeud(unreal.MaterialExpressionScalarParameter, -1200, 500, parameter_name="Glow", default_value=0.0)
@@ -66,11 +83,29 @@ def creer_materiau(tex):
     lier(eclat, force, "A")
     lier(masque, force, "B")
     emis = noeud(unreal.MaterialExpressionMultiply, -500, 400)
+    # La lueur est modelee par un faux eclairage en biais : sans lui, une piece qui brille parait plate.
+    pixel = noeud(unreal.MaterialExpressionPixelNormalWS, -1200, 950)
+    biais = noeud(unreal.MaterialExpressionConstant3Vector, -1200, 1050, constant=unreal.LinearColor(-0.35, -0.62, 0.7, 0))
+    face = noeud(unreal.MaterialExpressionDotProduct, -1000, 1000)
+    lier(pixel, face, "A")
+    lier(biais, face, "B")
+    borne = noeud(unreal.MaterialExpressionSaturate, -850, 1000)
+    lier(face, borne, "")
+    creuse = noeud(unreal.MaterialExpressionPower, -700, 1000, const_exponent=1.6)
+    lier(borne, creuse, "Base")
+    ombre = noeud(unreal.MaterialExpressionLinearInterpolate, -550, 1000, const_a=0.3, const_b=1.2)
+    lier(creuse, ombre, "Alpha")
+    modele = noeud(unreal.MaterialExpressionMultiply, -550, 550)
+    lier(force, modele, "A")
+    lier(ombre, modele, "B")
     lier(base, emis, "A")
-    lier(force, emis, "B")
+    lier(modele, emis, "B")
 
     n = noeud(unreal.MaterialExpressionTextureSample, -750, 800, texture=tex, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-    rug = noeud(unreal.MaterialExpressionScalarParameter, -400, 200, parameter_name="Rugosite", default_value=0.68)
+    rugo = noeud(unreal.MaterialExpressionScalarParameter, -600, 200, parameter_name="Rugosite", default_value=1.0)
+    rug = noeud(unreal.MaterialExpressionMultiply, -400, 200)
+    lier(rugo, rug, "A")
+    lier(detail, rug, "B", "B")
     P = unreal.MaterialProperty
     for a, prop in ((base, P.MP_BASE_COLOR), (emis, P.MP_EMISSIVE_COLOR), (n, P.MP_NORMAL), (rug, P.MP_ROUGHNESS)):
         if not MEL.connect_material_property(a, "", prop):
@@ -126,10 +161,10 @@ def importer_piece(chemin, mat):
 def principal():
     seul = [s for s in os.environ.get("ARC_SEUL", "").split(",") if s]
     chemin_mat = RACINE + "/M_ArgileFx"
-    if seul and EAL.does_asset_exist(chemin_mat):
+    if seul and "matiere" not in seul and EAL.does_asset_exist(chemin_mat):
         mat = EAL.load_asset(chemin_mat)
     else:
-        mat = creer_materiau(importer_normale())
+        mat = creer_materiau(importer_texture("argile_fx_n.png", "T_ArgileFx_N", True), importer_texture("argile_fx_c.png", "T_ArgileFx_C", False))
     fichiers = sorted(glob.glob(os.path.join(ART, "effets", "*.glb")))
     for f in fichiers:
         if not seul or os.path.splitext(os.path.basename(f))[0] in seul:

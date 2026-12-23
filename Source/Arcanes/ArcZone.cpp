@@ -1,11 +1,13 @@
-﻿#include "ArcZone.h"
+#include "ArcZone.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
 #include "ArcGameState.h"
 #include "ArcFx.h"
+#include "ArcClay.h"
 #include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
 AArcZone::AArcZone()
@@ -96,6 +98,47 @@ void AArcZone::OnRep_Kind()
 	BuildLook();
 }
 
+namespace ArcZoneForme
+{
+	/** Hasard reproductible : la même pièce au même cycle tombe toujours au même endroit. */
+	float Hasard(int32 Piece, int32 Cycle, int32 Sel)
+	{
+		return FMath::Frac(FMath::Abs(FMath::Sin(Piece * 12.9898f + Cycle * 78.233f + Sel * 37.719f)) * 43758.547f);
+	}
+
+	FVector DansDisque(float R, int32 Piece, int32 Cycle)
+	{
+		// suite à faible discrépance : les points voisins ne s'entassent pas
+		const int32 N = Piece + Cycle * 23 + 1;
+		const float A = FMath::Frac(N * 0.7548777f) * 2.f * PI;
+		const float D = FMath::Sqrt(FMath::Frac(N * 0.5698403f)) * R;
+		return FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 0);
+	}
+
+	/** Points répartis régulièrement dans le disque (tournesol). */
+	FVector Tournesol(float R, int32 i, int32 N)
+	{
+		const float A = i * 2.39996f + 0.6f;
+		const float D = FMath::Sqrt((i + 0.5f) / N) * R;
+		return FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 0);
+	}
+}
+
+AArcZone::FMouv& AArcZone::AddClay(const TCHAR* Piece, EMouv Type, const FVector& Pos, const FVector& Scale, const FLinearColor& Color, float Glow, float Rugosite)
+{
+	UStaticMeshComponent* C = ArcClay::Add(this, Root, Piece, Pos, FRotator::ZeroRotator, FVector(0.002f), Color, Glow);
+	if (Rugosite < 1.f)
+	{
+		if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(C->GetMaterial(0))) M->SetScalarParameterValue(TEXT("Rugosite"), Rugosite);
+	}
+	Decor.Add(C);
+	FMouv& M = Mouvs.AddDefaulted_GetRef();
+	M.Type = Type;
+	M.Pos = Pos;
+	M.Scale = Scale;
+	return M;
+}
+
 void AArcZone::BuildLook()
 {
 	if (GetNetMode() == NM_DedicatedServer && Kind != EArcZoneKind::Ice) return;
@@ -105,111 +148,192 @@ void AArcZone::BuildLook()
 		if (D) D->DestroyComponent();
 	}
 	Decor.Reset();
-	if (Disk) { Disk->DestroyComponent(); Disk = nullptr; }
+	Mouvs.Reset();
 	if (IceBlock) { IceBlock->DestroyComponent(); IceBlock = nullptr; }
 	if (Light) { Light->DestroyComponent(); Light = nullptr; }
 	bBuilt = true;
 	BuiltKind = Kind;
-
-	const float S = Radius / 50.f;
-	FLinearColor Col = FLinearColor::White;
-	float Glow = 0.f;
-	FLinearColor LightCol = FLinearColor::Black;
-	float LightI = 0.f;
-	switch (Kind)
-	{
-	case EArcZoneKind::Oil: Col = FLinearColor(0.06f, 0.04f, 0.02f); Glow = 0.1f; break;
-	case EArcZoneKind::Fire: case EArcZoneKind::FireLine: Col = FLinearColor(1.f, 0.3f, 0.03f); Glow = 6.f; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 90.f; break;
-	case EArcZoneKind::Puddle: Col = FLinearColor(0.08f, 0.25f, 0.45f); Glow = 0.4f; break;
-	case EArcZoneKind::Ice: Col = FLinearColor(0.7f, 0.9f, 1.f); Glow = 0.8f; LightCol = Col; LightI = 6.f; break;
-	case EArcZoneKind::Toxic: Col = FLinearColor(0.25f, 0.7f, 0.08f); Glow = 2.f; LightCol = Arc::ElementColor(EArcElement::Poison); LightI = 20.f; break;
-	case EArcZoneKind::StormCloud: Col = FLinearColor(0.1f, 0.12f, 0.2f); Glow = 0.2f; LightCol = FLinearColor(0.6f, 0.7f, 1.f); LightI = 10.f; break;
-	case EArcZoneKind::ArrowRain: Col = FLinearColor(0.35f, 0.3f, 0.22f); Glow = 0.2f; break;
-	case EArcZoneKind::Sanctuary: Col = FLinearColor(1.f, 0.85f, 0.4f); Glow = 4.f; LightCol = Col; LightI = 50.f; break;
-	case EArcZoneKind::Tentacles: Col = FLinearColor(0.2f, 0.05f, 0.25f); Glow = 0.5f; LightCol = FLinearColor(0.6f, 0.2f, 0.8f); LightI = 15.f; break;
-	}
+	LookAge = 0.f;
 
 	if (Kind == EArcZoneKind::Ice)
 	{
-		// Plaque de glace qui flotte et qu'on peut traverser à pied.
+		// Plaque de glace qui flotte et qu'on peut traverser à pied : ce cylindre porte la collision, la pâte l'habille.
 		IceBlock = NewObject<UStaticMeshComponent>(this);
 		IceBlock->SetStaticMesh(Arc::Shape(TEXT("Cylinder")));
 		IceBlock->SetupAttachment(Root);
-		IceBlock->SetRelativeScale3D(FVector(S, S, 0.4f));
+		IceBlock->SetRelativeScale3D(FVector(Radius / 50.f, Radius / 50.f, 0.4f));
 		IceBlock->SetRelativeLocation(FVector(0, 0, -8.f));
 		IceBlock->SetCollisionProfileName(TEXT("BlockAll"));
 		IceBlock->SetCollisionObjectType(ECC_WorldStatic);
+		IceBlock->SetHiddenInGame(true);
 		IceBlock->RegisterComponent();
-		Arc::Paint(IceBlock, Col, Glow);
-	}
-	else
-	{
-		Disk = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(0, 0, 3), FVector(S, S, 0.03f), FRotator::ZeroRotator, Col, Glow);
-		Disk->SetCastShadow(false);
+		if (GetNetMode() == NM_DedicatedServer) return;
 	}
 
-	if (Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine)
+	const FLinearColor Teinte = FLinearColor::White;
+	const float S = Radius / 100.f;
+	const float Tour = FMath::FRand() * 360.f;
+	const FRotator Lacet(0, Tour, 0);
+	FLinearColor LightCol = FLinearColor::Black;
+	float LightI = 0.f;
+
+	switch (Kind)
 	{
-		const int32 N = FMath::Clamp(int32(Radius / 40.f), 4, 16);
+	case EArcZoneKind::Fire:
+	case EArcZoneKind::FireLine:
+	{
+		AddClay(TEXT("braisier"), EMouv::Fixe, FVector(0, 0, 1), FVector(S, S, 1.f), Teinte, 1.6f).Rot = Lacet;
+		// deux couronnes de flammèches qui dansent à contretemps : elles tracent le bord
+		for (int32 i = 0; i < 2; ++i)
+		{
+			FMouv& M = AddClay(TEXT("couronne_flammes"), EMouv::Flamme, FVector(0, 0, 2), FVector(S, S, 2.9f), Teinte, 1.3f);
+			M.Rot = FRotator(0, Tour + 7.5f * i, 0); M.Phase = 0.5f * i; M.Rythme = 0.f;
+		}
+		const int32 N = FMath::Clamp(int32(Radius / 18.f), 9, 20);
 		for (int32 i = 0; i < N; ++i)
 		{
-			const float A = FMath::FRand() * 2 * PI;
-			const float D = FMath::Sqrt(FMath::FRand()) * Radius * 0.85f;
-			const float H = FMath::FRandRange(0.6f, 1.4f);
-			UStaticMeshComponent* F = Arc::AddPart(this, Root, TEXT("Cone"), FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 40 * H),
-				FVector(0.5f, 0.5f, 0.9f * H), FRotator::ZeroRotator, FMath::RandBool() ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(1.f, 0.25f, 0.02f), 10.f);
-			F->SetCastShadow(false);
-			Decor.Add(F);
+			const FVector P = ArcZoneForme::Tournesol(Radius * 0.8f, i, N);
+			const float H = FMath::Lerp(1.6f, 0.95f, P.Size2D() / Radius) * FMath::FRandRange(0.7f, 1.15f);
+			FMouv& M = AddClay(TEXT("flamme_sol"), EMouv::Flamme, P + FVector(0, 0, 4), FVector(H, H, H), Teinte, 1.4f);
+			M.Rot = FRotator(0, FMath::FRand() * 360.f, 0); M.Phase = FMath::FRand(); M.Rythme = FMath::FRandRange(1.5f, 2.6f);
 		}
+		LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 30.f;
+		break;
 	}
-	else if (Kind == EArcZoneKind::StormCloud)
+	case EArcZoneKind::Oil:
 	{
+		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S * 1.02f, S * 1.02f, 0.9f), FLinearColor(0.13f, 0.08f, 0.038f), 0.f, 0.3f).Rot = Lacet;
+		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 2.4f), FLinearColor(0.3f, 0.17f, 0.05f), 0.05f, 0.4f).Rot = Lacet;
+		for (int32 i = 0; i < 9; ++i)
+		{
+			FMouv& M = AddClay(TEXT("bulle"), EMouv::Bulle, FVector(0, 0, 4), FVector(FMath::FRandRange(0.24f, 0.46f)), i % 3 ? FLinearColor(0.2f, 0.12f, 0.05f) : FLinearColor(0.42f, 0.25f, 0.09f), 0.f, 0.3f);
+			M.Phase = i / 9.f; M.Rythme = FMath::FRandRange(0.28f, 0.45f);
+		}
+		if (bMetal)
+		{
+			// piège métallique : de petites dents tout autour
+			for (int32 i = 0; i < 12; ++i)
+			{
+				const FVector P = FRotator(0, 30.f * i, 0).Vector() * Radius * 0.86f;
+				AddClay(TEXT("eclat"), EMouv::Fixe, P, FVector(0.5f, 0.5f, 0.32f), FLinearColor(0.35f, 0.38f, 0.44f), 0.f, 0.5f).Rot = FRotator(FMath::FRandRange(-12.f, 12.f), 30.f * i, 0);
+			}
+		}
+		break;
+	}
+	case EArcZoneKind::Puddle:
+	{
+		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S * 1.01f, S * 1.01f, 0.8f), FLinearColor(0.12f, 0.42f, 0.85f), 0.12f, 0.4f).Rot = Lacet;
+		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 1), FVector(S, S, 2.2f), FLinearColor(0.3f, 0.62f, 0.95f), 0.15f, 0.55f).Rot = Lacet;
 		for (int32 i = 0; i < 7; ++i)
 		{
-			const float A = FMath::FRand() * 2 * PI;
-			const float D = FMath::FRand() * Radius * 0.7f;
-			UStaticMeshComponent* C = Arc::AddPart(this, Root, TEXT("Sphere"), FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 650 + FMath::FRandRange(-40.f, 40.f)),
-				FVector(FMath::FRandRange(3.f, 5.f), FMath::FRandRange(3.f, 5.f), 1.4f), FRotator::ZeroRotator, FLinearColor(0.12f, 0.13f, 0.18f), 0.1f);
-			Decor.Add(C);
+			FMouv& M = AddClay(TEXT("jonc"), EMouv::Onde, FVector(0, 0, 6.5f), FVector(S * FMath::FRandRange(0.2f, 0.34f)), FLinearColor(0.5f, 0.78f, 1.f), 0.15f, 0.55f);
+			M.Phase = i / 7.f; M.Rythme = FMath::FRandRange(0.5f, 0.75f);
 		}
-		for (int32 i = 0; i < 18; ++i)
+		break;
+	}
+	case EArcZoneKind::Ice:
+	{
+		// le dessus de la dalle affleure celui de la collision (12 cm)
+		AddClay(TEXT("dalle_glace"), EMouv::Fixe, FVector(0, 0, -5), FVector(S * 1.04f, S * 1.04f, 2.1f), Teinte, 0.15f, 0.55f).Rot = Lacet;
+		AddClay(TEXT("couronne_glace"), EMouv::Fixe, FVector(0, 0, 4), FVector(S * 1.02f, S * 1.02f, 2.3f), Teinte, 0.3f, 0.6f).Rot = Lacet;
+		for (int32 i = 0; i < 8; ++i)
 		{
-			UStaticMeshComponent* Drop = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(0.f, 600.f)),
-				FVector(0.03f, 0.03f, 0.9f), FRotator::ZeroRotator, FLinearColor(0.6f, 0.75f, 1.f), 2.f);
-			Drop->SetCastShadow(false);
-			Decor.Add(Drop);
+			const float A = Tour + 45.f * i + FMath::FRandRange(-14.f, 14.f);
+			const float H = FMath::FRandRange(0.45f, 0.9f);
+			AddClay(TEXT("cristaux"), EMouv::Fixe, FRotator(0, A, 0).Vector() * Radius * 0.93f + FVector(0, 0, 6), FVector(H), Teinte, 0.3f, 0.6f).Rot = FRotator(-14.f, A, 0);
 		}
+		LightCol = FLinearColor(0.6f, 0.88f, 1.f); LightI = 5.f;
+		break;
 	}
-	else if (Kind == EArcZoneKind::ArrowRain)
+	case EArcZoneKind::Toxic:
 	{
-		for (int32 i = 0; i < 22; ++i)
+		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S, S, 1.1f), FLinearColor(0.2f, 0.52f, 0.06f), 0.25f, 0.45f).Rot = Lacet;
+		AddClay(TEXT("couronne_bulles"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 2.2f), FLinearColor(0.38f, 0.85f, 0.14f), 0.35f, 0.55f).Rot = Lacet;
+		for (int32 i = 0; i < 15; ++i)
 		{
-			UStaticMeshComponent* Ar = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(0.f, 900.f)),
-				FVector(0.04f, 0.04f, 0.9f), FRotator(0, 0, 8), FLinearColor(0.85f, 0.78f, 0.62f), 1.f);
-			Ar->SetCastShadow(false);
-			Decor.Add(Ar);
+			FMouv& M = AddClay(TEXT("bulle"), EMouv::Bulle, FVector(0, 0, 5), FVector(FMath::FRandRange(0.25f, 0.65f)), i % 3 == 0 ? FLinearColor(0.7f, 1.f, 0.3f) : i % 3 == 1 ? FLinearColor(0.4f, 0.9f, 0.13f) : FLinearColor(0.2f, 0.52f, 0.06f), 0.35f, 0.45f);
+			M.Phase = i / 15.f; M.Rythme = FMath::FRandRange(0.5f, 0.95f);
 		}
+		LightCol = Arc::ElementColor(EArcElement::Poison); LightI = 9.f;
+		break;
 	}
-	else if (Kind == EArcZoneKind::Tentacles)
+	case EArcZoneKind::StormCloud:
 	{
-		for (int32 i = 0; i < 5; ++i)
+		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 2.4f), FLinearColor(0.35f, 0.55f, 0.95f), 0.7f, 0.55f).Rot = Lacet;
+		// la caméra regarde vers +X et plonge : des nuages au fond de la zone passent au-dessus du combat sans le cacher
+		for (int32 i = 0; i < 7; ++i)
 		{
-			const float A = i * 2 * PI / 5.f;
-			UStaticMeshComponent* T = Arc::AddPart(this, Root, TEXT("Cone"), FVector(FMath::Cos(A) * Radius * 0.6f, FMath::Sin(A) * Radius * 0.6f, -200),
-				FVector(0.6f, 0.6f, 4.f), FRotator::ZeroRotator, FLinearColor(0.4f, 0.12f, 0.45f), 0.6f);
-			Decor.Add(T);
+			const float A = FMath::Lerp(-105.f, 105.f, i / 6.f);
+			const float T = FMath::Lerp(1.35f, 0.75f, FMath::Abs(i - 3.f) / 3.f) * FMath::FRandRange(0.9f, 1.1f);
+			const float G = i % 2 ? 0.75f : 0.5f;
+			FMouv& M = AddClay(TEXT("nuage_orage"), EMouv::Nuage, FRotator(0, A, 0).Vector() * Radius * 0.88f + FVector(0, 0, 390.f + 45.f * (i % 2)), FVector(T, T, T * 0.9f), FLinearColor(G, G, G), 0.25f);
+			M.Rot = FRotator(0, FMath::FRand() * 360.f, 0); M.Phase = i / 7.f; M.Rythme = 0.35f;
 		}
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float A = -60.f + 60.f * i;
+			FMouv& M = AddClay(TEXT("eclair"), EMouv::Eclair, FRotator(0, A, 0).Vector() * Radius * 0.86f + FVector(0, 0, 370.f), FVector(1.5f), FLinearColor(1.f, 0.76f, 0.14f), 1.4f);
+			M.Rot = FRotator(0, 90, 180); M.Phase = 0.37f * i; M.Rythme = 0.9f;
+		}
+		for (int32 i = 0; i < 20; ++i)
+		{
+			FMouv& M = AddClay(TEXT("goutte"), EMouv::Pluie, FVector::ZeroVector, FVector(0.27f, 0.27f, 0.5f), i % 3 ? FLinearColor(0.2f, 0.55f, 1.f) : FLinearColor(0.65f, 0.85f, 1.f), 0.4f, 0.5f);
+			M.Phase = i / 20.f; M.Rythme = FMath::FRandRange(1.5f, 2.f);
+		}
+		for (int32 i = 0; i < 4; ++i)
+		{
+			// petites flaques laissées par la pluie
+			const float T = S * FMath::FRandRange(0.13f, 0.22f);
+			AddClay(TEXT("mare"), EMouv::Fixe, FRotator(0, Tour + 90.f * i, 0).Vector() * Radius * FMath::FRandRange(0.35f, 0.7f), FVector(T, T, 0.4f), FLinearColor(0.12f, 0.35f, 0.75f), 0.1f, 0.35f).Rot = FRotator(0, 70.f * i, 0);
+		}
+		LightCol = FLinearColor(0.6f, 0.7f, 1.f); LightI = 14.f;
+		break;
 	}
-	else if (Kind == EArcZoneKind::Sanctuary)
+	case EArcZoneKind::ArrowRain:
 	{
-		UStaticMeshComponent* C = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(0, 0, 300), FVector(S * 0.98f, S * 0.98f, 6.f), FRotator::ZeroRotator, FLinearColor(1.f, 0.9f, 0.55f), 0.6f);
-		C->SetCastShadow(false);
-		C->SetRelativeScale3D(FVector(0.3f, 0.3f, 6.f));
-		Decor.Add(C);
+		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 2.4f), FLinearColor(0.95f, 0.6f, 0.25f), 0.6f).Rot = Lacet;
+		const int32 N = FMath::Clamp(int32(Radius / 14.f), 18, 34);
+		for (int32 i = 0; i < N; ++i)
+		{
+			FMouv& M = AddClay(TEXT("fleche"), EMouv::Fleche, FVector::ZeroVector, FVector(FMath::FRandRange(1.2f, 1.45f)), Teinte, 0.35f);
+			M.Phase = float(i) / N; M.Rythme = 0.95f;
+		}
+		break;
 	}
-	else if (Kind == EArcZoneKind::Oil && bMetal)
+	case EArcZoneKind::Sanctuary:
 	{
-		// piège métallique : petites dents
+		AddClay(TEXT("couronne_sacre"), EMouv::Ronde, FVector(0, 0, 3), FVector(S, S, 1.9f), Teinte, 0.6f).Rythme = 0.02f;
+		// grande croix couchée au centre
+		AddClay(TEXT("croix_ornee"), EMouv::Fixe, FVector(0, 0, 1), FVector(0.4f, S * 0.42f, S * 0.42f), Teinte, 0.45f).Rot = FRotator(90, 0, 0);
+		for (int32 i = 0; i < 6; ++i)
+		{
+			FMouv& M = AddClay(TEXT("croix_ornee"), EMouv::Ronde, FRotator(0, 60.f * i, 0).Vector() * Radius * 0.95f + FVector(0, 0, 80), FVector(0.75f), Teinte, 0.7f);
+			M.Phase = i / 6.f; M.Rythme = 0.05f; M.Rot = FRotator(-42.f, 0, 0); // face à la caméra, qui plonge
+		}
+		for (int32 i = 0; i < 16; ++i)
+		{
+			FMouv& M = AddClay(TEXT("bulle"), EMouv::Ronde, FRotator(0, 22.5f * i, 0).Vector() * Radius * (i % 2 ? 0.62f : 0.84f) + FVector(0, 0, i % 2 ? 60.f : 34.f), FVector(i % 2 ? 0.15f : 0.2f), FLinearColor(1.f, 0.9f, 0.66f), 0.7f);
+			M.Phase = 0.37f * i; M.Rythme = i % 2 ? -0.07f : 0.05f;
+		}
+		LightCol = FLinearColor(1.f, 0.8f, 0.4f); LightI = 20.f;
+		break;
+	}
+	case EArcZoneKind::Tentacles:
+	{
+		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S, S, 0.8f), FLinearColor(0.13f, 0.045f, 0.2f), 0.15f, 0.4f).Rot = Lacet;
+		AddClay(TEXT("couronne_bulles"), EMouv::Fixe, FVector(0, 0, 1), FVector(S, S, 1.8f), FLinearColor(0.5f, 0.18f, 0.65f), 0.3f, 0.55f).Rot = Lacet;
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const float A = i < 7 ? 360.f * i / 7.f + FMath::FRandRange(-10.f, 10.f) : 0.f;
+			const FVector P = i < 7 ? FRotator(0, A, 0).Vector() * Radius * 0.7f : FVector::ZeroVector;
+			const float H = i < 7 ? FMath::FRandRange(1.8f, 2.6f) : 3.f;
+			FMouv& M = AddClay(TEXT("tentacule"), EMouv::Tentacule, P, FVector(H * 0.95f, H * 0.95f, H), Teinte, 0.15f, 0.6f);
+			M.Rot = FRotator(0, A + 180.f, 0); M.Phase = 0.29f * i; M.Rythme = FMath::FRandRange(0.5f, 0.7f);
+			AddClay(TEXT("couronne_bulles"), EMouv::Fixe, P + FVector(0, 0, 3), FVector(H * 0.24f, H * 0.24f, 0.7f), FLinearColor(0.4f, 0.14f, 0.52f), 0.25f, 0.55f);
+		}
+		LightCol = FLinearColor(0.6f, 0.2f, 0.8f); LightI = 9.f;
+		break;
+	}
 	}
 
 	if (LightI > 0.f)
@@ -217,68 +341,147 @@ void AArcZone::BuildLook()
 		Light = NewObject<UPointLightComponent>(this);
 		Light->SetupAttachment(Root);
 		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetRelativeLocation(FVector(0, 0, 120));
+		Light->SetRelativeLocation(FVector(0, 0, FMath::Max(170.f, Radius * 0.75f))); // assez haut pour ne pas brûler le sol au centre
 		Light->SetAttenuationRadius(Radius * 2.5f);
 		Light->SetLightColor(LightCol);
 		Light->SetIntensity(LightI);
 		Light->SetCastShadows(false);
 		Light->RegisterComponent();
 	}
+	Animate();
+}
+
+void AArcZone::Animate()
+{
+	const float T = ArcClay::Step(LookAge);
+	// la zone se pose d'un coup avec un petit rebond ; elle se tasse juste avant de disparaître (durée connue de l'hôte seul)
+	const float K = FMath::Clamp(T / 0.28f, 0.f, 1.f);
+	float Pop = 1.f + 2.2f * FMath::Cube(K - 1.f) + 1.2f * FMath::Square(K - 1.f);
+	const float Reste = HasAuthority() ? GetLifeSpan() : 0.f;
+	if (Reste > 0.f) Pop *= FMath::Clamp(Reste / 0.25f, 0.f, 1.f);
+	Pop = FMath::Max(Pop, 0.002f);
+
+	for (int32 i = 0; i < Decor.Num(); ++i)
+	{
+		UStaticMeshComponent* C = Decor[i];
+		if (!C || !Mouvs.IsValidIndex(i)) continue;
+		const FMouv& M = Mouvs[i];
+		FVector L = M.Pos;
+		FVector Sc = M.Scale;
+		FRotator R = M.Rot;
+		const float U = T * M.Rythme + M.Phase;
+		const int32 Cycle = FMath::FloorToInt(U);
+		const float F = U - Cycle;
+		switch (M.Type)
+		{
+		case EMouv::Fixe: break;
+		case EMouv::Flamme:
+			if (M.Rythme <= 0.f)
+			{
+				Sc.Z *= 0.85f + 0.4f * FMath::Sin((T * 2.1f + M.Phase) * 2.f * PI);
+			}
+			else
+			{
+				const float V = FMath::Sin(U * 2.f * PI);
+				Sc *= FVector(1.f - 0.12f * V, 1.f - 0.12f * V, 1.f + 0.26f * V);
+				R.Pitch += 11.f * FMath::Sin(U * 4.1f + i);
+				R.Roll += 9.f * FMath::Cos(U * 5.3f + i * 2.f);
+				// penchée vers le haut de l'écran : vue de la caméra plongeante, elle garde sa silhouette de flamme
+				R = (FRotator(-26.f, 0, 0).Quaternion() * R.Quaternion()).Rotator();
+			}
+			break;
+		case EMouv::Bulle:
+		{
+			// gonfle doucement, puis crève en s'étalant ; la suivante sort ailleurs
+			L += ArcZoneForme::DansDisque(Radius * 0.8f, i, Cycle);
+			if (F < 0.82f)
+			{
+				const float G = FMath::InterpEaseOut(0.f, 1.f, F / 0.82f, 1.8f);
+				Sc *= G * (1.f + 0.05f * FMath::Sin(F * 40.f));
+			}
+			else
+			{
+				const float E = (F - 0.82f) / 0.18f;
+				Sc *= FVector(1.f + 0.7f * E, 1.f + 0.7f * E, 0.22f * (1.f - E) + 0.01f);
+			}
+			break;
+		}
+		case EMouv::Onde:
+			L += ArcZoneForme::DansDisque(Radius * 0.6f, i, Cycle);
+			Sc *= FVector(0.1f + 0.9f * F, 0.1f + 0.9f * F, FMath::Max(0.05f, 1.4f * (1.f - F)));
+			break;
+		case EMouv::Pluie:
+		{
+			L += ArcZoneForme::DansDisque(Radius * 0.93f, i, Cycle);
+			const float Chute = FMath::Min(1.f, F / 0.8f);
+			L.Z = 430.f * (1.f - Chute) + 8.f;
+			if (F > 0.8f) Sc = FVector(M.Scale.X * 2.4f, M.Scale.X * 2.4f, M.Scale.Z * 0.18f * (1.f - (F - 0.8f) / 0.2f)); // s'écrase au sol
+			break;
+		}
+		case EMouv::Fleche:
+		{
+			// tombe en 0,2 cycle, reste plantée en vibrant, puis rentre dans le sol
+			const FVector But = ArcZoneForme::DansDisque(Radius * 0.92f, i, Cycle);
+			R = FRotator(-60.f + 16.f * (ArcZoneForme::Hasard(i, Cycle, 3) - 0.5f), 205.f + 30.f * (ArcZoneForme::Hasard(i, Cycle, 4) - 0.5f), 0);
+			L = But + FVector(0, 0, 3.f);
+			const float Chute = 0.2f;
+			if (F < Chute) L -= R.Vector() * 1000.f * (1.f - F / Chute);
+			else R.Pitch += 7.f * FMath::Exp(-(F - Chute) * 14.f) * FMath::Sin((F - Chute) * 70.f);
+			if (F > 0.88f) Sc *= FMath::Max(0.002f, (1.f - F) / 0.12f);
+			break;
+		}
+		case EMouv::Tentacule:
+		{
+			const float Sortie = FMath::Clamp((T - 0.05f * (i / 2)) / 0.35f, 0.f, 1.f);
+			Sc *= FVector(0.6f + 0.4f * Sortie, 0.6f + 0.4f * Sortie, FMath::Max(0.01f, Sortie * (1.f + 0.08f * FMath::Sin(U * 9.f))));
+			R.Pitch += 15.f * FMath::Sin(U * 2.f * PI);
+			R.Roll += 12.f * FMath::Cos(U * 1.4f * PI + i);
+			R.Yaw += 25.f * FMath::Sin(U * 2.2f + i);
+			break;
+		}
+		case EMouv::Ronde:
+			L = M.Pos.RotateAngleAxis(T * M.Rythme * 360.f, FVector::UpVector);
+			if (M.Pos.SizeSquared2D() > 1.f)
+			{
+				L.Z += 12.f * FMath::Sin(T * 2.6f + M.Phase * 2.f * PI);
+				R.Yaw += 28.f * FMath::Sin(T * 1.7f + M.Phase * 9.f);
+			}
+			else R.Yaw += T * M.Rythme * 360.f;
+			break;
+		case EMouv::Nuage:
+			L += FVector(12.f * FMath::Sin(U * 2.f * PI), 16.f * FMath::Cos(U * 2.f * PI), 8.f * FMath::Sin(U * 4.f * PI));
+			Sc *= FVector(1.f + 0.04f * FMath::Sin(U * 4.f * PI), 1.f, 1.f + 0.06f * FMath::Cos(U * 4.f * PI));
+			break;
+		case EMouv::Eclair:
+			// deux clignotements par cycle
+			Sc *= (F < 0.1f || (F > 0.16f && F < 0.24f)) ? 1.f : 0.002f;
+			break;
+		}
+		const bool bAuSol = M.Type != EMouv::Pluie && M.Type != EMouv::Fleche;
+		C->SetRelativeLocationAndRotation(bAuSol ? FVector(L.X * Pop, L.Y * Pop, L.Z) : L, R);
+		C->SetRelativeScale3D(Sc * Pop);
+	}
+	if (Light && (Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine))
+	{
+		Light->SetIntensity(27.f + 7.f * FMath::Sin(T * 17.f) + 4.f * FMath::Sin(T * 29.f));
+	}
 }
 
 void AArcZone::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	Age += DeltaSeconds;
 
 	// Animations locales
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		const bool bActive = IsActive();
 		if (Root) Root->SetVisibility(bActive, true);
-		const float Pop = FMath::Clamp(Age / 0.25f, 0.f, 1.f);
-		if (Disk) Disk->SetRelativeScale3D(FVector(Radius / 50.f * Pop, Radius / 50.f * Pop, 0.03f));
-		for (int32 i = 0; i < Decor.Num(); ++i)
+		if (bActive)
 		{
-			UStaticMeshComponent* D = Decor[i];
-			if (!D) continue;
-			if (Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine)
-			{
-				const float F = 0.7f + 0.3f * FMath::Sin(Age * 14.f + i * 1.7f);
-				D->SetRelativeScale3D(FVector(0.5f * F, 0.5f * F, 0.9f + 0.5f * F));
-			}
-			else if (Kind == EArcZoneKind::StormCloud || Kind == EArcZoneKind::ArrowRain)
-			{
-				if (D->GetRelativeLocation().Z < 620 || Kind == EArcZoneKind::ArrowRain)
-				{
-					FVector L = D->GetRelativeLocation();
-					const bool bCloud = Kind == EArcZoneKind::StormCloud && D->GetRelativeScale3D().X > 1.f;
-					if (bCloud) continue;
-					L.Z -= DeltaSeconds * (Kind == EArcZoneKind::ArrowRain ? 2600.f : 1800.f);
-					if (L.Z < 0) L.Z += (Kind == EArcZoneKind::ArrowRain ? 900.f : 600.f);
-					D->SetRelativeLocation(L);
-				}
-			}
-			else if (Kind == EArcZoneKind::Tentacles)
-			{
-				FVector L = D->GetRelativeLocation();
-				const float Rise = FMath::Clamp(Age / 0.4f, 0.f, 1.f);
-				L.Z = -200 + 400 * Rise;
-				D->SetRelativeLocation(L);
-				D->SetRelativeRotation(FRotator(25.f * FMath::Sin(Age * 4.f + i), i * 72.f, 25.f * FMath::Cos(Age * 3.f + i)));
-			}
-			else if (Kind == EArcZoneKind::Sanctuary)
-			{
-				const float P = 0.5f + 0.5f * FMath::Sin(Age * 3.f);
-				D->SetRelativeScale3D(FVector(Radius / 50.f * (0.3f + 0.6f * P), Radius / 50.f * (0.3f + 0.6f * P), 6.f));
-			}
-		}
-		if (Light && (Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine))
-		{
-			Light->SetIntensity(70.f + 40.f * FMath::Sin(Age * 17.f));
+			Animate();
+			LookAge += DeltaSeconds;
 		}
 	}
-
 	if (!HasAuthority() || !IsActive()) return;
 
 	PulseAccum += DeltaSeconds;

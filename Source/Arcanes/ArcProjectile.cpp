@@ -1,4 +1,5 @@
 #include "ArcProjectile.h"
+#include "ArcClay.h"
 #include "ArcSound.h"
 #include "ArcAim.h"
 #include "ArcCharacterBase.h"
@@ -106,95 +107,326 @@ void AArcProjectile::BeginPlay()
 	}
 }
 
-void AArcProjectile::BuildLook()
+namespace ArcProj
 {
-	if (GetNetMode() == NM_DedicatedServer) return;
-	const float S = Size / 50.f;
-	switch (Look)
+	const FLinearColor Bois(0.42f, 0.2f, 0.07f), Suie(0.13f, 0.11f, 0.12f), Rouge(0.8f, 0.07f, 0.02f), Orange(1.f, 0.24f, 0.02f), Jaune(1.f, 0.46f, 0.04f), Creme(1.f, 0.8f, 0.4f);
+
+	/** Même teinte, plus franche : la lueur éclaircit déjà beaucoup la pâte. */
+	FLinearColor Franche(const FLinearColor& C, float Force)
 	{
-	case EArcProjLook::Arrow:
-	{
-		// Une flèche lisible vue de haut : longue hampe, pointe, empennage.
-		const float L = 1.3f + Size / 20.f; // longueur en mètres
-		Arc::AddPart(this, LookRoot, TEXT("Cylinder"), FVector(0, 0, 0), FVector(0.07f, 0.07f, L), FRotator(-90, 0, 0), FLinearColor(0.55f, 0.4f, 0.22f), 0.3f);
-		Arc::AddPart(this, LookRoot, TEXT("Cone"), FVector(L * 50.f + 12.f, 0, 0), FVector(0.22f, 0.22f, 0.35f), FRotator(-90, 0, 0), Color, 6.f);
-		Arc::AddPart(this, LookRoot, TEXT("Cube"), FVector(-L * 50.f + 10.f, 0, 0), FVector(0.3f, 0.02f, 0.18f), FRotator::ZeroRotator, Color, 2.f);
-		Arc::AddPart(this, LookRoot, TEXT("Cube"), FVector(-L * 50.f + 10.f, 0, 0), FVector(0.3f, 0.18f, 0.02f), FRotator::ZeroRotator, Color, 2.f);
-		break;
-	}
-	case EArcProjLook::Fireball:
-		Arc::AddPart(this, LookRoot, TEXT("Sphere"), FVector::ZeroVector, FVector(S * 2.f), FRotator::ZeroRotator, FLinearColor(1.f, 0.3f, 0.02f), 12.f);
-		Arc::AddPart(this, LookRoot, TEXT("Sphere"), FVector(8, 0, 0), FVector(S * 1.3f), FRotator::ZeroRotator, FLinearColor(1.f, 0.85f, 0.3f), 25.f);
-		for (int32 i = 0; i < 6; ++i)
-		{
-			const float A = i * PI / 3.f;
-			Arc::AddPart(this, LookRoot, TEXT("Cone"), FVector(-S * 40.f, FMath::Cos(A) * S * 40.f, FMath::Sin(A) * S * 40.f), FVector(S * 0.8f, S * 0.8f, S * 2.f),
-				FRotator(90, 0, 0), FLinearColor(1.f, 0.45f, 0.05f), 10.f);
-		}
-		break;
-	case EArcProjLook::Hammer:
-		Arc::AddPart(this, LookRoot, TEXT("Cube"), FVector(0, 0, 0), FVector(S * 0.9f, S * 1.6f, S * 0.9f), FRotator::ZeroRotator, Color, 1.5f);
-		Arc::AddPart(this, LookRoot, TEXT("Cylinder"), FVector(-S * 60.f, 0, 0), FVector(0.12f, 0.12f, S * 1.4f), FRotator(-90, 0, 0), FLinearColor(0.35f, 0.25f, 0.15f), 0.f);
-		break;
-	case EArcProjLook::Spit:
-		Arc::AddPart(this, LookRoot, TEXT("Sphere"), FVector::ZeroVector, FVector(S * 1.6f, S * 1.2f, S * 1.2f), FRotator::ZeroRotator, Color, 5.f);
-		break;
-	default:
-		Arc::AddPart(this, LookRoot, TEXT("Sphere"), FVector::ZeroVector, FVector(S * 1.8f), FRotator::ZeroRotator, Color, 10.f);
-		Arc::AddPart(this, LookRoot, TEXT("Sphere"), FVector::ZeroVector, FVector(S * 1.1f), FRotator::ZeroRotator, FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.6f), 20.f);
-		break;
+		const float M = FMath::Max3(C.R, C.G, C.B);
+		if (M < 0.01f) return C;
+		return FLinearColor(FMath::Pow(C.R / M, Force) * M, FMath::Pow(C.G / M, Force) * M, FMath::Pow(C.B / M, Force) * M);
 	}
 
-	// traînée : sphères qui suivent avec du retard
-	const int32 NTrail = Look == EArcProjLook::Arrow ? 3 : 6;
-	for (int32 i = 0; i < NTrail; ++i)
+	/** Oriente une pièce longue (qui part vers +Z) dans une direction. */
+	FQuat Vers(const FVector& D)
 	{
-		const float K = 1.f - float(i + 1) / (NTrail + 1);
-		const float TS = (Look == EArcProjLook::Arrow ? 0.12f : S * 1.4f) * K;
-		UStaticMeshComponent* C = Arc::AddPart(this, LookRoot, TEXT("Sphere"), FVector::ZeroVector, FVector(TS), FRotator::ZeroRotator, Color, 8.f * K);
-		C->SetUsingAbsoluteLocation(true);
-		C->SetCastShadow(false);
-		C->SetWorldLocation(GetActorLocation());
-		Trail.Add(C);
+		return FRotationMatrix::MakeFromZX(D.GetSafeNormal(), FMath::Abs(D.Z) > 0.9f ? FVector::ForwardVector : FVector::UpVector).ToQuat();
 	}
 
+	/** Point sur un cercle autour de l'axe de vol. */
+	FVector Autour(float Deg)
+	{
+		return FVector(0.f, FMath::Cos(FMath::DegreesToRadians(Deg)), FMath::Sin(FMath::DegreesToRadians(Deg)));
+	}
+}
+
+FArcProjPart& AArcProjectile::AddPiece(const TCHAR* Piece, const FVector& Pos, const FQuat& Rot, const FVector& Scale, const FLinearColor& Tint, float Glow, bool bTurns)
+{
+	FArcProjPart& P = Pieces.AddDefaulted_GetRef();
+	P.Pos = Pos;
+	P.Rot = Rot;
+	P.Scale = Scale;
+	P.Phase = Pieces.Num() * 1.7f;
+	P.Comp = ArcClay::Add(this, bTurns ? LookRoot.Get() : static_cast<USceneComponent*>(Sphere), Piece, Pos, Rot.Rotator(), Scale, Tint, Glow);
+	return P;
+}
+
+void AArcProjectile::AddShed(const TCHAR* Piece, int32 N, float Period, float PieceScale, const FLinearColor& Tint, float Glow, const FVector& Drift)
+{
+	for (int32 i = 0; i < N; ++i)
+	{
+		FArcProjPart& P = AddPiece(Piece, ArcProj::Autour(i * 140.f + 60.f) * Size * 0.3f, FQuat::Identity, FVector(PieceScale * (i % 2 ? 0.75f : 1.f)), Tint, Glow, false);
+		P.Shed = Period;
+		P.Phase = float(i) / N;
+		P.Drift = Drift;
+	}
+}
+
+void AArcProjectile::AddTail(float Back, float Length, float Width, const FLinearColor& Tint, float Glow)
+{
+	FArcProjPart& P = AddPiece(TEXT("sillage"), FVector(-Back, 0, 0), FQuat::Identity, FVector(Length, Width, Width), Tint, Glow, false);
+	P.bTail = true;
+	P.Spin = FRotator(0, 0, 540);
+}
+
+void AArcProjectile::AddLight(float Intensity, float Radius)
+{
 	Light = NewObject<UPointLightComponent>(this);
-	Light->SetupAttachment(LookRoot);
+	Light->SetupAttachment(Sphere);
+	Light->SetRelativeLocation(FVector(-40, 0, 90.f + Size * 1.8f));
 	Light->SetIntensityUnits(ELightUnits::Candelas);
-	Light->SetIntensity(Look == EArcProjLook::Fireball ? 200.f : (Look == EArcProjLook::Arrow ? 10.f : 50.f));
-	Light->SetAttenuationRadius(Look == EArcProjLook::Fireball ? 1200.f : 500.f);
+	Light->SetIntensity(Intensity);
+	Light->SetAttenuationRadius(Radius);
 	Light->SetLightColor(Color);
 	Light->SetCastShadows(false);
 	Light->RegisterComponent();
+	LightPeak = Intensity;
 }
 
+/** Boule de feu : coeur crème serré dans des langues balayées vers l'arrière, fumée et braises semées. */
+void AArcProjectile::BuildFire(float K, int32 Flames)
+{
+	FArcProjPart& B = AddPiece(TEXT("boule_feu"), FVector::ZeroVector, FQuat::Identity, FVector(K), FLinearColor::White, 0.7f);
+	B.Pulse = 0.05f;
+	const FLinearColor TonsFeu[] = { ArcProj::Rouge, ArcProj::Orange, ArcProj::Jaune };
+	const TCHAR* FormesLangue[] = { TEXT("flamme_1"), TEXT("flamme_2"), TEXT("flamme_3") };
+	for (int32 i = 0; i < Flames; ++i)
+	{
+		const FVector Cote = ArcProj::Autour(360.f * i / Flames);
+		const float L = K * (i % 2 ? 0.62f : 0.82f);
+		FArcProjPart& P = AddPiece(FormesLangue[i % 3], (Cote * 0.3f - FVector(0.4f, 0, 0)) * K * 100.f, ArcProj::Vers(FVector(-1, 0, 0) + Cote * 0.32f), FVector(K * 0.85f, K * 0.85f, L), TonsFeu[i % 3], 0.8f);
+		P.Sway = FRotator(13.f, 0.f, 10.f);
+		P.Pulse = 0.12f;
+	}
+	LookSpin = FRotator(0, 0, 160);
+	AddShed(TEXT("fumee"), 4, 0.5f, K * 0.42f, ArcProj::Suie, 0.f, FVector(0, 0, 90));
+	AddShed(TEXT("miette"), 3, 0.35f, K * 0.12f, ArcProj::Jaune, 1.5f, FVector(0, 0, -60));
+	AddLight(20.f + K * 30.f, 500.f + K * 250.f);
+}
+
+/** Vraie flèche, un peu trop grosse : hampe, fer à barbelures, empennage, et une garniture selon l'élément. */
+void AArcProjectile::BuildArrow()
+{
+	const EArcStyle Style = ArcClay::StyleOf(Color);
+	const FLinearColor TonVif = ArcProj::Franche(Color, 1.7f);
+	const float K = 1.f + (Size - 14.f) * 0.02f;
+	const bool bSimple = Style == EArcStyle::Neutre || Style == EArcStyle::Fumee || Style == EArcStyle::Sang;
+	AddPiece(TEXT("hampe"), FVector::ZeroVector, FQuat::Identity, FVector(1.3f, 1.7f, 1.7f) * K, ArcProj::Bois, 0.5f);
+	AddPiece(TEXT("plumes"), FVector(-92.f * K, 0, 0), FQuat::Identity, FVector(1.7f) * K, bSimple ? FLinearColor(0.8f, 0.1f, 0.05f) : TonVif, 0.9f);
+	const FVector Tete(88.f * K, 0, 0);
+	LookSpin = FRotator(0, 0, 420);
+
+	if (Style == EArcStyle::Froid)
+	{
+		AddPiece(TEXT("eclat_double"), Tete + FVector(22, 0, 0), ArcProj::Vers(FVector(1, 0, 0)), FVector(1.5f, 1.5f, 1.05f) * K, TonVif, 1.2f);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FVector Cote = ArcProj::Autour(90.f * i + 45.f);
+			AddPiece(TEXT("eclat"), Tete - FVector(14, 0, 0), ArcProj::Vers(FVector(-0.75f, 0, 0) + Cote), FVector(0.75f, 0.75f, 0.5f) * K, FMath::Lerp(TonVif, FLinearColor::White, 0.35f), 0.9f);
+		}
+		AddShed(TEXT("eclat_double"), 4, 0.16f, 0.3f, TonVif, 1.2f, FVector(0, 0, -120));
+		AddTail(118.f * K, 2.2f, 0.42f, TonVif, 0.8f);
+		AddLight(10.f, 420.f);
+		return;
+	}
+	AddPiece(TEXT("pointe"), Tete, FQuat::Identity, FVector(1.35f) * K, bSimple ? FLinearColor(0.62f, 0.66f, 0.74f) : FMath::Lerp(TonVif, FLinearColor(0.5f, 0.5f, 0.55f), 0.4f), 0.7f);
+	switch (Style)
+	{
+	case EArcStyle::Feu:
+	{
+		// grosse charge rougeoyante ficelée derrière le fer
+		AddPiece(TEXT("boule_feu"), Tete - FVector(26, 0, 0), FQuat::Identity, FVector(0.62f) * K, FLinearColor::White, 0.7f).Pulse = 0.12f;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FVector Cote = ArcProj::Autour(120.f * i);
+			FArcProjPart& P = AddPiece(TEXT("flamme_1"), Tete - FVector(36, 0, 0) + Cote * 12.f, ArcProj::Vers(FVector(-1, 0, 0) + Cote * 0.4f), FVector(0.7f, 0.7f, 0.7f) * K, i ? ArcProj::Orange : ArcProj::Jaune, 0.8f);
+			P.Sway = FRotator(16.f, 0, 12.f);
+		}
+		AddShed(TEXT("miette"), 3, 0.18f, 0.13f, ArcProj::Jaune, 1.5f, FVector(0, 0, -80));
+		AddShed(TEXT("fumee"), 2, 0.26f, 0.3f, ArcProj::Suie, 0.f, FVector(0, 0, 60));
+		AddLight(24.f, 550.f);
+		break;
+	}
+	case EArcStyle::Huile: case EArcStyle::Poison: case EArcStyle::Eau:
+	{
+		// pâton gluant sur le fer, qui goutte
+		FArcProjPart& G = AddPiece(TEXT("goutte"), Tete - FVector(22, 0, 0), ArcProj::Vers(FVector(-1, 0, 0)), FVector(0.85f, 0.85f, 0.9f) * K, TonVif, 0.8f);
+		G.Pulse = 0.12f;
+		for (int32 i = 0; i < 2; ++i)
+		{
+			FArcProjPart& D = AddPiece(TEXT("goutte"), FVector(20.f - 45.f * i, i ? 9.f : -9.f, -10.f), ArcProj::Vers(FVector(-0.8f, i ? 0.5f : -0.5f, 0.3f)), FVector(0.36f), TonVif, 0.8f);
+			D.Pulse = 0.25f;
+		}
+		AddShed(TEXT("goutte"), 5, 0.24f, 0.32f, TonVif, 0.8f, FVector(0, 0, -260));
+		AddTail(118.f * K, 1.7f, 0.4f, TonVif, 0.6f);
+		break;
+	}
+	case EArcStyle::Foudre:
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FArcProjPart& Z = AddPiece(TEXT("zigzag"), Tete - FVector(10.f + 45.f * i, 0, 0), FRotator(40.f * i, 90.f, 60.f * i).Quaternion(), FVector(0.75f - 0.1f * i) * K, TonVif, 2.f);
+			Z.Spin = FRotator(0, 2900, 1700);
+			Z.Jerk = 24.f;
+		}
+		AddShed(TEXT("zigzag"), 3, 0.14f, 0.45f, TonVif, 1.6f, FVector::ZeroVector);
+		AddTail(118.f * K, 2.2f, 0.4f, TonVif, 1.f);
+		AddLight(14.f, 450.f);
+		break;
+	default:
+		AddTail(118.f * K, 2.4f, 0.38f, ArcProj::Franche(Color, 1.3f), 0.45f);
+		if (!bSimple)
+		{
+			AddShed(TEXT("astre"), 3, 0.16f, 0.35f, TonVif, 1.4f, FVector::ZeroVector);
+			AddLight(10.f, 420.f);
+		}
+		break;
+	}
+}
+
+/** Marteau lancé : il tourne à plat, presque face à la caméra, avec une traînée courbe. */
+void AArcProjectile::BuildHammer()
+{
+	const EArcStyle Style = ArcClay::StyleOf(Color);
+	const FLinearColor TonVif = ArcProj::Franche(Color, 1.7f);
+	const float S = Size / 50.f * 1.15f;
+	const bool bLueur = Style != EArcStyle::Neutre && Style != EArcStyle::Fumee;
+	const FLinearColor Tete = bLueur ? TonVif : FLinearColor(0.42f, 0.5f, 0.66f);
+	AddPiece(TEXT("marteau_tete"), FVector(38.f * S, 0, 0), FQuat::Identity, FVector(S), Tete, bLueur ? 0.6f : 0.35f);
+	AddPiece(TEXT("marteau_manche"), FVector(38.f * S, 0, 0), FQuat::Identity, FVector(S, S * 1.25f, S * 1.25f), ArcProj::Bois, 0.5f);
+	AddPiece(TEXT("boule"), FVector(-88.f * S, 0, 0), FQuat::Identity, FVector(S * 0.27f), Tete, bLueur ? 0.6f : 0.35f); // pommeau
+	// traînée de rotation derrière la tête
+	AddPiece(TEXT("taille_2"), FVector(0, 0, -6), FRotator(0, -62.f, 0).Quaternion(), FVector(S * 0.9f), Tete * 0.9f, bLueur ? 0.6f : 0.3f);
+	LookBase = FRotator(18.f, 0.f, 0.f).Quaternion();
+	LookSpin = FRotator(0, 760, 0);
+	if (Style == EArcStyle::Foudre)
+	{
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FArcProjPart& Z = AddPiece(TEXT("zigzag"), FVector(38.f * S, (i - 1) * 45.f * S, 20.f), FRotator(0, 90.f * i, 0).Quaternion(), FVector(0.8f * S), TonVif, 2.f);
+			Z.Spin = FRotator(1500, 2900, 0);
+			Z.Jerk = 24.f;
+		}
+	}
+	const bool bSacre = Style == EArcStyle::Sacre;
+	AddShed(bSacre ? TEXT("croix") : (Style == EArcStyle::Foudre ? TEXT("zigzag") : TEXT("copeau")), 4, 0.3f, bSacre ? 0.4f : 0.34f, TonVif, bLueur ? 1.5f : 0.6f, FVector(0, 0, bSacre ? 50.f : -120.f));
+	if (bLueur) AddLight(28.f, 600.f);
+}
+
+/** Crachat : grosse goutte qui ballotte, bulles dessus, gouttelettes derrière. */
+void AArcProjectile::BuildDrop(float K)
+{
+	const FLinearColor TonVif = ArcProj::Franche(Color, 1.5f), TonClair = FMath::Lerp(TonVif, FLinearColor(1.f, 1.f, 0.7f), 0.3f);
+	FArcProjPart& G = AddPiece(TEXT("crachat"), FVector::ZeroVector, FQuat::Identity, FVector(K * 1.15f, K, K), TonVif, 0.3f);
+	G.Sway = FRotator(9, 9, 0);
+	G.Pulse = 0.14f;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		FArcProjPart& B = AddPiece(TEXT("boule"), (ArcProj::Autour(170.f * i + 60.f) * 0.32f - FVector(0.1f * i, 0, 0)) * K * 100.f, FQuat::Identity, FVector(K * (i ? 0.18f : 0.26f)), TonClair, 0.6f);
+		B.Pulse = 0.25f;
+		B.Freq = 18.f;
+	}
+	LookSpin = FRotator(0, 0, 200);
+	AddShed(TEXT("goutte"), 5, 0.42f, K * 0.42f, TonVif, 0.9f, FVector(0, 0, -110));
+	AddLight(12.f, 420.f);
+}
+
+/** Trait magique : le caractère vient de l'élément. */
+void AArcProjectile::BuildOrb(float K)
+{
+	const EArcStyle Style = ArcClay::StyleOf(Color);
+	const FLinearColor TonVif = ArcProj::Franche(Color, 1.8f), TonClair = FMath::Lerp(Color, FLinearColor(1.f, 0.92f, 0.8f), 0.5f);
+	switch (Style)
+	{
+	case EArcStyle::Feu:
+		BuildFire(K * 0.95f, 5);
+		return;
+	case EArcStyle::Eau: case EArcStyle::Poison: case EArcStyle::Huile:
+		BuildDrop(K * 1.6f);
+		return;
+	case EArcStyle::Froid:
+		AddPiece(TEXT("eclat_double"), FVector(10, 0, 0), ArcProj::Vers(FVector(1, 0, 0)), FVector(1.7f, 1.7f, 1.5f) * K, TonVif, 1.2f);
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const FVector Cote = ArcProj::Autour(72.f * i);
+			AddPiece(TEXT("eclat"), FVector(-8, 0, 0), ArcProj::Vers(FVector(-0.7f, 0, 0) + Cote), FVector(1.f, 1.f, 0.7f) * K, TonClair, 1.f);
+		}
+		LookSpin = FRotator(0, 0, 420);
+		AddShed(TEXT("eclat_double"), 4, 0.24f, K * 0.45f, TonVif, 1.2f, FVector(0, 0, -100));
+		break;
+	case EArcStyle::Foudre:
+		AddPiece(TEXT("boule"), FVector::ZeroVector, FQuat::Identity, FVector(K * 0.55f), TonClair, 0.8f).Pulse = 0.2f;
+		for (int32 i = 0; i < 5; ++i)
+		{
+			FArcProjPart& Z = AddPiece(TEXT("zigzag"), FVector::ZeroVector, FRotator(25.f * (i - 2), 72.f * i, 0).Quaternion(), FVector(K * (i % 2 ? 1.6f : 2.f)), TonVif, 0.9f);
+			Z.Spin = FRotator(0, 2900, 1300);
+			Z.Jerk = 24.f;
+		}
+		AddShed(TEXT("zigzag"), 4, 0.24f, K * 0.6f, TonVif, 1.6f, FVector::ZeroVector);
+		break;
+	default:
+	{
+		// étoile vrillée qui tourne comme un moulinet, coeur clair, queue torsadée
+		AddPiece(TEXT("astre"), FVector::ZeroVector, FQuat::Identity, FVector(K * 1.7f), TonVif, 0.8f);
+		AddPiece(TEXT("boule"), FVector(0, 0, K * 12.f), FQuat::Identity, FVector(K * 0.4f), TonClair, 0.7f).Pulse = 0.12f;
+		LookBase = FRotator(20.f, 0.f, 0.f).Quaternion();
+		LookSpin = FRotator(0, 540, 0);
+		AddShed(TEXT("astre"), 4, 0.26f, K * 0.55f, TonVif, 1.5f, FVector::ZeroVector);
+		break;
+	}
+	}
+	AddTail(K * 20.f, K * 4.f, K * (Style == EArcStyle::Froid || Style == EArcStyle::Foudre ? 1.f : 1.4f), TonVif, 0.6f);
+	AddLight(22.f, 500.f);
+}
+
+void AArcProjectile::BuildLook()
+{
+	if (GetNetMode() == NM_DedicatedServer) return;
+	LaunchedFrom = GetActorLocation();
+	const float S = Size / 50.f;
+	switch (Look)
+	{
+	case EArcProjLook::Arrow: BuildArrow(); break;
+	case EArcProjLook::Fireball: BuildFire(S * 1.35f, 6); break;
+	case EArcProjLook::Hammer: BuildHammer(); break;
+	case EArcProjLook::Spit: BuildDrop(S * 1.7f); break;
+	default: BuildOrb(FMath::Max(0.45f, S * 1.25f)); break;
+	}
+	PoseLook();
+}
+
+void AArcProjectile::PoseLook()
+{
+	const float T = ArcClay::Step(LookAge);
+	const float Gone = FVector::Dist(GetActorLocation(), LaunchedFrom);
+	LookRoot->SetRelativeRotation(LookBase * (LookSpin * T).Quaternion());
+	for (FArcProjPart& P : Pieces)
+	{
+		if (!P.Comp) continue;
+		if (P.Shed > 0.f)
+		{
+			// semé à l'instant Born, il reste sur place dans le monde pendant que le projectile file
+			const float Turn = FMath::FloorToFloat(LookAge / P.Shed - P.Phase);
+			const float Born = (Turn + P.Phase) * P.Shed;
+			const bool bOn = Born >= 0.f;
+			if (P.Comp->IsVisible() != bOn) P.Comp->SetVisibility(bOn);
+			if (!bOn) continue;
+			const float A = FMath::Clamp(ArcClay::Step(LookAge - Born), 0.f, P.Shed);
+			const float K = A / P.Shed;
+			const FVector At = GetActorLocation() - Move->Velocity * (LookAge - Born) + P.Pos + P.Drift * A;
+			const float Seed = Turn * 137.f + P.Phase * 360.f;
+			P.Comp->SetWorldLocationAndRotation(At, FRotator(Seed + 300.f * A, Seed * 1.7f, Seed * 0.6f));
+			P.Comp->SetWorldScale3D(P.Scale * FMath::Max(0.01f, FMath::Min(1.f, 0.45f + K * 4.f) * (1.f - K * K)));
+			continue;
+		}
+		const float Tp = P.Jerk > 0.f ? FMath::FloorToFloat(T * P.Jerk) / P.Jerk : T;
+		const float Wave = FMath::Sin(Tp * P.Freq + P.Phase);
+		P.Comp->SetRelativeRotation(P.Rot * (P.Sway * Wave).Quaternion() * (P.Spin * Tp).Quaternion());
+		FVector Sc = P.Scale * (1.f + P.Pulse * FMath::Sin(Tp * P.Freq * 1.3f + P.Phase * 2.f));
+		if (P.bTail) Sc.X *= FMath::Clamp(Gone / (P.Scale.X * 100.f), 0.05f, 1.f);
+		P.Comp->SetRelativeScale3D(Sc);
+	}
+	if (Light) Light->SetIntensity(LightPeak * (0.85f + 0.15f * FMath::Sin(T * 25.f)));
+}
 void AArcProjectile::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		HistAccum += DeltaSeconds;
-		if (HistAccum > 0.016f)
-		{
-			HistAccum = 0.f;
-			History.Insert(GetActorLocation(), 0);
-			if (History.Num() > 24) History.SetNum(24);
-		}
-		for (int32 i = 0; i < Trail.Num(); ++i)
-		{
-			const int32 Idx = FMath::Min(History.Num() - 1, (i + 1) * 2);
-			if (Idx >= 0 && Trail[i]) Trail[i]->SetWorldLocation(History[Idx]);
-		}
-		if (Look == EArcProjLook::Hammer)
-		{
-			Spin += DeltaSeconds * 900.f;
-			LookRoot->SetRelativeRotation(FRotator(-Spin, 0, 0));
-		}
-		else if (Look == EArcProjLook::Fireball && Light)
-		{
-			Light->SetIntensity(170.f + 60.f * FMath::Sin(GetGameTimeSinceCreation() * 25.f));
-		}
+		LookAge += DeltaSeconds;
+		PoseLook();
 	}
 
 	if (!HasAuthority() || bDone) return;

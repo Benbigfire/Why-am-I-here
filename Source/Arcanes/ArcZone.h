@@ -1,4 +1,4 @@
-﻿// Zone au sol : huile, feu, flaque, glace, poison, nuage d'orage, pluie de flèches, sanctuaire, tentacules.
+// Zone au sol : huile, feu, flaque, glace, poison, nuage d'orage, pluie de flèches, sanctuaire, tentacules.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -67,14 +67,29 @@ private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
 
-	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> Disk;
-
+	/** Collision de la glace (invisible) ; la pâte est dans Decor. */
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> IceBlock;
 
+	/** Pièces de pâte à modeler, et leur mouvement au même indice. */
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Decor;
+
+	enum class EMouv : uint8 { Fixe, Flamme, Bulle, Onde, Pluie, Fleche, Tentacule, Ronde, Nuage, Eclair };
+	struct FMouv
+	{
+		EMouv Type = EMouv::Fixe;
+		FVector Pos = FVector::ZeroVector;
+		FVector Scale = FVector::OneVector;
+		FRotator Rot = FRotator::ZeroRotator;
+		float Phase = 0.f;
+		float Rythme = 1.f;     // cycles par seconde
+	};
+	TArray<FMouv> Mouvs;
+
+	/** Rugosite : 1 = pâte ordinaire, moins = mouillée. */
+	FMouv& AddClay(const TCHAR* Piece, EMouv Type, const FVector& Pos, const FVector& Scale, const FLinearColor& Color, float Glow = 0.f, float Rugosite = 1.f);
+	void Animate();
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
@@ -84,7 +99,7 @@ private:
 
 	float PulseAccum = 0.f;
 	float StrikeAccum = 0.f;
-	float Age = 0.f;
+	float LookAge = 0.f;    // temps depuis que la zone est visible
 	EArcZoneKind BuiltKind = EArcZoneKind::Oil;
 	bool bBuilt = false;
 };

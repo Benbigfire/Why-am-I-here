@@ -409,6 +409,9 @@ void AArcArena::BuildLighting()
 	PP->Settings.AutoExposureMaxBrightness = 1.f;
 	PP->Settings.bOverride_AutoExposureBias = true;
 	PP->Settings.AutoExposureBias = 0.f;
+	// Pas de flou de mouvement : il efface les empreintes de la pâte sur tout ce qui bouge vite.
+	PP->Settings.bOverride_MotionBlurAmount = true;
+	PP->Settings.MotionBlurAmount = 0.f;
 	PP->Settings.bOverride_ColorSaturation = true;
 	PP->Settings.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.f);
 	PP->RegisterComponent();

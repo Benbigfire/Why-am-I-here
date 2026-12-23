@@ -1,21 +1,90 @@
 // Coups d'arme et chocs en pâte à modeler.
 #include "ArcFx.h"
 
+namespace ArcCoups
+{
+	/** Même teinte, plus franche : la lueur éclaircit déjà beaucoup la pâte. */
+	FLinearColor Franche(const FLinearColor& C, float Force)
+	{
+		const float M = FMath::Max3(C.R, C.G, C.B);
+		if (M < 0.01f) return C;
+		return FLinearColor(FMath::Pow(C.R / M, Force) * M, FMath::Pow(C.G / M, Force) * M, FMath::Pow(C.B / M, Force) * M);
+	}
+
+	/** Morceau projeté par un coup, selon l'élément. */
+	const TCHAR* Projection(EArcStyle S)
+	{
+		switch (S)
+		{
+		case EArcStyle::Feu: return TEXT("flamme_1");
+		case EArcStyle::Froid: return TEXT("eclat_double");
+		case EArcStyle::Foudre: return TEXT("zigzag");
+		case EArcStyle::Eau: case EArcStyle::Poison: case EArcStyle::Huile: case EArcStyle::Sang: return TEXT("goutte");
+		case EArcStyle::Arcane: case EArcStyle::Sacre: return TEXT("astre");
+		default: return TEXT("copeau");
+		}
+	}
+
+	/** Pièce à plat inclinée vers la caméra (toujours au sud, en hauteur), tournée au hasard. */
+	FRotator FaceCamera(float Yaw)
+	{
+		return (FRotator(34.f, 0.f, 0.f).Quaternion() * FRotator(0.f, Yaw, 0.f).Quaternion()).Rotator();
+	}
+
+	void Fige(FArcFxPart& P)
+	{
+		P.From = 1.f; P.Grow = 0.01f; P.To = 1.f;
+	}
+}
+
 void AArcFx::Slash(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color)
 {
-	AArcFx* F = Spawn(W, Loc, 0.26f);
+	AArcFx* F = Spawn(W, Loc, 0.4f);
 	if (!F) return;
 	F->SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
 	const float S = Range / 100.f;
-	const FLinearColor Clair = FMath::Lerp(Color, FLinearColor::White, 0.5f);
-	FArcFxPart& A = F->Add(TEXT("croissant"), FVector::ZeroVector, FVector(S, S * AngleDeg / 110.f, S * 1.2f), Color, 1.6f, 0.24f);
-	A.Rot = FRotator(0, -AngleDeg * 0.35f, 0);
-	A.Spin = FRotator(0, AngleDeg * 3.f, 0);
-	A.From = 0.7f; A.Grow = 0.35f; A.To = 0.8f;
-	FArcFxPart& B = F->Add(TEXT("filet"), FVector(0, 0, 8), FVector(S * 1.05f, S * 1.05f * AngleDeg / 110.f, S), Clair, 3.f, 0.2f, 0.02f);
-	B.Rot = FRotator(0, -AngleDeg * 0.3f, 0);
-	B.Spin = FRotator(0, AngleDeg * 3.4f, 0);
-	B.From = 0.7f; B.Grow = 0.35f; B.To = 0.85f;
+	const EArcStyle Style = ArcClay::StyleOf(Color);
+	const FLinearColor TonVif = ArcCoups::Franche(Color, 1.7f), TonSombre = ArcCoups::Franche(Color, 2.6f) * 0.75f;
+	// les pièces couvrent 120 degrés : on les ouvre ou on les resserre pour montrer l'angle réel du coup
+	const float Demi = FMath::Clamp(AngleDeg * 0.5f, 20.f, 89.f);
+	const FVector Taille(S, S * FMath::Sin(FMath::DegreesToRadians(Demi)) / 0.866f, S * 1.3f);
+
+	// le coup lui-même : trois poses qui se remplacent, comme en vraie pâte à modeler
+	const TCHAR* Poses[] = { TEXT("taille_1"), TEXT("taille_2"), TEXT("taille_3") };
+	const float Debut[] = { 0.f, 0.035f, 0.075f, 0.17f };
+	for (int32 i = 0; i < 3; ++i)
+	{
+		FArcFxPart& P = F->Add(Poses[i], FVector::ZeroVector, Taille, TonVif, 0.6f, Debut[i + 1] - Debut[i], Debut[i]);
+		ArcCoups::Fige(P);
+	}
+	// puis la traînée se déchire, la queue d'abord
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float A = FMath::Lerp(-0.72f, 0.8f, i / 4.f) * Demi;
+		const FVector Out = FRotator(0.f, A, 0.f).Vector();
+		const FVector Tan(-Out.Y, Out.X, 0.f);
+		const float L = S * Demi / 60.f * (i % 2 ? 0.5f : 0.62f);
+		FArcFxPart& P = F->Add(TEXT("lambeau"), Out * Range * (i % 2 ? 0.76f : 0.89f), FVector(L * 1.1f, L, L), i % 2 ? TonSombre : TonVif, 0.6f, 0.09f + 0.03f * i, 0.17f);
+		P.Rot = FRotator(0.f, A, 0.f);
+		P.Velocity = Tan * Range * 0.9f;
+		P.Drag = 6.f;
+		P.From = 1.f; P.Grow = 0.01f; P.To = 0.05f;
+	}
+	// morceaux arrachés au bout du geste
+	const FVector Bout = FRotator(0.f, Demi * 0.85f, 0.f).Vector();
+	const FVector Suite(-Bout.Y, Bout.X, 0.f);
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const bool bGros = i % 2 == 0;
+		const float T = S * (bGros ? 0.11f : 0.055f) * FMath::FRandRange(0.8f, 1.2f);
+		FArcFxPart& P = F->Add(bGros ? ArcCoups::Projection(Style) : TEXT("miette"), Bout * Range * FMath::FRandRange(0.72f, 0.95f), FVector(T), bGros ? TonVif : TonSombre, 1.2f, 0.32f, 0.085f + 0.012f * i);
+		P.Velocity = Suite * Range * FMath::FRandRange(1.f, 2.4f) + Bout * Range * FMath::FRandRange(0.f, 0.9f) + FVector(0, 0, FMath::FRandRange(120.f, 330.f));
+		P.Gravity = 1300.f;
+		P.FloorZ = -85.f;
+		P.Rot = FRotator(FMath::FRand() * 360.f, FMath::FRand() * 360.f, 0.f);
+		P.Spin = FRotator(FMath::FRandRange(-600.f, 600.f), FMath::FRandRange(-600.f, 600.f), 0.f);
+		P.From = 1.f; P.Grow = 0.5f; P.To = 0.1f;
+	}
 }
 
 void AArcFx::BurstSteel(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float InLife)
@@ -23,18 +92,68 @@ void AArcFx::BurstSteel(UWorld* W, const FVector& Loc, float Radius, const FLine
 	AArcFx* F = Spawn(W, Loc, InLife * 0.6f);
 	if (!F) return;
 	const float S = Radius / 100.f;
-	FArcFxPart& P = F->Add(TEXT("etoile"), FVector::ZeroVector, FVector(S * 0.8f), FMath::Lerp(Color, FLinearColor::White, 0.35f), 3.f, InLife * 0.45f);
-	P.Rot = FRotator(0, FMath::FRand() * 360.f, 0);
-	P.Grow = 0.35f;
-	F->AddCrumbs(FMath::Clamp(int32(Radius / 16.f), 4, 10), Radius * 3.5f, FMath::Clamp(Radius / 11.f, 5.f, 13.f), Color, 1.f, InLife);
+	const bool bSang = ArcClay::StyleOf(Color) == EArcStyle::Sang;
+	const FLinearColor TonVif = ArcCoups::Franche(Color, 2.2f), Coeur = ArcCoups::Franche(FMath::Lerp(Color, FLinearColor(1.f, 0.86f, 0.55f), 0.5f), 1.3f);
+	const float Yaw = FMath::FRand() * 360.f;
+	const FVector Avant(-20.f, 0.f, 30.f); // vers la caméra, pour sortir du corps touché
+
+	// l'étoile claque d'un coup, puis se rétracte
+	FArcFxPart& P = F->Add(TEXT("impact"), Avant, FVector(S, S, S * 0.9f), TonVif, 0.7f, InLife * 0.55f);
+	P.Rot = ArcCoups::FaceCamera(Yaw);
+	P.From = 0.35f; P.Grow = 0.16f;
+	FArcFxPart& C = F->Add(TEXT("etoile"), Avant * 1.4f, FVector(S * 0.5f), Coeur, 0.9f, InLife * 0.4f, 0.025f);
+	C.Rot = ArcCoups::FaceCamera(Yaw + 20.f);
+	C.From = 0.3f; C.Grow = 0.25f;
+
+	const int32 N = FMath::Clamp(int32(Radius / 14.f), 5, 12);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const bool bGros = i % 2 == 0;
+		const FVector Dir = FRotator(FMath::FRandRange(10.f, 55.f), Yaw + 360.f * i / N, 0.f).Vector();
+		const float T = FMath::Clamp(Radius / 100.f * (bGros ? 0.26f : 0.13f), bGros ? 0.14f : 0.07f, bGros ? 0.36f : 0.18f) * FMath::FRandRange(0.8f, 1.2f);
+		FArcFxPart& M = F->Add(!bGros ? TEXT("miette") : (bSang ? TEXT("goutte") : TEXT("copeau")), Dir * Radius * 0.25f, FVector(T), bGros ? TonVif : Coeur, 0.9f, InLife * FMath::FRandRange(0.8f, 1.1f));
+		M.Velocity = Dir * FMath::Max(260.f, Radius * 3.6f) * FMath::FRandRange(0.7f, 1.1f);
+		M.Gravity = 1100.f;
+		M.FloorZ = -85.f;
+		M.Rot = FRotator(FMath::FRand() * 360.f, FMath::FRand() * 360.f, 0.f);
+		M.Spin = FRotator(FMath::FRandRange(-700.f, 700.f), FMath::FRandRange(-500.f, 500.f), 0.f);
+		M.From = 1.f; M.Grow = 0.4f; M.To = 0.1f;
+	}
 }
 
 void AArcFx::RingSteel(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float InLife)
 {
 	AArcFx* F = Spawn(W, Loc + FVector(0, 0, 6), InLife);
 	if (!F) return;
-	FArcFxPart& P = F->Add(TEXT("anneau"), FVector::ZeroVector, FVector(Radius / 100.f, Radius / 100.f, 1.2f), Color, 0.8f, InLife);
-	P.From = 0.15f;
-	P.Grow = 0.8f;
-	P.To = 0.9f;
+	const float S = Radius / 100.f;
+	const FLinearColor TonVif = ArcCoups::Franche(Color, 1.9f), TonSombre = ArcCoups::Franche(Color, 2.6f) * 0.6f;
+
+	// bourrelet qui court jusqu'au bord exact, puis s'enfonce dans le sol
+	FArcFxPart& P = F->Add(TEXT("onde"), FVector(0, 0, 8), FVector(S, S, FMath::Clamp(S * 0.5f, 1.2f, 2.6f)), TonVif, 0.7f, InLife);
+	P.From = 0.2f; P.Grow = 0.6f; P.To = 0.98f;
+	P.Gravity = 90.f / FMath::Square(InLife);
+
+	// tourbillon du guerrier : trois vraies lames qui tournent (le cri de guerre, plus orangé, n'en a pas)
+	if (ArcClay::StyleOf(Color) == EArcStyle::Sang && Color.B > 0.2f)
+	{
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FArcFxPart& L = F->Add(TEXT("taille_3"), FVector(0, 0, 60.f + 14.f * i), FVector(S * (1.f - 0.1f * i), S * (1.f - 0.1f * i), S), i == 1 ? TonSombre : TonVif, 0.55f, InLife * 0.95f);
+			L.Rot = FRotator(0.f, 120.f * i, 0.f);
+			L.Spin = FRotator(0.f, 800.f, 0.f);
+			L.From = 0.5f; L.Grow = 0.3f; L.To = 0.6f;
+		}
+	}
+	const int32 N = FMath::Clamp(int32(Radius / 32.f), 9, 16);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector Out = FRotator(0.f, 360.f * i / N + FMath::FRandRange(-9.f, 9.f), 0.f).Vector();
+		FArcFxPart& M = F->Add(TEXT("miette"), Out * Radius * 0.25f + FVector(0, 0, 10), FVector(FMath::Clamp(S * 0.055f, 0.13f, 0.3f) * FMath::FRandRange(0.7f, 1.3f)), i % 2 ? TonVif : TonSombre, 0.5f, InLife * 1.2f, 0.03f);
+		M.Velocity = Out * Radius * FMath::FRandRange(1.5f, 2.f) / InLife * 0.45f + FVector(0, 0, FMath::FRandRange(180.f, 380.f));
+		M.Gravity = 1400.f;
+		M.FloorZ = 0.f;
+		M.Rot = FRotator(FMath::FRand() * 360.f, FMath::FRand() * 360.f, 0.f);
+		M.Spin = FRotator(FMath::FRandRange(-500.f, 500.f), 0.f, 0.f);
+		M.From = 1.f; M.Grow = 0.5f; M.To = 0.1f;
+	}
 }

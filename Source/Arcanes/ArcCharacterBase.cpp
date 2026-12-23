@@ -141,7 +141,7 @@ void AArcCharacterBase::FloatText(const FString& Text, const FLinearColor& Color
 {
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-30, 30), FMath::FRandRange(-30, 30), GetVisualHeight() * 0.6f), Text, Color, bBig);
+		GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(-30.f, 30.f), GetVisualHeight() * 0.6f), Text, Color, bBig);
 	}
 }
 
@@ -291,7 +291,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		FLinearColor Col = bHeroVictim ? FLinearColor(1.f, 0.3f, 0.25f) : (H.Element != EArcElement::None ? Arc::ElementColor(H.Element) : FLinearColor(1.f, 0.9f, 0.7f));
 		if (GS && (!H.bDot || Amount >= 3.f))
 		{
-			GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-40, 40), FMath::FRandRange(-40, 40), GetVisualHeight() * 0.5f),
+			GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), GetVisualHeight() * 0.5f),
 				FString::FromInt(int32(Amount)), Col, Amount >= 40.f);
 		}
 		if (Source && Source->HasStatus(EArcStatus::Frenzy))
@@ -312,7 +312,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	{
 		FVector D = GetActorLocation() - H.From;
 		D.Z = 0;
-		if (D.IsNearlyZero()) D = FVector(FMath::FRandRange(-1, 1), FMath::FRandRange(-1, 1), 0);
+		if (D.IsNearlyZero()) D = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), 0);
 		LaunchCharacter(D.GetSafeNormal() * H.Push + FVector(0, 0, 250), true, true);
 	}
 

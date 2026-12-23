@@ -168,13 +168,13 @@ void AArcZone::BuildLook()
 		{
 			const float A = FMath::FRand() * 2 * PI;
 			const float D = FMath::FRand() * Radius * 0.7f;
-			UStaticMeshComponent* C = Arc::AddPart(this, Root, TEXT("Sphere"), FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 650 + FMath::FRandRange(-40, 40)),
+			UStaticMeshComponent* C = Arc::AddPart(this, Root, TEXT("Sphere"), FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 650 + FMath::FRandRange(-40.f, 40.f)),
 				FVector(FMath::FRandRange(3.f, 5.f), FMath::FRandRange(3.f, 5.f), 1.4f), FRotator::ZeroRotator, FLinearColor(0.12f, 0.13f, 0.18f), 0.1f);
 			Decor.Add(C);
 		}
 		for (int32 i = 0; i < 18; ++i)
 		{
-			UStaticMeshComponent* Drop = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(0, 600)),
+			UStaticMeshComponent* Drop = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(0.f, 600.f)),
 				FVector(0.03f, 0.03f, 0.9f), FRotator::ZeroRotator, FLinearColor(0.6f, 0.75f, 1.f), 2.f);
 			Drop->SetCastShadow(false);
 			Decor.Add(Drop);
@@ -184,7 +184,7 @@ void AArcZone::BuildLook()
 	{
 		for (int32 i = 0; i < 22; ++i)
 		{
-			UStaticMeshComponent* Ar = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(0, 900)),
+			UStaticMeshComponent* Ar = Arc::AddPart(this, Root, TEXT("Cylinder"), FVector(FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(-Radius, Radius) * 0.7f, FMath::FRandRange(0.f, 900.f)),
 				FVector(0.04f, 0.04f, 0.9f), FRotator(0, 0, 8), FLinearColor(0.85f, 0.78f, 0.62f), 1.f);
 			Ar->SetCastShadow(false);
 			Decor.Add(Ar);

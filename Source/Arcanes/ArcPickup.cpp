@@ -34,7 +34,7 @@ AArcPickup* AArcPickup::Drop(UWorld* W, const FVector& At, EArcPickupKind InKind
 	if (!P) return nullptr;
 	P->Kind = InKind;
 	P->ItemId = InItem;
-	P->Velocity = FVector(FMath::FRandRange(-250, 250), FMath::FRandRange(-250, 250), 600.f);
+	P->Velocity = FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 600.f);
 	P->FinishSpawning(T);
 	P->SetLifeSpan(InKind == EArcPickupKind::Item ? 120.f : 25.f);
 	return P;
@@ -43,7 +43,7 @@ AArcPickup* AArcPickup::Drop(UWorld* W, const FVector& At, EArcPickupKind InKind
 AArcPickup* AArcPickup::SpawnChest(UWorld* W, const FVector& Ground)
 {
 	if (!W) return nullptr;
-	const FTransform T(FRotator(0, FMath::FRandRange(0, 360), 0), Ground + FVector(0, 0, 60));
+	const FTransform T(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), Ground + FVector(0, 0, 60));
 	AArcPickup* P = W->SpawnActorDeferred<AArcPickup>(AArcPickup::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!P) return nullptr;
 	P->Kind = EArcPickupKind::Chest;

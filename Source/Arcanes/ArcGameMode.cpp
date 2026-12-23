@@ -227,7 +227,7 @@ void AArcGameMode::SpawnFromQueue()
 		const EArcMonsterKind K = Queue.Pop();
 		const bool bAqua = AArcMonster::Def(K).bAquatic;
 		FVector P = bAqua ? Water[FMath::RandRange(0, Water.Num() - 1)] : Base;
-		P += FVector(FMath::FRandRange(-250, 250), FMath::FRandRange(-250, 250), 0);
+		P += FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0);
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		AArcMonster::SpawnMonster(GetWorld(), K, P, HealthScale(), DamageScale());
 		if (GS()) GS()->MulticastPillar(P, 50.f, FLinearColor(0.6f, 0.2f, 0.9f));

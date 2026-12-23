@@ -426,7 +426,6 @@ void AArcAmbience::BeginPlay()
 	Reverb->LateGain = 1.6f;
 	Reverb->LateDelay = 0.06f;
 	Reverb->AirAbsorptionGainHF = 0.994f;
-	Reverb->RoomRolloffFactor = 0.f;
 	UGameplayStatics::ActivateReverbEffect(this, Reverb, TEXT("ArcDonjon"), 10.f, 0.7f, 1.5f);
 }
 

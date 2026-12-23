@@ -90,7 +90,7 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 {
 	UWorld* W = GetWorld();
 	// point d'eau le plus proche du héros visé (bassin ou canaux)
-	FVector Best = GetActorLocation() + FVector(FMath::FRandRange(-600, 600), FMath::FRandRange(-600, 600), 0);
+	FVector Best = GetActorLocation() + FVector(FMath::FRandRange(-600.f, 600.f), FMath::FRandRange(-600.f, 600.f), 0);
 	float BestD = TNumericLimits<float>::Max();
 	for (TActorIterator<AArcWater> It(W); It; ++It)
 	{
@@ -109,7 +109,7 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 		const FVector Dir = (Near->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 		Best = GetActorLocation() + Dir * 800.f;
 	}
-	Best += FVector(FMath::FRandRange(-120, 120), FMath::FRandRange(-120, 120), 0);
+	Best += FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 0);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastTelegraph(Best, 220.f, 1.0f, FLinearColor(0.6f, 0.15f, 0.8f));
@@ -333,7 +333,7 @@ FVector AArcBossDragon::PickLanding() const
 	for (int32 Try = 0; Try < 12; ++Try)
 	{
 		FVector P = Heroes.Num() ? Heroes[FMath::RandRange(0, Heroes.Num() - 1)]->GetActorLocation() : FVector::ZeroVector;
-		P += FVector(FMath::FRandRange(-600, 600), FMath::FRandRange(-600, 600), 0);
+		P += FVector(FMath::FRandRange(-600.f, 600.f), FMath::FRandRange(-600.f, 600.f), 0);
 		P.X = FMath::Clamp(P.X, -3400.f, 3400.f);
 		P.Y = FMath::Clamp(P.Y, -3400.f, 3400.f);
 		if (AArcWater::FindAt(GetWorld(), P, 250.f)) continue;
@@ -469,7 +469,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		AddsCd = 22.f;
 		for (int32 i = 0; i < 3; ++i)
 		{
-			SpawnMonster(W, EArcMonsterKind::Follet, FVector(FMath::FRandRange(-3000, 3000), FMath::FRandRange(-3000, 3000), 300.f), HealthMul * 0.1f, DamageMul);
+			SpawnMonster(W, EArcMonsterKind::Follet, FVector(FMath::FRandRange(-3000.f, 3000.f), FMath::FRandRange(-3000.f, 3000.f), 300.f), HealthMul * 0.1f, DamageMul);
 		}
 	}
 

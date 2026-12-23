@@ -99,9 +99,9 @@ void AArcGameState::MulticastBeam_Implementation(FVector A, FVector B, FLinearCo
 	if (bZigzag && FVector::Dist(A, B) > 900.f) ArcSound::Play(this, EArcSfx::Thunder, B, 0.7f);
 }
 
-void AArcGameState::MulticastTelegraph_Implementation(FVector Loc, float Radius, float Life)
+void AArcGameState::MulticastTelegraph_Implementation(FVector Loc, float Radius, float Life, FLinearColor Color)
 {
-	AArcFx::Telegraph(GetWorld(), Loc, Radius, Life);
+	AArcFx::Telegraph(GetWorld(), Loc, Radius, Life, Color);
 	ArcSound::Play(this, EArcSfx::Warn, Loc, 0.6f);
 }
 

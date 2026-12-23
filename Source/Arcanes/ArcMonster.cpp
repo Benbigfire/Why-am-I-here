@@ -97,7 +97,7 @@ AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVect
 {
 	if (!W) return nullptr;
 	const FArcMonsterDef& D = Def(K);
-	const FTransform T(FRotator(0, FMath::FRandRange(0, 360), 0), At + FVector(0, 0, D.HalfHeight + 10.f));
+	const FTransform T(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), At + FVector(0, 0, D.HalfHeight + 10.f));
 	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!M) return nullptr;
 	M->Kind = K;

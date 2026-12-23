@@ -164,7 +164,7 @@ void AArcFx::Splash(UWorld* W, const FVector& Loc, float Radius, const FLinearCo
 		M->SetCastShadow(false);
 		FArcFxPart P;
 		P.Comp = M;
-		P.Velocity = FVector(FMath::Cos(A), FMath::Sin(A), 0) * Radius * FMath::FRandRange(1.f, 2.5f) + FVector(0, 0, FMath::FRandRange(350, 650));
+		P.Velocity = FVector(FMath::Cos(A), FMath::Sin(A), 0) * Radius * FMath::FRandRange(1.f, 2.5f) + FVector(0, 0, FMath::FRandRange(350.f, 650.f));
 		P.StartScale = FVector(0.16f);
 		P.EndScale = FVector(0.02f);
 		P.Gravity = 1600.f;

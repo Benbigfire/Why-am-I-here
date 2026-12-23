@@ -135,6 +135,7 @@ private:
 	bool bMenuClass = false;
 	TWeakObjectPtr<AArcHero> MenuOwner;
 	double MenuSince = 0.0;
+	double LastChoosing = 0.0;
 	double MenuLast = 0.0;
 	float MenuDt = 0.f;
 	int32 HoverCard = INDEX_NONE;

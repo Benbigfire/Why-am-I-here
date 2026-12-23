@@ -15,6 +15,7 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/ScopeExit.h"
 
 namespace
@@ -134,13 +135,19 @@ void AArcHUD::DrawHUD()
 
 	DrawWorldBars(bShared ? nullptr : Me); // image commune : le nom de chacun est affiché
 
-	// textes flottants (dégâts, réactions)
+	// des cartes à choisir dans cette vue : vrai dès leur première image, alors que bMenuOpen ne change qu'en les dessinant
+	const auto HasCards = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const bool bChoosing = bMenuOpen || (bShared ? CouchPCs.ContainsByPredicate([&HasCards](const AArcPlayerController* P) { return HasCards(P->GetHero()); }) : HasCards(Me));
+	if (bChoosing) LastChoosing = FPlatformTime::Seconds();
+
+	// textes flottants (dégâts, réactions) ; pendant un choix ils attendent, sinon « Niveau 7 » reste figé sous les cartes
 	for (int32 i = Floats.Num() - 1; i >= 0; --i)
 	{
 		FFloat& F = Floats[i];
 		F.Age += Dt;
 		const float Life = F.bBig ? 1.4f : 0.9f;
 		if (F.Age > Life) { Floats.RemoveAt(i); continue; }
+		if (bChoosing) continue;
 		FVector S;
 		if (!ToView(F.Loc + FVector(0, 0, F.Age * 120.f), S, 60.f * U)) continue;
 		FLinearColor C = F.Color;
@@ -192,7 +199,7 @@ void AArcHUD::DrawHUD()
 		Feed[i].Age += Dt;
 		if (Feed[i].Age > 7.f) { Feed.RemoveAt(i); continue; }
 	}
-	for (int32 i = 0; i < Feed.Num() && !bMenuOpen; ++i)
+	for (int32 i = 0; i < Feed.Num() && !bChoosing; ++i)
 	{
 		FLinearColor C = Feed[i].Color;
 		C.A = FMath::Clamp(7.f - Feed[i].Age, 0.f, 1.f);
@@ -201,7 +208,7 @@ void AArcHUD::DrawHUD()
 
 	// annonce centrale
 	AnnAge += Dt;
-	if (AnnAge < 4.f && !bMenuOpen)
+	if (AnnAge < 4.f && !bChoosing)
 	{
 		const float A = FMath::Clamp(FMath::Min(AnnAge * 4.f, (4.f - AnnAge) * 1.5f), 0.f, 1.f);
 		FLinearColor C = AnnColor; C.A = A;
@@ -210,7 +217,9 @@ void AArcHUD::DrawHUD()
 		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
 	}
 
-	if (!bMenuOpen && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
+	// le classement attend la fin des choix, sans clignoter entre deux niveaux gagnés d'un coup ; sa durée ne passe pas pendant la pause
+	const bool bChoiceOver = FPlatformTime::Seconds() - LastChoosing > 0.4 && !GetWorld()->IsPaused();
+	if (bChoiceOver && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
 	if (HelpAge < 14.f && Me && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))

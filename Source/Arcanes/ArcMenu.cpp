@@ -110,7 +110,8 @@ bool UArcMenu::OpenAtStart(AArcPlayerController* PC)
 {
 	const UWorld* W = PC ? PC->GetWorld() : nullptr;
 	const bool bLocal = W && W->GetNetMode() == NM_Standalone;
-	const bool bTest = FCString::Stristr(FCommandLine::Get(), TEXT(" -Arc")) != nullptr;
+	// espace ajoutée devant : Unreal retire le nom du projet, le paramètre peut donc venir en premier
+	const bool bTest = (FString(TEXT(" ")) + FCommandLine::Get()).Contains(TEXT(" -Arc"));
 	if (!bLocal || bTest)
 	{
 		// partie en ligne en route : on ne revient au menu que si elle s'arrête

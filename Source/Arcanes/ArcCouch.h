@@ -50,6 +50,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Couch coop")
 	void SetMenuOpen(bool bOpen);
 
+	/** Retour au menu principal : il ne reste que le premier joueur, sans manette attribuée. */
+	void Reset();
+
 	bool IsLobbyOpen() const { return bLobby; }
 	const TArray<FArcSeat>& GetLobbySeats() const { return Draft; }
 

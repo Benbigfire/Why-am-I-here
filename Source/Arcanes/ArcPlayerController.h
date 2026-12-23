@@ -102,6 +102,8 @@ private:
 	void ToggleMap();
 	void ToggleStopMotion();
 	void OnSkip();
+	/** Start ou Échap : passe la cinématique, sinon menu pause. */
+	void OnPause();
 	void OnCouch() { if (!InIntro()) Arc_Couch(); }
 	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
 	class AArcHUD* GetSharedHUD() const;

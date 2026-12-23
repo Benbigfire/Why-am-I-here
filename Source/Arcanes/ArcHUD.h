@@ -63,6 +63,8 @@ private:
 	// menu principal : ArcHUDMenu.cpp
 	void DrawMenu(class UArcMenu& Menu);
 	void DrawMenuScene(int32 Awake, float Dt);
+	/** Pause et défaite : le jeu assombri et le titre. Rend la hauteur où commencent les boutons. */
+	float DrawMenuOverlay(const class UArcMenu& Menu);
 	void DrawMenuSeats(const class UArcCouch& Couch);
 	void MenuPlaque(float X, float Y, float W, float H, bool bOn);
 	class AArcPlayerController* MenuController() const;

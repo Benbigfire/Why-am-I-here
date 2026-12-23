@@ -85,6 +85,12 @@ void AArcPlayerController::OnSkip()
 	if (AArcIntro* I = AArcIntro::Get(GetWorld())) I->Skip();
 }
 
+void AArcPlayerController::OnPause()
+{
+	if (AArcIntro::Get(GetWorld())) OnSkip();
+	else if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenPause();
+}
+
 void AArcPlayerController::ToggleStopMotion()
 {
 	IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("arc.StopMotion"));
@@ -170,6 +176,7 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* DDrag = MakeAction(TEXT("DbgDragon"));
 	UInputAction* DFloor = MakeAction(TEXT("DbgEtage"));
 	UInputAction* Skip = MakeAction(TEXT("Passer"));
+	UInputAction* PauseA = MakeAction(TEXT("Pause"));
 	UInputAction* MapA = MakeAction(TEXT("Carte"));
 	UInputAction* StopM = MakeAction(TEXT("StopMotion"));
 	UInputAction* CouchA = MakeAction(TEXT("CouchCoop"));
@@ -208,8 +215,10 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(StopM, EKeys::P);
 	MapKey(CouchA, EKeys::J); MapKey(CouchA, EKeys::Gamepad_Special_Left);
 	CouchA->bTriggerWhenPaused = true; // une manette éteinte pendant son choix de carte bloquerait tout le monde
-	MapKey(Skip, EKeys::Escape); MapKey(Skip, EKeys::Enter);
-	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_Special_Right);
+	MapKey(Skip, EKeys::Enter);
+	MapKey(PauseA, EKeys::Escape); MapKey(PauseA, EKeys::Gamepad_Special_Right);
+	PauseA->bTriggerWhenPaused = true; // aussi pendant le choix des cartes
+	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_DPad_Down);
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
 	{
@@ -253,6 +262,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(DDrag, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgDragon);
 	EIC->BindAction(DFloor, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgFloor);
 	EIC->BindAction(Skip, ETriggerEvent::Started, this, &AArcPlayerController::OnSkip);
+	EIC->BindAction(PauseA, ETriggerEvent::Started, this, &AArcPlayerController::OnPause);
 	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
 	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
@@ -416,6 +426,7 @@ void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 	const FVector2D S = V.Get<FVector2D>();
 	LastPad = GetWorld()->GetTimeSeconds();
 	bStickHeld = true;
+	if (UArcMenu::IsOpen(this)) return; // le stick choisit dans le menu ; en ligne, le jeu continue derrière
 	if (IsMyMenuOpen())
 	{
 		if (FMath::Abs(S.X) < 0.3f) bStickNav = false;

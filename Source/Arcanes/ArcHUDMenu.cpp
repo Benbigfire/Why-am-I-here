@@ -3,9 +3,12 @@
 // Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
 #include "ArcHUD.h"
 #include "ArcCouch.h"
+#include "ArcGameState.h"
 #include "ArcMenu.h"
+#include "ArcPlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 
@@ -15,6 +18,7 @@ namespace
 	const FLinearColor MenuSoft = FLinearColor::FromSRGBColor(FColor(0xD6, 0xCB, 0xB2));
 	const FLinearColor MenuGold = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
 	const FLinearColor MenuSeats[] = { FLinearColor(1.f, 0.14f, 0.07f), FLinearColor(0.38f, 0.2f, 1.f), FLinearColor(1.f, 0.63f, 0.12f), FLinearColor(0.27f, 0.75f, 0.07f) };
+	const FLinearColor MenuSalmon(1.f, 0.45f, 0.4f);
 	constexpr float MenuX = 76.f;
 	constexpr float MenuW = 470.f;
 }
@@ -67,6 +71,28 @@ void AArcHUD::DrawMenuScene(int32 Awake, float Dt)
 	}
 }
 
+float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
+{
+	const float Mx = Canvas->ClipX * 0.5f;
+	if (Menu.GetPage() != EArcMenuPage::Defeat)
+	{
+		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.7f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		Say(Menu.GetPage() == EArcMenuPage::Options ? TEXT("Options") : TEXT("Pause"), Mx, 270 * U, 92.f * U, MenuBone, 0.5f, true);
+		return 390.f * U;
+	}
+
+	DrawRect(FLinearColor(0.02f, 0.003f, 0.004f, 0.78f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	const bool bGroup = G && G->PlayerArray.Num() > 1;
+	Say(bGroup ? TEXT("Vous avez échoué") : TEXT("Tu as échoué"), Mx, 190 * U, 104.f * U, MenuSalmon, 0.5f, true, Canvas->ClipX * 0.9f);
+	if (G)
+	{
+		const FString Reached = FString::Printf(TEXT("Étage %d, manche %d"), G->Floor, G->Round);
+		Say(Reached, Mx, 280 * U, 36.f * U, MenuBone, 0.5f, true);
+	}
+	return 470.f * U;
+}
+
 void AArcHUD::MenuPlaque(float X, float Y, float W, float H, bool bOn)
 {
 	UTexture2D* T = Tex(bOn ? TEXT("T_Menu_plaque_1") : TEXT("T_Menu_plaque_0"));
@@ -78,19 +104,25 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 {
 	const double Real = FPlatformTime::Seconds();
 	const float Dt = MenuLast > 0.0 ? FMath::Min(0.1f, float(Real - MenuLast)) : 0.f;
+	const bool bJustOpened = Real - MenuLast > 0.25; // la souris a pu bouger en jeu : elle ne choisit rien à l'ouverture
 	MenuLast = Real;
 	Menu.Refresh();
 	if (!UArcMenu::IsOpen(this)) return; // la partie vient de commencer
 	const TGuardValue<bool> Font(bMenuFont, true);
-	DrawMenuScene(Menu.GetAwake(), Dt);
-
-	const float X = MenuX * U, W = MenuW * U, Cx = X + W * 0.5f;
-	if (UTexture2D* T = Tex(TEXT("T_Menu_titre")))
+	const bool bInGame = Menu.IsInGame();
+	const float W = MenuW * U, X = bInGame ? (Canvas->ClipX - W) * 0.5f : MenuX * U, Cx = X + W * 0.5f;
+	float Y = 458.f * U;
+	if (bInGame) Y = DrawMenuOverlay(Menu);
+	else
 	{
-		const float H = 390.f * U, Tw = H * T->GetSizeX() / FMath::Max(1, T->GetSizeY());
-		Tile(T, Cx - Tw * 0.5f, 34 * U, Tw, H, FLinearColor::White);
+		DrawMenuScene(Menu.GetAwake(), Dt);
+		if (UTexture2D* T = Tex(TEXT("T_Menu_titre")))
+		{
+			const float H = 390.f * U, Tw = H * T->GetSizeX() / FMath::Max(1, T->GetSizeY());
+			Tile(T, Cx - Tw * 0.5f, 34 * U, Tw, H, FLinearColor::White);
+		}
+		else Say(TEXT("Why Am I Here?"), Cx, 220 * U, 72.f * U, MenuBone, 0.5f, true);
 	}
-	else Say(TEXT("Why Am I Here?"), Cx, 220 * U, 72.f * U, MenuBone, 0.5f, true);
 
 	if (Menu.GetPage() == EArcMenuPage::Couch)
 	{
@@ -100,12 +132,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 
 	float Mx = -1.f, My = -1.f;
 	const bool bMouse = PlayerOwner && PlayerOwner->GetMousePosition(Mx, My);
-	const bool bMoved = bMouse && !MenuMouse.Equals(FVector2D(Mx, My), 0.5f);
+	const bool bMoved = bMouse && !bJustOpened && !MenuMouse.Equals(FVector2D(Mx, My), 0.5f);
 	if (bMouse) MenuMouse = FVector2D(Mx, My);
 
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
 	int32 Over = INDEX_NONE;
-	float Y = 458.f * U;
 	int32 Small = 0;
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
@@ -147,6 +178,25 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	{
 		Paragraph(TEXT("À la manette, ton héros attaque et lance ses sorts tout seul. En jeu, chacun peut changer avec la croix vers le haut."),
 			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+	}
+	if (bInGame)
+	{
+		const bool bPause = Menu.GetPage() == EArcMenuPage::Pause;
+		const bool bClient = GetNetMode() == NM_Client;
+		if (Menu.IsConfirming())
+		{
+			Say(GetNetMode() == NM_ListenServer ? TEXT("La partie sera perdue, pour tes amis aussi.") : TEXT("Ta partie sera perdue."), Cx, Y + 30 * U, 28.f * U, MenuGold, 0.5f, true);
+		}
+		else if (Menu.GetPage() == EArcMenuPage::Defeat && bClient)
+		{
+			Say(TEXT("L'hôte peut relancer la partie."), Cx, Y + 30 * U, 28.f * U, MenuGold, 0.5f, true);
+		}
+		const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
+		const bool bPad = PC && PC->IsUsingGamepad();
+		FString Help = bPad ? TEXT("Stick gauche ou croix : changer    A : choisir") : TEXT("Clic, ou flèches et Entrée");
+		if (bPause) Help += bPad ? TEXT("    B : reprendre") : TEXT("    Échap : reprendre");
+		else if (Menu.GetPage() == EArcMenuPage::Options) Help += bPad ? TEXT("    B : retour") : TEXT("    Échap : retour");
+		Say(Help, Cx, Canvas->ClipY - 74 * U, 27.f * U, MenuSoft, 0.5f, true, 0.f, true);
 	}
 	if (Menu.GetPage() == EArcMenuPage::Online)
 	{

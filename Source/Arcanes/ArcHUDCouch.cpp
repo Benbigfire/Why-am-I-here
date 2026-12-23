@@ -2,6 +2,7 @@
 // Mêmes pièces en pâte à modeler que l'ATH solo (ArcHUDPate.cpp). Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
 #include "ArcCouch.h"
+#include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcAbilities.h"
 #include "ArcPlayerController.h"
@@ -102,7 +103,8 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 
 	if (H->IsDead())
 	{
-		Say(TEXT("Revient dans quelques secondes"), Bx + Bw * 0.5f, Y + 126 * U, 22.f * U, FLinearColor(1.f, 0.45f, 0.4f), 0.5f, true, Bw);
+		const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+		Say(G && G->Phase == EArcPhase::Defeat ? TEXT("Tombé") : TEXT("Revient dans quelques secondes"), Bx + Bw * 0.5f, Y + 126 * U, 22.f * U, FLinearColor(1.f, 0.45f, 0.4f), 0.5f, true, Bw);
 		return;
 	}
 

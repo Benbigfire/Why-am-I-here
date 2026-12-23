@@ -363,14 +363,25 @@ void AArcGameMode::Defeat()
 	AArcGameState* G = GS();
 	if (!G || G->Phase == EArcPhase::Defeat) return;
 	G->Phase = EArcPhase::Defeat;
+	// PhaseEnd : l'écran de défaite s'ouvre (UArcMenu::WatchDefeat) et attend un choix.
+	// NextPhase : essais automatiques seulement, où personne ne choisit.
+	G->PhaseEnd = Arc::Now(this) + 2.0;
 	NextPhase = Arc::Now(this) + 7.0;
+	bRestartAsked = false;
+}
+
+void AArcGameMode::SkipIntroWait()
+{
+	AArcGameState* G = GS();
+	if (!G || G->Round > 0 || !bWaitingNext) return;
+	NextPhase = FMath::Min(NextPhase, Arc::Now(this) + 10.0);
 	G->PhaseEnd = NextPhase;
-	G->MulticastAnnounce(TEXT("Le groupe est tombé"), FString::Printf(TEXT("Manche atteinte : %d"), G->Round), FLinearColor(1.f, 0.35f, 0.3f));
 }
 
 void AArcGameMode::ResetRun()
 {
 	AArcGameState* G = GS();
+	bRestartAsked = false;
 	Queue.Reset();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
@@ -418,7 +429,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 
 	if (G->Phase == EArcPhase::Defeat)
 	{
-		if (T >= NextPhase) ResetRun();
+		if (bRestartAsked || (UArcMenu::IsTestRun() && T >= NextPhase)) ResetRun();
 		return;
 	}
 
@@ -484,7 +495,9 @@ void AArcGameMode::UpdateChoicePause()
 	// sur le même canapé, on se presse entre nous : la limite de temps ne sert qu'en ligne
 	const bool bCoop = GetNumPlayers() > (Couch ? FMath::Max(1, Couch->Controllers().Num()) : 1);
 	TArray<AArcHero*> Choosing;
-	if (!AArcIntro::IsPlaying(GetWorld()) && !UArcMenu::IsOpen(this))
+	// en ligne, le menu pause de l'hôte n'arrête pas le choix des autres
+	const bool bMenu = UArcMenu::IsOpen(this) && GetNetMode() == NM_Standalone;
+	if (!AArcIntro::IsPlaying(GetWorld()) && !bMenu)
 	{
 		for (AArcHero* H : Heroes())
 		{

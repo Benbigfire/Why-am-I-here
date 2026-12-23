@@ -1,5 +1,6 @@
 // Menu principal : solo, même écran (couch coop), en ligne, options, quitter.
 // UArcMenu garde l'état et reçoit clavier, souris et manette ; le dessin est dans ArcHUDMenu.cpp.
+// En partie : menu pause (Start ou Échap) et écran de défaite, par-dessus le jeu.
 // S'ouvre à chaque début de partie locale, jeu en pause. Tout paramètre de lancement « -Arc... » (essais, démos) le saute,
 // et « -ArcSansMenu » ne fait que ça.
 #pragma once
@@ -16,7 +17,9 @@ enum class EArcMenuPage : uint8
 	Root,
 	Couch,   // « Qui joue ? » : les places viennent de UArcCouch
 	Online,
-	Options
+	Options,
+	Pause,   // en pleine partie
+	Defeat   // tout le groupe est tombé
 };
 
 enum class EArcMenuAction : uint8
@@ -33,7 +36,10 @@ enum class EArcMenuAction : uint8
 	StopMotion,
 	AutoCast,
 	Fullscreen,
-	Back
+	Back,
+	Resume,
+	Restart,
+	ToFront  // retour au menu principal
 };
 
 struct FArcMenuItem
@@ -53,6 +59,8 @@ class ARCANES_API UArcMenu : public UGameInstanceSubsystem
 public:
 	static UArcMenu* Get(const UObject* Context);
 	static bool IsOpen(const UObject* Context);
+	/** Lancé avec un paramètre « -Arc... » : essais et démos, sans personne pour répondre aux menus. */
+	static bool IsTestRun();
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
@@ -60,10 +68,19 @@ public:
 	/** Début de partie du premier joueur. Vrai si le menu s'est ouvert : la cinématique attend alors le choix. */
 	bool OpenAtStart(AArcPlayerController* PC);
 
+	/** Menu pause. Hors réseau, le jeu s'arrête ; en ligne, il continue pour les autres. */
+	void OpenPause();
+	/** Appelé par l'ATH à chaque image de jeu : ouvre l'écran de défaite, et le ferme quand une nouvelle partie commence. */
+	void WatchDefeat();
+
 	/** Appelé par l'ATH à chaque image tant que le menu est ouvert. */
 	void Refresh();
 
 	EArcMenuPage GetPage() const { return Page; }
+	/** Par-dessus une partie en cours (pause, défaite et leurs options), et non le menu principal. */
+	bool IsInGame() const { return Home != EArcMenuPage::Root; }
+	/** « Menu principal » a été choisi une fois : il faut confirmer, la partie sera perdue. */
+	bool IsConfirming() const { return bConfirm; }
 	const TArray<FArcMenuItem>& GetItems() const { return Items; }
 	int32 GetSelected() const { return Selected; }
 	int32 GetAwake() const { return Awake; }
@@ -86,6 +103,11 @@ private:
 	void Activate(int32 Direction);
 	void Back();
 	void Play();
+	void Open(EArcMenuPage NewHome);
+	void Close();
+	void Restart();
+	void ToFront();
+	bool IsFresh() const;
 	void Join();
 	void Type(const FKeyEvent& E);
 	void Rebuild();
@@ -96,6 +118,8 @@ private:
 	TSharedPtr<class FArcMenuInput> Input;
 	TArray<FArcMenuItem> Items;
 	EArcMenuPage Page = EArcMenuPage::Root;
+	EArcMenuPage Home = EArcMenuPage::Root; // page où ramène Retour
+	double OpenedAt = 0.0;                  // heure réelle
 	FString Address;
 	FString Notice;
 	int32 Selected = 0;
@@ -104,5 +128,8 @@ private:
 	float Volume = 1.f;
 	bool bOpen = false;
 	bool bJoining = false;
+	bool bToFront = false;    // on a demandé le menu principal : la partie rechargée doit l'ouvrir
+	bool bRestarting = false; // « Recommencer » choisi, la nouvelle partie arrive
+	bool bConfirm = false;
 	bool bAutoCast = false;
 };

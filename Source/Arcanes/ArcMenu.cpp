@@ -1,8 +1,11 @@
 #include "ArcMenu.h"
 #include "ArcCouch.h"
+#include "ArcGameMode.h"
+#include "ArcGameState.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
 #include "ArcSound.h"
+#include "ArcTypes.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -12,6 +15,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -71,6 +75,12 @@ bool UArcMenu::IsOpen(const UObject* Context)
 	return M && M->bOpen;
 }
 
+bool UArcMenu::IsTestRun()
+{
+	// espace ajoutée devant : Unreal retire le nom du projet, le paramètre peut donc venir en premier
+	return (FString(TEXT(" ")) + FCommandLine::Get()).Contains(TEXT(" -Arc"));
+}
+
 void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -111,9 +121,11 @@ bool UArcMenu::OpenAtStart(AArcPlayerController* PC)
 {
 	const UWorld* W = PC ? PC->GetWorld() : nullptr;
 	const bool bLocal = W && W->GetNetMode() == NM_Standalone;
-	// espace ajoutée devant : Unreal retire le nom du projet, le paramètre peut donc venir en premier
-	const bool bTest = (FString(TEXT(" ")) + FCommandLine::Get()).Contains(TEXT(" -Arc"));
-	if (!bLocal || bTest)
+	const bool bAsked = bToFront;
+	bToFront = false;
+	bRestarting = false;
+	Home = EArcMenuPage::Root;
+	if (!bLocal || (IsTestRun() && !bAsked))
 	{
 		// partie en ligne en route : on ne revient au menu que si elle s'arrête
 		bOpen = false;
@@ -141,7 +153,9 @@ void UArcMenu::Refresh()
 	if (!bOpen || !PC) return;
 	UArcCouch* Couch = UArcCouch::Get(PC);
 	if (Couch) Couch->SetMenuOpen(true);
-	if (!UGameplayStatics::IsGamePaused(PC)) UGameplayStatics::SetGamePaused(PC, true);
+	// en ligne, la partie continue pour les autres
+	const bool bAlone = PC->GetNetMode() == NM_Standalone;
+	if (bAlone && !UGameplayStatics::IsGamePaused(PC)) UGameplayStatics::SetGamePaused(PC, true);
 
 	if (Page == EArcMenuPage::Couch)
 	{
@@ -155,10 +169,93 @@ void UArcMenu::Play()
 {
 	AArcPlayerController* PC = Controller();
 	if (!bOpen || !PC) return;
+	Close();
+	if (AArcIntro::Start(PC, false)) return;
+	// cinématique déjà vue : pas la peine d'attendre sa durée avant la première manche
+	if (AArcGameMode* GM = PC->GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->SkipIntroWait();
+}
+
+void UArcMenu::Close()
+{
+	AArcPlayerController* PC = Controller();
 	bOpen = false;
+	bConfirm = false;
+	if (!PC) return;
 	if (UArcCouch* Couch = UArcCouch::Get(PC)) Couch->SetMenuOpen(false);
-	UGameplayStatics::SetGamePaused(PC, false);
-	AArcIntro::Start(PC, false);
+	if (PC->GetNetMode() == NM_Standalone) UGameplayStatics::SetGamePaused(PC, false);
+}
+
+// ------------------------------------------------------------------------------------------------
+// En partie : pause et défaite
+// ------------------------------------------------------------------------------------------------
+
+void UArcMenu::Open(EArcMenuPage NewHome)
+{
+	bOpen = true;
+	Home = NewHome;
+	OpenedAt = FPlatformTime::Seconds();
+	Notice.Reset();
+	Show(Home);
+	Refresh();
+}
+
+void UArcMenu::OpenPause()
+{
+	const AArcPlayerController* PC = Controller();
+	const UArcCouch* Couch = UArcCouch::Get(PC);
+	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return;
+	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
+	if (G && G->Phase == EArcPhase::Defeat) return; // l'écran de défaite arrive
+	Open(EArcMenuPage::Pause);
+}
+
+void UArcMenu::WatchDefeat()
+{
+	const AArcPlayerController* PC = Controller();
+	const AArcGameState* G = PC ? PC->GetWorld()->GetGameState<AArcGameState>() : nullptr;
+	if (!G || bToFront) return;
+	if (G->Phase != EArcPhase::Defeat)
+	{
+		bRestarting = false;
+		if (bOpen && Home == EArcMenuPage::Defeat) Close(); // l'hôte a relancé la partie
+		return;
+	}
+	if (bRestarting || IsTestRun() || (bOpen && Home != EArcMenuPage::Pause)) return;
+	const UArcCouch* Couch = UArcCouch::Get(PC);
+	if (Couch && Couch->IsLobbyOpen()) return;
+	// PhaseEnd : le temps de voir le héros tomber
+	if (Arc::Now(PC) >= G->PhaseEnd) Open(EArcMenuPage::Defeat);
+}
+
+void UArcMenu::Restart()
+{
+	AArcPlayerController* PC = Controller();
+	AArcGameMode* GM = PC ? PC->GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr;
+	if (!GM) return;
+	bRestarting = true;
+	Close();
+	GM->AskRestart();
+}
+
+void UArcMenu::ToFront()
+{
+	AArcPlayerController* PC = Controller();
+	if (!PC) return;
+	SaveOptions();
+	bToFront = true;
+	Home = EArcMenuPage::Root;
+	Show(EArcMenuPage::Root);
+	// une seule place : le menu principal redemande qui joue
+	if (UArcCouch* Couch = UArcCouch::Get(PC)) Couch->Reset();
+	// recharge la carte en local ; en ligne, cela quitte aussi la partie
+	const FString Map = UWorld::RemovePIEPrefix(PC->GetWorld()->GetOutermost()->GetName());
+	PC->ClientTravel(Map, TRAVEL_Absolute);
+}
+
+bool UArcMenu::IsFresh() const
+{
+	// on tapait encore sur les boutons quand le groupe est tombé : ça ne choisit rien
+	return Home == EArcMenuPage::Defeat && FPlatformTime::Seconds() - OpenedAt < 0.8;
 }
 
 void UArcMenu::Join()
@@ -210,6 +307,19 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
 		break;
 	}
+	case EArcMenuPage::Pause:
+		Items.Add({ A::Resume, TEXT("Reprendre") });
+		Items.Add({ A::Options, TEXT("Options") });
+		Items.Add({ A::ToFront, bConfirm ? TEXT("Oui, quitter") : TEXT("Menu principal") });
+		break;
+	case EArcMenuPage::Defeat:
+	{
+		// en ligne, seul l'hôte peut relancer la partie
+		const AArcPlayerController* PC = Controller();
+		if (PC && PC->GetNetMode() != NM_Client) Items.Add({ A::Restart, TEXT("Recommencer") });
+		Items.Add({ A::ToFront, TEXT("Menu principal") });
+		break;
+	}
 	case EArcMenuPage::Couch:
 		break; // les touches sont lues par UArcCouch
 	}
@@ -219,6 +329,7 @@ void UArcMenu::Rebuild()
 void UArcMenu::Show(EArcMenuPage NewPage)
 {
 	Page = NewPage;
+	bConfirm = false;
 	Selected = 0;
 	Hovered = INDEX_NONE;
 	Rebuild();
@@ -228,6 +339,11 @@ void UArcMenu::Show(EArcMenuPage NewPage)
 void UArcMenu::Select(int32 Index)
 {
 	if (!Items.IsValidIndex(Index)) return;
+	if (bConfirm && Index != Selected)
+	{
+		bConfirm = false;
+		Rebuild();
+	}
 	Selected = Index;
 	if (Items[Index].Awake > 0) Awake = Items[Index].Awake;
 }
@@ -245,10 +361,11 @@ bool UArcMenu::IsTyping() const
 
 void UArcMenu::Back()
 {
-	if (Page == EArcMenuPage::Root) return;
+	if (Page == EArcMenuPage::Pause) Close();
+	if (Page == Home) return;
 	SaveOptions();
 	Notice.Reset();
-	Show(EArcMenuPage::Root);
+	Show(Home);
 }
 
 void UArcMenu::Activate(int32 Direction)
@@ -320,6 +437,20 @@ void UArcMenu::Activate(int32 Direction)
 	case EArcMenuAction::Back:
 		Back();
 		break;
+	case EArcMenuAction::Resume:
+		Close();
+		break;
+	case EArcMenuAction::Restart:
+		Restart();
+		break;
+	case EArcMenuAction::ToFront:
+		if (Page == EArcMenuPage::Pause && !bConfirm)
+		{
+			bConfirm = true; // la partie sera perdue : on demande une fois
+			Rebuild();
+		}
+		else ToFront();
+		break;
 	}
 }
 
@@ -347,6 +478,7 @@ bool UArcMenu::HasFocus() const
 bool UArcMenu::HandleClick()
 {
 	if (!bOpen || Page == EArcMenuPage::Couch || !HasFocus() || !Items.IsValidIndex(Hovered)) return false;
+	if (IsFresh()) return true;
 	Select(Hovered);
 	if (!IsTyping()) Activate(0);
 	return true;
@@ -363,6 +495,11 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	const bool bAccept = K == EKeys::Enter || (K == EKeys::SpaceBar && !IsTyping()) || K == EKeys::Gamepad_FaceButton_Bottom || K == EKeys::Gamepad_Special_Right;
 	const bool bBack = K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right;
 
+	if (Page == EArcMenuPage::Pause && K == EKeys::Gamepad_Special_Right)
+	{
+		if (!E.IsRepeat()) Close(); // Start ouvre et referme
+		return true;
+	}
 	if (bUp || bDown)
 	{
 		if (Items.Num() > 0) Select((Selected + (bDown ? 1 : Items.Num() - 1)) % Items.Num());
@@ -377,7 +514,7 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	}
 	if (bAccept)
 	{
-		if (!E.IsRepeat()) Activate(0);
+		if (!E.IsRepeat() && !IsFresh()) Activate(0);
 		return true;
 	}
 	if (bBack)

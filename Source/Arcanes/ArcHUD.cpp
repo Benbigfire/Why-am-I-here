@@ -108,6 +108,10 @@ void AArcHUD::DrawHUD()
 		bMenuOpen = false;
 		return;
 	}
+	if (bPrimary)
+	{
+		if (UArcMenu* Watch = UArcMenu::Get(this)) Watch->WatchDefeat();
+	}
 	if (UArcMenu* Menu = UArcMenu::IsOpen(this) ? UArcMenu::Get(this) : nullptr)
 	{
 		if (bPrimary) DrawMenu(*Menu);
@@ -174,7 +178,9 @@ void AArcHUD::DrawHUD()
 		}
 		if (Me->IsDead())
 		{
-			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
+			const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+			const bool bLost = G && G->Phase == EArcPhase::Defeat;
+			if (!bLost) Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
 		if (PC->IsUsingGamepad() && !Me->IsDead()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
 	}
@@ -207,8 +213,8 @@ void AArcHUD::DrawHUD()
 	if (HelpAge < 14.f && Me && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
-		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix haut : sorts automatiques")
-			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte"),
+		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix haut : sorts automatiques · Start : pause")
+			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte · Échap : pause"),
 			Canvas->ClipX * 0.5f, Canvas->ClipY - 252 * U, C, SmallPx, 1.f * U, true);
 	}
 

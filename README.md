@@ -12,6 +12,8 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, image par image,
   plein écran) et quitter, à la souris, au clavier ou à la manette. Les héros autour du feu s'éveillent selon le nombre
   de joueurs. Lancer avec `-ArcSansMenu` pour aller droit au jeu.
+- **Menu pause** (Start ou Échap) : reprendre, options ou retour au menu principal. Quand tout le groupe est tombé, l'écran
+  « Tu as échoué » propose de recommencer ou de revenir au menu. En ligne, la pause n'arrête pas la partie des autres.
 - **Cinématique d'ouverture** : gros plans sur les crânes de ceux venus avant vous, le bassin noir, un grand zoom
   arrière sur le donjon, puis la caméra redescend sur vos héros étendus au sol qui se relèvent. Espace, Échap ou A
   pour la passer ; `Arc_Intro` dans la console pour la revoir.
@@ -78,8 +80,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Sorts automatiques, oui ou non | | Croix vers le haut |
 | Choisir un héros ou une carte | Clic, ou 1 2 3 4 | Stick gauche ou croix, puis A |
 | Zoom | Molette | |
-| Carte (grande / petite) | M ou Tab | Bouton Menu |
-| Passer la cinématique | Espace, Échap ou Entrée | A |
+| Pause (reprendre, options, menu principal) | Échap | Start (bouton Menu) |
+| Carte (grande / petite) | M ou Tab | Croix vers le bas |
+| Passer la cinématique | Espace, Échap ou Entrée | A ou Start |
 | Couch coop : qui joue ? | J | Bouton Vue |
 | Rejoindre une partie en cours | | Start, sur une manette libre |
 | Menu debug | F2 | |

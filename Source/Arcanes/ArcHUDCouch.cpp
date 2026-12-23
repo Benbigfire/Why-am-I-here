@@ -42,9 +42,10 @@ void AArcHUD::DrawHiddenHero(AArcHero* H)
 	const FVector Head = H->GetActorLocation() + FVector(0, 0, 60.f);
 	const FCollisionQueryParams Q(SCENE_QUERY_STAT(ArcHidden), false, H);
 	if (!GetWorld()->LineTraceTestByObjectType(Eye, Head, FCollisionObjectQueryParams(ECC_WorldStatic), Q)) return;
-	const FVector S = Project(H->GetActorLocation());
+	FVector S;
+	if (!ToView(H->GetActorLocation(), S, 42.f * U)) return;
 	const FArcClassDef* Def = H->GetClassDef();
-	if (S.Z <= 0 || !Def) return;
+	if (!Def) return;
 	const float R = 34.f * U;
 	Piece(TEXT("bille"), S.X - R, S.Y - R, 2 * R, 2 * R, H->GetPlayerColor());
 	const float P = 84.f * U;

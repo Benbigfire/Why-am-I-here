@@ -55,7 +55,21 @@ void AArcHUD::AddFeed(const FString& Line, const FLinearColor& Color)
 void AArcHUD::Txt(const FString& S, float X, float Y, const FLinearColor& C, float Size, float Scale, bool bCenter)
 {
 	const float Px = Size * Scale;
-	Say(S, X, Y + Px * 0.6f, Px, C, bCenter ? 0.5f : 0.f, true);
+	// écran coupé : un texte plus large que la vue déborderait chez le voisin
+	float MaxW = 0.f;
+	if (bSplitView) MaxW = FMath::Max(1.f, bCenter ? 2.f * FMath::Min(X, Canvas->ClipX - X) - 12.f * U : Canvas->ClipX - X - 6.f * U);
+	Say(S, X, Y + Px * 0.6f, Px, C, bCenter ? 0.5f : 0.f, true, MaxW);
+}
+
+bool AArcHUD::ToView(const FVector& World, FVector& Out, float HalfWidth)
+{
+	Out = Project(World);
+	if (Out.Z <= 0) return false;
+	if (!bSplitView) return true;
+	if (Out.X < 0 || Out.Y < 0 || Out.X > Canvas->ClipX || Out.Y > Canvas->ClipY) return false;
+	const double Half = FMath::Min(double(HalfWidth), Canvas->ClipX * 0.5);
+	Out.X = FMath::Clamp(Out.X, Half, Canvas->ClipX - Half);
+	return true;
 }
 
 void AArcHUD::Bar(float X, float Y, float W, float H, float Pct, const FLinearColor& C, const FLinearColor& Back)
@@ -80,6 +94,8 @@ void AArcHUD::DrawHUD()
 	const UArcCouch* Couch = UArcCouch::Get(this);
 	const bool bCouch = Couch && Couch->IsActive();
 	const bool bShared = bCouch && !Couch->IsSplit();
+	bSplitView = bCouch && !bShared;
+	bNarrowView = bSplitView && Canvas->ClipX < 1100.f * U;
 	const TArray<AArcPlayerController*> CouchPCs = bCouch ? Couch->Controllers() : TArray<AArcPlayerController*>();
 	const bool bPrimary = !bCouch || (CouchPCs.Num() > 0 && CouchPCs[0] == PC);
 	if (bShared && !bPrimary)
@@ -113,8 +129,8 @@ void AArcHUD::DrawHUD()
 		F.Age += Dt;
 		const float Life = F.bBig ? 1.4f : 0.9f;
 		if (F.Age > Life) { Floats.RemoveAt(i); continue; }
-		const FVector S = Project(F.Loc + FVector(0, 0, F.Age * 120.f));
-		if (S.Z <= 0) continue;
+		FVector S;
+		if (!ToView(F.Loc + FVector(0, 0, F.Age * 120.f), S, 60.f * U)) continue;
 		FLinearColor C = F.Color;
 		C.A = 1.f - FMath::Max(0.f, (F.Age - Life * 0.6f) / (Life * 0.4f));
 		const float Pop = F.Age < 0.1f ? 1.f + (0.1f - F.Age) * 4.f : 1.f;
@@ -135,8 +151,8 @@ void AArcHUD::DrawHUD()
 			DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
 			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead())
 			{
-				const FVector A = Project(H->GetAimPoint());
-				if (A.Z > 0) DrawRect(H->GetPlayerColor(), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
+				FVector A;
+				if (ToView(H->GetAimPoint(), A)) DrawRect(H->GetPlayerColor(), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
 			}
 		}
 		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
@@ -160,8 +176,8 @@ void AArcHUD::DrawHUD()
 		}
 		if (PC->IsUsingGamepad())
 		{
-			const FVector A = Project(Me->GetAimPoint());
-			if (A.Z > 0) DrawRect(FLinearColor(1.f, 0.9f, 0.6f, 0.8f), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
+			FVector A;
+			if (ToView(Me->GetAimPoint(), A, 4.f * U)) DrawRect(FLinearColor(1.f, 0.9f, 0.6f, 0.8f), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
 		}
 	}
 
@@ -175,7 +191,7 @@ void AArcHUD::DrawHUD()
 	{
 		FLinearColor C = Feed[i].Color;
 		C.A = FMath::Clamp(7.f - Feed[i].Age, 0.f, 1.f);
-		Txt(Feed[i].Text, 38 * U, (bCouch ? 60.f * U : FMath::Max(FeedY, 330.f * U)) + i * 24 * U, C, SmallPx, 1.05f * U);
+		Txt(Feed[i].Text, 38 * U, (bNarrowView ? 330.f * U : bCouch ? 60.f * U : FMath::Max(FeedY, 330.f * U)) + i * 24 * U, C, SmallPx, 1.05f * U);
 	}
 
 	// annonce centrale
@@ -216,8 +232,8 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		if (C->IsDead() || C->bBoss) continue;
 		const bool bHero = C->GetTeam() == EArcTeam::Heroes;
 		if (!bHero && C->GetHealthPct() >= 0.999f) continue;
-		const FVector S = Project(C->GetActorLocation() + FVector(0, 0, C->GetVisualHeight() * 0.55f + 20.f));
-		if (S.Z <= 0) continue;
+		FVector S;
+		if (!ToView(C->GetActorLocation() + FVector(0, 0, C->GetVisualHeight() * 0.55f + 20.f), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
 		const float W = (bHero ? 70.f : 46.f) * U;
 		const float H = (bHero ? 6.f : 4.f) * U;
 		FLinearColor Col = bHero ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);
@@ -249,8 +265,8 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It)
 	{
 		if (It->Kind != EArcPickupKind::Item && It->Kind != EArcPickupKind::Chest) continue;
-		const FVector S = Project(It->GetActorLocation() + FVector(0, 0, 120));
-		if (S.Z <= 0) continue;
+		FVector S;
+		if (!ToView(It->GetActorLocation() + FVector(0, 0, 120), S, 90.f * U)) continue;
 		Txt(It->GetLabel(), S.X, S.Y, It->GetColor(), SmallPx, 1.f * U, true);
 	}
 }
@@ -259,7 +275,9 @@ void AArcHUD::DrawTop()
 {
 	AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	if (!G) return;
-	const float Cx = Canvas->ClipX * 0.5f;
+	// vue étroite : on centre dans la place qui reste à gauche de la mini-carte
+	const float Room = Canvas->ClipX - 190.f * U;
+	const float Cx = (bNarrowView ? Room : Canvas->ClipX) * 0.5f;
 	FString Line;
 	switch (G->Phase)
 	{
@@ -288,7 +306,7 @@ void AArcHUD::DrawTop()
 
 	if (G->Boss && !G->Boss->IsDead())
 	{
-		const float W = 660.f * U;
+		const float W = bNarrowView ? FMath::Min(660.f * U, Room - 24.f * U) : 660.f * U;
 		const float Y = 44.f * U;
 		Txt(G->BossName, Cx, Y, FLinearColor(1.f, 0.75f, 0.45f), MediumPx, 0.85f * U, true);
 		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y + 30 * U, W, 36 * U);

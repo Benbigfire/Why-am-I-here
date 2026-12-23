@@ -45,6 +45,10 @@ private:
 
 	void Txt(const FString& S, float X, float Y, const FLinearColor& C, float Size, float Scale = 1.f, bool bCenter = false);
 	void Bar(float X, float Y, float W, float H, float Pct, const FLinearColor& C, const FLinearColor& Back = FLinearColor(0, 0, 0, 0.55f));
+	/** Place à l'écran d'un point du monde. Faux s'il est hors de cette vue : écran coupé, il s'afficherait chez le voisin. */
+	bool ToView(const FVector& World, FVector& Out, float HalfWidth = 0.f);
+	bool bSplitView = false;  // écran coupé : cette vue n'est qu'une partie de l'image
+	bool bNarrowView = false; // et elle est en colonne, trop étroite pour tout centrer à côté de la mini-carte
 	void DrawWorldBars(AArcHero* Me);
 	void DrawHero(AArcHero* Me, float Dt);
 	void DrawSlots(AArcHero* Me, float Dt);

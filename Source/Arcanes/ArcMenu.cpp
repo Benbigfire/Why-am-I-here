@@ -78,6 +78,7 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		GConfig->GetString(MenuSection, TEXT("Adresse"), Address, GGameUserSettingsIni);
 		GConfig->GetFloat(MenuSection, TEXT("Son"), Volume, GGameUserSettingsIni);
+		GConfig->GetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 		int32 Stop = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("ImageParImage"), Stop, GGameUserSettingsIni))
 		{
@@ -203,6 +204,7 @@ void UArcMenu::Rebuild()
 	{
 		const IConsoleVariable* Stop = StopMotionVar();
 		Items.Add({ A::Volume, TEXT("Son"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(Volume * 100.f)) });
+		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Fullscreen, TEXT("Plein écran"), IsFullscreen() ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
@@ -294,6 +296,14 @@ void UArcMenu::Activate(int32 Direction)
 		Rebuild();
 		break;
 	}
+	case EArcMenuAction::AutoCast:
+		bAutoCast = !bAutoCast;
+		if (const UArcCouch* Couch = UArcCouch::Get(PC))
+		{
+			for (AArcPlayerController* P : Couch->Controllers()) P->SetAutoCast(bAutoCast);
+		}
+		Rebuild();
+		break;
 	case EArcMenuAction::StopMotion:
 		if (IConsoleVariable* V = StopMotionVar()) V->Set(V->GetInt() == 0 ? 1 : 0, ECVF_SetByConsole);
 		Rebuild();
@@ -319,6 +329,7 @@ void UArcMenu::SaveOptions() const
 	const IConsoleVariable* Stop = StopMotionVar();
 	GConfig->SetString(MenuSection, TEXT("Adresse"), *Address, GGameUserSettingsIni);
 	GConfig->SetFloat(MenuSection, TEXT("Son"), Volume, GGameUserSettingsIni);
+	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

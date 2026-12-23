@@ -24,6 +24,9 @@
 #include "Engine/Engine.h"
 #include "InputCoreTypes.h"
 
+static TAutoConsoleVariable<int32> CVarArcAutoAim(TEXT("arc.AutoAim"), 1,
+	TEXT("Manette : 1 = le héros vise tout seul l'ennemi le plus pertinent, 0 = on vise avec les sticks."));
+
 AArcPlayerController::AArcPlayerController()
 {
 	bShowMouseCursor = true;
@@ -37,6 +40,7 @@ void AArcPlayerController::BeginPlay()
 	if (IsLocalController())
 	{
 		UArcCouch* Couch = UArcCouch::Get(this);
+		if (const UArcMenu* Options = UArcMenu::Get(this)) bAutoCast = Options->WantsAutoCast();
 		if (Couch) Couch->EnsureCamera();
 		// un joueur ajouté en cours de partie passe ici avant de recevoir son joueur local : nul veut dire « pas le premier »
 		if (Couch && Couch->IsActive() && GetLocalPlayer() != GetGameInstance()->GetFirstGamePlayer())
@@ -140,6 +144,10 @@ void AArcPlayerController::SetupInputComponent()
 
 	UInputAction* Move = MakeAction(TEXT("Deplacer"));
 	UInputAction* Attack = MakeAction(TEXT("Attaque"));
+	UInputAction* PadAttack = MakeAction(TEXT("AttaqueManette"));
+	UInputAction* PadL = MakeAction(TEXT("CroixGauche"));
+	UInputAction* PadR = MakeAction(TEXT("CroixDroite"));
+	UInputAction* PadU = MakeAction(TEXT("CroixHaut"));
 	UInputAction* S1 = MakeAction(TEXT("SortQ"));
 	UInputAction* S2 = MakeAction(TEXT("SortW"));
 	UInputAction* S3 = MakeAction(TEXT("SortE"));
@@ -168,19 +176,23 @@ void AArcPlayerController::SetupInputComponent()
 
 	MapKey(Move, EKeys::RightMouseButton);
 	MapKey(Attack, EKeys::LeftMouseButton);
-	MapKey(Attack, EKeys::Gamepad_RightTrigger);
+	MapKey(PadAttack, EKeys::Gamepad_RightTrigger); MapKey(PadAttack, EKeys::Gamepad_RightShoulder);
 	// Q W E (et A Z pour les claviers AZERTY)
 	MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A); MapKey(S1, EKeys::Gamepad_FaceButton_Left);
 	MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z); MapKey(S2, EKeys::Gamepad_FaceButton_Top);
 	MapKey(S3, EKeys::E); MapKey(S3, EKeys::Gamepad_FaceButton_Right);
-	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder);
+	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder); MapKey(S5, EKeys::Gamepad_LeftTrigger);
 	MapKey(Dodge, EKeys::SpaceBar); MapKey(Dodge, EKeys::Gamepad_FaceButton_Bottom);
-	MapKey(P1, EKeys::One); MapKey(P1, EKeys::Gamepad_DPad_Left);
-	MapKey(P2, EKeys::Two); MapKey(P2, EKeys::Gamepad_DPad_Up); // gauche, haut, droite : comme les trois cartes
-	MapKey(P3, EKeys::Three); MapKey(P3, EKeys::Gamepad_DPad_Right);
+	MapKey(P1, EKeys::One);
+	MapKey(P2, EKeys::Two);
+	MapKey(P3, EKeys::Three);
+	// à la manette : stick ou croix pour changer de carte, A pour la prendre
+	MapKey(PadL, EKeys::Gamepad_DPad_Left);
+	MapKey(PadR, EKeys::Gamepad_DPad_Right);
+	MapKey(PadU, EKeys::Gamepad_DPad_Up);
 	// le jeu est en pause pendant le choix d'une capacité
-	for (UInputAction* A : { P1, P2, P3, P4, Attack, StickMove }) A->bTriggerWhenPaused = true;
-	MapKey(P4, EKeys::Four); MapKey(P4, EKeys::Gamepad_DPad_Down);
+	for (UInputAction* A : { P1, P2, P3, P4, Attack, PadAttack, PadL, PadR, Dodge, StickMove }) A->bTriggerWhenPaused = true;
+	MapKey(P4, EKeys::Four);
 	MapKey(StickMove, EKeys::Gamepad_Left2D, true);
 	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
 	MapKey(ZoomA, EKeys::MouseWheelAxis);
@@ -213,6 +225,11 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(Move, ETriggerEvent::Triggered, this, &AArcPlayerController::OnMoveHeld);
 	EIC->BindAction(Attack, ETriggerEvent::Started, this, &AArcPlayerController::OnAttackStart);
 	EIC->BindAction(Attack, ETriggerEvent::Completed, this, &AArcPlayerController::OnAttackStop);
+	EIC->BindAction(PadAttack, ETriggerEvent::Started, this, &AArcPlayerController::OnPadAttackStart);
+	EIC->BindAction(PadAttack, ETriggerEvent::Completed, this, &AArcPlayerController::OnAttackStop);
+	EIC->BindAction(PadL, ETriggerEvent::Started, this, &AArcPlayerController::OnPadLeft);
+	EIC->BindAction(PadR, ETriggerEvent::Started, this, &AArcPlayerController::OnPadRight);
+	EIC->BindAction(PadU, ETriggerEvent::Started, this, &AArcPlayerController::OnPadUp);
 	EIC->BindAction(S1, ETriggerEvent::Started, this, &AArcPlayerController::OnQ);
 	EIC->BindAction(S2, ETriggerEvent::Started, this, &AArcPlayerController::OnW);
 	EIC->BindAction(S3, ETriggerEvent::Started, this, &AArcPlayerController::OnE);
@@ -277,11 +294,18 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 	// rien n'a encore servi (Steam Deck, canapé) : une manette branchée suffit pour afficher ses boutons
 	const bool bPadFirst = LastPad == LastMouse && FSlateApplication::IsInitialized() && FSlateApplication::Get().IsGamepadAttached();
 	bGamepadAim = LastPad > LastMouse || bPadFirst || (Couch && Couch->IsPadOnly(GetLocalPlayer())); // le dernier appareil utilisé décide
-	if (bGamepadAim)
+	const bool bStickAim = !AimStick.IsNearlyZero(0.2f) && T - LastStickAim <= 0.2;
+	// sorts automatiques : le héros s'occupe de tout, le stick droit ne l'interrompt pas
+	H->SetPadAssist(bGamepadAim && CVarArcAutoAim.GetValueOnGameThread() != 0 && (bAutoCast || !bStickAim), bAutoCast);
+	if (H->IsAutoAiming())
+	{
+		H->TickAutoAim();
+	}
+	else if (bGamepadAim)
 	{
 		// Le stick droit vise dans sa direction ; écran = monde (caméra regarde vers +X).
 		FVector2D S = AimStick;
-		if (S.IsNearlyZero(0.2f) || T - LastStickAim > 0.2)
+		if (!bStickAim)
 		{
 			const FVector F = H->GetActorForwardVector();
 			S = FVector2D(F.Y, F.X);
@@ -325,6 +349,17 @@ void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
 	AArcHUD* HUD = GetSharedHUD();
 	if (HUD && HUD->IsMenuOpen())
 	{
+		if (bGamepadAim)
+		{
+			// la souris reprend la main : ce clic la réveille, le suivant choisit la carte sous elle
+			const UArcCouch* Couch = UArcCouch::Get(this);
+			if (!Couch || !Couch->IsPadOnly(GetLocalPlayer()))
+			{
+				bGamepadAim = false;
+				LastMouse = FMath::Max(double(GetWorld()->GetTimeSeconds()), LastPad + 0.001);
+			}
+			return;
+		}
 		const int32 Card = HUD->MenuIsFor(GetHero()) ? HUD->HoveredCard() : INDEX_NONE;
 		if (Card != INDEX_NONE) Pick(Card);
 		return;
@@ -337,6 +372,39 @@ void AArcPlayerController::OnAttackStop(const FInputActionValue& V)
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(false);
 }
 
+void AArcPlayerController::OnPadAttackStart(const FInputActionValue& V)
+{
+	if (InIntro() || IsMyMenuOpen()) return; // on attaquait encore quand les cartes sont arrivées : ça ne choisit rien
+	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
+}
+
+bool AArcPlayerController::IsMyMenuOpen() const
+{
+	const AArcHUD* HUD = GetSharedHUD();
+	return HUD && HUD->IsMenuOpen() && HUD->MenuIsFor(GetHero());
+}
+
+void AArcPlayerController::MovePadCard(int32 Step)
+{
+	if (InIntro() || !IsMyMenuOpen()) return;
+	NotePad();
+	const int32 N = GetSharedHUD()->NumCards();
+	if (N > 0) PadCard = (FMath::Clamp(PadCard, 0, N - 1) + Step + N) % N;
+}
+
+void AArcPlayerController::OnPadUp()
+{
+	if (!InIntro() && !IsMyMenuOpen()) Arc_Auto();
+}
+
+void AArcPlayerController::Arc_Auto()
+{
+	bAutoCast = !bAutoCast;
+	AArcHero* H = GetHero();
+	AArcHUD* HUD = GetSharedHUD();
+	if (H && HUD) HUD->AddWorldText(H->GetActorLocation() + FVector(0, 0, 160), bAutoCast ? TEXT("Sorts automatiques") : TEXT("Sorts à la main"), FLinearColor(1.f, 0.85f, 0.4f), true);
+}
+
 void AArcPlayerController::NotePad()
 {
 	LastPad = GetWorld()->GetTimeSeconds();
@@ -345,12 +413,25 @@ void AArcPlayerController::NotePad()
 
 void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 {
+	const FVector2D S = V.Get<FVector2D>();
 	LastPad = GetWorld()->GetTimeSeconds();
-	if (AArcHero* H = GetHero()) H->SetStickMove(V.Get<FVector2D>());
+	bStickHeld = true;
+	if (IsMyMenuOpen())
+	{
+		if (FMath::Abs(S.X) < 0.3f) bStickNav = false;
+		else if (FMath::Abs(S.X) > 0.6f && !bStickNav)
+		{
+			bStickNav = true;
+			MovePadCard(S.X > 0.f ? 1 : -1);
+		}
+	}
+	if (AArcHero* H = GetHero()) H->SetStickMove(S);
 }
 
 void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
 {
+	bStickHeld = false;
+	bStickNav = false;
 	if (AArcHero* H = GetHero()) H->SetStickMove(FVector2D::ZeroVector);
 }
 
@@ -370,6 +451,12 @@ void AArcPlayerController::OnZoom(const FInputActionValue& V)
 void AArcPlayerController::OnDodge(const FInputActionValue& V)
 {
 	if (InIntro()) { OnSkip(); return; }
+	if (bGamepadAim && IsMyMenuOpen())
+	{
+		Pick(PadCard);
+		return;
+	}
+	if (GetWorld()->IsPaused()) return;
 	if (AArcHero* H = GetHero()) H->TryDodge();
 }
 
@@ -418,7 +505,8 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
-		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène seul"),
+		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène et se bat seul"),
+		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (croix vers le haut) | arc.AutoAim 0 : viser soi-même"),
 		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)

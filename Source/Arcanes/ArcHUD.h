@@ -36,6 +36,7 @@ public:
 	/** Couch coop : les cartes affichées sont celles de ce héros (chacun son tour sur l'image commune). */
 	bool MenuIsFor(const AArcHero* H) const { return !bMenuOpen || MenuOwner.Get() == H; }
 	int32 HoveredCard() const { return HoverCard; }
+	int32 NumCards() const { return MenuCards.Num(); }
 	/** Essais automatiques : fait comme si la souris était sur cette carte. */
 	int32 ForcedCard = INDEX_NONE;
 
@@ -50,6 +51,8 @@ private:
 	bool bSplitView = false;  // écran coupé : cette vue n'est qu'une partie de l'image
 	bool bNarrowView = false; // et elle est en colonne, trop étroite pour tout centrer à côté de la mini-carte
 	void DrawWorldBars(AArcHero* Me);
+	/** Manette : cercle sous l'ennemi que le héros vise tout seul, ou point visé avec le stick droit. */
+	void DrawAim(AArcHero* H, const FLinearColor& C);
 	void DrawHero(AArcHero* Me, float Dt);
 	void DrawSlots(AArcHero* Me, float Dt);
 	void DrawMenus(AArcHero* Me);

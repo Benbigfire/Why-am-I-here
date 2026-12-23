@@ -143,6 +143,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	}
 	Menu.SetHovered(Over, bMoved);
 
+	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::AutoCast)
+	{
+		Paragraph(TEXT("À la manette, ton héros attaque et lance ses sorts tout seul. En jeu, chacun peut changer avec la croix vers le haut."),
+			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+	}
 	if (Menu.GetPage() == EArcMenuPage::Online)
 	{
 		const FString Note = Menu.GetNotice().IsEmpty() ? FString(TEXT("Pour héberger, donne ton adresse à tes amis (port UDP 7777).")) : Menu.GetNotice();

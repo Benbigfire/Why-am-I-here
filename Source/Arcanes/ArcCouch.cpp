@@ -243,6 +243,7 @@ void UArcCouch::DriveBots(float Time)
 		AArcPlayerController* PC = Cast<AArcPlayerController>(LP->PlayerController);
 		AArcHero* H = PC ? PC->GetHero() : nullptr;
 		if (!H) continue;
+		PC->SetAutoCast(true); // il se bat aussi : la visée et les sorts automatiques s'essaient sans manette
 		if (H->NeedsClassChoice()) H->ChooseClass(i);
 		else if (H->GetOffers().Num() > 0) H->ChooseOffer(0);
 		// grands allers-retours : assez loin pour couper l'écran, puis retour pour le recoller

@@ -60,18 +60,23 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   Tout le monde partage la même image, la caméra recule pour garder le groupe ; quand il se sépare trop, l'écran se coupe,
   puis se recolle dès qu'on se rejoint.
 - **Coop en ligne** jusqu'à 4 joueurs (serveur d'écoute : un joueur héberge, les autres rejoignent).
-- **Manette** prise en charge.
+- **Manette** : le héros vise tout seul l'ennemi le plus pertinent (un cercle le montre). On bouge, on maintient RT pour
+  attaquer et on appuie sur un bouton par sort. Le stick droit permet toujours de viser soi-même.
+  Option **Sorts automatiques** (menu Options, ou croix vers le haut en jeu, pour chaque joueur) : le héros attaque et
+  lance aussi ses sorts, il ne reste qu'à bouger et à rouler.
 
 ## Commandes
 
 | Action | Clavier / souris | Manette |
 |---|---|---|
 | Bouger | Clic droit (maintenir pour suivre la souris) | Stick gauche |
-| Attaque de base | Clic gauche (maintenir) | RT |
+| Attaque de base | Clic gauche (maintenir) | RT ou RB (maintenir) |
 | Sorts | Q W E (A et Z marchent aussi sur un clavier AZERTY) | X Y B |
-| Relique | D (ou F) | LB |
+| Relique | D (ou F) | LB ou LT |
 | Roulade | Espace | A |
-| Choisir un héros ou une carte | Clic, ou 1 2 3 4 | Croix directionnelle |
+| Viser | Souris | Automatique, ou stick droit |
+| Sorts automatiques, oui ou non | | Croix vers le haut |
+| Choisir un héros ou une carte | Clic, ou 1 2 3 4 | Stick gauche ou croix, puis A |
 | Zoom | Molette | |
 | Carte (grande / petite) | M ou Tab | Bouton Menu |
 | Passer la cinématique | Espace, Échap ou Entrée | A |
@@ -80,7 +85,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Menu debug | F2 | |
 
 Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
-F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène seul,
+F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
 pour voir l'écran se couper et se recoller. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
 
 ## Installer et lancer (Windows)

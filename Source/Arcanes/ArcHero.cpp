@@ -311,6 +311,7 @@ bool AArcHero::TryCast(int32 Slot)
 	if (GetCooldownLeft(Slot) > 0.f) return false;
 	if (Resource < A.Cost) return false;
 	LocalReady[Slot] = Arc::Now(this) + A.Cooldown;
+	if (bAutoAim) AutoAimFor(A);
 	FVector Aim = AimPoint;
 	AArcCharacterBase* AimTarget = AssistAim(A, Aim);
 	FaceTowards(Aim);
@@ -382,6 +383,208 @@ AArcCharacterBase* AArcHero::AssistAim(const FArcAbility& A, FVector& InOutAim)
 	return C;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Visée et sorts automatiques (manette)
+// ------------------------------------------------------------------------------------------------
+
+void AArcHero::SetPadAssist(bool bAim, bool bCast)
+{
+	bAutoAim = bAim;
+	bAutoCast = bAim && bCast;
+	if (!bAutoAim) AutoTarget = nullptr;
+}
+
+FVector AArcHero::StickOrForward() const
+{
+	const FVector S(StickMove.Y, StickMove.X, 0.f); // écran = monde (caméra regarde vers +X)
+	return S.SizeSquared() > 0.04f ? S.GetSafeNormal() : GetActorForwardVector().GetSafeNormal2D();
+}
+
+float AArcHero::AutoReach(const FArcAbility& A) const
+{
+	constexpr float OnScreen = 1400.f; // plus loin, on tirerait sur des ennemis qu'on ne voit pas
+	switch (A.Form)
+	{
+	case EArcForm::Melee: return A.Range + 160.f; // le petit pas vers la cible compte dans l'allonge
+	case EArcForm::Projectile: return FMath::Min(OnScreen, A.Speed * A.Life);
+	case EArcForm::Nova: return A.Radius;
+	case EArcForm::BackLeap: return 500.f;
+	case EArcForm::Heal: return 0.f;
+	default: return FMath::Min(OnScreen, A.Range);
+	}
+}
+
+AArcCharacterBase* AArcHero::FindAutoTarget(const FArcAbility& A) const
+{
+	const float Reach = AutoReach(A);
+	if (Reach <= 0.f) return nullptr;
+	const bool bClose = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone || A.Form == EArcForm::Nova || A.Form == EArcForm::Dash;
+	const FVector From = GetActorLocation() + FVector(0, 0, 25.f);
+	const FVector Push(StickMove.Y, StickMove.X, 0.f);
+	const FCollisionQueryParams P(SCENE_QUERY_STAT(ArcAutoLos), false, this);
+	const FCollisionObjectQueryParams O(ECC_WorldStatic);
+	AArcCharacterBase* Best = nullptr;
+	float BestScore = MAX_flt;
+	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+	{
+		AArcCharacterBase* C = *It;
+		if (C->IsDead() || !IsEnemyOf(C) || !C->IsWorthTargeting()) continue;
+		const FVector L = C->GetActorLocation();
+		const float Gap = FMath::Max(0.f, float(FVector::Dist2D(L, From)) - C->GetSimpleCollisionRadius()); // un boss est large
+		if (Gap > Reach || FMath::Abs(L.Z - From.Z) > (bClose ? 220.f : 450.f)) continue;
+		// le plus proche d'abord ; le stick départage, et on garde sa cible plutôt que d'hésiter entre deux ennemis
+		float Score = Gap - 250.f * FMath::Max(0.f, float(FVector::DotProduct(Push, (L - From).GetSafeNormal2D())));
+		if (C == AutoTarget.Get()) Score -= 150.f;
+		if (Score >= BestScore) continue;
+		if (!C->bBoss && GetWorld()->LineTraceTestByObjectType(From, L, O, P)) continue; // derrière un mur
+		BestScore = Score;
+		Best = C;
+	}
+	return Best;
+}
+
+AArcCharacterBase* AArcHero::FindHurtAlly(float Radius) const
+{
+	AArcCharacterBase* Best = nullptr;
+	float Low = 0.7f;
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Radius, 400.f))
+	{
+		if (C->IsDead() || IsEnemyOf(C) || C->GetHealthPct() >= Low) continue;
+		Low = C->GetHealthPct();
+		Best = C;
+	}
+	return Best;
+}
+
+AArcCharacterBase* AArcHero::AutoAimFor(const FArcAbility& A)
+{
+	const FVector Loc = GetActorLocation();
+	const FVector Dir = StickOrForward();
+	const bool bPushed = StickMove.Size() > 0.2f;
+	bAimRay = false;
+	// sans cible : devant soi, ou là où pousse le stick
+	const float Far = A.Range > 0.f && A.Form != EArcForm::Melee ? FMath::Min(A.Range, 900.f) : 900.f;
+	AimPoint = Loc + Dir * Far - FVector(0, 0, 90.f);
+
+	if (A.Form == EArcForm::Zone && A.Heal > 0.f)
+	{
+		if (const AArcCharacterBase* Ally = FindHurtAlly(AutoReach(A)))
+		{
+			AimPoint = FVector(Ally->GetActorLocation().X, Ally->GetActorLocation().Y, Ally->GetFeetZ());
+			return nullptr;
+		}
+	}
+	if (A.Form == EArcForm::Blink && bPushed) return nullptr; // se téléporter sert surtout à aller où l'on veut
+
+	AArcCharacterBase* C = FindAutoTarget(A);
+	if (!C) return nullptr;
+	const FVector L = C->GetActorLocation();
+	// une charge vers l'arrière est une fuite : on suit le stick
+	if (A.Form == EArcForm::Dash && bPushed && FVector::DotProduct(Dir, (L - Loc).GetSafeNormal2D()) < 0.f) return nullptr;
+	AimPoint = FVector(L.X, L.Y, C->GetFeetZ());
+	if (A.Form == EArcForm::Zone) AimPoint += C->GetVelocity().GetClampedToMaxSize2D(400.f) * (A.GetWindup() + 0.2f); // là où il sera
+	return C;
+}
+
+void AArcHero::TickAutoAim()
+{
+	if (!bAutoAim || !Kit.Abilities.IsValidIndex(0)) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	AArcCharacterBase* C = AutoTarget.Get();
+	if (T >= NextAutoLook || (C && C->IsDead()))
+	{
+		NextAutoLook = T + 0.1;
+		C = FindAutoTarget(Kit.Abilities[0]);
+		AutoTarget = C;
+	}
+	AimPoint = C ? FVector(C->GetActorLocation().X, C->GetActorLocation().Y, C->GetFeetZ())
+		: GetActorLocation() + StickOrForward() * 900.f - FVector(0, 0, 90.f);
+	bAimRay = false;
+}
+
+bool AArcHero::IsSafeMove(const FVector& To) const
+{
+	const FVector From = GetActorLocation();
+	FVector D = To - From;
+	D.Z = 0.f;
+	float Len = D.Size();
+	if (Len < 1.f) return true;
+	D /= Len;
+	FHitResult Wall;
+	const FCollisionQueryParams P(SCENE_QUERY_STAT(ArcAutoMove), false, this);
+	if (GetWorld()->LineTraceSingleByObjectType(Wall, From, From + D * Len, FCollisionObjectQueryParams(ECC_WorldStatic), P))
+	{
+		Len = FMath::Max(0.f, Wall.Distance - 60.f); // un mur arrête la course
+	}
+	for (float S = FMath::Min(200.f, Len); ; S = FMath::Min(S + 200.f, Len))
+	{
+		if (FMath::Abs(ArcRules::FloorZ(GetWorld(), From + D * S, 60.f) - GetFeetZ()) > 90.f) return false;
+		if (S >= Len) break;
+	}
+	return AArcWater::FindAt(GetWorld(), From + D * Len) == nullptr;
+}
+
+bool AArcHero::WantsCast(const FArcAbility& A)
+{
+	const FVector Loc = GetActorLocation();
+	switch (A.Form)
+	{
+	case EArcForm::Heal:
+		return FindHurtAlly(A.Radius) != nullptr;
+	case EArcForm::Zone:
+		if (A.Heal > 0.f && FindHurtAlly(AutoReach(A))) return true;
+		return FindAutoTarget(A) != nullptr;
+	case EArcForm::Dash:
+	{
+		if (!AutoAimFor(A)) return false;
+		return IsSafeMove(Loc + (AimPoint - Loc).GetSafeNormal2D() * A.Range); // la charge va toujours au bout de sa portée
+	}
+	case EArcForm::Blink:
+	{
+		// seulement quand un ennemi est au contact
+		const AArcCharacterBase* C = FindAutoTarget(A);
+		if (!C || FVector::Dist2D(C->GetActorLocation(), Loc) > A.Radius) return false;
+		AutoAimFor(A);
+		return IsSafeMove(AimPoint);
+	}
+	case EArcForm::Leap:
+		return AutoAimFor(A) && IsSafeMove(AimPoint);
+	case EArcForm::BackLeap:
+		return AutoAimFor(A) && IsSafeMove(Loc - (AimPoint - Loc).GetSafeNormal2D() * 700.f);
+	default:
+		return FindAutoTarget(A) != nullptr;
+	}
+}
+
+void AArcHero::TickAutoCast()
+{
+	if (!bAutoCast || IsCasting() || DashLeft > 0.f || BufferedSlot != INDEX_NONE || !CanAct() || NeedsClassChoice()) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	if (T < NextAutoThink) return;
+	NextAutoThink = T + 0.1;
+	if (T >= NextAutoSpell)
+	{
+		// chacun son tour : on repart du sort qui suit le dernier lancé
+		constexpr int32 NumSpellSlots = ArcData::NumSlots - 1; // la relique compte aussi
+		for (int32 k = 0; k < NumSpellSlots; ++k)
+		{
+			const int32 Slot = 1 + (LastAutoSlot + k) % NumSpellSlots;
+			if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) continue;
+			const FArcAbility& A = Kit.Abilities[Slot];
+			if (GetCooldownLeft(Slot) > 0.f || Resource < A.Cost || !WantsCast(A) || !TryCast(Slot)) continue;
+			LastAutoSlot = Slot;
+			NextAutoSpell = T + 0.7;
+			return;
+		}
+	}
+	const AArcCharacterBase* C = AutoTarget.Get();
+	if (!C || C->IsDead()) return;
+	// frapper ralentit : si le joueur s'éloigne de l'ennemi, on le laisse courir
+	const FVector Push(StickMove.Y, StickMove.X, 0.f);
+	if (FVector::DotProduct(Push, (C->GetActorLocation() - GetActorLocation()).GetSafeNormal2D()) < -0.3f) return;
+	TryCast(0);
+}
+
 void AArcHero::MeleeStep(const FArcAbility& A, const AArcCharacterBase* AimTarget)
 {
 	if (!AimTarget || DashLeft > 0.f || !GetCharacterMovement()->IsMovingOnGround()) return;
@@ -437,6 +640,8 @@ void AArcHero::TryDodge()
 	{
 		D = AimPoint - GetActorLocation();
 		D.Z = 0;
+		// stick au repos et ennemi tout près : on s'écarte de lui au lieu de rouler dedans
+		if (GetAutoTarget() && D.Size() < 600.f) D = -D;
 	}
 	D = D.GetSafeNormal();
 	if (D.IsNearlyZero()) D = GetActorForwardVector();
@@ -1140,6 +1345,7 @@ void AArcHero::Tick(float DeltaSeconds)
 		{
 			TryCast(0);
 		}
+		TickAutoCast();
 		UpdateShake(DeltaSeconds);
 	}
 

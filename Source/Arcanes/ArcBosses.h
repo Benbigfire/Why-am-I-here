@@ -21,6 +21,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	void OnTentacleKilled();
 	bool IsSurfaced() const { return bSurfaced; }
+	virtual bool IsWorthTargeting() const override { return bSurfaced; }
 
 protected:
 	virtual void BuildBody() override;
@@ -67,6 +68,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Tick(float DeltaSeconds) override;
 	EArcDragonState GetDragonState() const { return State; }
+	virtual bool IsWorthTargeting() const override { return State == EArcDragonState::Ground; }
 
 protected:
 	virtual void BuildBody() override;

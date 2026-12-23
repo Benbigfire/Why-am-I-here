@@ -1,5 +1,6 @@
 // Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
-// Espace roulade. Manette : stick gauche bouger, stick droit viser, RT attaque, X Y B sorts, LB relique, A roulade.
+// Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, A roulade ; le héros vise tout seul,
+// le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique.
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
 #pragma once
 
@@ -29,6 +30,14 @@ public:
 	/** Un bouton de manette vient de servir (les sticks le signalent eux-mêmes) : l'affichage passe à la manette, même en pause. */
 	void NotePad();
 
+	/** Sorts automatiques à la manette, propres à ce joueur (au départ : le réglage du menu Options). */
+	void SetAutoCast(bool bOn) { bAutoCast = bOn; }
+	bool IsAutoCastOn() const { return bAutoCast; }
+
+	/** Carte en surbrillance quand on choisit à la manette. */
+	int32 GetPadCard() const { return PadCard; }
+	void ResetPadCard() { PadCard = 0; bStickNav = bStickHeld; } // le stick doit d'abord revenir au centre
+
 	// ----- Commandes console (touche ² ou `) -----
 	UFUNCTION(Exec) void Arc_Aide();
 	UFUNCTION(Exec) void Arc_Dieu();
@@ -47,6 +56,7 @@ public:
 	UFUNCTION(Exec) void Arc_Etage();
 	UFUNCTION(Exec) void Arc_Couch();
 	UFUNCTION(Exec) void Arc_CouchTest();
+	UFUNCTION(Exec) void Arc_Auto();
 
 	UFUNCTION(Server, Reliable)
 	void ServerDebug(const FString& Cmd, const FString& Arg, FVector Aim);
@@ -59,6 +69,7 @@ private:
 	void OnMoveStarted(const FInputActionValue& V);
 	void OnAttackStart(const FInputActionValue& V);
 	void OnAttackStop(const FInputActionValue& V);
+	void OnPadAttackStart(const FInputActionValue& V);
 	void OnStickMove(const FInputActionValue& V);
 	void OnStickMoveStop(const FInputActionValue& V);
 	void OnStickAim(const FInputActionValue& V);
@@ -70,6 +81,12 @@ private:
 	void OnW() { CastSlot(2); }
 	void OnE() { CastSlot(3); }
 	void OnRelic() { CastSlot(4); }
+	void MovePadCard(int32 Step);
+	void OnPadLeft() { MovePadCard(-1); }
+	void OnPadRight() { MovePadCard(1); }
+	void OnPadUp();
+	/** Les cartes affichées attendent le choix de ce joueur. */
+	bool IsMyMenuOpen() const;
 	void OnPick1() { Pick(0); }
 	void OnPick2() { Pick(1); }
 	void OnPick3() { Pick(2); }
@@ -101,6 +118,10 @@ private:
 
 	FVector2D AimStick = FVector2D::ZeroVector;
 	bool bGamepadAim = false;
+	bool bAutoCast = false;
+	int32 PadCard = 0;
+	bool bStickHeld = false;
+	bool bStickNav = false; // le stick a déjà changé de carte, il doit revenir au centre
 	double LastStickAim = -10.0;
 	double LastPad = -10.0;   // dernière utilisation d'un stick
 	double LastMouse = -10.0; // dernier mouvement de souris

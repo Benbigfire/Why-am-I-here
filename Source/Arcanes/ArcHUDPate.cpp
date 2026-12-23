@@ -288,6 +288,13 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 	Piece(TEXT("barre_mana"), Mx - 195 * U, Cy - 96 * U, 390.f * U, 18.f * U);
 	Fill(Mx - 191 * U, Cy - 93 * U, 382.f * U, 12.f * U, Me->GetResource() / FMath::Max(1.f, Me->GetMaxResource()), UiMana);
 
+	if (bPad)
+	{
+		Key(TEXT("A"), Mx - 338 * U, Cy + 72.f * U);
+		Say(TEXT("Roulade"), Mx - 338 * U, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
+		if (Me->IsAutoCasting()) Say(TEXT("Sorts automatiques"), Mx, Cy - 116 * U, 23.f * U, UiGold, 0.5f, true);
+	}
+
 	ReadyPop.SetNumZeroed(ArcData::NumSlots);
 	WasReady.SetNumZeroed(ArcData::NumSlots);
 	for (int32 i = 0; i < ArcData::NumSlots; ++i)
@@ -383,14 +390,13 @@ void AArcHUD::DrawCard(const FArcCard& C, float X, float Y, bool bHover, const F
 	Say(C.Numbers, Mx, Y + 412 * U, 23.f * U, UiBone, 0.5f, false, 366.f * U);
 	const int32 N = FMath::Min(2, C.Effects.Num());
 	for (int32 i = 0; i < N; ++i) DrawEffect(C.Effects[i], X + 38 * U, Y + (N == 1 ? 484.f : 438.f + i * 98.f) * U);
-	Key(KeyName, Mx, Y + 680 * U, 1.15f);
+	if (!KeyName.IsEmpty()) Key(KeyName, Mx, Y + 680 * U, 1.15f);
 }
 
 int32 AArcHUD::DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top)
 {
 	const AArcPlayerController* PC = MenuController();
 	const bool bPad = PC && PC->IsUsingGamepad();
-	const TCHAR* Pads[] = { TEXT("Gauche"), TEXT("Haut"), TEXT("Droite"), TEXT("Bas") };
 	const int32 N = Cards.Num();
 	// quatre cartes tiennent aussi sur un écran 16:9 : elles sont alors un peu plus petites
 	const float Full = N * 440.f + (N - 1) * 50.f;
@@ -404,6 +410,7 @@ int32 AArcHUD::DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Bad
 	int32 Over = INDEX_NONE;
 	HoverLift.SetNumZeroed(N);
 	const float Age = float(FPlatformTime::Seconds() - MenuSince);
+	if (bPad) Over = FMath::Clamp(PC->GetPadCard(), 0, FMath::Max(0, N - 1));
 	for (int32 i = 0; i < N; ++i)
 	{
 		const float X = Canvas->ClipX * 0.5f + (-Full * 0.5f + i * 490.f) * U;
@@ -418,7 +425,7 @@ int32 AArcHUD::DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Bad
 		const float T = FMath::Clamp((Age - i * 0.07f) / 0.38f, 0.f, 1.f);
 		const float Back = 1.f + 2.2f * FMath::Pow(T - 1.f, 3.f) + 1.2f * FMath::Pow(T - 1.f, 2.f);
 		const float Y = Y0 + (1.f - Back) * 760.f * U - HoverLift[i] * 16.f * U;
-		DrawCard(Cards[i], X, Y, Over == i, bPad ? FString(Pads[FMath::Min(i, 3)]) : FString::FromInt(i + 1), Badges.IsValidIndex(i) ? Badges[i] : NAME_None);
+		DrawCard(Cards[i], X, Y, Over == i, !bPad ? FString::FromInt(i + 1) : Over == i ? FString(TEXT("A")) : FString(), Badges.IsValidIndex(i) ? Badges[i] : NAME_None);
 	}
 	U = OldU;
 	return Over;
@@ -436,6 +443,7 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 	{
 		MenuOwner = Me;
 		MenuSince = Real;
+		if (AArcPlayerController* Chooser = MenuController()) Chooser->ResetPadCard();
 		MenuOffers = Offers;
 		bMenuClass = bClass;
 		MenuCards.Reset();
@@ -500,7 +508,7 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 	Say(Sub, Mx, 154 * U, 29.f * U, UiGold, 0.5f, true);
 	HoverCard = DrawCards(MenuCards, MenuBadges, 206.f);
 	const AArcPlayerController* PC = MenuController();
-	const FString Help = PC && PC->IsUsingGamepad() ? FString(TEXT("Choisis avec la croix directionnelle"))
+	const FString Help = PC && PC->IsUsingGamepad() ? FString(TEXT("Stick gauche : changer de carte    A : choisir"))
 		: FString::Printf(TEXT("Clique sur une carte ou appuie sur %s"), MenuCards.Num() > 3 ? TEXT("1, 2, 3 ou 4") : TEXT("1, 2 ou 3"));
 	Say(Help, Mx, Canvas->ClipY - 74 * U, 27.f * U, UiBone, 0.5f, true, 0.f, true);
 }

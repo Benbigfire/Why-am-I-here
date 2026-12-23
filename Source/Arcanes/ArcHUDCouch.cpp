@@ -80,12 +80,14 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	const float Bx = X + 122.f * U, Bw = 322.f * U;
 	Piece(TEXT("bille"), Bx + 2 * U, Y + 4 * U, 18.f * U, 18.f * U, H->GetPlayerColor());
 	const FVector2D Name = Say(H->GetDisplayName(), Bx + 28 * U, Y + 13 * U, 23.f * U, H->GetPlayerColor(), 0.f, true, 180.f * U);
+	const bool bAuto = H->IsAutoCasting();
+	if (bAuto) Say(TEXT("AUTO"), Bx + Bw, Y + 13 * U, 20.f * U, CouchGold, 1.f, true);
 	if (UArcStatusComponent* St = H->GetStatus())
 	{
 		float Sx = Bx + 52.f * U + Name.X;
 		for (const FArcStatusEntry& E : St->GetAll())
 		{
-			if (St->Remaining(E.Type) <= 0.f || Sx > Bx + Bw - 14 * U) continue;
+			if (St->Remaining(E.Type) <= 0.f || Sx > Bx + Bw - (bAuto ? 70.f : 14.f) * U) continue;
 			Icon(FName(*Arc::StatusIcon(E.Type)), Sx, Y + 11 * U, 30.f * U, Arc::StatusUiColor(E.Type));
 			Sx += 32.f * U;
 		}

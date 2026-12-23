@@ -50,6 +50,8 @@ public:
 	bool CanAct() const;
 	bool IsConductive() const;
 	bool IsEnemyOf(const AArcCharacterBase* Other) const;
+	/** Visée automatique : faux quand frapper ne sert presque à rien (boss sous l'eau ou dans le ciel). */
+	virtual bool IsWorthTargeting() const { return true; }
 	EArcTeam GetTeam() const { return Team; }
 	float GetHealth() const { return Health; }
 	float GetMaxHealth() const { return MaxHealth; }

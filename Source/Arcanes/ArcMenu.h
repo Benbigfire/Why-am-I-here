@@ -31,6 +31,7 @@ enum class EArcMenuAction : uint8
 	Join,
 	Volume,
 	StopMotion,
+	AutoCast,
 	Fullscreen,
 	Back
 };
@@ -69,6 +70,8 @@ public:
 	const FString& GetAddress() const { return Address; }
 	const FString& GetNotice() const { return Notice; }
 	bool IsTyping() const;
+	/** Réglage de départ des sorts automatiques à la manette ; chacun peut le changer en jeu (croix vers le haut). */
+	bool WantsAutoCast() const { return bAutoCast; }
 
 	/** Entrée sous la souris (INDEX_NONE : aucune). bMoved : la souris vient de bouger et prend la main sur la sélection. */
 	void SetHovered(int32 Index, bool bMoved);
@@ -101,4 +104,5 @@ private:
 	float Volume = 1.f;
 	bool bOpen = false;
 	bool bJoining = false;
+	bool bAutoCast = false;
 };

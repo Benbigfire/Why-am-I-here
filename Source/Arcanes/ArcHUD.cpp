@@ -122,6 +122,7 @@ void AArcHUD::DrawHUD()
 	if (AArcIntro* Intro = AArcIntro::Get(GetWorld()))
 	{
 		DrawIntro(Intro);
+		HelpAge = 0.f; // l'aide des commandes attend que l'on puisse jouer
 		return;
 	}
 
@@ -154,11 +155,7 @@ void AArcHUD::DrawHUD()
 			AArcHero* H = CouchPCs[i]->GetHero();
 			if (!H) continue;
 			DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
-			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead())
-			{
-				FVector A;
-				if (ToView(H->GetAimPoint(), A)) DrawRect(H->GetPlayerColor(), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
-			}
+			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead()) DrawAim(H, H->GetPlayerColor());
 		}
 		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
 		{
@@ -179,11 +176,7 @@ void AArcHUD::DrawHUD()
 		{
 			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
-		if (PC->IsUsingGamepad())
-		{
-			FVector A;
-			if (ToView(Me->GetAimPoint(), A, 4.f * U)) DrawRect(FLinearColor(1.f, 0.9f, 0.6f, 0.8f), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
-		}
+		if (PC->IsUsingGamepad() && !Me->IsDead()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
 	}
 
 	// fil d'événements, sous la barre d'expérience et les effets
@@ -210,11 +203,13 @@ void AArcHUD::DrawHUD()
 		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
 	}
 
-	if (HelpAge < 14.f && Me && !bMenuOpen && !bCouch)
+	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
+	if (HelpAge < 14.f && Me && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
-		Txt(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte"),
-			Canvas->ClipX * 0.5f, Canvas->ClipY - 230 * U, C, SmallPx, 1.f * U, true);
+		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix haut : sorts automatiques")
+			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte"),
+			Canvas->ClipX * 0.5f, Canvas->ClipY - 252 * U, C, SmallPx, 1.f * U, true);
 	}
 
 	if (Chooser) DrawMenus(Chooser); // par-dessus tout le reste
@@ -225,6 +220,29 @@ void AArcHUD::DrawHUD()
 	{
 		FloorFade -= Dt * 0.7f;
 		DrawRect(FLinearColor(0, 0, 0, FMath::Clamp(FloorFade, 0.f, 1.f)), 0, 0, Canvas->ClipX, Canvas->ClipY);
+	}
+}
+
+void AArcHUD::DrawAim(AArcHero* H, const FLinearColor& C)
+{
+	FVector S;
+	if (!H->IsAutoAiming())
+	{
+		if (ToView(H->GetAimPoint(), S, 4.f * U)) DrawRect(C, S.X - 4 * U, S.Y - 4 * U, 8 * U, 8 * U);
+		return;
+	}
+	const AArcCharacterBase* T = H->GetAutoTarget();
+	if (!T || T->IsDead()) return;
+	// un cercle par joueur : deux héros sur le même ennemi restent lisibles
+	constexpr int32 Dots = 16;
+	const float R = T->GetSimpleCollisionRadius() + 28.f + 16.f * (H->PlayerSlot % 4);
+	const FVector Feet(T->GetActorLocation().X, T->GetActorLocation().Y, T->GetFeetZ() + 6.f);
+	const float Turn = 1.2f * GetWorld()->GetTimeSeconds();
+	const float D = 6.f * U;
+	for (int32 i = 0; i < Dots; ++i)
+	{
+		const float A = Turn + 2.f * PI * i / Dots;
+		if (ToView(Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * R, S)) DrawRect(C, S.X - D * 0.5f, S.Y - D * 0.5f, D, D);
 	}
 }
 

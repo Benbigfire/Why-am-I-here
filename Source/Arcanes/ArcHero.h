@@ -34,6 +34,14 @@ public:
 	/** Souris : garde aussi le rayon caméra -> curseur, pour viser le corps qu'on voit et pas le sol derrière. */
 	void SetAimRay(const FVector& Point, const FVector& RayO, const FVector& RayD) { AimPoint = Point; AimRayO = RayO; AimRayD = RayD; bAimRay = true; }
 	void SetAttackHeld(bool bHeld) { bAttackHeld = bHeld; }
+	/** Manette : bAim choisit la cible à la place du joueur, bCast lance aussi l'attaque et les sorts tout seul. */
+	void SetPadAssist(bool bAim, bool bCast);
+	/** Suit la cible à chaque image, à la place de SetAim. */
+	void TickAutoAim();
+	bool IsAutoAiming() const { return bAutoAim; }
+	bool IsAutoCasting() const { return bAutoCast; }
+	/** Ennemi que l'attaque de base va viser (peut être nul). */
+	AArcCharacterBase* GetAutoTarget() const { return bAutoAim ? AutoTarget.Get() : nullptr; }
 	bool TryCast(int32 Slot);
 	/** Lance le sort, ou le garde en mémoire un court instant s'il n'est pas encore prêt. */
 	void RequestCast(int32 Slot);
@@ -114,6 +122,23 @@ private:
 
 	/** Visée assistée : corrige discrètement la visée et désigne l'ennemi aidé (peut être nul). */
 	AArcCharacterBase* AssistAim(const FArcAbility& A, FVector& InOutAim);
+	// ----- Visée et sorts automatiques (manette) -----
+	/** Distance à laquelle cette capacité peut atteindre un ennemi, sans dépasser ce qu'on voit à l'écran. */
+	float AutoReach(const FArcAbility& A) const;
+	/** L'ennemi le plus pertinent : proche, visible, plutôt du côté où pousse le stick. */
+	AArcCharacterBase* FindAutoTarget(const FArcAbility& A) const;
+	/** Place le point visé pour cette capacité. Rend l'ennemi choisi (peut être nul : on vise devant soi). */
+	AArcCharacterBase* AutoAimFor(const FArcAbility& A);
+	void TickAutoCast();
+	/** Sorts automatiques : vrai si ce sort sert à quelque chose maintenant. */
+	bool WantsCast(const FArcAbility& A);
+	/** Un allié (ou soi-même) a besoin de soins dans ce rayon. */
+	AArcCharacterBase* FindHurtAlly(float Radius) const;
+	/** Le sol continue jusque-là : pas de charge ni de téléportation automatique dans le vide ou dans l'eau. */
+	bool IsSafeMove(const FVector& To) const;
+	/** Direction du stick gauche, ou celle du regard s'il est au repos. */
+	FVector StickOrForward() const;
+
 	/** Petit pas vers un ennemi juste hors de portée de mêlée. */
 	void MeleeStep(const FArcAbility& A, const AArcCharacterBase* AimTarget);
 	void UpdateShake(float Dt);
@@ -241,6 +266,13 @@ private:
 	float Trauma = 0.f; // secousse de caméra, 0 à 1
 	FVector2D ShakeOffset = FVector2D::ZeroVector;
 	bool bAttackHeld = false;
+	bool bAutoAim = false;
+	bool bAutoCast = false;
+	TWeakObjectPtr<AArcCharacterBase> AutoTarget;
+	double NextAutoLook = 0.0;
+	double NextAutoThink = 0.0;
+	double NextAutoSpell = 0.0;
+	int32 LastAutoSlot = 0;
 	double DodgeReady = 0.0;
 	double InvulnUntil = 0.0;
 

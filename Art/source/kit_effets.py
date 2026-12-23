@@ -487,7 +487,7 @@ def impact(e):
 
 
 @piece(2600)
-def onde(e):
+def onde(e, fin=1.):
     """Onde de choc : terre soulevee, crete dechiquetee et irreguliere, bord exterieur a 1 m, haut de 20 cm."""
     A = 110
     for prof, c, g0, dec in (([(-.17, 0), (-.12, .08), (-.06, .16), (-.01, .2), (0, .13), (-.015, .06), (-.02, 0)], BLANC, 1, 0), ([(-.3, 0), (-.25, .06), (-.19, .1), (-.13, .09), (-.1, 0)], '#a8897a', .99, 2.2)):
@@ -496,12 +496,16 @@ def onde(e):
             a = 2 * math.pi * i / A
             u = .5 + .28 * math.sin(a * 13 + dec) + .16 * math.sin(a * 23 + 2 * dec) + .1 * math.sin(a * 7 + 1); g = min(1, g0 * (.95 + .05 * u))
             for x, z in prof:
-                r = g + x * (.8 + .3 * u); v.append((r * math.cos(a), r * math.sin(a), z * (.35 + .75 * u)))
+                r = g + x * fin * (.8 + .3 * u); v.append((r * math.cos(a), r * math.sin(a), z * (.35 + .75 * u) * (.4 + .6 * fin)))
             f += [(i * n + j, i * n + (j + 1) % n, ((i + 1) % A) * n + (j + 1) % n, ((i + 1) % A) * n + j) for j in range(n)]
         link(mesh(v, f), mat(c, .7, wear=.4), e, wob=.02)
-    for i in range(16):
+    for i in range(16 if fin == 1 else 0):
         a = 2 * math.pi * (i + .3 * math.sin(i * 3.1)) / 16
         pastille(e, (math.cos(a) * .82, math.sin(a) * .82, .07), (math.cos(a) * -.5, math.sin(a) * -.5, 1), .06 + .02 * (i % 3), ('#d2bfb0', '#8f7265')[i % 2], .8)
+
+
+@piece(2000)
+def onde_fine(e): onde(e, .4)  # grands rayons : le bord reste net sans remplir l'ecran
 
 
 @piece(700)

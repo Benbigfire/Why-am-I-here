@@ -129,7 +129,7 @@ void AArcFx::RingSteel(UWorld* W, const FVector& Loc, float Radius, const FLinea
 	const FLinearColor TonVif = ArcCoups::Franche(Color, 1.9f), TonSombre = ArcCoups::Franche(Color, 2.6f) * 0.6f;
 
 	// bourrelet qui court jusqu'au bord exact, puis s'enfonce dans le sol
-	FArcFxPart& P = F->Add(TEXT("onde"), FVector(0, 0, 8), FVector(S, S, FMath::Clamp(S * 0.5f, 1.2f, 2.6f)), TonVif, 0.7f, InLife);
+	FArcFxPart& P = F->Add(Radius > 300.f ? TEXT("onde_fine") : TEXT("onde"), FVector(0, 0, 8), FVector(S, S, FMath::Clamp(S * 0.5f, 1.2f, 2.6f)), TonVif, 0.7f, InLife);
 	P.From = 0.2f; P.Grow = 0.6f; P.To = 0.98f;
 	P.Gravity = 90.f / FMath::Square(InLife);
 

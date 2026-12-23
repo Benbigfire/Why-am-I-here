@@ -202,8 +202,8 @@ void AArcZone::BuildLook()
 	}
 	case EArcZoneKind::Oil:
 	{
-		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S * 1.02f, S * 1.02f, 0.9f), FLinearColor(0.13f, 0.08f, 0.038f), 0.f, 0.3f).Rot = Lacet;
-		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 2.4f), FLinearColor(0.3f, 0.17f, 0.05f), 0.05f, 0.4f).Rot = Lacet;
+		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S * 1.02f, S * 1.02f, 0.9f), FLinearColor(0.42f, 0.23f, 0.08f), 0.16f, 0.3f).Rot = Lacet;
+		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 2.4f), FLinearColor(0.85f, 0.45f, 0.12f), 0.35f, 0.4f).Rot = Lacet;
 		for (int32 i = 0; i < 9; ++i)
 		{
 			FMouv& M = AddClay(TEXT("bulle"), EMouv::Bulle, FVector(0, 0, 4), FVector(FMath::FRandRange(0.24f, 0.46f)), i % 3 ? FLinearColor(0.2f, 0.12f, 0.05f) : FLinearColor(0.42f, 0.25f, 0.09f), 0.f, 0.3f);

@@ -288,7 +288,7 @@ void AArcArena::BuildLighting()
 	PP->RegisterComponent();
 
 	// Les braseros éclairent la map ; seuls les six premiers projettent des ombres (coût).
-	// En qualité « Rapide » (Steam Deck) aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
+	// En éclairage allégé (Steam Deck) aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
 	const bool bFast = UArcDeck::IsFast();
 	const int32 MaxShadows = bFast ? 0 : 6;
 	const ArcMap::FMap& M = CurrentMap();

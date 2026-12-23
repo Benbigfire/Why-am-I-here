@@ -704,6 +704,6 @@ void AArcCharacterBase::UpdateTint(float Dt)
 	if (StatusLight)
 	{
 		StatusLight->SetLightColor(LightCol);
-		StatusLight->SetIntensity(UArcDeck::IsFast() ? 0.f : LightI); // en « Rapide », la teinte du corps suffit
+		StatusLight->SetIntensity(UArcDeck::IsFast() ? 0.f : LightI); // éclairage allégé : la teinte du corps suffit
 	}
 }

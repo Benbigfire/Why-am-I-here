@@ -494,13 +494,13 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 	const bool bWasSplit = Splitter.bSplit;
 	const bool bSplitNow = Splitter.Update(F.Dist, DeltaSeconds);
 	TArray<int32> ColumnOf;
-	auto Side = [&PCs](int32 i) { return PCs[i]->GetHero() ? PCs[i]->GetHero()->GetActorLocation().Y : 0.0; };
+	auto SideOf = [&PCs](int32 i) { return PCs[i]->GetHero() ? PCs[i]->GetHero()->GetActorLocation().Y : 0.0; };
 	for (int32 i = 0; i < PCs.Num(); ++i)
 	{
 		int32 Column = 0;
 		for (int32 k = 0; k < PCs.Num(); ++k)
 		{
-			if (k != i && (Side(k) < Side(i) || (Side(k) == Side(i) && k < i))) ++Column;
+			if (k != i && (SideOf(k) < SideOf(i) || (SideOf(k) == SideOf(i) && k < i))) ++Column;
 		}
 		ColumnOf.Add(Column);
 	}

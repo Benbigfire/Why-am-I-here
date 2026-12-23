@@ -182,6 +182,12 @@ void UArcCouch::ReleaseInputs()
 	}
 }
 
+bool UArcCouch::PadLost(const FArcSeat& Seat)
+{
+	return !Seat.bKeyboard && !Seat.bBot
+		&& IPlatformInputDeviceMapper::Get().GetInputDeviceConnectionState(Seat.Pad) == EInputDeviceConnectionState::Disconnected;
+}
+
 bool UArcCouch::JoinWithPad(FInputDeviceId Pad)
 {
 	TArray<FArcSeat> New = Seats;
@@ -197,8 +203,7 @@ bool UArcCouch::JoinWithPad(FInputDeviceId Pad)
 	// manette rebranchée sous un autre numéro : elle retrouve le héros resté sans manette
 	for (FArcSeat& S : New)
 	{
-		if (S.bKeyboard || S.bBot) continue;
-		if (IPlatformInputDeviceMapper::Get().GetInputDeviceConnectionState(S.Pad) == EInputDeviceConnectionState::Disconnected)
+		if (PadLost(S))
 		{
 			S.Pad = Pad;
 			Seats = New;
@@ -284,7 +289,8 @@ void UArcCouch::CloseLobby()
 
 void UArcCouch::ConfirmLobby()
 {
-	const TArray<FArcSeat> New = Draft;
+	TArray<FArcSeat> New = Draft;
+	New.RemoveAll([](const FArcSeat& S) { return PadLost(S); }); // personne ne peut plus rendre cette place
 	CloseLobby();
 	ApplySeats(New);
 }
@@ -315,6 +321,10 @@ bool UArcCouch::LobbyKey(const FKeyEvent& E, bool bDown)
 	if (bGo && Mine != INDEX_NONE)
 	{
 		ConfirmLobby();
+	}
+	else if (FArcSeat* Lost = bPad && (bTake || bGo) && Mine == INDEX_NONE ? Draft.FindByPredicate([](const FArcSeat& S) { return PadLost(S); }) : nullptr)
+	{
+		Lost->Pad = Dev; // manette rebranchée sous un autre numéro : elle reprend son héros
 	}
 	else if ((bTake || bGo) && Mine == INDEX_NONE && Draft.Num() < MaxSeats)
 	{
@@ -349,12 +359,13 @@ bool UArcCouch::HandleKey(const FKeyEvent& E, bool bDown)
 	if (Seats.Num() == 0)
 	{
 		// Solo : Unreal garde la main. Une manette qui n'a encore servi à rien rejoint avec Start.
-		const AArcPlayerController* PC = PrimaryController();
+		AArcPlayerController* PC = PrimaryController();
 		const AArcHero* H = PC ? PC->GetHero() : nullptr;
 		if (!H) return false;
 		const bool bIsMine = SoloPad.IsValid() ? Dev == SoloPad : PC->IsUsingGamepad();
 		if (bStart && !bIsMine && !H->NeedsClassChoice() && !UGameplayStatics::IsGamePaused(PC)) return JoinWithPad(Dev);
 		if (!SoloPad.IsValid() && bDown && !bStart) SoloPad = Dev;
+		if (bDown && Dev == SoloPad) PC->NotePad();
 		return false;
 	}
 

@@ -26,6 +26,8 @@ public:
 
 	AArcHero* GetHero() const;
 	bool IsUsingGamepad() const { return bGamepadAim; }
+	/** Un bouton de manette vient de servir (les sticks le signalent eux-mêmes) : l'affichage passe à la manette, même en pause. */
+	void NotePad();
 
 	// ----- Commandes console (touche ² ou `) -----
 	UFUNCTION(Exec) void Arc_Aide();
@@ -83,7 +85,7 @@ private:
 	void ToggleMap();
 	void ToggleStopMotion();
 	void OnSkip();
-	void OnCouch() { Arc_Couch(); }
+	void OnCouch() { if (!InIntro()) Arc_Couch(); }
 	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
 	class AArcHUD* GetSharedHUD() const;
 	bool InIntro() const;

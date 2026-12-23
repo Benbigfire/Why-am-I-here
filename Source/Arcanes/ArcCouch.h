@@ -79,6 +79,7 @@ private:
 	ULocalPlayer* AddLocalPlayer();
 	void ReleaseInputs();
 	void SetPaused(bool bPause);
+	static bool PadLost(const FArcSeat& Seat); // manette éteinte ou débranchée
 	FArcSeat* FindSeat(TArray<FArcSeat>& In, FInputDeviceId Pad);
 	AArcPlayerController* PrimaryController() const;
 

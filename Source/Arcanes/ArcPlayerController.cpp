@@ -16,6 +16,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -180,7 +181,7 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(StickMove, EKeys::Gamepad_Left2D, true);
 	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
 	MapKey(ZoomA, EKeys::MouseWheelAxis);
-	MapKey(Dbg, EKeys::F2); MapKey(Dbg, EKeys::Gamepad_Special_Left);
+	MapKey(Dbg, EKeys::F2);
 	MapKey(DGod, EKeys::F3);
 	MapKey(DMon, EKeys::F4);
 	MapKey(DLvl, EKeys::F5);
@@ -190,7 +191,8 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(DDrag, EKeys::F9);
 	MapKey(DFloor, EKeys::F10);
 	MapKey(StopM, EKeys::P);
-	MapKey(CouchA, EKeys::J);
+	MapKey(CouchA, EKeys::J); MapKey(CouchA, EKeys::Gamepad_Special_Left);
+	CouchA->bTriggerWhenPaused = true; // une manette éteinte pendant son choix de carte bloquerait tout le monde
 	MapKey(Skip, EKeys::Escape); MapKey(Skip, EKeys::Enter);
 	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_Special_Right);
 
@@ -269,7 +271,9 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 	GetInputMouseDelta(MX, MY);
 	if (FMath::Abs(MX) + FMath::Abs(MY) > 0.01f) LastMouse = T;
 	const UArcCouch* Couch = UArcCouch::Get(this);
-	bGamepadAim = LastPad > LastMouse || (Couch && Couch->IsPadOnly(GetLocalPlayer())); // le dernier appareil utilisé décide
+	// rien n'a encore servi (Steam Deck, canapé) : une manette branchée suffit pour afficher ses boutons
+	const bool bPadFirst = LastPad == LastMouse && FSlateApplication::IsInitialized() && FSlateApplication::Get().IsGamepadAttached();
+	bGamepadAim = LastPad > LastMouse || bPadFirst || (Couch && Couch->IsPadOnly(GetLocalPlayer())); // le dernier appareil utilisé décide
 	if (bGamepadAim)
 	{
 		// Le stick droit vise dans sa direction ; écran = monde (caméra regarde vers +X).
@@ -328,6 +332,12 @@ void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
 void AArcPlayerController::OnAttackStop(const FInputActionValue& V)
 {
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(false);
+}
+
+void AArcPlayerController::NotePad()
+{
+	LastPad = GetWorld()->GetTimeSeconds();
+	bGamepadAim = true;
 }
 
 void AArcPlayerController::OnStickMove(const FInputActionValue& V)

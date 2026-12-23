@@ -23,12 +23,14 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   rugissements au loin, nappe grave, vent glacé dans la crypte, enclumes dans la forge), avec un écho de pierre
   intégré et une réverbération de grande salle.
 
-- **4 classes**, chacune avec une attaque de base (clic gauche) et 4 sorts (Q W E R) :
+- **4 classes**, chacune avec une attaque de base (clic gauche) et **3 sorts au plus** (Q W E) :
+  2 au départ, le 3e au niveau 5. L'attaque de base garde sa forme, seul son élément peut changer. Sorts possibles :
   - **Guerrier** : Taille, Charge, Tourbillon, Marteau lancé, Cri de guerre
   - **Mage** : Trait arcanique, Éclair en chaîne, Nuage d'orage, Boule de feu, Pas de foudre
   - **Clerc** : Masse bénie, Vague, Prière de soin, Marteau sacré, Sanctuaire
   - **Archer** : Tir, Flèche de givre, Flèche explosive, Flèche d'huile, Pluie de flèches
-- **Améliorations** à chaque niveau (choix entre 2, touches 1 et 2), qui changent l'effet des sorts.
+- **Choix de capacité** à chaque niveau : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
+  En coop, le choix se fait tout seul après 45 secondes.
 - **Butin** : armes (changent l'élément de ton attaque), armures (changent tes règles : la cuirasse d'acier
   protège mais conduit la foudre et te fait couler), reliques (un sort de plus sur la touche D).
 - **Éléments et statuts** qui se combinent sans être scriptés :
@@ -59,10 +61,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 |---|---|---|
 | Bouger | Clic droit (maintenir pour suivre la souris) | Stick gauche |
 | Attaque de base | Clic gauche (maintenir) | RT |
-| Sorts | Q W E R (A et Z marchent aussi sur un clavier AZERTY) | X Y B RB |
+| Sorts | Q W E (A et Z marchent aussi sur un clavier AZERTY) | X Y B |
 | Relique | D (ou F) | LB |
 | Roulade | Espace | A |
-| Choisir classe / amélioration | 1 2 3 4 | Croix directionnelle |
+| Choisir un héros ou une carte | Clic, ou 1 2 3 4 | Croix directionnelle |
 | Zoom | Molette | |
 | Carte (grande / petite) | M ou Tab | Bouton Menu |
 | Passer la cinématique | Espace, Échap ou Entrée | A |
@@ -119,6 +121,11 @@ Zippe le dossier `Windows` obtenu et envoie-le à tes amis (ils n'ont besoin ni 
    tout le monde rejoint le même réseau, puis on utilise l'adresse donnée par ce logiciel.
    Sinon, l'hôte doit ouvrir le port **UDP 7777** sur sa box.
 
+## Images de l'ATH et icônes
+
+Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/Game/Arc/ATH` et `/Game/Arc/Icones`) :
+`Outils\ath.ps1 -Importer`. Pour vérifier l'ATH et les cartes : `Outils\essai_ath.ps1 -Classes archer` ou `-Coop`.
+
 ## Organisation du code (`Source/Arcanes`)
 
 | Fichier | Rôle |
@@ -144,7 +151,7 @@ Zippe le dossier `Windows` obtenu et envoie-le à tes amis (ils n'ont besoin ni 
 (`Projectile`, `Melee`, `Cone`, `Nova`, `Dash`, `Chain`, `Zone`, `Heal`, `Leap`, `BackLeap`, `Blink`)
 et ses paramètres (élément, dégâts, zone laissée...). Une nouvelle forme = un `case` dans `AArcHero::ExecuteAbility`.
 
-**Ajouter une classe** : copie un bloc de classe dans `BuildClasses()` (5 capacités + 3 améliorations),
+**Ajouter une classe** : copie un bloc de classe dans `BuildClasses()` (attaque de base, sorts, deux sorts de départ et améliorations),
 puis donne-lui une silhouette dans `AArcHero::BuildBody`.
 
 **Ajouter un objet** : une ligne `Item(...)` dans `BuildItems()` avec ce qu'il change sur le kit du héros.

@@ -21,7 +21,7 @@ static const FKind Kinds[] = {   // mêmes valeurs que ArcMonster.cpp
 	{ "armure", 42, 340, 220, 0.6f, 1.6f, false }, { "follet", 30, 420, 1100, 0.5f, 2.f, true }, { "ogre", 75, 330, 300, 0.95f, 2.6f, false } };
 
 struct FFoe { FBody B; int Kind; FPt V; float Cd, Wind = 0, SteerCd = 0, Hp; FPt Aim, From; float Stuck = 0; bool bEver = false; };
-struct FStat { double Time = 0, Near = 0, Close = 0, Samples = 0, Hits = 0, Blocked = 0, Cpu = 0, Frames = 0, MaxLen = 0, Arc = 0, ArcN = 0,  int Rounds = 0, Unfinished = 0, Stuck = 0, Hidden = 0, Woken = 0; };
+struct FStat { double Time = 0, Near = 0, Close = 0, Samples = 0, Hits = 0, Blocked = 0, Cpu = 0, Frames = 0, MaxLen = 0, Arc = 0, ArcN = 0; int Rounds = 0, Unfinished = 0, Stuck = 0, Hidden = 0, Woken = 0; };
 
 static float Dist(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
 
@@ -31,6 +31,8 @@ static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bo
 	FNav Nav; Nav.Build(M);
 	std::mt19937 Rg(Seed * 13 + 5);
 	auto U = [&](float A, float B) { return A + (B - A) * (Rg() / 4294967296.f); };
+	std::mt19937 Rh(Seed * 31 + 9); // le héros fait le même trajet dans les deux façons
+	auto Uh = [&](float A, float B) { return A + (B - A) * (Rh() / 4294967296.f); };
 	std::vector<std::unique_ptr<FFoe>> Foes;
 	FPt Hero = M.Safe(M.Hero, 40), Way = Hero, HAim = Hero; float Rest = 1.f, HSteer = 0, Kill = 0;
 	int Queue = 24; float Spawn = 0.5f, T = 0, PlanCd = 0, Alone = 0; bool bHidden = !(bForceHide || U(0, 1) < .12f); // au plus un caché, dans une manche sur huit
@@ -40,7 +42,7 @@ static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bo
 	for (; T < 240 && (Queue || !Foes.empty()); T += Dt)
 	{
 		// héros : se déplace, s'arrête pour se battre, repart
-		if (Dist(Hero, Way) < 60 || Rest > 0) { Rest -= Dt; if (Rest <= 0) { Way = M.Safe({ U(-1500, 1500), U(-1500, 1500) }, 40); Rest = 0; } }
+		if (Dist(Hero, Way) < 60 || Rest > 0) { Rest -= Dt; if (Rest <= 0) { Way = M.Safe({ Uh(-1500, 1500), Uh(-1500, 1500) }, 40); Rest = 0; } }
 		else
 		{
 			HSteer -= Dt; if (HSteer <= 0) { HAim = Nav.Steer(Hero, Way, 34); HSteer = 0.1f; }
@@ -50,7 +52,7 @@ static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bo
 				const float A = std::atan2(HAim.Y - Hero.Y, HAim.X - Hero.X) + O; const FPt Q{ Hero.X + std::cos(A) * std::min(S, L), Hero.Y + std::sin(A) * std::min(S, L) };
 				if (M.Free(Q.X, Q.Y, 34)) { Hero = Q; break; }
 			}
-			if (Dist(Hero, Way) < 60) Rest = U(2.5f, 5.f);
+			if (Dist(Hero, Way) < 60) Rest = Uh(2.5f, 5.f);
 		}
 		Spawn -= Dt;
 		if (Spawn <= 0 && Queue)
@@ -128,7 +130,7 @@ static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bo
 			}
 			F.Cd -= Dt;
 			if (F.Wind > 0) { if ((F.Wind -= Dt) <= 0) { F.Cd = D.Cooldown * F.B.T.Cooldown; if (bNew) Struck(F.B); ++St.Hits; } }
-			else if (bAware && F.Cd <= 0 && Dist(F.B.Pos, Hero) <= D.Range + 34) F.Wind = D.Windup;
+			else if (bAware && F.Cd <= 0 && Dist(F.B.Pos, Hero) <= D.Range + 34 && (!bNew || !D.bRanged || Clear(M, F.B.Pos, Hero))) F.Wind = D.Windup;
 		}
 		// le héros abat le plus proche à portée
 		Kill -= Dt;

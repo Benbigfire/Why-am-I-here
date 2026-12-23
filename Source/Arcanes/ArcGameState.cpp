@@ -33,6 +33,16 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, bStairsOpen);
 	DOREPLIFETIME(AArcGameState, OnStairs);
 	DOREPLIFETIME(AArcGameState, NeededOnStairs);
+	DOREPLIFETIME(AArcGameState, MapSeed);
+}
+
+void AArcGameState::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	if (!HasAuthority()) return; // les clients reçoivent la graine
+	// avant l'arrivée du premier joueur : son point de réveil dépend du plan
+	MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);
+	AArcArena::SetMap(MapSeed, Floor);
 }
 
 void AArcGameState::BeginPlay()
@@ -60,7 +70,8 @@ void AArcGameState::RebuildArena()
 {
 	UWorld* W = GetWorld();
 	if (!W) return;
-	if (Arena && Arena->Floor == Floor) return;
+	if (Arena && Arena->Floor == Floor && Arena->Seed == MapSeed) return;
+	AArcArena::SetMap(MapSeed, Floor);
 	const bool bChanged = Arena != nullptr;
 	if (Arena) Arena->Destroy();
 	if (HasAuthority())
@@ -73,6 +84,7 @@ void AArcGameState::RebuildArena()
 	if (Arena)
 	{
 		Arena->Floor = Floor;
+		Arena->Seed = MapSeed;
 		Arena->FinishSpawning(T);
 	}
 	if (bChanged)

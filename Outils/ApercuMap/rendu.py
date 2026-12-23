@@ -1,0 +1,76 @@
+"""Image d'aperçu d'une map (JSON de ./verif json) avec les modèles .glb du jeu et les personnages de Art/source.
+python3 rendu.py map.json sortie.png largeur qualité vue thème [cx cy distance]   vue : jeu | plan ; cx, cy en repère Unreal (cm)"""
+import sys, json, os
+ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art')
+sys.path.insert(0, os.path.join(ART, 'source')); sys.path.insert(0, '/home/user/art')
+from chars import *
+js, out, w, spp, vue, th = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
+J = json.load(open(js)); reset(); R.seed(4)
+FEU = ['#ff8430', '#5aa8ff', '#ff5a1c'][th]; EAU = ['#0a3f48', '#1b4a66', '#0d2a30'][th]; EAUL = ['#0fa89a', '#3a9ad0', '#b04a18'][th]
+CIEL = ['#6a9bd0', '#9cc4ff', '#c07050'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (.95, .65, .5)][th]
+TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG)}
+P = lambda x, y, z=0: (y / 100, x / 100, z / 100)
+
+def argile(t):
+    m = D.materials.new('argile%d' % t); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']
+    c = N.new('ShaderNodeVertexColor'); c.layer_name = 'Color'
+    k = N.new('ShaderNodeVectorMath'); k.operation = 'MULTIPLY'; k.inputs[1].default_value = TINT[t]
+    L.new(c.outputs[0], k.inputs[0]); L.new(k.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .75
+    L.new(c.outputs[0], b.inputs['Emission Color']); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = 1.2
+    L.new(c.outputs[1], q.inputs[0]); L.new(q.outputs[0], b.inputs['Emission Strength'])
+    n = N.new('ShaderNodeTexImage'); n.image = D.images.load(os.path.join(ART, 'argile_normal.png'), check_existing=True); n.image.colorspace_settings.name = 'Non-Color'
+    nm = N.new('ShaderNodeNormalMap'); nm.inputs[0].default_value = .8; L.new(n.outputs[0], nm.inputs[1]); L.new(nm.outputs[0], b.inputs['Normal'])
+    return m
+MAT = {t: argile(t) for t in TINT}; LIB = {}
+def modele(nom, t):
+    if (nom, t) not in LIB:
+        a = set(D.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ART, 'decor', nom + '.glb')); r = []
+        for o in set(D.objects) - a:
+            me = o.data.copy(); me.materials.clear(); me.materials.append(MAT[t]); r.append((me, o.matrix_world.translation.copy()))
+        for o in set(D.objects) - a: D.objects.remove(o)
+        LIB[nom, t] = r
+    return LIB[nom, t]
+def pose(nom, x, y, z, yaw, sx, sy, sz, t):
+    e = empty(nom, None, P(x, y, z), (0, 0, 180 - yaw)); e.scale = (sx, sy, sz)
+    for me, d in modele(nom, t):
+        o = D.objects.new(nom, me); bpy.context.scene.collection.objects.link(o); o.parent = e; o.location = d
+for i in J['items']: pose(*i)
+def pave(r, z0, z1, m): box(((r[2] + r[3]) / 200, (r[0] + r[1]) / 200, (z0 + z1) / 200), ((r[3] - r[2]) / 100, (r[1] - r[0]) / 100, (z1 - z0) / 100), m, bevel=0)
+noir = mat('#0a0b0e', .95, wear=0, bump=0)
+box((0, 0, -1.2), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
+for r in J['ground']: pave(r, -60, -7, noir)
+W = D.materials.new('eau'); W.use_nodes = True; b = W.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*lin(EAU), 1); b.inputs['Roughness'].default_value = .14
+b.inputs['Emission Color'].default_value = (*lin(EAUL), 1); b.inputs['Emission Strength'].default_value = .09
+n = W.node_tree.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.6; tc = W.node_tree.nodes.new('ShaderNodeNewGeometry'); bp = W.node_tree.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .5; bp.inputs['Distance'].default_value = .1
+W.node_tree.links.new(tc.outputs['Position'], n.inputs['Vector']); W.node_tree.links.new(n.outputs['Fac'], bp.inputs['Height']); W.node_tree.links.new(bp.outputs[0], b.inputs['Normal'])
+for r in J['water']: pave(r, -24, -12, W)
+for x, y in J['metal']: sph(P(x, y, 275), (.3, .3, .3), mat('#6ad0ff', emit=1.25)); plight(P(x - 30, y, 320), '#6ad0ff', 60, .2)
+for x, y in J['fires']: pose('brasero', x, y, 0, 180, 1.15, 1.15, 1.15, 0 if th != 1 else 3); plight(P(x, y, 200), FEU, 420, .25)
+for x, y in J['candles']: plight(P(x - 75, y - 60, 70), FEU, 14, .06)
+huile = mat('#1c1009', .3, wear=0, bump=.1)
+for x, y in J['oil']:
+    v = [P(x, y, 3)] + [P(x + 100 * k * math.cos(a), y + 100 * k * math.sin(a), 3) for a, k in ((i / 48 * 6.2832, 1.7 + .25 * math.sin(i * .39 + x) + .2 * math.sin(i * .92)) for i in range(48))]
+    link(mesh(v, [(0, (i + 1) % 48 + 1, i + 1) for i in range(48)]), huile)
+
+G = 1.18; ECH = {ogre: 1.55, armure: 1.25, mutant: 1.1, anguille: 1.1}
+def perso(f, x, y, cible, ring=None, z=0, s=None):
+    d = math.degrees(math.atan2(cible[0] - x, cible[1] - y))  # angle dans le repère Blender
+    r = f(P(x, y, z), d + 90, s or G * (1 if f in HEROES else ECH.get(f, 1)))
+    if f is not mutant and r.head: r.head.rotation_euler[0] -= math.radians(16)
+    if ring: torus(P(x, y, z + 3), .6, .022, mat(ring, emit=1.6)); plight(P(x - 50, y, 190), '#ffe0b8', 11, .4)
+    return r
+import builtins
+for l in open(sys.argv[10]) if len(sys.argv) > 10 else []:
+    if l.strip():
+        a = l.split(); fn = globals()[a[0]]; z = float(a[5]) if len(a) > 5 else 0; k = float(a[7]) if len(a) > 7 else None
+        c = perso(fn, float(a[1]), float(a[2]), (float(a[3]), float(a[4])), a[6] if len(a) > 6 and a[6] != '-' else None, z, k)
+        if fn in (pieuvre, tentacule): torus(P(float(a[1]), float(a[2]), -9), 1.35 * (k or 1) if fn is pieuvre else .5, .05, mat('#9fe8dc', emit=.6))
+
+cx, cy, dist = [float(a) for a in sys.argv[7:10]] if len(sys.argv) > 9 else (0, 0, 6200)
+if vue == 'plan':
+    area((-14, 10, 30), (0, 0, 0), CIEL, 5200, 22); area((10, -24, 24), (0, 0, 0), '#ffc890', 4200, 16); fov = 45; pit = 68
+else:
+    X, Y, _ = P(cx, cy); area((X - 5, Y + 4, 12), (X, Y, 0), CIEL, 560, 8); area((X + 5, Y - 8, 10), (X, Y, 0), '#d8c8b0', 420, 7); fov = 55; pit = 56
+t = P(cx, cy, 60); d = dist / 100; p = math.radians(pit)
+camera((t[0], t[1] - d * math.cos(p), t[2] + d * math.sin(p)), t, fov=fov)
+render(out, w, w if vue == 'plan' else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)

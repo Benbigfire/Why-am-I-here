@@ -81,6 +81,12 @@ protected:
 
 	TWeakObjectPtr<AArcCharacterBase> Target;
 	float AttackCd = 1.f;
+	/** Chemin : prochain point à rejoindre, et de quoi repérer un monstre qui n'avance plus. */
+	FVector SteerAim = FVector::ZeroVector;
+	float SteerCd = 0.f;
+	FVector StuckFrom = FVector::ZeroVector;
+	float StuckTime = 0.f;
+
 	float WindupLeft = 0.f;
 	float WindupTotal = 0.f;
 

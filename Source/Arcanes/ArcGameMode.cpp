@@ -142,7 +142,7 @@ void AArcGameMode::RefreshOil()
 		if (bHas) continue;
 		FArcZoneSpec Z;
 		Z.Kind = EArcZoneKind::Oil;
-		Z.Radius = 320.f;
+		Z.Radius = 230.f;
 		Z.Duration = 0.f;
 		ArcRules::SpawnZone(GetWorld(), P, Z, nullptr);
 	}
@@ -194,7 +194,7 @@ void AArcGameMode::StartBoss(bool bDragon)
 	}
 	else
 	{
-		const FTransform T(FRotator::ZeroRotator, FVector(2600, 0, 1500));
+		const FTransform T(FRotator::ZeroRotator, FVector(1700, 0, 1500));
 		AArcBossDragon* Dr = W->SpawnActorDeferred<AArcBossDragon>(AArcBossDragon::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		Dr->HealthMul = HM;
 		Dr->DamageMul = DM;
@@ -221,13 +221,29 @@ void AArcGameMode::SpawnFromQueue()
 	const int32 Burst = FMath::Min3(5 + NumHeroes(false), Queue.Num(), FMath::Max(0, 40 - Alive));
 	const TArray<FVector> Land = AArcArena::MonsterSpawns();
 	const TArray<FVector> Water = AArcArena::WaterSpawns();
-	const FVector Base = Land[FMath::RandRange(0, Land.Num() - 1)];
+	// une arrivée à l'écart des héros : la map est petite, on ne veut pas de monstre qui surgit sur eux
+	auto Pick = [this](const TArray<FVector>& From)
+	{
+		FVector Best = From[FMath::RandRange(0, From.Num() - 1)];
+		float BestD = -1.f;
+		for (int32 Try = 0; Try < 5; ++Try)
+		{
+			const FVector P = From[FMath::RandRange(0, From.Num() - 1)];
+			float D = 1e9f;
+			for (AArcHero* H : Heroes()) if (!H->IsDead()) D = FMath::Min(D, float(FVector::Dist2D(P, H->GetActorLocation())));
+			if (D > 1100.f) return P;
+			if (D > BestD) { BestD = D; Best = P; }
+		}
+		return Best;
+	};
+	const FVector Base = Pick(Land);
 	for (int32 i = 0; i < Burst; ++i)
 	{
 		const EArcMonsterKind K = Queue.Pop();
 		const bool bAqua = AArcMonster::Def(K).bAquatic;
-		FVector P = bAqua ? Water[FMath::RandRange(0, Water.Num() - 1)] : Base;
+		FVector P = bAqua ? Pick(Water) : Base;
 		P += FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0);
+		P = AArcArena::Safe(P, AArcMonster::Def(K).Radius + 5.f);
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		AArcMonster::SpawnMonster(GetWorld(), K, P, HealthScale(), DamageScale());
 		if (GS()) GS()->MulticastPillar(P, 50.f, FLinearColor(0.6f, 0.2f, 0.9f));
@@ -272,7 +288,7 @@ void AArcGameMode::DropRandomItem(const FVector& At, bool bBoss)
 		if (D.bBossOnly == bBoss) Pool.Add(D.Id);
 	}
 	if (Pool.Num() == 0) return;
-	AArcPickup::Drop(GetWorld(), ArcRules::GroundPoint(GetWorld(), At + FVector(0, 0, 300)), EArcPickupKind::Item, Pool[FMath::RandRange(0, Pool.Num() - 1)]);
+	AArcPickup::Drop(GetWorld(), ArcRules::GroundPoint(GetWorld(), AArcArena::Safe(At, 50.f) + FVector(0, 0, 300)), EArcPickupKind::Item, Pool[FMath::RandRange(0, Pool.Num() - 1)]);
 }
 
 void AArcGameMode::Defeat()
@@ -292,6 +308,13 @@ void AArcGameMode::ResetRun()
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
+	if (G)
+	{
+		// la nouvelle map d'abord : le point de réveil des héros en dépend
+		G->Floor = 1;
+		G->MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);
+		G->RebuildArena();
+	}
 	// nouveaux héros : on repart de zéro (on rechoisit sa classe)
 	NextSlot = 0;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
@@ -311,8 +334,6 @@ void AArcGameMode::ResetRun()
 		G->Phase = EArcPhase::Intermission;
 		G->bStairsOpen = false;
 		G->bTreasureFound = false;
-		G->Floor = 1;
-		G->RebuildArena();
 	}
 	SpawnTreasure();
 	NextPhase = Arc::Now(this) + 10.0;
@@ -426,8 +447,8 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		const int32 N = FMath::Max(1, NumHeroes(false));
 		for (int32 i = 0; i < N; ++i)
 		{
-			AArcPickup::Drop(W, LootAt + FVector(i * 200.f, -150, 0), EArcPickupKind::Item, Weapon);
-			AArcPickup::Drop(W, LootAt + FVector(i * 200.f, 150, 0), EArcPickupKind::Item, Relic);
+			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FVector(i * 200.f, -150, 0), 50.f), EArcPickupKind::Item, Weapon);
+			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FVector(i * 200.f, 150, 0), 50.f), EArcPickupKind::Item, Relic);
 		}
 		Queue.Reset();
 		OpenStairs();
@@ -462,7 +483,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 				EArcMonsterKind::Mutant, EArcMonsterKind::Anguille, EArcMonsterKind::Ogre };
 			K = All[FMath::RandRange(0, UE_ARRAY_COUNT(All) - 1)];
 		}
-		FVector P = Aim;
+		FVector P = AArcArena::Safe(Aim, AArcMonster::Def(K).Radius + 5.f);
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		AArcMonster::SpawnMonster(W, K, P, HealthScale(), DamageScale());
 	}

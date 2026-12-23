@@ -32,12 +32,13 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Butin** : armes (changent l'élément de ton attaque), armures (changent tes règles : la cuirasse d'acier
   protège mais conduit la foudre et te fait couler), reliques (un sort de plus sur la touche D).
 - **Éléments et statuts** qui se combinent sans être scriptés :
-  mouillé + foudre = étourdi ; étourdi, gelé ou en armure dans l'eau profonde = tu coules ;
+  mouillé + foudre = étourdi ; l'eau est toujours à portée de sort ;
   huile + feu = explosion ; froid sur l'eau = plaque de glace sur laquelle on marche ;
   la foudre dans l'eau électrifie tout le canal ; les piliers de métal relaient la foudre ;
   le feu fait fondre la glace, la pluie éteint le feu, etc.
-- **Arène des égouts engloutis** : bassin central profond, canaux, marais avec pont de bois entre deux remparts,
-  chemin de ronde surélevé, salle en ruine avec flaques d'huile, jardin mort. On escalade les rebords bas automatiquement.
+- **Une map tirée au sort à chaque étage et à chaque partie** : un bassin central, un quai qui en fait le tour et cinq
+  salles (réveil, réserve d'huile, jardin de champignons, relais de foudre, sanctuaire), reliées par des canaux et des
+  ponts. Environ 1 100 m², tout est plat, on a pied partout dans l'eau, et tout point peut être rejoint à pied.
 - **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (s'éteignent dans l'eau),
   ogres, et des **mutants des égouts** : le mutant toxique empoisonne l'eau, l'anguillard l'électrifie.
 - **Boss** toutes les 5 manches :
@@ -130,7 +131,8 @@ Zippe le dossier `Windows` obtenu et envoie-le à tes amis (ils n'ont besoin ni 
 | `ArcZone` | Zones au sol : huile, feu, flaque, glace, poison, orage, pluie de flèches, sanctuaire, tentacules. |
 | `ArcWater` | Plans d'eau reliés : électrifiés ou empoisonnés ensemble. |
 | `ArcRules` | Règles du monde : chaînes de foudre, explosions d'huile, effet des éléments sur le décor. |
-| `ArcArena` | Construction de l'arène, des ossements et de la lumière ; ambiance de chaque étage, emplacements du trésor et de l'escalier, plan de la carte. |
+| `ArcArena` | Pose dans le monde le plan de `ArcMapCore` : collisions, décor, eau, lumière ; ambiance de chaque étage. |
+| `ArcMapCore` | Génération des maps et chemins des monstres, sans Unreal (vérifiable avec `Outils/ApercuMap`). |
 | `ArcIntro` | Cinématique d'ouverture (plans de caméra, sous-titres, réveil des héros). |
 | `ArcSound` | Synthèse des sons avec écho, ambiance du donjon et réverbération. |
 | `ArcStairs` | Escalier vers l'étage suivant. |

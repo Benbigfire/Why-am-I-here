@@ -122,7 +122,9 @@ void AArcWater::Electrify(AArcCharacterBase* Source, float Damage)
 	{
 		for (AArcWater* Wt : Bodies)
 		{
-			for (int32 i = 0; i < 3; ++i)
+			// beaucoup de petits plans d'eau : quelques éclats en tout, pas trois par morceau
+			if (Bodies.Num() > 6 && FMath::FRand() > 9.f / Bodies.Num()) continue;
+			for (int32 i = 0; i < (Bodies.Num() > 6 ? 1 : 3); ++i)
 			{
 				const FVector P = Wt->RandomPoint();
 				GS->MulticastBurst(P, 120.f, Arc::ElementColor(EArcElement::Lightning));

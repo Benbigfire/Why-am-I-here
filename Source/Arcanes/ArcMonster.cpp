@@ -4,6 +4,7 @@
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
+#include "ArcArena.h"
 #include "ArcWater.h"
 #include "ArcZone.h"
 #include "ArcGameState.h"
@@ -136,6 +137,8 @@ void AArcMonster::BeginPlay()
 		SpecialCd = FMath::FRandRange(3.f, 6.f);
 	}
 	if (bHovering) GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+	// la pieuvre et ses tentacules sortent du fond du bassin : le sol ne les repousse pas
+	if (D.Speed <= 0.f) GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore);
 	Super::BeginPlay();
 	BuildBody();
 }
@@ -362,13 +365,31 @@ void AArcMonster::ThinkAI(float Dt)
 	const float Want = D.bRanged ? D.Range * 0.7f : D.Range * 0.85f;
 	if (D.Speed > 0.f && Dist > Want)
 	{
-		FVector Dir = ToT;
+		const FVector Here = GetActorLocation();
+		SteerCd -= Dt;
+		if (SteerCd <= 0.f || FVector::Dist2D(SteerAim, Here) < 40.f)
+		{
+			SteerAim = AArcArena::Steer(Here, T->GetActorLocation(), D.Radius);
+			SteerCd = 0.12f;
+		}
+		// Filet de sécurité : hors de la map, ou sur place depuis 6 s loin de sa cible (pas juste derrière la mêlée),
+		// il revient au point libre voisin.
+		StuckTime += Dt;
+		if (FVector::Dist2D(StuckFrom, Here) > 50.f) { StuckFrom = Here; StuckTime = 0.f; }
+		if ((StuckTime > 6.f && Dist > 450.f) || !AArcArena::IsInside(Here))
+		{
+			StuckTime = 0.f;
+			const FVector Out = AArcArena::Safe(FMath::Lerp(Here, SteerAim, 0.3f), D.Radius + 15.f);
+			SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		FVector Dir = SteerAim - Here;
 		if (!bHovering) Dir.Z = 0;
 		else Dir.Z = (ArcRules::FloorZ(GetWorld(), GetActorLocation()) + 160.f - GetActorLocation().Z) / 300.f; // les follets flottent
 		AddMovementInput(Dir.GetSafeNormal(), 1.f);
 	}
 	else if (D.bRanged && Dist < D.Range * 0.35f && D.Speed > 0.f)
 	{
+		StuckTime = 0.f;
 		AddMovementInput(-ToT.GetSafeNormal2D(), 0.7f); // garde ses distances
 	}
 

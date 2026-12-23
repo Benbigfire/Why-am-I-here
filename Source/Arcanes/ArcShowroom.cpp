@@ -137,7 +137,7 @@ void AArcShowroom::Tick(float DeltaSeconds)
 		const TCHAR* Classes[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer") };
 		const int32 K = FMath::Clamp(FMath::FloorToInt((Time - 15.f) / 2.f), 0, 3);
 		if (NewBeat % 5 == 0) H->SetClass(Classes[K]);
-		H->RequestCast(NewBeat % 5);
+		H->RequestCast(NewBeat % (1 + ArcData::MaxSpells));
 	}
 	Beat = NewBeat;
 

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Pièces de l'ATH</title>
+<style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>
+<script>
+// Une pièce de l'ATH en pâte à modeler : ath.html?p=<nom>. Outils/ath.ps1 les photographie toutes.
+// Marge de 24 autour de chaque forme (ombre portée) : ArcHUD.cpp compte dessus (HudPad).
+const OS='#f3e8cf',LAITON='#d39a35',NUIT='#4a3d5c',FOND='#2b2338',BLANC='#f6f1e8';
+const R=(x,y,w,h,r)=>`M${x+r} ${y}H${x+w-r}Q${x+w} ${y} ${x+w} ${y+r}V${y+h-r}Q${x+w} ${y+h} ${x+w-r} ${y+h}H${x+r}Q${x} ${y+h} ${x} ${y+h-r}V${y+r}Q${x} ${y} ${x+r} ${y}Z`;
+const poly=(x,y,r,n)=>'M'+[...Array(n)].map((_,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return (x+r*Math.cos(a)).toFixed(1)+' '+(y+r*Math.sin(a)).toFixed(1)}).join('L')+'Z';
+const hexa='M88 0L176 50V152L88 202L0 152V50Z', trou='M88 16L14 58V144L88 186L162 144V58Z';
+const los='M74 0L148 74L74 148L0 74Z';
+// nom : [largeur, hauteur, [[chemin, couleur, filtre], ...]]
+const P={
+  hexa_fond:[176,202,[[hexa,'#ffffff','plat']]],
+  hexa_cadre:[176,202,[[hexa+trou,LAITON,'pate']]],
+  niveau:[66,66,[[poly(33,33,33,6),NUIT,'petit']]],
+  pentagone:[132,132,[[poly(66,70,68,5),BLANC,'pate']]],
+  losange:[148,148,[[los,BLANC,'pate']]],
+  voile:[148,148,[['M74 12L136 74L74 136L12 74Z','#fff','plat']]],
+  voile_pentagone:[132,132,[[poly(66,70,58,5),'#fff','plat']]],
+  losange_verrouille:[148,148,[[los,'#77727d','pate'],['M56 70V56a18 18 0 0 1 36 0V70h-9V56a9 9 0 0 0-18 0V70Z'+R(47,68,54,38,9),'#cfcad3','petit']]],
+  barre_vie:[300,48,[[R(0,0,300,48,22),FOND,'pate']]],
+  barre_xp:[300,34,[[R(0,0,300,34,16),FOND,'pate']]],
+  barre_mana:[390,18,[[R(0,0,390,18,9),FOND,'petit']]],
+  barre_boss:[660,36,[[R(0,0,660,36,17),FOND,'pate']]],
+  plein:[200,32,[[R(0,0,200,32,15),BLANC,'petit']]],
+  bille:[20,20,[['M10 0A10 10 0 1 1 9.9 0Z',BLANC,'mini']]],
+  touche:[44,38,[[R(0,0,44,38,11),OS,'petit']]],
+  touche_large:[78,38,[[R(0,0,78,38,11),OS,'petit']]],
+  carte:[440,720,[[R(0,0,440,720,36),NUIT,'grand']]],
+  carte_or:[468,748,[[R(0,0,468,748,46),'#ffc94a','grand']]],
+  illustration:[392,200,[[R(0,0,392,200,28),BLANC,'grand']]],
+  texte:[400,402,[[R(0,0,400,402,28),FOND,'grand']]],
+  effet:[364,88,[[R(0,0,364,88,20),'#3d334c','petit']]],
+  bandeau:[760,96,[[R(0,0,760,96,34),NUIT,'grand']]],
+  cadre_carte:[174,174,[[R(0,0,174,174,20)+R(12,12,150,150,6),LAITON,'pate']]],
+  cadre_grand:[900,900,[[R(0,0,900,900,40)+R(20,20,860,860,14),LAITON,'pate']]],
+};
+const clay=(k,s,b,grain=.3)=>`<filter id="${k}" filterUnits="userSpaceOnUse" x="-24" y="-24" width="W" height="H" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="4" result="w"/>
+<feDisplacementMap in="SourceGraphic" in2="w" scale="${s}" xChannelSelector="R" yChannelSelector="G" result="g"/>
+<feColorMatrix in="g" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="a"/>
+<feGaussianBlur in="a" stdDeviation="${b}" result="h"/>
+<feTurbulence type="fractalNoise" baseFrequency=".02 .026" numOctaves="2" seed="11" result="n0"/>
+<feColorMatrix in="n0" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 0 0 0 -.1" result="n"/>
+<feComposite in="h" in2="n" operator="arithmetic" k1="${grain}" k2="${1.1-grain}" result="bump"/>
+<feDiffuseLighting in="bump" surfaceScale="${b*1.35}" diffuseConstant="1.22" lighting-color="#fff3e0" result="l"><feDistantLight azimuth="235" elevation="52"/></feDiffuseLighting>
+<feComposite in="g" in2="l" operator="arithmetic" k1="1.08" result="c"/>
+<feSpecularLighting in="bump" surfaceScale="${b}" specularConstant=".35" specularExponent="14" lighting-color="#ffe9c9" result="sp"><feDistantLight azimuth="235" elevation="48"/></feSpecularLighting>
+<feComposite in="c" in2="sp" operator="arithmetic" k2="1" k3=".55" result="c2"/>
+<feComposite in="c2" in2="a" operator="in" result="f"/>
+<feDropShadow in="f" dx="2" dy="5" stdDeviation="4" flood-color="#0a0510" flood-opacity=".6"/></filter>`;
+const nom=new URLSearchParams(location.search).get('p'),[w,h,formes]=P[nom],W=w+48,H=h+48;
+const f=(clay('pate',9,7)+clay('petit',4,3)+clay('mini',1.5,2)+clay('grand',9,8,.13)).replaceAll('"W"',`"${W}"`).replaceAll('"H"',`"${H}"`);
+document.body.innerHTML=`<svg width="${W}" height="${H}" viewBox="-24 -24 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><defs>${f}</defs>`+
+  formes.map(([d,c,k])=>`<path d="${d}" fill="${c}" fill-rule="evenodd" ${k==='plat'?'':`filter="url(#${k})"`}/>`).join('')+'</svg>';
+</script></body></html>

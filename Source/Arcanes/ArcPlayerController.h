@@ -1,5 +1,5 @@
-// Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E R sorts, D relique,
-// Espace roulade. Manette : stick gauche bouger, stick droit viser, RT attaque, X Y B RB sorts, LB relique, A roulade.
+// Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
+// Espace roulade. Manette : stick gauche bouger, stick droit viser, RT attaque, X Y B sorts, LB relique, A roulade.
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
 #pragma once
 
@@ -65,8 +65,7 @@ private:
 	void OnQ() { CastSlot(1); }
 	void OnW() { CastSlot(2); }
 	void OnE() { CastSlot(3); }
-	void OnR() { CastSlot(4); }
-	void OnRelic() { CastSlot(5); }
+	void OnRelic() { CastSlot(4); }
 	void OnPick1() { Pick(0); }
 	void OnPick2() { Pick(1); }
 	void OnPick3() { Pick(2); }

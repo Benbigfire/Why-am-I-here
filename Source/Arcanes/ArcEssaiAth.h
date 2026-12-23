@@ -1,0 +1,41 @@
+// Essai automatique de l'ATH et du choix de capacité : joue les étapes, vérifie les règles, photographie les écrans.
+// Lancé par Outils/essai_ath.ps1 (-ArcEssaiAth=<classe>, et -ArcEssaiCoop pour deux joueurs). Absent du jeu livré.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ArcEssaiAth.generated.h"
+
+class AArcHero;
+class AArcPlayerController;
+
+UCLASS(NotPlaceable)
+class ARCANES_API AArcEssaiAth : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AArcEssaiAth();
+	static void StartIfAsked(UWorld* W);
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	void Check(bool bOk, const FString& What);
+	void Photo(const TCHAR* Name);
+	void Next(double Wait);
+	void Solo(AArcPlayerController* PC, AArcHero* H);
+	void Host(AArcPlayerController* PC, AArcHero* H);
+	void Guest(AArcPlayerController* PC, AArcHero* H);
+	void Finish();
+
+	FString Folder;
+	FString ClassName;
+	bool bCoop = false;
+	int32 Step = 0;
+	double Until = 0.0;
+	double Since = 0.0;
+	double Frozen = 0.0;
+	int32 Failures = 0;
+	bool bSawElement = false;
+	bool bSawSwap = false;
+};

@@ -1,4 +1,4 @@
-﻿#include "ArcGameMode.h"
+#include "ArcGameMode.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcHUD.h"
@@ -13,6 +13,8 @@
 #include "ArcAbilities.h"
 #include "ArcStairs.h"
 #include "ArcSound.h"
+#include "ArcIntro.h"
+#include "GameFramework/WorldSettings.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
@@ -20,6 +22,7 @@
 AArcGameMode::AArcGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true; // pour surveiller la pause de choix
 	PrimaryActorTick.TickInterval = 0.25f;
 	DefaultPawnClass = AArcHero::StaticClass();
 	PlayerControllerClass = AArcPlayerController::StaticClass();
@@ -324,8 +327,9 @@ void AArcGameMode::ResetRun()
 void AArcGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateChoicePause();
 	AArcGameState* G = GS();
-	if (!G) return;
+	if (!G || GetWorld()->IsPaused()) return;
 	const double T = Arc::Now(this);
 
 	if (G->Phase == EArcPhase::Defeat)
@@ -383,6 +387,47 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	if (G->Phase == EArcPhase::Fight && G->EnemiesLeft == 0)
 	{
 		EndRound();
+	}
+}
+
+void AArcGameMode::UpdateChoicePause()
+{
+	constexpr double CoopSeconds = 45.0; // à plusieurs, on ne bloque pas les autres indéfiniment
+	AArcGameState* G = GS();
+	const double Real = FPlatformTime::Seconds();
+	const bool bCoop = GetNumPlayers() > 1;
+	TArray<AArcHero*> Choosing;
+	if (!AArcIntro::IsPlaying(GetWorld()))
+	{
+		for (AArcHero* H : Heroes())
+		{
+			if (H->IsChoosing() && !H->bBotAim && Cast<APlayerController>(H->GetController())) Choosing.Add(H);
+		}
+	}
+	if (Choosing.Num() > 0 && !bChoicePause)
+	{
+		// ne rend la main que lorsque plus personne ne choisit
+		bChoicePause = SetPause(Cast<APlayerController>(Choosing[0]->GetController()), FCanUnpause::CreateWeakLambda(this, [this]() { return !bChoicePause; }));
+		ChoiceEnd = Real + CoopSeconds;
+		GetWorldSettings()->ForceNetUpdate(); // l'heure du jeu s'arrête : sans ça, les invités n'apprendraient jamais la pause
+	}
+	else if (Choosing.Num() == 0 && bChoicePause)
+	{
+		bChoicePause = false;
+		ClearPause();
+		GetWorldSettings()->ForceNetUpdate();
+	}
+	if (!G) return;
+	const uint8 Left = bChoicePause && bCoop ? uint8(FMath::Clamp(FMath::CeilToInt32(ChoiceEnd - Real), 1, 255)) : 0;
+	if (G->ChoiceSeconds != Left)
+	{
+		G->ChoiceSeconds = Left;
+		G->ForceNetUpdate();
+	}
+	if (bChoicePause && bCoop && Real >= ChoiceEnd)
+	{
+		ChoiceEnd = Real + CoopSeconds; // s'il reste des niveaux à choisir, on repart pour un tour
+		for (AArcHero* H : Choosing) H->ChooseForMe();
 	}
 }
 

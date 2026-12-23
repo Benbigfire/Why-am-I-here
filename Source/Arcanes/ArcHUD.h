@@ -52,6 +52,11 @@ private:
 	// couch coop : ArcHUDCouch.cpp
 	void DrawCouchPanel(AArcHero* H, float Cx);
 	void DrawCouchLobby(const class UArcCouch& Couch);
+	// menu principal : ArcHUDMenu.cpp
+	void DrawMenu(class UArcMenu& Menu);
+	void DrawMenuScene(int32 Awake, float Dt);
+	void DrawMenuSeats(const class UArcCouch& Couch);
+	void MenuPlaque(float X, float Y, float W, float H, bool bOn);
 	class AArcPlayerController* MenuController() const;
 	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
 	void DrawCard(const FArcCard& C, float X, float Y, bool bHover, const FString& KeyName, FName Badge);
@@ -99,6 +104,13 @@ private:
 	float FeedY = 0.f;
 	TArray<float> ReadyPop;
 	TArray<bool> WasReady;
+
+	// menu principal : héros éveillés à l'image, fondu en cours
+	int32 MenuAwake = 0;
+	int32 MenuAwakeOld = 0;
+	float MenuBlend = 1.f;
+	bool bMenuFont = false; // gros textes dans la police du menu (Content/Arc/Police/Menu.ttf)
+	FVector2D MenuMouse = FVector2D(-1.0, -1.0);
 
 	// écran de choix : heure réelle, le jeu est en pause
 	bool bMenuOpen = false;

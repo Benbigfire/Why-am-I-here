@@ -40,6 +40,8 @@ namespace ArcSound
 {
 	/** Joue un son placé dans le monde (atténué avec la distance). Local à cette machine. */
 	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume = 1.f, float Pitch = 1.f);
+	/** Volume général choisi dans les options, 0 à 1. */
+	void SetMaster(float Volume);
 	/** Joue un son sans position (ambiance, annonces). */
 	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume = 1.f, float Pitch = 1.f);
 }

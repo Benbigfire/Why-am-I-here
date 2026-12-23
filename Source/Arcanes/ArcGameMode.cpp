@@ -2,6 +2,7 @@
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcHUD.h"
+#include "ArcMenu.h"
 #include "ArcCouch.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
@@ -434,7 +435,7 @@ void AArcGameMode::UpdateChoicePause()
 	// sur le même canapé, on se presse entre nous : la limite de temps ne sert qu'en ligne
 	const bool bCoop = GetNumPlayers() > (Couch ? FMath::Max(1, Couch->Controllers().Num()) : 1);
 	TArray<AArcHero*> Choosing;
-	if (!AArcIntro::IsPlaying(GetWorld()))
+	if (!AArcIntro::IsPlaying(GetWorld()) && !UArcMenu::IsOpen(this))
 	{
 		for (AArcHero* H : Heroes())
 		{

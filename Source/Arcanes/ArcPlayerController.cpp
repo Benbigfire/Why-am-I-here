@@ -5,6 +5,7 @@
 #include "ArcGameMode.h"
 #include "ArcFx.h"
 #include "ArcIntro.h"
+#include "ArcMenu.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
 #include "ArcDemo.h"
@@ -48,7 +49,9 @@ void AArcPlayerController::BeginPlay()
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen);
 		SetInputMode(Mode);
 		// « Why Am I Here » : on se réveille sans savoir comment on est arrivé là
-		AArcIntro::Start(this, false);
+		// (le menu principal, quand il s'ouvre, lance la cinématique lui-même)
+		UArcMenu* Menu = UArcMenu::Get(this);
+		if (!Menu || !Menu->OpenAtStart(this)) AArcIntro::Start(this, false);
 #if !UE_BUILD_SHIPPING
 		if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("ArcBanc")))
 		{
@@ -69,7 +72,7 @@ void AArcPlayerController::BeginPlay()
 
 bool AArcPlayerController::InIntro() const
 {
-	return AArcIntro::IsPlaying(GetWorld());
+	return AArcIntro::IsPlaying(GetWorld()) || UArcMenu::IsOpen(this);
 }
 
 void AArcPlayerController::OnSkip()

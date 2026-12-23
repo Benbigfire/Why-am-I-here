@@ -56,7 +56,7 @@ UTexture2D* AArcHUD::Tex(FName Name)
 {
 	if (const TObjectPtr<UTexture2D>* Found = Textures.Find(Name)) return *Found;
 	UTexture2D* T = nullptr;
-	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH") })
+	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu") })
 	{
 		const FString N = Name.ToString();
 		T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Arc/%s/%s.%s"), Dir, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -120,8 +120,13 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Texte.ttf");
 		return IFileManager::Get().FileExists(*Own) ? Own : FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Bold.ttf");
 	}();
+	static const FString Menu = []()
+	{
+		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Menu.ttf");
+		return IFileManager::Get().FileExists(*Own) ? Own : Heavy;
+	}();
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	FSlateFontInfo Font(bLight ? Light : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
+	FSlateFontInfo Font(bLight ? Light : bMenuFont ? Menu : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
 	FVector2D Size(Measure->Measure(S, Font));
 	if (MaxW > 0.f && Size.X > MaxW)
 	{

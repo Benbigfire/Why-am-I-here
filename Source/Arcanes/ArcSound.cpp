@@ -399,8 +399,17 @@ namespace ArcSynth
 
 namespace ArcSound
 {
+	static float Master = 1.f;
+
+	void SetMaster(float Volume)
+	{
+		Master = FMath::Clamp(Volume, 0.f, 1.f);
+	}
+
 	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume, float Pitch)
 	{
+		if (Master <= 0.f) return;
+		Volume *= Master;
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
 		USoundWaveProcedural* Wave = ArcSynth::MakeWave(Sfx);
@@ -411,6 +420,8 @@ namespace ArcSound
 
 	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume, float Pitch)
 	{
+		if (Master <= 0.f) return;
+		Volume *= Master;
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
 		USoundWaveProcedural* Wave = ArcSynth::MakeWave(Sfx);

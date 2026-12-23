@@ -1,0 +1,183 @@
+// Dessin du menu principal. Images : Art/menu (rendues par Art/source/menu.py), importées par Outils/ath.ps1 -Importer.
+// Les héros éveillés autour du feu montrent combien de joueurs vont jouer.
+// Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
+#include "ArcHUD.h"
+#include "ArcCouch.h"
+#include "ArcMenu.h"
+#include "Engine/Canvas.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformTime.h"
+
+namespace
+{
+	const FLinearColor MenuBone = FLinearColor::FromSRGBColor(FColor(0xF3, 0xE6, 0xC4));
+	const FLinearColor MenuSoft = FLinearColor::FromSRGBColor(FColor(0xD6, 0xCB, 0xB2));
+	const FLinearColor MenuGold = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
+	const FLinearColor MenuSeats[] = { FLinearColor(1.f, 0.14f, 0.07f), FLinearColor(0.38f, 0.2f, 1.f), FLinearColor(1.f, 0.63f, 0.12f), FLinearColor(0.27f, 0.75f, 0.07f) };
+	constexpr float MenuX = 76.f;
+	constexpr float MenuW = 470.f;
+}
+
+void AArcHUD::DrawMenuScene(int32 Awake, float Dt)
+{
+	const float Sw = Canvas->ClipX, Sh = Canvas->ClipY;
+	DrawRect(FLinearColor(0.003f, 0.006f, 0.008f), 0, 0, Sw, Sh);
+
+	// fondu : les héros s'éveillent ou se rendorment
+	if (Awake != MenuAwake)
+	{
+		MenuAwakeOld = MenuAwake;
+		MenuAwake = Awake;
+		MenuBlend = MenuAwakeOld == 0 ? 1.f : 0.f;
+	}
+	MenuBlend = FMath::Min(1.f, MenuBlend + Dt * 2.2f);
+	auto Scene = [&](int32 N, float Alpha)
+	{
+		UTexture2D* T = N > 0 ? Tex(FName(*FString::Printf(TEXT("T_Menu_fond_%d"), N))) : nullptr;
+		if (!T) return;
+		// l'image remplit l'écran sans se déformer ; ce qui dépasse est coupé
+		const float Ti = float(T->GetSizeX()) / FMath::Max(1, T->GetSizeY()), Si = Sw / Sh;
+		FBox2D Uv(FVector2D(0, 0), FVector2D(1, 1));
+		if (Si > Ti) { const float Keep = Ti / Si; Uv.Min.Y = (1.f - Keep) * 0.6f; Uv.Max.Y = Uv.Min.Y + Keep; }
+		else { const float Keep = Si / Ti; Uv.Min.X = (1.f - Keep) * 0.6f; Uv.Max.X = Uv.Min.X + Keep; }
+		Tile(T, 0, 0, Sw, Sh, FLinearColor(1, 1, 1, Alpha), Uv);
+	};
+	if (MenuBlend < 1.f) Scene(MenuAwakeOld, 1.f);
+	Scene(MenuAwake, MenuBlend);
+
+	// ombre à gauche, pour lire les boutons
+	constexpr int32 Bands = 32;
+	for (int32 i = 0; i < Bands; ++i)
+	{
+		const float A = 0.72f * FMath::Square(1.f - float(i) / Bands);
+		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, A), Sw * 0.5f * i / Bands, 0, Sw * 0.5f / Bands + 1.f, Sh);
+	}
+
+	// braises qui montent du feu ; chacune est une fonction du temps, rien à mémoriser
+	const float Time = float(FMath::Fmod(FPlatformTime::Seconds(), 3600.0));
+	for (int32 i = 0; i < 22; ++i)
+	{
+		const float Seed = FMath::Frac(i * 0.618f);
+		const float T = FMath::Frac(Time * (0.16f + 0.1f * Seed) + Seed * 7.f);
+		const float X = Sw * (0.68f + 0.05f * (FMath::Frac(i * 0.377f) - 0.5f)) + 34.f * U * T * FMath::Sin(Time * 1.7f + i);
+		const float D = (3.f + 4.f * Seed) * U * (1.f - 0.5f * T);
+		FLinearColor C(1.f, 0.36f, 0.07f, FMath::Min(1.f, T * 8.f) * (1.f - T));
+		DrawRect(C, X, Sh * (0.67f - 0.5f * T), D, D);
+	}
+}
+
+void AArcHUD::MenuPlaque(float X, float Y, float W, float H, bool bOn)
+{
+	UTexture2D* T = Tex(bOn ? TEXT("T_Menu_plaque_1") : TEXT("T_Menu_plaque_0"));
+	if (T) Tile(T, X, Y, W, H, FLinearColor::White);
+	else DrawRect(bOn ? FLinearColor(0.5f, 0.09f, 0.02f, 0.95f) : FLinearColor(0.05f, 0.07f, 0.08f, 0.9f), X, Y, W, H);
+}
+
+void AArcHUD::DrawMenu(UArcMenu& Menu)
+{
+	const double Real = FPlatformTime::Seconds();
+	const float Dt = MenuLast > 0.0 ? FMath::Min(0.1f, float(Real - MenuLast)) : 0.f;
+	MenuLast = Real;
+	Menu.Refresh();
+	if (!UArcMenu::IsOpen(this)) return; // la partie vient de commencer
+	const TGuardValue<bool> Font(bMenuFont, true);
+	DrawMenuScene(Menu.GetAwake(), Dt);
+
+	const float X = MenuX * U, W = MenuW * U, Cx = X + W * 0.5f;
+	if (UTexture2D* T = Tex(TEXT("T_Menu_titre")))
+	{
+		const float H = 390.f * U, Tw = H * T->GetSizeX() / FMath::Max(1, T->GetSizeY());
+		Tile(T, Cx - Tw * 0.5f, 34 * U, Tw, H, FLinearColor::White);
+	}
+	else Say(TEXT("Why Am I Here?"), Cx, 220 * U, 72.f * U, MenuBone, 0.5f, true);
+
+	if (Menu.GetPage() == EArcMenuPage::Couch)
+	{
+		if (const UArcCouch* Couch = UArcCouch::Get(this)) DrawMenuSeats(*Couch);
+		return;
+	}
+
+	float Mx = -1.f, My = -1.f;
+	const bool bMouse = PlayerOwner && PlayerOwner->GetMousePosition(Mx, My);
+	const bool bMoved = bMouse && !MenuMouse.Equals(FVector2D(Mx, My), 0.5f);
+	if (bMouse) MenuMouse = FVector2D(Mx, My);
+
+	const TArray<FArcMenuItem>& Items = Menu.GetItems();
+	int32 Over = INDEX_NONE;
+	float Y = 458.f * U;
+	int32 Small = 0;
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		const FArcMenuItem& It = Items[i];
+		const bool bOn = i == Menu.GetSelected();
+		// à l'accueil, Options et Quitter partagent une ligne
+		const bool bHalf = It.bSmall && Menu.GetPage() == EArcMenuPage::Root;
+		const float Bw = bHalf ? W * 0.485f : W, H = (It.bSmall ? 78.f : 102.f) * U;
+		const float Bx = bHalf && Small == 1 ? X + W - Bw : X;
+		if (Mx >= Bx && Mx <= Bx + Bw && My >= Y && My <= Y + H) Over = i;
+		const float Grow = bOn ? 7.f * U : 0.f;
+		const float Cy = Y + H * 0.48f;
+
+		if (It.Action == EArcMenuAction::Address)
+		{
+			Piece(TEXT("texte"), Bx, Y + 6 * U, Bw, H - 12 * U, bOn ? FLinearColor(1.5f, 1.3f, 1.1f) : FLinearColor::White);
+			const bool bCaret = bOn && FMath::Frac(Real * 1.4) < 0.5;
+			const FString S = Menu.GetAddress();
+			if (S.IsEmpty() && !bOn) Say(TEXT("Adresse de ton ami"), Bx + Bw * 0.5f, Cy, 30.f * U, MenuSoft, 0.5f, false, Bw * 0.86f, true);
+			else Say(S + (bCaret ? TEXT("|") : TEXT(" ")), Bx + Bw * 0.5f, Cy, 34.f * U, MenuBone, 0.5f, false, Bw * 0.86f, true);
+		}
+		else
+		{
+			MenuPlaque(Bx - Grow, Y - Grow * 0.4f, Bw + 2 * Grow, H + Grow * 0.8f, bOn);
+			const float Px = (It.bSmall ? 34.f : 44.f) * U;
+			if (It.Value.IsEmpty()) Say(It.Label, Bx + Bw * 0.5f, Cy, Px, MenuBone, 0.5f, true, Bw * 0.76f);
+			else
+			{
+				Say(It.Label, Bx + Bw * 0.13f, Cy, 34.f * U, MenuBone, 0.f, true, Bw * 0.5f);
+				Say(It.Value, Bx + Bw * 0.87f, Cy, 34.f * U, MenuGold, 1.f, true, Bw * 0.24f);
+			}
+		}
+		if (bHalf && Small == 0) { Small = 1; continue; }
+		Y += H + 6.f * U;
+	}
+	Menu.SetHovered(Over, bMoved);
+
+	if (Menu.GetPage() == EArcMenuPage::Online)
+	{
+		const FString Note = Menu.GetNotice().IsEmpty() ? FString(TEXT("Pour héberger, donne ton adresse à tes amis (port UDP 7777).")) : Menu.GetNotice();
+		Paragraph(Note, X + 6 * U, Y + 24 * U, W, 25.f * U, Menu.GetNotice().IsEmpty() ? MenuSoft : MenuGold, 3, 0.f);
+	}
+}
+
+void AArcHUD::DrawMenuSeats(const UArcCouch& Couch)
+{
+	const TArray<FArcSeat>& Seats = Couch.GetLobbySeats();
+	const float X = MenuX * U, W = MenuW * U;
+	bool bKeyboardTaken = false;
+	for (const FArcSeat& S : Seats) bKeyboardTaken |= S.bKeyboard;
+
+	Say(TEXT("Qui joue ?"), X, 478 * U, 52.f * U, MenuBone, 0.f, true);
+	for (int32 i = 0; i < UArcCouch::MaxSeats; ++i)
+	{
+		const float Y = (520.f + i * 88.f) * U, Cy = Y + 40.f * U;
+		const bool bTaken = Seats.IsValidIndex(i);
+		Piece(TEXT("texte"), X, Y, W, 80.f * U, bTaken ? FLinearColor::White : FLinearColor(0.6f, 0.6f, 0.6f, 0.75f));
+		if (bTaken)
+		{
+			Piece(TEXT("bille"), X + 18 * U, Cy - 25 * U, 50.f * U, 50.f * U, MenuSeats[i]);
+			Say(FString::FromInt(i + 1), X + 43 * U, Cy, 32.f * U, MenuBone, 0.5f, true);
+			Say(FString::Printf(TEXT("Joueur %d"), i + 1), X + 88 * U, Cy, 32.f * U, MenuBone, 0.f, true);
+			Say(Seats[i].bKeyboard ? TEXT("Clavier") : TEXT("Manette"), X + W - 24 * U, Cy, 25.f * U, MenuGold, 1.f, true);
+		}
+		else if (i == Seats.Num())
+		{
+			Say(TEXT("Rejoindre"), X + 24 * U, Cy, 30.f * U, MenuBone, 0.f, true);
+			Key(TEXT("A"), X + W - (bKeyboardTaken ? 50.f : 150.f) * U, Cy);
+			if (!bKeyboardTaken) Key(TEXT("Espace"), X + W - 62 * U, Cy);
+		}
+		else Say(TEXT("Place libre"), X + 24 * U, Cy, 27.f * U, MenuSoft, 0.f, true);
+	}
+	Say(Seats.Num() > 1 ? TEXT("Start ou Entrée : jouer") : TEXT("Il faut au moins deux joueurs"), X, 906 * U, 32.f * U, MenuGold, 0.f, true, W);
+	Say(TEXT("B ou Échap : rendre sa place, puis retour"), X, 950 * U, 24.f * U, MenuSoft, 0.f, true, W, true);
+}

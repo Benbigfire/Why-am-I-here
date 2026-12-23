@@ -1,6 +1,7 @@
 #include "ArcHUD.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
+#include "ArcMenu.h"
 #include "ArcMonster.h"
 #include "ArcBosses.h"
 #include "ArcGameState.h"
@@ -90,6 +91,11 @@ void AArcHUD::DrawHUD()
 		AnnAge = 100.f;
 		FloorFade = 0.f;
 		bMenuOpen = false;
+		return;
+	}
+	if (UArcMenu* Menu = UArcMenu::IsOpen(this) ? UArcMenu::Get(this) : nullptr)
+	{
+		if (bPrimary) DrawMenu(*Menu);
 		return;
 	}
 	if (Couch && Couch->IsLobbyOpen())

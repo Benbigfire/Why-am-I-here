@@ -81,6 +81,8 @@ void AArcZone::Ignite(AArcCharacterBase* By)
 	Element = EArcElement::Fire;
 	SetKind(EArcZoneKind::Fire, 7.f);
 	ArcRules::OilBlast(GetWorld(), GetActorLocation(), By);
+	// Sur l'eau, l'huile explose mais ne continue pas de brûler.
+	if (ArcRules::OnOpenWater(GetWorld(), GetActorLocation())) Extinguish();
 }
 
 void AArcZone::Extinguish()
@@ -576,7 +578,7 @@ void AArcZone::ServerPulse()
 	case EArcZoneKind::Puddle:
 		for (AArcCharacterBase* C : In)
 		{
-			if (!C->bHovering) C->ApplyElement(EArcElement::Water, Src);
+			if (!C->bHovering || C->bFireCreature) C->ApplyElement(EArcElement::Water, Src);
 		}
 		break;
 
@@ -593,6 +595,7 @@ void AArcZone::ServerPulse()
 		{
 			C->ApplyElement(EArcElement::Water, Src);
 		}
+		ArcRules::DouseFires(W, L, Radius * 0.8f);
 		break;
 
 	case EArcZoneKind::ArrowRain:

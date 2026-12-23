@@ -1,5 +1,6 @@
 ﻿#include "ArcRules.h"
 #include "ArcCharacterBase.h"
+#include "ArcStatusComponent.h"
 #include "ArcZone.h"
 #include "ArcWater.h"
 #include "ArcGameState.h"
@@ -59,6 +60,29 @@ namespace ArcRules
 			Z = FMath::Max(Z, Wt->SurfaceZ);
 		}
 		return FVector(At.X, At.Y, Z);
+	}
+
+	bool OnOpenWater(const UWorld* W, const FVector& Ground)
+	{
+		const AArcWater* Wt = AArcWater::FindAt(W, Ground);
+		return Wt && Ground.Z <= Wt->SurfaceZ + 5.f; // le dessus de la glace est 12 cm plus haut
+	}
+
+	int32 DouseFires(UWorld* W, const FVector& Loc, float Radius)
+	{
+		if (!W) return 0;
+		TArray<AArcZone*> Fires;
+		for (TActorIterator<AArcZone> It(W); It; ++It)
+		{
+			if (It->IsFire() && It->Covers(Loc, Radius)) Fires.Add(*It);
+		}
+		for (AArcZone* Z : Fires) Z->Extinguish();
+		if (Fires.Num() > 0)
+		{
+			// un seul mot, même si toute une traînée s'éteint d'un coup
+			if (AArcGameState* G = GS(W)) G->MulticastText(Fires[0]->GetActorLocation() + FVector(0, 0, 160), TEXT("Éteint"), Arc::StatusColor(EArcStatus::Wet), true);
+		}
+		return Fires.Num();
 	}
 
 	void LightningChain(AArcCharacterBase* From, AArcCharacterBase* Src, float Damage)
@@ -159,6 +183,18 @@ namespace ArcRules
 		if (!W || El == EArcElement::None) return;
 		AArcGameState* G = GS(W);
 
+		if (El == EArcElement::Water || El == EArcElement::Cold) DouseFires(W, Loc, Radius);
+		if (El == EArcElement::Water)
+		{
+			// l'eau d'un allié éteint aussi ceux de son camp qui brûlent, sans les mouiller
+			for (AArcCharacterBase* C : CharactersIn(W, Loc, Radius))
+			{
+				if (IsHostile(Src, C) || !C->HasStatus(EArcStatus::Burning)) continue;
+				C->GetStatus()->Remove(EArcStatus::Burning);
+				if (G) G->MulticastText(C->GetActorLocation() + FVector(0, 0, 120), TEXT("Éteint"), Arc::StatusColor(EArcStatus::Wet), false);
+			}
+		}
+
 		// Zones au sol
 		TArray<AArcZone*> Zones;
 		for (TActorIterator<AArcZone> It(W); It; ++It)
@@ -175,10 +211,8 @@ namespace ArcRules
 				else if (Z->Kind == EArcZoneKind::Ice) Z->Extinguish();
 				else if (Z->Kind == EArcZoneKind::Puddle) Z->Extinguish(); // évaporée
 				break;
-			case EArcElement::Water:
 			case EArcElement::Cold:
-				if (Z->Kind == EArcZoneKind::Fire) Z->Extinguish();
-				else if (El == EArcElement::Cold && Z->Kind == EArcZoneKind::Puddle) Z->SetKind(EArcZoneKind::Ice, 8.f);
+				if (Z->Kind == EArcZoneKind::Puddle) Z->SetKind(EArcZoneKind::Ice, 8.f);
 				break;
 			case EArcElement::Lightning:
 				if (Z->Kind == EArcZoneKind::Puddle)
@@ -282,6 +316,23 @@ namespace ArcRules
 		if (!W) return nullptr;
 		FVector P = Loc;
 		if (Spec.Kind != EArcZoneKind::Ice) P = GroundPoint(W, Loc);
+		if (Spec.Kind == EArcZoneKind::Fire || Spec.Kind == EArcZoneKind::FireLine)
+		{
+			// Le feu ne prend pas sur l'eau. Sur une flaque ou de la glace, les deux partent en vapeur.
+			if (OnOpenWater(W, P))
+			{
+				if (AArcGameState* G = GS(W)) G->MulticastBurst(P + FVector(0, 0, 40), Spec.Radius * 0.6f, FLinearColor(0.8f, 0.85f, 0.9f));
+				return nullptr;
+			}
+			for (TActorIterator<AArcZone> It(W); It; ++It)
+			{
+				if ((It->Kind == EArcZoneKind::Puddle || It->Kind == EArcZoneKind::Ice) && It->Covers(P))
+				{
+					It->Extinguish();
+					return nullptr;
+				}
+			}
+		}
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		AArcZone* Z = W->SpawnActorDeferred<AArcZone>(AArcZone::StaticClass(), FTransform(P), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -300,6 +351,7 @@ namespace ArcRules
 		Z->bHasSource = Src != nullptr;
 		Z->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
 		Z->FinishSpawning(FTransform(P));
+		if (Spec.Kind == EArcZoneKind::Puddle) ElementAt(W, P, Spec.Radius * 0.8f, EArcElement::Water, Src, 0.f);
 		return Z;
 	}
 }

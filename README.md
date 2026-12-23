@@ -35,11 +35,14 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   mouillé + foudre = étourdi ; l'eau est toujours à portée de sort ;
   huile + feu = explosion ; froid sur l'eau = plaque de glace sur laquelle on marche ;
   la foudre dans l'eau électrifie tout le canal ; les piliers de métal relaient la foudre ;
-  le feu fait fondre la glace, la pluie éteint le feu, etc.
+  le feu fait fondre la glace, etc.
+- **L'eau éteint le feu**, partout : vague, pluie, flaque ou tir d'eau éteignent le sol en feu (celui du dragon aussi)
+  et les alliés qui brûlent ; le feu ne prend pas sur l'eau. Un ennemi de feu mouillé ou poussé dans l'eau s'éteint,
+  perd au moins 80 % de sa vie (15 % pour un boss) et ne peut plus lancer de feu tant qu'il n'a pas séché.
 - **Une map tirée au sort à chaque étage et à chaque partie** : un bassin central, un quai qui en fait le tour et cinq
   salles (réveil, réserve d'huile, jardin de champignons, relais de foudre, sanctuaire), reliées par des canaux et des
   ponts. Environ 1 100 m², tout est plat, on a pied partout dans l'eau, et tout point peut être rejoint à pied.
-- **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (s'éteignent dans l'eau),
+- **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (volent à portée d'épée, s'éteignent dans l'eau),
   ogres, et des **mutants des égouts** : le mutant toxique empoisonne l'eau, l'anguillard l'électrifie.
 - **Boss** toutes les 5 manches :
   - **La Matriarche des égouts** (manche 5) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules

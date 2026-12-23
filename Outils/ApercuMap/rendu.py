@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(ART, 'source')); sys.path.insert(0, '/home/user/
 from chars import *
 js, out, w, spp, vue, th = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
 J = json.load(open(js)); reset(); R.seed(4)
-FEU = ['#ff8430', '#5aa8ff', '#ff5a1c'][th]; EAU = ['#0a3f48', '#1b4a66', '#0d2a30'][th]; EAUL = ['#0fa89a', '#3a9ad0', '#b04a18'][th]
+FEU = ['#ff8430', '#5aa8ff', '#ff5a1c'][th]; EAU = '#0a3f48'; EAUL = '#0fa89a'
 CIEL = ['#6a9bd0', '#9cc4ff', '#c07050'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (.95, .65, .5)][th]
 TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG)}
 P = lambda x, y, z=0: (y / 100, x / 100, z / 100)

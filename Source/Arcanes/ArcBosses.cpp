@@ -376,14 +376,14 @@ void AArcBossDragon::BreathLine()
 			{
 				GS->MulticastBeam(GetActorLocation() + GetActorForwardVector() * 400.f, P, FLinearColor(1.f, 0.4f, 0.05f), false);
 			}
-			ArcRules::Explode(GetWorld(), P, 260.f, 22.f * DM, EArcElement::Fire, this, 0.f);
 			FArcZoneSpec Z;
 			Z.Kind = EArcZoneKind::Fire;
 			Z.Radius = 220.f;
 			Z.Duration = 5.f;
 			Z.Dps = 16.f * DM;
 			Z.Element = EArcElement::Fire;
-			ArcRules::SpawnZone(GetWorld(), P, Z, this);
+			ArcRules::SpawnZone(GetWorld(), P, Z, this); // avant l'explosion, qui sécherait la flaque censée l'arrêter
+			ArcRules::Explode(GetWorld(), P, 260.f, 22.f * DM, EArcElement::Fire, this, 0.f);
 		}
 	}), 1.3f, false);
 }
@@ -445,16 +445,17 @@ void AArcBossDragon::GroundAttack()
 		{
 			if (!CanAct()) return;
 			AArcGameState* G = ArcRules::GS(this);
+			// le feu au sol avant l'explosion, qui sécherait la flaque censée l'arrêter
+			FArcZoneSpec Z;
+			Z.Kind = EArcZoneKind::Fire; Z.Radius = 260.f; Z.Duration = 4.f; Z.Dps = 14.f * DM; Z.Element = EArcElement::Fire;
+			ArcRules::SpawnZone(GetWorld(), (A + B) * 0.5f, Z, this);
+			ArcRules::SpawnZone(GetWorld(), B, Z, this);
 			for (int32 i = 0; i <= 4; ++i)
 			{
 				const FVector P = FMath::Lerp(A, B, i / 4.f);
 				if (G) G->MulticastBurst(P + FVector(0, 0, 60), 160.f + i * 40.f, FLinearColor(1.f, 0.35f, 0.04f));
 				ArcRules::Explode(GetWorld(), P, 200.f + i * 40.f, 24.f * DM, EArcElement::Fire, this, 0.f);
 			}
-			FArcZoneSpec Z;
-			Z.Kind = EArcZoneKind::Fire; Z.Radius = 260.f; Z.Duration = 4.f; Z.Dps = 14.f * DM; Z.Element = EArcElement::Fire;
-			ArcRules::SpawnZone(GetWorld(), (A + B) * 0.5f, Z, this);
-			ArcRules::SpawnZone(GetWorld(), B, Z, this);
 		}), 1.0f, false);
 	}
 }

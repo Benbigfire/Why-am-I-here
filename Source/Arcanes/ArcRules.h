@@ -41,7 +41,12 @@ namespace ArcRules
 	void OilBlast(UWorld* W, const FVector& Loc, AArcCharacterBase* Src);
 	/** Ce qu'un élément fait au décor à cet endroit : huile, eau, glace, métal. */
 	void ElementAt(UWorld* W, const FVector& Loc, float Radius, EArcElement El, AArcCharacterBase* Src, float Damage);
+	/** Vrai si le point est à la surface d'un plan d'eau (faux sur un pont ou une plaque de glace). */
+	bool OnOpenWater(const UWorld* W, const FVector& Ground);
+	/** L'eau ou le froid éteint les feux au sol qui touchent ce cercle. Rend le nombre de feux éteints. */
+	int32 DouseFires(UWorld* W, const FVector& Loc, float Radius);
 	/** Explosion : dégâts de zone + effet sur le décor + effet visuel. */
 	void Explode(UWorld* W, const FVector& Loc, float Radius, float Damage, EArcElement El, AArcCharacterBase* Src, float Stun = 0.f);
+	/** Rend nullptr si la zone ne prend pas (du feu sur l'eau, une flaque ou de la glace). */
 	AArcZone* SpawnZone(UWorld* W, const FVector& Loc, const FArcZoneSpec& Spec, AArcCharacterBase* Src);
 }

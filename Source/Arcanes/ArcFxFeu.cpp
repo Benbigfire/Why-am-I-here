@@ -70,11 +70,11 @@ void AArcFx::BurstFire(UWorld* W, const FVector& Loc, float Radius, const FLinea
 	const float T = InLife / 0.5f;
 	const float Sol = SolSous(W, Loc);
 	const bool bGros = Radius >= 110.f;
-	const float Fin = FMath::Pow(FMath::Clamp(180.f / Radius, 0.4f, 1.f), 0.45f); // les grandes explosions ont plus de pièces, pas des pièces géantes
+	const float Fin = FMath::Pow(FMath::Clamp(180.f / Radius, 0.4f, 1.f), 0.7f); // les grandes explosions ont plus de pièces, pas des pièces géantes
 
 	// éclair : une étoile à plat, très brève
 	{
-		FArcFxPart& P = F->Add(TEXT("eclair_boum"), FVector(0, 0, Radius * 0.1f), FVector(S * 1.f), Vif, 1.1f, 0.1f * T);
+		FArcFxPart& P = F->Add(TEXT("eclair_boum"), FVector(0, 0, Radius * 0.1f), FVector(S * FMath::Min(1.f, Fin * 1.15f)), Vif, 1.1f, 0.1f * T);
 		P.Rot = FRotator(0.f, Au(0.f, 360.f), 0.f);
 		P.From = 0.5f;
 		P.Grow = 0.35f;
@@ -101,7 +101,7 @@ void AArcFx::BurstFire(UWorld* W, const FVector& Loc, float Radius, const FLinea
 		P.GlowEnd = 0.2f;
 	}
 	// langues : surtout vers le haut, quelques-unes basses, toutes de tailles et de moments différents
-	const int32 NLangues = FMath::Clamp(int32(Radius / 26.f), 4, 11);
+	const int32 NLangues = FMath::Clamp(int32(Radius / 26.f), 4, 7);
 	for (int32 i = 0; i < NLangues; ++i)
 	{
 		const bool bBasse = i % 3 == 2;
@@ -114,13 +114,13 @@ void AArcFx::BurstFire(UWorld* W, const FVector& Loc, float Radius, const FLinea
 		P.Drag = 3.f;
 		P.Grow = 0.3f;
 	}
-	const int32 NFumee = FMath::Clamp(int32(Radius / 45.f), 2, 7);
+	const int32 NFumee = FMath::Clamp(int32(Radius / 45.f), 2, 5);
 	for (int32 i = 0; i < NFumee; ++i)
 	{
 		const FVector Dir = FRotator(Au(15.f, 60.f), Tour + 360.f * i / NFumee + Au(-20.f, 20.f), 0.f).Vector();
 		Bouffee(F, Dir * Radius * 0.35f, S * Fin * Au(0.24f, 0.46f), Dir * Radius * 1.1f + FVector(0, 0, Radius * 0.7f), i % 2 ? Suie : Cendre, Au(0.16f, 0.28f) * T, Au(0.45f, 0.7f) * T);
 	}
-	Braises(F, FMath::Clamp(int32(Radius / 28.f), 4, 13), FVector::ZeroVector, FVector::ZeroVector, 250.f + Radius * 2.f, FMath::Clamp(Radius / 13.f, 7.f, 22.f), Sol, 0.03f * T, 0.85f * T);
+	Braises(F, FMath::Clamp(int32(Radius / 28.f), 4, 8), FVector::ZeroVector, FVector::ZeroVector, 250.f + Radius * 2.f, FMath::Clamp(Radius / 13.f, 7.f, 22.f), Sol, 0.03f * T, 0.85f * T);
 	F->AddLight(FLinearColor(1.f, 0.45f, 0.12f), Radius * 4.f, 60.f + Radius * 0.2f, FVector(0, 0, 60));
 }
 
@@ -128,24 +128,8 @@ void AArcFx::RingFire(UWorld* W, const FVector& Loc, float Radius, const FLinear
 {
 	AArcFx* F = Spawn(W, Loc, InLife);
 	if (!F) return;
-	// vague basse et continue : les morceaux se chevauchent et s'élargissent en s'éloignant
-	const int32 N = FMath::Clamp(int32(Radius / 22.f), 7, 20);
-	const float Large = 2.f * PI * Radius / N / 100.f * 1.5f;
-	const float Haut = FMath::Clamp(Radius / 100.f * 0.45f, 0.35f, 1.3f);
-	const float Tour = Au(0.f, 360.f);
-	const float Frein = 6.f;
-	for (int32 i = 0; i < N; ++i)
-	{
-		const float A = Tour + 360.f * i / N;
-		const FVector Out = FRotator(0.f, A, 0.f).Vector();
-		FArcFxPart& P = F->Add(TEXT("mur_feu"), Out * Radius * 0.2f, FVector(Haut, Large, Haut * Au(0.8f, 1.25f)), i % 3 == 2 ? Chaud : Vif, 0.75f, InLife * Au(0.92f, 1.f));
-		P.Velocity = Out * Radius * 0.76f * Frein;
-		P.Drag = Frein;
-		P.Rot = FRotator(0.f, A, 0.f);
-		P.From = 0.22f;
-		P.Grow = 0.6f;
-		P.To = 0.45f;
-	}
+	// une nappe de feu poussée par le choc : elle remplit le cercle, puis meurt à la limite
+	F->AddWave(TEXT("pan_feu"), Radius, FMath::Clamp(Radius * 0.3f, 45.f, 130.f), Vif, Chaud, 0.8f);
 	F->AddLight(FLinearColor(1.f, 0.4f, 0.1f), Radius * 2.5f, 60.f, FVector(0, 0, 220));
 }
 

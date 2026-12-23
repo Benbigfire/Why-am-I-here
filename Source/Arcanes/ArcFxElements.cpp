@@ -243,13 +243,13 @@ void AArcFx::RingElement(UWorld* W, const FVector& Loc, float Radius, const FLin
 	}
 	case EArcStyle::Eau:
 	{
-		ArcFxElem::Lustre(Onde(TEXT("couronne_vague"), ArcFxElem::Blanc, 0.15f, 1.f, Haut * 1.1f, InLife, 0.f), 0.55f);
-		ArcFxElem::Lustre(Onde(TEXT("jonc"), Color, 0.25f, 0.68f, 2.f, InLife * 0.85f, 0.06f), 0.55f);
-		for (int32 i = 0; i < 10; ++i)
+		// une seule vague qui part du centre et se brise à la limite, avec quelques gouttes
+		F->AddWave(TEXT("pan_eau"), Radius, FMath::Clamp(Radius * 0.26f, 45.f, 130.f), ArcFxElem::Blanc, ArcFxElem::Blanc, 0.12f, 0.45f, true);
+		for (int32 i = 0; i < 6; ++i)
 		{
-			FArcFxPart& P = F->Add(i % 2 ? TEXT("goutte") : TEXT("fumee"), FVector::ZeroVector, FVector(FMath::Clamp(S * ArcFxElem::Alea(0.07f, 0.13f), 0.18f, 0.6f)), i % 2 ? Color : ArcFxElem::Ecume, 0.15f, InLife);
-			Emporte(P, FRotator(0, Tour + 36.f * i, 0).Vector(), i % 2 ? 350.f : 60.f);
-			P.Gravity = i % 2 ? 900.f : 200.f;
+			FArcFxPart& P = F->Add(TEXT("goutte"), FVector::ZeroVector, FVector(FMath::Clamp(S * ArcFxElem::Alea(0.07f, 0.12f), 0.18f, 0.5f)), Color, 0.15f, InLife);
+			Emporte(P, FRotator(0, Tour + 60.f * i, 0).Vector(), 350.f);
+			P.Gravity = 900.f;
 		}
 		break;
 	}

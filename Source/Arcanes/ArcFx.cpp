@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 AArcFx::AArcFx()
 {
@@ -53,6 +54,26 @@ void AArcFx::AddLight(const FLinearColor& Color, float Radius, float Intensity, 
 	LightPeak = Intensity;
 }
 
+float AArcFx::AddWave(const TCHAR* Piece, float Radius, float Height, const FLinearColor& A, const FLinearColor& B, float Glow, float Rugosite, bool bEau)
+{
+	const float Duree = FMath::Clamp(0.5f + Radius / 2600.f, 0.5f, 0.85f);
+	const int32 N = FMath::Clamp(int32(Radius / 26.f), 9, 18);
+	const float Tour = FMath::FRand() * 360.f;
+	for (int32 i = 0; i < N; ++i)
+	{
+		// Scale.Y : largeur du pan quand la crête est à 1 m du centre ; un peu de recouvrement pour ne laisser aucun trou
+		FArcFxPart& P = Add(Piece, FVector::ZeroVector, FVector(1.f, 2.f * PI / N * 1.22f, Height / 100.f * FMath::FRandRange(0.82f, 1.15f)), i % 3 == 2 ? B : A, Glow, Duree);
+		P.Rot = FRotator(0.f, Tour + 360.f * i / N, 0.f);
+		P.bEau = bEau;
+		// l'eau est continue : pas de marche d'un pan à l'autre, seulement une houle lente autour du cercle
+		if (bEau) P.Scale.Z = Height / 100.f * (1.f + 0.07f * FMath::Sin(4.f * PI * i / N));
+		P.Vague = Radius;
+		P.GlowEnd = Glow * 0.3f;
+		if (Rugosite < 1.f) if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(P.Comp->GetMaterial(0))) M->SetScalarParameterValue(TEXT("Rugosite"), Rugosite);
+	}
+	return Duree;
+}
+
 void AArcFx::AddCrumbs(int32 N, float Speed, float Size, const FLinearColor& Color, float Glow, float PartLife)
 {
 	for (int32 i = 0; i < N; ++i)
@@ -79,6 +100,22 @@ void AArcFx::Pose(FArcFxPart& P, float Time)
 	if (!bOn) return;
 
 	const float K = T / P.Life;
+	if (P.Vague > 0.f)
+	{
+		// la crête court vers la limite en freinant ; la traîne se décolle du centre plus tard et la rattrape au bord
+		const float Crete = P.Vague * FMath::InterpEaseOut(0.06f, 1.f, FMath::Min(1.f, K / 0.72f), 2.f);
+		const float Traine = P.Vague * FMath::InterpEaseIn(0.f, P.bEau ? 0.6f : 0.8f, FMath::Clamp((K - 0.22f) / 0.78f, 0.f, 1.f), 1.5f);
+		const float Long = FMath::Max(4.f, Crete - Traine);
+		// à la limite, la vague se déchire : chaque pan se resserre et s'éteint à son heure, sans jamais laisser un anneau
+		const float Tard = 0.2f * FMath::Frac(P.Rot.Yaw * 0.3717f + 10.f);
+		const float Fin = P.bEau ? 0.f : FMath::SmoothStep(0.5f + Tard, 0.8f + Tard, K);
+		const float Chute = P.bEau ? FMath::SmoothStep(0.55f, 1.f, K) : 0.f;
+		const float Haut = FMath::Min(1.f, 0.35f + K / 0.3f) * (1.f - 0.75f * Fin) * (1.f - 0.92f * Chute);
+		P.Comp->SetRelativeLocationAndRotation(P.Pos + FRotator(0.f, P.Rot.Yaw, 0.f).Vector() * Crete - FVector(0, 0, 14.f * Chute * Chute), FRotator(0.f, P.Rot.Yaw, 0.f));
+		P.Comp->SetRelativeScale3D(FVector(Long / 100.f * (1.f - 0.6f * Fin), FMath::Max(0.01f, P.Scale.Y * Crete / 100.f * (1.f - Fin)), FMath::Max(0.01f, P.Scale.Z * Haut)));
+		ArcClay::Tint(P.Comp, P.Color, FMath::Lerp(P.Glow, P.GlowEnd, K));
+		return;
+	}
 	const float Travel = P.Drag > 0.01f ? (1.f - FMath::Exp(-P.Drag * T)) / P.Drag : T;
 	FVector L = P.Pos + P.Velocity * Travel;
 	L.Z = FMath::Max(L.Z - 0.5f * P.Gravity * T * T, FMath::Max(P.FloorZ, -1e6f));

@@ -128,13 +128,19 @@ void AArcFx::RingSteel(UWorld* W, const FVector& Loc, float Radius, const FLinea
 	const float S = Radius / 100.f;
 	const FLinearColor TonVif = ArcCoups::Franche(Color, 1.9f), TonSombre = ArcCoups::Franche(Color, 2.6f) * 0.6f;
 
-	// bourrelet qui court jusqu'au bord exact, puis s'enfonce dans le sol
-	FArcFxPart& P = F->Add(Radius > 300.f ? TEXT("onde_fine") : TEXT("onde"), FVector(0, 0, 8), FVector(S, S, FMath::Clamp(S * 0.5f, 1.2f, 2.6f)), TonVif, 0.7f, InLife);
-	P.From = 0.2f; P.Grow = 0.6f; P.To = 0.98f;
-	P.Gravity = 90.f / FMath::Square(InLife);
+	// une seule vague de pâte soulevée, du centre jusqu'au bord exact ; le tourbillon garde son bourrelet, car ses lames remplissent déjà le cercle
+	// (teintes pâles, comme la pluie de flèches : la zone montre déjà sa limite, quelques mottes suffisent)
+	const bool bTourbillon = ArcClay::StyleOf(Color) == EArcStyle::Sang && Color.B > 0.2f;
+	if (bTourbillon)
+	{
+		FArcFxPart& P = F->Add(TEXT("onde_fine"), FVector(0, 0, 8), FVector(S, S, FMath::Clamp(S * 0.5f, 1.2f, 2.6f)), TonVif, 0.7f, InLife);
+		P.From = 0.2f; P.Grow = 0.6f; P.To = 0.98f;
+		P.Gravity = 90.f / FMath::Square(InLife);
+	}
+	else if (Color.B < 0.55f) F->AddWave(TEXT("pan_choc"), Radius, FMath::Clamp(Radius * 0.2f, 35.f, 110.f), TonVif, TonVif * 0.75f, 0.5f);
 
 	// tourbillon du guerrier : trois vraies lames qui tournent (le cri de guerre, plus orangé, n'en a pas)
-	if (ArcClay::StyleOf(Color) == EArcStyle::Sang && Color.B > 0.2f)
+	if (bTourbillon)
 	{
 		for (int32 i = 0; i < 3; ++i)
 		{
@@ -144,7 +150,7 @@ void AArcFx::RingSteel(UWorld* W, const FVector& Loc, float Radius, const FLinea
 			L.From = 0.5f; L.Grow = 0.3f; L.To = 0.6f;
 		}
 	}
-	const int32 N = FMath::Clamp(int32(Radius / 32.f), 9, 16);
+	const int32 N = FMath::Clamp(int32(Radius / 50.f), 5, 10);
 	for (int32 i = 0; i < N; ++i)
 	{
 		const FVector Out = FRotator(0.f, 360.f * i / N + FMath::FRandRange(-9.f, 9.f), 0.f).Vector();

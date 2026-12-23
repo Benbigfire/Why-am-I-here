@@ -44,6 +44,7 @@ void AArcVitrine::StartIfAsked(UWorld* W)
 	V->Folder = FPaths::ProjectSavedDir() / TEXT("Vitrine");
 	FParse::Value(FCommandLine::Get(), TEXT("ArcVitrineDossier="), V->Folder);
 	FParse::Value(FCommandLine::Get(), TEXT("ArcVitrineZoom="), V->Zoom); // 1 = distance du jeu
+	V->bFilm = FParse::Param(FCommandLine::Get(), TEXT("ArcVitrineFilm")); // toutes les images à 30/s, pour en faire une vidéo
 }
 
 void AArcVitrine::Clean()
@@ -157,6 +158,11 @@ void AArcVitrine::Tick(float DeltaSeconds)
 		Shot = 0;
 		H->TeleportTo(Home, FRotator::ZeroRotator, false, true);
 		Play(Names[Index]);
+		return;
+	}
+	if (bFilm)
+	{
+		if (Pass == 1 && ++Frame % 2 == 0) FScreenshotRequest::RequestScreenshot(Folder / FString::Printf(TEXT("film_%05d.png"), Frame / 2), false, false);
 		return;
 	}
 	if (Pass == 1 && Shot < UE_ARRAY_COUNT(ShotTimes) && T >= ShotTimes[Shot] - 0.001f)

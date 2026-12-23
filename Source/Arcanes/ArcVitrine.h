@@ -37,5 +37,7 @@ private:
 	float T = 0.f;
 	float Warm = 0.f;
 	float Zoom = 0.7f;
+	bool bFilm = false;
+	int32 Frame = 0;
 	FVector Home = FVector::ZeroVector;
 };

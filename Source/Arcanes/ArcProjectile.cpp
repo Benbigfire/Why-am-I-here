@@ -164,6 +164,7 @@ void AArcProjectile::AddLight(float Intensity, float Radius)
 	Light->SetAttenuationRadius(Radius);
 	Light->SetLightColor(Color);
 	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
 	Light->RegisterComponent();
 	LightPeak = Intensity;
 }
@@ -410,7 +411,7 @@ void AArcProjectile::PoseLook()
 		if (P.bTail) Sc.X *= FMath::Clamp(Gone / (P.Scale.X * 100.f), 0.05f, 1.f);
 		P.Comp->SetRelativeScale3D(Sc);
 	}
-	if (Light) Light->SetIntensity(LightPeak * (0.85f + 0.15f * FMath::Sin(T * 25.f)));
+	if (Light) Light->SetIntensity(LightPeak * (0.93f + 0.07f * FMath::Sin(T * 9.f)));
 }
 void AArcProjectile::Tick(float DeltaSeconds)
 {

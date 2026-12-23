@@ -7,6 +7,7 @@
 #include "ArcPlayerState.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
+#include "ArcDeck.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -72,6 +73,7 @@ void AArcCharacterBase::BeginPlay()
 	StatusLight->SetIntensityUnits(ELightUnits::Candelas);
 	StatusLight->SetAttenuationRadius(500.f);
 	StatusLight->SetCastShadows(false);
+	Arc::SoftLight(StatusLight);
 	StatusLight->SetIntensity(0.f);
 	StatusLight->RegisterComponent();
 }
@@ -681,11 +683,11 @@ void AArcCharacterBase::UpdateTint(float Dt)
 	float Glow = 0.f;
 	FLinearColor LightCol = FLinearColor::Black;
 	float LightI = 0.f;
-	const float Flick = 0.6f + 0.4f * FMath::Sin(TintPhase * 22.f);
+	const float Flick = 0.85f + 0.15f * FMath::Sin(TintPhase * 8.f); // plus vite et plus fort, un groupe en feu devenait un stroboscope
 
 	if (HasStatus(EArcStatus::Frozen)) { Over = FLinearColor(0.75f, 0.95f, 1.f, 0.85f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
-	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 4.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 60.f * Flick; }
-	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 6.f * Flick; LightCol = Over; LightI = 70.f * Flick; }
+	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 4.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 35.f * Flick; }
+	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 6.f * Flick; LightCol = Over; LightI = 35.f * Flick; }
 	else if (HasStatus(EArcStatus::Poisoned)) { Over = FLinearColor(0.4f, 1.f, 0.2f, 0.4f); Glow = 1.f; LightCol = Over; LightI = 8.f; }
 	else if (HasStatus(EArcStatus::Oiled)) { Over = FLinearColor(0.25f, 0.16f, 0.05f, 0.55f); }
 	else if (HasStatus(EArcStatus::Frenzy)) { Over = FLinearColor(1.f, 0.1f, 0.05f, 0.35f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
@@ -707,6 +709,6 @@ void AArcCharacterBase::UpdateTint(float Dt)
 	if (StatusLight)
 	{
 		StatusLight->SetLightColor(LightCol);
-		StatusLight->SetIntensity(LightI);
+		StatusLight->SetIntensity(UArcDeck::IsFast() ? 0.f : LightI); // éclairage allégé : la teinte du corps suffit
 	}
 }

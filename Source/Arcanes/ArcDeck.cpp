@@ -7,6 +7,14 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
+namespace
+{
+	bool GFast = false;
+}
+
+bool UArcDeck::IsFast() { return GFast; }
+void UArcDeck::SetFast(bool bFast) { GFast = bFast; }
+
 bool UArcDeck::IsDeck()
 {
 	// Steam pose cette variable sur la console, et Proton la transmet au jeu Windows
@@ -16,12 +24,13 @@ bool UArcDeck::IsDeck()
 void UArcDeck::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	if (GIsEditor || !IsDeck()) return;
+	GFast = !GIsEditor && IsDeck();
+	if (!GFast) return;
 
 	// Unreal a déjà lu les réglages du joueur : on les remplace à chaque lancement
 	UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!S) return;
-	S->SetResolutionScaleValueEx(65.f); // si la résolution dynamique, plus bas, n'est pas prise en charge
+	S->SetResolutionScaleValueEx(60.f); // si la résolution dynamique, plus bas, n'est pas prise en charge
 	S->SetViewDistanceQuality(2);
 	S->SetAntiAliasingQuality(1);
 	S->SetShadowQuality(1); // 0 supprimerait toutes les ombres
@@ -29,7 +38,7 @@ void UArcDeck::Initialize(FSubsystemCollectionBase& Collection)
 	S->SetReflectionQuality(0);
 	S->SetPostProcessingQuality(1);
 	S->SetTextureQuality(2);
-	S->SetVisualEffectQuality(1);
+	S->SetVisualEffectQuality(0);
 	S->SetFoliageQuality(0);
 	S->SetShadingQuality(1);
 	S->ApplyNonResolutionSettings();
@@ -45,10 +54,11 @@ void UArcDeck::Initialize(FSubsystemCollectionBase& Collection)
 		{ TEXT("r.Shadow.CSM.MaxCascades"), 1.f }, // ombres de la lune : une seule passe sur les personnages
 		{ TEXT("r.Shadow.MaxCSMResolution"), 1024.f },
 		{ TEXT("r.AmbientOcclusionLevels"), 0.f },
+		{ TEXT("r.BloomQuality"), 2.f },
 		// L'image perd en finesse pendant les gros combats, puis la retrouve. L'ATH reste toujours net.
 		{ TEXT("r.DynamicRes.MinScreenPercentage"), 50.f },
-		{ TEXT("r.DynamicRes.MaxScreenPercentage"), 80.f },
-		{ TEXT("r.DynamicRes.FrameTimeBudget"), 15.5f }, // en ms : vise 60 images par seconde (16,6 ms), avec un peu de marge
+		{ TEXT("r.DynamicRes.MaxScreenPercentage"), 70.f },
+		{ TEXT("r.DynamicRes.FrameTimeBudget"), 10.8f }, // en ms : vise les 90 images par seconde de l'écran OLED (11,1 ms)
 		{ TEXT("r.DynamicRes.OperationMode"), 2.f }
 	};
 	for (const FSetting& X : Settings)

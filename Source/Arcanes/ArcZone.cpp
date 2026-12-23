@@ -344,6 +344,7 @@ void AArcZone::BuildLook()
 		Light->SetLightColor(LightCol);
 		Light->SetIntensity(LightI);
 		Light->SetCastShadows(false);
+		Arc::SoftLight(Light);
 		Light->RegisterComponent();
 	}
 	Animate();
@@ -463,7 +464,7 @@ void AArcZone::Animate()
 	}
 	if (Light && (Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine))
 	{
-		Light->SetIntensity(27.f + 7.f * FMath::Sin(T * 17.f) + 4.f * FMath::Sin(T * 29.f));
+		Light->SetIntensity(27.f + 2.5f * FMath::Sin(T * 5.f) + 1.5f * FMath::Sin(T * 11.f));
 	}
 }
 

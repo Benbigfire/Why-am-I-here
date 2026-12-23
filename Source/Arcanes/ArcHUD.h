@@ -120,6 +120,7 @@ private:
 	float HurtFlash = 0.f;
 	float HappyLeft = 0.f;
 	int32 LastLevel = 0;
+	FName PortraitsOf; // classe dont les visages sont déjà chargés
 	float FeedY = 0.f;
 	TArray<float> ReadyPop;
 	TArray<bool> WasReady;

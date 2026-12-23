@@ -38,11 +38,14 @@ def texte(C,s,y,f,col,al):
     if al<.02: return
     L=Image.new('L',(700,60)); ImageDraw.Draw(L).text((350,30),s,font=f,fill=255,anchor='mm',stroke_width=3); C.paste((18,12,20),(CX-350,y-30),L.point(lambda v:int(v*al)))
     L=Image.new('L',(700,60)); ImageDraw.Draw(L).text((350,30),s,font=f,fill=255,anchor='mm'); C.paste(col,(CX-350,y-30),L.point(lambda v:int(v*al)))
+def plaque(C,al):
+    w=len(NOM)*23*.56+56; im=Image.open(os.path.join(R,'Art/ath/T_Ath_barre_boss.png')).convert('RGBA'); kx,ky=w/(im.width/2-48),34/(im.height/2-48)
+    im=im.resize((round(im.width/2*kx),round(im.height/2*ky)),Image.LANCZOS); C.paste(im,(round(CX-im.width/2),round(CY+50-im.height/2)),im.getchannel('A').point(lambda v:int(v*al)))
 def etat(e):
     x,fu=e&1,e>>1
     return {1:'À découvert' if x else 'Immergée : presque invulnérable',2:'Version extrême' if fu else 'Mi-homme, mi-merde',5:'Au sol : vulnérable !' if x else 'En vol'}.get(b,'')
 def image(f):
-    al,e,p,Q=f; C=bg.copy(); [dessine(C,q) for q in Q]; texte(C,NOM,CY+49,f1,(255,225,175),al); p>.041 and texte(C,etat(e),CY+75,f2,(205,198,186),al); return C
+    al,e,p,Q=f; C=bg.copy(); [dessine(C,q) for q in Q]; plaque(C,al); texte(C,NOM,CY+50,f1,(255,225,175),al); p>.041 and texte(C,etat(e),CY+80,f2,(205,198,186),al); return C
 if out.endswith('.png'):
     V=[image(F[int(t*FPS)]).crop((400,0,1520,260)) for t in ts]; S=Image.new('RGB',(1120,260*len(V))); [S.paste(v,(0,260*i)) for i,v in enumerate(V)]; S.save(out)
 else:

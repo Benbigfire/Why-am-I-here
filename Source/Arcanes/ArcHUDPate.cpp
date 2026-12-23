@@ -210,6 +210,12 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 	if (Def)
 	{
 		// le visage réagit : coup reçu, niveau gagné, mort
+		if (PortraitsOf != Def->Id)
+		{
+			// tous les visages d'avance : chargé au moment de s'en servir, le premier laissait le cadre vide
+			PortraitsOf = Def->Id;
+			for (const TCHAR* M : { TEXT(""), TEXT("_mort"), TEXT("_touche"), TEXT("_content") }) Tex(FName(*(TEXT("T_Portrait_") + Def->Id.ToString() + M)));
+		}
 		if (Me->GetLevel() > LastLevel && LastLevel > 0) HappyLeft = 2.f;
 		LastLevel = Me->GetLevel();
 		HappyLeft = FMath::Max(0.f, HappyLeft - Dt);

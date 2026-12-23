@@ -104,8 +104,12 @@ bool AArcHUD::DrawBossBar(const AArcGameState& G, float Cx, float Room, float Dt
 	if (AnnAge >= 4.f)
 	{
 		const float A = BossBar.Alpha();
-		Txt(BossBarName, Cx, Cy + 36.f * S, FLinearColor(1.f, 0.75f, 0.45f, A), 26.f, 0.9f * U, true);
-		if (Boss && !Boss->IsDead()) Txt(BossStateLine(*Boss), Cx, Cy + 36.f * S + 28.f * U, FLinearColor(0.6f, 0.56f, 0.5f, A), 17.f, U, true);
+		// plaque sombre : le nom reste lisible sur l'eau électrifiée comme sur la lave
+		const float Px = 23.f * U, Ny = Cy + 36.f * S + 14.f * U;
+		const float W = FMath::Min(Room - 12.f * U, BossBarName.Len() * Px * 0.56f + 56.f * U);
+		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Ny - 17.f * U, W, 34.f * U, FLinearColor(1.f, 1.f, 1.f, A));
+		Say(BossBarName, Cx, Ny, Px, FLinearColor(1.f, 0.8f, 0.52f, A), 0.5f, true, W - 24.f * U);
+		if (Boss && !Boss->IsDead()) Txt(BossStateLine(*Boss), Cx, Cy + 36.f * S + 34.f * U, FLinearColor(0.92f, 0.86f, 0.74f, A), 17.f, U, true);
 	}
 	return true;
 }

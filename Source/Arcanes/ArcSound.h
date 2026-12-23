@@ -44,7 +44,7 @@ namespace ArcSound
 	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume = 1.f, float Pitch = 1.f);
 }
 
-/** Ambiance sonore locale : nappe grave, gouttes autour du joueur, échos lointains, réverbération du donjon. */
+/** Ambiance sonore locale : seulement la réverbération du donjon, aucun son qui se répète. */
 UCLASS()
 class ARCANES_API AArcAmbience : public AActor
 {
@@ -54,16 +54,8 @@ public:
 	AArcAmbience();
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-	virtual void Tick(float DeltaSeconds) override;
 
 private:
-	FVector ListenerSpot() const;
-
 	UPROPERTY()
 	TObjectPtr<UReverbEffect> Reverb = nullptr;
-
-	float NextDrip = 1.f;
-	float NextDrone = 0.f;
-	float NextFar = 12.f;
-	float NextTheme = 8.f;
 };

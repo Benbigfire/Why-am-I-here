@@ -120,13 +120,11 @@ void AArcGameState::MulticastBeam_Implementation(FVector A, FVector B, FLinearCo
 void AArcGameState::MulticastTelegraph_Implementation(FVector Loc, float Radius, float Life, FLinearColor Color)
 {
 	AArcFx::Telegraph(GetWorld(), Loc, Radius, Life, Color);
-	ArcSound::Play(this, EArcSfx::Warn, Loc, 0.6f);
 }
 
 void AArcGameState::MulticastTelegraphLine_Implementation(FVector A, FVector B, float Width, float Life)
 {
 	AArcFx::TelegraphLine(GetWorld(), A, B, Width, Life);
-	ArcSound::Play(this, EArcSfx::Warn, A, 0.6f);
 }
 
 void AArcGameState::MulticastSplash_Implementation(FVector Loc, float Radius)

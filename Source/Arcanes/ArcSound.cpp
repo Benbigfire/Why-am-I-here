@@ -1,6 +1,4 @@
 #include "ArcSound.h"
-#include "ArcArena.h"
-#include "ArcGameState.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/ReverbEffect.h"
@@ -427,8 +425,8 @@ namespace ArcSound
 
 AArcAmbience::AArcAmbience()
 {
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.TickInterval = 0.1f;
+	// Volontairement aucun son qui revient tout seul (nappe, gouttes, grondements, vent, enclume) : c'était pénible en jeu.
+	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
@@ -456,66 +454,4 @@ void AArcAmbience::EndPlay(const EEndPlayReason::Type Reason)
 {
 	UGameplayStatics::DeactivateReverbEffect(this, TEXT("ArcDonjon"));
 	Super::EndPlay(Reason);
-}
-
-FVector AArcAmbience::ListenerSpot() const
-{
-	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (PC && PC->GetPawn()) return PC->GetPawn()->GetActorLocation();
-	if (PC && PC->PlayerCameraManager) return PC->PlayerCameraManager->GetCameraLocation() * FVector(1, 1, 0);
-	return AArcArena::HeroSpawn(0);
-}
-
-void AArcAmbience::Tick(float DeltaSeconds)
-{
-	Super::Tick(DeltaSeconds);
-	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
-	const int32 Kind = AArcArena::Theme(G ? G->Floor : 1).Kind;
-	const FVector L = ListenerSpot();
-
-	NextDrone -= DeltaSeconds;
-	if (NextDrone <= 0.f)
-	{
-		ArcSound::Play2D(this, EArcSfx::Drone, 0.45f);
-		NextDrone = 5.4f; // les nappes de 7 s se chevauchent : fond continu
-	}
-
-	NextDrip -= DeltaSeconds;
-	if (NextDrip <= 0.f)
-	{
-		const float A = FMath::FRand() * 2.f * PI;
-		const float D = FMath::FRandRange(500.f, 2200.f);
-		ArcSound::Play(this, EArcSfx::Drip, L + FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 0.f), FMath::FRandRange(0.3f, 0.7f));
-		NextDrip = Kind == 0 ? FMath::FRandRange(0.4f, 1.6f) : FMath::FRandRange(1.f, 3.f);
-	}
-
-	NextFar -= DeltaSeconds;
-	if (NextFar <= 0.f)
-	{
-		// quelque chose rôde plus loin dans le noir
-		const float A = FMath::FRand() * 2.f * PI;
-		const FVector P = L + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 3500.f;
-		ArcSound::Play(this, FMath::FRand() < 0.6f ? EArcSfx::Roar : EArcSfx::Thump, P, 0.35f);
-		NextFar = FMath::FRandRange(18.f, 40.f);
-	}
-
-	NextTheme -= DeltaSeconds;
-	if (NextTheme <= 0.f)
-	{
-		if (Kind == 1)
-		{
-			ArcSound::Play2D(this, EArcSfx::Wind, 0.4f);
-			NextTheme = FMath::FRandRange(6.f, 12.f);
-		}
-		else if (Kind == 2)
-		{
-			const float A = FMath::FRand() * 2.f * PI;
-			ArcSound::Play(this, EArcSfx::Anvil, L + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 2800.f, 0.4f);
-			NextTheme = FMath::FRandRange(4.f, 9.f);
-		}
-		else
-		{
-			NextTheme = 10.f;
-		}
-	}
 }

@@ -566,7 +566,8 @@ void AArcHero::RollOffers()
 	};
 
 	TArray<FName> New = ArcData::LearnableSpells(ClassId);
-	New.RemoveAll([this](const FName& Id) { return Spells.Contains(Id); });
+	const FName Relic = Kit.Abilities.IsValidIndex(ArcData::RelicSlot) ? Kit.Abilities[ArcData::RelicSlot].Id : FName();
+	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Id == Relic; });
 
 	// niveau 5 : le 3e emplacement s'ouvre, les trois cartes sont des sorts (d'abord ceux de la classe)
 	if (Level >= ArcData::ThirdSpellLevel && Spells.Num() < ArcData::MaxSpells)

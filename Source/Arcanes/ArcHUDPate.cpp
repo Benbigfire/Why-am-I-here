@@ -347,14 +347,15 @@ void AArcHUD::DrawEffect(const FArcEffectInfo& E, float X, float Y)
 	{
 		Say(E.Name, Tx, Y + 20 * U, 26.f * U, E.Color, 0.f, false, W);
 		Say(E.Text, Tx, Y + 44 * U, 19.f * U, UiSoft, 0.f, false, W, true);
-		const int32 N = FMath::Clamp(FMath::RoundToInt32(E.Seconds), 1, 8); // une bille = une seconde
-		Balls(Tx + 2 * U, Y + 68 * U, 14.f * U, N, N, E.Color);
-		Say(UiSeconds(E.Seconds), Tx + (12 + N * 18) * U, Y + 68 * U, 18.f * U, UiBone, 0.f, false, W - (12 + N * 18) * U, true);
+		const int32 N = FMath::Clamp(FMath::RoundToInt32(E.Seconds), 1, 10); // une bille = une seconde
+		const float D = N > 8 ? 11.f : 14.f;
+		Balls(Tx + 2 * U, Y + 68 * U, D * U, N, N, E.Color);
+		Say(UiSeconds(E.Seconds), Tx + (12 + N * D * 1.28f) * U, Y + 68 * U, 18.f * U, UiBone, 0.f, false, W - (12 + N * D * 1.28f) * U, true);
 	}
 	else
 	{
-		Say(E.Name, Tx, Y + 30 * U, 26.f * U, E.Color, 0.f, false, W);
-		Say(E.Text, Tx, Y + 58 * U, 19.f * U, UiSoft, 0.f, false, W, true);
+		Say(E.Name, Tx, Y + 21 * U, 26.f * U, E.Color, 0.f, false, W);
+		Paragraph(E.Text, Tx, Y + 45 * U, W, 18.f * U, UiSoft, 2, 0.f);
 	}
 }
 
@@ -365,7 +366,7 @@ void AArcHUD::DrawCard(const FArcCard& C, float X, float Y, bool bHover, const F
 	Piece(TEXT("carte"), X, Y, W, 720.f * U);
 	Piece(TEXT("illustration"), X + 24 * U, Y + 24 * U, 392.f * U, 200.f * U, UiPlate(C.Color));
 	const bool bPortrait = C.Icon.ToString().StartsWith(TEXT("T_Portrait_"));
-	Icon(C.Icon, Mx, Y + 124 * U, (bPortrait ? 196.f : 186.f) * U, C.Color);
+	Icon(C.Icon, Mx, Y + 124 * U, (bPortrait ? 268.f : 186.f) * U, C.Color);
 	if (!Badge.IsNone()) Icon(Badge, Mx + 84 * U, Y + 176 * U, 84.f * U, C.Color);
 
 	Piece(TEXT("texte"), X + 20 * U, Y + 240 * U, 400.f * U, 402.f * U);

@@ -409,11 +409,13 @@ void AArcGameMode::UpdateChoicePause()
 		// ne rend la main que lorsque plus personne ne choisit
 		bChoicePause = SetPause(Cast<APlayerController>(Choosing[0]->GetController()), FCanUnpause::CreateWeakLambda(this, [this]() { return !bChoicePause; }));
 		ChoiceEnd = Real + CoopSeconds;
+		GetWorldSettings()->ForceNetUpdate(); // l'heure du jeu s'arrête : sans ça, les invités n'apprendraient jamais la pause
 	}
 	else if (Choosing.Num() == 0 && bChoicePause)
 	{
 		bChoicePause = false;
 		ClearPause();
+		GetWorldSettings()->ForceNetUpdate();
 	}
 	if (!G) return;
 	const uint8 Left = bChoicePause && bCoop ? uint8(FMath::Clamp(FMath::CeilToInt32(ChoiceEnd - Real), 1, 255)) : 0;

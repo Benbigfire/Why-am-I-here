@@ -222,7 +222,7 @@ void AArcEssaiAth::Host(AArcPlayerController* PC, AArcHero* H)
 	UWorld* W = GetWorld();
 	AArcHero* Other = nullptr;
 	for (TActorIterator<AArcHero> It(W); It; ++It) if (*It != H) Other = *It;
-	if (Step > 0 && !Other) { Check(false, TEXT("invite parti")); Finish(); return; }
+	if (Step > 0 && Step < 5 && !Other) { Check(false, TEXT("invite parti")); Finish(); return; }
 	switch (Step)
 	{
 	case 0:
@@ -257,7 +257,7 @@ void AArcEssaiAth::Guest(AArcPlayerController* PC, AArcHero* H)
 	case 3: H->ChooseOffer(0); Next(0.1); break;
 	case 4: if (!bOtherChoosing) break; Next(1.5); break;
 	case 5: Check(W->IsPaused(), TEXT("invite : en pause pendant le choix de l'hote")); Photo(TEXT("coop_invite_attend")); Next(0.1); break;
-	case 6: if (W->IsPaused()) break; Check(!bOtherChoosing, TEXT("invite : reprise")); Next(0.1); break;
+	case 6: if (W->IsPaused()) break; Check(!bOtherChoosing, TEXT("invite : reprise")); Next(0.5); break;
 	default: Finish(); break;
 	}
 }

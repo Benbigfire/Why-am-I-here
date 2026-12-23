@@ -2,6 +2,7 @@
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcFx.h"
 #include "ArcClay.h"
 #include "EngineUtils.h"
@@ -618,7 +619,7 @@ void AArcZone::ServerPulse()
 			}
 			else
 			{
-				C->Heal(HealPerSec * 0.5f, false);
+				AArcPlayerState::CreditHeal(Src, C, C->Heal(HealPerSec * 0.5f, false));
 			}
 		}
 		break;

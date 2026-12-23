@@ -1,5 +1,6 @@
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcHero.h"
 #include "ArcHUD.h"
 #include "ArcMenu.h"
@@ -38,6 +39,7 @@ AArcGameMode::AArcGameMode()
 	PlayerControllerClass = AArcPlayerController::StaticClass();
 	HUDClass = AArcHUD::StaticClass();
 	GameStateClass = AArcGameState::StaticClass();
+	PlayerStateClass = AArcPlayerState::StaticClass();
 	bStartPlayersAsSpectators = false;
 }
 
@@ -398,6 +400,7 @@ void AArcGameMode::ResetRun()
 	{
 		APlayerController* PC = It->Get();
 		if (!PC) continue;
+		if (AArcPlayerState* S = PC->GetPlayerState<AArcPlayerState>()) S->ResetScore();
 		if (APawn* P = PC->GetPawn()) P->Destroy();
 		RestartPlayer(PC);
 	}
@@ -538,7 +541,12 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 	AArcGameState* G = GS();
 	UWorld* W = GetWorld();
 	AArcMonster* M = Cast<AArcMonster>(Victim);
-	if (!M) return; // les héros reviennent via Tick
+	if (!M)
+	{
+		if (AArcPlayerState* S = AArcPlayerState::Of(Victim)) S->AddFall();
+		return; // les héros reviennent via Tick
+	}
+	if (AArcPlayerState* S = AArcPlayerState::Of(Killer)) S->AddKill();
 
 	// expérience partagée : la coop ne se dispute pas les éliminations
 	for (AArcHero* H : Heroes())
@@ -704,6 +712,7 @@ void AArcGameMode::OpenStairs()
 
 	const bool bTop = AArcArena::Theme(G->Floor).Kind == 4;
 	G->Phase = EArcPhase::Descent;
+	G->PhaseEnd = Arc::Now(this) + (bTop ? 12.0 : 0.0); // durée du classement au sommet
 	G->bStairsOpen = true;
 	bWaitingNext = true;
 	DescendHold = 0.f;

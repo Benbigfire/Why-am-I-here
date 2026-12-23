@@ -176,7 +176,7 @@ void AArcHUD::DrawHUD()
 			DrawHero(Me, Dt);
 			DrawSlots(Me, Dt);
 		}
-		if (Me->IsDead())
+		if (Me->IsDead() && !ShouldShowScores())
 		{
 			const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 			const bool bLost = G && G->Phase == EArcPhase::Defeat;
@@ -208,6 +208,8 @@ void AArcHUD::DrawHUD()
 		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f, C, LargePx, 1.1f * U, true);
 		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
 	}
+
+	if (!bMenuOpen && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
 	if (HelpAge < 14.f && Me && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))

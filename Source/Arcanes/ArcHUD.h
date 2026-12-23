@@ -56,6 +56,12 @@ private:
 	void DrawHero(AArcHero* Me, float Dt);
 	void DrawSlots(AArcHero* Me, float Dt);
 	void DrawMenus(AArcHero* Me);
+	/** Classement de fin de partie, centré sur Cx à partir de Y : ArcHUDScores.cpp. */
+	void DrawScores(float Cx, float Y, float MaxW);
+	/** Place que prendra DrawScores, pour poser des boutons dessous. */
+	float ScoresHeight(float MaxW) const;
+	/** Groupe tombé, ou tour vaincue (quelques secondes). */
+	bool ShouldShowScores() const;
 	// couch coop : ArcHUDCouch.cpp
 	void DrawHiddenHero(AArcHero* H);
 	void DrawCouchPanel(AArcHero* H, float Cx);

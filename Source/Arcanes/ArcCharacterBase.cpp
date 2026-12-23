@@ -681,8 +681,8 @@ void AArcCharacterBase::UpdateTint(float Dt)
 	const float Flick = 0.85f + 0.15f * FMath::Sin(TintPhase * 8.f); // plus vite et plus fort, un groupe en feu devenait un stroboscope
 
 	if (HasStatus(EArcStatus::Frozen)) { Over = FLinearColor(0.75f, 0.95f, 1.f, 0.85f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
-	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 4.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 35.f * Flick; }
-	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 6.f * Flick; LightCol = Over; LightI = 35.f * Flick; }
+	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 2.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 35.f * Flick; }
+	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 2.5f * Flick; LightCol = Over; LightI = 35.f * Flick; }
 	else if (HasStatus(EArcStatus::Poisoned)) { Over = FLinearColor(0.4f, 1.f, 0.2f, 0.4f); Glow = 1.f; LightCol = Over; LightI = 8.f; }
 	else if (HasStatus(EArcStatus::Oiled)) { Over = FLinearColor(0.25f, 0.16f, 0.05f, 0.55f); }
 	else if (HasStatus(EArcStatus::Frenzy)) { Over = FLinearColor(1.f, 0.1f, 0.05f, 0.35f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
@@ -690,7 +690,9 @@ void AArcCharacterBase::UpdateTint(float Dt)
 
 	const bool bWet = HasStatus(EArcStatus::Wet);
 	const double Now = GetWorld()->GetTimeSeconds();
-	const float HurtK = FMath::Clamp(1.f - float(Now - LastHurtLocal) / 0.12f, 0.f, 1.f);
+	// Éclat d'un coup reçu : bref, et pas plus de trois par seconde. Sous des coups répétés, un ogre restait blanc, sans relief.
+	if (Now - LastHurtLocal < 0.06 && Now - FlashAt > 0.33) FlashAt = Now;
+	const float HurtK = FMath::Clamp(1.f - float(Now - FlashAt) / 0.12f, 0.f, 1.f);
 
 	for (FArcTintPart& P : Tints)
 	{
@@ -698,8 +700,8 @@ void AArcCharacterBase::UpdateTint(float Dt)
 		FLinearColor C = P.Base;
 		if (bWet) C *= 0.6f;
 		C = FMath::Lerp(C, FLinearColor(Over.R, Over.G, Over.B), Over.A);
-		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.8f);
-		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 5.f);
+		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.5f);
+		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 1.2f);
 	}
 	if (StatusLight)
 	{

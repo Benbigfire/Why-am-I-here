@@ -97,7 +97,7 @@ def faces(r,h,S,glow=None,ball=None,dx=.1,z=0.,rx=.05,rz=.08,mz=-.12,mw=.09,mcol
                         sph((X,Y,z),[c*1.05 for c in R0],lid,p,seg=20)
                         c=1 if k=='content' else 0; B2=(X,Y,z,*[c_*1.05 for c_ in R0])
                         pts=[(X-a*.75,z-b*.2),(X,z+b*.28),(X+a*.75,z-b*.2)] if c else [(X+a*.6,z+b*.45),(X-a*.45,z),(X+a*.6,z-b*.45)]
-                        line(B2,pts,a*.13,dk,p,.004)
+                        line(B2,pts,a*.13,dk,p,.004+a*.07)
                     elif k!='peur':
                         prof=[(math.cos(math.pi/2*i/6),math.sin(math.pi/2*i/6)) for i in range(7)]; prof[-1]=(.0005,1)
                         L_=lathe(prof,lid,p,seg=20,sub=0,loc=(X,Y,z),scale=[c*1.1 for c in R0]); L_.data.transform(Euler((math.radians(th),math.radians(s*ti),0)).to_matrix().to_4x4())

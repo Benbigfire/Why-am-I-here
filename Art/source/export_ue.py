@@ -9,9 +9,9 @@ OUT='/home/user/why-am-i-here/Art/'
 NOM={'root':'racine','body':'corps','head':'tete','handL':'bras_d','handR':'bras_d','footL':'jambe_g','footR':'jambe_d','weapon':'arme','shield':'bouclier','pot':'casserole','jaw':'machoire','crown':'couronne','mid':'milieu','tip':'bout'}
 # l'export est en miroir (x -> -x) : handR (à droite de l'image) devient la vraie main droite du personnage
 NOM.update(handL='bras_g',handR='bras_d')
-H={'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6}
+H={'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None}
 HEAD={'guerrier':1.37,'mage':1.4,'clerc':1.37,'archer':1.37}  # héros : même échelle, chapeaux et plumet en plus
-BUD={'ogre':14500,'pieuvre':14500}
+BUD={'ogre':14500,'pieuvre':14500,'dragon':14900}
 def props(m):
     b=m.node_tree.nodes['Principled BSDF']; e=b.inputs['Emission Strength'].default_value
     if e: return (*b.inputs['Emission Color'].default_value[:3],min(1,e/1.25))

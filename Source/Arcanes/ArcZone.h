@@ -54,6 +54,7 @@ public:
 	void Extinguish();
 	void SetKind(EArcZoneKind NewKind, float NewDuration);
 	bool IsActive() const;
+	bool IsFire() const { return Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine; }
 	bool Covers(const FVector& P, float Margin = 0.f) const;
 
 private:

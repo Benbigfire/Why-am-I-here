@@ -432,6 +432,11 @@ void AArcProjectile::Tick(float DeltaSeconds)
 			Move->Velocity = ArcAim::Bend(Move->Velocity, GetActorLocation(), To, BendRate * DeltaSeconds);
 		}
 	}
+	// Un tir d'eau ou de froid éteint les feux qu'il survole, sans attendre l'impact.
+	if (!bIgnite && (Ability.Element == EArcElement::Water || Ability.Element == EArcElement::Cold))
+	{
+		ArcRules::DouseFires(GetWorld(), GetActorLocation(), Size);
+	}
 	// L'eau arrête les projectiles : c'est là que le froid gèle et que la foudre électrifie.
 	if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
 	{
@@ -538,6 +543,17 @@ void AArcProjectile::Impact(const FVector& Loc)
 	AArcCharacterBase* Src = Source.Get();
 	const EArcElement El = bIgnite ? EArcElement::Fire : Ability.Element;
 
+	// Avant l'explosion : elle sécherait la flaque censée empêcher le feu de prendre.
+	if (Ability.bLeaveZone)
+	{
+		FArcZoneSpec Z;
+		Z.Kind = Ability.LeaveKind;
+		Z.Radius = Ability.LeaveRadius;
+		Z.Duration = Ability.LeaveDuration;
+		Z.Dps = Ability.LeaveDps;
+		Z.Element = Ability.LeaveKind == EArcZoneKind::Fire ? EArcElement::Fire : EArcElement::None;
+		ArcRules::SpawnZone(W, Loc, Z, Src);
+	}
 	if (Ability.ExplodeRadius > 0.f)
 	{
 		ArcRules::Explode(W, Loc, Ability.ExplodeRadius, Ability.ExplodeDamage * DamageScale, El, Src, Ability.Stun);
@@ -549,16 +565,6 @@ void AArcProjectile::Impact(const FVector& Loc)
 		{
 			GS->MulticastBurst(Loc, FMath::Max(50.f, Size * 2.f), Color);
 		}
-	}
-	if (Ability.bLeaveZone)
-	{
-		FArcZoneSpec Z;
-		Z.Kind = Ability.LeaveKind;
-		Z.Radius = Ability.LeaveRadius;
-		Z.Duration = Ability.LeaveDuration;
-		Z.Dps = Ability.LeaveDps;
-		Z.Element = Ability.LeaveKind == EArcZoneKind::Fire ? EArcElement::Fire : EArcElement::None;
-		ArcRules::SpawnZone(W, Loc, Z, Src);
 	}
 	if (bIgnite)
 	{

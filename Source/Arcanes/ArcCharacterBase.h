@@ -174,6 +174,8 @@ protected:
 
 private:
 	void UpdateWater(float Dt);
+	/** Serveur : une créature de feu touchée par l'eau s'éteint et perd presque toute sa vie. */
+	void Douse();
 	void TryMantle();
 	void ServerStatusTick(float Dt);
 	void UpdateTint(float Dt);
@@ -193,4 +195,5 @@ private:
 	bool bPunched = false;
 	double NextFlinch = 0.0;
 	double NextFreeze = 0.0;
+	double NextDouse = 0.0;
 };

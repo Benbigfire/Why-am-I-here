@@ -280,3 +280,56 @@ def tentacule(loc=(0,0,0),yaw=0,scale=1.):
                 q=Vector(pts[i]).lerp(Vector(pts[i+1]),u); w=W[a+i]*(1-u)+W[a+i+1]*u; d=(Vector(pts[i+1])-Vector(pts[i])).normalized(); nrm=Vector((0,-d.z,d.y)); c=q+nrm*w*.92
                 sph(tuple(c),(w*.34,w*.34,w*.3),mat('#d99ab0',.5),e,seg=14)
     return r
+def dragon(loc=(0,0,0),yaw=0,scale=1.):
+    """Vorgath : à l'échelle du jeu (mètres), nez vers -Y, queue vers +Y. Heaume d'un ancien héros coincé sur une corne."""
+    r=rig('dragon',loc,yaw,scale); b=r.body; b.location=(0,0,2.); m=mat('#8c2a22',.6,scale=1.6); m2=mat('#5c1a1c',.65,scale=1.6); be=mat('#d98a4a',.7,scale=2.); w=mat('#a8472f',.75,scale=1.4); ho=mat(BONE,.7,scale=3.); ember=mat('#ff6a10',emit=1.1)
+    sph((0,.1,0),(1.25,1.9,1.15),m,b,wob=.12)
+    for i in range(5):                                   # plaques du ventre, braises entre elles
+        y=-1.25+i*.55; k=math.sqrt(max(.1,1-((y-.1)/1.95)**2)); sph((0,y,-.42*k-.12),(.82*k,.36,.72*k),be,b,rot=(-14+7*i,0,0))
+        if i<4: sph((0,y+.28,-.42*k-.1),(.8*k,.1,.71*k),ember,b)
+    for i in range(6): y=-1.3+i*.52; k=math.sqrt(max(.05,1-((y-.1)/1.9)**2)); poly([(-.24,0),(.24,0),(.06,.52-.04*i)],.13,ho if i%2 else m2,b,loc=(0,y,1.1*k-.08),rot=(10,0,90),bevel=.03)
+    box((.5,.5,1.05),(.62,.5,.07),mat('#cdbb94',.9),b,rot=(-16,26,30),bevel=.03); box((.5,.5,1.1),(.12,.42,.05),leath(),b,rot=(-16,26,74),bevel=.02)   # pansement
+    # pattes courtes et potelées
+    for n,x,y,k in(('jambe_avg',-.95,-.95,.9),('jambe_avd',.95,-.95,.9),('jambe_arg',-1.05,1.15,1.1),('jambe_ard',1.05,1.15,1.1)):
+        e=empty(n,b,(x,y,-.55)); r[n]=e
+        lathe([(.0005,-1.42),(.36,-1.42),(.42,-1.3),(.34,-1.),(.42,-.5),(.5,0),(.3,.35),(.0005,.42)],m,e,scale=(k,k,1),wob=.05)
+        for j in(-1,0,1): lathe([(.5,0),(.42,.5),(.0005,1)],ho,e,loc=(j*.2*k,-.36*k,-1.3),rot=(100,0,0),scale=(.17,.17,.32),seg=12)
+    # cou, tête
+    c=empty('cou',b,(0,-1.45,.45)); r['cou']=c; tube([(0,.35,-.15),(0,-.2,.35),(0,-.55,.95),(0,-.7,1.45)],[.82,.66,.56,.56],m,c,res=7,wob=.06)
+    for i in range(3): sph((0,-.52-.24*i,.02+.42*i),(.5,.3,.26),be,c,rot=(-30,0,0))
+    for i in range(2): poly([(-.18,0),(.18,0),(.04,.36)],.11,ho if i else m2,c,loc=(0,.24-.3*i,.78+.45*i),rot=(35,0,90),bevel=.03)
+    h=empty('tete',c,(0,-.78,1.55)); r['head']=h
+    sph((0,.05,.15),(1.05,.98,.88),m,h,wob=.06); sph((0,-.85,-.22),(.82,.78,.5),m,h,wob=.04); sph((0,-.8,-.5),(.74,.7,.28),be,h)
+    for s in(-1,1):
+        torus((s*.3,-1.4,.1),.11,.06,m2,h,rot=(50,0,s*14)); sph((s*.3,-1.4,.1),(.09,.08,.09),ember,h,seg=14)
+        lathe([(.5,0),(.42,.5),(.0005,1)],ho,h,loc=(s*.56,-1.28,-.36),rot=(0,0,0),scale=(.17,.15,.34),seg=12)       # crocs
+        o=lathe([(.0005,-1),(.55,-.5),(.62,0),(.35,.5),(.0005,1)],m2,h,loc=(s*1.2,.2,.1),rot=(0,s*72,-s*18),scale=(.3,.12,.5),seg=18)
+    tube([(-.55,.25,.85),(-.8,.55,1.35),(-.75,.8,1.85),(-.5,.85,2.2)],[.25,.2,.12,.015],ho,h,wob=.03)
+    tube([(.55,.25,.85),(.82,.5,1.3),(.88,.62,1.62)],[.25,.2,.17],ho,h,wob=.03); sph((.89,.63,1.66),(.16,.16,.09),mat('#b3a27a',.8),h)       # corne cassée
+    k=empty('heaume',h,(-.73,.82,1.78)); r['heaume']=k; k.rotation_euler=(math.radians(-12),math.radians(16),math.radians(-14))
+    lathe([(.36,-.34),(.38,-.1),(.37,.12),(.24,.34),(.0005,.4)],iron(),k); torus((0,0,-.32),.365,.035,gold(),k); box((0,-.36,.0),(.46,.1,.09),void(),k,bevel=.02); box((0,-.385,-.12),(.07,.06,.36),gold(),k,bevel=.02)
+    faces(r,h,(0,.05,.15,1.05,.98,.88),ball=mat('#ffd23a',emit=.95),dx=.46,z=.42,rx=.34,rz=.37,ey=-.66,mz=-.3,mw=.5,mcol=DARK(),teeth=bone(),tongue=TONG(),bcol=m2,bz=.47,bl=.32,bt=.12,
+          Sm=(0,-.85,-.22,.82,.78,.5),Sb=(0,-.02,.2,1.15,1.12,1.15),lid=m)
+    # queue en trois morceaux, massue d'os au bout
+    p=b; P=[(0,1.55,-.15),(0,1.45,-.35),(0,1.35,-.1)]; W=[.85,.62,.42,.24]
+    for i in range(3):
+        e=empty(f'queue_{i+1}',p,P[i]); r[f'queue_{i+1}']=e; p=e; q=P[i+1] if i<2 else (0,1.3,.35)
+        tube([(0,-.25,.03),(0,q[1]*.5,q[2]*.5-.03),(0,q[1]+.05,q[2])],[W[i],(W[i]+W[i+1])/2,W[i+1]],m,e,res=6,wob=.05)
+        for u in(.25,.75): poly([(-.16,0),(.16,0),(.04,.36-.06*i)],.1,ho if u>.5 else m2,e,loc=(0,q[1]*u,q[2]*u+(W[i]*(1-u)+W[i+1]*u)-.06),rot=(0,0,90),bevel=.025)
+    e=r['queue_3']; sph((0,1.5,.42),(.42,.46,.38),ho,e,wob=.05)
+    for i in range(6): a=i*math.pi/3; lathe([(.5,0),(.4,.5),(.0005,1)],ho,e,loc=(.3*math.cos(a),1.5,.42+.28*math.sin(a)),rot=(0,90-math.degrees(a),0),scale=(.2,.2,.42),seg=10)
+    # ailes en deux morceaux, rapiécées
+    def membrane(pts,par,col):
+        n=len(pts); cx=sum(p[0] for p in pts)/n; cy=sum(p[1] for p in pts)/n; v=[(cx,cy,-.1)]+[(x,y,z) for x,y,z in pts]; f=[(0,1+i,1+(i+1)%n) for i in range(n)]
+        o=mesh(v,f); q=o.modifiers.new('s','SUBSURF'); q.subdivision_type='SIMPLE'; q.levels=q.render_levels=3; q=o.modifiers.new('t','SOLIDIFY'); q.thickness=.09; q.offset=0; return link(o,col,par,wob=.05)
+    for s,g in((-1,'g'),(1,'d')):
+        e=empty('aile_'+g,b,(s*.95,-.35,.75)); r['aile_'+g]=e; S=lambda *p:(p[0]*s,p[1],p[2])
+        membrane([S(0,-.05,0),S(1.3,-.3,.32),S(2.6,-.55,.5),S(2.75,.5,.42),S(2.9,1.75,.3),S(2.1,1.45,.2),S(1.4,1.75,.1),S(.7,1.35,.02),S(0,1.5,0)],e,w)
+        tube([S(-.2,0,-.1),S(1.3,-.33,.36),S(2.6,-.55,.52)],[.3,.21,.2],m,e,res=5); tube([S(1.0,-.2,.3),S(1.3,.8,.24),S(1.4,1.72,.12)],[.12,.09,.05],m2,e)
+        z=empty(f'aile_{g}_bout',e,S(2.6,-.55,.5)); r[f'aile_{g}_bout']=z
+        membrane([S(0,0,0),S(1.3,-.15,.1),S(2.7,.25,.05),S(3.3,1.,-.1),S(2.5,1.1,-.1),S(2.2,2.1,-.18),S(1.4,1.75,-.18),S(.9,2.6,-.2),S(.3,2.3,-.2),S(.15,1.1,-.1)],z,w)
+        for q in([(0,0,0),(1.4,-.17,.13),(3.3,1.,-.08)],[(0,0,0),(1.2,.9,.0),(2.2,2.1,-.16)],[(0,0,0),(.55,1.3,-.06),(.9,2.6,-.18)]): tube([S(*p) for p in q],[.17,.11,.04],m2,z)
+        lathe([(.5,0),(.42,.5),(.0005,1)],ho,z,loc=(0,-.1,.02),rot=(70,0,0),scale=(.24,.24,.5),seg=12)
+    box((1.75,.75,.3),(.62,.55,.1),mat('#cdbb94',.9),r['aile_d'],rot=(-4,-12,18),bevel=.03)
+    for i in range(3): box((1.55+.2*i,.42,.37),(.05,.2,.05),void(),r['aile_d'],rot=(0,-12,18),bevel=.01)
+    return r

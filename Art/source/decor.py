@@ -176,11 +176,23 @@ def tapis():
     for q in(-1,1):
         for i in range(9): tube([((i-4)*.23,q*1.58,.02),((i-4)*.23+R.uniform(-.04,.04),q*1.74,.015)],.022,mat('#c8b48a',.95),b)
     return r
+def bombe_puante():
+    """Projectile de Micacaël : petit tas en boule, mèche de vapeur toxique"""
+    r=base('b'); b=r.body; tas(b,mat(CACA,.4),.16,.05,-.2,.24,2.2,.13,.07,wob=.02)
+    for x,y,z,s in((.2,-.12,-.02,.055),(-.2,-.1,.02,.045),(.02,-.25,-.08,.05),(-.05,.24,-.02,.05),(.1,-.12,.18,.035)): sph((x,y,z),(s,s,s),mat(SLIME,emit=1.2),b,seg=12)
+    return r
+def pot_chocolat():
+    """Projectile de Micacaël, le bon : pot de pâte à tartiner qui déborde (étiquette inventée, une noisette)"""
+    r=base('p'); b=r.body; ch=mat('#4a2310',.25); lathe([(.0005,-.25),(.19,-.25),(.23,-.2),(.23,.1),(.2,.17),(.0005,.17)],ch,b,wob=.01)
+    lathe([(.0005,.16),(.21,.16),(.22,.2),(.0005,.24)],ch,b,wob=.03); shell([(.237,-.15),(.237,.06)],mat('#f2e6c4',.8),b,th=.02)
+    sph((0,-.25,-.04),(.075,.03,.08),mat('#c98a3c',.5),b,seg=14); sph((0,-.265,.025),(.05,.025,.025),mat('#7a4a1e',.6),b,seg=12)
+    for a,l in((.6,.16),(2.4,.22),(4.4,.18)): tube([(.19*math.cos(a),.19*math.sin(a),.2),(.25*math.cos(a),.25*math.sin(a),.12),(.255*math.cos(a),.255*math.sin(a),.15-l)],[.045,.035,.045],ch,b)
+    tube([(.05,.02,.2),(.12,.06,.36),(.16,.08,.46)],[.02,.018,.035],mat('#e8c25a',.3,.6),b); return r
 DECOR={'dalle_1':lambda:dalle(0),'dalle_2':lambda:dalle(1),'dalle_3':lambda:dalle(2),'pilier':pilier,'pilier_casse':pilier_casse,'brasero':brasero,'crane':crane,'tas_de_cranes':tas_de_cranes,'os':os_,'champignons':champignons,'bougies':bougies,'caisse':caisse,'pot':pot,'mur':mur,'planche':planche,'banniere':banniere,
  'mur_fenetre':mur_fenetre,'porte':porte,'tableau_1':tableau_1,'tableau_2':tableau_2,'tableau_3':tableau_3,'arche':arche,'bouche':bouche,'fontaine':fontaine,'palissade':palissade,'tas_d_or':tas_d_or,'tombe':tombe,'enclume':enclume,'tapis':tapis,
- 'pave_1':lambda:pave(0),'pave_2':lambda:pave(1),'pave_3':lambda:pave(2),'pave_4':lambda:pave(3)}
+ 'pave_1':lambda:pave(0),'pave_2':lambda:pave(1),'pave_3':lambda:pave(2),'pave_4':lambda:pave(3),'bombe_puante':bombe_puante,'pot_chocolat':pot_chocolat}
 BUDD={'dalle_1':300,'dalle_2':400,'dalle_3':400,'pilier':1500,'pilier_casse':1500,'brasero':1800,'crane':1200,'tas_de_cranes':3000,'os':250,'champignons':700,'bougies':900,'caisse':900,'pot':700,'mur':1500,'planche':200,'banniere':1400,
- 'mur_fenetre':1900,'porte':1800,'tableau_1':1300,'tableau_2':1000,'tableau_3':1500,'arche':2200,'bouche':1200,'fontaine':3200,'palissade':1300,'tas_d_or':2200,'tombe':1300,'enclume':1200,'tapis':900,'pave_1':420,'pave_2':420,'pave_3':420,'pave_4':420}
+ 'mur_fenetre':1900,'porte':1800,'tableau_1':1300,'tableau_2':1000,'tableau_3':1500,'arche':2200,'bouche':1200,'fontaine':3200,'palissade':1300,'tas_d_or':2200,'tombe':1300,'enclume':1200,'tapis':900,'pave_1':420,'pave_2':420,'pave_3':420,'pave_4':420,'bombe_puante':1200,'pot_chocolat':1500}
 if __name__=='__main__':
     from export_ue import *
     import export_ue as X

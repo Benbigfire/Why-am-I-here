@@ -27,6 +27,8 @@ int main()
 	}
 	Scenes.push_back({"pieuvre", EKind::Pieuvre, "pieuvre", 14.f, {{0, "immergee", 0}, {1.6f, "surface", 0}, {4.f, "invoque", 1}, {6.4f, "crache", 0.01f}, {7.6f, "encre", 0.01f}, {9.6f, "coup", 1}, {11.4f, "mort", 0}}});
 	Scenes.push_back({"dragon", EKind::Dragon, "dragon", 19.f, {{0, "ciel", 0}, {1.6f, "soufflec", 1.3f}, {4.2f, "plonge", 0}, {4.9f, "sol", 0}, {7.f, "morsure", .7f}, {9.f, "queue", .9f}, {11.4f, "souffles", 1.f}, {13.8f, "coup", 1}, {14.8f, "monte", 0}, {16.1f, "ciel", 0}, {16.4f, "mort", 0}}});
+	Scenes.push_back({"micacael", EKind::Micacael, "micacael", 15.2f, {{0, "vitesse", 300}, {2.2f, "merde", .8f}, {4.f, "nutella", .8f}, {5.6f, "vitesse", 0}, {6.1f, "poingg", .65f}, {6.75f, "poingd", .5f}, {8.4f, "cri", 1.7f}, {11.4f, "coup", 1}, {12.9f, "mue", 2.2f}}});
+	Scenes.push_back({"micacael_volant", EKind::Micacael, "micacael_volant", 19.f, {{0, "colere", 0}, {1.4f, "vitesse", 435}, {2.6f, "merde", .6f}, {4.2f, "vitesse", 0}, {4.4f, "poingg", .65f}, {5.05f, "poingd", .5f}, {5.55f, "ecrase", .75f}, {7.6f, "tourbillon", 1.f}, {11.8f, "sonne", 1}, {13.8f, "sonne", 0}, {14.f, "cri", 1.7f}, {16.5f, "mort", 0}}});
 
 	printf("{");
 	bool bFirst = true;
@@ -58,6 +60,16 @@ int main()
 				if (Is("invoque")) A.Play(EAct::PieuvreInvoque, E.A);
 				if (Is("crache")) A.Play(EAct::PieuvreCrache, E.A);
 				if (Is("encre")) A.Play(EAct::PieuvreEncre, E.A);
+				if (Is("merde")) A.Play(EAct::MicaMerde, E.A);
+				if (Is("nutella")) A.Play(EAct::MicaNutella, E.A);
+				if (Is("poingg")) A.Play(EAct::MicaPoingG, E.A);
+				if (Is("poingd")) A.Play(EAct::MicaPoingD, E.A);
+				if (Is("ecrase")) A.Play(EAct::MicaEcrase, E.A);
+				if (Is("cri")) A.Play(EAct::MicaCri, E.A);
+				if (Is("mue")) A.Play(EAct::MicaMue, E.A);
+				if (Is("tourbillon")) A.Play(EAct::MicaTourbillon, E.A);
+				if (Is("colere")) In.Boss = EBoss::Colere;
+				if (Is("sonne")) In.bStunned = E.A > 0;
 				if (Is("ciel")) In.Boss = EBoss::Ciel;
 				if (Is("plonge")) In.Boss = EBoss::Plonge;
 				if (Is("sol")) In.Boss = EBoss::Sol;

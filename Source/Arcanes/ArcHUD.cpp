@@ -4,6 +4,7 @@
 #include "ArcMenu.h"
 #include "ArcMonster.h"
 #include "ArcBosses.h"
+#include "ArcMicacael.h"
 #include "ArcGameState.h"
 #include "ArcPickup.h"
 #include "ArcStatusComponent.h"
@@ -337,6 +338,7 @@ void AArcHUD::DrawTop()
 		FString State;
 		if (AArcBossOctopus* O = Cast<AArcBossOctopus>(G->Boss)) State = O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
 		if (AArcBossDragon* D = Cast<AArcBossDragon>(G->Boss)) State = D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
+		if (AArcBossMicacael* Mi = Cast<AArcBossMicacael>(G->Boss)) State = Mi->GetStateLine();
 		Txt(State, Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
 	}
 }
@@ -346,7 +348,7 @@ void AArcHUD::DrawDebug()
 	const TCHAR* Lines[] = {
 		TEXT("DEBUG  (F2 pour fermer)"),
 		TEXT("F3 mode dieu · F4 monstre au curseur · F5 niveau +1 · F6 manche suivante"),
-		TEXT("F7 objet au hasard · F8 boss Matriarche · F9 boss Vorgath · F10 étage suivant"),
+		TEXT("F7 objet au hasard · F8 boss Matriarche · F9 boss Vorgath · F12 boss Micacaël · F10 étage suivant"),
 		TEXT("Console (touche ²) : Arc_Aide pour toutes les commandes"),
 		TEXT("Arc_Monstre <type> · Arc_Statut <statut> · Arc_Element <élément> · Arc_Classe <classe>"),
 		TEXT("Arc_Objet <id> · Arc_Manche <n> · Arc_Tuer · Arc_Heberger · Arc_Rejoindre <ip>"),

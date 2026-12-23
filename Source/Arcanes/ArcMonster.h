@@ -18,7 +18,8 @@ enum class EArcMonsterKind : uint8
 	Ogre,
 	Tentacule,  // membre de la Matriarche
 	Pieuvre,    // boss
-	Dragon      // boss
+	Dragon,     // boss
+	Micacael    // boss
 };
 
 struct FArcMonsterDef

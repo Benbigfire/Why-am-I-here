@@ -20,7 +20,7 @@ namespace
 	TArray<FArcMonsterDef> BuildDefs()
 	{
 		TArray<FArcMonsterDef> D;
-		D.SetNum(int32(EArcMonsterKind::Dragon) + 1);
+		D.SetNum(int32(EArcMonsterKind::Micacael) + 1);
 		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
 		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
 		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.3f, 0.45f, 0.15f);
@@ -62,6 +62,10 @@ namespace
 		auto& Dr = D[int32(EArcMonsterKind::Dragon)];
 		Dr.Name = TEXT("Vorgath, Fléau de Cendre"); Dr.Health = 5200; Dr.Speed = 1400; Dr.Damage = 38; Dr.Cooldown = 2.f; Dr.Range = 450;
 		Dr.bHover = true; Dr.bFire = false; Dr.Radius = 200; Dr.HalfHeight = 200; Dr.XP = 400; Dr.Color = FLinearColor(0.35f, 0.05f, 0.03f);
+
+		auto& Mi = D[int32(EArcMonsterKind::Micacael)];
+		Mi.Name = TEXT("Micacaël"); Mi.Health = 4500; Mi.Speed = 300; Mi.Damage = 22; Mi.Cooldown = 1.6f; Mi.Range = 330;
+		Mi.Radius = 75; Mi.HalfHeight = 140; Mi.XP = 200; Mi.Color = FLinearColor(0.32f, 0.17f, 0.07f);
 		return D;
 	}
 }

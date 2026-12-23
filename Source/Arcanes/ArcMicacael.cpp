@@ -27,6 +27,9 @@ namespace Mica
 	constexpr float MoltTime = 2.2f;
 	constexpr float WhirlWarning = 1.f;
 	constexpr float WhirlRadius = 230.f;
+	constexpr float WhirlEvery = 9.f;
+	constexpr float ThrowRange = 1100.f;    // au-delà, il serait hors de l'écran
+	constexpr float SteadyTime = 4.f;       // après un étourdissement ou un gel, il y résiste un moment
 }
 
 AArcBossMicacael::AArcBossMicacael()
@@ -116,7 +119,14 @@ void AArcBossMicacael::StartMove(EArcMicaMove M)
 	Current = M;
 	bWhirling = false;
 	SpeedMul = bFurious ? 1.45f : 1.f;
+	UpdateGrit();
 	if (M == EArcMicaMove::Marche) Pause = bFurious ? 0.35f : 0.8f;
+}
+
+/** Ses grands gestes vont au bout, et on ne peut pas l'étourdir sans arrêt. Les poings et les lancers restent interruptibles. */
+void AArcBossMicacael::UpdateGrit()
+{
+	bControlImmune = Steady > 0.f || Current == EArcMicaMove::Cri || Current == EArcMicaMove::Mue || Current == EArcMicaMove::Tourbillon;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -151,13 +161,15 @@ void AArcBossMicacael::ChooseMove(AArcCharacterBase* Prey, float Dist)
 	{
 		StartMove(EArcMicaMove::Tourbillon);
 		MoveLeft = Mica::WhirlWarning;
+		WhirlCd = Mica::WhirlEvery;
 		Anim->ServerPlay(EArcMonsterAct::MicaTourbillon, Mica::WhirlWarning);
 		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(Feet(), Mica::WhirlRadius, Mica::WhirlWarning);
 		return;
 	}
 	if (ScreamCd <= 0.f && Dist < 520.f) { StartScream(); return; }
-	if (Dist < 330.f) { PunchIndex = 0; StartPunch(Prey); return; }
-	if (ThrowCd <= 0.f) StartThrow();
+	// « Merde ! » passe avant les poings : c'est son attaque à lui, même au corps à corps
+	if (ThrowCd <= 0.f && Dist < Mica::ThrowRange) { StartThrow(); return; }
+	if (Dist < 330.f) { PunchIndex = 0; StartPunch(Prey); }
 }
 
 void AArcBossMicacael::ThinkAI(float Dt)
@@ -166,6 +178,8 @@ void AArcBossMicacael::ThinkAI(float Dt)
 	ScreamCd -= Dt;
 	WhirlCd -= Dt;
 	Pause -= Dt;
+	Steady -= Dt;
+	UpdateGrit();
 
 	if (Current == EArcMicaMove::Mue)
 	{
@@ -180,7 +194,9 @@ void AArcBossMicacael::ThinkAI(float Dt)
 	}
 	if (!CanAct())
 	{
-		// étourdi ou gelé : son geste est perdu
+		// étourdi ou gelé : son geste est perdu, mais un lancer coupé revient vite
+		Steady = Mica::SteadyTime;
+		if (Current == EArcMicaMove::Lance) ThrowCd = 0.f;
 		if (Current != EArcMicaMove::Marche && Current != EArcMicaMove::Sonne) StartMove(EArcMicaMove::Marche);
 		return;
 	}
@@ -265,7 +281,9 @@ void AArcBossMicacael::Throw()
 {
 	UWorld* W = GetWorld();
 	AArcGameState* GS = ArcRules::GS(this);
-	const TArray<AArcCharacterBase*> Preys = LivingHeroes();
+	TArray<AArcCharacterBase*> Preys = LivingHeroes();
+	// un héros parti à l'autre bout de la salle ne reçoit rien
+	Preys.RemoveAll([this](const AArcCharacterBase* C) { return FVector::Dist2D(C->GetActorLocation(), GetActorLocation()) > 1800.f; });
 	if (Preys.Num() == 0) return;
 	const float Flight = bFurious ? 0.85f : 1.f;
 	const FVector Hand = GetActorLocation() + GetActorForwardVector() * 60.f + FVector(0, 0, 130);
@@ -329,7 +347,7 @@ void AArcBossMicacael::StartScream()
 	StartMove(EArcMicaMove::Cri);
 	MoveLeft = Mica::ScreamWarning;
 	ScreamCd = bFurious ? 9.f : 12.f;
-	ScreamRadius = bFurious ? 740.f : 600.f;
+	ScreamRadius = bFurious ? 680.f : 600.f;
 	Anim->ServerPlay(EArcMonsterAct::MicaCri, Mica::ScreamWarning);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(Feet(), ScreamRadius, Mica::ScreamWarning, Arc::StatusColor(EArcStatus::Stunned));
 }
@@ -363,7 +381,6 @@ void AArcBossMicacael::StartMolt()
 	StartMove(EArcMicaMove::Mue);
 	MoveLeft = Mica::MoltTime;
 	GetStatus()->Clear();
-	bControlImmune = true;
 	Anim->ServerPlay(EArcMonsterAct::MicaMue, Mica::MoltTime);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
@@ -377,7 +394,6 @@ void AArcBossMicacael::FinishMolt()
 	UWorld* W = GetWorld();
 	const FVector Here = Feet();
 	bFurious = true;
-	bControlImmune = false;
 	OnRep_Furious();
 	StartMove(EArcMicaMove::Marche);
 	ThrowCd = 3.f;
@@ -421,7 +437,7 @@ void AArcBossMicacael::Whirl(float Dt)
 	{
 		StartMove(EArcMicaMove::Sonne);
 		MoveLeft = 2.f;
-		WhirlCd = 9.f;
+		WhirlCd = Mica::WhirlEvery;
 		return;
 	}
 

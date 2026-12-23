@@ -47,6 +47,7 @@ private:
 	void OnRep_Furious();
 
 	void StartMove(EArcMicaMove M);
+	void UpdateGrit();
 	void ChooseMove(AArcCharacterBase* Prey, float Dist);
 	void Approach(const FVector& Goal, float Dt, float Strength);
 	void Say(const FString& Words, const FLinearColor& Color) const;
@@ -73,6 +74,7 @@ private:
 	float ThrowCd = 1.5f;
 	float ScreamCd = 7.f;
 	float WhirlCd = 2.f;
+	float Steady = 0.f;        // résiste aux étourdissements tant que c'est positif
 	bool bNutella = false;
 	int32 PunchIndex = 0;
 	FVector PunchAt = FVector::ZeroVector;

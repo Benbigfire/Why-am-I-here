@@ -428,7 +428,7 @@ void AArcBossDragon::GroundAttack()
 			for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Here, 620.f))
 			{
 				if (!IsEnemyOf(C)) continue;
-				FArcHit Hh; Hh.Damage = 26.f * DM; Hh.Push = 1300.f; Hh.Stun = 0.4f; Hh.From = Here;
+				FArcHit Hh; Hh.Damage = 26.f * DM; Hh.Push = 750.f; Hh.Stun = 0.25f; Hh.From = Here;
 				C->ReceiveHit(Hh, this);
 			}
 			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, FLinearColor(0.9f, 0.5f, 0.3f));
@@ -475,7 +475,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		AddsCd = 22.f;
 		for (int32 i = 0; i < 3; ++i)
 		{
-			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(FVector(FMath::FRandRange(-2000.f, 2000.f), FMath::FRandRange(-2000.f, 2000.f), 300.f), 40.f), HealthMul * 0.1f, DamageMul);
+			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(FVector(FMath::FRandRange(-2000.f, 2000.f), FMath::FRandRange(-2000.f, 2000.f), 300.f), 40.f), 1.f, DamageMul);
 		}
 	}
 
@@ -513,7 +513,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		{
 			State = EArcDragonState::Ground;
 			StateTime = 0.f;
-			GroundAtkCd = 1.2f;
+			GroundAtkCd = 2.f; // le temps d'accourir
 			for (AArcCharacterBase* C : ArcRules::CharactersIn(W, LandPoint, 600.f))
 			{
 				if (!IsEnemyOf(C)) continue;
@@ -539,10 +539,10 @@ void AArcBossDragon::ThinkAI(float Dt)
 		GroundAtkCd -= Dt;
 		if (GroundAtkCd <= 0.f && CanAct())
 		{
-			GroundAtkCd = GetHealthPct() < 0.5f ? 1.8f : 2.3f;
+			GroundAtkCd = GetHealthPct() < 0.5f ? 2.2f : 2.8f;
 			GroundAttack();
 		}
-		if (StateTime > 9.f)
+		if (StateTime > 14.f)
 		{
 			State = EArcDragonState::Rising;
 			StateTime = 0.f;
@@ -557,7 +557,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		{
 			State = EArcDragonState::Sky;
 			StateTime = 0.f;
-			NextLand = FMath::FRandRange(5.f, 30.f);
+			NextLand = FMath::FRandRange(7.f, 12.f);
 			Orbit = FMath::Atan2(GetActorLocation().Y, GetActorLocation().X);
 		}
 		break;

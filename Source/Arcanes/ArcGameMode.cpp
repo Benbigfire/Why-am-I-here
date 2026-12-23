@@ -224,9 +224,12 @@ void AArcGameMode::StartBoss()
 	UWorld* W = GetWorld();
 	G->Phase = EArcPhase::Boss;
 	Queue.Reset();
-	const float HM = HealthScale() * (1.f + 0.4f * BossesBeaten);
-	const float DM = DamageScale();
+	// Points de vie voulus pour un héros seul, étage par étage ; +45 % par joueur de plus, +60 % à chaque nouvelle tour.
+	const float Lives[] = { 6000.f, 6000.f, 9000.f, 12000.f, 14000.f };
 	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
+	const float Life = Lives[FMath::Clamp(Kind, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5));
+	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };
+	const float DM = 1.f + 0.03f * (G->Round - 1); // les coups des boss montent deux fois moins vite que ceux des monstres
 	AArcMonster* B = nullptr;
 	FString Name;
 	if (Kind == 0)
@@ -234,7 +237,7 @@ void AArcGameMode::StartBoss()
 		const FArcMonsterDef& D = AArcMonster::Def(EArcMonsterKind::Pieuvre);
 		const FTransform T(FRotator(0, -90, 0), AArcArena::PoolCenter() + FVector(0, 0, D.HalfHeight * 0.2f));
 		AArcBossOctopus* O = W->SpawnActorDeferred<AArcBossOctopus>(AArcBossOctopus::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-		O->HealthMul = HM;
+		O->HealthMul = HealthFor(EArcMonsterKind::Pieuvre);
 		O->DamageMul = DM;
 		O->bBoss = true;
 		O->FinishSpawning(T);
@@ -245,7 +248,7 @@ void AArcGameMode::StartBoss()
 	{
 		const FTransform T(FRotator::ZeroRotator, FVector(1700, 0, 1500));
 		AArcBossDragon* Dr = W->SpawnActorDeferred<AArcBossDragon>(AArcBossDragon::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-		Dr->HealthMul = HM;
+		Dr->HealthMul = HealthFor(EArcMonsterKind::Dragon);
 		Dr->DamageMul = DM;
 		Dr->bBoss = true;
 		Dr->FinishSpawning(T);
@@ -255,14 +258,14 @@ void AArcGameMode::StartBoss()
 	else
 	{
 		// gardien de l'étage : un habitant du donjon, bien plus coriace
-		struct FGuard { EArcMonsterKind K; const TCHAR* Name; const TCHAR* Hint; float Health; };
+		struct FGuard { EArcMonsterKind K; const TCHAR* Name; const TCHAR* Hint; };
 		const FGuard Guards[] = {
-			{ EArcMonsterKind::Armure, TEXT("Le Gardien des tombes"), TEXT("Son métal attire la foudre"), 12.f },
-			{ EArcMonsterKind::Ogre, TEXT("Le Maître de forge"), TEXT("Reculez quand il lève sa masse"), 7.f },
-			{ EArcMonsterKind::Ogre, TEXT("Le Conservateur"), TEXT("Ne touchez pas aux tableaux"), 8.f },
+			{ EArcMonsterKind::Armure, TEXT("Le Gardien des tombes"), TEXT("Son métal attire la foudre") },
+			{ EArcMonsterKind::Ogre, TEXT("Le Maître de forge"), TEXT("Reculez quand il lève sa masse") },
+			{ EArcMonsterKind::Ogre, TEXT("Le Conservateur"), TEXT("Ne touchez pas aux tableaux") },
 		};
 		const FGuard& D = Guards[FMath::Clamp(Kind - 1, 0, 2)];
-		B = AArcMonster::SpawnMonster(W, D.K, AArcArena::Safe(AArcArena::StairsSpot(G->Floor), 90.f), HM * D.Health, DM);
+		B = AArcMonster::SpawnMonster(W, D.K, AArcArena::Safe(AArcArena::StairsSpot(G->Floor), 90.f), HealthFor(D.K), DM);
 		if (B) B->bBoss = true;
 		Name = D.Name;
 		G->MulticastAnnounce(Name, D.Hint, AArcArena::Theme(G->Floor).Flame);

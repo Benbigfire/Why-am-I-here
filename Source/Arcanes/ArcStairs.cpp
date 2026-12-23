@@ -40,16 +40,17 @@ void AArcStairs::BeginPlay()
 		const float A = i * PI / 4.f;
 		Arc::AddPart(this, Spin, TEXT("Cube"), FVector(FMath::Cos(A) * 300.f, FMath::Sin(A) * 300.f, 4), FVector(0.5f, 0.12f, 0.03f), FRotator(0, FMath::RadiansToDegrees(A) + 90.f, 0), Glow, 8.f)->SetCastShadow(false);
 	}
-	Arc::AddPart(this, RootComponent, TEXT("Cylinder"), FVector(0, 0, 900), FVector(0.5f, 0.5f, 18.f), FRotator::ZeroRotator, Glow, 5.f)->SetCastShadow(false);
+	Arc::AddPart(this, RootComponent, TEXT("Cylinder"), FVector(0, 0, 900), FVector(0.5f, 0.5f, 18.f), FRotator::ZeroRotator, Glow, 3.f)->SetCastShadow(false);
 
 	Light = NewObject<UPointLightComponent>(this);
 	Light->SetupAttachment(RootComponent);
-	Light->SetRelativeLocation(FVector(0, 0, 120));
+	Light->SetRelativeLocation(FVector(0, 0, 220));
 	Light->SetIntensityUnits(ELightUnits::Candelas);
 	Light->SetIntensity(120.f);
 	Light->SetAttenuationRadius(1400.f);
 	Light->SetLightColor(Glow);
 	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
 	Light->RegisterComponent();
 
 	ArcSound::Play(this, EArcSfx::Summon, GetActorLocation(), 1.f);
@@ -60,5 +61,5 @@ void AArcStairs::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
 	if (Spin) Spin->SetRelativeRotation(FRotator(0, Age * 25.f, 0));
-	if (Light) Light->SetIntensity(100.f + 40.f * FMath::Sin(Age * 3.f));
+	if (Light) Light->SetIntensity(110.f + 15.f * FMath::Sin(Age * 2.f));
 }

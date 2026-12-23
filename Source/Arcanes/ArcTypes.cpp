@@ -5,6 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 
 namespace Arc
 {
@@ -163,6 +164,13 @@ namespace Arc
 		if (!MID) return;
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
 		MID->SetScalarParameterValue(TEXT("Glow"), Glow);
+	}
+
+	void SoftLight(UPointLightComponent* L)
+	{
+		if (!L) return;
+		L->SetSpecularScale(0.3f);
+		L->SetIndirectLightingIntensity(0.f);
 	}
 
 	UMaterialInstanceDynamic* Paint(UMeshComponent* Comp, const FLinearColor& Color, float Glow)

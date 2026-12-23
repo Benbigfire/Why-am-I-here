@@ -46,7 +46,6 @@ namespace
 AArcArena::AArcArena()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.TickInterval = 0.05f;
 	bReplicates = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
@@ -107,16 +106,23 @@ void AArcArena::Fire(const FVector& At, bool bShadow)
 		Model->SetRelativeLocation(At);
 		Arc::SetColor(Model->BodyMID, FLinearColor::White, 0.f);
 		Braziers.Add(Model);
+		// La lumière est juste au-dessus : la vasque dessinait un disque noir au pied de chaque brasero.
+		TArray<USceneComponent*> Parts;
+		Model->GetChildrenComponents(true, Parts);
+		for (USceneComponent* S : Parts)
+		{
+			if (UPrimitiveComponent* C = Cast<UPrimitiveComponent>(S)) C->SetCastShadow(false);
+		}
 	}
 	else
 	{
 		Arc::AddPart(this, RootComponent, TEXT("Cube"), At + FVector(0, 0, 55), FVector(0.8f, 0.8f, 1.1f), FRotator::ZeroRotator, Th.Wall);
 		Arc::AddPart(this, RootComponent, TEXT("Cone"), At + FVector(0, 0, 150), FVector(0.7f, 0.7f, 0.9f), FRotator::ZeroRotator, Th.Flame, 12.f)->SetCastShadow(false);
 	}
-	Light(At + FVector(0, 0, 200), Th.Flame, 140.f, 1300.f, bShadow);
+	Light(At + FVector(0, 0, 230), Th.Flame, 140.f, UArcDeck::IsFast() ? 1000.f : 1300.f, bShadow, 1.f);
 }
 
-void AArcArena::Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow)
+void AArcArena::Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker)
 {
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 	L->SetupAttachment(RootComponent);
@@ -127,9 +133,12 @@ void AArcArena::Light(const FVector& At, const FLinearColor& Color, float Intens
 	L->SetAttenuationRadius(Radius);
 	L->SetLightColor(Color);
 	L->SetCastShadows(bShadow);
+	L->SetSpecularScale(0.4f); // sinon chaque lumière laisse un point blanc qui glisse sur la pâte
 	L->RegisterComponent();
+	if (Flicker <= 0.f) return; // lune, relais : lumière fixe
 	Flames.Add(L);
 	FlameBase.Add(Intensity);
+	FlameFlicker.Add(Flicker);
 }
 
 void AArcArena::BuildGeometry()
@@ -204,8 +213,8 @@ void AArcArena::BuildGeometry()
 	const FLinearColor Spark(0.4f, 0.8f, 1.f);
 	for (const FPt& P : M.Metal)
 	{
-		Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 200), FVector(0.6f), FRotator::ZeroRotator, Spark, 4.f)->SetCastShadow(false);
-		Light(ToVector(P, 245), Spark, 30.f, 600.f, false);
+		Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 200), FVector(0.6f), FRotator::ZeroRotator, Spark, 2.f)->SetCastShadow(false);
+		Light(ToVector(P, 310), Spark, 26.f, 600.f, false, 0.f); // assez loin de la boule pour ne pas la brûler
 		if (GS) GS->MetalPoints.Add(ToVector(P));
 	}
 }
@@ -261,7 +270,7 @@ void AArcArena::BuildLighting()
 	PP->SetupAttachment(RootComponent);
 	PP->bUnbound = true;
 	PP->Settings.bOverride_BloomIntensity = true;
-	PP->Settings.BloomIntensity = 1.2f;
+	PP->Settings.BloomIntensity = 0.75f;
 	PP->Settings.bOverride_VignetteIntensity = true;
 	PP->Settings.VignetteIntensity = 0.55f;
 	// Exposition fixe : sinon l'adaptation automatique éclaircit le donjon jusqu'à le rendre pâle.
@@ -279,14 +288,16 @@ void AArcArena::BuildLighting()
 	PP->RegisterComponent();
 
 	// Les braseros éclairent la map ; seuls les six premiers projettent des ombres (coût).
-	// Sur Steam Deck aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
-	const int32 MaxShadows = UArcDeck::IsDeck() ? 0 : 6;
+	// En qualité « Rapide » (Steam Deck) aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
+	const bool bFast = UArcDeck::IsFast();
+	const int32 MaxShadows = bFast ? 0 : 6;
 	const ArcMap::FMap& M = CurrentMap();
 	int32 Shadows = 0;
 	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows++ < MaxShadows);
-	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 70) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false);
+	if (bFast) return; // les bougies et les grillages brillent encore, sans éclairer autour
+	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 90) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false, 0.5f);
 	// clair de lune au pied des grillages
-	for (const ArcMap::FPt& P : M.Windows) Light(ToVector(P, 130), FLinearColor(0.45f, 0.6f, 1.f), 14.f, 500.f, false);
+	for (const ArcMap::FPt& P : M.Windows) Light(ToVector(P, 130), FLinearColor(0.45f, 0.6f, 1.f), 14.f, 500.f, false, 0.f);
 }
 
 void AArcArena::SpawnWaters()
@@ -340,16 +351,23 @@ void AArcArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
-	for (UArcModel* B : Braziers)
+	// la flamme garde ses 20 poses par seconde ; la lumière, elle, varie à chaque image, sans marches
+	PoseWait -= DeltaSeconds;
+	if (PoseWait <= 0.f)
 	{
-		if (B) B->Flicker(Time);
+		PoseWait = 0.05f;
+		for (UArcModel* B : Braziers)
+		{
+			if (B) B->Flicker(Time);
+		}
 	}
 	for (int32 i = 0; i < Flames.Num(); ++i)
 	{
 		if (Flames[i])
 		{
-			const float F = 0.85f + 0.1f * FMath::Sin(Time * 9.f + i * 1.3f) + 0.05f * FMath::Sin(Time * 23.f + i);
-			Flames[i]->SetIntensity(FlameBase[i] * F);
+			// lent, faible, et jamais deux feux ensemble : plusieurs lumières rapides se recouvraient et tout le sol papillotait
+			const float F = 0.05f * FMath::Sin(Time * (2.1f + 0.13f * (i % 7)) + i * 2.4f) + 0.025f * FMath::Sin(Time * (5.3f + 0.21f * (i % 5)) + i * 4.1f);
+			Flames[i]->SetIntensity(FlameBase[i] * (0.9f + F * FlameFlicker[i]));
 		}
 	}
 }

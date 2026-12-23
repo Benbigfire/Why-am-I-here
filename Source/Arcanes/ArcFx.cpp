@@ -50,6 +50,7 @@ void AArcFx::AddLight(const FLinearColor& Color, float Radius, float Intensity, 
 	Light->SetAttenuationRadius(Radius);
 	Light->SetLightColor(Color);
 	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
 	Light->RegisterComponent();
 	LightPeak = Intensity;
 }

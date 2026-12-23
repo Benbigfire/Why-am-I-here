@@ -82,7 +82,7 @@ private:
 	void Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, float Y0, float Y1, float Z0, float Z1);
 	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White);
 	void Fire(const FVector& At, bool bShadow);
-	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow);
+	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker);
 	void BuildGeometry();
 	void BuildThemeDecor();
 	void BuildLighting();
@@ -123,5 +123,7 @@ private:
 	FRandomStream Rng;
 
 	TArray<float> FlameBase;
+	TArray<float> FlameFlicker;
+	float PoseWait = 0.f;
 	float Time = 0.f;
 };

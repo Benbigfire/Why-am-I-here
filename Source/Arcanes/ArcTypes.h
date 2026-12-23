@@ -10,6 +10,7 @@ class AActor;
 class USceneComponent;
 class UMeshComponent;
 class UStaticMeshComponent;
+class UPointLightComponent;
 class UStaticMesh;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
@@ -133,6 +134,8 @@ namespace Arc
 	/** Crée un matériau dynamique coloré sur un composant (slot 0). Glow > 0 = lumineux si M_Arc existe. */
 	UMaterialInstanceDynamic* Paint(UMeshComponent* Comp, const FLinearColor& Color, float Glow = 0.f);
 	void SetColor(UMaterialInstanceDynamic* MID, const FLinearColor& Color, float Glow = 0.f);
+	/** Lumière d'effet, brève ou mobile : ni reflet blanc, ni rebond calculé avec retard (il laissait des traînées). */
+	void SoftLight(UPointLightComponent* L);
 	/** Ajoute un morceau de mesh visuel (sans collision) attaché à Parent. Utilisé pour bâtir les personnages. */
 	UStaticMeshComponent* AddPart(AActor* Owner, USceneComponent* Parent, const TCHAR* ShapeName,
 		const FVector& Loc, const FVector& Scale, const FRotator& Rot, const FLinearColor& Color, float Glow = 0.f);

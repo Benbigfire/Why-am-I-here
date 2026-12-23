@@ -121,7 +121,7 @@ void AArcFx::BurstFire(UWorld* W, const FVector& Loc, float Radius, const FLinea
 		Bouffee(F, Dir * Radius * 0.35f, S * Fin * Au(0.24f, 0.46f), Dir * Radius * 1.1f + FVector(0, 0, Radius * 0.7f), i % 2 ? Suie : Cendre, Au(0.16f, 0.28f) * T, Au(0.45f, 0.7f) * T);
 	}
 	Braises(F, FMath::Clamp(int32(Radius / 28.f), 4, 8), FVector::ZeroVector, FVector::ZeroVector, 250.f + Radius * 2.f, FMath::Clamp(Radius / 13.f, 7.f, 22.f), Sol, 0.03f * T, 0.85f * T);
-	F->AddLight(FLinearColor(1.f, 0.45f, 0.12f), Radius * 4.f, 60.f + Radius * 0.2f, FVector(0, 0, 60));
+	F->AddLight(FLinearColor(1.f, 0.45f, 0.12f), Radius * 4.f, 60.f + Radius * 0.2f, FVector(0, 0, 170)); // plus bas, le sol au centre devient blanc
 }
 
 void AArcFx::RingFire(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float InLife)

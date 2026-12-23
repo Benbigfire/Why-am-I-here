@@ -103,7 +103,7 @@ void AArcPickup::BeginPlay()
 			Arc::AddPart(this, Gem, TEXT("Cube"), FVector(X, 0, -20), FVector(0.08f, 0.68f, 0.8f), FRotator::ZeroRotator, C, 2.f);
 		}
 		Arc::AddPart(this, Gem, TEXT("Cube"), FVector(0, 33, -12), FVector(0.14f, 0.04f, 0.18f), FRotator::ZeroRotator, C, 4.f);
-		Arc::AddPart(this, Gem, TEXT("Cylinder"), FVector(0, 0, -58), FVector(2.4f, 2.4f, 0.02f), FRotator::ZeroRotator, C, 2.f)->SetCastShadow(false);
+		Arc::AddPart(this, Gem, TEXT("Cylinder"), FVector(0, 0, -58), FVector(1.7f, 1.7f, 0.02f), FRotator::ZeroRotator, C * 0.5f, 0.6f)->SetCastShadow(false);
 	}
 	else if (Kind == EArcPickupKind::Item)
 	{
@@ -122,10 +122,12 @@ void AArcPickup::BeginPlay()
 	Light->SetupAttachment(Gem);
 	Light->SetIntensityUnits(ELightUnits::Candelas);
 	const bool bBig = Kind == EArcPickupKind::Item || Kind == EArcPickupKind::Chest;
-	Light->SetIntensity(bBig ? 80.f : 15.f);
+	if (bBig) Light->SetRelativeLocation(FVector(0, 0, 130)); // au ras du sol, elle peignait un disque jaune plat
+	Light->SetIntensity(bBig ? 50.f : 15.f);
 	Light->SetAttenuationRadius(bBig ? 900.f : 300.f);
 	Light->SetLightColor(C);
 	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
 	Light->RegisterComponent();
 }
 

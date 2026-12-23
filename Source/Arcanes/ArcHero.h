@@ -40,6 +40,13 @@ public:
 	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
 	FVector2D GetShakeOffset() const { return ShakeOffset; }
 	int32 GetLastCastSlot() const { return CastSlot; }
+	/** Préparation en cours : le geste est parti, l'effet pas encore. */
+	bool IsCasting() const { return CastLeft > 0.f; }
+	/** Avancement de la préparation, 0 à 1 (0 si aucun sort ne se prépare). */
+	float GetCastAlpha() const { return IsCasting() ? 1.f - CastLeft / FMath::Max(0.01f, CastAbility.GetWindup()) : 0.f; }
+	/** Dernier sort commencé, et compteur qui change à chaque nouveau geste : lus par les animations sur chaque machine. */
+	const FArcAbility& GetCastAbility() const { return CastAbility; }
+	int32 GetCastSerial() const { return CastSerial; }
 	void TryDodge();
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
@@ -94,6 +101,7 @@ public:
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual void UpdateMovementSpeed() override;
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) override;
 
 private:
@@ -127,6 +135,12 @@ private:
 
 	void RebuildKit();
 	void BuildBody();
+	/** Le héros arme son geste, sur chaque machine. L'effet part à la fin, dans ReleaseCast. */
+	void BeginCast(int32 Slot, const FVector& Aim, AArcCharacterBase* AimTarget);
+	void ReleaseCast();
+	/** Geste interrompu (étourdi, gelé, roulade) : le sort n'est pas perdu, sa recharge et son coût sont rendus. */
+	void CancelCast();
+	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
 	void NovaHit(const FArcAbility& A, float DmgScale);
@@ -202,6 +216,15 @@ private:
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;
 	int32 OilShots = 0;
+
+	// Préparation d'un sort
+	FArcAbility CastAbility;
+	int32 PreparedSlot = 0;
+	int32 CastSerial = 0;
+	float CastLeft = 0.f;
+	FVector CastAim = FVector::ZeroVector;
+	TWeakObjectPtr<AArcCharacterBase> CastTarget;
+	FVector CastTargetFrom = FVector::ZeroVector; // où était la cible au début du geste
 
 	// Déplacement local
 	bool bHasMoveTarget = false;

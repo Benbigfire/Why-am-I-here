@@ -35,8 +35,8 @@ public:
 	/** Expression voulue, dans l'ordre de EArcFace. */
 	int32 GetFace() const { return Face; }
 
-	/** Joue un geste par son identifiant (« victoire », « cri »...). */
-	bool Play(const FString& Id);
+	/** Joue un geste par son identifiant (« victoire », « cri »...). Windup : délai voulu avant l'impact (0 = celui du geste). */
+	bool Play(const FString& Id, float Windup = 0.f);
 	/** Vrai une fois par pied posé, pour caler le bruit de pas. */
 	bool ConsumeStep() { return Animator.ConsumeStep(); }
 
@@ -45,12 +45,12 @@ private:
 	ArcHeroPose::FInput Input;
 	TArray<FArcHeroPiece> Pieces;
 	FString ModelName;
-	TArray<float> LastCooldowns;
 	float LastHealth = -1.f;
 	float LastYaw = 0.f;
-	float SinceCast = 10.f;
+	int32 LastCast = 0;
+	float SinceDash = 10.f;     // depuis la dernière charge, à ne pas prendre pour une roulade
+	bool bWasCasting = false;
 	float SinceDodge = 10.f;
 	int32 LastLevel = 0;
 	int32 Face = 0;
-	bool bWasStriking = false;
 };

@@ -147,8 +147,8 @@ namespace ArcHeroPose
 
 		using FBank = std::map<std::string, std::vector<FClip>>;
 
-		// Les dégâts partent dès l'appui : l'élan est donc très court (0,05 s) et tout le poids passe
-		// dans la pose tenue après l'impact. Deux coups de suite alternent les côtés : la fin de l'un arme l'autre.
+		// Les temps notés avant l'impact ne donnent que l'enchaînement des poses : en jeu, l'élan est étiré sur la
+		// préparation du sort (FArcAbility::Windup) et l'impact tombe quand l'effet part. Deux coups de suite alternent les côtés : la fin de l'un arme l'autre.
 
 		FBank BuildGuerrier()
 		{
@@ -245,11 +245,11 @@ namespace ArcHeroPose
 			FBank B;
 			// Trait : estoc du bâton, puis pichenette de l'autre main.
 			B["trait"] = {
-				FMaker().At(0.04f, Freine).Face(Attaque).Rot(Corps, -8, 20, 0).Pos(BrasD, -22, 4, 14).Rot(BrasD, 20, 0, 0)
+				FMaker().At(0.04f, Freine).Face(Attaque).Rot(Corps, -14, 30, 0).Pos(BrasD, -30, 6, 34).Rot(BrasD, -22, 0, 0).Pos(BrasG, 20, 0, 24).Rot(Tete, 0, -18, 0)
 					.At(0.09f, Accelere).Hit().Pos(Racine, 6, 0, 0).Rot(Corps, 14, -24, 0).Sq(Corps, -0.09f).Pos(BrasD, 56, -30, 26).Rot(BrasD, 48, -8, 0).Pos(BrasG, -18, -8, 12).Rot(Tete, -12, 18, 0)
 					.At(0.22f, Freine).Sq(Corps, 0).Pos(BrasD, 44, -26, 24).Rot(BrasD, 42, -6, 0)
 					.Rest(0.48f).C,
-				FMaker().At(0.04f, Freine).Face(Attaque).Rot(Corps, -6, -20, 0).Pos(BrasG, -14, 0, 22).Pos(BrasD, 10, 0, 6)
+				FMaker().At(0.04f, Freine).Face(Attaque).Rot(Corps, -12, -32, 0).Pos(BrasG, -30, -4, 40).Pos(BrasD, 14, 0, 10).Rot(Tete, 0, 20, 0)
 					.At(0.09f, Accelere).Hit().Pos(Racine, 6, 0, 0).Rot(Corps, 12, 26, 0).Sq(Corps, -0.09f).Pos(BrasG, 56, 34, 36).Pos(BrasD, -18, 10, 10).Rot(BrasD, -16, 0, 10).Rot(Tete, -10, -20, 0)
 					.At(0.22f, Freine).Sq(Corps, 0).Pos(BrasG, 44, 28, 40)
 					.Rest(0.48f).C
@@ -280,10 +280,10 @@ namespace ArcHeroPose
 					.At(0.62f).Face(Content).Sq(Corps, 0.05f).Rot(Corps, -6, 0, 0).Rot(Tete, 0, 0, 0).Pos(BrasG, 12, 10, 34)
 					.Rest(1.0f).C
 			};
-			// Pas de foudre : il arrive étiré comme un fil, puis se retasse en boule.
+			// Pas de foudre : il se tasse comme un ressort, arrive étiré comme un fil, puis se retasse en boule.
 			B["pas_foudre"] = {
-				FMaker().Face(Peur).At(0.01f).Sq(Racine, 0.9f).Pos(BrasD, 0, -20, 30).Pos(BrasG, 0, 20, 30)
-					.At(0.09f, Lineaire).Hit().Sq(Racine, 0.7f).Shake(3.f)
+				FMaker().Face(Attaque).At(0.04f, Freine).Sq(Racine, -0.38f).Rot(Racine, 0, 0, 0).Pos(BrasD, 6, -10, 0).Pos(BrasG, 6, 10, 0).Shake(2.f)
+					.At(0.07f, Accelere).Hit().Face(Peur).Sq(Racine, 0.9f).Pos(BrasD, 0, -20, 30).Pos(BrasG, 0, 20, 30).Shake(3.f)
 					.At(0.18f, Accelere).Sq(Racine, -0.42f).Shake(0).Pos(BrasD, 10, 26, 6).Rot(BrasD, 20, 0, 30).Pos(BrasG, 10, -26, 6)
 					.At(0.32f, Freine).Sq(Racine, 0.2f).Face(Content)
 					.At(0.44f).Sq(Racine, -0.08f)
@@ -419,12 +419,14 @@ namespace ArcHeroPose
 			return M;
 		}
 
-		/** Un tir : corde lâchée tout de suite, la main part en arrière puis va chercher la flèche suivante. */
+		/** Un tir : la corde se tend, claque, la main part en arrière puis va chercher la flèche suivante. */
 		FMaker Shot(float Up, EFace After)
 		{
 			FMaker M;
-			M.At(0.04f, Freine).Face(Attaque);
-			Aim(M, Up, 1.f).Sq(Corps, 0.08f);
+			M.At(0.012f, Freine).Face(Attaque);
+			Aim(M, Up, 0.f);
+			M.At(0.04f, Freine);
+			Aim(M, Up, 1.6f).Sq(Corps, 0.08f);
 			M.At(0.08f, Accelere).Hit();
 			Aim(M, Up, 1.f).Pos(BrasD, -6, -34, 48).Sq(Corps, -0.1f).Pos(Racine, -6, 0, 0);
 			M.At(0.17f, Freine).Pos(BrasD, -22, -8, 50).Sq(Corps, 0).Rot(BrasG, -Up + 26, -48, 0).Face(After);
@@ -443,8 +445,10 @@ namespace ArcHeroPose
 			}
 			{
 				FMaker M;
-				M.At(0.04f, Freine).Face(Attaque);
-				Aim(M, 0, 1.4f).Sq(Corps, -0.12f);
+				M.At(0.012f, Freine).Face(Attaque);
+				Aim(M, 0, 0.f);
+				M.At(0.04f, Freine);
+				Aim(M, 0, 1.9f).Sq(Corps, -0.12f);
 				M.At(0.09f, Accelere).Hit().Pos(BrasD, -20, -30, 40).Sq(Corps, 0.1f).Pos(Racine, -10, 0, 0);
 				M.At(0.40f, Freine).Sq(Corps, 0).Face(Content).Pos(BrasD, -26, 0, 60).Rot(BrasG, 0, -48, 0);
 				B["givre"] = { M.Rest(0.78f).C };
@@ -655,6 +659,7 @@ namespace ArcHeroPose
 		for (FJoint& A : From.J) { A.P = Wrap180(A.P); A.W = Wrap180(A.W); A.R = Wrap180(A.R); }
 		Clip = C;
 		ClipT = 0.f;
+		ClipWindup = 0.f;
 		BlendT = 0.f;
 		BlendLen = Blend;
 		bClipFidget = bFidget;
@@ -662,12 +667,40 @@ namespace ArcHeroPose
 		Idle = 0.f;
 	}
 
-	bool FAnimator::Play(const std::string& Id)
+	float FClip::ArmedTime() const
+	{
+		float T = 0.f;
+		for (const FKey& K : Keys)
+		{
+			if (K.T < Strike) T = K.T;
+		}
+		return T;
+	}
+
+	/** Temps du jeu vers temps du geste : l'élan est étiré, la frappe garde sa vitesse. */
+	float FAnimator::ClipTime() const
+	{
+		if (ClipWindup <= 0.f || Clip->Strike < 0.f) return ClipT;
+		const float Armed = Clip->ArmedTime();
+		const float Snap = std::min(Clip->Strike - Armed, ClipWindup * 0.5f);
+		const float Wait = ClipWindup - Snap;
+		if (ClipT >= ClipWindup) return Clip->Strike + ClipT - ClipWindup;
+		if (ClipT >= Wait) return Mix(Armed, Clip->Strike, (ClipT - Wait) / Snap);
+		return Armed * std::min(1.f, ClipT / (Wait * 0.75f)); // arrive en position, puis retient son coup
+	}
+
+	void FAnimator::Stop()
+	{
+		if (Clip) Start(nullptr, 0.1f, false);
+	}
+
+	bool FAnimator::Play(const std::string& Id, float Windup)
 	{
 		const FClip* C = Find(Hero, Id, Combo);
 		if (!C) return false;
 		++Combo;
-		Start(C, 0.045f, false);
+		Start(C, Windup > 0.f ? std::min(0.08f, Windup * 0.4f) : 0.045f, false);
+		ClipWindup = Windup;
 		StanceHold = 1.6f;
 		return true;
 	}
@@ -937,10 +970,22 @@ namespace ArcHeroPose
 		else if (Clip)
 		{
 			ClipT += Dt;
-			Act = Sample(*Clip, ClipT, ClipFace);
+			const float T = ClipTime();
+			Act = Sample(*Clip, T, ClipFace);
 			bLegs = Clip->bUsesLegs;
-			if (!bStruck && Clip->Strike >= 0.f && ClipT >= Clip->Strike) { bStruck = true; Clay.V -= 1.6f; }
-			if (ClipT >= Clip->Duration() && !Clip->bHold) { Clip = nullptr; bClipFidget = false; }
+			if (ClipWindup > 0.f && ClipT < ClipWindup)
+			{
+				// Il retient son coup : la pâte se tasse, l'arme gonfle, tout vibre de plus en plus.
+				const float U = Smooth(ClipT / ClipWindup);
+				const float Big = Clamp(ClipWindup / 0.4f, 0.4f, 1.f);
+				Act.J[Corps].S -= 0.10f * U * Big;
+				Act.J[Corps].P *= 1.f + 0.35f * U;
+				Act.J[Corps].W *= 1.f + 0.25f * U;
+				Act.J[Arme].S += 0.22f * U * Big;
+				Act.Shake += 1.6f * U * U * Big;
+			}
+			if (!bStruck && Clip->Strike >= 0.f && T >= Clip->Strike) { bStruck = true; Clay.V -= ClipWindup > 0.f ? 2.4f : 1.6f; }
+			if (T >= Clip->Duration() && !Clip->bHold) { Clip = nullptr; bClipFidget = false; }
 		}
 
 		// En courant, les jambes continuent de courir pendant une attaque.

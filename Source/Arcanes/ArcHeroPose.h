@@ -41,6 +41,8 @@ namespace ArcHeroPose
 		bool bUsesLegs = false;   // prend les jambes même en courant (roulade, charge...)
 		float Strike = -1.f;      // instant de l'impact, pour la secousse de pâte
 		float Duration() const { return Keys.empty() ? 0.f : Keys.back().T; }
+		/** Instant de la dernière pose d'élan, juste avant l'impact. */
+		float ArmedTime() const;
 	};
 
 	/** Ce que le jeu dit au héros à chaque image. */
@@ -70,8 +72,11 @@ namespace ArcHeroPose
 	{
 	public:
 		void Reset(EHero InHero);
-		/** Lance un geste par l'identifiant de la capacité (« taille », « boule_feu »...). Faux si inconnu. */
-		bool Play(const std::string& Id);
+		/** Lance un geste par l'identifiant de la capacité (« taille », « boule_feu »...). Faux si inconnu.
+		 *  Windup > 0 : l'élan est étiré pour que l'impact tombe exactement à cet instant. */
+		bool Play(const std::string& Id, float Windup = 0.f);
+		/** Coupe le geste en cours. */
+		void Stop();
 		void Hurt(float Strength);
 		/** Toujours fluide : pour le rendu image par image, l'appelant espace ses appels et passe le temps cumulé. */
 		const FResult& Update(float Dt, const FInput& In);
@@ -86,6 +91,7 @@ namespace ArcHeroPose
 		void Advance(float Dt, const FInput& In);
 		void AddIdle(FPose& O, float K) const;
 		void AddMove(FPose& O, const FInput& In, float K) const;
+		float ClipTime() const;
 		void AddStates(FPose& O, const FInput& In) const;
 		EFace PickFace(const FInput& In, EFace ClipFace) const;
 		void Bake(const FPose& P);
@@ -94,7 +100,7 @@ namespace ArcHeroPose
 		FResult Out;
 		FPose Last, From, FromLegs;
 		const FClip* Clip = nullptr;
-		float ClipT = 0.f, BlendT = 1.f, BlendLen = 0.f;
+		float ClipT = 0.f, ClipWindup = 0.f, BlendT = 1.f, BlendLen = 0.f;
 		bool bClipFidget = false, bStruck = false;
 		int Combo = 0, FidgetIndex = 0;
 

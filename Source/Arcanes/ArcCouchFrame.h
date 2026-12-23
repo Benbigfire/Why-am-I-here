@@ -13,7 +13,8 @@ namespace ArcCouchFrame
 	constexpr float MergeDist = 2800.f;   // on recolle nettement plus tôt, pour ne pas clignoter à la limite
 	constexpr float MergeDelay = 0.35f;
 	constexpr float MarginX = 0.86f;      // part de l'image où les héros restent
-	constexpr float MarginY = 0.70f;      // plus serré : les panneaux des joueurs occupent le bas
+	constexpr float MarginY = 0.70f;
+	constexpr float Lift = 0.12f;         // tout le groupe est remonté : les panneaux des joueurs occupent le bas
 
 	struct FPoint { float X, Y, Z; };
 	struct FFrame { FPoint Center; float Dist; };
@@ -53,6 +54,7 @@ namespace ArcCouchFrame
 			F.Dist = std::fmax(F.Dist, std::fabs(DY) / (TanH * MarginX) - Along);
 			F.Dist = std::fmax(F.Dist, std::fabs(Up) / (TanV * MarginY) - Along);
 		}
+		F.Center.X -= Lift * F.Dist * TanV / std::sin(A);
 		return F;
 	}
 

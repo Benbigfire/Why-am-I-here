@@ -20,7 +20,7 @@ int main()
 	std::uniform_real_distribution<float> Ground(-2600.f, 2600.f), Height(0.f, 200.f);
 
 	// 1. tous les héros restent dans la zone prévue de l'image, de 2 à 4 joueurs, sur plusieurs formats d'écran
-	float WorstX = 0.f, WorstY = 0.f;
+	float WorstX = 0.f, Top = -1.f, Bottom = 1.f;
 	for (float Aspect : { 16.f / 9.f, 16.f / 10.f, 21.f / 9.f })
 	{
 		for (int Try = 0; Try < 200000; ++Try)
@@ -34,12 +34,13 @@ int main()
 				float X, Y;
 				ToScreen(P[i], F, Aspect, X, Y);
 				WorstX = std::fmax(WorstX, std::fabs(X));
-				WorstY = std::fmax(WorstY, std::fabs(Y));
+				Top = std::fmax(Top, Y);
+				Bottom = std::fmin(Bottom, Y);
 			}
 		}
 	}
-	std::printf("       plus loin du centre : %.3f en largeur, %.3f en hauteur\n", WorstX, WorstY);
-	Check(WorstX <= MarginX + 0.002f && WorstY <= MarginY + 0.002f, "aucun héros hors de l'image");
+	std::printf("       plus loin du centre : %.3f en largeur, %.3f en haut, %.3f en bas\n", WorstX, Top, Bottom);
+	Check(WorstX <= MarginX + 0.002f && Top <= 0.86f && Bottom >= -0.62f, "aucun héros hors de l'image ni sous les panneaux");
 
 	// 2. distances de séparation à deux
 	auto SplitAt = [](bool bSide)

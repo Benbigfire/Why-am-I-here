@@ -151,7 +151,7 @@ void AArcWater::RefreshLook()
 	const double T = Arc::Now(this);
 	bLookToxic = T < ToxicUntil;
 	bLookShock = T < ShockUntil;
-	FLinearColor Col = bMurky ? FLinearColor(0.05f, 0.08f, 0.03f) : FLinearColor(0.02f, 0.09f, 0.14f);
+	FLinearColor Col = bMurky ? FLinearColor(0.05f, 0.08f, 0.03f) : FLinearColor(0.02f, 0.2f, 0.19f);
 	float GlowAmt = 0.15f;
 	FLinearColor LightCol = FLinearColor(0.2f, 0.5f, 0.8f);
 	float LightI = 2.f;

@@ -329,7 +329,8 @@ namespace ArcMap
 			for (int k = 0; k < Oils; ++k)
 			{
 				const FPt P = Spot(Polar(A - Side * (1.1f + k * 1.5f), M.Rad * R.R(0.55f, 0.75f)), 170.f);
-				M.Oil.push_back(P); Keep.push_back({ P, 120.f });
+				M.Oil.push_back(P);
+				Keep.push_back({ P, 245.f }); // la flaque fait 230
 			}
 		}
 
@@ -566,6 +567,7 @@ namespace ArcMap
 			{
 				const float A = R.R(0, 2 * Pi); const FPt C = Polar(A, R.R(850, 1350));
 				bool bOk = M.WallGap(C.X, C.Y) > 230;
+				for (const FPt& O : M.Oil) bOk &= Dist(O, C) > 450;
 				for (const FItem& I : M.Items) if (I.Name[0] == 't' && I.Name[2] == 'p') bOk &= Dist({ I.X, I.Y }, C) > 420;
 				for (const FPt& B : Basins) bOk &= Dist(B, C) > 480;
 				for (const FPost& O : M.Posts) bOk &= Dist({ O.X, O.Y }, C) > O.R + 190;

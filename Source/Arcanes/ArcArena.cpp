@@ -211,26 +211,16 @@ void AArcArena::BuildGeometry()
 
 void AArcArena::BuildThemeDecor()
 {
-	if (Th.Kind != 1 && Th.Kind != 2) return;
-	// Crypte : cristaux de givre au pied des murs. Forge : fissures de braise au sol. Sans collision.
-	for (int32 i = 0, Placed = 0; i < 400 && Placed < 24; ++i)
+	if (Th.Kind != 1) return;
+	// Crypte : cristaux de givre au pied des murs. Sans collision.
+	const ArcMap::FMap& M = CurrentMap();
+	for (int32 i = 0, Placed = 0; i < 600 && Placed < 24; ++i)
 	{
 		const float X = Rng.FRandRange(-ArcMap::Half, ArcMap::Half), Y = Rng.FRandRange(-ArcMap::Half, ArcMap::Half);
-		const ArcMap::FMap& M = CurrentMap();
-		if (M.At(X, Y) != ArcMap::ECell::Sol || !M.Free(X, Y, 30.f)) continue;
-		if (Th.Kind == 1)
-		{
-			if (M.Free(X, Y, 80.f)) continue;
-			const float H = Rng.FRandRange(0.5f, 1.2f);
-			Arc::AddPart(this, RootComponent, TEXT("Cone"), FVector(X, Y, 50 * H), FVector(0.3f, 0.3f, H),
-				FRotator(Rng.FRandRange(-15, 15), 0, Rng.FRandRange(-15, 15)), FLinearColor(0.6f, 0.85f, 1.f), 2.5f)->SetCastShadow(false);
-		}
-		else
-		{
-			if (!M.Free(X, Y, 110.f)) continue;
-			Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(X, Y, 1), FVector(Rng.FRandRange(0.8f, 2.f), Rng.FRandRange(0.05f, 0.1f), 0.02f),
-				FRotator(0, Rng.FRandRange(0, 180), 0), FLinearColor(1.f, 0.35f, 0.05f), 10.f)->SetCastShadow(false);
-		}
+		if (M.At(X, Y) != ArcMap::ECell::Sol || !M.Free(X, Y, 30.f) || M.WallGap(X, Y) > 70.f) continue;
+		const float H = Rng.FRandRange(0.5f, 1.2f);
+		Arc::AddPart(this, RootComponent, TEXT("Cone"), FVector(X, Y, 50 * H), FVector(0.3f, 0.3f, H),
+			FRotator(Rng.FRandRange(-15, 15), 0, Rng.FRandRange(-15, 15)), FLinearColor(0.6f, 0.85f, 1.f), 2.5f)->SetCastShadow(false);
 		++Placed;
 	}
 }
@@ -245,6 +235,7 @@ void AArcArena::BuildLighting()
 	Moon->SetLightColor(Th.Moon);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
+	Moon->SetShadowAmount(0.65f); // l'ombre d'un mur ne doit pas faire un trou noir dans le sol
 	Moon->RegisterComponent();
 
 	USkyLightComponent* Sky = NewObject<USkyLightComponent>(this);
@@ -442,8 +433,8 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Moss = FLinearColor(0.18f, 0.16f, 0.15f); R.Wood = FLinearColor(0.2f, 0.12f, 0.07f);
 		R.Bone = FLinearColor(0.7f, 0.6f, 0.48f);
 		R.Fog = FLinearColor(0.25f, 0.09f, 0.04f); R.Flame = FLinearColor(1.f, 0.4f, 0.1f);
-		R.Moon = FLinearColor(1.f, 0.6f, 0.4f); R.Sky = FLinearColor(0.6f, 0.35f, 0.25f);
-		R.FogDensity = 0.04f; R.MoonIntensity = 2.f;
+		R.Moon = FLinearColor(1.f, 0.72f, 0.58f); R.Sky = FLinearColor(0.6f, 0.42f, 0.36f);
+		R.FogDensity = 0.03f; R.MoonIntensity = 3.f;
 		break;
 	case 3: // Galerie des portraits : tapis, bougies, lune par les grillages
 		R.Name = TEXT("La Galerie des portraits");

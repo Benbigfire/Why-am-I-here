@@ -42,7 +42,7 @@ def etat(e):
     x,fu=e&1,e>>1
     return {1:'À découvert' if x else 'Immergée : presque invulnérable',2:'Version extrême' if fu else 'Mi-homme, mi-merde',5:'Au sol : vulnérable !' if x else 'En vol'}.get(b,'')
 def image(f):
-    al,e,p,Q=f; C=bg.copy(); [dessine(C,q) for q in Q]; texte(C,NOM,CY+49,f1,(255,225,175),al); texte(C,etat(e),CY+75,f2,(205,198,186),al); return C
+    al,e,p,Q=f; C=bg.copy(); [dessine(C,q) for q in Q]; texte(C,NOM,CY+49,f1,(255,225,175),al); p>.041 and texte(C,etat(e),CY+75,f2,(205,198,186),al); return C
 if out.endswith('.png'):
     V=[image(F[int(t*FPS)]).crop((400,0,1520,260)) for t in ts]; S=Image.new('RGB',(1120,260*len(V))); [S.paste(v,(0,260*i)) for i,v in enumerate(V)]; S.save(out)
 else:

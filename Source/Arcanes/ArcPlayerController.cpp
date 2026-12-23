@@ -6,6 +6,7 @@
 #include "ArcIntro.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
+#include "ArcDemo.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "HAL/IConsoleManager.h"
@@ -45,6 +46,10 @@ void AArcPlayerController::BeginPlay()
 		if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("ArcVitrine")))
 		{
 			if (AArcShowroom* Room = GetWorld()->SpawnActor<AArcShowroom>()) Room->PC = this;
+		}
+		if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("ArcDemo")))
+		{
+			if (AArcDemo* Demo = GetWorld()->SpawnActor<AArcDemo>()) Demo->PC = this;
 		}
 #endif
 	}

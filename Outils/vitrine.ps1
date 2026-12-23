@@ -1,9 +1,10 @@
 # Images des effets sans jouer : une planche par attaque dans Saved\Vitrine\<Dossier>\planche_<attaque>.png
 #   .\Outils\vitrine.ps1 -Scenes mage3,archer0 -Dossier feu            (noms : voir Source\Arcanes\ArcVitrine.h)
 #   -Compiler : compile avant      -Kit : reimporte Art\effets avant (-Pieces flamme_1,boule pour quelques pieces)
+#   -Film : une video de toutes les scenes, Saved\Vitrine\<Dossier>\film.mp4
 #   -Zoom 1 : distance de camera du vrai jeu (0.7 par defaut)      -StopMotion : par a-coups
 # Un seul lancement a la fois : les autres attendent leur tour (memoire limitee).
-param([string[]]$Scenes = @(), [string]$Dossier = 'essai', [switch]$Compiler, [switch]$Kit, [string[]]$Pieces = @(), [double]$Zoom = 0.7, [switch]$StopMotion)
+param([string[]]$Scenes = @(), [string]$Dossier = 'essai', [switch]$Compiler, [switch]$Kit, [string[]]$Pieces = @(), [double]$Zoom = 0.7, [switch]$StopMotion, [switch]$Film)
 $ErrorActionPreference = 'Stop'
 $Racine = Split-Path $PSScriptRoot -Parent
 $UE = if ($env:ARC_UE) { $env:ARC_UE } else { 'D:\unreal\UE_5.9' }
@@ -40,9 +41,16 @@ try {
         foreach ($s in $Scenes) { Get-ChildItem $Sortie -Filter "$($s)_*.png" | Remove-Item -Confirm:$false }
         $J = "$Racine\Saved\Logs\vitrine_$Dossier.log"
         $A = @('-game', '-RenderOffscreen', '-ResX=800', '-ResY=500', '-ForceRes', '-benchmark', '-fps=60', "-ArcVitrine=$($Scenes -join ',')", "-ArcVitrineZoom=$($Zoom.ToString([Globalization.CultureInfo]::InvariantCulture))", "`"-ArcVitrineDossier=$($Sortie -replace '\\','/')`"")
+        if ($Film) { $A += '-ArcVitrineFilm'; $A = $A -replace 'ResX=800', 'ResX=1280' -replace 'ResY=500', 'ResY=720'; Get-ChildItem $Sortie -Filter 'film_*.png' | Remove-Item -Confirm:$false }
         if ($StopMotion) { $A += '"-ExecCmds=arc.StopMotion 1"' }
         Invoke-Unreal $A $J 300
         Select-String -Path $J -Pattern 'Fatal error|Assertion failed|Ensure condition' | Select-Object -First 5 | ForEach-Object { $_.Line }
+        if ($Film) {
+            $FF = if ($env:ARC_FFMPEG) { $env:ARC_FFMPEG } else { 'D:\ffmpeg\ffmpeg.exe' }
+            & $FF -y -loglevel error -framerate 30 -start_number ((Get-ChildItem $Sortie -Filter 'film_*.png' | Sort-Object Name | Select-Object -First 1).BaseName -replace '\D') -i "$Sortie\film_%05d.png" -c:v h264_mf -pix_fmt yuv420p -b:v 8M -movflags +faststart "$Sortie\film.mp4"
+            Get-ChildItem $Sortie -Filter 'film_*.png' | Measure-Object | ForEach-Object { "$Sortie\film.mp4 ($($_.Count) images)" }
+            $Scenes = @()
+        }
         Add-Type -AssemblyName System.Drawing
         foreach ($s in $Scenes) {
             $Images = @(Get-ChildItem $Sortie -Filter "$($s)_*.png" | Sort-Object Name)

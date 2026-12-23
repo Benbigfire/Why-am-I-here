@@ -771,6 +771,73 @@ def tentacule(e):
     for x, y, z in ((-.09, .07, .3), (-.12, -.03, .5), (-.07, .03, .68)):
         bosse(e, x, y, z, .035, '#a070b8')
 
+# ---- pans de vague ----
+# Un pan = un quartier de la nappe qui s'etale : crete a X = 0 (large de 1 m sur Y), traine jusqu'a X = -1, haut de 1.
+# Le jeu en met une couronne et les etire du centre jusqu'a la limite (FArcFxPart::Vague).
+def nappe_pan(e, prof, c, wob=.03):
+    v = []; f = []; N = 9; n = len(prof)
+    for j in range(N):
+        t = j / (N - 1) * 2 - 1
+        for x, z in prof:
+            v.append((x - .05 * t * t * (1 + x), t * (.36 + .2 * (1 + x)), z * (1 + .1 * math.sin(t * 7 + x * 3))))
+    for j in range(N - 1):
+        for i in range(n):
+            k = (i + 1) % n; f.append((j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i))
+    f += [tuple(reversed(range(n))), tuple(range((N - 1) * n, N * n))]
+    link(mesh(v, f), T(c), e, sub=1, wob=wob)
+
+
+def boudin_pan(e, x, z, r, c, bosses=.05):
+    """Boudin couche en travers du pan : un pli de la nappe."""
+    l = .36 + .2 * (1 + x)
+    tube([(x + lib.R.uniform(-bosses, bosses), y * l, z + lib.R.uniform(-.02, .03)) for y in (-1, -.5, 0, .5, 1)], [r * .7, r * lib.R.uniform(.9, 1.2), r, r * lib.R.uniform(.9, 1.2), r * .7], T(c), e, res=4, wob=.03)
+
+
+@piece(3200)
+def pan_feu(e):
+    nappe_pan(e, [(-1, 0), (-.7, .08), (-.4, .2), (-.18, .42), (-.05, .5), (0, .3), (-.03, 0)], '#c8380e')
+    for x, z, r, c in ((-.86, .05, .05, '#8a2410'), (-.68, .1, .07, '#b8300e'), (-.5, .18, .08, ROUGE), (-.33, .29, .09, ORANGE), (-.17, .42, .1, JAUNE), (-.07, .3, .09, JAUNE)):
+        boudin_pan(e, x, z, r, c)
+    for y, x, h, r, b in ((-.42, -.16, .4, .12, .08), (-.16, -.1, .56, .15, -.06), (.1, -.18, .44, .13, .07), (.36, -.1, .52, .14, -.07), (-.3, -.46, .24, .09, .05), (.2, -.5, .28, .1, -.05)):
+        z = .38 if x > -.3 else .16
+        tube([(x, y, z), (x - .04, y + b * .5, z + h * .4), (x + .02, y + b, z + h * .8), (x + .09, y + b * .4, z + h * 1.1)], [r, r * .95, r * .6, r * .08], T(ORANGE if r > .11 else ROUGE), e, res=4, wob=.03)
+        tube([(x - .01, y + b * .8, z + h * .62), (x + .03, y + b, z + h * .85), (x + .1, y + b * .35, z + h * 1.16)], [r * .6, r * .66, r * .08], T(ROUGE if r > .11 else '#a82a10'), e, res=4, wob=.02)
+    petrir(e, .015, .02, 10, .1, .03, 3.2)
+
+
+@piece(3000)
+def pan_eau(e):
+    nappe_pan(e, [(-1, 0), (-.72, .1), (-.45, .3), (-.25, .62), (-.1, .84), (-.02, .8), (0, .66), (-.1, .6), (-.16, .4), (-.1, .16), (-.04, 0)], '#4a9cea')
+    # filets d'eau en biais et coupes : des bandes completes feraient une cible une fois les pans cote a cote
+    haut = lambda x: .02 + (.1 * (1 + x) / .28 if x < -.72 else .1 + .2 * (x + .72) / .27 if x < -.45 else .3 + .54 * (x + .45) / .35)
+    for x, y, l, biais, r, c in ((-.8, -.12, .2, .1, .04, '#5aa6ee'), (-.62, .2, .24, -.12, .045, '#7cc0f8'), (-.55, -.3, .2, .12, .04, '#5aa6ee'), (-.4, .02, .26, .1, .05, '#8ccaff'), (-.3, .36, .18, -.1, .045, '#6cb4f4'), (-.24, -.32, .2, -.08, .045, '#8ccaff')):
+        tube([(x + biais * s, y + l * s, haut(x + biais * s)) for s in (-1, -.4, .3, 1)], [r * .2, r, r * 1.2, r * .15], T(c), e, res=4, wob=.03)
+    for i in range(9):
+        y = -.52 + 1.04 * i / 8
+        r = (.12, .08, .1)[i % 3]  # aplaties en X : le jeu etire le pan dans ce sens
+        sph((-.03 + .03 * math.sin(i * 2.3), y, .82 + .04 * math.sin(i * 1.7)), (r * .42, r, r), T(('#ffffff', '#e2f3ff')[i % 2]), e, wob=r * .1, seg=16)
+    for i in range(3): sph((-.13 - .05 * (i % 2), -.35 + .33 * i, .8), (.025, .06, .05), T('#eaf7ff'), e, wob=.005, seg=12)
+    petrir(e, .01, .012, 6, .09, .022, 3.2)
+
+
+@piece(2600)
+def pan_choc(e):
+    """Pate soulevee par un choc : plaques qui se chevauchent, crete dechiree. Claire, le jeu la teinte."""
+    nappe_pan(e, [(-1, 0), (-.7, .09), (-.42, .22), (-.2, .46), (-.06, .62), (0, .4), (-.03, 0)], '#b89a8a')
+    # ecailles en quinconce, de tailles inegales : des rangees droites feraient des anneaux une fois les pans cote a cote
+    for i in range(15):
+        x = -.82 + .72 * ((i * .618) % 1); q = (x + .82) / .72
+        y = (-.9 + 1.8 * ((i * .3819 + .1) % 1)) * (.36 + .2 * (1 + x)); z = .02 + .36 * q * q; h = (.18 + .3 * q) * lib.R.uniform(.75, 1.25)
+        tube([(x - .1, y, z), (x, y + .02, z + h * .55), (x + .09, y + lib.R.uniform(-.06, .06), z + h)], [.13, .125, .04], T(('#c8ac9c', '#a88a7c', '#d8c2b4')[i % 3]), e, res=3, wob=.04)
+    for y, h in ((-.44, .4), (-.15, .5), (.14, .38), (.42, .46)):
+        tube([(-.14, y, .32), (-.06, y + .03, .32 + h * .55), (.0, y - .04, .32 + h)], [.15, .15, .04], T(BLANC), e, res=3, wob=.04)
+    petrir(e, .02, .028, 10, .1, .035, 3.2)
+
+
+for n_, t_ in (('pan_feu', ((1.35, .62, .5), (.62, .4, .5))), ('pan_eau', ((.6, .75, .85), (1.25, 1.2, 1.1))), ('pan_choc', ((.72, .66, .64), (1.2, 1.18, 1.15)))):
+    RETOUCHE[n_] = marbrer(*t_, vert=.62 if n_ == 'pan_feu' else 9.)
+
+
 def exporter(nom):
     f, budget = PIECES[nom]
     reset()

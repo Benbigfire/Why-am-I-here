@@ -296,7 +296,7 @@ namespace ArcRules
 		if (AArcGameState* G = GS(W))
 		{
 			G->MulticastBurst(Loc + FVector(0, 0, 40), Radius, Arc::ElementColor(El));
-			G->MulticastRing(Loc, Radius * 1.1f, Arc::ElementColor(El));
+			G->MulticastRing(Loc, Radius, Arc::ElementColor(El));
 		}
 		for (AArcCharacterBase* C : CharactersIn(W, Loc, Radius))
 		{

@@ -261,7 +261,8 @@ void AArcZone::BuildLook()
 	}
 	case EArcZoneKind::StormCloud:
 	{
-		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 2.4f), FLinearColor(0.35f, 0.55f, 0.95f), 0.7f, 0.55f).Rot = Lacet;
+		// un seul sol mouillé, laissé par la vague : son bord montre la limite, sans cercle ni flaques en plus
+		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S, S, 0.5f), FLinearColor(0.1f, 0.24f, 0.5f), 0.08f, 0.4f).Rot = Lacet;
 		// la caméra regarde vers +X et plonge : des nuages au fond de la zone passent au-dessus du combat sans le cacher
 		for (int32 i = 0; i < 7; ++i)
 		{
@@ -277,16 +278,10 @@ void AArcZone::BuildLook()
 			FMouv& M = AddClay(TEXT("eclair"), EMouv::Eclair, FRotator(0, A, 0).Vector() * Radius * 0.86f + FVector(0, 0, 370.f), FVector(1.5f), FLinearColor(1.f, 0.76f, 0.14f), 1.4f);
 			M.Rot = FRotator(0, 90, 180); M.Phase = 0.37f * i; M.Rythme = 0.9f;
 		}
-		for (int32 i = 0; i < 20; ++i)
+		for (int32 i = 0; i < 14; ++i)
 		{
 			FMouv& M = AddClay(TEXT("goutte"), EMouv::Pluie, FVector::ZeroVector, FVector(0.27f, 0.27f, 0.5f), i % 3 ? FLinearColor(0.2f, 0.55f, 1.f) : FLinearColor(0.65f, 0.85f, 1.f), 0.4f, 0.5f);
-			M.Phase = i / 20.f; M.Rythme = FMath::FRandRange(1.5f, 2.f);
-		}
-		for (int32 i = 0; i < 4; ++i)
-		{
-			// petites flaques laissées par la pluie
-			const float T = S * FMath::FRandRange(0.13f, 0.22f);
-			AddClay(TEXT("mare"), EMouv::Fixe, FRotator(0, Tour + 90.f * i, 0).Vector() * Radius * FMath::FRandRange(0.35f, 0.7f), FVector(T, T, 0.4f), FLinearColor(0.12f, 0.35f, 0.75f), 0.1f, 0.35f).Rot = FRotator(0, 70.f * i, 0);
+			M.Phase = i / 14.f; M.Rythme = FMath::FRandRange(1.5f, 2.f);
 		}
 		LightCol = FLinearColor(0.6f, 0.7f, 1.f); LightI = 14.f;
 		break;
@@ -359,6 +354,8 @@ void AArcZone::Animate()
 	// la zone se pose d'un coup avec un petit rebond ; elle se tasse juste avant de disparaître (durée connue de l'hôte seul)
 	const float K = FMath::Clamp(T / 0.28f, 0.f, 1.f);
 	float Pop = 1.f + 2.2f * FMath::Cube(K - 1.f) + 1.2f * FMath::Square(K - 1.f);
+	// l'orage : le sol se mouille sous la vague, à la même allure qu'elle (voir FArcFxPart::Vague)
+	if (Kind == EArcZoneKind::StormCloud) Pop = FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp((T - 0.03f) / (FMath::Clamp(0.5f + Radius / 2600.f, 0.5f, 0.85f) * 0.72f), 0.f, 1.f), 2.f);
 	const float Reste = HasAuthority() ? GetLifeSpan() : 0.f;
 	if (Reste > 0.f) Pop *= FMath::Clamp(Reste / 0.25f, 0.f, 1.f);
 	Pop = FMath::Max(Pop, 0.002f);

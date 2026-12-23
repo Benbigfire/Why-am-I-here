@@ -37,6 +37,8 @@ public:
 	bool TryCast(int32 Slot);
 	/** Lance le sort, ou le garde en mémoire un court instant s'il n'est pas encore prêt. */
 	void RequestCast(int32 Slot);
+	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
+	FVector2D GetShakeOffset() const { return ShakeOffset; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	void TryDodge();
 	void ChooseOffer(int32 Index);
@@ -191,6 +193,7 @@ private:
 	int32 BufferedSlot = INDEX_NONE;
 	double BufferedUntil = 0.0;
 	float Trauma = 0.f; // secousse de caméra, 0 à 1
+	FVector2D ShakeOffset = FVector2D::ZeroVector;
 	bool bAttackHeld = false;
 	double DodgeReady = 0.0;
 	double InvulnUntil = 0.0;

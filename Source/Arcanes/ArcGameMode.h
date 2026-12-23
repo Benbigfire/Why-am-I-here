@@ -45,6 +45,8 @@ private:
 	float DamageScale() const;
 	int32 NumHeroes(bool bAliveOnly) const;
 	TArray<AArcHero*> Heroes() const;
+	/** Où un héros (re)vient : son point de départ, ou à côté d'un allié debout en couch coop. */
+	FVector ReturnPoint(int32 Slot, const AArcHero* Self) const;
 	void DropRandomItem(const FVector& At, bool bBoss);
 	EArcMonsterKind RollKind() const;
 	class AArcGameState* GS() const;
@@ -54,7 +56,6 @@ private:
 	double NextPhase = 0.0;
 	bool bWaitingNext = true;
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;
-	int32 NextSlot = 0;
 	int32 BossesBeaten = 0;
 	float DescendHold = 0.f;
 

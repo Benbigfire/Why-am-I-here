@@ -43,6 +43,8 @@ public:
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
 	UFUNCTION(Exec) void Arc_Intro();
 	UFUNCTION(Exec) void Arc_Etage();
+	UFUNCTION(Exec) void Arc_Couch();
+	UFUNCTION(Exec) void Arc_CouchTest();
 
 	UFUNCTION(Server, Reliable)
 	void ServerDebug(const FString& Cmd, const FString& Arg, FVector Aim);
@@ -82,6 +84,9 @@ private:
 	void ToggleMap();
 	void ToggleStopMotion();
 	void OnSkip();
+	void OnCouch() { Arc_Couch(); }
+	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
+	class AArcHUD* GetSharedHUD() const;
 	bool InIntro() const;
 	void OnDbgFloor() { Debug(TEXT("etage")); }
 	void Debug(FString Cmd, FString Arg = FString());

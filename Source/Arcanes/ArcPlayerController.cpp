@@ -1,6 +1,7 @@
 #include "ArcPlayerController.h"
 #include "ArcHero.h"
 #include "ArcHUD.h"
+#include "ArcCouch.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
 #include "ArcIntro.h"
@@ -31,6 +32,13 @@ void AArcPlayerController::BeginPlay()
 	Super::BeginPlay();
 	if (IsLocalController())
 	{
+		UArcCouch* Couch = UArcCouch::Get(this);
+		if (Couch) Couch->EnsureCamera();
+		if (Couch && Couch->Controllers().Num() > 0 && Couch->Controllers()[0] != this)
+		{
+			bShowMouseCursor = false; // joueur à la manette : la souris et le banc d'essai restent au premier joueur
+			return;
+		}
 		FInputModeGameAndUI Mode;
 		Mode.SetHideCursorDuringCapture(false);
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen);
@@ -67,13 +75,24 @@ void AArcPlayerController::ToggleStopMotion()
 	const bool bOn = V->GetInt() == 0;
 	V->Set(bOn ? 1 : 0, ECVF_SetByConsole);
 	AArcHero* H = GetHero();
-	AArcHUD* HUD = Cast<AArcHUD>(GetHUD());
+	AArcHUD* HUD = GetSharedHUD();
 	if (H && HUD) HUD->AddWorldText(H->GetActorLocation() + FVector(0, 0, 160), bOn ? TEXT("Stop motion activé") : TEXT("Stop motion désactivé"), FLinearColor(1.f, 0.85f, 0.4f), true);
 }
 
 void AArcPlayerController::ToggleMap()
 {
-	if (AArcHUD* HUD = Cast<AArcHUD>(GetHUD())) HUD->bBigMap = !HUD->bBigMap;
+	if (AArcHUD* HUD = GetSharedHUD()) HUD->bBigMap = !HUD->bBigMap;
+}
+
+AArcHUD* AArcPlayerController::GetSharedHUD() const
+{
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (Couch && Couch->IsActive() && !Couch->IsSplit())
+	{
+		const TArray<AArcPlayerController*> PCs = Couch->Controllers();
+		if (PCs.Num() > 0) return Cast<AArcHUD>(PCs[0]->GetHUD());
+	}
+	return Cast<AArcHUD>(GetHUD());
 }
 
 AArcHero* AArcPlayerController::GetHero() const
@@ -133,6 +152,7 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* Skip = MakeAction(TEXT("Passer"));
 	UInputAction* MapA = MakeAction(TEXT("Carte"));
 	UInputAction* StopM = MakeAction(TEXT("StopMotion"));
+	UInputAction* CouchA = MakeAction(TEXT("CouchCoop"));
 
 	MapKey(Move, EKeys::RightMouseButton);
 	MapKey(Attack, EKeys::LeftMouseButton);
@@ -161,6 +181,7 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(DDrag, EKeys::F9);
 	MapKey(DFloor, EKeys::F10);
 	MapKey(StopM, EKeys::P);
+	MapKey(CouchA, EKeys::J);
 	MapKey(Skip, EKeys::Escape); MapKey(Skip, EKeys::Enter);
 	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_Special_Right);
 
@@ -203,6 +224,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(DFloor, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgFloor);
 	EIC->BindAction(Skip, ETriggerEvent::Started, this, &AArcPlayerController::OnSkip);
 	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
+	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
 }
 
@@ -238,7 +260,8 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 	float MX = 0.f, MY = 0.f;
 	GetInputMouseDelta(MX, MY);
 	if (FMath::Abs(MX) + FMath::Abs(MY) > 0.01f) LastMouse = T;
-	bGamepadAim = LastPad > LastMouse; // le dernier appareil utilisé décide
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	bGamepadAim = LastPad > LastMouse || (Couch && Couch->IsPadOnly(GetLocalPlayer())); // le dernier appareil utilisé décide
 	if (bGamepadAim)
 	{
 		// Le stick droit vise dans sa direction ; écran = monde (caméra regarde vers +X).
@@ -305,7 +328,8 @@ void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
 
 void AArcPlayerController::OnStickAim(const FInputActionValue& V)
 {
-	AimStick = V.Get<FVector2D>();
+	const FVector2D S = V.Get<FVector2D>();
+	AimStick = FVector2D(S.X, -S.Y); // Unreal livre le stick droit avec la verticale inversée (stick gauche : non)
 	LastStickAim = GetWorld()->GetTimeSeconds();
 	LastPad = LastStickAim;
 }
@@ -337,7 +361,7 @@ void AArcPlayerController::Pick(int32 Index)
 
 void AArcPlayerController::ToggleDebug()
 {
-	if (AArcHUD* HUD = Cast<AArcHUD>(GetHUD())) HUD->bShowArcDebug = !HUD->bShowArcDebug;
+	if (AArcHUD* HUD = GetSharedHUD()) HUD->bShowArcDebug = !HUD->bShowArcDebug;
 }
 
 void AArcPlayerController::Debug(FString Cmd, FString Arg)
@@ -362,6 +386,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
+		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène seul"),
 		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : descendre à l'étage suivant | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)
@@ -400,3 +425,13 @@ void AArcPlayerController::Arc_Intro()
 }
 
 void AArcPlayerController::Arc_Etage() { Debug(TEXT("etage")); }
+
+void AArcPlayerController::Arc_Couch()
+{
+	if (UArcCouch* Couch = UArcCouch::Get(this)) Couch->OpenLobby();
+}
+
+void AArcPlayerController::Arc_CouchTest()
+{
+	if (UArcCouch* Couch = UArcCouch::Get(this)) Couch->AddTestPlayer();
+}

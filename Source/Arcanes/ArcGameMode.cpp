@@ -2,6 +2,9 @@
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcHUD.h"
+#include "ArcCouch.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "ArcPlayerController.h"
 #include "ArcArena.h"
 #include "ArcBosses.h"
@@ -50,6 +53,12 @@ void AArcGameMode::StartPlay()
 
 void AArcGameMode::PostLogin(APlayerController* NewPlayer)
 {
+	// couch coop : « Joueur 2 » plutôt que le nom du PC, le même pour tous
+	if (const ULocalPlayer* LP = NewPlayer ? NewPlayer->GetLocalPlayer() : nullptr)
+	{
+		const int32 Index = GetGameInstance()->GetLocalPlayers().IndexOfByKey(LP);
+		if (Index > 0) ChangeName(NewPlayer, FString::Printf(TEXT("Joueur %d"), Index + 1), false);
+	}
 	Super::PostLogin(NewPlayer);
 	if (AArcGameState* G = GS())
 	{
@@ -61,12 +70,38 @@ void AArcGameMode::PostLogin(APlayerController* NewPlayer)
 void AArcGameMode::RestartPlayer(AController* NewPlayer)
 {
 	if (!NewPlayer) return;
-	const int32 Slot = NextSlot++;
-	RestartPlayerAtTransform(NewPlayer, FTransform(AArcArena::HeroSpawn(Slot % 4)));
+	// première place libre : un joueur peut partir et un autre prendre sa couleur
+	TArray<AArcHero*> Others = Heroes();
+	Others.Remove(Cast<AArcHero>(NewPlayer->GetPawn()));
+	int32 Slot = 0;
+	while (Slot < 3 && Others.ContainsByPredicate([Slot](const AArcHero* H) { return H->PlayerSlot == Slot; })) ++Slot;
+	RestartPlayerAtTransform(NewPlayer, FTransform(ReturnPoint(Slot, nullptr)));
 	if (AArcHero* H = Cast<AArcHero>(NewPlayer->GetPawn()))
 	{
-		H->SetPlayerSlot(uint8(Slot % 4));
+		H->SetPlayerSlot(uint8(Slot));
 	}
+}
+
+FVector AArcGameMode::ReturnPoint(int32 Slot, const AArcHero* Self) const
+{
+	const FVector Home = AArcArena::HeroSpawn(Slot);
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (!Couch || !Couch->IsActive()) return Home;
+	for (const AArcHero* H : Heroes())
+	{
+		if (H == Self || H->IsDead()) continue;
+		const FVector L = H->GetActorLocation();
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ArcReturn), false, H);
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const FVector P = L + FRotator(0.f, i * 45.f + Slot * 90.f, 0.f).Vector() * 170.f;
+			if (GetWorld()->LineTraceTestByObjectType(L, P, FCollisionObjectQueryParams(ECC_WorldStatic), Q)) continue;
+			if (FMath::Abs(ArcRules::FloorZ(GetWorld(), P) - H->GetFeetZ()) > 60.f) continue;
+			return P + FVector(0, 0, 10.f);
+		}
+		return L + FVector(0, 0, 10.f);
+	}
+	return Home;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -254,7 +289,7 @@ void AArcGameMode::EndRound()
 	{
 		if (H->IsDead())
 		{
-			H->Revive(AArcArena::HeroSpawn(H->PlayerSlot));
+			H->Revive(ReturnPoint(H->PlayerSlot, H));
 			RespawnAt.Remove(H->GetController());
 		}
 		else
@@ -293,7 +328,6 @@ void AArcGameMode::ResetRun()
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
 	// nouveaux héros : on repart de zéro (on rechoisit sa classe)
-	NextSlot = 0;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APlayerController* PC = It->Get();
@@ -370,7 +404,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 		if (!At) { RespawnAt.Add(C, T + 12.0); continue; }
 		if (T >= *At)
 		{
-			H->Revive(AArcArena::HeroSpawn(H->PlayerSlot));
+			H->Revive(ReturnPoint(H->PlayerSlot, H));
 			RespawnAt.Remove(C);
 		}
 	}
@@ -561,7 +595,7 @@ void AArcGameMode::OpenStairs()
 	Stairs = GetWorld()->SpawnActor<AArcStairs>(AArcStairs::StaticClass(), FTransform(At), P);
 	for (AArcHero* H : Heroes())
 	{
-		if (H->IsDead()) H->Revive(AArcArena::HeroSpawn(H->PlayerSlot));
+		if (H->IsDead()) H->Revive(ReturnPoint(H->PlayerSlot, H));
 		else H->Heal(H->GetMaxHealth());
 	}
 	RespawnAt.Reset();
@@ -578,7 +612,7 @@ void AArcGameMode::UpdateDescent(float DeltaSeconds)
 	{
 		if (H->IsDead())
 		{
-			H->Revive(AArcArena::HeroSpawn(H->PlayerSlot));
+			H->Revive(ReturnPoint(H->PlayerSlot, H));
 			continue;
 		}
 		++Needed;

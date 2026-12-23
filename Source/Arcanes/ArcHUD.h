@@ -1,11 +1,15 @@
-﻿// Interface discrète dessinée en code : barres compactes en bas, sorts Q W E R, statuts, boss, textes flottants.
+// Interface dessinée en code. Héros, sorts et cartes de choix en pâte à modeler : ArcHUDPate.cpp. Le reste : ArcHUD.cpp.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "ArcAbilities.h"
 #include "ArcHUD.generated.h"
 
 class AArcHero;
+class UTexture2D;
+struct FArcCard;
+struct FArcEffectInfo;
 
 UCLASS()
 class ARCANES_API AArcHUD : public AHUD
@@ -25,17 +29,45 @@ public:
 	/** Nouvel étage : fondu au noir et carte à redécouvrir. */
 	void OnFloorChanged(int32 NewFloor);
 
+	/** Écran de choix (héros ou capacité). */
+	bool IsMenuOpen() const { return bMenuOpen; }
+	/** Faux juste après l'ouverture : un clic de combat ne choisit pas une carte par accident. */
+	bool MenuReady() const;
+	/** Couch coop : les cartes affichées sont celles de ce héros (chacun son tour sur l'image commune). */
+	bool MenuIsFor(const AArcHero* H) const { return !bMenuOpen || MenuOwner.Get() == H; }
+	int32 HoveredCard() const { return HoverCard; }
+	/** Essais automatiques : fait comme si la souris était sur cette carte. */
+	int32 ForcedCard = INDEX_NONE;
+
 private:
 	struct FFloat { FVector Loc; FString Text; FLinearColor Color; bool bBig; float Age; };
 	struct FLine { FString Text; FLinearColor Color; float Age; };
 
-	void Txt(const FString& S, float X, float Y, const FLinearColor& C, class UFont* F, float Scale = 1.f, bool bCenter = false);
+	void Txt(const FString& S, float X, float Y, const FLinearColor& C, float Size, float Scale = 1.f, bool bCenter = false);
 	void Bar(float X, float Y, float W, float H, float Pct, const FLinearColor& C, const FLinearColor& Back = FLinearColor(0, 0, 0, 0.55f));
 	void DrawWorldBars(AArcHero* Me);
-	void DrawAbilities(AArcHero* Me);
+	void DrawHero(AArcHero* Me, float Dt);
+	void DrawSlots(AArcHero* Me, float Dt);
+	void DrawMenus(AArcHero* Me);
+	// couch coop : ArcHUDCouch.cpp
+	void DrawCouchPanel(AArcHero* H, float Cx);
+	void DrawCouchLobby(const class UArcCouch& Couch);
+	class AArcPlayerController* MenuController() const;
+	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
+	void DrawCard(const FArcCard& C, float X, float Y, bool bHover, const FString& KeyName, FName Badge);
+	void DrawEffect(const FArcEffectInfo& E, float X, float Y);
+
+	// outils : positions en pixels d'écran
+	UTexture2D* Tex(FName Name);
+	void Tile(UTexture2D* T, float X, float Y, float W, float H, const FLinearColor& C, const FBox2D& Uv = FBox2D(FVector2D(0, 0), FVector2D(1, 1)));
+	void Piece(const TCHAR* Name, float X, float Y, float W, float H, const FLinearColor& C = FLinearColor::White, float V0 = 0.f, float V1 = 1.f);
+	void Fill(float X, float Y, float W, float H, float Pct, const FLinearColor& C);
+	FVector2D Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align = 0.f, bool bOutline = false, float MaxW = 0.f, bool bLight = false);
+	float Paragraph(const FString& S, float CenterX, float Y, float W, float Px, const FLinearColor& C, int32 MaxLines, float Align);
+	void Icon(FName Name, float Cx, float Cy, float Size, const FLinearColor& Fallback, float Alpha = 1.f);
+	void Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FLinearColor& C);
+	void Key(const FString& S, float Cx, float Cy, float Scale = 1.f);
 	void DrawTop();
-	void DrawClassChoice(AArcHero* Me);
-	void DrawOffers(AArcHero* Me);
 	void DrawDebug();
 	void DrawIntro(class AArcIntro* Intro);
 	void DrawMap(AArcHero* Me);
@@ -54,4 +86,30 @@ private:
 	// brouillard de la carte : cases déjà vues par le groupe
 	TArray<uint8> Revealed;
 	int32 RevealedFloor = -1;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UTexture2D>> Textures;
+
+	// héros
+	float ShownHealth = 1.f;
+	float LastHealth = 1.f;
+	float HurtFlash = 0.f;
+	float HappyLeft = 0.f;
+	int32 LastLevel = 0;
+	float FeedY = 0.f;
+	TArray<float> ReadyPop;
+	TArray<bool> WasReady;
+
+	// écran de choix : heure réelle, le jeu est en pause
+	bool bMenuOpen = false;
+	bool bMenuClass = false;
+	TWeakObjectPtr<AArcHero> MenuOwner;
+	double MenuSince = 0.0;
+	double MenuLast = 0.0;
+	float MenuDt = 0.f;
+	int32 HoverCard = INDEX_NONE;
+	TArray<float> HoverLift;
+	TArray<FName> MenuOffers;
+	TArray<FArcCard> MenuCards;
+	TArray<FName> MenuBadges;
 };

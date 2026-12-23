@@ -16,6 +16,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "InputCoreTypes.h"
@@ -34,8 +35,10 @@ void AArcPlayerController::BeginPlay()
 	{
 		UArcCouch* Couch = UArcCouch::Get(this);
 		if (Couch) Couch->EnsureCamera();
-		if (Couch && Couch->Controllers().Num() > 0 && Couch->Controllers()[0] != this)
+		// un joueur ajouté en cours de partie passe ici avant de recevoir son joueur local : nul veut dire « pas le premier »
+		if (Couch && Couch->IsActive() && GetLocalPlayer() != GetGameInstance()->GetFirstGamePlayer())
 		{
+			bGamepadAim = true;
 			bShowMouseCursor = false; // joueur à la manette : la souris et le banc d'essai restent au premier joueur
 			return;
 		}
@@ -130,7 +133,6 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* S1 = MakeAction(TEXT("SortQ"));
 	UInputAction* S2 = MakeAction(TEXT("SortW"));
 	UInputAction* S3 = MakeAction(TEXT("SortE"));
-	UInputAction* S4 = MakeAction(TEXT("SortR"));
 	UInputAction* S5 = MakeAction(TEXT("Relique"));
 	UInputAction* Dodge = MakeAction(TEXT("Roulade"));
 	UInputAction* P1 = MakeAction(TEXT("Choix1"));
@@ -157,16 +159,17 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(Move, EKeys::RightMouseButton);
 	MapKey(Attack, EKeys::LeftMouseButton);
 	MapKey(Attack, EKeys::Gamepad_RightTrigger);
-	// Q W E R (et A Z pour les claviers AZERTY)
+	// Q W E (et A Z pour les claviers AZERTY)
 	MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A); MapKey(S1, EKeys::Gamepad_FaceButton_Left);
 	MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z); MapKey(S2, EKeys::Gamepad_FaceButton_Top);
 	MapKey(S3, EKeys::E); MapKey(S3, EKeys::Gamepad_FaceButton_Right);
-	MapKey(S4, EKeys::R); MapKey(S4, EKeys::Gamepad_RightShoulder);
 	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder);
 	MapKey(Dodge, EKeys::SpaceBar); MapKey(Dodge, EKeys::Gamepad_FaceButton_Bottom);
 	MapKey(P1, EKeys::One); MapKey(P1, EKeys::Gamepad_DPad_Left);
-	MapKey(P2, EKeys::Two); MapKey(P2, EKeys::Gamepad_DPad_Right);
-	MapKey(P3, EKeys::Three); MapKey(P3, EKeys::Gamepad_DPad_Up);
+	MapKey(P2, EKeys::Two); MapKey(P2, EKeys::Gamepad_DPad_Up); // gauche, haut, droite : comme les trois cartes
+	MapKey(P3, EKeys::Three); MapKey(P3, EKeys::Gamepad_DPad_Right);
+	// le jeu est en pause pendant le choix d'une capacité
+	for (UInputAction* A : { P1, P2, P3, P4, Attack, StickMove }) A->bTriggerWhenPaused = true;
 	MapKey(P4, EKeys::Four); MapKey(P4, EKeys::Gamepad_DPad_Down);
 	MapKey(StickMove, EKeys::Gamepad_Left2D, true);
 	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
@@ -202,7 +205,6 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(S1, ETriggerEvent::Started, this, &AArcPlayerController::OnQ);
 	EIC->BindAction(S2, ETriggerEvent::Started, this, &AArcPlayerController::OnW);
 	EIC->BindAction(S3, ETriggerEvent::Started, this, &AArcPlayerController::OnE);
-	EIC->BindAction(S4, ETriggerEvent::Started, this, &AArcPlayerController::OnR);
 	EIC->BindAction(S5, ETriggerEvent::Started, this, &AArcPlayerController::OnRelic);
 	EIC->BindAction(Dodge, ETriggerEvent::Started, this, &AArcPlayerController::OnDodge);
 	EIC->BindAction(P1, ETriggerEvent::Started, this, &AArcPlayerController::OnPick1);
@@ -307,6 +309,13 @@ void AArcPlayerController::OnMoveHeld(const FInputActionValue& V)
 void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
 {
 	if (InIntro()) return;
+	AArcHUD* HUD = GetSharedHUD();
+	if (HUD && HUD->IsMenuOpen())
+	{
+		const int32 Card = HUD->MenuIsFor(GetHero()) ? HUD->HoveredCard() : INDEX_NONE;
+		if (Card != INDEX_NONE) Pick(Card);
+		return;
+	}
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
 }
 
@@ -355,6 +364,10 @@ void AArcPlayerController::Pick(int32 Index)
 {
 	AArcHero* H = GetHero();
 	if (!H || InIntro()) return;
+	if (const AArcHUD* HUD = GetSharedHUD())
+	{
+		if (!HUD->MenuReady() || !HUD->MenuIsFor(H)) return; // pas de choix par accident en plein combat, ni pendant le tour d'un autre
+	}
 	if (H->NeedsClassChoice()) H->ChooseClass(Index);
 	else H->ChooseOffer(Index);
 }

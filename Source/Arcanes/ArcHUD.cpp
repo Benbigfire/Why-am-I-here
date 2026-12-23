@@ -1,5 +1,6 @@
-﻿#include "ArcHUD.h"
+#include "ArcHUD.h"
 #include "ArcHero.h"
+#include "ArcCouch.h"
 #include "ArcMonster.h"
 #include "ArcBosses.h"
 #include "ArcGameState.h"
@@ -18,8 +19,7 @@ namespace
 {
 	const FLinearColor Parchment(0.92f, 0.86f, 0.74f);
 	const FLinearColor Dim(0.6f, 0.56f, 0.5f);
-	const TCHAR* SlotKeys[] = { TEXT("Clic"), TEXT("Q"), TEXT("W"), TEXT("E"), TEXT("R"), TEXT("D") };
-	const TCHAR* PadKeys[] = { TEXT("RT"), TEXT("X"), TEXT("Y"), TEXT("B"), TEXT("RB"), TEXT("LB") };
+	constexpr float SmallPx = 17.f, MediumPx = 26.f, LargePx = 44.f; // hauteurs de texte pour un écran de 1080
 	constexpr int32 HudMapCells = 28;
 	constexpr float HudMapExt = 4200.f;
 	const FLinearColor MapInk(0.28f, 0.17f, 0.08f);
@@ -52,17 +52,10 @@ void AArcHUD::AddFeed(const FString& Line, const FLinearColor& Color)
 	if (Feed.Num() > 6) Feed.SetNum(6);
 }
 
-void AArcHUD::Txt(const FString& S, float X, float Y, const FLinearColor& C, UFont* F, float Scale, bool bCenter)
+void AArcHUD::Txt(const FString& S, float X, float Y, const FLinearColor& C, float Size, float Scale, bool bCenter)
 {
-	if (!F) F = GEngine->GetSmallFont();
-	float W = 0, H = 0;
-	if (bCenter)
-	{
-		GetTextSize(S, W, H, F, Scale);
-		X -= W * 0.5f;
-	}
-	DrawText(S, FLinearColor(0, 0, 0, C.A * 0.8f), X + 1.5f, Y + 1.5f, F, Scale);
-	DrawText(S, C, X, Y, F, Scale);
+	const float Px = Size * Scale;
+	Say(S, X, Y + Px * 0.6f, Px, C, bCenter ? 0.5f : 0.f, true);
 }
 
 void AArcHUD::Bar(float X, float Y, float W, float H, float Pct, const FLinearColor& C, const FLinearColor& Back)
@@ -84,13 +77,34 @@ void AArcHUD::DrawHUD()
 	AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 	AArcHero* Me = PC ? PC->GetHero() : nullptr;
 
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	const bool bCouch = Couch && Couch->IsActive();
+	const bool bShared = bCouch && !Couch->IsSplit();
+	const TArray<AArcPlayerController*> CouchPCs = bCouch ? Couch->Controllers() : TArray<AArcPlayerController*>();
+	const bool bPrimary = !bCouch || (CouchPCs.Num() > 0 && CouchPCs[0] == PC);
+	if (bShared && !bPrimary)
+	{
+		// une seule image : le HUD du premier joueur dessine pour tout le monde
+		Floats.Reset();
+		Feed.Reset();
+		AnnAge = 100.f;
+		FloorFade = 0.f;
+		bMenuOpen = false;
+		return;
+	}
+	if (Couch && Couch->IsLobbyOpen())
+	{
+		if (bPrimary) DrawCouchLobby(*Couch);
+		return;
+	}
+
 	if (AArcIntro* Intro = AArcIntro::Get(GetWorld()))
 	{
 		DrawIntro(Intro);
 		return;
 	}
 
-	DrawWorldBars(Me);
+	DrawWorldBars(bShared ? nullptr : Me); // image commune : le nom de chacun est affiché
 
 	// textes flottants (dégâts, réactions)
 	for (int32 i = Floats.Num() - 1; i >= 0; --i)
@@ -104,20 +118,45 @@ void AArcHUD::DrawHUD()
 		FLinearColor C = F.Color;
 		C.A = 1.f - FMath::Max(0.f, (F.Age - Life * 0.6f) / (Life * 0.4f));
 		const float Pop = F.Age < 0.1f ? 1.f + (0.1f - F.Age) * 4.f : 1.f;
-		Txt(F.Text, S.X, S.Y, C, F.bBig ? GEngine->GetMediumFont() : GEngine->GetSmallFont(), (F.bBig ? 1.2f : 1.05f) * U * Pop, true);
+		Txt(F.Text, S.X, S.Y, C, F.bBig ? MediumPx : SmallPx, (F.bBig ? 1.2f : 1.05f) * U * Pop, true);
 	}
 
-	DrawTop();
+	if (!bMenuOpen) DrawTop(); // le titre du menu prend sa place
 	DrawMap(Me);
 
-	if (Me)
+	// à qui le tour de choisir : sur l'image commune, un joueur à la fois
+	AArcHero* Chooser = Me;
+	if (bShared)
 	{
-		DrawAbilities(Me);
-		DrawOffers(Me);
-		if (Me->NeedsClassChoice()) DrawClassChoice(Me);
+		for (int32 i = 0; i < CouchPCs.Num(); ++i)
+		{
+			AArcHero* H = CouchPCs[i]->GetHero();
+			if (!H) continue;
+			DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
+			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead())
+			{
+				const FVector A = Project(H->GetAimPoint());
+				if (A.Z > 0) DrawRect(H->GetPlayerColor(), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
+			}
+		}
+		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
+		{
+			const AArcHero* H = P->GetHero();
+			return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0);
+		});
+		if (Next) Chooser = (*Next)->GetHero();
+	}
+	else if (Me)
+	{
+		if (bCouch) DrawCouchPanel(Me, Canvas->ClipX * 0.5f);
+		else
+		{
+			DrawHero(Me, Dt);
+			DrawSlots(Me, Dt);
+		}
 		if (Me->IsDead())
 		{
-			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), GEngine->GetMediumFont(), 1.3f * U, true);
+			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
 		if (PC->IsUsingGamepad())
 		{
@@ -126,37 +165,38 @@ void AArcHUD::DrawHUD()
 		}
 	}
 
-	// fil d'événements, en haut à gauche
+	// fil d'événements, sous la barre d'expérience et les effets
 	for (int32 i = Feed.Num() - 1; i >= 0; --i)
 	{
 		Feed[i].Age += Dt;
 		if (Feed[i].Age > 7.f) { Feed.RemoveAt(i); continue; }
 	}
-	for (int32 i = 0; i < Feed.Num(); ++i)
+	for (int32 i = 0; i < Feed.Num() && !bMenuOpen; ++i)
 	{
 		FLinearColor C = Feed[i].Color;
 		C.A = FMath::Clamp(7.f - Feed[i].Age, 0.f, 1.f);
-		Txt(Feed[i].Text, 24 * U, (24 + i * 22) * U, C, GEngine->GetSmallFont(), 1.05f * U);
+		Txt(Feed[i].Text, 38 * U, (bCouch ? 60.f * U : FMath::Max(FeedY, 330.f * U)) + i * 24 * U, C, SmallPx, 1.05f * U);
 	}
 
 	// annonce centrale
 	AnnAge += Dt;
-	if (AnnAge < 4.f)
+	if (AnnAge < 4.f && !bMenuOpen)
 	{
 		const float A = FMath::Clamp(FMath::Min(AnnAge * 4.f, (4.f - AnnAge) * 1.5f), 0.f, 1.f);
 		FLinearColor C = AnnColor; C.A = A;
 		FLinearColor S = Parchment; S.A = A * 0.9f;
-		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f, C, GEngine->GetLargeFont(), 1.1f * U, true);
-		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, GEngine->GetMediumFont(), 0.9f * U, true);
+		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f, C, LargePx, 1.1f * U, true);
+		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
 	}
 
-	if (HelpAge < 14.f && Me && !Me->NeedsClassChoice())
+	if (HelpAge < 14.f && Me && !bMenuOpen && !bCouch)
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
-		Txt(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E R : sorts · D : relique · Espace : roulade · M : carte · F2 : debug"),
-			Canvas->ClipX * 0.5f, Canvas->ClipY - 175 * U, C, GEngine->GetSmallFont(), 1.f * U, true);
+		Txt(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte"),
+			Canvas->ClipX * 0.5f, Canvas->ClipY - 230 * U, C, SmallPx, 1.f * U, true);
 	}
 
+	if (Chooser) DrawMenus(Chooser); // par-dessus tout le reste
 	if (bShowArcDebug) DrawDebug();
 
 	// fondu au noir après la descente d'un escalier
@@ -187,7 +227,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 			AArcHero* Hh = Cast<AArcHero>(C);
 			if (Hh && Hh != Me)
 			{
-				Txt(Hh->GetDisplayName(), S.X, S.Y - 18 * U, Hh->GetPlayerColor(), GEngine->GetSmallFont(), 0.9f * U, true);
+				Txt(Hh->GetDisplayName(), S.X, S.Y - (Hh->GetStatus() && Hh->GetStatus()->GetAll().Num() > 0 ? 46 : 22) * U, Hh->GetPlayerColor(), SmallPx, 0.9f * U, true);
 			}
 		}
 		// pastilles de statut au-dessus
@@ -197,8 +237,8 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 			for (const FArcStatusEntry& E : St->GetAll())
 			{
 				if (E.Type == EArcStatus::Wet && C->IsInWater()) continue;
-				DrawRect(Arc::StatusColor(E.Type), X, S.Y - 8 * U, 7 * U, 5 * U);
-				X += 9 * U;
+				Icon(FName(*Arc::StatusIcon(E.Type)), X + 11 * U, S.Y - 14 * U, 24.f * U, Arc::StatusUiColor(E.Type));
+				X += 25 * U;
 			}
 		}
 	}
@@ -209,7 +249,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		if (It->Kind != EArcPickupKind::Item && It->Kind != EArcPickupKind::Chest) continue;
 		const FVector S = Project(It->GetActorLocation() + FVector(0, 0, 120));
 		if (S.Z <= 0) continue;
-		Txt(It->GetLabel(), S.X, S.Y, It->GetColor(), GEngine->GetSmallFont(), 1.f * U, true);
+		Txt(It->GetLabel(), S.X, S.Y, It->GetColor(), SmallPx, 1.f * U, true);
 	}
 }
 
@@ -229,7 +269,7 @@ void AArcHUD::DrawTop()
 		break;
 	}
 	case EArcPhase::Fight:
-		Line = FString::Printf(TEXT("Manche %d  ·  %d ennemis"), G->Round, G->EnemiesLeft);
+		Line = FString::Printf(TEXT("Manche %d"), G->Round);
 		break;
 	case EArcPhase::Boss:
 		Line = FString::Printf(TEXT("Manche %d  ·  Boss"), G->Round);
@@ -242,144 +282,19 @@ void AArcHUD::DrawTop()
 		break;
 	}
 	Line = FString::Printf(TEXT("Étage %d  ·  "), G->Floor) + Line;
-	Txt(Line, Cx, 18 * U, Parchment, GEngine->GetSmallFont(), 1.15f * U, true);
+	Txt(Line, Cx, 18 * U, Parchment, SmallPx, 1.15f * U, true);
 
 	if (G->Boss && !G->Boss->IsDead())
 	{
-		const float W = 640.f * U;
-		const float Y = 46.f * U;
-		Txt(G->BossName, Cx, Y, FLinearColor(1.f, 0.75f, 0.45f), GEngine->GetMediumFont(), 0.85f * U, true);
-		Bar(Cx - W * 0.5f, Y + 30 * U, W, 10 * U, G->Boss->GetHealthPct(), FLinearColor(0.8f, 0.15f, 0.1f));
+		const float W = 660.f * U;
+		const float Y = 44.f * U;
+		Txt(G->BossName, Cx, Y, FLinearColor(1.f, 0.75f, 0.45f), MediumPx, 0.85f * U, true);
+		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y + 30 * U, W, 36 * U);
+		Fill(Cx - W * 0.5f + 7 * U, Y + 36 * U, W - 14 * U, 24 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
 		FString State;
 		if (AArcBossOctopus* O = Cast<AArcBossOctopus>(G->Boss)) State = O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
 		if (AArcBossDragon* D = Cast<AArcBossDragon>(G->Boss)) State = D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
-		Txt(State, Cx, Y + 44 * U, Dim, GEngine->GetSmallFont(), 0.95f * U, true);
-	}
-}
-
-void AArcHUD::DrawAbilities(AArcHero* Me)
-{
-	const FArcKit& K = Me->GetKit();
-	const bool bPad = Cast<AArcPlayerController>(PlayerOwner) && Cast<AArcPlayerController>(PlayerOwner)->IsUsingGamepad();
-	const float Size = 54.f * U;
-	const float Gap = 8.f * U;
-	int32 N = 0;
-	for (int32 i = 0; i < K.Abilities.Num(); ++i) if (K.Abilities[i].IsValid()) ++N;
-	const float Total = N * Size + (N - 1) * Gap;
-	float X = Canvas->ClipX * 0.5f - Total * 0.5f;
-	const float Y = Canvas->ClipY - Size - 26.f * U;
-
-	// barres compactes au-dessus des sorts
-	const float BarW = Total;
-	Bar(X, Y - 30 * U, BarW, 9 * U, Me->GetHealthPct(), FLinearColor(0.75f, 0.15f, 0.12f));
-	Txt(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Me->GetHealth()), FMath::CeilToInt(Me->GetMaxHealth())), X + BarW * 0.5f, Y - 33 * U, Parchment, GEngine->GetSmallFont(), 0.75f * U, true);
-	Bar(X, Y - 17 * U, BarW, 5 * U, Me->GetResource() / FMath::Max(1.f, Me->GetMaxResource()), FLinearColor(0.3f, 0.5f, 1.f));
-	Bar(X, Y - 9 * U, BarW, 2 * U, Me->GetXPPct(), FLinearColor(1.f, 0.8f, 0.3f));
-	Txt(FString::Printf(TEXT("Niv. %d"), Me->GetLevel()), X - 8 * U - 40 * U, Y - 33 * U, FLinearColor(1.f, 0.85f, 0.4f), GEngine->GetSmallFont(), 0.9f * U);
-
-	for (int32 i = 0; i < K.Abilities.Num(); ++i)
-	{
-		const FArcAbility& A = K.Abilities[i];
-		if (!A.IsValid()) continue;
-		const float Cd = Me->GetCooldownLeft(i);
-		const bool bNoRes = Me->GetResource() < A.Cost;
-		FLinearColor Frame = A.Color * 0.55f; Frame.A = 0.9f;
-		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.75f), X, Y, Size, Size);
-		DrawRect(Frame, X + 3 * U, Y + 3 * U, Size - 6 * U, Size - 6 * U);
-		if (A.Element != EArcElement::None)
-		{
-			DrawRect(Arc::ElementColor(A.Element), X + 3 * U, Y + Size - 8 * U, Size - 6 * U, 5 * U);
-		}
-		if (Cd > 0.f && A.Cooldown > 0.f)
-		{
-			const float P = FMath::Clamp(Cd / A.Cooldown, 0.f, 1.f);
-			DrawRect(FLinearColor(0, 0, 0, 0.7f), X + 3 * U, Y + 3 * U, Size - 6 * U, (Size - 6 * U) * P);
-			if (Cd > 0.5f) Txt(FString::Printf(TEXT("%.0f"), Cd), X + Size * 0.5f, Y + Size * 0.3f, Parchment, GEngine->GetMediumFont(), 0.8f * U, true);
-		}
-		else if (bNoRes)
-		{
-			DrawRect(FLinearColor(0.05f, 0.1f, 0.35f, 0.6f), X + 3 * U, Y + 3 * U, Size - 6 * U, Size - 6 * U);
-		}
-		Txt(bPad ? PadKeys[i] : SlotKeys[i], X + 5 * U, Y + 3 * U, FLinearColor::White, GEngine->GetSmallFont(), 0.85f * U);
-		// nom court sous la case
-		FString Name = A.Name;
-		if (Name.Len() > 12) Name = Name.Left(11) + TEXT(".");
-		Txt(Name, X + Size * 0.5f, Y + Size + 3 * U, Dim, GEngine->GetSmallFont(), 0.7f * U, true);
-		X += Size + Gap;
-	}
-
-	// statuts du joueur, à gauche des sorts
-	if (UArcStatusComponent* St = Me->GetStatus())
-	{
-		float Sx = Canvas->ClipX * 0.5f - Total * 0.5f;
-		float Sy = Y - 58 * U;
-		for (const FArcStatusEntry& E : St->GetAll())
-		{
-			const float Rem = St->Remaining(E.Type);
-			if (Rem <= 0.f) continue;
-			const FString S = FString::Printf(TEXT("%s %.0f"), *Arc::StatusName(E.Type), FMath::CeilToFloat(Rem));
-			Txt(S, Sx, Sy, Arc::StatusColor(E.Type), GEngine->GetSmallFont(), 0.9f * U);
-			float W, H;
-			GetTextSize(S, W, H, GEngine->GetSmallFont(), 0.9f * U);
-			Sx += W + 14 * U;
-		}
-		if (Me->IsInDeepWater())
-		{
-			const bool bSink = Me->IsSinking();
-			Txt(bSink ? TEXT("Tu coules ! Attends la fin de l'étourdissement ou sors de l'eau") : TEXT("Nage"),
-				Canvas->ClipX * 0.5f, Y - 84 * U, bSink ? FLinearColor(0.4f, 0.6f, 1.f) : Dim, GEngine->GetSmallFont(), 1.f * U, true);
-		}
-	}
-}
-
-void AArcHUD::DrawOffers(AArcHero* Me)
-{
-	const TArray<FName>& O = Me->GetOffers();
-	if (O.Num() == 0 || Me->NeedsClassChoice()) return;
-	const float W = 420.f * U;
-	const float X = Canvas->ClipX - W - 24 * U;
-	float Y = Canvas->ClipY * 0.55f;
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.7f), X - 12 * U, Y - 12 * U, W + 24 * U, (40 + O.Num() * 52) * U);
-	Txt(TEXT("Amélioration disponible"), X, Y, FLinearColor(1.f, 0.85f, 0.4f), GEngine->GetSmallFont(), 1.1f * U);
-	Y += 30 * U;
-	for (int32 i = 0; i < O.Num(); ++i)
-	{
-		if (const FArcUpgradeDef* U2 = ArcData::FindUpgrade(Me->GetClassDef() ? Me->GetClassDef()->Id : NAME_None, O[i]))
-		{
-			Txt(FString::Printf(TEXT("[%d] %s"), i + 1, *U2->Name), X, Y, Parchment, GEngine->GetSmallFont(), 1.05f * U);
-			Txt(U2->Desc, X + 22 * U, Y + 20 * U, Dim, GEngine->GetSmallFont(), 0.85f * U);
-			Y += 52 * U;
-		}
-	}
-}
-
-void AArcHUD::DrawClassChoice(AArcHero* Me)
-{
-	const TArray<FArcClassDef>& C = ArcData::Classes();
-	const float W = 1100.f * U;
-	const float X0 = Canvas->ClipX * 0.5f - W * 0.5f;
-	const float Y0 = Canvas->ClipY * 0.3f;
-	DrawRect(FLinearColor(0.01f, 0.01f, 0.02f, 0.82f), X0 - 20 * U, Y0 - 70 * U, W + 40 * U, 430 * U);
-	Txt(TEXT("Choisis ta classe (1 2 3 4, ou la croix de la manette)"), Canvas->ClipX * 0.5f, Y0 - 55 * U, Parchment, GEngine->GetMediumFont(), 1.f * U, true);
-	const float ColW = W / C.Num();
-	for (int32 i = 0; i < C.Num(); ++i)
-	{
-		const float X = X0 + i * ColW;
-		float Y = Y0;
-		DrawRect(C[i].Color, X + 6 * U, Y, ColW - 12 * U, 4 * U);
-		Y += 12 * U;
-		Txt(FString::Printf(TEXT("[%d] %s"), i + 1, *C[i].Name), X + 10 * U, Y, FLinearColor::White, GEngine->GetMediumFont(), 0.95f * U);
-		Y += 34 * U;
-		Txt(C[i].Desc, X + 10 * U, Y, Dim, GEngine->GetSmallFont(), 0.85f * U);
-		Y += 30 * U;
-		for (int32 a = 0; a < C[i].Abilities.Num(); ++a)
-		{
-			const FArcAbility& A = C[i].Abilities[a];
-			Txt(FString::Printf(TEXT("%s  %s"), SlotKeys[a], *A.Name), X + 10 * U, Y, a == 0 ? Parchment : Arc::ElementColor(A.Element), GEngine->GetSmallFont(), 0.9f * U);
-			Y += 22 * U;
-			Txt(A.Desc, X + 22 * U, Y, Dim, GEngine->GetSmallFont(), 0.72f * U);
-			Y += 28 * U;
-		}
+		Txt(State, Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
 	}
 }
 
@@ -392,13 +307,14 @@ void AArcHUD::DrawDebug()
 		TEXT("Console (touche ²) : Arc_Aide pour toutes les commandes"),
 		TEXT("Arc_Monstre <type> · Arc_Statut <statut> · Arc_Element <élément> · Arc_Classe <classe>"),
 		TEXT("Arc_Objet <id> · Arc_Manche <n> · Arc_Tuer · Arc_Heberger · Arc_Rejoindre <ip>"),
+		TEXT("J ou Arc_Couch : couch coop · Arc_CouchTest : ajoute un joueur qui se promène seul"),
 		TEXT("Arc_Intro (revoir la cinématique) · Arc_Etage (étage suivant) · P : stop motion"),
 	};
 	float Y = Canvas->ClipY * 0.3f;
 	DrawRect(FLinearColor(0, 0, 0, 0.7f), 16 * U, Y - 10 * U, 720 * U, (UE_ARRAY_COUNT(Lines) * 24 + 16) * U);
 	for (const TCHAR* L : Lines)
 	{
-		Txt(L, 28 * U, Y, FLinearColor(1.f, 0.85f, 0.55f), GEngine->GetSmallFont(), 1.f * U);
+		Txt(L, 28 * U, Y, FLinearColor(1.f, 0.85f, 0.55f), SmallPx, 1.f * U);
 		Y += 24 * U;
 	}
 }
@@ -421,7 +337,7 @@ void AArcHUD::DrawIntro(AArcIntro* Intro)
 	if (Intro->GetCaption(Cap, CapA))
 	{
 		FLinearColor C = Parchment; C.A = CapA;
-		Txt(Cap, W * 0.5f, H - Band - 70 * U, C, GEngine->GetMediumFont(), 1.f * U, true);
+		Txt(Cap, W * 0.5f, H - Band - 70 * U, C, MediumPx, 1.f * U, true);
 	}
 
 	const float TA = Intro->GetTitleAlpha();
@@ -429,14 +345,14 @@ void AArcHUD::DrawIntro(AArcIntro* Intro)
 	{
 		FLinearColor C(0.95f, 0.9f, 0.8f, TA);
 		FLinearColor S = Dim; S.A = TA;
-		Txt(TEXT("WHY AM I HERE"), W * 0.5f, H * 0.36f, C, GEngine->GetLargeFont(), 2.4f * U, true);
-		Txt(TEXT("Aucun souvenir d'être arrivé ici."), W * 0.5f, H * 0.36f + 110 * U, S, GEngine->GetMediumFont(), 1.f * U, true);
+		Txt(TEXT("WHY AM I HERE"), W * 0.5f, H * 0.36f, C, LargePx, 2.4f * U, true);
+		Txt(TEXT("Aucun souvenir d'être arrivé ici."), W * 0.5f, H * 0.36f + 110 * U, S, MediumPx, 1.f * U, true);
 	}
 
 	if (Intro->GetTime() > 1.5f)
 	{
 		FLinearColor C = Dim; C.A = 0.7f;
-		Txt(TEXT("Espace / Échap / A : passer"), W - 160 * U, H - 40 * U, C, GEngine->GetSmallFont(), 0.9f * U, true);
+		Txt(TEXT("Espace / Échap / A : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
 	}
 }
 
@@ -484,15 +400,16 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		}
 	}
 
-	const float Size = bBigMap ? FMath::Min(Canvas->ClipY * 0.8f, 860.f * U) : 250.f * U;
-	const float X0 = bBigMap ? (Canvas->ClipX - Size) * 0.5f : Canvas->ClipX - Size - 24.f * U;
-	const float Y0 = bBigMap ? (Canvas->ClipY - Size) * 0.5f : 24.f * U;
+	const float Size = bBigMap ? FMath::Min(Canvas->ClipY * 0.8f, 860.f * U) : 150.f * U;
+	const float X0 = bBigMap ? (Canvas->ClipX - Size) * 0.5f : Canvas->ClipX - Size - 22.f * U;
+	const float Y0 = bBigMap ? (Canvas->ClipY - Size) * 0.5f : 22.f * U;
 	// écran : droite = +Y du monde, haut = +X (la caméra regarde vers +X)
 	auto ToMap = [&](const FVector& P)
 	{
 		return FVector2D(X0 + (P.Y + HudMapExt) / (2.f * HudMapExt) * Size, Y0 + (HudMapExt - P.X) / (2.f * HudMapExt) * Size);
 	};
 	const float K = Size / 250.f; // échelle des traits
+	const float Km = FMath::Max(K, 0.95f * U); // repères : lisibles même sur la petite carte
 
 	// parchemin, taches et bords brûlés
 	FRandomStream R(1000 + G->Floor);
@@ -579,7 +496,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		const FVector2D XP = ToMap(AArcArena::TreasureSpot(G->Floor));
 		if (Me && !G->bStairsOpen) DashedLine(MeP, XP, FLinearColor(0.45f, 0.1f, 0.05f, 0.75f), 1.6f * K, 5.f * K, 4.f * K);
-		const float S = 7.f * K;
+		const float S = 7.f * Km;
 		const FLinearColor Red(0.7f, 0.08f, 0.04f);
 		DrawLine(XP.X - S, XP.Y - S, XP.X + S, XP.Y + S, Red, 3.f * K);
 		DrawLine(XP.X - S, XP.Y + S, XP.X + S, XP.Y - S, Red, 3.f * K);
@@ -607,7 +524,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 			const FVector L = It->GetActorLocation();
 			if (!It->bBoss && FVector::Dist2D(L, Me->GetActorLocation()) > 1800.f) continue;
 			const FVector2D P = ToMap(L);
-			const float S = (It->bBoss ? 9.f : 3.5f) * K;
+			const float S = (It->bBoss ? 9.f : 4.5f) * Km;
 			DrawRect(FLinearColor(0.5f, 0.05f, 0.03f, 0.9f), P.X - S * 0.5f, P.Y - S * 0.5f, S, S);
 		}
 	}
@@ -617,7 +534,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		const FVector2D P = ToMap(It->GetActorLocation());
 		const bool bMe = *It == Me;
-		const float S = (bMe ? 8.f : 6.f) * K;
+		const float S = (bMe ? 9.f : 7.f) * Km;
 		DrawRect(MapInk, P.X - S * 0.5f - 1.5f, P.Y - S * 0.5f - 1.5f, S + 3.f, S + 3.f);
 		FLinearColor C = It->GetPlayerColor();
 		if (It->IsDead()) C *= 0.4f;
@@ -626,9 +543,22 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		if (bMe)
 		{
 			const FVector F = It->GetActorForwardVector();
-			DrawLine(P.X, P.Y, P.X + F.Y * 12.f * K, P.Y - F.X * 12.f * K, MapInk, 2.f);
+			DrawLine(P.X, P.Y, P.X + F.Y * 12.f * Km, P.Y - F.X * 12.f * Km, MapInk, 2.f);
 		}
 	}
+
+	if (!bBigMap)
+	{
+		// cadre en pâte, et ce qu'il reste à battre juste en dessous
+		Piece(TEXT("cadre_carte"), X0 - 12 * U, Y0 - 12 * U, Size + 24 * U, Size + 24 * U);
+		if (G->Phase == EArcPhase::Fight || G->Phase == EArcPhase::Boss)
+		{
+			const FString Left = FString::Printf(TEXT("%d %s"), G->EnemiesLeft, G->EnemiesLeft > 1 ? TEXT("ennemis restants") : TEXT("ennemi restant"));
+			Say(Left, Canvas->ClipX - 12 * U, Y0 + Size + 32 * U, 24.f * U, Parchment, 1.f, true);
+		}
+		return;
+	}
+	Piece(TEXT("cadre_grand"), X0 - 20 * Size / 860.f, Y0 - 20 * Size / 860.f, Size * 900.f / 860.f, Size * 900.f / 860.f);
 
 	// rose des vents et légende
 	const FVector2D N(X0 + 16 * K, Y0 + 30 * K);
@@ -638,9 +568,8 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	DrawText(TEXT("N"), MapInk, N.X - 4 * K, N.Y + 1 * K, GEngine->GetSmallFont(), 0.8f * K);
 
 	const FString Title = FString::Printf(TEXT("Étage %d  ·  %s"), G->Floor, *AArcArena::FloorName(G->Floor));
-	Txt(Title, X0 + Size * 0.5f, Y0 + Size + 8 * U, Parchment, GEngine->GetSmallFont(), (bBigMap ? 1.2f : 0.9f) * U, true);
-	if (bBigMap)
+	Txt(Title, X0 + Size * 0.5f, Y0 + Size + 22 * U, Parchment, SmallPx, 1.2f * U, true);
 	{
-		Txt(TEXT("X : trésor caché  ·  marches bleues : escalier  ·  M ou Tab : fermer"), X0 + Size * 0.5f, Y0 + Size + 32 * U, Dim, GEngine->GetSmallFont(), 0.95f * U, true);
+		Txt(TEXT("X : trésor caché  ·  marches bleues : escalier  ·  M ou Tab : fermer"), X0 + Size * 0.5f, Y0 + Size + 48 * U, Dim, SmallPx, 0.95f * U, true);
 	}
 }

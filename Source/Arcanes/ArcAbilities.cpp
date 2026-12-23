@@ -1,4 +1,4 @@
-﻿#include "ArcAbilities.h"
+#include "ArcAbilities.h"
 
 namespace
 {
@@ -23,6 +23,12 @@ namespace
 			if (A.Id == FName(Id)) return &A;
 		}
 		return nullptr;
+	}
+
+	FArcUpgradeDef UpFor(const TCHAR* Spell, FArcUpgradeDef U)
+	{
+		U.For = FName(Spell);
+		return U;
 	}
 
 	FArcUpgradeDef Up(const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, TFunction<void(FArcKit&)> Fn, bool bRepeat = false)
@@ -64,10 +70,11 @@ namespace
 			A4.Radius = 650; A4.Stun = 1.5f; A4.bHasSelfStatus = true; A4.SelfStatus = EArcStatus::Frenzy; A4.SelfStatusDur = 7; A4.Color = FLinearColor(1.f, 0.3f, 0.15f);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
+			C.Start = { TEXT("charge"), TEXT("tourbillon") };
 			C.Upgrades = {
-				Up(TEXT("belier"), TEXT("Bélier"), TEXT("La charge va 50 % plus loin et projette."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("charge"))) { A->Range *= 1.5f; A->Push = 1400; } }),
-				Up(TEXT("tempete_lames"), TEXT("Tempête de lames"), TEXT("Le tourbillon frappe 3 fois."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("tourbillon"))) { A->Hits = 3; } }),
-				Up(TEXT("marteau_foudre"), TEXT("Marteau-foudre"), TEXT("Le marteau porte la foudre."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("marteau"))) { A->Element = EArcElement::Lightning; A->Color = Arc::ElementColor(EArcElement::Lightning); } }),
+				UpFor(TEXT("charge"), Up(TEXT("belier"), TEXT("Bélier"), TEXT("La charge va 50 % plus loin et projette."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("charge"))) { A->Range *= 1.5f; A->Push = 1400; } })),
+				UpFor(TEXT("tourbillon"), Up(TEXT("tempete_lames"), TEXT("Tempête de lames"), TEXT("Le tourbillon frappe 3 fois."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("tourbillon"))) { A->Hits = 3; } })),
+				UpFor(TEXT("marteau"), Up(TEXT("marteau_foudre"), TEXT("Marteau-foudre"), TEXT("Le marteau porte la foudre."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("marteau"))) { A->Element = EArcElement::Lightning; A->Color = Arc::ElementColor(EArcElement::Lightning); } })),
 			};
 			Out.Add(C);
 		}
@@ -98,10 +105,11 @@ namespace
 			A4.Range = 1000; A4.Radius = 350; A4.Stun = 0.8f; A4.Element = EArcElement::Lightning; A4.Color = Arc::ElementColor(EArcElement::Lightning);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
+			C.Start = { TEXT("chaine"), TEXT("boule_feu") };
 			C.Upgrades = {
-				Up(TEXT("arc_continu"), TEXT("Arc continu"), TEXT("L'éclair rebondit 2 fois de plus."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("chaine"))) { A->Bounces += 2; } }),
-				Up(TEXT("deluge"), TEXT("Déluge"), TEXT("Le nuage d'orage laisse une grande flaque."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("orage"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Puddle; A->LeaveRadius = 600; A->LeaveDuration = 15; } }),
-				Up(TEXT("sol_ardent"), TEXT("Sol ardent"), TEXT("La boule de feu laisse le sol en feu."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("boule_feu"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Fire; A->LeaveRadius = 300; A->LeaveDuration = 5; A->LeaveDps = 14; } }),
+				UpFor(TEXT("chaine"), Up(TEXT("arc_continu"), TEXT("Arc continu"), TEXT("L'éclair rebondit 2 fois de plus."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("chaine"))) { A->Bounces += 2; } })),
+				UpFor(TEXT("orage"), Up(TEXT("deluge"), TEXT("Déluge"), TEXT("Le nuage d'orage laisse une grande flaque."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("orage"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Puddle; A->LeaveRadius = 600; A->LeaveDuration = 15; } })),
+				UpFor(TEXT("boule_feu"), Up(TEXT("sol_ardent"), TEXT("Sol ardent"), TEXT("La boule de feu laisse le sol en feu."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("boule_feu"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Fire; A->LeaveRadius = 300; A->LeaveDuration = 5; A->LeaveDps = 14; } })),
 			};
 			Out.Add(C);
 		}
@@ -126,14 +134,15 @@ namespace
 			FArcAbility A3 = Make(TEXT("marteau_sacre"), TEXT("Marteau sacré"), EArcForm::Projectile, 4, 18, 26, TEXT("Étourdit et marque la cible."));
 			A3.Speed = 2200; A3.Size = 42; A3.Stun = 0.8f; A3.Mark = 6; A3.bHeavy = true; A3.Color = FLinearColor(1.f, 0.8f, 0.25f);
 
-			FArcAbility A4 = Make(TEXT("sanctuaire"), TEXT("Sanctuaire"), EArcForm::Zone, 18, 50, 12, TEXT("Zone sacrée : soigne les alliés, brûle les ennemis."));
+			FArcAbility A4 = Make(TEXT("sanctuaire"), TEXT("Sanctuaire"), EArcForm::Zone, 18, 50, 12, TEXT("Zone sacrée : soigne les alliés, blesse les ennemis."));
 			A4.Range = 1200; A4.Radius = 520; A4.ZoneKind = EArcZoneKind::Sanctuary; A4.ZoneDuration = 7; A4.Heal = 14; A4.Color = FLinearColor(1.f, 0.88f, 0.5f);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
+			C.Start = { TEXT("vague"), TEXT("priere") };
 			C.Upgrades = {
-				Up(TEXT("raz_maree"), TEXT("Raz-de-marée"), TEXT("La vague est bien plus large et plus longue."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("vague"))) { A->AngleDeg = 130; A->Range = 1000; } }),
-				Up(TEXT("purification"), TEXT("Purification"), TEXT("La prière retire feu, poison, gel et étourdissement."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("priere"))) { A->bCleanse = true; } }),
-				Up(TEXT("marteau_percant"), TEXT("Marteau perçant"), TEXT("Le marteau sacré traverse les ennemis."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("marteau_sacre"))) { A->bPierce = true; } }),
+				UpFor(TEXT("vague"), Up(TEXT("raz_maree"), TEXT("Raz-de-marée"), TEXT("La vague est bien plus large et plus longue."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("vague"))) { A->AngleDeg = 130; A->Range = 1000; } })),
+				UpFor(TEXT("priere"), Up(TEXT("purification"), TEXT("Purification"), TEXT("La prière retire feu, poison, gel et étourdissement."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("priere"))) { A->bCleanse = true; } })),
+				UpFor(TEXT("marteau_sacre"), Up(TEXT("marteau_percant"), TEXT("Marteau perçant"), TEXT("Le marteau sacré traverse les ennemis."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("marteau_sacre"))) { A->bPierce = true; } })),
 			};
 			Out.Add(C);
 		}
@@ -165,10 +174,11 @@ namespace
 			A4.Range = 2200; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::ArrowRain; A4.ZoneDuration = 3.5f; A4.Color = FLinearColor(0.85f, 0.78f, 0.62f);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
+			C.Start = { TEXT("givre"), TEXT("explosive") };
 			C.Upgrades = {
-				Up(TEXT("salve_givre"), TEXT("Salve de givre"), TEXT("La flèche de givre part en éventail de 3."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("givre"))) { A->Count = 3; A->SpreadDeg = 9; } }),
-				Up(TEXT("napalm"), TEXT("Napalm"), TEXT("La flèche explosive laisse le sol en feu."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("explosive"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Fire; A->LeaveRadius = 320; A->LeaveDuration = 5; A->LeaveDps = 14; } }),
-				Up(TEXT("incendiaire"), TEXT("Flèche incendiaire"), TEXT("Une flèche d'huile sur trois s'enflamme."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("huile"))) { A->IgniteEvery = 3; } }),
+				UpFor(TEXT("givre"), Up(TEXT("salve_givre"), TEXT("Salve de givre"), TEXT("La flèche de givre part en éventail de 3."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("givre"))) { A->Count = 3; A->SpreadDeg = 9; } })),
+				UpFor(TEXT("explosive"), Up(TEXT("napalm"), TEXT("Napalm"), TEXT("La flèche explosive laisse le sol en feu."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("explosive"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Fire; A->LeaveRadius = 320; A->LeaveDuration = 5; A->LeaveDps = 14; } })),
+				UpFor(TEXT("huile"), Up(TEXT("incendiaire"), TEXT("Flèche incendiaire"), TEXT("Une flèche d'huile sur trois s'enflamme."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("huile"))) { A->IgniteEvery = 3; } })),
 			};
 			Out.Add(C);
 		}
@@ -209,11 +219,11 @@ namespace
 		I.Add(Item(TEXT("lame_venin"), TEXT("Lame venimeuse"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Poison), false,
 			TEXT("Attaque de base : poison."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Poison; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Poison); }));
 		I.Add(Item(TEXT("trident"), TEXT("Trident des Profondeurs"), EArcItemSlot::Weapon, FLinearColor(0.1f, 0.8f, 0.75f), true,
-			TEXT("Butin de la Matriarche. Attaque de base : eau, traverse, +25 % de dégâts."), [](FArcKit& K) {
-				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Water; A.bPierce = true; A.Damage *= 1.25f; A.Range *= 1.2f; A.Color = FLinearColor(0.1f, 0.8f, 0.75f); }));
+			TEXT("Butin de la Matriarche. Attaque de base : eau, +25 % de dégâts."), [](FArcKit& K) {
+				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Water; A.Damage *= 1.25f; A.Color = FLinearColor(0.1f, 0.8f, 0.75f); }));
 		I.Add(Item(TEXT("croc_vorgath"), TEXT("Croc de Vorgath"), EArcItemSlot::Weapon, FLinearColor(1.f, 0.35f, 0.05f), true,
-			TEXT("Butin du dragon. Attaque de base : feu qui explose."), [](FArcKit& K) {
-				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Fire; A.ExplodeRadius = 220; A.ExplodeDamage = A.Damage * 0.6f; A.Color = FLinearColor(1.f, 0.35f, 0.05f); }));
+			TEXT("Butin du dragon. Attaque de base : feu, +25 % de dégâts."), [](FArcKit& K) {
+				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Fire; A.Damage *= 1.25f; A.Color = FLinearColor(1.f, 0.35f, 0.05f); }));
 
 		// --- Armures : changent les règles du héros ---
 		I.Add(Item(TEXT("cuirasse"), TEXT("Cuirasse d'acier"), EArcItemSlot::Armor, FLinearColor(0.7f, 0.74f, 0.8f), false,
@@ -225,7 +235,7 @@ namespace
 		I.Add(Item(TEXT("robe_orage"), TEXT("Robe d'orage"), EArcItemSlot::Armor, FLinearColor(0.95f, 0.9f, 0.4f), false,
 			TEXT("La foudre ne t'étourdit plus et tes dégâts de foudre font +30 %."), [](FArcKit& K) { K.bStormborn = true; }));
 
-		// --- Reliques : capacité bonus sur la touche 4 ---
+		// --- Reliques : capacité bonus sur la touche D ---
 		{
 			FArcAbility A = Make(TEXT("tentacules"), TEXT("Appel des Profondeurs"), EArcForm::Zone, 14, 30, 34, TEXT("Des tentacules jaillissent et frappent."));
 			A.Range = 1800; A.Radius = 380; A.ZoneKind = EArcZoneKind::Tentacles; A.ZoneDuration = 4.5f; A.Element = EArcElement::Water; A.Stun = 0.8f;
@@ -251,6 +261,15 @@ namespace
 			A.Range = 2200; A.Bounces = 6; A.Element = EArcElement::Lightning; A.Color = Arc::ElementColor(EArcElement::Lightning);
 			I.Add(Item(TEXT("relique_tonnerre"), TEXT("Orbe du tonnerre"), EArcItemSlot::Relic, A.Color, false,
 				TEXT("Touche D : éclair en chaîne."), [A](FArcKit& K) { SetRelic(K, A); }));
+		}
+		// l'élément des armes se lit dans leur effet : une seule source
+		for (FArcItemDef& D : I)
+		{
+			if (D.Slot != EArcItemSlot::Weapon) continue;
+			FArcKit K;
+			K.Abilities.SetNum(ArcData::NumSlots);
+			D.Apply(K);
+			D.BaseElement = K.Abilities[0].Element;
 		}
 		return I;
 	}
@@ -310,13 +329,17 @@ namespace ArcData
 		return nullptr;
 	}
 
-	FArcKit BuildKit(FName ClassId, const TArray<FName>& Upgrades, const TArray<FName>& ItemIds)
+	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& ItemIds, EArcElement BaseElement)
 	{
 		FArcKit K;
 		const FArcClassDef* C = FindClass(ClassId);
 		if (!C) C = &Classes()[0];
-		K.Abilities = C->Abilities;
-		K.Abilities.SetNum(NumSlots); // l'emplacement relique reste vide sans objet
+		K.Abilities.SetNum(NumSlots); // les emplacements sans sort ni relique restent vides
+		K.Abilities[0] = C->Abilities[0];
+		for (int32 i = 0; i < FMath::Min(Spells.Num(), MaxSpells); ++i)
+		{
+			if (const FArcAbility* A = FindSpell(C->Id, Spells[i])) K.Abilities[1 + i] = *A;
+		}
 
 		for (const FName& U : Upgrades)
 		{
@@ -331,6 +354,11 @@ namespace ArcData
 			{
 				if (D->Apply) D->Apply(K);
 			}
+		}
+		if (BaseElement != EArcElement::None) // dernier élément obtenu, par une carte ou par une arme
+		{
+			K.Abilities[0].Element = BaseElement;
+			K.Abilities[0].Color = Arc::ElementColor(BaseElement);
 		}
 		for (FArcAbility& A : K.Abilities)
 		{
@@ -349,4 +377,201 @@ namespace ArcData
 		default: return TEXT("?");
 		}
 	}
+
+	// ----- Sorts appris et cartes de choix -----
+
+	static const TArray<FArcAbility>& CommonSpells()
+	{
+		// les reliques ordinaires existent aussi en sort, pour toutes les classes
+		static const TArray<FArcAbility> S = []()
+		{
+			TArray<FArcAbility> Out;
+			for (const TCHAR* Id : { TEXT("relique_glas"), TEXT("relique_tonnerre") })
+			{
+				FArcKit K;
+				if (const FArcItemDef* D = FindItem(FName(Id))) D->Apply(K);
+				if (K.Abilities.IsValidIndex(RelicSlot)) Out.Add(K.Abilities[RelicSlot]);
+			}
+			return Out;
+		}();
+		return S;
+	}
+
+	const FArcAbility* FindSpell(FName ClassId, FName SpellId)
+	{
+		if (const FArcClassDef* C = FindClass(ClassId))
+		{
+			for (int32 i = 1; i < C->Abilities.Num(); ++i)
+			{
+				if (C->Abilities[i].Id == SpellId) return &C->Abilities[i];
+			}
+		}
+		return CommonSpells().FindByPredicate([SpellId](const FArcAbility& A) { return A.Id == SpellId; });
+	}
+
+	TArray<FName> LearnableSpells(FName ClassId)
+	{
+		TArray<FName> Out;
+		if (const FArcClassDef* C = FindClass(ClassId))
+		{
+			for (int32 i = 1; i < C->Abilities.Num(); ++i) Out.Add(C->Abilities[i].Id);
+		}
+		for (const FArcAbility& A : CommonSpells()) Out.Add(A.Id);
+		return Out;
+	}
+
+	static void AddEffect(TArray<FArcEffectInfo>& Out, EArcStatus S, const FString& Text, float Seconds)
+	{
+		const FName Icon(*Arc::StatusIcon(S));
+		if (Out.ContainsByPredicate([Icon](const FArcEffectInfo& E) { return E.Icon == Icon; })) return;
+		Out.Add({ Icon, Arc::StatusName(S), Text, Arc::StatusUiColor(S), Seconds });
+	}
+
+	static void AddElement(TArray<FArcEffectInfo>& Out, EArcElement E)
+	{
+		// durées et dégâts : voir AArcCharacterBase::ApplyElement et le Tick des statuts
+		switch (E)
+		{
+		case EArcElement::Fire: AddEffect(Out, EArcStatus::Burning, TEXT("10+ dégâts par seconde"), 4.f); break;
+		case EArcElement::Cold: AddEffect(Out, EArcStatus::Chilled, TEXT("Ralentit, puis gèle au 2e coup"), 4.f); break;
+		case EArcElement::Lightning: AddEffect(Out, EArcStatus::Shocked, TEXT("Étourdit une cible mouillée"), 1.3f); break;
+		case EArcElement::Water: AddEffect(Out, EArcStatus::Wet, TEXT("La foudre fait 50 % de plus"), 8.f); break;
+		case EArcElement::Oil: AddEffect(Out, EArcStatus::Oiled, TEXT("Explose au contact du feu"), 10.f); break;
+		case EArcElement::Poison: AddEffect(Out, EArcStatus::Poisoned, TEXT("6+ dégâts par seconde"), 5.f); break;
+		default: break;
+		}
+	}
+
+	TArray<FArcEffectInfo> Effects(const FArcAbility& A)
+	{
+		TArray<FArcEffectInfo> Out;
+		const bool bZone = A.Form == EArcForm::Zone;
+		if (bZone && A.ZoneKind == EArcZoneKind::StormCloud) AddElement(Out, EArcElement::Water);
+		AddElement(Out, A.Element);
+		if (A.Stun > 0.f) AddEffect(Out, EArcStatus::Stunned, TEXT("Ne peut plus rien faire"), A.Stun);
+		if (A.Bleed > 0.f) AddEffect(Out, EArcStatus::Bleeding, TEXT("6 dégâts par seconde"), A.Bleed);
+		if (A.Mark > 0.f) AddEffect(Out, EArcStatus::Marked, TEXT("Subit 30 % de dégâts en plus"), A.Mark);
+		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Frenzy) AddEffect(Out, EArcStatus::Frenzy, TEXT("Tu frappes 35 % plus fort"), A.SelfStatusDur);
+		if (A.bLeaveZone && A.LeaveKind == EArcZoneKind::Fire)
+		{
+			AddEffect(Out, EArcStatus::Burning, FString::Printf(TEXT("Sol en feu : %.0f par seconde"), A.LeaveDps), A.LeaveDuration);
+		}
+		if (A.bLeaveZone && A.LeaveKind == EArcZoneKind::Puddle) AddElement(Out, EArcElement::Water);
+		const FLinearColor Green = FLinearColor::FromSRGBColor(FColor(0x4F, 0xD9, 0x83));
+		if (A.Heal > 0.f)
+		{
+			Out.Insert({ TEXT("Heal"), TEXT("Soin"), bZone ? FString::Printf(TEXT("Rend %.0f vie par seconde"), A.Heal) : FString::Printf(TEXT("Rend %.0f points de vie"), A.Heal), Green, bZone ? A.ZoneDuration : 0.f }, 0);
+		}
+		if (A.SelfHeal > 0.f) Out.Add({ TEXT("Heal"), TEXT("Soin"), FString::Printf(TEXT("Te rend %.0f points de vie"), A.SelfHeal), Green, 0.f });
+		if (A.Push > 0.f) Out.Add({ TEXT("Push"), TEXT("Recul"), TEXT("Repousse les ennemis"), FLinearColor::FromSRGBColor(FColor(0xF0, 0xDF, 0xC0)), 0.f });
+		return Out;
+	}
+
+	static FString Secs(float S)
+	{
+		return FMath::IsNearlyEqual(S, FMath::RoundToFloat(S), 0.05f) ? FString::Printf(TEXT("%.0f s"), S) : FString::Printf(TEXT("%.1f s"), S).Replace(TEXT("."), TEXT(","));
+	}
+
+	FString Numbers(const FArcAbility& A, float Scale)
+	{
+		const float D = A.Damage * Scale;
+		if (D <= 0.f) return FString();
+		if (A.Form == EArcForm::Zone)
+		{
+			const TCHAR* Per = A.ZoneKind == EArcZoneKind::StormCloud ? TEXT("par éclair") : A.ZoneKind == EArcZoneKind::Tentacles ? TEXT("par coup") : TEXT("par seconde");
+			return FString::Printf(TEXT("%.0f dégâts %s pendant %s"), D, Per, *Secs(A.ZoneDuration));
+		}
+		if (A.Form == EArcForm::Chain) return FString::Printf(TEXT("%.0f dégâts, touche %d ennemis"), D, A.Bounces + 1);
+		if (A.Form == EArcForm::Blink) return FString::Printf(TEXT("%.0f dégâts au départ et à l'arrivée"), D);
+		if (A.ExplodeRadius > 0.f) return FString::Printf(TEXT("%.0f dégâts, puis %.0f d'explosion"), D, A.ExplodeDamage * Scale);
+		if (A.Hits > 1) return FString::Printf(TEXT("%d fois %.0f dégâts"), A.Hits, D);
+		if (A.Count > 1) return FString::Printf(TEXT("%d tirs de %.0f dégâts"), A.Count, D);
+		return FString::Printf(TEXT("%.0f dégâts"), D);
+	}
+
+	FArcCard DescribeOffer(FName ClassId, const FArcKit& Kit, FName Packed, float Scale)
+	{
+		FArcCard Card;
+		const FArcOffer O = FArcOffer::Unpack(Packed);
+		auto SpellIcon = [](FName Id) { return FName(*(TEXT("T_Sort_") + Id.ToString())); };
+		if (O.Type == EArcOffer::Spell)
+		{
+			const FArcAbility* A = FindSpell(ClassId, O.Id);
+			if (!A) return Card;
+			const FArcAbility* Old = O.Replaces.IsNone() ? nullptr : FindSpell(ClassId, O.Replaces);
+			Card.Kind = Old ? TEXT("Remplace ") + Old->Name : FString(TEXT("Nouveau sort"));
+			Card.Name = A->Name;
+			Card.Desc = A->Desc;
+			Card.Numbers = Numbers(*A, Scale);
+			Card.Icon = SpellIcon(A->Id);
+			Card.Color = A->Color;
+			Card.Effects = Effects(*A);
+		}
+		else if (O.Type == EArcOffer::Element)
+		{
+			if (!Kit.Abilities.IsValidIndex(0)) return Card;
+			FArcAbility A = Kit.Abilities[0];
+			A.Element = O.Element;
+			Card.Kind = TEXT("Attaque de base");
+			Card.Name = A.Name + TEXT(" : ") + Arc::ElementName(O.Element);
+			Card.Desc = TEXT("La même attaque, avec un nouvel élément.");
+			Card.Numbers = Numbers(A, Scale);
+			Card.Icon = SpellIcon(A.Id);
+			Card.Color = Arc::ElementColor(O.Element);
+			AddElement(Card.Effects, O.Element);
+		}
+		else if (const FArcUpgradeDef* D = FindUpgrade(ClassId, O.Id))
+		{
+			Card.Name = D->Name;
+			Card.Desc = D->Desc;
+			Card.Kind = TEXT("Bonus permanent");
+			Card.Icon = FName(*(TEXT("T_Bonus_") + D->Id.ToString()));
+			Card.Color = FLinearColor(0.85f, 0.55f, 0.12f);
+			const FArcAbility* Before = D->For.IsNone() ? nullptr : Kit.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
+			if (Before)
+			{
+				FArcKit K = Kit;
+				D->Apply(K);
+				const FArcAbility* After = K.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
+				Card.Kind = TEXT("Améliore ") + Before->Name;
+				Card.Icon = SpellIcon(D->For);
+				Card.Color = After->Color;
+				Card.Numbers = Numbers(*After, Scale);
+				// seulement ce que l'amélioration ajoute, sinon les effets déjà connus
+				const TArray<FArcEffectInfo> Old = Effects(*Before);
+				Card.Effects = Effects(*After);
+				Card.Effects.RemoveAll([&Old](const FArcEffectInfo& E) { return Old.ContainsByPredicate([&E](const FArcEffectInfo& P) { return P.Icon == E.Icon; }); });
+				if (Card.Effects.Num() == 0) Card.Effects = Old;
+			}
+		}
+		return Card;
+	}
+}
+
+FName FArcOffer::Pack() const
+{
+	if (Type == EArcOffer::Element) return FName(*(TEXT("element.") + Arc::ElementName(Element)));
+	if (Type == EArcOffer::Upgrade) return Id;
+	const FString S = TEXT("sort.") + Id.ToString();
+	return FName(*(Replaces.IsNone() ? S : S + TEXT(".") + Replaces.ToString()));
+}
+
+FArcOffer FArcOffer::Unpack(FName Packed)
+{
+	FArcOffer O;
+	TArray<FString> P;
+	Packed.ToString().ParseIntoArray(P, TEXT("."));
+	if (P.Num() >= 2 && P[0] == TEXT("sort"))
+	{
+		O.Type = EArcOffer::Spell;
+		O.Id = FName(*P[1]);
+		if (P.Num() > 2) O.Replaces = FName(*P[2]);
+	}
+	else if (P.Num() == 2 && P[0] == TEXT("element"))
+	{
+		O.Type = EArcOffer::Element;
+		O.Element = Arc::ParseElement(P[1]);
+	}
+	else O.Id = Packed;
+	return O;
 }

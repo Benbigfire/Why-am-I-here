@@ -1,0 +1,150 @@
+// ATH du couch coop : un panneau compact par joueur, et l'écran où chacun prend sa manette.
+// Mêmes pièces en pâte à modeler que l'ATH solo (ArcHUDPate.cpp). Positions pour un écran de 1080 de haut.
+#include "ArcHUD.h"
+#include "ArcCouch.h"
+#include "ArcHero.h"
+#include "ArcAbilities.h"
+#include "ArcPlayerController.h"
+#include "ArcStatusComponent.h"
+#include "Engine/Canvas.h"
+
+namespace
+{
+	const FLinearColor CouchBone = FLinearColor::FromSRGBColor(FColor(0xF3, 0xE8, 0xCF));
+	const FLinearColor CouchSoft = FLinearColor::FromSRGBColor(FColor(0xE6, 0xDA, 0xC2));
+	const FLinearColor CouchGold = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
+	const FLinearColor CouchRed = FLinearColor::FromSRGBColor(FColor(0xE0, 0x38, 0x2C));
+	const FLinearColor CouchLime = FLinearColor::FromSRGBColor(FColor(0xC3, 0xD6, 0x2F));
+	const FLinearColor CouchMana = FLinearColor::FromSRGBColor(FColor(0x4F, 0x8C, 0xFF));
+
+	// mêmes couleurs que AArcHero::GetPlayerColor, avant que les héros existent
+	const FLinearColor CouchSeatColors[] = {
+		FLinearColor(0.25f, 0.65f, 1.f), FLinearColor(1.f, 0.35f, 0.3f), FLinearColor(0.45f, 1.f, 0.5f), FLinearColor(1.f, 0.85f, 0.3f)
+	};
+}
+
+AArcPlayerController* AArcHUD::MenuController() const
+{
+	const AArcHero* H = MenuOwner.Get();
+	AArcPlayerController* PC = H ? Cast<AArcPlayerController>(H->GetController()) : nullptr;
+	return PC ? PC : Cast<AArcPlayerController>(PlayerOwner);
+}
+
+void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
+{
+	const TCHAR* Keys[] = { TEXT("Clic"), TEXT("Q"), TEXT("W"), TEXT("E"), TEXT("D") };
+	const TCHAR* Pads[] = { TEXT("RT"), TEXT("X"), TEXT("Y"), TEXT("B"), TEXT("LB") };
+	const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
+	const bool bPad = PC && PC->IsUsingGamepad();
+	const FArcClassDef* Def = H->GetClassDef();
+	const float X = Cx - 222.f * U, Y = Canvas->ClipY - 196.f * U;
+
+	// portrait sur fond blanc, niveau
+	const float Hw = 104.f * U, Hh = 119.f * U, Hy = Y + 26.f * U;
+	Piece(TEXT("hexa_fond"), X, Hy, Hw, Hh);
+	Piece(TEXT("hexa_cadre"), X, Hy, Hw, Hh);
+	if (Def)
+	{
+		const FString Base = TEXT("T_Portrait_") + Def->Id.ToString();
+		UTexture2D* T = H->IsDead() ? Tex(FName(*(Base + TEXT("_mort")))) : nullptr;
+		if (!T) T = Tex(FName(*Base));
+		const float P = 143.f * U;
+		Tile(T, X + (Hw - P) * 0.5f, Hy + (Hh - P) * 0.5f, P, P, FLinearColor::White);
+	}
+	Piece(TEXT("niveau"), X + 72 * U, Hy + 82 * U, 40.f * U, 40.f * U);
+	Say(FString::FromInt(H->GetLevel()), X + 92 * U, Hy + 102 * U, 21.f * U, CouchBone, 0.5f, true);
+
+	// nom à la couleur du joueur, la même que l'anneau sous le héros
+	const float Bx = X + 122.f * U, Bw = 322.f * U;
+	Piece(TEXT("bille"), Bx + 2 * U, Y + 4 * U, 18.f * U, 18.f * U, H->GetPlayerColor());
+	const FVector2D Name = Say(H->GetDisplayName(), Bx + 28 * U, Y + 13 * U, 23.f * U, H->GetPlayerColor(), 0.f, true, 180.f * U);
+	if (UArcStatusComponent* St = H->GetStatus())
+	{
+		float Sx = Bx + 52.f * U + Name.X;
+		for (const FArcStatusEntry& E : St->GetAll())
+		{
+			if (St->Remaining(E.Type) <= 0.f || Sx > Bx + Bw - 14 * U) continue;
+			Icon(FName(*Arc::StatusIcon(E.Type)), Sx, Y + 11 * U, 30.f * U, Arc::StatusUiColor(E.Type));
+			Sx += 32.f * U;
+		}
+	}
+
+	Piece(TEXT("barre_vie"), Bx, Y + 30 * U, Bw, 36.f * U);
+	Fill(Bx + 7 * U, Y + 36 * U, Bw - 14 * U, 24.f * U, H->GetHealthPct(), CouchRed);
+	Say(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(H->GetHealth()), FMath::CeilToInt(H->GetMaxHealth())), Bx + Bw * 0.5f, Y + 48 * U, 20.f * U, CouchBone, 0.5f, true);
+	Piece(TEXT("barre_mana"), Bx, Y + 71 * U, Bw, 14.f * U);
+	Fill(Bx + 4 * U, Y + 73 * U, Bw - 8 * U, 10.f * U, H->GetResource() / FMath::Max(1.f, H->GetMaxResource()), CouchMana);
+	Fill(X, Hy + Hh + 8 * U, Hw, 8.f * U, H->GetXPPct(), CouchLime);
+
+	if (H->IsDead())
+	{
+		Say(TEXT("Revient dans quelques secondes"), Bx + Bw * 0.5f, Y + 126 * U, 22.f * U, FLinearColor(1.f, 0.45f, 0.4f), 0.5f, true, Bw);
+		return;
+	}
+
+	const FArcKit& K = H->GetKit();
+	for (int32 i = 0; i < ArcData::NumSlots; ++i)
+	{
+		const float Sx = Bx + (34.f + i * 64.f) * U, Sy = Y + 122.f * U, R = 32.f * U;
+		if (!K.Abilities.IsValidIndex(i) || !K.Abilities[i].IsValid())
+		{
+			if (i != ArcData::RelicSlot) Piece(TEXT("losange_verrouille"), Sx - R, Sy - R, 2 * R, 2 * R);
+			continue;
+		}
+		const FArcAbility& A = K.Abilities[i];
+		const float Cd = H->GetCooldownLeft(i);
+		const bool bNoRes = H->GetResource() < A.Cost;
+		FLinearColor Back = A.Color * 0.3f;
+		Back.A = 1.f;
+		Piece(i == 0 ? TEXT("pentagone") : TEXT("losange"), Sx - R, Sy - R, 2 * R, 2 * R, Back);
+		Icon(FName(*(TEXT("T_Sort_") + A.Id.ToString())), Sx, Sy, 46.f * U, A.Color, bNoRes ? 0.45f : 1.f);
+		if (Cd > 0.12f && A.Cooldown > 1.f)
+		{
+			Piece(i == 0 ? TEXT("voile_pentagone") : TEXT("voile"), Sx - R, Sy - R, 2 * R, 2 * R, FLinearColor(0.006f, 0.004f, 0.01f, 0.75f));
+			Say(FString::FromInt(FMath::CeilToInt32(Cd)), Sx, Sy, 27.f * U, CouchBone, 0.5f, true);
+		}
+		Key(bPad ? Pads[i] : Keys[i], Sx, Y + 164 * U, 0.6f);
+	}
+}
+
+void AArcHUD::DrawCouchLobby(const UArcCouch& Couch)
+{
+	const float Mx = Canvas->ClipX * 0.5f;
+	DrawRect(FLinearColor(0.004f, 0.002f, 0.007f, 0.86f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+	Say(TEXT("Qui joue ?"), Mx, 130 * U, 72.f * U, CouchBone, 0.5f, true);
+	Say(TEXT("Une manette par joueur. Un seul peut prendre le clavier et la souris."), Mx, 200 * U, 28.f * U, CouchSoft, 0.5f, true, 0.f, true);
+
+	const TArray<FArcSeat>& Seats = Couch.GetLobbySeats();
+	const float W = 340.f * U, H = 460.f * U, Gap = 40.f * U, Y = 280.f * U;
+	const float X0 = Mx - (4 * W + 3 * Gap) * 0.5f;
+	bool bKeyboardTaken = false;
+	for (const FArcSeat& S : Seats) bKeyboardTaken |= S.bKeyboard;
+	for (int32 i = 0; i < UArcCouch::MaxSeats; ++i)
+	{
+		const float X = X0 + i * (W + Gap), Cx = X + W * 0.5f;
+		const bool bTaken = Seats.IsValidIndex(i);
+		Piece(TEXT("carte"), X, Y, W, H, bTaken ? FLinearColor::White : FLinearColor(0.45f, 0.45f, 0.45f, 0.8f));
+		if (bTaken)
+		{
+			Piece(TEXT("bille"), Cx - 60 * U, Y + 60 * U, 120.f * U, 120.f * U, CouchSeatColors[i]);
+			Say(FString::FromInt(i + 1), Cx, Y + 120 * U, 70.f * U, CouchBone, 0.5f, true);
+			Say(FString::Printf(TEXT("Joueur %d"), i + 1), Cx, Y + 240 * U, 40.f * U, CouchBone, 0.5f, true, W * 0.86f);
+			Say(Seats[i].bKeyboard ? TEXT("Clavier et souris") : TEXT("Manette"), Cx, Y + 292 * U, 27.f * U, CouchGold, 0.5f, true, W * 0.86f);
+			Say(TEXT("Prêt"), Cx, Y + 380 * U, 34.f * U, CouchLime, 0.5f, true);
+		}
+		else if (i == Seats.Num())
+		{
+			Say(TEXT("Place libre"), Cx, Y + 120 * U, 34.f * U, CouchBone, 0.5f, true);
+			Say(TEXT("Sur ta manette"), Cx, Y + 200 * U, 25.f * U, CouchSoft, 0.5f, true, W * 0.86f);
+			Key(TEXT("A"), Cx, Y + 246 * U, 1.2f);
+			if (!bKeyboardTaken)
+			{
+				Say(TEXT("Au clavier"), Cx, Y + 320 * U, 25.f * U, CouchSoft, 0.5f, true, W * 0.86f);
+				Key(TEXT("Espace"), Cx, Y + 366 * U, 1.2f);
+			}
+		}
+	}
+
+	Say(Seats.Num() > 0 ? TEXT("Start ou Entrée : jouer") : TEXT("Prenez vos places"), Mx, 830 * U, 40.f * U, CouchGold, 0.5f, true);
+	Say(TEXT("B ou Échap : rendre sa place, ou revenir au jeu"), Mx, 890 * U, 26.f * U, CouchSoft, 0.5f, true, 0.f, true);
+}

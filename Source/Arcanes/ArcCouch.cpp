@@ -14,6 +14,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/App.h"
 #include "InputCoreTypes.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
@@ -142,14 +143,11 @@ void UArcCouch::ApplySeats(TArray<FArcSeat> NewSeats)
 		if (LP->PlayerController) UGameplayStatics::RemovePlayer(LP->PlayerController, true);
 	}
 	// arrivées
-	for (int32 i = NewSeats.Num() - 1; i >= 0; --i)
+	for (FArcSeat& S : NewSeats)
 	{
-		if (NewSeats[i].Player.IsValid()) continue;
-		// de la première à la dernière place serait plus naturel, mais une place peut échouer : on la retire
-		ULocalPlayer* LP = AddLocalPlayer();
-		if (LP) NewSeats[i].Player = LP;
-		else NewSeats.RemoveAt(i);
+		if (!S.Player.IsValid()) S.Player = AddLocalPlayer();
 	}
+	NewSeats.RemoveAll([](const FArcSeat& S) { return !S.Player.IsValid(); });
 
 	Seats = NewSeats.Num() == 1 && NewSeats[0].bKeyboard ? TArray<FArcSeat>() : NewSeats;
 	if (AGameModeBase* GM = W->GetAuthGameMode())
@@ -166,6 +164,7 @@ void UArcCouch::EnsureCamera()
 	for (TActorIterator<AArcCouchCamera> It(W); It; ++It) return;
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ApplyScreen(false, false); // sinon Unreal coupe l'écran dès qu'un deuxième joueur existe
 	W->SpawnActor<AArcCouchCamera>(AArcCouchCamera::StaticClass(), FTransform::Identity, P);
 }
 
@@ -240,6 +239,7 @@ void UArcCouch::DriveBots(float Time)
 		AArcHero* H = PC ? PC->GetHero() : nullptr;
 		if (!H) continue;
 		if (H->NeedsClassChoice()) H->ChooseClass(i);
+		else if (H->GetOffers().Num() > 0) H->ChooseOffer(0);
 		// grands allers-retours : assez loin pour couper l'écran, puis retour pour le recoller
 		H->SetStickMove(FVector2D(FMath::Sin(Time * 0.55f + i), 0.35f * FMath::Cos(Time * 0.8f + i)));
 	}
@@ -321,7 +321,8 @@ bool UArcCouch::LobbyKey(const FKeyEvent& E, bool bDown)
 		FArcSeat S;
 		S.bKeyboard = !bPad;
 		if (bPad) S.Pad = Dev;
-		Draft.Add(S);
+		if (bPad) Draft.Add(S);
+		else Draft.Insert(S, 0); // le clavier est toujours le joueur 1 (voir ApplySeats)
 	}
 	else if (bLeave)
 	{
@@ -423,6 +424,7 @@ void UArcCouch::ApplyScreen(bool bInSplit, bool bFirstOnRight)
 AArcCouchCamera::AArcCouchCamera()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true; // les cartes de choix, jeu en pause, prennent toute l'image
 	PrimaryActorTick.TickGroup = TG_PostPhysics; // après les déplacements, avant la mise à jour des vues
 	bReplicates = false;
 	GetCameraComponent()->SetFieldOfView(ArcCouchFrame::FovDeg);
@@ -489,7 +491,8 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 	const bool bSplitNow = Splitter.Update(F.Dist, DeltaSeconds);
 	const bool bFirstOnRight = PCs.Num() == 2 && PCs[0]->GetHero() && PCs[1]->GetHero()
 		&& PCs[0]->GetHero()->GetActorLocation().Y > PCs[1]->GetHero()->GetActorLocation().Y;
-	Couch->ApplyScreen(bSplitNow, bFirstOnRight);
+	const bool bChoice = All.ContainsByPredicate([](const AArcHero* H) { return H->NeedsClassChoice() || H->GetOffers().Num() > 0; });
+	Couch->ApplyScreen(bSplitNow && !bChoice, bFirstOnRight);
 
 	if (bSplitNow)
 	{

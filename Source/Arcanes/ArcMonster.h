@@ -74,6 +74,7 @@ protected:
 	virtual void BuildBody();
 	virtual void ThinkAI(float Dt);
 	virtual void PerformAttack();
+	virtual float FlyAmount() const { return 0.f; }
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	AArcCharacterBase* FindTarget(float MaxDist = 6000.f) const;
 	void Face(const FVector& P, float Dt, float Rate = 8.f);
@@ -81,6 +82,9 @@ protected:
 	TWeakObjectPtr<AArcCharacterBase> Target;
 	float AttackCd = 1.f;
 	float WindupLeft = 0.f;
+	float WindupTotal = 0.f;
+	float StrikeAge = 10.f;  // temps depuis la dernière frappe (animation)
+	bool bWasWinding = false;
 	FVector LockedTarget = FVector::ZeroVector;
 	float SpecialCd = 4.f;
 	float BobPhase = 0.f;

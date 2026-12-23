@@ -32,6 +32,7 @@ void AArcBossOctopus::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 void AArcBossOctopus::BuildBody()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
+	if (BuildModel(TEXT("pieuvre"), 1.5f)) return;
 	const FLinearColor C(0.38f, 0.1f, 0.42f);
 	const FLinearColor Belly(0.75f, 0.45f, 0.6f);
 	// manteau
@@ -262,6 +263,7 @@ void AArcBossDragon::BuildBody()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
 	bFireImmune = true;
+	if (BuildModel(TEXT("dragon"))) return;
 	const FLinearColor Scale(0.32f, 0.05f, 0.03f);
 	const FLinearColor Belly(1.f, 0.45f, 0.1f);
 	const FLinearColor Horn(0.85f, 0.8f, 0.7f);
@@ -356,6 +358,7 @@ void AArcBossDragon::BreathLine()
 	const FVector Mid = T->GetActorLocation();
 	const FVector A = ArcRules::GroundPoint(GetWorld(), Mid - Dir * 700.f);
 	const FVector B = ArcRules::GroundPoint(GetWorld(), Mid + Dir * 700.f);
+	WindupLeft = WindupTotal = 1.3f;
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastTelegraphLine(A, B, 340.f, 1.3f);
@@ -393,6 +396,7 @@ void AArcBossDragon::GroundAttack()
 	const FVector Here = ArcRules::GroundPoint(W, GetActorLocation());
 	const int32 Which = GroundAtkIndex++ % 3;
 	const float DM = DamageMul;
+	WindupLeft = WindupTotal = Which == 0 ? 0.7f : Which == 1 ? 0.9f : 1.f; // pour l'animation
 
 	if (Which == 0)
 	{
@@ -461,6 +465,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 	AArcGameState* GS = ArcRules::GS(this);
 	StateTime += Dt;
 	AddsCd -= Dt;
+	WindupLeft = FMath::Max(0.f, WindupLeft - Dt);
 	const float SkyZ = 1500.f;
 	const float Half = Def(Kind).HalfHeight;
 

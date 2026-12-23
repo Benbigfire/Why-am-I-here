@@ -14,6 +14,7 @@
 #include "ArcArena.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UArcModel;
 class UPointLightComponent;
 
 /** Ambiance d'un étage. */
@@ -21,6 +22,9 @@ struct FArcFloorTheme
 {
 	FString Name;
 	FLinearColor Stone, Wall, Moss, Wood, Bone;
+	/** Teinte du décor en pâte : les modèles ont leurs couleurs, l'étage les réchauffe ou les refroidit. */
+	FLinearColor Clay() const { return Kind == 1 ? FLinearColor(0.85f, 1.05f, 1.35f) : Kind == 2 ? FLinearColor(0.95f, 0.65f, 0.5f) : FLinearColor(1.f, 1.f, 1.f); }
+	FLinearColor ClayMoss() const { return Kind == 1 ? FLinearColor(1.5f, 1.65f, 1.8f) : Kind == 2 ? FLinearColor(0.7f, 0.6f, 0.55f) : FLinearColor(0.6f, 0.95f, 0.45f); }
 	FLinearColor Fog, Flame, Moon, Sky;
 	float FogDensity = 0.035f;
 	float MoonIntensity = 3.f;
@@ -72,6 +76,10 @@ private:
 	void Skull(const FVector& At, float Yaw, float Scale, float Tilt = 0.f);
 	void SkullPile(const FVector& At, int32 Count);
 	void BuildBones();
+	/** Décor en pâte à modeler, sans collision : les boîtes invisibles d'origine gardent la même carte. */
+	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White);
+	void Slabs(float X0, float X1, float Y0, float Y1, float Z, const FLinearColor& Tint);
+	void WallTiles(const FVector& From, const FVector& To, float Height, float Depth);
 	void BuildThemeDecor();
 	void BuildGeometry();
 	void BuildLighting();
@@ -106,6 +114,18 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Sockets;
+
+	/** Boîtes invisibles qui gardent les collisions là où un modèle les remplace à l'image. */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> Blocker;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> DecorISM;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UArcModel>> Braziers;
+
+	bool bClay = false;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Flames;

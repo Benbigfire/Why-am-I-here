@@ -1,4 +1,5 @@
 ﻿#include "ArcMonster.h"
+#include "ArcModel.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -144,6 +145,12 @@ void AArcMonster::BuildBody()
 	const FLinearColor C = D.Color;
 	const FLinearColor Dark = C * 0.45f;
 	const FLinearColor Eye(1.f, 0.2f, 0.1f);
+	const TCHAR* Names[] = { TEXT("gobelin"), TEXT("squelette"), TEXT("armure"), TEXT("follet"), TEXT("mutant"), TEXT("anguille"), TEXT("ogre"), TEXT("tentacule") };
+	if (int32(Kind) < UE_ARRAY_COUNT(Names) && BuildModel(Names[int32(Kind)]))
+	{
+		RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+		return;
+	}
 	switch (Kind)
 	{
 	case EArcMonsterKind::Gobelin:
@@ -250,7 +257,20 @@ void AArcMonster::Tick(float DeltaSeconds)
 	// Animation locale : rebond de marche, flottement.
 	BobPhase += DeltaSeconds * (GetVelocity().Size2D() > 30.f ? 12.f : 2.f);
 	const FArcMonsterDef& D = Def(Kind);
-	if (Visual && Kind != EArcMonsterKind::Tentacule)
+	if (Model)
+	{
+		const bool bWinding = WindupLeft > 0.f;
+		StrikeAge += DeltaSeconds;
+		if (bWasWinding && !bWinding && CanAct()) StrikeAge = 0.f;
+		bWasWinding = bWinding;
+		const float Back = bWinding ? FMath::SmoothStep(0.f, 0.6f, 1.f - WindupLeft / FMath::Max(0.1f, WindupTotal)) : 0.f;
+		AnimateModel(DeltaSeconds, Back, 1.f - FMath::SmoothStep(0.16f, 0.4f, StrikeAge), FlyAmount());
+		// Le modèle marche et arme ses coups lui-même : la racine ne fait plus que flotter ou sortir de l'eau.
+		const float Rise = Kind == EArcMonsterKind::Tentacule ? -400.f * (1.f - FMath::Clamp(Life / 0.5f, 0.f, 1.f)) : 0.f;
+		const float Float = bHovering && Kind != EArcMonsterKind::Tentacule ? FMath::Sin(BobPhase * 0.8f) * 15.f * (Kind == EArcMonsterKind::Dragon ? FlyAmount() : 1.f) : 0.f;
+		if (Visual) Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight + Rise + Float));
+	}
+	else if (Visual && Kind != EArcMonsterKind::Tentacule)
 	{
 		const float Bob = bHovering ? FMath::Sin(BobPhase * 0.8f) * 15.f : FMath::Abs(FMath::Sin(BobPhase)) * 6.f;
 		const float Lunge = WindupLeft > 0.f ? -15.f : 0.f;
@@ -350,7 +370,7 @@ void AArcMonster::ThinkAI(float Dt)
 
 	if (AttackCd <= 0.f && Dist <= D.Range + T->GetSimpleCollisionRadius())
 	{
-		WindupLeft = D.Windup;
+		WindupLeft = WindupTotal = D.Windup;
 		LockedTarget = T->GetActorLocation();
 		AArcGameState* GS = ArcRules::GS(this);
 		if (GS)

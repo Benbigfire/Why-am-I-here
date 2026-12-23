@@ -72,6 +72,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual float FlyAmount() const override { return State == EArcDragonState::Ground ? 0.f : 1.f; }
 
 private:
 	void FlyTowards(const FVector& P, float Speed);

@@ -1,4 +1,5 @@
 #include "ArcCharacterBase.h"
+#include "ArcModel.h"
 #include "ArcStatusComponent.h"
 #include "ArcWater.h"
 #include "ArcRules.h"
@@ -91,6 +92,30 @@ void AArcCharacterBase::RegisterTint(UMaterialInstanceDynamic* MID, const FLinea
 	P.Base = Base;
 	P.BaseGlow = Glow;
 	Tints.Add(P);
+}
+
+bool AArcCharacterBase::BuildModel(const TCHAR* Name, float Scale)
+{
+	if (Model) { Model->Clear(); Model = nullptr; }
+	Model = UArcModel::Build(this, Visual, Name, Scale);
+	if (!Model) return false;
+	RegisterTint(Model->BodyMID, FLinearColor::White, 0.f);
+	return true;
+}
+
+void AArcCharacterBase::AnimateModel(float Dt, float Back, float Strike, float Fly, bool bAsleep)
+{
+	if (!Model) return;
+	FArcPose P;
+	P.Speed = GetVelocity().Size2D();
+	P.Back = Back;
+	P.Strike = Strike;
+	P.Fly = Fly;
+	if (bDead || bAsleep) P.Face = EArcFace::Mort;
+	else if (GetWorld()->GetTimeSeconds() - LastHurtLocal < 0.3) P.Face = EArcFace::Touche;
+	else if (Back > 0.f || Strike > 0.05f) P.Face = EArcFace::Attaque;
+	else if (GetHealthPct() < 0.25f) P.Face = EArcFace::Peur;
+	Model->Animate(Dt, P);
 }
 
 float AArcCharacterBase::GetVisualHeight() const
@@ -438,6 +463,7 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 			const float P = FMath::Clamp(DeathAge / 0.5f, 0.f, 1.f);
 			Visual->SetRelativeRotation(FRotator(-85.f * P, 0, 0));
 		}
+		AnimateModel(DeltaSeconds);
 		return;
 	}
 

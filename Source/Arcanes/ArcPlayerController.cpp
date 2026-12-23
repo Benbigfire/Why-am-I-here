@@ -7,6 +7,7 @@
 #include "ArcAimRange.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "HAL/IConsoleManager.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -52,6 +53,17 @@ bool AArcPlayerController::InIntro() const
 void AArcPlayerController::OnSkip()
 {
 	if (AArcIntro* I = AArcIntro::Get(GetWorld())) I->Skip();
+}
+
+void AArcPlayerController::ToggleStopMotion()
+{
+	IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("arc.StopMotion"));
+	if (!V) return;
+	const bool bOn = V->GetInt() == 0;
+	V->Set(bOn ? 1 : 0, ECVF_SetByConsole);
+	AArcHero* H = GetHero();
+	AArcHUD* HUD = Cast<AArcHUD>(GetHUD());
+	if (H && HUD) HUD->AddWorldText(H->GetActorLocation() + FVector(0, 0, 160), bOn ? TEXT("Stop motion activé") : TEXT("Stop motion désactivé"), FLinearColor(1.f, 0.85f, 0.4f), true);
 }
 
 void AArcPlayerController::ToggleMap()
@@ -115,6 +127,7 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* DFloor = MakeAction(TEXT("DbgEtage"));
 	UInputAction* Skip = MakeAction(TEXT("Passer"));
 	UInputAction* MapA = MakeAction(TEXT("Carte"));
+	UInputAction* StopM = MakeAction(TEXT("StopMotion"));
 
 	MapKey(Move, EKeys::RightMouseButton);
 	MapKey(Attack, EKeys::LeftMouseButton);
@@ -142,6 +155,7 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(DOcto, EKeys::F8);
 	MapKey(DDrag, EKeys::F9);
 	MapKey(DFloor, EKeys::F10);
+	MapKey(StopM, EKeys::P);
 	MapKey(Skip, EKeys::Escape); MapKey(Skip, EKeys::Enter);
 	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_Special_Right);
 
@@ -183,6 +197,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(DDrag, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgDragon);
 	EIC->BindAction(DFloor, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgFloor);
 	EIC->BindAction(Skip, ETriggerEvent::Started, this, &AArcPlayerController::OnSkip);
+	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
 }
 

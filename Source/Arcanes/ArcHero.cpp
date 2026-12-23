@@ -8,6 +8,7 @@
 #include "ArcSound.h"
 #include "ArcIntro.h"
 #include "ArcAim.h"
+#include "ArcModel.h"
 #include "ArcWater.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
@@ -162,9 +163,19 @@ void AArcHero::BuildBody()
 	};
 
 	// Anneau de joueur au sol : on se repère immédiatement en vue de haut.
-	UStaticMeshComponent* Ring = Arc::AddPart(this, Visual, TEXT("Cylinder"), FVector(0, 0, 2), FVector(1.1f, 1.1f, 0.02f), FRotator::ZeroRotator, GetPlayerColor(), 3.f);
+	UStaticMeshComponent* Ring = Arc::AddPart(this, Visual, TEXT("Cylinder"), FVector(0, 0, 4), FVector(1.1f, 1.1f, 0.02f), FRotator::ZeroRotator, GetPlayerColor(), 3.f);
 	Ring->SetCastShadow(false);
 	BodyParts.Add(Ring);
+
+	const TCHAR* ModelName = ClassId == TEXT("guerrier") ? TEXT("guerrier") : ClassId == TEXT("mage") ? TEXT("mage") : ClassId == TEXT("clerc") ? TEXT("clerc") : TEXT("archer");
+	if (BuildModel(ModelName))
+	{
+		// L'arme prend la couleur de l'élément du premier sort.
+		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;
+		if (El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
+		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+		return;
+	}
 
 	// Silhouette commune : jambes, torse, épaules, tête.
 	P(TEXT("Cylinder"), FVector(0, -13, 40), FVector(0.22f, 0.22f, 0.8f), FRotator::ZeroRotator, Dark);
@@ -964,9 +975,16 @@ void AArcHero::Tick(float DeltaSeconds)
 	}
 
 	// petite animation de lancer
+	CastAnim = FMath::Max(0.f, CastAnim - DeltaSeconds);
+	if (Model)
+	{
+		const float T = CastAnim > 0.f ? 1.f - CastAnim / 0.25f : 1.f;
+		const float Back = T < 0.2f ? T / 0.2f : 0.f;                                  // le sort est déjà parti : élan très court
+		const float Strike = T < 0.2f || T >= 1.f ? 0.f : FMath::Min(1.f, (1.f - T) / 0.5f); // frappe, tient la pose, revient
+		AnimateModel(DeltaSeconds, Back, Strike, 0.f, Wake < 0.5f);
+	}
 	if (WeaponPivot)
 	{
-		CastAnim = FMath::Max(0.f, CastAnim - DeltaSeconds);
 		const float K = FMath::Sin((CastAnim / 0.25f) * PI);
 		WeaponPivot->SetRelativeRotation(FRotator(-60.f * K, -40.f * K, 0));
 	}

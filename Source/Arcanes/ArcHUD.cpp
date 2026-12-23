@@ -392,7 +392,7 @@ void AArcHUD::DrawDebug()
 		TEXT("Console (touche ²) : Arc_Aide pour toutes les commandes"),
 		TEXT("Arc_Monstre <type> · Arc_Statut <statut> · Arc_Element <élément> · Arc_Classe <classe>"),
 		TEXT("Arc_Objet <id> · Arc_Manche <n> · Arc_Tuer · Arc_Heberger · Arc_Rejoindre <ip>"),
-		TEXT("Arc_Intro (revoir la cinématique) · Arc_Etage (étage suivant)"),
+		TEXT("Arc_Intro (revoir la cinématique) · Arc_Etage (étage suivant) · P : stop motion"),
 	};
 	float Y = Canvas->ClipY * 0.3f;
 	DrawRect(FLinearColor(0, 0, 0, 0.7f), 16 * U, Y - 10 * U, 720 * U, (UE_ARRAY_COUNT(Lines) * 24 + 16) * U);

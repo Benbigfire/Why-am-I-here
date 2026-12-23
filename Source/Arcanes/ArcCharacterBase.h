@@ -12,6 +12,7 @@ class UArcStatusComponent;
 class AArcWater;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class UArcModel;
 
 USTRUCT()
 struct FArcTintPart
@@ -143,6 +144,15 @@ protected:
 
 	UPROPERTY()
 	TArray<FArcTintPart> Tints;
+
+	/** Corps en pâte à modeler ; nullptr si le modèle n'est pas importé (l'ancien corps en formes simples sert alors). */
+	UPROPERTY()
+	TObjectPtr<UArcModel> Model;
+
+	/** Remplace le corps par un modèle importé et l'enregistre pour la teinte des statuts. */
+	bool BuildModel(const TCHAR* Name, float Scale = 1.f);
+	/** Back = arme le coup, Strike = frappe (0 à 1) ; l'expression est déduite de l'état. */
+	void AnimateModel(float Dt, float Back = 0.f, float Strike = 0.f, float Fly = 0.f, bool bAsleep = false);
 
 	UPROPERTY(Replicated)
 	float Health = 100.f;

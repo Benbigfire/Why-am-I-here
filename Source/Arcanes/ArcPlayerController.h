@@ -80,6 +80,7 @@ private:
 	void OnDbgDragon() { Debug(TEXT("boss"), TEXT("dragon")); }
 	void ToggleDebug();
 	void ToggleMap();
+	void ToggleStopMotion();
 	void OnSkip();
 	bool InIntro() const;
 	void OnDbgFloor() { Debug(TEXT("etage")); }

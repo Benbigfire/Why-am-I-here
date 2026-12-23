@@ -1,0 +1,176 @@
+# Importe les personnages de Art/ dans Unreal et crée le matériau « pâte à modeler ».
+# Usage : UnrealEditor.exe Arcanes.uproject -ExecutePythonScript="<chemin>/Art/importer_unreal.py" -RenderOffscreen -unattended
+# Résultat : /Game/Arc/Modeles/M_Argile, T_Argile_N et /Game/Arc/Modeles/<perso>/SM_<objet>.
+import json
+import os
+import struct
+import sys
+
+import unreal
+
+ART = os.environ.get("ARC_ART") or os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Art")
+RACINE = "/Game/Arc/Modeles"
+EAL = unreal.EditorAssetLibrary
+MEL = unreal.MaterialEditingLibrary
+OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
+
+
+def lire_glb(chemin):
+    with open(chemin, "rb") as f:
+        f.read(12)
+        taille, _ = struct.unpack("<II", f.read(8))
+        return json.loads(f.read(taille).decode("utf-8"))
+
+
+def importer_normale():
+    t = unreal.AssetImportTask()
+    t.filename = os.path.join(ART, "argile_normal.png")
+    t.destination_path = RACINE
+    t.destination_name = "T_Argile_N"
+    t.automated = True
+    t.replace_existing = True
+    t.save = False
+    OUTILS.import_asset_tasks([t])
+    tex = EAL.load_asset(RACINE + "/T_Argile_N")
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+    tex.set_editor_property("srgb", False)
+    tex.set_editor_property("flip_green_channel", True)  # convention OpenGL -> DirectX
+    EAL.save_loaded_asset(tex)
+    return tex
+
+
+def creer_materiau(tex):
+    chemin = RACINE + "/M_Argile"
+    if EAL.does_asset_exist(chemin):
+        mat = EAL.load_asset(chemin)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = OUTILS.create_asset("M_Argile", RACINE, unreal.Material, unreal.MaterialFactoryNew())
+
+    def noeud(classe, x, y):
+        return MEL.create_material_expression(mat, classe, x, y)
+
+    def lier(a, sortie, b, entree):
+        if not MEL.connect_material_expressions(a, sortie, b, entree):
+            raise RuntimeError("liaison %s -> %s.%s" % (a.get_name(), b.get_name(), entree))
+
+    # Les couleurs par sommet sont stockées en sRGB par Unreal : on les ramène en linéaire.
+    vc = noeud(unreal.MaterialExpressionVertexColor, -1100, 0)
+    lin = noeud(unreal.MaterialExpressionPower, -900, 0)
+    lin.set_editor_property("const_exponent", 2.2)
+    lier(vc, "", lin, "Base")
+
+    # Color / Glow : mêmes noms que le matériau de base du jeu (teinte des statuts, éclat des coups).
+    teinte = noeud(unreal.MaterialExpressionVectorParameter, -1100, 250)
+    teinte.set_editor_property("parameter_name", "Color")
+    teinte.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+    base = noeud(unreal.MaterialExpressionMultiply, -650, 50)
+    lier(lin, "", base, "A")
+    lier(teinte, "", base, "B")
+
+    eclat = noeud(unreal.MaterialExpressionScalarParameter, -1100, 500)
+    eclat.set_editor_property("parameter_name", "Glow")
+    eclat.set_editor_property("default_value", 0.0)
+    force = noeud(unreal.MaterialExpressionScalarParameter, -1100, 650)
+    force.set_editor_property("parameter_name", "LueurModele")
+    force.set_editor_property("default_value", 12.0)
+    lueur = noeud(unreal.MaterialExpressionMultiply, -850, 600)
+    lier(vc, "A", lueur, "A")
+    lier(force, "", lueur, "B")
+    somme = noeud(unreal.MaterialExpressionAdd, -650, 550)
+    lier(lueur, "", somme, "A")
+    lier(eclat, "", somme, "B")
+    emis = noeud(unreal.MaterialExpressionMultiply, -450, 400)
+    lier(base, "", emis, "A")
+    lier(somme, "", emis, "B")
+
+    n = noeud(unreal.MaterialExpressionTextureSample, -650, 800)
+    n.set_editor_property("texture", tex)
+    n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    rug = noeud(unreal.MaterialExpressionConstant, -300, 200)
+    rug.set_editor_property("r", 0.72)
+
+    P = unreal.MaterialProperty
+    for a, prop in ((base, P.MP_BASE_COLOR), (emis, P.MP_EMISSIVE_COLOR), (n, P.MP_NORMAL), (rug, P.MP_ROUGHNESS)):
+        if not MEL.connect_material_property(a, "", prop):
+            raise RuntimeError("propriété %s" % prop)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)  # décor répété (dalles, murs)
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return mat
+
+
+def importer_perso(chemin, mat):
+    nom = os.path.splitext(os.path.basename(chemin))[0]
+    dossier = "%s/%s" % (RACINE, nom)
+    if EAL.does_directory_exist(dossier):
+        EAL.delete_directory(dossier)
+    glb = lire_glb(chemin)
+    pipe = unreal.InterchangeGenericAssetsPipeline()
+    commun = pipe.get_editor_property("common_meshes_properties")
+    commun.set_editor_property("bake_meshes", False)
+    commun.set_editor_property("vertex_color_import_option", unreal.InterchangeVertexColorImportOption.IVCIO_REPLACE)
+    maillage = pipe.get_editor_property("mesh_pipeline")
+    maillage.set_editor_property("import_skeletal_meshes", False)
+    maillage.set_editor_property("build_nanite", False)
+    maillage.set_editor_property("generate_lightmap_u_vs", False)
+    maillage.set_editor_property("collision", False)
+    pipe.get_editor_property("material_pipeline").set_editor_property("import_materials", False)
+    pipe.get_editor_property("animation_pipeline").set_editor_property("import_animations", False)
+    pipe.set_editor_property("use_source_name_for_asset", False)
+
+    gestion = unreal.InterchangeManager.get_interchange_manager_scripted()
+    source = unreal.InterchangeManager.create_source_data(chemin)
+    params = unreal.ImportAssetParameters()
+    params.set_editor_property("is_automated", True)
+    params.set_editor_property("replace_existing", True)
+    pipes = [unreal.SoftObjectPath(pipe.get_path_name())]
+    params.set_editor_property("override_pipelines", pipes)
+    if not gestion.import_asset(dossier, source, params):
+        raise RuntimeError("import refusé : " + chemin)
+
+    trouves = {}
+    for a in EAL.list_assets(dossier, recursive=True, include_folder=False):
+        o = EAL.load_asset(a)
+        if isinstance(o, unreal.StaticMesh):
+            trouves[o.get_name()] = o
+    unreal.log("ARC %s : assets %s" % (nom, sorted(trouves)))
+    manquants = []
+    for n in glb["nodes"]:
+        if "mesh" not in n:
+            continue
+        maille = glb["meshes"][n["mesh"]].get("name", n["name"])
+        o = trouves.get(maille) or trouves.get(n["name"])
+        if not o:
+            manquants.append(n["name"])
+            continue
+        for i in range(len(o.get_editor_property("static_materials"))):
+            o.set_material(i, mat)
+        EAL.save_loaded_asset(o)
+        but = "%s/SM_%s" % (dossier, n["name"].split(".")[0])
+        if not EAL.rename_loaded_asset(o, but):
+            raise RuntimeError("renommage " + but)
+        b = o.get_bounding_box()
+        unreal.log("ARC %s/%s min=%s max=%s" % (nom, n["name"], b.min, b.max))
+    if manquants:
+        raise RuntimeError("%s : objets introuvables %s" % (nom, manquants))
+
+
+def principal():
+    mat = creer_materiau(importer_normale())
+    with open(os.path.join(ART, "manifest.json"), encoding="utf-8") as f:
+        fichiers = json.load(f)["fichiers"]
+    seul = os.environ.get("ARC_SEUL")  # pour réimporter quelques modèles : "gobelin,ogre"
+    if seul:
+        fichiers = [e for e in fichiers if os.path.splitext(os.path.basename(e["fichier"]))[0] in seul.split(",")]
+    for e in fichiers:
+        importer_perso(os.path.join(ART, *e["fichier"].split("/")), mat)
+    EAL.save_directory(RACINE, only_if_is_dirty=False, recursive=True)
+    unreal.log("ARC import termine : %d fichiers" % len(fichiers))
+
+
+try:
+    principal()
+except Exception as ex:  # le code de sortie du commandlet doit refléter l'échec
+    unreal.log_error("ARC import echoue : %s" % ex)
+    raise

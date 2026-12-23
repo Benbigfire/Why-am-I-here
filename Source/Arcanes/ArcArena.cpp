@@ -1,5 +1,8 @@
 ﻿#include "ArcArena.h"
 #include "ArcTypes.h"
+#include "ArcModel.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "ArcWater.h"
 #include "ArcGameState.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -54,6 +57,60 @@ void AArcArena::Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, floa
 	ISM->AddInstance(FTransform(FRotator::ZeroRotator, C, S), true);
 }
 
+void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint)
+{
+	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*(FString(Name) + Tint.ToFColor(false).ToHex())));
+	if (!I)
+	{
+		UStaticMesh* M = UArcModel::Mesh(Name, TEXT("corps"));
+		if (!M) return;
+		I = NewObject<UInstancedStaticMeshComponent>(this);
+		I->SetStaticMesh(M);
+		I->SetMobility(EComponentMobility::Movable);
+		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		I->SetupAttachment(RootComponent);
+		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), I);
+		Arc::SetColor(MID, Tint, 0.f);
+		I->SetMaterial(0, MID);
+		I->RegisterComponent();
+	}
+	I->AddInstance(FTransform(FRotator(0.f, Yaw - 90.f, 0.f), At, Scale), true); // les modèles regardent vers +Y
+}
+
+void AArcArena::Slabs(float X0, float X1, float Y0, float Y1, float Z, const FLinearColor& Tint)
+{
+	const int32 NX = FMath::Max(1, FMath::RoundToInt((X1 - X0) / 200.f)), NY = FMath::Max(1, FMath::RoundToInt((Y1 - Y0) / 200.f));
+	const float DX = (X1 - X0) / NX, DY = (Y1 - Y0) / NY;
+	const TCHAR* Names[] = { TEXT("dalle_1"), TEXT("dalle_2"), TEXT("dalle_3") };
+	for (int32 i = 0; i < NX; ++i)
+	{
+		for (int32 j = 0; j < NY; ++j)
+		{
+			// Générateur à part : la disposition du reste du décor ne change pas. Relief bas, sous les alertes au sol.
+			const uint32 H = HashCombine(GetTypeHash(int32(X0) + i * 131), GetTypeHash(int32(Y0) + j * 197 + Floor));
+			const int32 Turn = (H >> 4) % 4;
+			const FVector S = Turn % 2 ? FVector(DY / 98.f, DX / 98.f, 0.6f) : FVector(DX / 98.f, DY / 98.f, 0.6f);
+			Decor(Names[H % 3], FVector(X0 + (i + 0.5f) * DX, Y0 + (j + 0.5f) * DY, Z), 90.f + Turn * 90.f, S, Tint);
+		}
+	}
+}
+
+void AArcArena::WallTiles(const FVector& From, const FVector& To, float Height, float Depth)
+{
+	const FVector D = To - From;
+	const int32 Rows = FMath::Max(1, FMath::RoundToInt(Height / 420.f));
+	const float RowH = Height / Rows;
+	const int32 N = FMath::Max(1, FMath::RoundToInt(D.Size2D() / (RowH * 0.83f)));
+	const float Len = D.Size2D() / N;
+	for (int32 r = 0; r < Rows; ++r)
+	{
+		for (int32 i = 0; i < N; ++i)
+		{
+			Decor(TEXT("mur"), From + D * ((i + 0.5f) / N) + FVector(0, 0, r * RowH), D.Rotation().Yaw + 90.f, FVector(Len / 199.f, Depth / 88.f, RowH / 240.f), Th.Clay());
+		}
+	}
+}
+
 void AArcArena::Stairs(float X0, float X1, float Y0, float Y1, float TopZ, int32 Steps, int32 Axis, int32 Sign)
 {
 	// Axis 0 = les marches descendent le long de X, 1 = le long de Y. Sign = sens de la descente.
@@ -79,7 +136,15 @@ void AArcArena::Stairs(float X0, float X1, float Y0, float Y1, float TopZ, int32
 
 void AArcArena::Torch(const FVector& At, bool bBrazier)
 {
-	if (bBrazier)
+	UArcModel* Fire = bBrazier && bClay ? UArcModel::Build(this, RootComponent, TEXT("brasero"), 1.15f) : nullptr;
+	if (Fire)
+	{
+		Box(Blocker, At.X - 40, At.X + 40, At.Y - 40, At.Y + 40, At.Z, At.Z + 110);
+		Fire->SetRelativeLocation(At);
+		Arc::SetColor(Fire->BodyMID, Th.Kind == 1 ? FLinearColor(0.6f, 0.9f, 1.6f) : FLinearColor::White, 0.f);
+		Braziers.Add(Fire);
+	}
+	else if (bBrazier)
 	{
 		Box(Wall, At.X - 40, At.X + 40, At.Y - 40, At.Y + 40, At.Z, At.Z + 110);
 		UStaticMeshComponent* F = Arc::AddPart(this, RootComponent, TEXT("Cone"), At + FVector(0, 0, 150), FVector(0.7f, 0.7f, 0.9f), FRotator::ZeroRotator, Th.Flame, 12.f);
@@ -126,6 +191,9 @@ void AArcArena::BuildGeometry()
 	Wood = MakeISM(TEXT("Cube"), Th.Wood);
 	Metal = MakeISM(TEXT("Cylinder"), FLinearColor(0.5f, 0.52f, 0.56f));
 	Columns = MakeISM(TEXT("Cylinder"), Th.Stone * 1.3f);
+	Blocker = MakeISM(TEXT("Cube"), FLinearColor::Black);
+	Blocker->SetVisibility(false);
+	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("dalle_1"), TEXT("corps"));
 
 	// ----- Sol (sommet à 0) -----
 	struct FR { float X0, X1, Y0, Y1; };
@@ -139,7 +207,13 @@ void AArcArena::BuildGeometry()
 	for (const FR& R : Ground)
 	{
 		const bool bGarden = R.X1 <= -250 && R.Y0 >= 250;
-		Box(bGarden ? Moss : Stone, R.X0, R.X1, R.Y0, R.Y1, Bottom, 0.f);
+		if (bClay)
+		{
+			Box(Blocker, R.X0, R.X1, R.Y0, R.Y1, Bottom, 0.f);
+			Box(Wall, R.X0, R.X1, R.Y0, R.Y1, Bottom, -7.f); // joints sombres entre les dalles
+			Slabs(R.X0, R.X1, R.Y0, R.Y1, 0.f, bGarden ? Th.ClayMoss() : Th.Clay());
+		}
+		else Box(bGarden ? Moss : Stone, R.X0, R.X1, R.Y0, R.Y1, Bottom, 0.f);
 	}
 
 	// ----- Canaux (fond à -120) et bassin (fond à -600) -----
@@ -162,6 +236,22 @@ void AArcArena::BuildGeometry()
 	Box(Wall, -Ext - 200, Ext + 200, -Ext - 200, -Ext, Bottom, 900);
 	Box(Wall, Ext, Ext + 200, -Ext, Ext, Bottom, 900);
 	Box(Wall, -Ext - 200, -Ext, -Ext, Ext, Bottom, 900);
+
+	if (bClay)
+	{
+		// Les murs sud ne se voient que de dos depuis la caméra : inutile de les habiller.
+		WallTiles(FVector(-Ext, Ext - 5, 0), FVector(Ext, Ext - 5, 0), 900.f, 60.f);
+		WallTiles(FVector(Ext - 5, Ext, 0), FVector(Ext - 5, -Ext, 0), 900.f, 60.f);
+		WallTiles(FVector(-Ext + 5, -Ext, 0), FVector(-Ext + 5, Ext, 0), 900.f, 60.f);
+		WallTiles(FVector(Ext, -Ext + 5, 0), FVector(-Ext, -Ext + 5, 0), 900.f, 60.f);
+		// tissu accroché aux murs
+		for (float T = -2250; T <= 2250; T += 1500)
+		{
+			Decor(TEXT("banniere"), FVector(T, Ext - 45, 420), -90.f, FVector(1.6f));
+			Decor(TEXT("banniere"), FVector(Ext - 45, T, 420), 180.f, FVector(1.6f));
+			Decor(TEXT("banniere"), FVector(-Ext + 45, T, 420), 0.f, FVector(1.6f));
+		}
+	}
 
 	// ----- Remparts nord + chemin de ronde au-dessus du canal nord -----
 	Box(Stone, 2600, Ext, 2600, Ext, 0, RampartZ);
@@ -189,11 +279,20 @@ void AArcArena::BuildGeometry()
 	Stairs(-2400, -2400, -3950, -3550, RampartZ, 15, 0, 1);
 
 	// ----- Salle en ruine au sud-est -----
-	Box(Wall, 1500, 2400, -1560, -1500, 0, 380);
-	Box(Wall, 2800, 3800, -1560, -1500, 0, 380);
-	Box(Wall, 1500, 1560, -2500, -1500, 0, 380);
-	Box(Wall, 1500, 1560, -3800, -2900, 0, 380);
-	Box(Wall, 1500, 3800, -3860, -3800, 0, 380);
+	UInstancedStaticMeshComponent* Ruin = bClay ? Blocker : Wall;
+	Box(Ruin, 1500, 2400, -1560, -1500, 0, 380);
+	Box(Ruin, 2800, 3800, -1560, -1500, 0, 380);
+	Box(Ruin, 1500, 1560, -2500, -1500, 0, 380);
+	Box(Ruin, 1500, 1560, -3800, -2900, 0, 380);
+	Box(Ruin, 1500, 3800, -3860, -3800, 0, 380);
+	if (bClay)
+	{
+		WallTiles(FVector(1500, -1530, 0), FVector(2400, -1530, 0), 380.f, 66.f);
+		WallTiles(FVector(2800, -1530, 0), FVector(3800, -1530, 0), 380.f, 66.f);
+		WallTiles(FVector(1530, -2500, 0), FVector(1530, -1500, 0), 380.f, 66.f);
+		WallTiles(FVector(1530, -3800, 0), FVector(1530, -2900, 0), 380.f, 66.f);
+		WallTiles(FVector(1500, -3830, 0), FVector(3800, -3830, 0), 380.f, 66.f);
+	}
 	Box(Stone, 2300, 2500, -2700, -2500, 0, 60);   // muret à escalader
 	Box(Stone, 3000, 3400, -3300, -3100, 0, 120);
 
@@ -216,7 +315,13 @@ void AArcArena::BuildGeometry()
 		const FVector P(FMath::Cos(A) * 1350.f, FMath::Sin(A) * 1350.f, 0);
 		if (FMath::Abs(P.X) < 300 || FMath::Abs(P.Y) < 300) continue;
 		const float H = (i % 3 == 0) ? 250.f : 600.f; // certaines sont brisées
-		Columns->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, H * 0.5f), FVector(1.4f, 1.4f, H / 100.f)), true);
+		if (bClay)
+		{
+			Box(Blocker, P.X - 60, P.X + 60, P.Y - 60, P.Y + 60, 0, H);
+			if (H < 300.f) Decor(TEXT("pilier_casse"), P, i * 77.f, FVector(1.35f, 1.35f, H / 126.f), Th.Clay());
+			else Decor(TEXT("pilier"), P, 0.f, FVector(1.35f, 1.35f, H / 341.f), Th.Clay());
+		}
+		else Columns->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, H * 0.5f), FVector(1.4f, 1.4f, H / 100.f)), true);
 	}
 
 	// ----- Jardin mort au nord-ouest -----
@@ -228,6 +333,12 @@ void AArcArena::BuildGeometry()
 	for (int32 i = 0; i < 14; ++i)
 	{
 		const FVector P(Rng.FRandRange(-3800, -1200), Rng.FRandRange(500, 2500), 0);
+		if (bClay)
+		{
+			const float S = Rng.FRandRange(0.9f, 1.9f);
+			Decor(TEXT("champignons"), P, Rng.FRandRange(0.f, 360.f), FVector(S), Th.Kind == 1 ? Th.Clay() : FLinearColor::White);
+			continue;
+		}
 		Arc::AddPart(this, RootComponent, TEXT("Sphere"), P + FVector(0, 0, 25), FVector(Rng.FRandRange(0.8f, 1.6f), Rng.FRandRange(0.8f, 1.6f), 0.6f), FRotator::ZeroRotator, Th.Moss * 1.2f);
 	}
 
@@ -239,6 +350,17 @@ void AArcArena::BuildGeometry()
 		if (FMath::Abs(P.X) < 400 || FMath::Abs(P.Y) < 400) continue;
 		if (P.X < -1500 && P.X > -3900 && P.Y < -1700 && P.Y > -3600) continue;
 		const float S = Rng.FRandRange(0.6f, 1.5f);
+		if (bClay)
+		{
+			// caisses et pots à la place des blocs, avec la même place au sol
+			const bool bPot = i % 3 == 0;
+			const float K = bPot ? S * 1.3f : S * 0.9f;
+			const float R = 40.f * K;
+			Box(Blocker, P.X - R, P.X + R, P.Y - R, P.Y + R, 0, (bPot ? 48.f : 80.f) * K);
+			Decor(bPot ? TEXT("pot") : TEXT("caisse"), P, Rng.FRandRange(0.f, 360.f), FVector(K));
+			if (i % 4 == 1) Decor(TEXT("planche"), P + FVector(R + 60.f, 20.f, 3.f), Rng.FRandRange(0.f, 360.f), FVector(1.2f));
+			continue;
+		}
 		Stone->AddInstance(FTransform(FRotator(Rng.FRandRange(0, 30), Rng.FRandRange(0, 360), Rng.FRandRange(0, 30)), P + FVector(0, 0, 20), FVector(S, S * 0.8f, S * 0.6f)), true);
 	}
 }
@@ -354,6 +476,10 @@ void AArcArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
+	for (UArcModel* B : Braziers)
+	{
+		if (B) B->Flicker(Time);
+	}
 	for (int32 i = 0; i < Flames.Num(); ++i)
 	{
 		if (Flames[i])
@@ -494,6 +620,11 @@ const TArray<FArcMapRect>& AArcArena::MapRects()
 
 void AArcArena::Skull(const FVector& At, float Yaw, float S, float Tilt)
 {
+	if (bClay)
+	{
+		Decor(TEXT("crane"), At, Yaw, FVector(0.5f * S), Th.Kind == 1 ? Th.Clay() : FLinearColor::White);
+		return;
+	}
 	const FQuat Q = FRotator(Tilt, Yaw, 0.f).Quaternion();
 	const FRotator R = Q.Rotator();
 	auto Put = [&](UInstancedStaticMeshComponent* ISM, const FVector& Local, const FVector& Scale)
@@ -511,6 +642,18 @@ void AArcArena::Skull(const FVector& At, float Yaw, float S, float Tilt)
 void AArcArena::SkullPile(const FVector& At, int32 Count)
 {
 	const float Spread = 60.f * FMath::Sqrt(float(Count));
+	if (bClay)
+	{
+		Decor(TEXT("tas_de_cranes"), At, Rng.FRandRange(0.f, 360.f), FVector(1.1f));
+		Decor(TEXT("bougies"), At + FVector(-95.f, 60.f, 0.f), 0.f, FVector(1.3f));
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const FVector Dir = FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Vector();
+			if (i % 2) Skull(At + Dir * Rng.FRandRange(110.f, 190.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(0.8f, 1.1f));
+			else Decor(TEXT("os"), At + Dir * Rng.FRandRange(100.f, 200.f), Rng.FRandRange(0.f, 360.f), FVector(1.1f));
+		}
+		return;
+	}
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const float A = Rng.FRand() * 2.f * PI;
@@ -600,7 +743,7 @@ void AArcArena::BuildThemeDecor()
 			const FVector P(Rng.FRandRange(-3800, 3800), Rng.FRandRange(-3800, 3800), 0.f);
 			if (FMath::Abs(P.X) < 1100 && FMath::Abs(P.Y) < 1100) continue;
 			if (FMath::Abs(P.X) < 300 || FMath::Abs(P.Y) < 300) continue;
-			UStaticMeshComponent* C = Arc::AddPart(this, RootComponent, TEXT("Cube"), P + FVector(0, 0, 1),
+			UStaticMeshComponent* C = Arc::AddPart(this, RootComponent, TEXT("Cube"), P + FVector(0, 0, 3),
 				FVector(Rng.FRandRange(1.5f, 4.f), Rng.FRandRange(0.06f, 0.15f), 0.02f), FRotator(0, Rng.FRandRange(0, 180), 0), FLinearColor(1.f, 0.35f, 0.05f), 10.f);
 			C->SetCastShadow(false);
 		}

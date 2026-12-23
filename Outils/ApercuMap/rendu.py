@@ -1,5 +1,5 @@
 """Image d'aperçu d'une map (JSON de ./verif json) avec les modèles .glb du jeu et les personnages de Art/source.
-python3 rendu.py map.json sortie.png largeur qualité vue thème [cx cy distance]   vue : jeu | plan ; cx, cy en repère Unreal (cm)"""
+python3 rendu.py map.json sortie.png largeur qualité vue thème [cx cy distance]   vue : jeu | plan | tour (sortie = dossier, puis nombre d'images) ; cx, cy en repère Unreal (cm)"""
 import sys, json, os
 ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art')
 sys.path.insert(0, os.path.join(ART, 'source')); sys.path.insert(0, '/home/user/art')
@@ -66,6 +66,16 @@ for l in open(sys.argv[10]) if len(sys.argv) > 10 else []:
         c = perso(fn, float(a[1]), float(a[2]), (float(a[3]), float(a[4])), a[6] if len(a) > 6 and a[6] != '-' else None, z, k)
         if fn in (pieuvre, tentacule): torus(P(float(a[1]), float(a[2]), -9), 1.35 * (k or 1) if fn is pieuvre else .5, .05, mat('#9fe8dc', emit=.6))
 
+if vue == 'tour':
+    # tour complet de la map en images fixes : sortie = dossier, qualité = échantillons, thème, puis nombre d'images
+    n = int(sys.argv[7]); os.makedirs(out, exist_ok=True)
+    area((-14, 10, 30), (0, 0, 0), CIEL, 5200, 22); area((10, -24, 24), (0, 0, 0), '#ffc890', 4200, 16)
+    c = camera((0, -40, 40), (0, 0, 0), fov=45); s_ = bpy.context.scene; s_.render.use_persistent_data = True
+    for k in range(n):
+        u = 2 * math.pi * k / n; d = 47; p = math.radians(50)
+        c.location = (d * math.cos(p) * math.sin(u), -d * math.cos(p) * math.cos(u), d * math.sin(p)); c.rotation_euler = (Vector((0, 0, -1)) - c.location).to_track_quat('-Z', 'Y').to_euler()
+        render('%s/%03d.png' % (out, k), w, w, spp, amb='#1c3345', ambs=.3, expo=.35)
+    sys.exit()
 cx, cy, dist = [float(a) for a in sys.argv[7:10]] if len(sys.argv) > 9 else (0, 0, 6200)
 if vue == 'plan':
     area((-14, 10, 30), (0, 0, 0), CIEL, 5200, 22); area((10, -24, 24), (0, 0, 0), '#ffc890', 4200, 16); fov = 45; pit = 68

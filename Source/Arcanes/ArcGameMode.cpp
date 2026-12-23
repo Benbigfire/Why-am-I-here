@@ -9,6 +9,7 @@
 #include "ArcPlayerController.h"
 #include "ArcArena.h"
 #include "ArcBosses.h"
+#include "ArcMicacael.h"
 #include "ArcPickup.h"
 #include "ArcRules.h"
 #include "ArcZone.h"
@@ -244,6 +245,19 @@ void AArcGameMode::StartBoss()
 		B = O;
 		G->MulticastAnnounce(TEXT("La Matriarche des égouts"), TEXT("Tuez ses tentacules, électrifiez l'eau"), FLinearColor(0.75f, 0.35f, 0.95f));
 	}
+	else if (Kind == 1)
+	{
+		// remonté des égouts, un étage au-dessus de la Matriarche
+		const float Half = AArcMonster::Def(EArcMonsterKind::Micacael).HalfHeight;
+		const FTransform T(FRotator(0, -90, 0), AArcArena::Safe(AArcArena::StairsSpot(G->Floor), 90.f) + FVector(0, 0, Half + 10.f));
+		AArcBossMicacael* Mi = W->SpawnActorDeferred<AArcBossMicacael>(AArcBossMicacael::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		Mi->HealthMul = HealthFor(EArcMonsterKind::Micacael);
+		Mi->DamageMul = DM;
+		Mi->bBoss = true;
+		Mi->FinishSpawning(T);
+		B = Mi;
+		G->MulticastAnnounce(TEXT("Micacaël"), TEXT("« Merde » : fuyez ! « Nutella » : attrapez !"), FLinearColor(0.85f, 0.55f, 0.25f));
+	}
 	else if (Kind == 4)
 	{
 		const FTransform T(FRotator::ZeroRotator, FVector(1700, 0, 1500));
@@ -260,11 +274,10 @@ void AArcGameMode::StartBoss()
 		// gardien de l'étage : un habitant du donjon, bien plus coriace
 		struct FGuard { EArcMonsterKind K; const TCHAR* Name; const TCHAR* Hint; };
 		const FGuard Guards[] = {
-			{ EArcMonsterKind::Armure, TEXT("Le Gardien des tombes"), TEXT("Son métal attire la foudre") },
 			{ EArcMonsterKind::Ogre, TEXT("Le Maître de forge"), TEXT("Reculez quand il lève sa masse") },
 			{ EArcMonsterKind::Ogre, TEXT("Le Conservateur"), TEXT("Ne touchez pas aux tableaux") },
 		};
-		const FGuard& D = Guards[FMath::Clamp(Kind - 1, 0, 2)];
+		const FGuard& D = Guards[FMath::Clamp(Kind - 2, 0, 1)];
 		B = AArcMonster::SpawnMonster(W, D.K, AArcArena::Safe(AArcArena::StairsSpot(G->Floor), 90.f), HealthFor(D.K), DM);
 		if (B) B->bBoss = true;
 		Name = D.Name;
@@ -640,10 +653,11 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		Queue.Reset();
-		const bool bDragon = Arg.ToLower() == TEXT("dragon");
+		const FString Who = Arg.ToLower();
+		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : 0;
 		if (!G) return;
 		// chaque grand boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel
-		if (AArcArena::Theme(G->Floor).Kind != (bDragon ? 4 : 0)) GoToFloor(bDragon ? 5 : 1);
+		if (AArcArena::Theme(G->Floor).Kind != Home) GoToFloor(Home + 1);
 		G->Round = G->Floor * RoundsPerFloor;
 		bWaitingNext = false;
 		StartBoss();

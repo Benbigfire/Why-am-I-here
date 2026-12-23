@@ -3541,6 +3541,514 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "personnages/micacael.glb",
+   "triangles_affiches": 13492,
+   "hauteur_totale_m": 3.27,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2119,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "milieu",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      1.08
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.08
+     ],
+     "triangles": 764,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "milieu",
+     "pivot_parent_m": [
+      0.0,
+      -0.05,
+      0.92
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.05,
+      2.0
+     ],
+     "triangles": 2098,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.05,
+      2.0
+     ],
+     "triangles": 2760,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.05,
+      2.0
+     ],
+     "triangles": 3404,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.05,
+      2.0
+     ],
+     "triangles": 4022,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.05,
+      2.0
+     ],
+     "triangles": 4048,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.05,
+      2.0
+     ],
+     "triangles": 3930,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.05,
+      2.0
+     ],
+     "triangles": 2265,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bras_g",
+     "parent": "milieu",
+     "pivot_parent_m": [
+      0.46,
+      0.0,
+      0.72
+     ],
+     "pivot_monde_m": [
+      0.46,
+      0.0,
+      1.8
+     ],
+     "triangles": 1003,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "milieu",
+     "pivot_parent_m": [
+      -0.46,
+      0.0,
+      0.72
+     ],
+     "pivot_monde_m": [
+      -0.46,
+      0.0,
+      1.8
+     ],
+     "triangles": 1002,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "lunette",
+     "parent": "milieu",
+     "pivot_parent_m": [
+      0.0,
+      0.36,
+      1.42
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.36,
+      2.5
+     ],
+     "triangles": 1522,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "mouches",
+     "parent": "milieu",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      1.27
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      2.35
+     ],
+     "triangles": 936,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "personnages/micacael_volant.glb",
+   "triangles_affiches": 13488,
+   "hauteur_totale_m": 3.25,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3425,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2760,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3404,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 4022,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 4048,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3930,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2265,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      1.12,
+      -0.42,
+      0.85
+     ],
+     "pivot_monde_m": [
+      1.12,
+      -0.42,
+      0.85
+     ],
+     "triangles": 782,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -1.12,
+      -0.42,
+      0.85
+     ],
+     "pivot_monde_m": [
+      -1.12,
+      -0.42,
+      0.85
+     ],
+     "triangles": 782,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "aile_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.42,
+      0.5,
+      1.35
+     ],
+     "pivot_monde_m": [
+      0.42,
+      0.5,
+      1.35
+     ],
+     "triangles": 458,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "aile_g_bout",
+     "parent": "aile_g",
+     "pivot_parent_m": [
+      1.0188,
+      -0.254,
+      0.5
+     ],
+     "pivot_monde_m": [
+      1.4388,
+      0.246,
+      1.85
+     ],
+     "triangles": 342,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "aile_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.42,
+      0.5,
+      1.35
+     ],
+     "pivot_monde_m": [
+      -0.42,
+      0.5,
+      1.35
+     ],
+     "triangles": 457,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "aile_d_bout",
+     "parent": "aile_d",
+     "pivot_parent_m": [
+      -1.0188,
+      -0.254,
+      0.5
+     ],
+     "pivot_monde_m": [
+      -1.4388,
+      0.246,
+      1.85
+     ],
+     "triangles": 342,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "lunette",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.42,
+      2.35
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.42,
+      2.35
+     ],
+     "triangles": 1642,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "mouches",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      1.9
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.9
+     ],
+     "triangles": 1210,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/bombe_puante.glb",
+   "triangles_affiches": 1199,
+   "hauteur_totale_m": 0.38,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1199,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/pot_chocolat.glb",
+   "triangles_affiches": 1499,
+   "hauteur_totale_m": 0.47,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1499,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

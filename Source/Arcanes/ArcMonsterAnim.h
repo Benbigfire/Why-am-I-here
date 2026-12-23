@@ -24,7 +24,15 @@ enum class EArcMonsterAct : uint8
 	DragonSouffleCiel,
 	DragonMorsure,
 	DragonQueue,
-	DragonSouffleSol
+	DragonSouffleSol,
+	MicaMerde,
+	MicaNutella,
+	MicaPoingG,
+	MicaPoingD,
+	MicaEcrase,
+	MicaCri,
+	MicaMue,
+	MicaTourbillon
 };
 
 USTRUCT()

@@ -42,7 +42,8 @@ public:
 	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source);
 	void ApplyElement(EArcElement El, AArcCharacterBase* Source);
 	void AddStatus(EArcStatus S, float Duration);
-	void Heal(float Amount, bool bShowText = true);
+	/** Rend la vie vraiment gagnée. */
+	float Heal(float Amount, bool bShowText = true);
 	void Kill(AArcCharacterBase* Killer);
 
 	bool HasStatus(EArcStatus S) const;

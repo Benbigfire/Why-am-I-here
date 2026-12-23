@@ -4,6 +4,7 @@
 #include "ArcWater.h"
 #include "ArcRules.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
 #include "Components/CapsuleComponent.h"
@@ -203,6 +204,7 @@ void AArcCharacterBase::Douse()
 	NextDouse = T + 1.0;
 
 	const float Amount = FMath::RoundToFloat(bBoss ? MaxHealth * 0.15f : FMath::Max(40.f, MaxHealth * 0.8f));
+	AArcPlayerState::CreditDamage(LastHitBy.Get(), this, FMath::Min(Health, Amount));
 	if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
 	++HurtCounter;
 	OnRep_Hurt();
@@ -326,6 +328,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	const float Amount = FMath::RoundToFloat(H.Damage * M);
 	if (Amount > 0.f)
 	{
+		AArcPlayerState::CreditDamage(Source, this, FMath::Min(Health, Amount));
 		if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
 		if (Source) LastHitBy = Source;
 		if (!H.bDot)
@@ -389,15 +392,16 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	return Amount;
 }
 
-void AArcCharacterBase::Heal(float Amount, bool bShowText)
+float AArcCharacterBase::Heal(float Amount, bool bShowText)
 {
-	if (!HasAuthority() || bDead || Amount <= 0.f) return;
+	if (!HasAuthority() || bDead || Amount <= 0.f) return 0.f;
 	const float Before = Health;
 	Health = FMath::Min(MaxHealth, Health + Amount);
 	if (bShowText && Health - Before >= 1.f)
 	{
 		FloatText(FString::Printf(TEXT("+%d"), int32(Health - Before)), FLinearColor(0.45f, 1.f, 0.45f));
 	}
+	return Health - Before;
 }
 
 void AArcCharacterBase::Kill(AArcCharacterBase* Killer)
@@ -658,6 +662,7 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 		(void)El;
 		AArcCharacterBase* Src = LastHitBy.Get();
 		// le dégât sur la durée ignore l'armure et les multiplicateurs du lanceur
+		AArcPlayerState::CreditDamage(Src, this, FMath::Min(Health, H.Damage));
 		if (!bGodMode) Health = FMath::Max(0.f, Health - H.Damage);
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{

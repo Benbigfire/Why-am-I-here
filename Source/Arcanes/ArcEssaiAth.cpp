@@ -5,6 +5,7 @@
 #include "ArcHUD.h"
 #include "ArcIntro.h"
 #include "ArcMonster.h"
+#include "ArcPlayerState.h"
 #include "ArcPlayerController.h"
 #include "ArcStatusComponent.h"
 #include "Engine/World.h"
@@ -212,6 +213,33 @@ void AArcEssaiAth::Solo(AArcPlayerController* PC, AArcHero* H)
 	}
 	case 15: H->Equip(TEXT("relique_tonnerre")); H->Equip(TEXT("trident")); Next(0.8); break;
 	case 16: Check(K.Abilities[ArcData::RelicSlot].IsValid(), TEXT("relique sur D")); Photo(TEXT("8_relique")); Next(0.6); break;
+	case 17: // score : la vie vraiment perdue + le bonus d'élimination, puis une chute à la défaite
+	{
+		PC->Arc_Manche(1);
+		const AArcPlayerState* S = AArcPlayerState::Of(H);
+		Check(S != nullptr, TEXT("le joueur a un score"));
+		AArcMonster* M = AArcMonster::SpawnMonster(W, EArcMonsterKind::Gobelin, H->GetActorLocation() + FVector(300, 0, 0));
+		if (S && M)
+		{
+			const int32 Before = S->GetPoints(), Want = FMath::RoundToInt32(M->GetHealth()) + AArcPlayerState::KillPoints;
+			FArcHit Hit;
+			Hit.Damage = 100000.f;
+			M->ReceiveHit(Hit, H);
+			Check(M->IsDead() && FMath::Abs(S->GetPoints() - Before - Want) <= 1, FString::Printf(TEXT("score : +%d pour un gobelin (attendu %d)"), S->GetPoints() - Before, Want));
+		}
+		H->Kill(nullptr);
+		Next(1.5);
+		break;
+	}
+	case 18:
+	{
+		const AArcGameState* G = W->GetGameState<AArcGameState>();
+		const AArcPlayerState* S = AArcPlayerState::Of(H);
+		Check(G && G->Phase == EArcPhase::Defeat && S && S->GetFalls() == 1, TEXT("defaite : une chute comptee, classement affiche"));
+		Photo(TEXT("9_score"));
+		Next(0.6);
+		break;
+	}
 	default: Finish(); break;
 	}
 }

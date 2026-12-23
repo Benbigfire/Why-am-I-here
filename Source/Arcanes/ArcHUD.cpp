@@ -172,7 +172,7 @@ void AArcHUD::DrawHUD()
 			DrawHero(Me, Dt);
 			DrawSlots(Me, Dt);
 		}
-		if (Me->IsDead())
+		if (Me->IsDead() && !ShouldShowScores())
 		{
 			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
@@ -202,6 +202,8 @@ void AArcHUD::DrawHUD()
 		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f, C, LargePx, 1.1f * U, true);
 		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
 	}
+
+	if (!bMenuOpen && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
 	if (HelpAge < 14.f && Me && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))

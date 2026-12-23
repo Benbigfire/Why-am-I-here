@@ -564,7 +564,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 		{
-			if (It->IsDead()) continue;
+			if (It->IsDead() || It->bLurking) continue;
 			const FVector L = It->GetActorLocation();
 			if (!It->bBoss && FVector::Dist2D(L, Me->GetActorLocation()) > 1800.f) continue;
 			const FVector2D P = ToMap(L);

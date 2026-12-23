@@ -393,6 +393,14 @@ FVector AArcArena::Steer(const FVector& From, const FVector& To, float Radius)
 	return ToVector(GNav.Steer({ float(From.X), float(From.Y) }, { float(To.X), float(To.Y) }, Radius), From.Z);
 }
 
+const ArcMap::FMap& AArcArena::Plan() { return CurrentMap(); }
+
+ArcMap::FNav& AArcArena::Nav()
+{
+	CurrentMap();
+	return GNav;
+}
+
 TArray<FVector> AArcArena::MonsterSpawns() { return ToVectors(CurrentMap().Spawns, 0.f); }
 TArray<FVector> AArcArena::WaterSpawns() { return ToVectors(CurrentMap().WaterSpawns, ArcMap::WaterZ); }
 TArray<FVector> AArcArena::OilSpots() { return ToVectors(CurrentMap().Oil, 0.f); }

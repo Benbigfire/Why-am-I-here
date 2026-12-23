@@ -43,6 +43,8 @@ private:
 	void SpawnTreasure();
 	void ClearFloor();
 	void SpawnFromQueue();
+	/** Quand il ne reste que le monstre caché : un indice sur la carte, puis il vient. La manche ne reste jamais bloquée. */
+	void HurryLurker(float DeltaSeconds);
 	void RefreshOil();
 	float HealthScale() const;
 	float DamageScale() const;
@@ -56,6 +58,8 @@ private:
 
 	TArray<EArcMonsterKind> Queue;
 	float SpawnCd = 0.f;
+	bool bWantLurker = false; // très rare : un monstre de cette manche ira se cacher
+	float LurkerAlone = 0.f;
 	double NextPhase = 0.0;
 	bool bWaitingNext = true;
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;

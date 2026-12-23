@@ -149,7 +149,8 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcTypes` | Éléments, statuts, couleurs, outils d'affichage. |
 | `ArcCharacterBase` | Vie, statuts, **règles des éléments**, eau (nager / couler), escalade des rebords. |
 | `ArcHero` | Héros joué : caméra de haut, sorts (`ExecuteAbility`), niveaux, équipement. |
-| `ArcMonster` | Table des monstres et leur IA (alerte au sol puis frappe). |
+| `ArcMonster` | Table des monstres et leurs coups (alerte au sol puis frappe). |
+| `ArcPackCore` / `ArcPack` | Comportement de groupe : rangs autour des héros, contournement, distraits, monstre caché, caractère de chacun. Sans Unreal, mesuré par `Outils/ApercuIA`. |
 | `ArcBosses` | La Matriarche et Vorgath. |
 | `ArcProjectile` | Flèches, boules de feu, marteaux, crachats. |
 | `ArcZone` | Zones au sol : huile, feu, flaque, glace, poison, orage, pluie de flèches, sanctuaire, tentacules. |

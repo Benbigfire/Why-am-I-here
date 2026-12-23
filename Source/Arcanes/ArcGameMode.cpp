@@ -215,6 +215,8 @@ void AArcGameMode::StartRound(int32 N)
 	for (int32 i = 0; i < Count; ++i) Queue.Add(RollKind());
 	if (N % RoundsPerFloor == RoundsPerFloor - 1 || N >= 7) Queue.Add(EArcMonsterKind::Ogre);
 	SpawnCd = 0.5f;
+	bWantLurker = N > 1 && FMath::FRand() < 0.12f;
+	LurkerAlone = 0.f;
 	G->MulticastAnnounce(FString::Printf(TEXT("Manche %d"), N), FString::Printf(TEXT("%d ennemis approchent"), Queue.Num()), FLinearColor(0.9f, 0.85f, 0.75f));
 }
 
@@ -303,18 +305,51 @@ void AArcGameMode::SpawnFromQueue()
 		}
 		return Best;
 	};
-	const FVector Base = Pick(Land);
+	// par petits groupes de trois, chacun par son entrée : jamais toute la vague en un seul paquet
+	const bool bFight = GS() && GS()->Phase == EArcPhase::Fight;
+	FVector Base = FVector::ZeroVector;
 	for (int32 i = 0; i < Burst; ++i)
 	{
+		if (i % 3 == 0) Base = Pick(Land);
 		const EArcMonsterKind K = Queue.Pop();
 		const bool bAqua = AArcMonster::Def(K).bAquatic && Water.Num() > 0;
 		FVector P = bAqua ? Pick(Water) : Base;
 		P += FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0);
 		P = AArcArena::Safe(P, AArcMonster::Def(K).Radius + 5.f);
+		ArcPack::EMood Mood = bFight && FMath::FRand() < 0.12f ? ArcPack::EMood::Distrait : ArcPack::EMood::Chasse;
+		if (bWantLurker && bFight && !bAqua && K != EArcMonsterKind::Ogre)
+		{
+			bWantLurker = false;
+			Mood = ArcPack::EMood::Cache;
+			std::vector<ArcPack::FPrey> Preys;
+			for (AArcHero* H : Heroes()) if (!H->IsDead()) Preys.push_back({ 0, { float(H->GetActorLocation().X), float(H->GetActorLocation().Y) } });
+			const ArcMap::FPt Spot = ArcPack::HideSpot(AArcArena::Plan(), Preys, AArcMonster::Def(K).Radius, uint32(FMath::Rand()));
+			P = FVector(Spot.X, Spot.Y, 0.f);
+		}
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
-		AArcMonster::SpawnMonster(GetWorld(), K, P, HealthScale(), DamageScale());
-		if (GS()) GS()->MulticastPillar(P, 50.f, FLinearColor(0.6f, 0.2f, 0.9f));
+		AArcMonster::SpawnMonster(GetWorld(), K, P, HealthScale(), DamageScale(), Mood);
+		if (GS() && Mood != ArcPack::EMood::Cache) GS()->MulticastPillar(P, 50.f, FLinearColor(0.6f, 0.2f, 0.9f));
 	}
+}
+
+void AArcGameMode::HurryLurker(float DeltaSeconds)
+{
+	AArcMonster* Lurker = nullptr;
+	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead()) continue;
+		if (!It->IsHiding()) return; // il reste du monde à battre
+		Lurker = *It;
+	}
+	if (!Lurker || Queue.Num() > 0) return;
+	const float Before = LurkerAlone;
+	LurkerAlone += DeltaSeconds;
+	if (Before < 10.f && LurkerAlone >= 10.f)
+	{
+		Lurker->bLurking = false; // visible sur la carte
+		if (AArcGameState* G = GS()) G->MulticastAnnounce(TEXT("Il en manque un..."), TEXT("Il se cache : regardez la carte"), FLinearColor(1.f, 0.85f, 0.4f));
+	}
+	if (LurkerAlone >= 40.f) Lurker->ComeOut();
 }
 
 void AArcGameMode::EndRound()
@@ -447,6 +482,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 		if (!It->IsDead() && It->Kind != EArcMonsterKind::Tentacule) ++Alive;
 	}
 	G->EnemiesLeft = Alive + Queue.Num();
+	if (G->Phase == EArcPhase::Fight) HurryLurker(DeltaSeconds);
 
 	// résurrection des héros tombés pendant la manche
 	for (AArcHero* H : Heroes())

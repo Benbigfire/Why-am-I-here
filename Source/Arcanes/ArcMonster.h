@@ -83,6 +83,11 @@ protected:
 	float AttackCd = 1.f;
 	float WindupLeft = 0.f;
 	float WindupTotal = 0.f;
+
+	/** Animations du corps ; ServerPlay annonce chaque attaque à tous les joueurs. */
+	UPROPERTY()
+	TObjectPtr<class UArcMonsterAnim> Anim;
+
 	float StrikeAge = 10.f;  // temps depuis la dernière frappe (animation)
 	bool bWasWinding = false;
 	FVector LockedTarget = FVector::ZeroVector;

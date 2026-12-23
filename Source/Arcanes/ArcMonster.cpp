@@ -1,5 +1,6 @@
 ﻿#include "ArcMonster.h"
 #include "ArcModel.h"
+#include "ArcMonsterAnim.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -87,6 +88,7 @@ bool AArcMonster::ParseKind(const FString& S, EArcMonsterKind& Out)
 AArcMonster::AArcMonster()
 {
 	Team = EArcTeam::Monsters;
+	Anim = CreateDefaultSubobject<UArcMonsterAnim>(TEXT("Anim"));
 	AIControllerClass = AAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	SetNetUpdateFrequency(20.f);
@@ -319,12 +321,14 @@ void AArcMonster::ThinkAI(float Dt)
 			GetCurrentWater()->Poison(6.f);
 			if (GS) GS->MulticastBurst(GetActorLocation(), 260.f, Arc::ElementColor(EArcElement::Poison));
 			SpecialCd = 8.f;
+			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
 		}
 		else if (Kind == EArcMonsterKind::Anguille && GetCurrentWater())
 		{
 			if (GS) GS->MulticastBurst(GetActorLocation(), 220.f, Arc::ElementColor(EArcElement::Lightning));
 			GetCurrentWater()->Electrify(this, 14.f * DamageMul);
 			SpecialCd = 5.f;
+			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
 		}
 	}
 
@@ -371,6 +375,7 @@ void AArcMonster::ThinkAI(float Dt)
 	if (AttackCd <= 0.f && Dist <= D.Range + T->GetSimpleCollisionRadius())
 	{
 		WindupLeft = WindupTotal = D.Windup;
+		Anim->ServerPlay(EArcMonsterAct::Attaque, D.Windup);
 		LockedTarget = T->GetActorLocation();
 		AArcGameState* GS = ArcRules::GS(this);
 		if (GS)

@@ -42,15 +42,16 @@ void AArcShowroom::Tick(float DeltaSeconds)
 	if (AArcIntro* I = AArcIntro::Get(GetWorld())) { I->Skip(); return; }
 	Time += DeltaSeconds;
 
-	// 0-9 s : petits personnages (repos, marche, frappe). 9-15 s : boss. Ensuite : vraie partie.
-	const int32 Want = Time < 9.f ? 0 : Time < 15.f ? 1 : 2;
+	// 0-9 s : petits personnages (repos, marche, frappe). 9-15 s : boss.
+	// 15-23 s : vraie mêlée, une classe toutes les 2 s, tous les sorts. 23-42 s : vraie pieuvre. Ensuite : vrai dragon.
+	const int32 Want = Time < 9.f ? 0 : Time < 15.f ? 1 : Time < 23.f ? 2 : Time < 42.f ? 3 : 4;
 	if (Want != Stage)
 	{
 		Stage = Want;
 		for (UArcModel* M : Models) if (M) M->Clear();
 		Models.Reset();
 		const FVector O(2000.f, 1700.f, 0.f);
-		if (PC->GetHUD()) PC->GetHUD()->bShowHUD = Stage == 2; // sans menu devant les modèles
+		if (PC->GetHUD()) PC->GetHUD()->bShowHUD = Stage >= 2; // sans menu devant les modèles
 		if (Stage == 0)
 		{
 			H->bGodMode = true;
@@ -69,6 +70,16 @@ void AArcShowroom::Tick(float DeltaSeconds)
 			Put(TEXT("pieuvre"), O + FVector(300.f, 1150.f, 0.f), 1.5f);
 			Look(O + FVector(-1500.f, 500.f, 950.f), O + FVector(300.f, 500.f, 200.f), 70.f);
 		}
+		else if (Stage == 3)
+		{
+			PC->Arc_Boss(TEXT("pieuvre"));
+			Look(FVector(0.f, -1900.f, 1100.f), FVector(0.f, 0.f, 80.f), 60.f);
+		}
+		else if (Stage == 4)
+		{
+			PC->SetViewTarget(H);
+			PC->Arc_Boss(TEXT("dragon"));
+		}
 		else
 		{
 			PC->SetViewTarget(H);
@@ -81,6 +92,16 @@ void AArcShowroom::Tick(float DeltaSeconds)
 			}
 		}
 	}
+
+	const int32 NewBeat = FMath::FloorToInt(Time / 0.4f);
+	if (Stage == 2 && NewBeat != Beat)
+	{
+		const TCHAR* Classes[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer") };
+		const int32 K = FMath::Clamp(FMath::FloorToInt((Time - 15.f) / 2.f), 0, 3);
+		if (NewBeat % 5 == 0) H->SetClass(Classes[K]);
+		H->RequestCast(NewBeat % 5);
+	}
+	Beat = NewBeat;
 
 	FArcPose P;
 	const float T = Stage == 0 ? Time : Time - 9.f;

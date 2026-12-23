@@ -33,5 +33,6 @@ private:
 	TObjectPtr<ACameraActor> Cam;
 
 	float Time = 0.f;
+	int32 Beat = -1;
 	int32 Stage = -1;
 };

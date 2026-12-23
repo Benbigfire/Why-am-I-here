@@ -35,6 +35,7 @@ public:
 	bool TryCast(int32 Slot);
 	/** Lance le sort, ou le garde en mémoire un court instant s'il n'est pas encore prêt. */
 	void RequestCast(int32 Slot);
+	int32 GetLastCastSlot() const { return CastSlot; }
 	void TryDodge();
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
@@ -161,6 +162,10 @@ private:
 
 	UPROPERTY(Replicated)
 	TArray<double> ReadyAt;
+
+	/** Dernier sort lancé, pour que les autres joueurs voient le bon geste. */
+	UPROPERTY(Replicated)
+	uint8 CastSlot = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Cast)
 	uint8 CastCounter = 0;

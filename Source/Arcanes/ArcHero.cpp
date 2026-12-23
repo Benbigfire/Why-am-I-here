@@ -66,6 +66,7 @@ void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 	DOREPLIFETIME(AArcHero, Level);
 	DOREPLIFETIME(AArcHero, Resource);
 	DOREPLIFETIME(AArcHero, MaxResource);
+	DOREPLIFETIME(AArcHero, CastSlot);
 	DOREPLIFETIME(AArcHero, CastCounter);
 	DOREPLIFETIME(AArcHero, PlayerSlot);
 	DOREPLIFETIME_CONDITION(AArcHero, bClassChosen, COND_OwnerOnly);
@@ -594,6 +595,7 @@ void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim, AArcCharacterB
 	Resource -= A.Cost;
 	ReadyAt[Slot] = T + A.Cooldown;
 	FaceTowards(Aim);
+	CastSlot = uint8(Slot);
 	++CastCounter;
 	if (AimTarget && (AimTarget->IsDead() || !IsEnemyOf(AimTarget))) AimTarget = nullptr;
 	ExecuteAbility(A, Aim, AimTarget);

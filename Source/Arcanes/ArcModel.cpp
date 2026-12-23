@@ -1,5 +1,6 @@
 #include "ArcModel.h"
 #include "ArcHeroAnim.h"
+#include "ArcMonsterAnim.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
@@ -146,6 +147,16 @@ void UArcModel::Animate(float Dt, const FArcPose& P)
 	// Stop motion : la pose reste figée entre deux images. Seule l'image est saccadée, jamais le déplacement ni les coups.
 	// Un changement d'expression ou le départ d'une frappe tombe toujours sur une nouvelle image, pour rester lisible.
 	Held += Dt;
+	if (UArcMonsterAnim* Anim = GetOwner() ? GetOwner()->FindComponentByClass<UArcMonsterAnim>() : nullptr)
+	{
+		// Monstres et boss : animations détaillées (ArcMonsterAnimCore), même réglage de stop motion.
+		if (CVarArcStopMotion.GetValueOnGameThread() != 0 && !Anim->HasCue(Dt) && Held < 1.f / FMath::Clamp(CVarArcStopMotionFps.GetValueOnGameThread(), 2.f, 60.f)) return;
+		Anim->Step(Held, GetAttachParent(), float(GetRelativeScale3D().X));
+		Held = 0.f;
+		SetFace(EArcFace(Anim->GetFace()));
+		Anim->ForEachPiece([this](const TCHAR* Name, const FRotator& Rot, const FVector& Offset, const FVector& Scale) { Pose(Name, Rot, Offset, Scale); });
+		return;
+	}
 	bool bCue = P.Face != Face || (P.Strike > 0.f && !bStriking);
 	if (HeroAnim)
 	{

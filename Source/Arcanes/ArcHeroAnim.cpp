@@ -62,11 +62,12 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 		}
 		LastCooldowns[i] = Left;
 	}
-	// Héros d'un autre joueur vu par un client : on sait qu'il frappe, pas avec quel sort. On montre l'attaque de base.
+	// Héros d'un autre joueur vu par un client : le serveur envoie le numéro du sort.
 	const bool bStriking = Pose.Back > 0.f || Pose.Strike > 0.f;
 	if (bStriking && !bWasStriking && !Hero->HasAuthority() && !Hero->IsLocallyControlled() && Abilities.Num() > 0)
 	{
-		Play(Abilities[0].Id.ToString());
+		const int32 Slot = Abilities.IsValidIndex(Hero->GetLastCastSlot()) ? Hero->GetLastCastSlot() : 0;
+		if (!Play(Abilities[Slot].Id.ToString())) Play(TEXT("relique"));
 		SinceCast = 0.f;
 		bCue = true;
 	}

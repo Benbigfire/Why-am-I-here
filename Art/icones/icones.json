@@ -1,0 +1,420 @@
+{
+ "note": "Couleurs sRGB pour l'interface seulement : Arc::ElementColor et Arc::StatusColor ne changent pas.",
+ "effets": {
+  "Wet": {
+   "nom": "Mouillé",
+   "couleur": "#4DA8FF",
+   "fichier": "effets/T_Effet_Wet.png"
+  },
+  "Burning": {
+   "nom": "En feu",
+   "couleur": "#FF6A1F",
+   "fichier": "effets/T_Effet_Burning.png"
+  },
+  "Chilled": {
+   "nom": "Refroidi",
+   "couleur": "#74DDF7",
+   "fichier": "effets/T_Effet_Chilled.png"
+  },
+  "Frozen": {
+   "nom": "Gelé",
+   "couleur": "#D2F5FF",
+   "fichier": "effets/T_Effet_Frozen.png"
+  },
+  "Shocked": {
+   "nom": "Électrifié",
+   "couleur": "#FFDC26",
+   "fichier": "effets/T_Effet_Shocked.png"
+  },
+  "Stunned": {
+   "nom": "Étourdi",
+   "couleur": "#C79BFF",
+   "fichier": "effets/T_Effet_Stunned.png"
+  },
+  "Oiled": {
+   "nom": "Huilé",
+   "couleur": "#C98A3F",
+   "fichier": "effets/T_Effet_Oiled.png"
+  },
+  "Poisoned": {
+   "nom": "Empoisonné",
+   "couleur": "#A0E02A",
+   "fichier": "effets/T_Effet_Poisoned.png"
+  },
+  "Bleeding": {
+   "nom": "Saignement",
+   "couleur": "#F0344F",
+   "fichier": "effets/T_Effet_Bleeding.png"
+  },
+  "Marked": {
+   "nom": "Marqué",
+   "couleur": "#FFAE2B",
+   "fichier": "effets/T_Effet_Marked.png"
+  },
+  "Slowed": {
+   "nom": "Ralenti",
+   "couleur": "#A9B2D0",
+   "fichier": "effets/T_Effet_Slowed.png"
+  },
+  "Drowning": {
+   "nom": "Coule",
+   "couleur": "#6F88FF",
+   "fichier": "effets/T_Effet_Drowning.png"
+  },
+  "Shielded": {
+   "nom": "Bouclier",
+   "couleur": "#35D0B8",
+   "fichier": "effets/T_Effet_Shielded.png"
+  },
+  "Frenzy": {
+   "nom": "Frénésie",
+   "couleur": "#FF4C93",
+   "fichier": "effets/T_Effet_Frenzy.png"
+  },
+  "Heal": {
+   "nom": "Soin",
+   "couleur": "#4FD983",
+   "fichier": "effets/T_Effet_Heal.png"
+  },
+  "Push": {
+   "nom": "Recul",
+   "couleur": "#F0DFC0",
+   "fichier": "effets/T_Effet_Push.png"
+  }
+ },
+ "elements": {
+  "Fire": "Burning",
+  "Cold": "Chilled",
+  "Lightning": "Shocked",
+  "Water": "Wet",
+  "Oil": "Oiled",
+  "Poison": "Poisoned"
+ },
+ "sorts": {
+  "taille": {
+   "nom": "Taille",
+   "classe": "guerrier",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_taille.png"
+  },
+  "charge": {
+   "nom": "Charge",
+   "classe": "guerrier",
+   "emplacement": 1,
+   "effets": [
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_charge.png"
+  },
+  "tourbillon": {
+   "nom": "Tourbillon",
+   "classe": "guerrier",
+   "emplacement": 2,
+   "effets": [
+    "Bleeding"
+   ],
+   "fichier": "sorts/T_Sort_tourbillon.png"
+  },
+  "marteau": {
+   "nom": "Marteau lancé",
+   "classe": "guerrier",
+   "emplacement": 3,
+   "effets": [
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_marteau.png"
+  },
+  "cri": {
+   "nom": "Cri de guerre",
+   "classe": "guerrier",
+   "emplacement": 4,
+   "effets": [
+    "Stunned",
+    "Frenzy"
+   ],
+   "fichier": "sorts/T_Sort_cri.png"
+  },
+  "trait": {
+   "nom": "Trait arcanique",
+   "classe": "mage",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_trait.png"
+  },
+  "chaine": {
+   "nom": "Éclair en chaîne",
+   "classe": "mage",
+   "emplacement": 1,
+   "effets": [
+    "Shocked"
+   ],
+   "fichier": "sorts/T_Sort_chaine.png"
+  },
+  "orage": {
+   "nom": "Nuage d'orage",
+   "classe": "mage",
+   "emplacement": 2,
+   "effets": [
+    "Wet",
+    "Shocked"
+   ],
+   "fichier": "sorts/T_Sort_orage.png"
+  },
+  "boule_feu": {
+   "nom": "Boule de feu",
+   "classe": "mage",
+   "emplacement": 3,
+   "effets": [
+    "Burning"
+   ],
+   "fichier": "sorts/T_Sort_boule_feu.png"
+  },
+  "pas_foudre": {
+   "nom": "Pas de foudre",
+   "classe": "mage",
+   "emplacement": 4,
+   "effets": [
+    "Shocked",
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_pas_foudre.png"
+  },
+  "masse": {
+   "nom": "Masse bénie",
+   "classe": "clerc",
+   "emplacement": 0,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_masse.png"
+  },
+  "vague": {
+   "nom": "Vague",
+   "classe": "clerc",
+   "emplacement": 1,
+   "effets": [
+    "Wet",
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_vague.png"
+  },
+  "priere": {
+   "nom": "Prière de soin",
+   "classe": "clerc",
+   "emplacement": 2,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_priere.png"
+  },
+  "marteau_sacre": {
+   "nom": "Marteau sacré",
+   "classe": "clerc",
+   "emplacement": 3,
+   "effets": [
+    "Stunned",
+    "Marked"
+   ],
+   "fichier": "sorts/T_Sort_marteau_sacre.png"
+  },
+  "sanctuaire": {
+   "nom": "Sanctuaire",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_sanctuaire.png"
+  },
+  "tir": {
+   "nom": "Tir",
+   "classe": "archer",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_tir.png"
+  },
+  "givre": {
+   "nom": "Flèche de givre",
+   "classe": "archer",
+   "emplacement": 1,
+   "effets": [
+    "Chilled",
+    "Frozen"
+   ],
+   "fichier": "sorts/T_Sort_givre.png"
+  },
+  "explosive": {
+   "nom": "Flèche explosive",
+   "classe": "archer",
+   "emplacement": 2,
+   "effets": [
+    "Burning"
+   ],
+   "fichier": "sorts/T_Sort_explosive.png"
+  },
+  "huile": {
+   "nom": "Flèche d'huile",
+   "classe": "archer",
+   "emplacement": 3,
+   "effets": [
+    "Oiled"
+   ],
+   "fichier": "sorts/T_Sort_huile.png"
+  },
+  "pluie": {
+   "nom": "Pluie de flèches",
+   "classe": "archer",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_pluie.png"
+  },
+  "tentacules": {
+   "nom": "Appel des Profondeurs",
+   "classe": "relique",
+   "emplacement": 5,
+   "effets": [
+    "Wet",
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_tentacules.png"
+  },
+  "souffle": {
+   "nom": "Souffle de Vorgath",
+   "classe": "relique",
+   "emplacement": 5,
+   "effets": [
+    "Burning"
+   ],
+   "fichier": "sorts/T_Sort_souffle.png"
+  },
+  "glas": {
+   "nom": "Glas de givre",
+   "classe": "relique",
+   "emplacement": 5,
+   "effets": [
+    "Chilled"
+   ],
+   "fichier": "sorts/T_Sort_glas.png"
+  },
+  "tonnerre": {
+   "nom": "Orbe du tonnerre",
+   "classe": "relique",
+   "emplacement": 5,
+   "effets": [
+    "Shocked"
+   ],
+   "fichier": "sorts/T_Sort_tonnerre.png"
+  }
+ },
+ "ameliorations": {
+  "belier": {
+   "sort": "charge",
+   "fichier": "sorts/T_Sort_charge.png"
+  },
+  "tempete_lames": {
+   "sort": "tourbillon",
+   "fichier": "sorts/T_Sort_tourbillon.png"
+  },
+  "marteau_foudre": {
+   "sort": "marteau",
+   "fichier": "sorts/T_Sort_marteau.png"
+  },
+  "arc_continu": {
+   "sort": "chaine",
+   "fichier": "sorts/T_Sort_chaine.png"
+  },
+  "deluge": {
+   "sort": "orage",
+   "fichier": "sorts/T_Sort_orage.png"
+  },
+  "sol_ardent": {
+   "sort": "boule_feu",
+   "fichier": "sorts/T_Sort_boule_feu.png"
+  },
+  "raz_maree": {
+   "sort": "vague",
+   "fichier": "sorts/T_Sort_vague.png"
+  },
+  "purification": {
+   "sort": "priere",
+   "fichier": "sorts/T_Sort_priere.png"
+  },
+  "marteau_percant": {
+   "sort": "marteau_sacre",
+   "fichier": "sorts/T_Sort_marteau_sacre.png"
+  },
+  "salve_givre": {
+   "sort": "givre",
+   "fichier": "sorts/T_Sort_givre.png"
+  },
+  "napalm": {
+   "sort": "explosive",
+   "fichier": "sorts/T_Sort_explosive.png"
+  },
+  "incendiaire": {
+   "sort": "huile",
+   "fichier": "sorts/T_Sort_huile.png"
+  },
+  "vigueur": {
+   "nom": "Vigueur",
+   "couleur": "#F0484A",
+   "fichier": "bonus/T_Bonus_vigueur.png"
+  },
+  "vivacite": {
+   "nom": "Vivacité",
+   "couleur": "#6FD8FF",
+   "fichier": "bonus/T_Bonus_vivacite.png"
+  },
+  "puissance": {
+   "nom": "Puissance",
+   "couleur": "#FF8A3A",
+   "fichier": "bonus/T_Bonus_puissance.png"
+  },
+  "celerite": {
+   "nom": "Célérité",
+   "couleur": "#7FE0A8",
+   "fichier": "bonus/T_Bonus_celerite.png"
+  }
+ },
+ "portraits": {
+  "guerrier": {
+   "couleur": "#D8443A",
+   "neutre": "portraits/T_Portrait_guerrier.png",
+   "touche": "portraits/T_Portrait_guerrier_touche.png",
+   "content": "portraits/T_Portrait_guerrier_content.png",
+   "mort": "portraits/T_Portrait_guerrier_mort.png"
+  },
+  "mage": {
+   "couleur": "#9B6BFF",
+   "neutre": "portraits/T_Portrait_mage.png",
+   "touche": "portraits/T_Portrait_mage_touche.png",
+   "content": "portraits/T_Portrait_mage_content.png",
+   "mort": "portraits/T_Portrait_mage_mort.png"
+  },
+  "clerc": {
+   "couleur": "#5F8FD0",
+   "neutre": "portraits/T_Portrait_clerc.png",
+   "touche": "portraits/T_Portrait_clerc_touche.png",
+   "content": "portraits/T_Portrait_clerc_content.png",
+   "mort": "portraits/T_Portrait_clerc_mort.png"
+  },
+  "archer": {
+   "couleur": "#8FD04A",
+   "neutre": "portraits/T_Portrait_archer.png",
+   "touche": "portraits/T_Portrait_archer_touche.png",
+   "content": "portraits/T_Portrait_archer_content.png",
+   "mort": "portraits/T_Portrait_archer_mort.png"
+  }
+ },
+ "geometrie": {
+  "portrait_hexagone": {
+   "rayon": 0.36363636363636365,
+   "centre": [
+    0.5,
+    0.5
+   ],
+   "pointe": "en haut"
+  }
+ }
+}

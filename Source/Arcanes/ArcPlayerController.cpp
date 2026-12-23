@@ -47,9 +47,10 @@ void AArcPlayerController::BeginPlay()
 		{
 			if (AArcShowroom* Room = GetWorld()->SpawnActor<AArcShowroom>()) Room->PC = this;
 		}
-		if (HasAuthority() && FParse::Param(FCommandLine::Get(), TEXT("ArcDemo")))
+		const bool bDemoAth = FParse::Param(FCommandLine::Get(), TEXT("ArcDemoAth"));
+		if (HasAuthority() && (bDemoAth || FParse::Param(FCommandLine::Get(), TEXT("ArcDemo"))))
 		{
-			if (AArcDemo* Demo = GetWorld()->SpawnActor<AArcDemo>()) Demo->PC = this;
+			if (AArcDemo* Demo = GetWorld()->SpawnActor<AArcDemo>()) { Demo->PC = this; Demo->bAth = bDemoAth; }
 		}
 #endif
 	}

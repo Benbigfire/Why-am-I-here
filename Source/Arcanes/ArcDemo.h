@@ -1,5 +1,6 @@
-// Démonstration filmée (-ArcDemo sur la ligne de commande) : chaque héros se bat, l'eau éteint le feu,
-// puis les deux boss, avec une caméra proche. Voir Outils/demo.ps1 pour en faire une vidéo.
+// Démonstration filmée, pour montrer le jeu sans y jouer (lancer avec -dumpmovie, une image par pas de temps) :
+//   -ArcDemo     : chaque héros se bat, l'eau éteint le feu, puis les deux boss, avec une caméra proche
+//   -ArcDemoAth  : choix du héros, combat avec l'interface, cartes de montée de niveau (caméra du jeu)
 #pragma once
 
 #include "CoreMinimal.h"
@@ -23,9 +24,12 @@ public:
 	UPROPERTY()
 	TObjectPtr<AArcPlayerController> PC;
 
+	bool bAth = false;
+
 private:
 	void Begin(AArcHero* H);
 	void Film(AArcHero* H, float Dt);
+	void TickAth(AArcHero* H);
 	AArcCharacterBase* Nearest(const AArcHero* H) const;
 
 	UPROPERTY()

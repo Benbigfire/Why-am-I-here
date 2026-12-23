@@ -1,0 +1,166 @@
+// Animation des monstres et des boss : le calcul des poses, sans aucune dépendance à Unreal.
+// Ce fichier se compile aussi avec g++ seul (voir Outils/ApercuMonstres) : l'aperçu vidéo utilise donc
+// exactement le même code que le jeu. Le branchement dans Unreal est dans ArcMonsterAnim.h.
+//
+// Repère du personnage : X = devant, Y = sa droite, Z = haut, en centimètres (comme un acteur Unreal).
+// Angles en degrés : Pitch > 0 penche vers l'avant, Yaw > 0 tourne vers sa droite, Roll > 0 penche vers sa droite.
+#pragma once
+
+namespace ArcMAnim
+{
+	/** Même ordre que EArcMonsterKind. */
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon };
+
+	/** Même ordre que les objets visage_* des .glb. */
+	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
+
+	enum class EAct : unsigned char
+	{
+		Aucun,
+		Attaque,           // attaque normale du monstre ; l'impact tombe à la fin de l'armement
+		Pouvoir,           // le mutant empoisonne l'eau, l'anguillard l'électrifie (effet immédiat)
+		PieuvreInvoque,    // elle lève les bras et fait sortir un tentacule
+		PieuvreEncre,      // elle gonfle puis lâche son encre
+		PieuvreCrache,     // crachat d'encre
+		DragonSouffleCiel, // souffle depuis le ciel
+		DragonMorsure,
+		DragonQueue,       // tour complet, queue tendue
+		DragonSouffleSol   // souffle en cône au sol
+	};
+
+	/** Situation des boss (Normal pour tous les autres). */
+	enum class EBoss : unsigned char { Normal, Immergee, Surface, Ciel, Plonge, Sol, Monte };
+
+	enum class EPiece : unsigned char
+	{
+		Racine, Corps, Tete, Machoire, Casserole, Heaume, Couronne,
+		BrasG, BrasD, Arme, JambeG, JambeD,
+		Cou, JambeAvG, JambeAvD, JambeArG, JambeArD, Queue1, Queue2, Queue3,
+		AileG, AileGBout, AileD, AileDBout,
+		Milieu, Bout,
+		Nombre
+	};
+
+	constexpr int NbPieces = int(EPiece::Nombre);
+	constexpr int NbFaces = int(EFace::Nombre);
+
+	/** Nom de l'objet dans le .glb (« corps », « bras_g »...). */
+	const char* PieceName(EPiece P);
+	const char* FaceName(EFace F);
+
+	/** Décalage d'un morceau par rapport à sa position de repos. */
+	struct FPieceDelta
+	{
+		float X = 0.f, Y = 0.f, Z = 0.f;
+		float QX = 0.f, QY = 0.f, QZ = 0.f, QW = 1.f;
+		float SX = 1.f, SY = 1.f, SZ = 1.f;
+	};
+
+	struct FPose
+	{
+		FPieceDelta Pieces[NbPieces];
+		EFace Face = EFace::Neutre;
+	};
+
+	struct FInput
+	{
+		float Dt = 0.f;
+		float Speed = 0.f;           // vitesse horizontale, cm/s
+		bool bInWater = false;
+		bool bDead = false;
+		bool bFrozen = false;
+		bool bStunned = false;
+		bool bBurning = false;
+		bool bShocked = false;
+		bool bTargetInSight = true;  // faux : il s'ennuie et fait ses petites manies
+		float HealthPct = 1.f;
+		EBoss Boss = EBoss::Normal;
+		float GroundDist = 0.f;      // hauteur des pieds au-dessus du sol (chute du dragon à sa mort)
+		float WaterLevel = 0.f;      // surface de l'eau par rapport au bas de la capsule (pieuvre)
+		float DeathTime = 2.5f;      // durée avant la disparition du corps
+	};
+
+	class FAnimator
+	{
+	public:
+		/** Seed : un nombre par individu, pour que deux gobelins ne bougent jamais ensemble. */
+		void Init(EKind InKind, unsigned int Seed);
+		/** Démarre une action. Windup = temps avant l'impact ; Age = temps déjà écoulé (retard du réseau). */
+		void Play(EAct Act, float Windup, float Age = 0.f);
+		/** Coup reçu. Strength de 0 à 1. */
+		void Hurt(float Strength);
+		void Update(const FInput& In);
+		/** Vrai si l'impact de l'attaque en cours tombe dans les Dt prochaines secondes. */
+		bool ImpactWithin(float Dt) const;
+		const FPose& GetPose() const { return Pose; }
+
+	private:
+		struct FSpring
+		{
+			float X = 0.f, V = 0.f;
+			void Step(float Target, float Stiffness, float Damping, float Dt);
+		};
+		struct FLayer
+		{
+			float X = 0.f, Y = 0.f, Z = 0.f;
+			float Pitch = 0.f, Yaw = 0.f, Roll = 0.f;
+			float SX = 1.f, SY = 1.f, SZ = 1.f;
+			float PivotZ = 0.f; // hauteur du point autour duquel tourne le morceau
+			void Move(float InX, float InY, float InZ) { X += InX; Y += InY; Z += InZ; }
+			void Rot(float P, float InYaw, float R) { Pitch += P; Yaw += InYaw; Roll += R; }
+			/** Écrase (K < 1) ou étire (K > 1) en gardant le volume, comme de la pâte. */
+			void Squash(float K);
+			void Scale(float K) { SX *= K; SY *= K; SZ *= K; }
+		};
+		/** Courbe d'une attaque : Arm monte de 0 à 1 pendant l'armement, Hit claque à 1 à l'impact puis redescend. */
+		struct FStrike { float Arm = 0.f; float Hit = 0.f; float After = -1.f; };
+
+		void Simulate(const FInput& In);
+		void Evaluate(const FInput& In);
+		void Finish();
+		FLayer& L(EPiece P) { return Layers[int(P)]; }
+		FStrike Strike(EAct Act, float Hold, float Recover) const;
+		float Noise(float Speed, float Offset) const;
+		float Gag(float Period, float Length, float Offset) const;
+
+		struct FGait { float Stride, Lift, Lean, Bounce, Sway, Twist; };
+		void Biped(const FGait& G, float W);
+		void HurtLayer(float W, float Power);
+		void Melt(const FInput& In, float Length);
+		void Breathe(float Amount, float Speed, float W);
+
+		void Gobelin(const FInput& In);
+		void Squelette(const FInput& In);
+		void Armure(const FInput& In);
+		void Follet(const FInput& In);
+		void Mutant(const FInput& In);
+		void Anguille(const FInput& In);
+		void Ogre(const FInput& In);
+		void Tentacule(const FInput& In);
+		void Pieuvre(const FInput& In);
+		void Dragon(const FInput& In);
+
+		EKind Kind = EKind::Gobelin;
+		FPose Pose;
+		FLayer Layers[NbPieces];
+		EFace Face = EFace::Neutre;
+
+		float Time = 0.f;      // horloge personnelle, décalée par individu
+		float Life = 0.f;      // depuis l'apparition
+		float SeedA = 0.f, SeedB = 0.f;
+		float Phase = 0.f;     // cycle de marche, en tours
+		float Move = 0.f;      // 0 immobile, 1 en marche
+		float Dead = -1.f;     // temps depuis la mort, < 0 vivant
+		float FallFrom = 0.f;
+		EAct Act = EAct::Aucun;
+		float ActAge = 0.f, ActWindup = 0.5f;
+		float HurtAge = 100.f, HurtPower = 0.f;
+		float StunAge = 0.f, StunW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
+		EBoss Boss = EBoss::Normal;
+		float BossAge = 0.f;
+		float Emerge = 0.f;    // pieuvre : 0 sous l'eau, 1 en surface
+		float AirW = 1.f;      // dragon : 1 en vol, 0 posé
+		float FlapPhase = 0.f;
+		FSpring Hat, HatTilt, HeadLag, Jelly;
+	};
+}

@@ -1,0 +1,148 @@
+#include "ArcMonsterAnim.h"
+#include "ArcBosses.h"
+#include "ArcMonster.h"
+#include "ArcRules.h"
+#include "ArcWater.h"
+#include "Components/SceneComponent.h"
+#include "Net/UnrealNetwork.h"
+
+static_assert(uint8(EArcMonsterAct::DragonSouffleSol) == uint8(ArcMAnim::EAct::DragonSouffleSol), "EArcMonsterAct doit suivre ArcMAnim::EAct");
+static_assert(uint8(EArcMonsterKind::Dragon) == uint8(ArcMAnim::EKind::Dragon), "EArcMonsterKind doit suivre ArcMAnim::EKind");
+
+UArcMonsterAnim::UArcMonsterAnim()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	// Après l'acteur : la position de la racine calculée ici remplace celle des mouvements simples.
+	PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
+	SetIsReplicatedByDefault(true);
+}
+
+void UArcMonsterAnim::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(UArcMonsterAnim, ActRep);
+}
+
+const TCHAR* const* UArcMonsterAnim::PieceNames()
+{
+	// même ordre que ArcMAnim::EPiece
+	static const TCHAR* const Names[] = {
+		TEXT("racine"), TEXT("corps"), TEXT("tete"), TEXT("machoire"), TEXT("casserole"), TEXT("heaume"), TEXT("couronne"),
+		TEXT("bras_g"), TEXT("bras_d"), TEXT("arme"), TEXT("jambe_g"), TEXT("jambe_d"),
+		TEXT("cou"), TEXT("jambe_avg"), TEXT("jambe_avd"), TEXT("jambe_arg"), TEXT("jambe_ard"), TEXT("queue_1"), TEXT("queue_2"), TEXT("queue_3"),
+		TEXT("aile_g"), TEXT("aile_g_bout"), TEXT("aile_d"), TEXT("aile_d_bout"),
+		TEXT("milieu"), TEXT("bout")
+	};
+	static_assert(UE_ARRAY_COUNT(Names) == ArcMAnim::NbPieces, "un nom par morceau");
+	return Names;
+}
+
+void UArcMonsterAnim::ServerPlay(EArcMonsterAct Act, float Windup)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority()) return;
+	++ActRep.Serial;
+	ActRep.Act = Act;
+	ActRep.Windup = Windup;
+	ActRep.Start = Arc::Now(this);
+	OnRep_Act();
+}
+
+void UArcMonsterAnim::OnRep_Act()
+{
+	// Rattrape le retard du réseau ; une action trop vieille (joueur qui arrive en cours de partie) est ignorée.
+	const float Age = FMath::Max(0.f, float(Arc::Now(this) - ActRep.Start));
+	if (Age > ActRep.Windup + 0.5f) return;
+	Animator.Play(ArcMAnim::EAct(uint8(ActRep.Act)), ActRep.Windup, Age);
+	bCue = true;
+}
+
+bool UArcMonsterAnim::HasCue(float Dt) const
+{
+	const AArcMonster* M = Cast<AArcMonster>(GetOwner());
+	if (!bReady || bCue || Animator.ImpactWithin(Dt)) return true;
+	return M && (M->IsDead() != bWasDead || M->GetHealth() < LastHealth - M->GetMaxHealth() * 0.02f);
+}
+
+void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
+{
+	const AArcMonster* M = CastChecked<AArcMonster>(GetOwner());
+	const float K = 1.f / FMath::Max(0.1f, Scale);
+	In.Dt = Dt;
+	In.Speed = M->GetVelocity().Size2D() * K;
+	In.bInWater = M->IsInWater();
+	In.bDead = M->IsDead();
+	In.bFrozen = M->HasStatus(EArcStatus::Frozen);
+	In.bStunned = M->HasStatus(EArcStatus::Stunned);
+	In.bBurning = M->HasStatus(EArcStatus::Burning) && !M->bBoss;
+	In.bShocked = M->HasStatus(EArcStatus::Shocked);
+	In.HealthPct = M->GetHealthPct();
+
+	if (const AArcBossDragon* D = Cast<AArcBossDragon>(M))
+	{
+		switch (D->GetDragonState())
+		{
+		case EArcDragonState::Diving: In.Boss = ArcMAnim::EBoss::Plonge; break;
+		case EArcDragonState::Ground: In.Boss = ArcMAnim::EBoss::Sol; break;
+		case EArcDragonState::Rising: In.Boss = ArcMAnim::EBoss::Monte; break;
+		default: In.Boss = ArcMAnim::EBoss::Ciel; break;
+		}
+		if (In.bDead && !bWasDead)
+		{
+			FallDist = FMath::Max(0.f, M->GetFeetZ() - ArcRules::FloorZ(GetWorld(), M->GetActorLocation()));
+		}
+		In.GroundDist = FallDist * K;
+	}
+	else if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(M))
+	{
+		In.Boss = O->IsSurfaced() ? ArcMAnim::EBoss::Surface : ArcMAnim::EBoss::Immergee;
+		if (const AArcWater* W = AArcWater::FindAt(GetWorld(), M->GetActorLocation()))
+		{
+			In.WaterLevel = (W->SurfaceZ - M->GetFeetZ()) * K;
+		}
+	}
+}
+
+void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
+{
+	const AArcMonster* M = Cast<AArcMonster>(GetOwner());
+	if (!M) return;
+	RootComp = Root;
+	ModelScale = Scale;
+	if (!bReady)
+	{
+		// Attendu ici plutôt que dans BeginPlay : le type du monstre est alors arrivé chez tous les joueurs.
+		bReady = true;
+		Animator.Init(ArcMAnim::EKind(uint8(M->Kind)), M->GetUniqueID());
+		LastHealth = M->GetHealth();
+	}
+
+	// Coup reçu : lu sur la vie, déjà répliquée. Le poison et le feu grignotent sans faire sursauter.
+	const float Lost = LastHealth - M->GetHealth();
+	const float Max = FMath::Max(1.f, M->GetMaxHealth());
+	const bool bDot = M->HasStatus(EArcStatus::Burning) || M->HasStatus(EArcStatus::Poisoned)
+		|| M->HasStatus(EArcStatus::Bleeding) || M->HasStatus(EArcStatus::Drowning);
+	const float Threshold = M->bBoss ? (bDot ? 0.012f : 0.004f) : (bDot ? 0.1f : 0.02f);
+	if (Lost > Max * Threshold && !M->IsDead())
+	{
+		Animator.Hurt(M->bBoss ? Lost / (Max * 0.04f) : Lost / (Max * 0.4f));
+	}
+	LastHealth = M->GetHealth();
+
+	ArcMAnim::FInput In;
+	ReadState(Dt, Scale, In);
+	Animator.Update(In);
+	bWasDead = M->IsDead();
+	bCue = false;
+}
+
+void UArcMonsterAnim::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	const AArcMonster* M = Cast<AArcMonster>(GetOwner());
+	if (!bReady || !RootComp || !M) return;
+	const ArcMAnim::FPieceDelta& R = Animator.GetPose().Pieces[0];
+	RootComp->SetRelativeLocationAndRotation(
+		FVector(0.f, 0.f, -AArcMonster::Def(M->Kind).HalfHeight) + FVector(R.X, R.Y, R.Z) * ModelScale,
+		FQuat(R.QX, R.QY, R.QZ, R.QW));
+	RootComp->SetRelativeScale3D(FVector(R.SX, R.SY, R.SZ));
+}

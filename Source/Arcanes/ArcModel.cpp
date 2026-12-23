@@ -8,7 +8,7 @@
 
 static TAutoConsoleVariable<int32> CVarArcStopMotion(TEXT("arc.StopMotion"), 0,
 	TEXT("Personnages animés image par image, façon stop motion : 1 = activé, 0 = fluide (touche P en jeu)."));
-static TAutoConsoleVariable<float> CVarArcStopMotionFps(TEXT("arc.StopMotionFps"), 12.f,
+static TAutoConsoleVariable<float> CVarArcStopMotionFps(TEXT("arc.StopMotionFps"), 20.f,
 	TEXT("Nombre de poses par seconde en stop motion."));
 
 namespace

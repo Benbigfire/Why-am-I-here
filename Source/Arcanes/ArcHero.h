@@ -49,6 +49,8 @@ public:
 	void ServerLevelUp() { AddXP(XPToNext()); }
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
+	/** À plusieurs, quand le temps de choix est écoulé. */
+	void ChooseForMe();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }
 
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
@@ -62,8 +64,15 @@ public:
 	float GetResource() const { return Resource; }
 	float GetMaxResource() const { return MaxResource; }
 	int32 GetLevel() const { return Level; }
+	int32 GetXP() const { return XP; }
 	float GetXPPct() const { return float(XP) / FMath::Max(1, XPToNext()); }
 	const TArray<FName>& GetOffers() const { return Offers; }
+	/** Une carte de capacité est à choisir (connu de tous les joueurs). */
+	bool IsChoosing() const { return bChoosing && bClassChosen; }
+	int32 NumSpells() const { return Spells.Num(); }
+	FArcCard DescribeOffer(int32 Index) const;
+	/** Dégâts affichés = dégâts réels du héros. */
+	float ShownDamageScale() const { return DamageScale() * Kit.DamageMul; }
 	const TArray<FName>& GetEquipped() const { return Equipped; }
 	bool NeedsClassChoice() const { return !bClassChosen; }
 	FLinearColor GetPlayerColor() const;
@@ -119,6 +128,7 @@ private:
 	void NovaHit(const FArcAbility& A, float DmgScale);
 	void StartDash(const FVector& Dir, float Speed, float Duration);
 	void RollOffers();
+	void OffersChanged();
 	float DamageScale() const { return 1.f + 0.05f * (Level - 1); }
 	FVector ClampToRange(const FVector& Aim, float Range) const;
 	void FaceTowards(const FVector& Point);
@@ -138,6 +148,14 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	FName ClassId = TEXT("mage");
 
+	/** Sorts appris, dans l'ordre des touches Q W E (3 au plus). */
+	UPROPERTY(ReplicatedUsing = OnRep_Kit)
+	TArray<FName> Spells;
+
+	/** Élément de l'attaque de base : le dernier obtenu, par une carte ou une arme. */
+	UPROPERTY(ReplicatedUsing = OnRep_Kit)
+	EArcElement BaseElement = EArcElement::None;
+
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	TArray<FName> Upgrades;
 
@@ -146,6 +164,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bClassChosen = false;
+
+	UPROPERTY(Replicated)
+	bool bChoosing = false;
 
 	UPROPERTY(Replicated)
 	int32 Level = 1;

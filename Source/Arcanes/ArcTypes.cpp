@@ -1,4 +1,4 @@
-﻿#include "ArcTypes.h"
+#include "ArcTypes.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
@@ -13,13 +13,13 @@ namespace Arc
 		switch (S)
 		{
 		case EArcStatus::Wet: return TEXT("Mouillé");
-		case EArcStatus::Burning: return TEXT("En feu");
+		case EArcStatus::Burning: return TEXT("Brûlure");
 		case EArcStatus::Chilled: return TEXT("Refroidi");
 		case EArcStatus::Frozen: return TEXT("Gelé");
 		case EArcStatus::Shocked: return TEXT("Électrifié");
 		case EArcStatus::Stunned: return TEXT("Étourdi");
 		case EArcStatus::Oiled: return TEXT("Huilé");
-		case EArcStatus::Poisoned: return TEXT("Empoisonné");
+		case EArcStatus::Poisoned: return TEXT("Poison");
 		case EArcStatus::Bleeding: return TEXT("Saignement");
 		case EArcStatus::Marked: return TEXT("Marqué");
 		case EArcStatus::Slowed: return TEXT("Ralenti");
@@ -27,6 +27,34 @@ namespace Arc
 		case EArcStatus::Shielded: return TEXT("Bouclier");
 		case EArcStatus::Frenzy: return TEXT("Frénésie");
 		default: return TEXT("?");
+		}
+	}
+
+	FString StatusIcon(EArcStatus S)
+	{
+		return StaticEnum<EArcStatus>()->GetNameStringByValue(int64(S));
+	}
+
+	FLinearColor StatusUiColor(EArcStatus S)
+	{
+		auto Hex = [](uint32 V) { return FLinearColor::FromSRGBColor(FColor(uint8(V >> 16), uint8(V >> 8), uint8(V))); };
+		switch (S)
+		{
+		case EArcStatus::Wet: return Hex(0x4DA8FF);
+		case EArcStatus::Burning: return Hex(0xFF6A1F);
+		case EArcStatus::Chilled: return Hex(0x74DDF7);
+		case EArcStatus::Frozen: return Hex(0xD2F5FF);
+		case EArcStatus::Shocked: return Hex(0xFFDC26);
+		case EArcStatus::Stunned: return Hex(0xC79BFF);
+		case EArcStatus::Oiled: return Hex(0xC98A3F);
+		case EArcStatus::Poisoned: return Hex(0xA0E02A);
+		case EArcStatus::Bleeding: return Hex(0xF0344F);
+		case EArcStatus::Marked: return Hex(0xFFAE2B);
+		case EArcStatus::Slowed: return Hex(0xA9B2D0);
+		case EArcStatus::Drowning: return Hex(0x6F88FF);
+		case EArcStatus::Shielded: return Hex(0x35D0B8);
+		case EArcStatus::Frenzy: return Hex(0xFF4C93);
+		default: return FLinearColor::White;
 		}
 	}
 

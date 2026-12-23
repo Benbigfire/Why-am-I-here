@@ -99,7 +99,8 @@ void AArcVitrine::Play(const FString& Name)
 			M->SetActorTickEnabled(false);
 		}
 		// lance comme le ferait le joueur, mais sans recharge ni coût
-		FArcKit Kit = ArcData::BuildKit(FName(*Kind), {}, {});
+		FArcKit Kit; // tous les sorts de la classe, appris ou non
+		if (const FArcClassDef* Def = ArcData::FindClass(FName(*Kind))) Kit.Abilities = Def->Abilities;
 		if (Kit.Abilities.IsValidIndex(N) && Kit.Abilities[N].IsValid())
 		{
 			const FVector At = Kit.Abilities[N].Form == EArcForm::Melee ? Home + FVector(200, 0, 0) : Ground;

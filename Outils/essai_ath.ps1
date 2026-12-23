@@ -1,0 +1,34 @@
+# Essai automatique de l'ATH et des cartes de choix. Images : Saved\EssaiAth. Lignes ESSAI : regles verifiees.
+#   .\Outils\essai_ath.ps1 -Classes archer,mage       un joueur, une classe apres l'autre
+#   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
+param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$L = 1920, [int]$H = 1080)
+$ErrorActionPreference = 'Stop'
+$Racine = Split-Path $PSScriptRoot -Parent
+$UE = if ($env:ARC_UE) { $env:ARC_UE } else { 'D:\unreal\UE_5.9' }
+$Commun = @('-game', '-RenderOffscreen', "-ResX=$L", "-ResY=$H", '-ForceRes', '-unattended', '-nosplash', '-nosound', '"-LocalDataCachePath=D:\Unreal DDC"')
+function Start-Jeu([string[]]$Avant, [string]$Nom, [string[]]$Plus) {
+    Start-Process "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" -PassThru -WindowStyle Hidden -ArgumentList (@("`"$Racine\Arcanes.uproject`"") + $Avant + $Commun + "-ArcEssaiAth=$Nom" + $Plus + "`"-abslog=$Racine\Saved\Logs\essai_$Nom.log`"")
+}
+function Show-Resultat([string]$Nom) {
+    "--- $Nom"
+    Select-String -Path "$Racine\Saved\Logs\essai_$Nom.log" -Pattern 'ESSAI |Fatal error|Assertion failed|Ensure condition' | ForEach-Object { $_.Line -replace '^.*?(ESSAI|Fatal|Assertion|Ensure)', '$1' }
+}
+$Verrou = New-Object System.Threading.Mutex($false, 'Global\ArcVitrine')
+try { [void]$Verrou.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+try {
+    if ($Coop) {
+        $a = Start-Jeu @('"/Engine/Maps/Entry?listen"') 'hote' @('-ArcEssaiCoop', '-port=7787')
+        Start-Sleep 8
+        $b = Start-Jeu @('127.0.0.1:7787') 'invite' @('-ArcEssaiCoop')
+        foreach ($p in $a, $b) { if (-not $p.WaitForExit(170000)) { $p.Kill(); "TROP LONG" } }
+        Show-Resultat 'hote'; Show-Resultat 'invite'
+    }
+    else {
+        foreach ($c in ($Classes -split ',')) {
+            $p = Start-Jeu @() $c @()
+            if (-not $p.WaitForExit(170000)) { $p.Kill(); "TROP LONG" }
+            Show-Resultat $c
+        }
+    }
+}
+finally { $Verrou.ReleaseMutex() }

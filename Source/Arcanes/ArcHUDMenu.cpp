@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/App.h"
 
 namespace
 {
@@ -77,20 +78,34 @@ float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
 	if (Menu.GetPage() != EArcMenuPage::Defeat)
 	{
 		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.7f), 0, 0, Canvas->ClipX, Canvas->ClipY);
-		Say(Menu.GetPage() == EArcMenuPage::Options ? TEXT("Options") : TEXT("Pause"), Mx, 270 * U, 92.f * U, MenuBone, 0.5f, true);
+		const TCHAR* Title = Menu.GetPage() == EArcMenuPage::Options ? TEXT("Options") : Menu.GetPage() == EArcMenuPage::Graphics ? TEXT("Graphismes") : TEXT("Pause");
+		Say(Title, Mx, 270 * U, 92.f * U, MenuBone, 0.5f, true);
 		return 390.f * U;
 	}
 
 	DrawRect(FLinearColor(0.02f, 0.003f, 0.004f, 0.78f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	const bool bGroup = G && G->PlayerArray.Num() > 1;
-	Say(bGroup ? TEXT("Vous avez échoué") : TEXT("Tu as échoué"), Mx, 190 * U, 104.f * U, MenuSalmon, 0.5f, true, Canvas->ClipX * 0.9f);
+	Say(bGroup ? TEXT("Vous avez échoué") : TEXT("Tu as échoué"), Mx, 150 * U, 104.f * U, MenuSalmon, 0.5f, true, Canvas->ClipX * 0.9f);
 	if (G)
 	{
 		const FString Reached = FString::Printf(TEXT("Étage %d, manche %d"), G->Floor, G->Round);
-		Say(Reached, Mx, 280 * U, 36.f * U, MenuBone, 0.5f, true);
+		Say(Reached, Mx, 246 * U, 36.f * U, MenuBone, 0.5f, true);
 	}
-	return 470.f * U;
+	// classement, puis les boutons dessous
+	const float Top = 300.f * U, MaxW = Canvas->ClipX - 40.f * U;
+	DrawScores(Mx, Top, MaxW);
+	return Top + ScoresHeight(MaxW) + 20.f * U;
+}
+
+void AArcHUD::DrawFps()
+{
+	const UArcMenu* Menu = UArcMenu::Get(this);
+	if (!Menu || !Menu->WantsFpsCounter()) return;
+	const float Now = 1.f / FMath::Max(0.001f, float(FApp::GetDeltaTime())); // temps réel : juste aussi pendant la pause
+	ShownFps = ShownFps > 0.f ? FMath::Lerp(ShownFps, Now, 0.05f) : Now;
+	const FLinearColor C = ShownFps >= 55.f ? FLinearColor(0.45f, 1.f, 0.5f) : ShownFps >= 28.f ? MenuGold : MenuSalmon;
+	Say(FString::Printf(TEXT("%d images/s"), FMath::RoundToInt32(ShownFps)), 236 * U, 18 * U, 22.f * U, C, 0.f, true); // à droite du portrait
 }
 
 void AArcHUD::MenuPlaque(float X, float Y, float W, float H, bool bOn)
@@ -138,13 +153,14 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
 	int32 Over = INDEX_NONE;
 	int32 Small = 0;
+	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics; // neuf lignes : plus basses, avec des réglages en toutes lettres
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
 		const FArcMenuItem& It = Items[i];
 		const bool bOn = i == Menu.GetSelected();
 		// à l'accueil, Options et Quitter partagent une ligne
 		const bool bHalf = It.bSmall && Menu.GetPage() == EArcMenuPage::Root;
-		const float Bw = bHalf ? W * 0.485f : W, H = (It.bSmall ? 78.f : 102.f) * U;
+		const float Bw = bHalf ? W * 0.485f : W, H = (bDense ? 60.f : It.bSmall ? 78.f : 102.f) * U;
 		const float Bx = bHalf && Small == 1 ? X + W - Bw : X;
 		if (Mx >= Bx && Mx <= Bx + Bw && My >= Y && My <= Y + H) Over = i;
 		const float Grow = bOn ? 7.f * U : 0.f;
@@ -161,16 +177,17 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		else
 		{
 			MenuPlaque(Bx - Grow, Y - Grow * 0.4f, Bw + 2 * Grow, H + Grow * 0.8f, bOn);
-			const float Px = (It.bSmall ? 34.f : 44.f) * U;
+			const float Px = (bDense ? 30.f : It.bSmall ? 34.f : 44.f) * U;
 			if (It.Value.IsEmpty()) Say(It.Label, Bx + Bw * 0.5f, Cy, Px, MenuBone, 0.5f, true, Bw * 0.76f);
 			else
 			{
-				Say(It.Label, Bx + Bw * 0.13f, Cy, 34.f * U, MenuBone, 0.f, true, Bw * 0.5f);
-				Say(It.Value, Bx + Bw * 0.87f, Cy, 34.f * U, MenuGold, 1.f, true, Bw * 0.24f);
+				const float Set = (bDense ? 27.f : 34.f) * U;
+				Say(It.Label, Bx + Bw * 0.13f, Cy, Set, MenuBone, 0.f, true, Bw * (bDense ? 0.42f : 0.5f));
+				Say(It.Value, Bx + Bw * 0.87f, Cy, Set, MenuGold, 1.f, true, Bw * (bDense ? 0.31f : 0.24f));
 			}
 		}
 		if (bHalf && Small == 0) { Small = 1; continue; }
-		Y += H + 6.f * U;
+		Y += H + (bDense ? 3.f : 6.f) * U;
 	}
 	Menu.SetHovered(Over, bMoved);
 
@@ -195,7 +212,7 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		const bool bPad = PC && PC->IsUsingGamepad();
 		FString Help = bPad ? TEXT("Stick gauche ou croix : changer    A : choisir") : TEXT("Clic, ou flèches et Entrée");
 		if (bPause) Help += bPad ? TEXT("    B : reprendre") : TEXT("    Échap : reprendre");
-		else if (Menu.GetPage() == EArcMenuPage::Options) Help += bPad ? TEXT("    B : retour") : TEXT("    Échap : retour");
+		else if (Menu.GetPage() != EArcMenuPage::Defeat) Help += bPad ? TEXT("    B : retour") : TEXT("    Échap : retour");
 		Say(Help, Cx, Canvas->ClipY - 74 * U, 27.f * U, MenuSoft, 0.5f, true, 0.f, true);
 	}
 	if (Menu.GetPage() == EArcMenuPage::Online)

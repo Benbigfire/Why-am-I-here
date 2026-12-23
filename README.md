@@ -9,7 +9,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 
 ## Ce qu'il y a dans le jeu
 
-- **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, image par image,
+- **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, image par image, graphismes,
   plein écran) et quitter, à la souris, au clavier ou à la manette. Les héros autour du feu s'éveillent selon le nombre
   de joueurs. Lancer avec `-ArcSansMenu` pour aller droit au jeu.
 - **Menu pause** (Start ou Échap) : reprendre, options ou retour au menu principal. Quand tout le groupe est tombé, l'écran

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcGraphics.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "ArcMenu.generated.h"
 
@@ -18,6 +19,7 @@ enum class EArcMenuPage : uint8
 	Couch,   // « Qui joue ? » : les places viennent de UArcCouch
 	Online,
 	Options,
+	Graphics, // sous-page des options
 	Pause,   // en pleine partie
 	Defeat   // tout le groupe est tombé
 };
@@ -36,6 +38,14 @@ enum class EArcMenuAction : uint8
 	StopMotion,
 	AutoCast,
 	Fullscreen,
+	Graphics,
+	Quality,
+	Resolution,
+	Shadows,
+	Light,
+	MaxFps,
+	VSync,
+	ShowFps,
 	Back,
 	Resume,
 	Restart,
@@ -90,6 +100,8 @@ public:
 	/** Réglage de départ des sorts automatiques à la manette ; chacun peut le changer en jeu (croix vers le haut). */
 	bool WantsAutoCast() const { return bAutoCast; }
 
+	bool WantsFpsCounter() const { return Graphics.bShowFps; }
+
 	/** Entrée sous la souris (INDEX_NONE : aucune). bMoved : la souris vient de bouger et prend la main sur la sélection. */
 	void SetHovered(int32 Index, bool bMoved);
 
@@ -101,6 +113,7 @@ private:
 	void Show(EArcMenuPage NewPage);
 	void Select(int32 Index);
 	void Activate(int32 Direction);
+	void ChangeGraphics(EArcMenuAction Action, int32 Direction);
 	void Back();
 	void Play();
 	void Open(EArcMenuPage NewHome);
@@ -117,6 +130,7 @@ private:
 
 	TSharedPtr<class FArcMenuInput> Input;
 	TArray<FArcMenuItem> Items;
+	FArcGraphics Graphics;
 	EArcMenuPage Page = EArcMenuPage::Root;
 	EArcMenuPage Home = EArcMenuPage::Root; // page où ramène Retour
 	double OpenedAt = 0.0;                  // heure réelle

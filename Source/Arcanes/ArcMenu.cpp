@@ -1,5 +1,6 @@
 #include "ArcMenu.h"
 #include "ArcCouch.h"
+#include "ArcDeck.h"
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
 #include "ArcIntro.h"
@@ -84,6 +85,8 @@ bool UArcMenu::IsTestRun()
 void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	Collection.InitializeDependency(UArcDeck::StaticClass()); // les choix du joueur passent après les réglages de la console
+	Graphics.Load();
 	if (GConfig)
 	{
 		GConfig->GetString(MenuSection, TEXT("Adresse"), Address, GGameUserSettingsIni);
@@ -303,6 +306,20 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Volume, TEXT("Son"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(Volume * 100.f)) });
 		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::Graphics, TEXT("Graphismes") });
+		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
+		break;
+	}
+	case EArcMenuPage::Graphics:
+	{
+		const FArcGraphics& G = Graphics;
+		Items.Add({ A::Quality, TEXT("Qualité"), FArcGraphics::QualityName(G.Quality) });
+		Items.Add({ A::Resolution, TEXT("Résolution"), G.Resolution > 0 ? FString::Printf(TEXT("%d %%"), G.Resolution) : FString(TEXT("Automatique")) });
+		Items.Add({ A::Shadows, TEXT("Ombres"), FArcGraphics::ShadowName(G.Shadows) });
+		Items.Add({ A::Light, TEXT("Lumière"), G.bRichLight ? TEXT("Réaliste") : TEXT("Simple") });
+		Items.Add({ A::MaxFps, TEXT("Limite d'images"), G.MaxFps > 0 ? FString::Printf(TEXT("%d / s"), G.MaxFps) : FString(TEXT("Aucune")) });
+		Items.Add({ A::VSync, TEXT("Synchro verticale"), G.bVSync ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::ShowFps, TEXT("Compteur d'images"), G.bShowFps ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Fullscreen, TEXT("Plein écran"), IsFullscreen() ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
 		break;
@@ -365,7 +382,7 @@ void UArcMenu::Back()
 	if (Page == Home) return;
 	SaveOptions();
 	Notice.Reset();
-	Show(Home);
+	Show(Page == EArcMenuPage::Graphics ? EArcMenuPage::Options : Home);
 }
 
 void UArcMenu::Activate(int32 Direction)
@@ -425,6 +442,18 @@ void UArcMenu::Activate(int32 Direction)
 		if (IConsoleVariable* V = StopMotionVar()) V->Set(V->GetInt() == 0 ? 1 : 0, ECVF_SetByConsole);
 		Rebuild();
 		break;
+	case EArcMenuAction::Graphics:
+		Show(EArcMenuPage::Graphics);
+		break;
+	case EArcMenuAction::Quality:
+	case EArcMenuAction::Resolution:
+	case EArcMenuAction::Shadows:
+	case EArcMenuAction::Light:
+	case EArcMenuAction::MaxFps:
+	case EArcMenuAction::VSync:
+	case EArcMenuAction::ShowFps:
+		ChangeGraphics(Items[Selected].Action, Direction);
+		break;
 	case EArcMenuAction::Fullscreen:
 		// dans l'éditeur, la fenêtre de jeu appartient à Unreal : le réglage ne vaut que pour le jeu lancé seul
 		if (UGameUserSettings* S = GEngine && !GIsEditor ? GEngine->GetGameUserSettings() : nullptr)
@@ -454,6 +483,36 @@ void UArcMenu::Activate(int32 Direction)
 	}
 }
 
+void UArcMenu::ChangeGraphics(EArcMenuAction Action, int32 Direction)
+{
+	// gauche et droite s'arrêtent au bout de la liste ; un clic ou A repart au début
+	auto Step = [Direction](int32 At, int32 Num)
+	{
+		return Direction == 0 ? (At + 1) % Num : FMath::Clamp(At + Direction, 0, Num - 1);
+	};
+	auto Next = [&Step](const TArray<int32>& Choices, int32 Now)
+	{
+		return Choices[Step(FMath::Max(0, Choices.Find(Now)), Choices.Num())];
+	};
+	switch (Action)
+	{
+	case EArcMenuAction::Quality: Graphics.SetQuality(Step(Graphics.Quality, 4)); break;
+	case EArcMenuAction::Resolution: Graphics.Resolution = Next({ 0, 50, 60, 70, 80, 90, 100 }, Graphics.Resolution); break;
+	case EArcMenuAction::Shadows: Graphics.Shadows = Step(Graphics.Shadows, 4); break;
+	case EArcMenuAction::Light: Graphics.bRichLight = !Graphics.bRichLight; break;
+	case EArcMenuAction::MaxFps: Graphics.MaxFps = Next({ 0, 30, 40, 60, 90, 120 }, Graphics.MaxFps); break;
+	case EArcMenuAction::VSync: Graphics.bVSync = !Graphics.bVSync; break;
+	case EArcMenuAction::ShowFps:
+		// le compteur seul ne remplace pas les réglages automatiques
+		Graphics.bShowFps = !Graphics.bShowFps;
+		Rebuild();
+		return;
+	default: return;
+	}
+	Graphics.Commit();
+	Rebuild();
+}
+
 void UArcMenu::SaveOptions() const
 {
 	if (!GConfig) return;
@@ -461,6 +520,7 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetString(MenuSection, TEXT("Adresse"), *Address, GGameUserSettingsIni);
 	GConfig->SetFloat(MenuSection, TEXT("Son"), Volume, GGameUserSettingsIni);
 	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
+	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
@@ -507,7 +567,9 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	}
 	if (bLeft || bRight)
 	{
-		if (Page == EArcMenuPage::Options && Items.IsValidIndex(Selected) && Items[Selected].Action != EArcMenuAction::Back) Activate(bLeft ? -1 : 1);
+		// seules les lignes qui affichent un réglage se changent à gauche et à droite
+		const bool bSetting = Items.IsValidIndex(Selected) && !Items[Selected].Value.IsEmpty();
+		if (bSetting) Activate(bLeft ? -1 : 1);
 		// Options et Quitter sont côte à côte
 		else if (Page == EArcMenuPage::Root && Items[Selected].bSmall) Select(bLeft ? 3 : 4);
 		return true;

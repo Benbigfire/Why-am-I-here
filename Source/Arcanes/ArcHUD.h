@@ -72,6 +72,7 @@ private:
 	/** Pause et défaite : le jeu assombri et le titre. Rend la hauteur où commencent les boutons. */
 	float DrawMenuOverlay(const class UArcMenu& Menu);
 	void DrawMenuSeats(const class UArcCouch& Couch);
+	void DrawFps();
 	void MenuPlaque(float X, float Y, float W, float H, bool bOn);
 	class AArcPlayerController* MenuController() const;
 	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
@@ -123,6 +124,7 @@ private:
 
 	// menu principal : héros éveillés à l'image, fondu en cours
 	int32 MenuAwake = 0;
+	float ShownFps = 0.f;
 	int32 MenuAwakeOld = 0;
 	float MenuBlend = 1.f;
 	bool bMenuFont = false; // gros textes dans la police du menu (Content/Arc/Police/Menu.ttf)

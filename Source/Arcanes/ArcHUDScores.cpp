@@ -4,6 +4,7 @@
 #include "ArcArena.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
+#include "ArcMenu.h"
 #include "ArcPlayerState.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -88,7 +89,7 @@ bool AArcHUD::ShouldShowScores() const
 {
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	if (!G) return false;
-	if (G->Phase == EArcPhase::Defeat) return true;
+	if (G->Phase == EArcPhase::Defeat) return UArcMenu::IsTestRun(); // sinon, il est sur l'écran « Tu as échoué »
 	// tour vaincue : quelques secondes de gloire, puis on voit de nouveau le butin
 	return G->Phase == EArcPhase::Descent && AArcArena::Theme(G->Floor).Kind == 4 && Arc::Now(this) < G->PhaseEnd;
 }

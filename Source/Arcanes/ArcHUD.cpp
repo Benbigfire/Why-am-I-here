@@ -15,6 +15,7 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
@@ -108,6 +109,7 @@ void AArcHUD::DrawHUD()
 		bMenuOpen = false;
 		return;
 	}
+	ON_SCOPE_EXIT { if (bPrimary) DrawFps(); }; // par-dessus tout, menus compris
 	if (bPrimary)
 	{
 		if (UArcMenu* Watch = UArcMenu::Get(this)) Watch->WatchDefeat();
@@ -176,11 +178,10 @@ void AArcHUD::DrawHUD()
 			DrawHero(Me, Dt);
 			DrawSlots(Me, Dt);
 		}
-		if (Me->IsDead() && !ShouldShowScores())
+		const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+		if (Me->IsDead() && !(G && G->Phase == EArcPhase::Defeat))
 		{
-			const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
-			const bool bLost = G && G->Phase == EArcPhase::Defeat;
-			if (!bLost) Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
+			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
 		if (PC->IsUsingGamepad() && !Me->IsDead()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
 	}

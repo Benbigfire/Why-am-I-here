@@ -33,6 +33,8 @@ public:
 	bool IsMenuOpen() const { return bMenuOpen; }
 	/** Faux juste après l'ouverture : un clic de combat ne choisit pas une carte par accident. */
 	bool MenuReady() const;
+	/** Couch coop : les cartes affichées sont celles de ce héros (chacun son tour sur l'image commune). */
+	bool MenuIsFor(const AArcHero* H) const { return !bMenuOpen || MenuOwner.Get() == H; }
 	int32 HoveredCard() const { return HoverCard; }
 	/** Essais automatiques : fait comme si la souris était sur cette carte. */
 	int32 ForcedCard = INDEX_NONE;
@@ -47,6 +49,15 @@ private:
 	void DrawHero(AArcHero* Me, float Dt);
 	void DrawSlots(AArcHero* Me, float Dt);
 	void DrawMenus(AArcHero* Me);
+	// couch coop : ArcHUDCouch.cpp
+	void DrawCouchPanel(AArcHero* H, float Cx);
+	void DrawCouchLobby(const class UArcCouch& Couch);
+	// menu principal : ArcHUDMenu.cpp
+	void DrawMenu(class UArcMenu& Menu);
+	void DrawMenuScene(int32 Awake, float Dt);
+	void DrawMenuSeats(const class UArcCouch& Couch);
+	void MenuPlaque(float X, float Y, float W, float H, bool bOn);
+	class AArcPlayerController* MenuController() const;
 	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
 	void DrawCard(const FArcCard& C, float X, float Y, bool bHover, const FString& KeyName, FName Badge);
 	void DrawEffect(const FArcEffectInfo& E, float X, float Y);
@@ -94,9 +105,17 @@ private:
 	TArray<float> ReadyPop;
 	TArray<bool> WasReady;
 
+	// menu principal : héros éveillés à l'image, fondu en cours
+	int32 MenuAwake = 0;
+	int32 MenuAwakeOld = 0;
+	float MenuBlend = 1.f;
+	bool bMenuFont = false; // gros textes dans la police du menu (Content/Arc/Police/Menu.ttf)
+	FVector2D MenuMouse = FVector2D(-1.0, -1.0);
+
 	// écran de choix : heure réelle, le jeu est en pause
 	bool bMenuOpen = false;
 	bool bMenuClass = false;
+	TWeakObjectPtr<AArcHero> MenuOwner;
 	double MenuSince = 0.0;
 	double MenuLast = 0.0;
 	float MenuDt = 0.f;

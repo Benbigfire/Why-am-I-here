@@ -2,6 +2,7 @@
 // Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
 #include "ArcHUD.h"
 #include "ArcHero.h"
+#include "ArcCouch.h"
 #include "ArcAbilities.h"
 #include "ArcGameState.h"
 #include "ArcPlayerController.h"
@@ -55,7 +56,7 @@ UTexture2D* AArcHUD::Tex(FName Name)
 {
 	if (const TObjectPtr<UTexture2D>* Found = Textures.Find(Name)) return *Found;
 	UTexture2D* T = nullptr;
-	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH") })
+	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu") })
 	{
 		const FString N = Name.ToString();
 		T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Arc/%s/%s.%s"), Dir, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -119,8 +120,13 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Texte.ttf");
 		return IFileManager::Get().FileExists(*Own) ? Own : FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Bold.ttf");
 	}();
+	static const FString Menu = []()
+	{
+		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Menu.ttf");
+		return IFileManager::Get().FileExists(*Own) ? Own : Heavy;
+	}();
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	FSlateFontInfo Font(bLight ? Light : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
+	FSlateFontInfo Font(bLight ? Light : bMenuFont ? Menu : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
 	FVector2D Size(Measure->Measure(S, Font));
 	if (MaxW > 0.f && Size.X > MaxW)
 	{
@@ -382,7 +388,7 @@ void AArcHUD::DrawCard(const FArcCard& C, float X, float Y, bool bHover, const F
 
 int32 AArcHUD::DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top)
 {
-	const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
+	const AArcPlayerController* PC = MenuController();
 	const bool bPad = PC && PC->IsUsingGamepad();
 	const TCHAR* Pads[] = { TEXT("Gauche"), TEXT("Haut"), TEXT("Droite"), TEXT("Bas") };
 	const int32 N = Cards.Num();
@@ -426,8 +432,9 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 	const TArray<FName>& Offers = Me->GetOffers();
 	const bool bClass = Me->NeedsClassChoice();
 	const bool bOpen = bClass || Offers.Num() > 0;
-	if (bOpen && (!bMenuOpen || Offers != MenuOffers || bClass != bMenuClass))
+	if (bOpen && (!bMenuOpen || Offers != MenuOffers || bClass != bMenuClass || MenuOwner.Get() != Me))
 	{
+		MenuOwner = Me;
 		MenuSince = Real;
 		MenuOffers = Offers;
 		bMenuClass = bClass;
@@ -480,6 +487,8 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 
 	const float A = FMath::Clamp(float(Real - MenuSince) * 5.f, 0.f, 1.f);
 	DrawRect(FLinearColor(0.004f, 0.002f, 0.007f, 0.8f * A), 0, 0, Canvas->ClipX, Canvas->ClipY);
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (Couch && Couch->IsActive()) Say(Me->GetDisplayName(), Mx, 38 * U, 40.f * U, Me->GetPlayerColor(), 0.5f, true); // chacun son tour
 	Say(bClass ? TEXT("Sélectionne ton héros") : TEXT("Sélectionne ta capacité"), Mx, 96 * U, 68.f * U, UiBone, 0.5f, true);
 	FString Sub;
 	if (!bClass)
@@ -490,7 +499,7 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 	}
 	Say(Sub, Mx, 154 * U, 29.f * U, UiGold, 0.5f, true);
 	HoverCard = DrawCards(MenuCards, MenuBadges, 206.f);
-	const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
+	const AArcPlayerController* PC = MenuController();
 	const FString Help = PC && PC->IsUsingGamepad() ? FString(TEXT("Choisis avec la croix directionnelle"))
 		: FString::Printf(TEXT("Clique sur une carte ou appuie sur %s"), MenuCards.Num() > 3 ? TEXT("1, 2, 3 ou 4") : TEXT("1, 2 ou 3"));
 	Say(Help, Mx, Canvas->ClipY - 74 * U, 27.f * U, UiBone, 0.5f, true, 0.f, true);

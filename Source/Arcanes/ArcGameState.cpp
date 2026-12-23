@@ -12,11 +12,16 @@
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
-static AArcHUD* LocalHUD(const UWorld* W)
+/** Tous les HUD de cette machine : en couch coop, chacun a le sien quand l'écran est coupé. */
+static void ForLocalHUDs(const UWorld* W, TFunctionRef<void(AArcHUD&)> Do)
 {
-	if (!W) return nullptr;
-	APlayerController* PC = W->GetFirstPlayerController();
-	return PC ? Cast<AArcHUD>(PC->GetHUD()) : nullptr;
+	if (!W) return;
+	for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		AArcHUD* HUD = PC && PC->IsLocalController() ? Cast<AArcHUD>(PC->GetHUD()) : nullptr;
+		if (HUD) Do(*HUD);
+	}
 }
 
 void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -80,7 +85,7 @@ void AArcGameState::RebuildArena()
 	}
 	if (bChanged)
 	{
-		if (AArcHUD* H = LocalHUD(W)) H->OnFloorChanged(Floor);
+		ForLocalHUDs(W, [&](AArcHUD& H) { H.OnFloorChanged(Floor); });
 		ArcSound::Play2D(this, EArcSfx::Descend, 0.9f);
 	}
 }
@@ -141,18 +146,18 @@ void AArcGameState::MulticastPillar_Implementation(FVector Loc, float Radius, FL
 
 void AArcGameState::MulticastText_Implementation(FVector Loc, const FString& Text, FLinearColor Color, bool bBig)
 {
-	if (AArcHUD* H = LocalHUD(GetWorld())) H->AddWorldText(Loc, Text, Color, bBig);
+	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.AddWorldText(Loc, Text, Color, bBig); });
 }
 
 void AArcGameState::MulticastAnnounce_Implementation(const FString& Title, const FString& Sub, FLinearColor Color)
 {
-	if (AArcHUD* H = LocalHUD(GetWorld())) H->Announce(Title, Sub, Color);
+	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.Announce(Title, Sub, Color); });
 	ArcSound::Play2D(this, EArcSfx::Gong, 0.7f);
 }
 
 void AArcGameState::MulticastFeed_Implementation(const FString& Line, FLinearColor Color)
 {
-	if (AArcHUD* H = LocalHUD(GetWorld())) H->AddFeed(Line, Color);
+	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.AddFeed(Line, Color); });
 }
 
 void AArcGameState::MulticastSound_Implementation(EArcSfx Sfx, FVector Loc, float Volume, bool b2D)

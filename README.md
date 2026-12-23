@@ -9,6 +9,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 
 ## Ce qu'il y a dans le jeu
 
+- **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, image par image,
+  plein écran) et quitter, à la souris, au clavier ou à la manette. Les héros autour du feu s'éveillent selon le nombre
+  de joueurs. Lancer avec `-ArcSansMenu` pour aller droit au jeu.
 - **Cinématique d'ouverture** : gros plans sur les crânes de ceux venus avant vous, le bassin noir, un grand zoom
   arrière sur le donjon, puis la caméra redescend sur vos héros étendus au sol qui se relèvent. Espace, Échap ou A
   pour la passer ; `Arc_Intro` dans la console pour la revoir.
@@ -52,6 +55,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Vorgath, Fléau de Cendre** (manche 10) : dragon qui tourne dans le ciel en crachant des traînées de feu,
     et qui se pose toutes les 5 à 30 secondes. C'est au sol qu'il est vulnérable ; le geler ou l'étourdir le retient.
   - Ensuite les manches continuent sans fin et les boss reviennent plus forts.
+- **Couch coop** jusqu'à 4 joueurs sur le même PC, une manette chacun (un seul peut prendre le clavier et la souris).
+  Tout le monde partage la même image, la caméra recule pour garder le groupe ; quand il se sépare trop, l'écran se coupe,
+  puis se recolle dès qu'on se rejoint.
 - **Coop en ligne** jusqu'à 4 joueurs (serveur d'écoute : un joueur héberge, les autres rejoignent).
 - **Manette** prise en charge.
 
@@ -68,10 +74,13 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Zoom | Molette | |
 | Carte (grande / petite) | M ou Tab | Bouton Menu |
 | Passer la cinématique | Espace, Échap ou Entrée | A |
+| Couch coop : qui joue ? | J | |
+| Rejoindre une partie en cours | | Start, sur une manette libre |
 | Menu debug | F2 | Bouton Vue |
 
 Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
-F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
+F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène seul,
+pour voir l'écran se couper et se recoller. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
 
 ## Installer et lancer (Windows)
 
@@ -145,6 +154,7 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcSound` | Synthèse des sons avec écho, ambiance du donjon et réverbération. |
 | `ArcStairs` | Escalier vers l'étage suivant. |
 | `ArcGameMode` / `ArcGameState` | Manches, boss, étages, trésor, butin, défaite, réseau des effets et des sons. |
+| `ArcCouch` / `ArcCouchFrame` / `ArcHUDCouch` | Couch coop : qui joue avec quelle manette, caméra de groupe et écran coupé, panneaux des joueurs. Cadrage vérifié sans Unreal : `Outils/VerifCouch`. |
 | `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface (dont la carte au trésor). |
 
 **Ajouter une capacité** : dans `ArcAbilities.cpp`, crée un `FArcAbility` avec une forme existante

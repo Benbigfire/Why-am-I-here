@@ -1,5 +1,7 @@
 #include "ArcHUD.h"
 #include "ArcHero.h"
+#include "ArcCouch.h"
+#include "ArcMenu.h"
 #include "ArcMonster.h"
 #include "ArcBosses.h"
 #include "ArcGameState.h"
@@ -76,13 +78,39 @@ void AArcHUD::DrawHUD()
 	AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 	AArcHero* Me = PC ? PC->GetHero() : nullptr;
 
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	const bool bCouch = Couch && Couch->IsActive();
+	const bool bShared = bCouch && !Couch->IsSplit();
+	const TArray<AArcPlayerController*> CouchPCs = bCouch ? Couch->Controllers() : TArray<AArcPlayerController*>();
+	const bool bPrimary = !bCouch || (CouchPCs.Num() > 0 && CouchPCs[0] == PC);
+	if (bShared && !bPrimary)
+	{
+		// une seule image : le HUD du premier joueur dessine pour tout le monde
+		Floats.Reset();
+		Feed.Reset();
+		AnnAge = 100.f;
+		FloorFade = 0.f;
+		bMenuOpen = false;
+		return;
+	}
+	if (UArcMenu* Menu = UArcMenu::IsOpen(this) ? UArcMenu::Get(this) : nullptr)
+	{
+		if (bPrimary) DrawMenu(*Menu);
+		return;
+	}
+	if (Couch && Couch->IsLobbyOpen())
+	{
+		if (bPrimary) DrawCouchLobby(*Couch);
+		return;
+	}
+
 	if (AArcIntro* Intro = AArcIntro::Get(GetWorld()))
 	{
 		DrawIntro(Intro);
 		return;
 	}
 
-	DrawWorldBars(Me);
+	DrawWorldBars(bShared ? nullptr : Me); // image commune : le nom de chacun est affiché
 
 	// textes flottants (dégâts, réactions)
 	for (int32 i = Floats.Num() - 1; i >= 0; --i)
@@ -102,10 +130,36 @@ void AArcHUD::DrawHUD()
 	if (!bMenuOpen) DrawTop(); // le titre du menu prend sa place
 	DrawMap(Me);
 
-	if (Me)
+	// à qui le tour de choisir : sur l'image commune, un joueur à la fois
+	AArcHero* Chooser = Me;
+	if (bShared)
 	{
-		DrawHero(Me, Dt);
-		DrawSlots(Me, Dt);
+		for (int32 i = 0; i < CouchPCs.Num(); ++i)
+		{
+			AArcHero* H = CouchPCs[i]->GetHero();
+			if (!H) continue;
+			DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
+			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead())
+			{
+				const FVector A = Project(H->GetAimPoint());
+				if (A.Z > 0) DrawRect(H->GetPlayerColor(), A.X - 4 * U, A.Y - 4 * U, 8 * U, 8 * U);
+			}
+		}
+		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
+		{
+			const AArcHero* H = P->GetHero();
+			return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0);
+		});
+		if (Next) Chooser = (*Next)->GetHero();
+	}
+	else if (Me)
+	{
+		if (bCouch) DrawCouchPanel(Me, Canvas->ClipX * 0.5f);
+		else
+		{
+			DrawHero(Me, Dt);
+			DrawSlots(Me, Dt);
+		}
 		if (Me->IsDead())
 		{
 			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
@@ -127,7 +181,7 @@ void AArcHUD::DrawHUD()
 	{
 		FLinearColor C = Feed[i].Color;
 		C.A = FMath::Clamp(7.f - Feed[i].Age, 0.f, 1.f);
-		Txt(Feed[i].Text, 38 * U, FMath::Max(FeedY, 330.f * U) + i * 24 * U, C, SmallPx, 1.05f * U);
+		Txt(Feed[i].Text, 38 * U, (bCouch ? 60.f * U : FMath::Max(FeedY, 330.f * U)) + i * 24 * U, C, SmallPx, 1.05f * U);
 	}
 
 	// annonce centrale
@@ -141,14 +195,14 @@ void AArcHUD::DrawHUD()
 		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
 	}
 
-	if (HelpAge < 14.f && Me && !bMenuOpen)
+	if (HelpAge < 14.f && Me && !bMenuOpen && !bCouch)
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
 		Txt(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte"),
 			Canvas->ClipX * 0.5f, Canvas->ClipY - 230 * U, C, SmallPx, 1.f * U, true);
 	}
 
-	if (Me) DrawMenus(Me); // par-dessus tout le reste
+	if (Chooser) DrawMenus(Chooser); // par-dessus tout le reste
 	if (bShowArcDebug) DrawDebug();
 
 	// fondu au noir après la descente d'un escalier
@@ -259,6 +313,7 @@ void AArcHUD::DrawDebug()
 		TEXT("Console (touche ²) : Arc_Aide pour toutes les commandes"),
 		TEXT("Arc_Monstre <type> · Arc_Statut <statut> · Arc_Element <élément> · Arc_Classe <classe>"),
 		TEXT("Arc_Objet <id> · Arc_Manche <n> · Arc_Tuer · Arc_Heberger · Arc_Rejoindre <ip>"),
+		TEXT("J ou Arc_Couch : couch coop · Arc_CouchTest : ajoute un joueur qui se promène seul"),
 		TEXT("Arc_Intro (revoir la cinématique) · Arc_Etage (étage suivant) · P : stop motion"),
 	};
 	float Y = Canvas->ClipY * 0.3f;

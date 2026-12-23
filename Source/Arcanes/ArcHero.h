@@ -16,6 +16,8 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 {
 	GENERATED_BODY()
 
+	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
+
 public:
 	AArcHero();
 

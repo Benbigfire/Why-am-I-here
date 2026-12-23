@@ -1,27 +1,17 @@
-﻿// Effets visuels locaux (jamais répliqués). Le serveur les déclenche via AArcGameState::Multicast*.
-// Tout est construit avec les formes de base : gerbes, anneaux, éclairs, alertes au sol.
+// Effets visuels locaux en pâte à modeler (jamais répliqués). Le serveur les déclenche via AArcGameState::Multicast*.
+// Chaque effet est un jeu de pièces du kit (ArcClay) animées par une formule : position, taille, rotation et lueur
+// se déduisent du temps écoulé, ce qui permet de jouer l'effet par paliers (stop motion).
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ArcClay.h"
 #include "ArcFx.generated.h"
 
 class UStaticMeshComponent;
 class UPointLightComponent;
-class UMaterialInstanceDynamic;
 
-UENUM()
-enum class EArcFxKind : uint8
-{
-	Burst,        // explosion : boule qui gonfle + étincelles
-	Ring,         // onde de choc au sol
-	Beam,         // éclair en zigzag ou rayon
-	Telegraph,    // alerte rouge au sol qui se remplit
-	TelegraphLine,
-	Splash,       // éclaboussure d'eau
-	Pillar        // colonne de lumière (montée de niveau, butin)
-};
-
+/** Une pièce animée. Tout est exprimé dans le repère de l'effet. */
 USTRUCT()
 struct FArcFxPart
 {
@@ -30,10 +20,22 @@ struct FArcFxPart
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Comp = nullptr;
 
-	FVector Velocity = FVector::ZeroVector;
-	FVector StartScale = FVector::OneVector;
-	FVector EndScale = FVector::OneVector;
-	float Gravity = 0.f;
+	float Delay = 0.f;                              // secondes avant d'apparaître
+	float Life = 0.5f;                              // durée de la pièce
+	FVector Pos = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;         // cm/s
+	float Gravity = 0.f;                            // cm/s²
+	float Drag = 0.f;                               // freinage : 0 aucun, 3-6 net
+	FRotator Rot = FRotator::ZeroRotator;
+	FRotator Spin = FRotator::ZeroRotator;          // degrés/s
+	FVector Scale = FVector::OneVector;             // taille au plus fort (1 = 1 m pour la plupart des pièces)
+	float From = 0.1f;                              // part de la taille à l'apparition
+	float To = 0.f;                                 // part de la taille à la fin
+	float Grow = 0.3f;                              // part de la vie passée à grandir
+	FLinearColor Color = FLinearColor::White;
+	float Glow = 0.f;
+	float GlowEnd = 0.f;
+	float FloorZ = -1e6f;                           // la pièce ne descend pas plus bas (pose au sol)
 };
 
 UCLASS()
@@ -45,6 +47,7 @@ public:
 	AArcFx();
 	virtual void Tick(float DeltaSeconds) override;
 
+	// ----- Appels du jeu : la couleur décide du style (ArcClay::StyleOf) -----
 	static void Burst(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 0.5f);
 	static void Ring(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 0.45f);
 	static void Beam(UWorld* W, const FVector& A, const FVector& B, const FLinearColor& Color, float Life = 0.25f, bool bZigzag = true, float Thickness = 12.f);
@@ -52,12 +55,33 @@ public:
 	static void TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float Life, const FLinearColor& Color = FLinearColor(1.f, 0.25f, 0.02f));
 	static void Splash(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color);
 	static void Pillar(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 1.2f);
+	/** Coup d'arme : croissant de pâte balayé devant l'attaquant. */
+	static void Slash(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color);
+
+	/** Souffle ou vague devant le lanceur : Loc = lanceur, le cône s'ouvre vers Dir. */
+	static void Cone(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color);
+
+	// ----- Outils pour composer un effet -----
+	static AArcFx* Spawn(UWorld* W, const FVector& Loc, float Life);
+	/** Ajoute une pièce ; règle ensuite les champs du résultat (référence valable jusqu'au prochain Add). */
+	FArcFxPart& Add(const TCHAR* Piece, const FVector& Pos, const FVector& Scale, const FLinearColor& Color, float Glow, float PartLife, float Delay = 0.f);
+	void AddLight(const FLinearColor& Color, float Radius, float Intensity, const FVector& Pos = FVector::ZeroVector);
+	/** Miettes de pâte projetées. */
+	void AddCrumbs(int32 N, float Speed, float Size, const FLinearColor& Color, float Glow, float PartLife);
 
 private:
-	static AArcFx* Spawn(UWorld* W, const FVector& Loc, EArcFxKind Kind, const FLinearColor& Color, float Life);
-	UStaticMeshComponent* AddMesh(const TCHAR* Shape, const FVector& RelLoc, const FRotator& Rot, const FVector& Scale, float Glow);
-	void AddLight(float Radius, float Intensity);
-	void AddSparks(int32 N, float Speed, float Size);
+	// une fonction par famille, chacune dans son fichier
+	static void BurstFire(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life);     // ArcFxFeu.cpp
+	static void RingFire(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life);      // ArcFxFeu.cpp
+	static void BurstSmoke(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life);    // ArcFxFeu.cpp
+	static void ConeFire(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color); // ArcFxFeu.cpp
+	static void ConeElement(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color, EArcStyle Style); // ArcFxElements.cpp
+	static void BurstSteel(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life);    // ArcFxCoups.cpp
+	static void RingSteel(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life);     // ArcFxCoups.cpp
+	static void BurstElement(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life, EArcStyle Style); // ArcFxElements.cpp
+	static void RingElement(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life, EArcStyle Style);  // ArcFxElements.cpp
+
+	void Pose(FArcFxPart& P, float Time);
 
 	UPROPERTY()
 	TArray<FArcFxPart> Parts;
@@ -68,10 +92,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root = nullptr;
 
-	EArcFxKind Kind = EArcFxKind::Burst;
-	FLinearColor Color = FLinearColor::White;
 	float Life = 0.5f;
 	float Age = 0.f;
 	float LightPeak = 0.f;
-	int32 FillIndex = INDEX_NONE; // partie qui se remplit (alertes)
 };

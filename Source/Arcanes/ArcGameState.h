@@ -1,4 +1,4 @@
-﻿// État de partie répliqué (manche, boss, phase) + relais des effets visuels vers tous les joueurs.
+// État de partie répliqué (manche, boss, phase) + relais des effets visuels vers tous les joueurs.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -88,6 +88,14 @@ public:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastRing(FVector Loc, float Radius, FLinearColor Color);
+
+	/** Coup d'arme : croissant de pâte devant l'attaquant. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastSlash(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color);
+
+	/** Souffle ou vague devant le lanceur. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastCone(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastBeam(FVector A, FVector B, FLinearColor Color, bool bZigzag);

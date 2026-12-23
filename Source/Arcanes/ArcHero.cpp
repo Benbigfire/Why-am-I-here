@@ -673,9 +673,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		MeleeHit(A, Dir, A.Range + (AimTarget ? 80.f : 0.f), A.AngleDeg); // le petit pas vers la cible compte dans l'allonge
 		if (GS)
 		{
-			const FVector Front = GetActorLocation() + Dir * A.Range * 0.55f;
-			GS->MulticastBurst(Front, A.Range * 0.35f, A.Color);
-			GS->MulticastRing(Front - FVector(0, 0, 85), A.Range * 0.5f, A.Color);
+			GS->MulticastSlash(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
 		}
 		if (A.Element != EArcElement::None) ArcRules::ElementAt(W, GetActorLocation() + Dir * A.Range * 0.6f, A.Range * 0.4f, A.Element, this, A.Damage);
 		break;
@@ -712,11 +710,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		MeleeHit(A, Dir, A.Range, A.AngleDeg);
 		if (GS)
 		{
-			for (int32 i = 1; i <= 4; ++i)
-			{
-				const FVector P = GetActorLocation() + Dir * A.Range * (i / 4.5f);
-				GS->MulticastBurst(P, 70.f + 40.f * i, A.Color);
-			}
+			GS->MulticastCone(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
 			if (A.Element == EArcElement::Water) GS->MulticastSplash(GetActorLocation() + Dir * A.Range * 0.5f - FVector(0, 0, 80), A.Range * 0.4f);
 		}
 		const FVector Mid = GetActorLocation() + Dir * A.Range * 0.55f;

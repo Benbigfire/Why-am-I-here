@@ -1,0 +1,166 @@
+#include "ArcVitrine.h"
+#include "ArcAbilities.h"
+#include "ArcFx.h"
+#include "ArcGameMode.h"
+#include "ArcHero.h"
+#include "ArcIntro.h"
+#include "ArcMonster.h"
+#include "ArcProjectile.h"
+#include "ArcRules.h"
+#include "ArcZone.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
+
+namespace
+{
+	const float ShotTimes[] = { 0.05f, 0.12f, 0.2f, 0.32f, 0.5f, 0.85f };
+	constexpr float SceneLen = 1.5f;
+	const FVector Aim(520.f, 0.f, 0.f);
+}
+
+AArcVitrine::AArcVitrine()
+{
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+void AArcVitrine::StartIfAsked(UWorld* W)
+{
+	FString List;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("ArcVitrine="), List, false) || !W || W->GetNetMode() == NM_Client) return;
+	AArcVitrine* V = W->SpawnActor<AArcVitrine>();
+	if (!V) return;
+	List.ParseIntoArray(V->Names, TEXT(","));
+	V->Folder = FPaths::ProjectSavedDir() / TEXT("Vitrine");
+	FParse::Value(FCommandLine::Get(), TEXT("ArcVitrineDossier="), V->Folder);
+	FParse::Value(FCommandLine::Get(), TEXT("ArcVitrineZoom="), V->Zoom); // 1 = distance du jeu
+}
+
+void AArcVitrine::Clean()
+{
+	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AArcProjectile> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+	for (TActorIterator<AArcFx> It(GetWorld()); It; ++It) It->Destroy();
+}
+
+void AArcVitrine::Play(const FString& Name)
+{
+	UWorld* W = GetWorld();
+	APlayerController* PC = W->GetFirstPlayerController();
+	AArcHero* H = PC ? Cast<AArcHero>(PC->GetPawn()) : nullptr;
+	if (!H) return;
+	int32 Cut = Name.Len();
+	while (Cut > 0 && FChar::IsDigit(Name[Cut - 1])) --Cut;
+	const FString Kind = Name.Left(Cut);
+	const int32 N = Cut < Name.Len() ? FCString::Atoi(*Name.Mid(Cut)) : 0;
+	const FVector Ground = ArcRules::GroundPoint(W, Home + Aim * 0.8f + FVector(0, 0, 100));
+	const FVector Mid = Ground + FVector(0, 0, 60);
+	const FLinearColor Col = Arc::ElementColor(EArcElement(FMath::Clamp(N, 0, 6)));
+
+	if (Kind == TEXT("zone"))
+	{
+		FArcZoneSpec Z;
+		Z.Kind = EArcZoneKind(FMath::Clamp(N, 0, 9));
+		Z.Radius = 320.f; Z.Duration = 6.f; Z.Damage = 1.f; Z.Heal = 1.f;
+		Z.Element = Z.Kind == EArcZoneKind::StormCloud ? EArcElement::Lightning : EArcElement::None;
+		ArcRules::SpawnZone(W, Ground, Z, H);
+	}
+	else if (Kind == TEXT("burst")) AArcFx::Burst(W, Mid, 200.f, Col);
+	else if (Kind == TEXT("ring")) AArcFx::Ring(W, Ground, 320.f, Col);
+	else if (Kind == TEXT("beam")) AArcFx::Beam(W, Home + FVector(50, -200, 40), Mid + FVector(100, 250, 0), Col, 0.28f, true, 14.f);
+	else if (Kind == TEXT("souffle")) AArcFx::Cone(W, Home, FVector(1, 0, 0), 1000.f, 55.f, Arc::ElementColor(EArcElement::Fire));
+	else if (Kind == TEXT("alerte")) AArcFx::Telegraph(W, Ground, 300.f, 1.f);
+	else if (Kind == TEXT("alerteligne")) AArcFx::TelegraphLine(W, Ground - FVector(400, 0, 0), Ground + FVector(400, 0, 0), 220.f, 1.f);
+	else if (Kind == TEXT("pilier")) AArcFx::Pillar(W, Ground, 60.f, FLinearColor(1.f, 0.9f, 0.5f));
+	else if (Kind == TEXT("plouf")) AArcFx::Splash(W, Ground, 180.f, FLinearColor(0.5f, 0.75f, 1.f));
+	else if (Kind == TEXT("fumee")) AArcFx::Burst(W, Mid, 200.f, FLinearColor(0.8f, 0.85f, 0.9f));
+	else if (Kind == TEXT("crachat"))
+	{
+		FArcAbility A;
+		A.Id = TEXT("crachat"); A.Form = EArcForm::Projectile; A.Speed = 900; A.Size = 30; A.Element = EArcElement::Poison; A.Color = Arc::ElementColor(EArcElement::Poison); A.Life = 2;
+		AArcProjectile::Launch(W, A, Home + FVector(60, 0, 25), FVector(1, 0, 0), H);
+	}
+	else
+	{
+		// une cible pour que l'impact se voie ; elle ne bouge pas et ne meurt pas
+		if (AArcMonster* M = AArcMonster::SpawnMonster(W, EArcMonsterKind::Squelette, Ground + FVector(0, 0, 100), 100.f, 0.f))
+		{
+			M->SetActorTickEnabled(false);
+		}
+		// lance comme le ferait le joueur, mais sans recharge ni coût
+		FArcKit Kit = ArcData::BuildKit(FName(*Kind), {}, {});
+		if (Kit.Abilities.IsValidIndex(N) && Kit.Abilities[N].IsValid())
+		{
+			const FVector At = Kit.Abilities[N].Form == EArcForm::Melee ? Home + FVector(200, 0, 0) : Ground;
+			H->ExecuteAbility(Kit.Abilities[N], At, nullptr);
+		}
+	}
+}
+
+void AArcVitrine::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UWorld* W = GetWorld();
+	APlayerController* PC = W->GetFirstPlayerController();
+	AArcHero* H = PC ? Cast<AArcHero>(PC->GetPawn()) : nullptr;
+	if (!H || Names.Num() == 0) return;
+	if (AArcIntro* I = AArcIntro::Get(W)) { I->Skip(); return; }
+	Warm += DeltaSeconds;
+	if (Warm < 2.5f) return;
+#if WITH_EDITOR
+	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) { FPlatformProcess::Sleep(0.05f); return; }
+#endif
+	if (!Cam)
+	{
+		if (AArcGameMode* GM = W->GetAuthGameMode<AArcGameMode>()) GM->SetActorTickEnabled(false); // pas de vagues de monstres
+		H->bGodMode = true;
+		Home = H->GetActorLocation();
+		Cam = W->SpawnActor<ACameraActor>();
+		const FVector Off = FVector(-1118.f, 0.f, 1658.f) * Zoom;
+		Cam->SetActorLocationAndRotation(Home + Aim * 0.7f + Off, (-Off).Rotation());
+		Cam->GetCameraComponent()->SetFieldOfView(55.f);
+		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+		if (PC->GetHUD()) PC->GetHUD()->bShowHUD = false;
+		T = SceneLen;
+	}
+	if (PC->GetViewTarget() != Cam) PC->SetViewTarget(Cam);
+
+	T += DeltaSeconds;
+	const float Len = Pass == 0 ? 0.6f : SceneLen;
+	if (T >= Len)
+	{
+		Clean();
+		if (++Index >= Names.Num())
+		{
+			Index = 0;
+			if (++Pass > 1)
+			{
+				UE_LOG(LogTemp, Display, TEXT("VITRINE TERMINEE"));
+				FPlatformMisc::RequestExit(false);
+				Names.Reset();
+				return;
+			}
+		}
+		T = 0.f;
+		Shot = 0;
+		H->TeleportTo(Home, FRotator::ZeroRotator, false, true);
+		Play(Names[Index]);
+		return;
+	}
+	if (Pass == 1 && Shot < UE_ARRAY_COUNT(ShotTimes) && T >= ShotTimes[Shot] - 0.001f)
+	{
+		FScreenshotRequest::RequestScreenshot(Folder / FString::Printf(TEXT("%s_%d.png"), *Names[Index], Shot), false, false);
+		++Shot;
+	}
+}

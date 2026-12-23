@@ -1,5 +1,6 @@
-﻿#include "ArcGameState.h"
+#include "ArcGameState.h"
 #include "ArcFx.h"
+#include "ArcVitrine.h"
 #include "ArcHUD.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
@@ -44,6 +45,9 @@ void AArcGameState::BeginPlay()
 		FActorSpawnParameters P;
 		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Ambience = GetWorld()->SpawnActor<AArcAmbience>(AArcAmbience::StaticClass(), FTransform::Identity, P);
+#if !UE_BUILD_SHIPPING
+		AArcVitrine::StartIfAsked(GetWorld());
+#endif
 	}
 }
 
@@ -89,6 +93,18 @@ void AArcGameState::MulticastRing_Implementation(FVector Loc, float Radius, FLin
 {
 	AArcFx::Ring(GetWorld(), Loc, Radius, Color);
 	ArcSound::Play(this, EArcSfx::Thump, Loc, 0.6f);
+}
+
+void AArcGameState::MulticastSlash_Implementation(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color)
+{
+	AArcFx::Slash(GetWorld(), Loc, Dir, Range, AngleDeg, Color);
+	ArcSound::Play(this, EArcSfx::Whoosh, Loc, 0.7f);
+}
+
+void AArcGameState::MulticastCone_Implementation(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color)
+{
+	AArcFx::Cone(GetWorld(), Loc, Dir, Range, AngleDeg, Color);
+	ArcSound::Play(this, EArcSfx::Boom, Loc, 0.8f);
 }
 
 void AArcGameState::MulticastBeam_Implementation(FVector A, FVector B, FLinearColor Color, bool bZigzag)

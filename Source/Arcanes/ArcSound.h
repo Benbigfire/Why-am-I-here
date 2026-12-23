@@ -28,7 +28,7 @@ enum class EArcSfx : uint8
 	Drone,     // nappe grave du donjon (ambiance)
 	Anvil,     // marteau sur l'enclume (forge)
 	Chest,     // coffre au trésor
-	Descend,   // descente d'escalier
+	Descend,   // changement d'étage
 	Wind,      // courant d'air glacé (crypte)
 	Hit,       // coup qui touche (net et court)
 	HitHeavy,  // coup lourd qui touche

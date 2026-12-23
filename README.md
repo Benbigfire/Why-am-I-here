@@ -12,10 +12,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Cinématique d'ouverture** : gros plans sur les crânes de ceux venus avant vous, le bassin noir, un grand zoom
   arrière sur le donjon, puis la caméra redescend sur vos héros étendus au sol qui se relèvent. Espace, Échap ou A
   pour la passer ; `Arc_Intro` dans la console pour la revoir.
-- **Étages** : chaque étage dure 5 manches et se termine par un boss. Le boss vaincu, un **escalier** s'ouvre :
-  tout le groupe doit s'y tenir pour descendre. Chaque étage change d'ambiance (Égouts engloutis, Crypte gelée
-  aux feux bleus, Forge noyée rougeoyante, puis on recommence plus profond), de décor, de monstres favoris,
-  et cache un **coffre au trésor**.
+- **Une tour de cinq étages** : on se réveille au fond et on monte. Égouts engloutis (la pieuvre), Crypte gelée,
+  Forge noyée, Galerie des portraits (un gardien chacun), puis le Sommet à ciel ouvert, où attend le dragon. Un étage dure
+  3 manches plus son boss. Le boss vaincu, un **escalier** s'ouvre : tout le groupe doit s'y tenir pour monter.
+  Chaque étage a sa forme, son décor, ses monstres favoris, et cache un **coffre au trésor**.
 - **Carte au trésor** (en haut à droite, M ou Tab pour l'agrandir) : un parchemin aux bords brûlés qui se dessine
   à mesure que le groupe explore, avec un **X rouge** sur le coffre, un chemin en pointillés jusqu'à lui,
   puis jusqu'à l'escalier une fois le boss vaincu.
@@ -41,16 +41,16 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **L'eau éteint le feu**, partout : vague, pluie, flaque ou tir d'eau éteignent le sol en feu (celui du dragon aussi)
   et les alliés qui brûlent ; le feu ne prend pas sur l'eau. Un ennemi de feu mouillé ou poussé dans l'eau s'éteint,
   perd au moins 80 % de sa vie (15 % pour un boss) et ne peut plus lancer de feu tant qu'il n'a pas séché.
-- **Une map tirée au sort à chaque étage et à chaque partie** : un bassin central, un quai qui en fait le tour et cinq
-  salles (réveil, réserve d'huile, jardin de champignons, relais de foudre, sanctuaire), reliées par des canaux et des
-  ponts. Environ 1 100 m², tout est plat, on a pied partout dans l'eau, et tout point peut être rejoint à pied.
+- **Une map tirée au sort à chaque étage et à chaque partie** : cloisons, passages, fontaines et
+  décor des murs (portes, tableaux, bannières, grillages sur le dehors sauf au fond de la tour) changent à chaque fois.
+  Environ 1 150 m² par étage, tout est plat, on a pied partout dans l'eau, et tout point peut être rejoint à pied.
 - **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (volent à portée d'épée, s'éteignent dans l'eau),
   ogres, et des **mutants des égouts** : le mutant toxique empoisonne l'eau, l'anguillard l'électrifie.
-- **Boss** toutes les 5 manches :
-  - **La Matriarche des égouts** (manche 5) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules
+- **Boss** à la fin de chaque étage (4e manche) :
+  - **La Matriarche des égouts** (étage 1) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules
     dans l'eau près de vous, empoisonne les égouts et ne remonte à la surface que par moments.
     Tuer ses tentacules la blesse et la force à remonter. La foudre dans l'eau la frappe aussi.
-  - **Vorgath, Fléau de Cendre** (manche 10) : dragon qui tourne dans le ciel en crachant des traînées de feu,
+  - **Vorgath, Fléau de Cendre** (étage 5, au sommet) : dragon qui tourne dans le ciel en crachant des traînées de feu,
     et qui se pose toutes les 5 à 30 secondes. C'est au sol qu'il est vulnérable ; le geler ou l'étourdir le retient.
   - Ensuite les manches continuent sans fin et les boss reviennent plus forts.
 - **Coop en ligne** jusqu'à 4 joueurs (serveur d'écoute : un joueur héberge, les autres rejoignent).

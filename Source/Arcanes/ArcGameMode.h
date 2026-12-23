@@ -32,13 +32,14 @@ public:
 
 private:
 	void StartRound(int32 N);
-	void StartBoss(bool bDragon);
+	/** Le maître de l'étage : la Matriarche au fond, Vorgath au sommet, un gardien entre les deux. */
+	void StartBoss();
 	void EndRound();
 	void Defeat();
 	void ResetRun();
 	void OpenStairs();
 	void UpdateDescent(float DeltaSeconds);
-	void Descend();
+	void GoToFloor(int32 NewFloor);
 	void SpawnTreasure();
 	void ClearFloor();
 	void SpawnFromQueue();

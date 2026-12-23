@@ -104,7 +104,7 @@ void AArcArena::Fire(const FVector& At, bool bShadow)
 	if (Model)
 	{
 		Model->SetRelativeLocation(At);
-		Arc::SetColor(Model->BodyMID, Th.Kind == 1 ? FLinearColor(0.6f, 0.9f, 1.6f) : FLinearColor::White, 0.f);
+		Arc::SetColor(Model->BodyMID, FLinearColor::White, 0.f);
 		Braziers.Add(Model);
 	}
 	else
@@ -135,7 +135,7 @@ void AArcArena::BuildGeometry()
 {
 	using namespace ArcMap;
 	const FMap& M = CurrentMap();
-	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("dalle_1"), TEXT("corps"));
+	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
 	Dark = MakeISM(TEXT("Cube"), Th.Wall * 0.25f);
 	Stone = MakeISM(TEXT("Cube"), Th.Stone);
@@ -151,31 +151,40 @@ void AArcArena::BuildGeometry()
 	BarrierRound->SetVisibility(false);
 	BarrierRound->SetCollisionObjectType(ECC_WorldDynamic);
 
-	// ----- Sol à 0, fond de l'eau à -32, et rien d'autre : la map est plate -----
-	Box(Dark, -Half - 3000, Half + 3000, -Half - 3000, Half + 3000, Bottom, BedZ);
+	// ----- Sol à 0, fond de l'eau à -32, et rien d'autre : chaque étage est plat -----
+	if (M.Kind == EKind::Sommet)
+	{
+		// en haut de la tour, le vide commence derrière la palissade
+		const float D = (M.Rad + 110.f) / 50.f;
+		MakeISM(TEXT("Cylinder"), Th.Wall * 0.25f)->AddInstance(FTransform(FRotator::ZeroRotator, FVector(0, 0, BedZ - 1500.f), FVector(D, D, 30.f)), true);
+	}
+	else Box(Dark, -Half - 3000, Half + 3000, -Half - 3000, Half + 3000, Bottom, BedZ);
 	for (const FRect& R : M.Ground)
 	{
-		if (bClay) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, -7); // joints sombres entre les dalles
+		if (bClay) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, -7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 0);
 	}
 	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 0);
-	for (const FRect& R : M.Walls)
+
+	// ----- Murs : une barrière pour les personnages ; les hauts arrêtent aussi les tirs, on vise par-dessus les murets -----
+	auto Wall = [&](const FPt& C, float Yaw, float Thick, float Long, float High)
 	{
-		Box(Blocker, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 0);
-		Box(Barrier, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 900);
+		const FRotator R(0.f, Yaw, 0.f);
+		const FVector S(Thick / 100.f, Long / 100.f, 1.f);
+		Barrier->AddInstance(FTransform(R, FVector(C.X, C.Y, 430.f), FVector(S.X, S.Y, 9.4f)), true);
+		if (High > ShotH || !bClay) (bClay ? Blocker : Stone)->AddInstance(FTransform(R, FVector(C.X, C.Y, High * 0.5f), FVector(S.X, S.Y, High / 100.f)), true);
+	};
+	for (const FRim& R : M.Rim) Wall(R.C, R.Yaw, 84.f, 212.f, R.H);
+	for (const FWall& W : M.Inner)
+	{
+		const float Long = FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y));
+		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H);
 	}
 
 	// ----- Décor -----
 	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f };
 	for (const FItem& I : M.Items)
 	{
-		if (FCStringAnsi::Strcmp(I.Name, "mur") == 0 && I.SZ > 0.5f)
-		{
-			// mur haut : arrête aussi les projectiles (230 : trop haut pour être escaladé)
-			const bool bAlongY = I.Yaw == 180.f;
-			const float DX = bAlongY ? 42.f : 100.f, DY = bAlongY ? 100.f : 42.f;
-			Box(bClay ? Blocker : Stone, I.X - DX, I.X + DX, I.Y - DY, I.Y + DY, 0, 230);
-		}
 		FLinearColor Tint = Tints[int32(I.Tint)];
 		if (Th.Kind == 1 && I.Tint == ETint::Blanc) Tint = Th.Clay();
 		Decor(ANSI_TO_TCHAR(I.Name), FVector(I.X, I.Y, I.Z), I.Yaw, FVector(I.SX, I.SY, I.SZ), Tint);
@@ -184,7 +193,7 @@ void AArcArena::BuildGeometry()
 	{
 		BarrierRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, 450), FVector(P.R / 50.f, P.R / 50.f, 9.f)), true);
 		// Seuls les vrais piliers arrêtent les tirs ; on tire par-dessus les caisses et les braseros.
-		if (P.H > 210.f) BlockerRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
+		if (P.H > ShotH) BlockerRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
 		if (!bClay) Stone->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
 	}
 
@@ -194,15 +203,15 @@ void AArcArena::BuildGeometry()
 	const FLinearColor Spark(0.4f, 0.8f, 1.f);
 	for (const FPt& P : M.Metal)
 	{
-		Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 275), FVector(0.6f), FRotator::ZeroRotator, Spark, 4.f)->SetCastShadow(false);
-		Light(ToVector(P, 320), Spark, 30.f, 600.f, false);
+		Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 200), FVector(0.6f), FRotator::ZeroRotator, Spark, 4.f)->SetCastShadow(false);
+		Light(ToVector(P, 245), Spark, 30.f, 600.f, false);
 		if (GS) GS->MetalPoints.Add(ToVector(P));
 	}
 }
 
 void AArcArena::BuildThemeDecor()
 {
-	if (Th.Kind == 0) return;
+	if (Th.Kind != 1 && Th.Kind != 2) return;
 	// Crypte : cristaux de givre au pied des murs. Forge : fissures de braise au sol. Sans collision.
 	for (int32 i = 0, Placed = 0; i < 400 && Placed < 24; ++i)
 	{
@@ -282,14 +291,33 @@ void AArcArena::BuildLighting()
 	int32 Shadows = 0;
 	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows++ < 6);
 	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 70) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false);
+	// clair de lune au pied des grillages
+	for (const ArcMap::FPt& P : M.Windows) Light(ToVector(P, 130), FLinearColor(0.45f, 0.6f, 1.f), 14.f, 500.f, false);
 }
 
 void AArcArena::SpawnWaters()
 {
 	UWorld* W = GetWorld();
 	if (!W || W->GetNetMode() == NM_Client) return;
-	for (const ArcMap::FRect& D : CurrentMap().Water)
+	// Les nappes qui se touchent forment un seul plan d'eau : la foudre et le poison y courent, pas d'une fontaine à l'autre.
+	const std::vector<ArcMap::FRect>& Rects = CurrentMap().Water;
+	TArray<int32> Group;
+	for (int32 i = 0; i < int32(Rects.size()); ++i) Group.Add(i + 1);
+	for (bool bAgain = true; bAgain;)
 	{
+		bAgain = false;
+		for (int32 i = 0; i < Group.Num(); ++i) for (int32 j = 0; j < i; ++j)
+		{
+			const ArcMap::FRect& A = Rects[i];
+			const ArcMap::FRect& B = Rects[j];
+			if (Group[i] == Group[j] || A.X0 > B.X1 || B.X0 > A.X1 || A.Y0 > B.Y1 || B.Y0 > A.Y1) continue;
+			Group[i] = Group[j] = FMath::Min(Group[i], Group[j]);
+			bAgain = true;
+		}
+	}
+	for (int32 k = 0; k < Group.Num(); ++k)
+	{
+		const ArcMap::FRect& D = Rects[k];
 		const FTransform T(FVector((D.X0 + D.X1) * 0.5f, (D.Y0 + D.Y1) * 0.5f, ArcMap::WaterZ));
 		AArcWater* Wt = W->SpawnActorDeferred<AArcWater>(AArcWater::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!Wt) continue;
@@ -297,7 +325,7 @@ void AArcArena::SpawnWaters()
 		Wt->Max = FVector2D(D.X1, D.Y1);
 		Wt->SurfaceZ = ArcMap::WaterZ;
 		Wt->FloorZ = ArcMap::BedZ;
-		Wt->Group = 1; // tout est relié : la foudre et le poison courent dans toute l'eau
+		Wt->Group = Group[k];
 		Wt->FinishSpawning(T);
 	}
 }
@@ -348,6 +376,16 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	for (const ArcMap::FRect& R : GMap.Ground) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 0 });
 	for (const ArcMap::FRect& R : GMap.Water) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 1 });
 	for (const ArcMap::FRect& R : GMap.Bridges) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 4 });
+	for (const ArcMap::FWall& W : GMap.Inner)
+	{
+		// les cloisons sont de biais : une ligne de petits carrés sur la mini-carte
+		const int32 K = FMath::Max(1, FMath::CeilToInt((FMath::Abs(W.B.X - W.A.X) + FMath::Abs(W.B.Y - W.A.Y)) / 70.f));
+		for (int32 k = 0; k <= K; ++k)
+		{
+			const float T = float(k) / K, X = FMath::Lerp(W.A.X, W.B.X, T), Y = FMath::Lerp(W.A.Y, W.B.Y, T);
+			GRects.Add({ X - W.T, X + W.T, Y - W.T, Y + W.T, 5 });
+		}
+	}
 }
 
 float AArcArena::MapExtent() { return ArcMap::Half; }
@@ -386,15 +424,15 @@ FVector AArcArena::HeroSpawn(int32 Index)
 FArcFloorTheme AArcArena::Theme(int32 InFloor)
 {
 	FArcFloorTheme R;
-	R.Kind = (FMath::Max(1, InFloor) - 1) % 3;
+	R.Kind = (FMath::Max(1, InFloor) - 1) % ArcMap::Floors;
 	switch (R.Kind)
 	{
-	case 1: // Crypte gelée : pierre pâle, givre, feux bleus
+	case 1: // Crypte gelée : pierre pâle, givre, feux chauds sur la pierre froide
 		R.Name = TEXT("La Crypte gelée");
 		R.Stone = FLinearColor(0.32f, 0.36f, 0.42f); R.Wall = FLinearColor(0.12f, 0.14f, 0.2f);
 		R.Moss = FLinearColor(0.7f, 0.76f, 0.82f); R.Wood = FLinearColor(0.25f, 0.22f, 0.22f);
 		R.Bone = FLinearColor(0.85f, 0.88f, 0.9f);
-		R.Fog = FLinearColor(0.25f, 0.32f, 0.45f); R.Flame = FLinearColor(0.45f, 0.75f, 1.f);
+		R.Fog = FLinearColor(0.25f, 0.32f, 0.45f); R.Flame = FLinearColor(1.f, 0.6f, 0.28f);
 		R.Moon = FLinearColor(0.75f, 0.85f, 1.f); R.Sky = FLinearColor(0.6f, 0.72f, 1.f);
 		R.FogDensity = 0.05f; R.MoonIntensity = 4.f;
 		break;
@@ -406,6 +444,24 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Fog = FLinearColor(0.25f, 0.09f, 0.04f); R.Flame = FLinearColor(1.f, 0.4f, 0.1f);
 		R.Moon = FLinearColor(1.f, 0.6f, 0.4f); R.Sky = FLinearColor(0.6f, 0.35f, 0.25f);
 		R.FogDensity = 0.04f; R.MoonIntensity = 2.f;
+		break;
+	case 3: // Galerie des portraits : tapis, bougies, lune par les grillages
+		R.Name = TEXT("La Galerie des portraits");
+		R.Stone = FLinearColor(0.2f, 0.17f, 0.18f); R.Wall = FLinearColor(0.12f, 0.09f, 0.11f);
+		R.Moss = FLinearColor(0.2f, 0.18f, 0.2f); R.Wood = FLinearColor(0.3f, 0.18f, 0.1f);
+		R.Bone = FLinearColor(0.82f, 0.75f, 0.62f);
+		R.Fog = FLinearColor(0.12f, 0.09f, 0.16f); R.Flame = FLinearColor(1.f, 0.62f, 0.27f);
+		R.Moon = FLinearColor(0.7f, 0.65f, 1.f); R.Sky = FLinearColor(0.6f, 0.55f, 0.85f);
+		R.FogDensity = 0.03f; R.MoonIntensity = 3.f;
+		break;
+	case 4: // Sommet : à ciel ouvert, pleine lune
+		R.Name = TEXT("Le Sommet de la tour");
+		R.Stone = FLinearColor(0.18f, 0.19f, 0.23f); R.Wall = FLinearColor(0.1f, 0.1f, 0.13f);
+		R.Moss = FLinearColor(0.15f, 0.18f, 0.18f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
+		R.Bone = FLinearColor(0.85f, 0.8f, 0.7f);
+		R.Fog = FLinearColor(0.12f, 0.17f, 0.3f); R.Flame = FLinearColor(1.f, 0.5f, 0.18f);
+		R.Moon = FLinearColor(0.7f, 0.8f, 1.f); R.Sky = FLinearColor(0.5f, 0.62f, 1.f);
+		R.FogDensity = 0.02f; R.MoonIntensity = 5.f;
 		break;
 	default: // Égouts engloutis
 		R.Name = TEXT("Les Égouts engloutis");
@@ -423,5 +479,5 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 FString AArcArena::FloorName(int32 InFloor)
 {
 	const FString Base = Theme(InFloor).Name;
-	return InFloor > 3 ? FString::Printf(TEXT("%s, profondeur %d"), *Base, InFloor) : Base;
+	return InFloor > ArcMap::Floors ? FString::Printf(TEXT("%s, tour %d"), *Base, (InFloor - 1) / ArcMap::Floors + 1) : Base;
 }

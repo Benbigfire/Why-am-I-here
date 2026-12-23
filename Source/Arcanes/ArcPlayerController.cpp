@@ -375,7 +375,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
-		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : descendre à l'étage suivant | M ou Tab : grande carte"),
+		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)
 	{

@@ -1,7 +1,7 @@
-// L'étage du donjon, construit en code au lancement (aucune carte à créer).
-// Le plan vient de ArcMapCore (génération sans Unreal, vérifiable avec Outils/ApercuMap) : un bassin central,
-// un quai qui en fait le tour, cinq salles, des canaux et des ponts, sur 50 m de côté au plus.
-// Tout est plat ; l'eau n'est qu'une marche de 32 cm où tout le monde a pied et peut se battre.
+// L'étage de la tour, construit en code au lancement (aucune carte à créer).
+// Le plan vient de ArcMapCore (génération sans Unreal, vérifiable avec Outils/ApercuMap) : cinq étages ronds d'une
+// quarantaine de mètres, du bassin de la pieuvre au fond jusqu'au sommet à ciel ouvert où attend le dragon.
+// Chaque étage est plat ; l'eau n'est qu'une marche de 32 cm où tout le monde a pied et peut se battre.
 // Chaque partie tire sa graine : l'étage change à chaque fois, mais il est identique chez tous les joueurs.
 #pragma once
 
@@ -19,14 +19,14 @@ struct FArcFloorTheme
 	FString Name;
 	FLinearColor Stone, Wall, Moss, Wood, Bone;
 	/** Teinte du décor en pâte : les modèles ont leurs couleurs, l'étage les réchauffe ou les refroidit. */
-	FLinearColor Clay() const { return Kind == 1 ? FLinearColor(0.85f, 1.05f, 1.35f) : Kind == 2 ? FLinearColor(0.95f, 0.65f, 0.5f) : FLinearColor(1.f, 1.f, 1.f); }
+	FLinearColor Clay() const { return Kind == 1 ? FLinearColor(0.85f, 1.05f, 1.35f) : Kind == 2 ? FLinearColor(1.05f, 0.82f, 0.74f) : Kind == 3 ? FLinearColor(1.1f, 0.92f, 0.95f) : Kind == 4 ? FLinearColor(0.9f, 0.97f, 1.15f) : FLinearColor(1.f, 1.f, 1.f); }
 	/** La pierre des modèles est très foncée : éclaircie pour que le sol et les murs restent lisibles de nuit. */
 	FLinearColor ClayStone() const { return Clay() * 1.6f; }
 	FLinearColor ClayMoss() const { return Kind == 1 ? FLinearColor(3.f, 3.3f, 3.6f) : Kind == 2 ? FLinearColor(1.3f, 1.1f, 1.f) : FLinearColor(0.9f, 1.5f, 0.6f); }
 	FLinearColor Fog, Flame, Moon, Sky;
 	float FogDensity = 0.035f;
 	float MoonIntensity = 3.f;
-	int32 Kind = 0; // 0 égouts, 1 crypte gelée, 2 forge noyée
+	int32 Kind = 0; // 0 égouts (pieuvre), 1 crypte, 2 forge, 3 galerie, 4 sommet (dragon)
 };
 
 /** Rectangle de la mini-carte (coordonnées monde). */

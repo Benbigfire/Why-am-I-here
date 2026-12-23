@@ -19,6 +19,12 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
 
+namespace
+{
+	/** Trois manches, puis le maître de l'étage. */
+	constexpr int32 RoundsPerFloor = 4;
+}
+
 AArcGameMode::AArcGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -116,6 +122,8 @@ EArcMonsterKind AArcGameMode::RollKind() const
 	// chaque étage a ses habitants favoris : squelettes dans la crypte, follets et armures dans la forge
 	auto Weight = [Theme](const FW& E)
 	{
+		// les anguilles vivent dans le grand bassin : pas de quoi nager dans une fontaine
+		if (Theme != 0 && E.K == EArcMonsterKind::Anguille) return 0.f;
 		if (Theme == 1 && E.K == EArcMonsterKind::Squelette) return E.W * 2.5f;
 		if (Theme == 2 && (E.K == EArcMonsterKind::Follet || E.K == EArcMonsterKind::Armure)) return E.W * 2.f;
 		if (Theme == 0 && (E.K == EArcMonsterKind::Mutant || E.K == EArcMonsterKind::Anguille)) return E.W * 1.5f;
@@ -126,7 +134,7 @@ EArcMonsterKind AArcGameMode::RollKind() const
 	float Pick = FMath::FRand() * Total;
 	for (const FW& E : Table)
 	{
-		if (R < E.MinRound) continue;
+		if (R < E.MinRound || Weight(E) <= 0.f) continue;
 		Pick -= Weight(E);
 		if (Pick <= 0.f) return E.K;
 	}
@@ -160,21 +168,21 @@ void AArcGameMode::StartRound(int32 N)
 	bWaitingNext = false;
 	RefreshOil();
 
-	if (N % 5 == 0)
+	if (N % RoundsPerFloor == 0)
 	{
-		StartBoss(((N / 5) % 2) == 0);
+		StartBoss();
 		return;
 	}
 	G->Phase = EArcPhase::Fight;
-	const int32 Count = 8 + N * 4 + 3 * FMath::Max(0, NumHeroes(false) - 1);
+	const int32 Count = FMath::Min(8 + N * 4, 44) + 3 * FMath::Max(0, NumHeroes(false) - 1); // plafonné : la tour compte 20 manches
 	Queue.Reset();
 	for (int32 i = 0; i < Count; ++i) Queue.Add(RollKind());
-	if (N % 4 == 0 || N >= 7) Queue.Add(EArcMonsterKind::Ogre);
+	if (N % RoundsPerFloor == RoundsPerFloor - 1 || N >= 7) Queue.Add(EArcMonsterKind::Ogre);
 	SpawnCd = 0.5f;
 	G->MulticastAnnounce(FString::Printf(TEXT("Manche %d"), N), FString::Printf(TEXT("%d ennemis approchent"), Queue.Num()), FLinearColor(0.9f, 0.85f, 0.75f));
 }
 
-void AArcGameMode::StartBoss(bool bDragon)
+void AArcGameMode::StartBoss()
 {
 	AArcGameState* G = GS();
 	UWorld* W = GetWorld();
@@ -182,8 +190,10 @@ void AArcGameMode::StartBoss(bool bDragon)
 	Queue.Reset();
 	const float HM = HealthScale() * (1.f + 0.4f * BossesBeaten);
 	const float DM = DamageScale();
+	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
 	AArcMonster* B = nullptr;
-	if (!bDragon)
+	FString Name;
+	if (Kind == 0)
 	{
 		const FArcMonsterDef& D = AArcMonster::Def(EArcMonsterKind::Pieuvre);
 		const FTransform T(FRotator(0, -90, 0), AArcArena::PoolCenter() + FVector(0, 0, D.HalfHeight * 0.2f));
@@ -195,7 +205,7 @@ void AArcGameMode::StartBoss(bool bDragon)
 		B = O;
 		G->MulticastAnnounce(TEXT("La Matriarche des égouts"), TEXT("Tuez ses tentacules, électrifiez l'eau"), FLinearColor(0.75f, 0.35f, 0.95f));
 	}
-	else
+	else if (Kind == 4)
 	{
 		const FTransform T(FRotator::ZeroRotator, FVector(1700, 0, 1500));
 		AArcBossDragon* Dr = W->SpawnActorDeferred<AArcBossDragon>(AArcBossDragon::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -206,8 +216,23 @@ void AArcGameMode::StartBoss(bool bDragon)
 		B = Dr;
 		G->MulticastAnnounce(TEXT("Vorgath, Fléau de Cendre"), TEXT("Frappez-le quand il se pose"), FLinearColor(1.f, 0.45f, 0.1f));
 	}
+	else
+	{
+		// gardien de l'étage : un habitant du donjon, bien plus coriace
+		struct FGuard { EArcMonsterKind K; const TCHAR* Name; const TCHAR* Hint; float Health; };
+		const FGuard Guards[] = {
+			{ EArcMonsterKind::Armure, TEXT("Le Gardien des tombes"), TEXT("Son métal attire la foudre"), 12.f },
+			{ EArcMonsterKind::Ogre, TEXT("Le Maître de forge"), TEXT("Reculez quand il lève sa masse"), 7.f },
+			{ EArcMonsterKind::Ogre, TEXT("Le Conservateur"), TEXT("Ne touchez pas aux tableaux"), 8.f },
+		};
+		const FGuard& D = Guards[FMath::Clamp(Kind - 1, 0, 2)];
+		B = AArcMonster::SpawnMonster(W, D.K, AArcArena::Safe(AArcArena::StairsSpot(G->Floor), 90.f), HM * D.Health, DM);
+		if (B) B->bBoss = true;
+		Name = D.Name;
+		G->MulticastAnnounce(Name, D.Hint, AArcArena::Theme(G->Floor).Flame);
+	}
 	G->Boss = B;
-	G->BossName = B ? B->GetDisplayName() : FString();
+	G->BossName = !Name.IsEmpty() ? Name : B ? B->GetDisplayName() : FString();
 	// quelques sbires pour l'ambiance
 	for (int32 i = 0; i < 4 + NumHeroes(false); ++i) Queue.Add(EArcMonsterKind::Gobelin);
 	SpawnCd = 4.f;
@@ -243,7 +268,7 @@ void AArcGameMode::SpawnFromQueue()
 	for (int32 i = 0; i < Burst; ++i)
 	{
 		const EArcMonsterKind K = Queue.Pop();
-		const bool bAqua = AArcMonster::Def(K).bAquatic;
+		const bool bAqua = AArcMonster::Def(K).bAquatic && Water.Num() > 0;
 		FVector P = bAqua ? Pick(Water) : Base;
 		P += FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0);
 		P = AArcArena::Safe(P, AArcMonster::Def(K).Radius + 5.f);
@@ -477,10 +502,11 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 	{
 		++BossesBeaten;
 		const bool bDragon = M->Kind == EArcMonsterKind::Dragon;
+		const bool bGuard = !bDragon && M->Kind != EArcMonsterKind::Pieuvre;
 		if (G)
 		{
 			G->Boss = nullptr;
-			G->MulticastAnnounce(FString::Printf(TEXT("%s est vaincu%s"), *M->GetDisplayName(), bDragon ? TEXT("") : TEXT("e")), TEXT("Butin légendaire !"), FLinearColor(1.f, 0.85f, 0.3f));
+			G->MulticastAnnounce(FString::Printf(TEXT("%s est vaincu%s"), *G->BossName, bDragon || bGuard ? TEXT("") : TEXT("e")), bGuard ? TEXT("Le passage est libre") : TEXT("Butin légendaire !"), FLinearColor(1.f, 0.85f, 0.3f));
 		}
 		for (TActorIterator<AArcMonster> It(W); It; ++It)
 		{
@@ -490,7 +516,8 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		const FName Weapon = bDragon ? FName(TEXT("croc_vorgath")) : FName(TEXT("trident"));
 		const FName Relic = bDragon ? FName(TEXT("relique_souffle")) : FName(TEXT("relique_tentacules"));
 		const int32 N = FMath::Max(1, NumHeroes(false));
-		for (int32 i = 0; i < N; ++i)
+		if (bGuard) for (int32 i = 0; i < N; ++i) DropRandomItem(At + FVector(i * 160.f, 0, 0), FMath::FRand() < 0.35f);
+		else for (int32 i = 0; i < N; ++i)
 		{
 			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FVector(i * 200.f, -150, 0), 50.f), EArcPickupKind::Item, Weapon);
 			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FVector(i * 200.f, 150, 0), 50.f), EArcPickupKind::Item, Relic);
@@ -571,22 +598,25 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		Queue.Reset();
 		const bool bDragon = Arg.ToLower() == TEXT("dragon");
-		if (G) G->Round = bDragon ? 10 : 5;
+		if (!G) return;
+		// chaque grand boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel
+		if (AArcArena::Theme(G->Floor).Kind != (bDragon ? 4 : 0)) GoToFloor(bDragon ? 5 : 1);
+		G->Round = G->Floor * RoundsPerFloor;
 		bWaitingNext = false;
-		StartBoss(bDragon);
+		StartBoss();
 	}
 	else if (Cmd == TEXT("classe") && H)
 	{
 		H->SetClass(FName(*Arg.ToLower()));
 	}
-	else if (Cmd == TEXT("etage"))
+	else if (Cmd == TEXT("etage") && G)
 	{
-		Descend();
+		GoToFloor(G->Floor + 1);
 	}
 }
 
 // ------------------------------------------------------------------------------------------------
-// Étages : trésor, escalier, descente
+// Étages : trésor, escalier, montée
 // ------------------------------------------------------------------------------------------------
 
 void AArcGameMode::SpawnTreasure()
@@ -616,6 +646,7 @@ void AArcGameMode::OpenStairs()
 	for (AArcMonster* M : Left) M->Kill(nullptr);
 	Queue.Reset();
 
+	const bool bTop = AArcArena::Theme(G->Floor).Kind == 4;
 	G->Phase = EArcPhase::Descent;
 	G->bStairsOpen = true;
 	bWaitingNext = true;
@@ -631,7 +662,7 @@ void AArcGameMode::OpenStairs()
 		else H->Heal(H->GetMaxHealth());
 	}
 	RespawnAt.Reset();
-	G->MulticastAnnounce(TEXT("Un escalier s'ouvre dans le noir"), TEXT("Ramassez le butin, puis réunissez tout le groupe sur l'escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
+	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Ramassez le butin, puis réunissez tout le groupe sur l'escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
 }
 
 void AArcGameMode::UpdateDescent(float DeltaSeconds)
@@ -656,7 +687,7 @@ void AArcGameMode::UpdateDescent(float DeltaSeconds)
 	if (Needed > 0 && On >= Needed)
 	{
 		DescendHold += DeltaSeconds;
-		if (DescendHold >= 2.5f) Descend();
+		if (DescendHold >= 2.5f) GoToFloor(G->Floor + 1);
 	}
 	else
 	{
@@ -673,13 +704,13 @@ void AArcGameMode::ClearFloor()
 	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
 }
 
-void AArcGameMode::Descend()
+void AArcGameMode::GoToFloor(int32 NewFloor)
 {
 	AArcGameState* G = GS();
 	if (!G) return;
 	ClearFloor();
 	G->Boss = nullptr;
-	G->Floor += 1;
+	G->Floor = FMath::Max(1, NewFloor);
 	G->bTreasureFound = false;
 	G->bStairsOpen = false;
 	G->OnStairs = 0;

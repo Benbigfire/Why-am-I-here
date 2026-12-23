@@ -1,22 +1,24 @@
 """Image d'aperçu d'une map (JSON de ./verif json) avec les modèles .glb du jeu et les personnages de Art/source.
-python3 rendu.py map.json sortie.png largeur qualité vue thème [cx cy distance]   vue : jeu | plan | tour (sortie = dossier, puis nombre d'images) ; cx, cy en repère Unreal (cm)"""
+python3 rendu.py map.json sortie.png largeur qualité vue thème(0 à 4) [cx cy distance]   vue : jeu | plan | tour (sortie = dossier, puis nombre d'images) ; après la distance : fichier des personnages, puis angle de la vue plan ; cx, cy en repère Unreal (cm)"""
 import sys, json, os
 ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art')
 sys.path.insert(0, os.path.join(ART, 'source')); sys.path.insert(0, '/home/user/art')
 from chars import *
 js, out, w, spp, vue, th = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
 J = json.load(open(js)); reset(); R.seed(4)
-FEU = ['#ff8430', '#5aa8ff', '#ff5a1c'][th]; EAU = '#0a3f48'; EAUL = '#0fa89a'
-CIEL = ['#6a9bd0', '#9cc4ff', '#c07050'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (.95, .65, .5)][th]
-TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG)}
+FEU = ['#ff8430', '#ff9a4c', '#ff6a26', '#ffa040', '#ff7a30'][th]; EAU = '#0a3f48'; EAUL = '#0fa89a'
+CIEL = ['#6a9bd0', '#9cc4ff', '#a07c8c', '#a090c8', '#8fb0ff'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (1.05, .82, .74), (1.1, .92, .95), (.9, .97, 1.15)][th]
+TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1), (1, 1, 1), (1, 1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG)}
 P = lambda x, y, z=0: (y / 100, x / 100, z / 100)
 
 def argile(t):
     m = D.materials.new('argile%d' % t); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']
     c = N.new('ShaderNodeVertexColor'); c.layer_name = 'Color'
     k = N.new('ShaderNodeVectorMath'); k.operation = 'MULTIPLY'; k.inputs[1].default_value = TINT[t]
-    L.new(c.outputs[0], k.inputs[0]); L.new(k.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .75
-    L.new(c.outputs[0], b.inputs['Emission Color']); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = 1.2
+    L.new(c.outputs[0], k.inputs[0])
+    z = N.new('ShaderNodeMix'); z.data_type = 'RGBA'; z.inputs[7].default_value = (0, 0, 0, 1)  # ce qui brille ne prend pas la lumière
+    L.new(c.outputs[1], z.inputs[0]); L.new(k.outputs[0], z.inputs[6]); L.new(z.outputs[2], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .75
+    L.new(c.outputs[0], b.inputs['Emission Color']); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = .75
     L.new(c.outputs[1], q.inputs[0]); L.new(q.outputs[0], b.inputs['Emission Strength'])
     n = N.new('ShaderNodeTexImage'); n.image = D.images.load(os.path.join(ART, 'argile_normal.png'), check_existing=True); n.image.colorspace_settings.name = 'Non-Color'
     nm = N.new('ShaderNodeNormalMap'); nm.inputs[0].default_value = .8; L.new(n.outputs[0], nm.inputs[1]); L.new(nm.outputs[0], b.inputs['Normal'])
@@ -37,16 +39,26 @@ def pose(nom, x, y, z, yaw, sx, sy, sz, t):
 for i in J['items']: pose(*i)
 def pave(r, z0, z1, m): box(((r[2] + r[3]) / 200, (r[0] + r[1]) / 200, (z0 + z1) / 200), ((r[3] - r[2]) / 100, (r[1] - r[0]) / 100, (z1 - z0) / 100), m, bevel=0)
 noir = mat('#0a0b0e', .95, wear=0, bump=0)
-box((0, 0, -1.2), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
-for r in J['ground']: pave(r, -60, -7, noir)
+box((0, 0, -1.2 if th != 4 else -70), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
+if th != 4:
+    for r in J['ground']: pave(r, -60, -7, noir)
+else:
+    # le sommet : la tour s'arrête là, le vide autour
+    cyl((0, 0, -60), J['rad'] / 100 + 1.1, J['rad'] / 100 + 1.1, 59.9, noir, seg=96, bevel=0)
+    m = D.materials.new('nuages'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Roughness'].default_value = 1
+    g = N.new('ShaderNodeNewGeometry'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = .055; n.inputs['Detail'].default_value = 5; r = N.new('ShaderNodeValToRGB')
+    r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (*lin('#070a14'), 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (*lin('#48608c'), 1)
+    L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
+    box((0, 0, -14), (400, 400, .1), m, bevel=0)
 W = D.materials.new('eau'); W.use_nodes = True; b = W.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*lin(EAU), 1); b.inputs['Roughness'].default_value = .14
 b.inputs['Emission Color'].default_value = (*lin(EAUL), 1); b.inputs['Emission Strength'].default_value = .09
 n = W.node_tree.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.6; tc = W.node_tree.nodes.new('ShaderNodeNewGeometry'); bp = W.node_tree.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .5; bp.inputs['Distance'].default_value = .1
 W.node_tree.links.new(tc.outputs['Position'], n.inputs['Vector']); W.node_tree.links.new(n.outputs['Fac'], bp.inputs['Height']); W.node_tree.links.new(bp.outputs[0], b.inputs['Normal'])
 for r in J['water']: pave(r, -24, -12, W)
-for x, y in J['metal']: sph(P(x, y, 275), (.3, .3, .3), mat('#6ad0ff', emit=1.25)); plight(P(x - 30, y, 320), '#6ad0ff', 60, .2)
-for x, y in J['fires']: pose('brasero', x, y, 0, 180, 1.15, 1.15, 1.15, 0 if th != 1 else 3); plight(P(x, y, 200), FEU, 420, .25)
+for x, y in J['metal']: sph(P(x, y, 200), (.3, .3, .3), mat('#6ad0ff', emit=1.25)); plight(P(x - 30, y, 245), '#6ad0ff', 60, .2)
+for x, y in J['fires']: pose('brasero', x, y, 0, 180, 1.15, 1.15, 1.15, 0); plight(P(x, y, 225), FEU, 900, .2)
 for x, y in J['candles']: plight(P(x - 75, y - 60, 70), FEU, 14, .06)
+for x, y in J.get('windows', []): plight(P(x, y, 130), '#8fb4ff', 26, .3)
 huile = mat('#1c1009', .3, wear=0, bump=.1)
 for x, y in J['oil']:
     v = [P(x, y, 3)] + [P(x + 100 * k * math.cos(a), y + 100 * k * math.sin(a), 3) for a, k in ((i / 48 * 6.2832, 1.7 + .25 * math.sin(i * .39 + x) + .2 * math.sin(i * .92)) for i in range(48))]
@@ -69,7 +81,7 @@ for l in open(sys.argv[10]) if len(sys.argv) > 10 else []:
 if vue == 'tour':
     # tour complet de la map en images fixes : sortie = dossier, qualité = échantillons, thème, puis nombre d'images
     n = int(sys.argv[7]); os.makedirs(out, exist_ok=True)
-    area((-14, 10, 30), (0, 0, 0), CIEL, 5200, 22); area((10, -24, 24), (0, 0, 0), '#ffc890', 4200, 16)
+    area((-14, 10, 30), (0, 0, 0), CIEL, 4600, 22); area((10, -24, 24), (0, 0, 0), '#ffb070', 5200, 16)
     c = camera((0, -40, 40), (0, 0, 0), fov=45); s_ = bpy.context.scene; s_.render.use_persistent_data = True
     for k in range(n):
         u = 2 * math.pi * k / n; d = 47; p = math.radians(50)
@@ -78,9 +90,9 @@ if vue == 'tour':
     sys.exit()
 cx, cy, dist = [float(a) for a in sys.argv[7:10]] if len(sys.argv) > 9 else (0, 0, 6200)
 if vue == 'plan':
-    area((-14, 10, 30), (0, 0, 0), CIEL, 5200, 22); area((10, -24, 24), (0, 0, 0), '#ffc890', 4200, 16); fov = 45; pit = 68
+    area((-14, 10, 30), (0, 0, 0), CIEL, 4600, 22); area((10, -24, 24), (0, 0, 0), '#ffb070', 5200, 16); fov = 45; pit = 68 if len(sys.argv) < 12 else float(sys.argv[11])
 else:
-    X, Y, _ = P(cx, cy); area((X - 5, Y + 4, 12), (X, Y, 0), CIEL, 560, 8); area((X + 5, Y - 8, 10), (X, Y, 0), '#d8c8b0', 420, 7); fov = 55; pit = 56
+    X, Y, _ = P(cx, cy); area((X - 5, Y + 4, 12), (X, Y, 0), CIEL, 480, 8); area((X + 5, Y - 8, 10), (X, Y, 0), '#ffc48c', 620, 7); fov = 55; pit = 56
 t = P(cx, cy, 60); d = dist / 100; p = math.radians(pit)
 camera((t[0], t[1] - d * math.cos(p), t[2] + d * math.sin(p)), t, fov=fov)
-render(out, w, w if vue == 'plan' else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)
+render(out, w, w if vue == 'plan' and pit > 60 else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)

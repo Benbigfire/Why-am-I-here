@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <queue>
 
 namespace ArcMap
@@ -27,24 +28,35 @@ namespace ArcMap
 		FPt Mid(int i, int j) { return { (i + 0.5f) * Cell - Half, (j + 0.5f) * Cell - Half }; }
 		bool In(int i, int j) { return i >= 0 && j >= 0 && i < N && j < N; }
 
+		FPt Polar(float A, float D) { return { std::cos(A) * D, std::sin(A) * D }; }
+		float Deg(float A) { return A * 180.f / Pi; }
+
+		float SegDist(FPt P, FPt A, FPt B)
+		{
+			const float Dx = B.X - A.X, Dy = B.Y - A.Y, L = Dx * Dx + Dy * Dy;
+			const float T = L > 0 ? std::clamp(((P.X - A.X) * Dx + (P.Y - A.Y) * Dy) / L, 0.f, 1.f) : 0.f;
+			return std::hypot(P.X - A.X - Dx * T, P.Y - A.Y - Dy * T);
+		}
+
+		constexpr float Door = 340.f; // passage entre deux salles
+		constexpr float WallT = 42.f; // demi-épaisseur d'un mur
+
 		struct FBuilder
 		{
 			FMap& M;
 			FRng R;
 			struct FKeep { FPt P; float R; };
-			std::vector<FKeep> Keep; // places à laisser dégagées (réveil, escalier, coffre, butin)
+			std::vector<FKeep> Keep;  // places à laisser dégagées (réveil, escalier, coffre, butin, passages)
+			std::vector<FPt> Basins;  // fontaines
+			std::vector<FPt> Outlets; // arrivées d'eau dans le mur
+			std::vector<FRect> Canal;
+			float A0;                 // orientation de l'étage
+			float Core = 0;           // noyau plein au centre
+			float Pool = 0;           // rayon du bassin de la pieuvre
 
-			FBuilder(FMap& InM, unsigned Seed) : M(InM), R(Seed) {}
+			FBuilder(FMap& InM, unsigned Seed) : M(InM), R(Seed), A0(R.R(0, 2 * Pi)) {}
 
 			ECell Get(int i, int j) const { return In(i, j) ? M.Cells[i][j] : ECell::Vide; }
-			bool Walk(int i, int j) const { return Get(i, j) != ECell::Vide; }
-
-			void Carve(int I0, int I1, int J0, int J1)
-			{
-				for (int i = std::max(1, I0); i <= std::min(N - 2, I1); ++i)
-					for (int j = std::max(1, J0); j <= std::min(N - 2, J1); ++j) M.Cells[i][j] = ECell::Sol;
-			}
-
 			void Put(const char* Name, FPt P, float Z, float Yaw, float S, ETint T = ETint::Blanc) { M.Items.push_back({ Name, P.X, P.Y, Z, Yaw, S, S, S, T }); }
 
 			float WaterDist(FPt P) const
@@ -60,38 +72,109 @@ namespace ArcMap
 				return false;
 			}
 
+			/** Au sec, rebords de fontaine compris. */
+			bool Dry(FPt P, float Rad) const
+			{
+				for (const FPt& B : Basins) if (Dist(B, P) < 240.f + Rad) return false;
+				if (M.At(P.X, P.Y) != ECell::Sol) return false;
+				for (int a = 0; a < 16; ++a) { const FPt Q = Polar(a * Pi / 8, Rad); const ECell C = M.At(P.X + Q.X, P.Y + Q.Y); if (C == ECell::Eau || C == ECell::Pont) return false; }
+				return true;
+			}
+
 			/** Obstacle au milieu du passage : un ogre (rayon 75) passe toujours de chaque côté. */
 			bool Post(FPt P, float Rad, float H)
 			{
-				if (Kept(P, Rad) || M.At(P.X, P.Y) != ECell::Sol) return false;
+				if (Kept(P, Rad) || !Dry(P, Rad + 10) || M.WallGap(P.X, P.Y) < Rad + 200.f) return false;
 				for (const FPost& O : M.Posts) if (Dist({ O.X, O.Y }, P) < O.R + Rad + 200.f) return false;
-				for (int a = 0; a < 16; ++a)
-				{
-					const float C = std::cos(a * Pi / 8), S = std::sin(a * Pi / 8);
-					if (!M.Walkable(P.X + C * (Rad + 200.f), P.Y + S * (Rad + 200.f))) return false;
-					if (M.At(P.X + C * (Rad + 10.f), P.Y + S * (Rad + 10.f)) != ECell::Sol) return false; // pas à cheval sur l'eau
-				}
 				M.Posts.push_back({ P.X, P.Y, Rad, H });
 				return true;
 			}
 
-			/** Coins de salle (deux murs) : on y range ce qui prend de la place sans gêner personne. */
-			std::vector<FPt> Corners()
+			/** Obstacle rangé contre l'enceinte. */
+			bool Lean(float A, float Rad, float H, FPt& Out)
 			{
-				std::vector<FPt> Out;
-				for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
+				const FPt P = Polar(A, M.Rad - Rad - 4);
+				if (Kept(P, Rad) || !Dry(P, Rad + 10)) return false;
+				for (const FWall& W : M.Inner) if (SegDist(P, W.A, W.B) - W.T < Rad + 200.f) return false;
+				for (const FPost& O : M.Posts) if (Dist({ O.X, O.Y }, P) < O.R + Rad + 200.f) return false;
+				M.Posts.push_back({ P.X, P.Y, Rad, H });
+				Out = P;
+				return true;
+			}
+
+			/** Cloison de A à B, avec des passages aux fractions données. */
+			void Wall(FPt A, FPt B, std::initializer_list<float> Doors = {})
+			{
+				const float L = Dist(A, B);
+				const FPt D{ (B.X - A.X) / L, (B.Y - A.Y) / L };
+				// vue du sud : haute si elle file vers le fond, muret si elle barre la vue
+				const float Bar = std::abs(D.Y);
+				const float H = 0.92f - 0.52f * std::clamp((Bar - 0.3f) / 0.5f, 0.f, 1.f);
+				const float Yaw = Deg(std::atan2(D.X, -D.Y)); // une normale ; l'autre à 180
+				const float Face = std::cos(Yaw * Pi / 180) > 0 ? Yaw + 180 : Yaw; // tournée vers la caméra
+				auto Span = [&](float S0, float S1)
 				{
-					if (M.Cells[i][j] != ECell::Sol) continue;
-					for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2)
+					if (S1 - S0 < 20) return;
+					const FPt P{ A.X + D.X * S0, A.Y + D.Y * S0 }, Q{ A.X + D.X * S1, A.Y + D.Y * S1 };
+					M.Inner.push_back({ P, Q, WallT, H * 240 - 30 });
+					const int K = std::max(1, int(std::lround((S1 - S0) / 200)));
+					for (int k = 0; k < K; ++k)
 					{
-						if (Walk(i + a, j) || Walk(i, j + b)) continue;
-						if (Get(i - a, j) != ECell::Sol || Get(i, j - b) != ECell::Sol) continue;
-						const FPt P = Mid(i, j);
-						Out.push_back({ P.X + a * 42.f, P.Y + b * 42.f });
+						const float T = S0 + (S1 - S0) * (k + 0.5f) / K;
+						M.Items.push_back({ "mur", A.X + D.X * T, A.Y + D.Y * T, -30, Face, (S1 - S0) / K / 200 * 1.03f, 1.05f, H + R.R(-0.04f, 0.04f), ETint::Pierre });
 					}
+				};
+				float From = 0;
+				for (float T : Doors)
+				{
+					Span(From, L * T - Door / 2);
+					const FPt P{ A.X + D.X * L * T, A.Y + D.Y * L * T };
+					if (Bar < 0.55f) Put("arche", P, 0, Face, 1.f, ETint::Pierre);
+					else for (int s = -1; s <= 1; s += 2)
+					{
+						// en travers de la vue, une voûte cacherait les héros : deux bornes à la place
+						const FPt Q{ P.X + D.X * s * (Door / 2 + 30), P.Y + D.Y * s * (Door / 2 + 30) };
+						M.Items.push_back({ "pilier", Q.X, Q.Y, 0, Face, 0.85f, 0.85f, 0.36f, ETint::Pierre });
+						Put("crane", Q, 118, Face + s * R.R(5, 25), 0.75f);
+					}
+					Keep.push_back({ P, 230.f });
+					From = L * T + Door / 2;
 				}
-				for (size_t k = Out.size(); k > 1; --k) std::swap(Out[k - 1], Out[R.Next() % k]);
-				return Out;
+				Span(From, L);
+			}
+
+			void Pond(FPt C, int Size)
+			{
+				const int I = int(std::lround((C.X + Half) / Cell)), J = int(std::lround((C.Y + Half) / Cell)), H = Size / 2;
+				for (int i = I - H; i < I + H; ++i) for (int j = J - H; j < J + H; ++j)
+				{
+					const bool bCorner = (i == I - H || i == I + H - 1) && (j == J - H || j == J + H - 1);
+					if (!bCorner && Get(i, j) != ECell::Vide) M.Cells[i][j] = ECell::Eau;
+				}
+			}
+			void Fountain(FPt C)
+			{
+				C = { std::lround(C.X / Cell) * Cell, std::lround(C.Y / Cell) * Cell };
+				Pond(C, 4);
+				Basins.push_back(C);
+				Put("fontaine", C, 5, 180, 1.f, ETint::Pierre);
+				M.Posts.push_back({ C.X, C.Y, 52.f, 150.f });
+			}
+
+			/** Rigole d'un mètre de large qui part d'une bouche dans le mur. Dir : 0 nord, 1 est, 2 ouest. */
+			void Gutter(int Dir, int Side, float To, int Wide)
+			{
+				for (int s = 0; s < N / 2 + 1; ++s) for (int w = 0; w < Wide; ++w)
+				{
+					const int Pos = Dir == 2 ? N / 2 - 1 - s : N / 2 + s;
+					const int i = Dir == 0 ? Pos : Side + w, j = Dir == 0 ? Side + w : Pos;
+					if (Get(i, j) != ECell::Vide && (s + 0.5f) * Cell > To) M.Cells[i][j] = ECell::Eau;
+				}
+				const float Off = (Side + Wide / 2.f) * Cell - Half;
+				const float A = Dir == 0 ? std::asin(Off / M.Rad) : Dir == 1 ? Pi / 2 - std::asin(Off / M.Rad) : -Pi / 2 + std::asin(Off / M.Rad);
+				Outlets.push_back(Polar(A, M.Rad));
+				const float S0 = Side * Cell - Half, S1 = S0 + Wide * Cell;
+				Canal.push_back(Dir == 0 ? FRect{ To, Half, S0, S1 } : Dir == 1 ? FRect{ S0, S1, To, Half } : FRect{ S0, S1, -Half, -To });
 			}
 
 			/** Rectangles couvrant les cases choisies. */
@@ -117,9 +200,9 @@ namespace ArcMap
 
 			void Plan();
 			void Places();
+			void Enclosure();
 			void Obstacles();
-			void Floors();
-			void Walls();
+			void FloorTiles();
 			void Dressing();
 			void Spawning();
 			bool Valid() const;
@@ -127,278 +210,325 @@ namespace ArcMap
 
 		void FBuilder::Plan()
 		{
-			for (auto& Row : M.Cells) for (ECell& C : Row) C = ECell::Vide;
-			const float Mi = N / 2.f;
-
-			// Quai autour du bassin : toutes les salles donnent dessus, on fait toujours le tour.
-			const float Ring = R.R(5.4f, 5.9f);
-			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
-				if (std::hypot(i + 0.5f - Mi, j + 0.5f - Mi) < Ring) M.Cells[i][j] = ECell::Sol;
-
-			// Cinq salles en couronne
-			const float A0 = R.R(0.f, 2 * Pi);
-			const ERoom Roles[] = { ERoom::Reserve, ERoom::Jardin, ERoom::Relais, ERoom::Sanctuaire };
-			ERoom Mix[4]; std::copy(Roles, Roles + 4, Mix);
-			for (int k = 4; k > 1; --k) std::swap(Mix[k - 1], Mix[R.Next() % k]);
-			for (int k = 0; k < 5; ++k)
-			{
-				const float A = A0 + k * 2 * Pi / 5 + R.R(-0.16f, 0.16f);
-				const float D = R.R(7.2f, 8.4f);
-				const int W = R.I(5, 7), H = R.I(5, 7);
-				const int I0 = std::clamp(int(std::lround(Mi + std::cos(A) * D - W / 2.f)), 1, N - 1 - W);
-				const int J0 = std::clamp(int(std::lround(Mi + std::sin(A) * D - H / 2.f)), 1, N - 1 - H);
-				Carve(I0, I0 + W - 1, J0, J0 + H - 1);
-				M.Rooms.push_back({ { (I0 + W / 2.f) * Cell - Half, (J0 + H / 2.f) * Cell - Half }, W * Cell / 2, H * Cell / 2, k ? Mix[k - 1] : ERoom::Reveil });
-			}
-			// Un ou deux raccourcis entre salles voisines, en plus du quai
-			for (int n = 0, First = R.I(0, 4); n < R.I(1, 2); ++n)
-			{
-				const FPt A = M.Rooms[(First + n * 2) % 5].C, B = M.Rooms[(First + n * 2 + 1) % 5].C;
-				const int Ai = int((A.X + Half) / Cell), Aj = int((A.Y + Half) / Cell), Bi = int((B.X + Half) / Cell), Bj = int((B.Y + Half) / Cell);
-				const bool bOuter = std::abs(Bi - N / 2) > std::abs(Ai - N / 2);
-				const int Ci = bOuter ? Bi : Ai, Cj = bOuter ? Aj : Bj;
-				Carve(std::min(Ai, Ci) - 1, std::max(Ai, Ci), std::min(Aj, Cj) - 1, std::max(Aj, Cj));
-				Carve(std::min(Bi, Ci) - 1, std::max(Bi, Ci), std::min(Bj, Cj) - 1, std::max(Bj, Cj));
-			}
-			// Ni recoin d'une case ni mur trop mince : ce sont eux qui coincent et qui cachent
-			for (bool bAgain = true; bAgain;)
-			{
-				bAgain = false;
-				for (int i = 1; i < N - 1; ++i) for (int j = 1; j < N - 1; ++j)
-				{
-					if (Walk(i, j)) continue;
-					if ((Walk(i - 1, j) && Walk(i + 1, j)) || (Walk(i, j - 1) && Walk(i, j + 1))) { M.Cells[i][j] = ECell::Sol; bAgain = true; }
-				}
-				for (int i = 1; i < N - 1; ++i) for (int j = 1; j < N - 1; ++j)
-				{
-					// deux salles qui ne se touchent que par un coin : on ouvre
-					if (Walk(i, j) && Walk(i + 1, j + 1) && !Walk(i + 1, j) && !Walk(i, j + 1)) { M.Cells[i + 1][j] = ECell::Sol; bAgain = true; }
-					if (Walk(i + 1, j) && Walk(i, j + 1) && !Walk(i, j) && !Walk(i + 1, j + 1)) { M.Cells[i][j] = ECell::Sol; bAgain = true; }
-				}
-			}
-
-			// Un bloc de mur isolé au milieu d'une salle ne sert à rien : on le comble
-			bool Seen[N][N] = {};
+			const float Rads[] = { 2000.f, 1900.f, 1900.f, 1850.f, 1950.f };
+			M.Rad = Rads[int(M.Kind)];
 			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
 			{
-				if (Walk(i, j) || Seen[i][j]) continue;
-				std::vector<int> Q{ i * N + j }; Seen[i][j] = true;
-				for (size_t k = 0; k < Q.size(); ++k)
-				{
-					const int Dd[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
-					for (const auto& D : Dd)
-					{
-						const int x = Q[k] / N + D[0], y = Q[k] % N + D[1];
-						if (In(x, y) && !Walk(x, y) && !Seen[x][y]) { Seen[x][y] = true; Q.push_back(x * N + y); }
-					}
-				}
-				if (Q.size() <= 6) for (int k : Q) M.Cells[k / N][k % N] = ECell::Sol;
+				const FPt P = Mid(i, j); // toute case qui touche le disque, plus le dessous du mur
+				M.Cells[i][j] = std::hypot(std::max(0.f, std::abs(P.X) - 50), std::max(0.f, std::abs(P.Y) - 50)) < M.Rad + 20 ? ECell::Sol : ECell::Vide;
 			}
-
-			// Bassin central, bord irrégulier
-			const float Lx = R.R(3.0f, 3.7f), Ly = R.R(3.0f, 3.7f), Ph = R.R(0, 6.28f);
-			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
-			{
-				const float X = i + 0.5f - Mi, Y = j + 0.5f - Mi, A = std::atan2(Y, X);
-				if (std::hypot(X / Lx, Y / Ly) < 1.f + 0.09f * std::sin(3 * A + Ph)) M.Cells[i][j] = ECell::Eau;
-			}
-			// Canaux : du bassin jusqu'au mur, avec un pont de planches là où passe le quai
-			int Dirs[4] = { 0, 1, 2, 3 };
-			for (int k = 4; k > 1; --k) std::swap(Dirs[k - 1], Dirs[R.Next() % k]);
-			for (int k = 0, Count = R.I(2, 3); k < Count; ++k)
-			{
-				const int D = Dirs[k];
-				int Side = N / 2 - 1 + R.I(-1, 1);
-				const int Bend = R.I(6, 9), Shift = R.I(-1, 1);
-				for (int s = 2; s < N / 2; ++s)
-				{
-					const int Pos = (D & 1) ? N / 2 - 1 - s : N / 2 + s;
-					if (s == Bend) Side += Shift;
-					for (int w = 0; w < 2; ++w)
-					{
-						const int i = D < 2 ? Pos : Side + w, j = D < 2 ? Side + w : Pos;
-						if (!Walk(i, j)) continue;
-						M.Cells[i][j] = (s == 4) ? ECell::Pont : ECell::Eau;
-					}
-				}
-			}
-			// Une mare dans chaque salle restée à sec : de l'eau à portée de sort partout
-			for (FRoom& Rm : M.Rooms)
-			{
-				if (Rm.Role == ERoom::Reveil || Rm.Role == ERoom::Sanctuaire) continue;
-				int Wet = 0;
-				const int I0 = int((Rm.C.X - Rm.HX + Half) / Cell + 0.5f), J0 = int((Rm.C.Y - Rm.HY + Half) / Cell + 0.5f);
-				const int W = int(2 * Rm.HX / Cell + 0.5f), H = int(2 * Rm.HY / Cell + 0.5f);
-				for (int i = I0; i < I0 + W; ++i) for (int j = J0; j < J0 + H; ++j) Wet += Get(i, j) == ECell::Eau;
-				if (Wet > 3) continue;
-				const int A = R.I(I0 + 1, I0 + W - 3), B = R.I(J0 + 1, J0 + H - 3);
-				for (int i = A; i < A + 2; ++i) for (int j = B; j < B + 2; ++j) if (Get(i, j) == ECell::Sol) M.Cells[i][j] = ECell::Eau;
-			}
-			// Un pont relie toujours deux rives ; sinon c'est de l'eau
-			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
-				if (Get(i, j) == ECell::Pont && Get(i - 1, j) != ECell::Sol && Get(i + 1, j) != ECell::Sol && Get(i, j - 1) != ECell::Sol && Get(i, j + 1) != ECell::Sol) M.Cells[i][j] = ECell::Eau;
 			M.Pool = { 0, 0 };
+
+			if (M.Kind == EKind::Egouts)
+			{
+				// Le fond de la tour : le bassin de la pieuvre, et des alcôves tout autour
+				Pool = R.Chance(0.5f) ? 620.f : 690.f; // un nombre entier de rangs de pavés
+				for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) { const FPt C = Mid(i, j); if (std::hypot(C.X, C.Y) < Pool + 70) M.Cells[i][j] = ECell::Eau; }
+				const int D = R.I(0, 2), S = N / 2 - 1 + R.I(-2, 2);
+				Gutter(D, S, 500, 2);
+				for (int s = 9; s < 11; ++s) for (int w = 0; w < 2; ++w) { const int Pos = D == 2 ? N / 2 - 1 - s : N / 2 + s; (D == 0 ? M.Cells[Pos][S + w] : M.Cells[S + w][Pos]) = ECell::Pont; }
+				const int K = R.I(4, 6);
+				for (int k = 0; k < K; ++k)
+				{
+					const float A = A0 + (k + R.R(-0.18f, 0.18f)) * 2 * Pi / K, L = R.R(420, 620);
+					bool bWet = false;
+					for (float T = 0; T < L + 50; T += 50) bWet |= !Dry(Polar(A, M.Rad - T), 200.f) && T > 60;
+					if (!bWet) Wall(Polar(A, M.Rad + 20), Polar(A, M.Rad - L));
+				}
+			}
+			else if (M.Kind == EKind::Crypte)
+			{
+				// Une chapelle ronde au milieu, les tombes dans la couronne
+				constexpr int Sides = 10;
+				const float C = R.R(880, 940);
+				const int First = R.I(0, 2), Gap = R.I(3, 4); // passages de la chapelle
+				for (int k = 0; k < Sides; ++k)
+				{
+					const FPt A = Polar(A0 + k * 2 * Pi / Sides, C), B = Polar(A0 + (k + 1) * 2 * Pi / Sides, C);
+					if (k == First || k == First + Gap || k == First + 2 * Gap - 1 + R.I(0, 1)) Wall(A, B, { 0.5f }); else Wall(A, B);
+				}
+				const int Spokes = 3;
+				for (int k = 0; k < Spokes; ++k)
+				{
+					const float A = A0 + int(k * Sides / Spokes) * 2 * Pi / Sides;
+					Wall(Polar(A, M.Rad + 20), Polar(A, C - 10), { R.R(0.42f, 0.58f) });
+				}
+				Fountain({ 0, 0 });
+			}
+			else if (M.Kind == EKind::Forge)
+			{
+				// Trois halles : deux longs murs percés, l'aqueduc longe celle du milieu
+				const bool bAlongY = R.Chance(0.5f);
+				const float Tilt = (bAlongY ? Pi / 2 : 0.f) + R.R(-0.12f, 0.12f);
+				const FPt U = Polar(Tilt, 1), V{ -U.Y, U.X };
+				for (int s = -1; s <= 1; s += 2)
+				{
+					const float O = s * R.R(560, 720), L = std::sqrt((M.Rad + 20) * (M.Rad + 20) - O * O);
+					Wall({ V.X * O - U.X * L, V.Y * O - U.Y * L }, { V.X * O + U.X * L, V.Y * O + U.Y * L }, { R.R(0.2f, 0.32f), R.R(0.68f, 0.8f) });
+				}
+				const int Side = N / 2 + R.I(-3, 2);
+				const int Dir = bAlongY ? R.I(1, 2) : 0;
+				Gutter(Dir, Side, R.R(700, 1000), 2);
+				const float O = -R.R(700, 1000);
+				Fountain(Dir == 0 ? FPt{ O, 0 } : FPt{ 0, Dir == 1 ? O : -O });
+			}
+			else if (M.Kind == EKind::Galerie)
+			{
+				// Trois salons autour du pilier central de la tour
+				Core = R.R(400, 460);
+				M.Posts.push_back({ 0, 0, Core, 138.f });
+				const int K = 8;
+				for (int k = 0; k < K; ++k)
+				{
+					const float A = A0 + (k + 0.5f) * 2 * Pi / K; const FPt P = Polar(A, Core * 0.925f - WallT);
+					M.Items.push_back({ "mur", P.X, P.Y, -30, Deg(A), Core * 0.765f / 200 * 1.05f, 1.05f, 0.7f, ETint::Pierre });
+				}
+				const int Three = 3;
+				for (int k = 0; k < Three; ++k)
+				{
+					const float A = A0 + (k + R.R(-0.12f, 0.12f)) * 2 * Pi / Three;
+					Wall(Polar(A, M.Rad + 20), Polar(A, Core - 60), { R.R(0.4f, 0.58f) });
+				}
+				Fountain(Polar(A0 + Pi / Three + R.R(-0.15f, 0.15f), R.R(1080, 1180)));
+				Fountain(Polar(A0 + Pi + R.R(-0.15f, 0.15f), R.R(1080, 1180)));
+			}
+			else
+			{
+				// Le sommet : un grand cercle à ciel ouvert, rien ne gêne le dragon
+				const float D = R.R(1050, 1250);
+				Fountain(Polar(A0, D));
+				Fountain(Polar(A0 + Pi + R.R(-0.5f, 0.5f), D));
+			}
 		}
 
 		void FBuilder::Places()
 		{
 			// Point au sec, dégagé de Rad, le plus près possible de Want
-			auto Dry = [&](FPt Want, float Rad)
+			auto Spot = [&](FPt Want, float Rad)
 			{
 				FPt Best = Want; float BestD = 1e9f;
 				for (float X = -Half; X < Half; X += 50) for (float Y = -Half; Y < Half; Y += 50)
 				{
 					const FPt P{ X, Y };
 					const float D = Dist(P, Want);
-					if (D >= BestD || Kept(P, Rad * 0.8f)) continue;
-					bool bOk = M.At(X, Y) == ECell::Sol;
-					for (int a = 0; a < 16 && bOk; ++a) bOk = M.At(X + std::cos(a * Pi / 8) * Rad, Y + std::sin(a * Pi / 8) * Rad) == ECell::Sol;
-					if (bOk) { Best = P; BestD = D; }
+					if (D < BestD && !Kept(P, Rad * 0.8f) && M.Free(X, Y, Rad) && Dry(P, Rad)) { Best = P; BestD = D; }
 				}
 				return Best;
 			};
-			M.Hero = Dry(M.Rooms[0].C, 260.f);
-			Keep.push_back({ M.Hero, 260.f });
-			FPt Sanct = M.Rooms[0].C;
-			for (const FRoom& Rm : M.Rooms) if (Rm.Role == ERoom::Sanctuaire) Sanct = Rm.C;
-			M.Stairs = Dry(Sanct, 330.f);
+			// On arrive toujours par le sud, sous la caméra ; la suite est à l'opposé
+			const float A = Pi + R.R(-0.7f, 0.7f), Side = R.Chance(0.5f) ? 1.f : -1.f, D = M.Rad - 480;
+			M.Hero = Spot(Polar(A, D), 250.f);
+			Keep.push_back({ M.Hero, 250.f });
+			M.Stairs = Spot(Polar(A + Pi + R.R(-0.6f, 0.6f), D), 330.f);
 			Keep.push_back({ M.Stairs, 330.f });
-			// Le coffre est dans la salle la plus loin du réveil, ailleurs que dans le sanctuaire
-			FPt Far = M.Rooms[2].C; float FarD = -1;
-			for (const FRoom& Rm : M.Rooms) if (Rm.Role != ERoom::Sanctuaire && Dist(Rm.C, M.Hero) > FarD) { FarD = Dist(Rm.C, M.Hero); Far = Rm.C; }
-			const float L = std::max(1.f, std::hypot(Far.X, Far.Y));
-			M.Chest = Dry({ Far.X + Far.X / L * 350.f, Far.Y + Far.Y / L * 350.f }, 130.f);
+			M.Chest = Spot(Polar(A + Side * R.R(1.5f, 2.2f), M.Rad - 170), 130.f);
 			Keep.push_back({ M.Chest, 130.f });
-			M.Loot = Dry({ M.Hero.X * 0.65f, M.Hero.Y * 0.65f }, 150.f);
+			M.Loot = Spot(Polar(A - Side * 0.35f, D - 150), 150.f);
 			Keep.push_back({ M.Loot, 150.f });
-			for (const FRoom& Rm : M.Rooms)
+			const int Oils = M.Kind == EKind::Forge ? 3 : M.Kind == EKind::Sommet ? 0 : M.Kind == EKind::Egouts ? 2 : 1;
+			for (int k = 0; k < Oils; ++k)
 			{
-				if (Rm.Role != ERoom::Reserve) continue;
-				M.Oil.push_back(Dry(Rm.C, 150.f));
-				M.Oil.push_back(Dry({ Rm.C.X * 0.6f, Rm.C.Y * 0.6f }, 150.f));
-				if (Dist(M.Oil[0], M.Oil[1]) < 400.f) M.Oil.pop_back();
+				const FPt P = Spot(Polar(A - Side * (1.1f + k * 1.5f), M.Rad * R.R(0.55f, 0.75f)), 170.f);
+				M.Oil.push_back(P); Keep.push_back({ P, 120.f });
+			}
+		}
+
+		void FBuilder::Enclosure()
+		{
+			// Mur d'enceinte : haut au fond, simple muret devant la caméra ; au sommet, une palissade de pieux.
+			const bool bTop = M.Kind == EKind::Sommet;
+			const int K = int(std::lround(2 * Pi * M.Rad / 200));
+			const float W = 2 * M.Rad * std::tan(Pi / K);
+			auto Height = [](float C) { const float T = std::clamp((C + 0.75f) / 1.0f, 0.f, 1.f); return 0.32f + 0.8f * T * T * (3 - 2 * T); };
+			struct FSlot { int k; const char* What; };
+			std::vector<FSlot> Slots;
+			auto Ang = [&](int k) { return A0 + k * 2 * Pi / K; };
+			for (int k = 0; k < K; ++k)
+			{
+				const float A = Ang(k), C = std::cos(A);
+				M.Rim.push_back({ Polar(A, M.Rad + WallT), Deg(A) + 180, bTop ? (C < -0.3f ? 105.f : 175.f) : Height(C) * 240 - 30 });
+				if (bTop || C < 0.05f) continue; // de dos : on ne verrait pas ce qu'il y a dessus
+				const FPt P = Polar(A, M.Rad);
+				bool bBusy = false;
+				for (const FWall& I : M.Inner) bBusy |= SegDist(P, I.A, I.B) < 130;
+				for (const FPt& O : Outlets) bBusy |= Dist(O, P) < 210;
+				if (!bBusy) Slots.push_back({ k, nullptr });
+			}
+			// Un sac de décors propre à l'étage, tiré au sort sans répéter deux voisins
+			struct FBag { const char* Name; int Count; };
+			const FBag Bags[4][6] = {
+				{ { "porte", 2 }, { "banniere", 4 } },
+				{ { "porte", 2 }, { "banniere", 3 }, { "tableau_1", 2 }, { "mur_fenetre", 4 } },
+				{ { "porte", 2 }, { "banniere", 3 }, { "tableau_3", 1 }, { "mur_fenetre", 7 } },
+				{ { "porte", 1 }, { "banniere", 1 }, { "tableau_1", 3 }, { "tableau_2", 3 }, { "tableau_3", 3 }, { "mur_fenetre", 5 } } };
+			if (!bTop) for (const FBag& B : Bags[int(M.Kind)]) for (int n = 0; n < B.Count; ++n)
+			{
+				for (int t = 0; t < 60; ++t)
+				{
+					if (Slots.empty()) break;
+					FSlot& S = Slots[R.Next() % Slots.size()];
+					if (S.What) continue;
+					bool bTwin = false;
+					for (const FSlot& O : Slots) if (O.What && (std::abs(O.k - S.k) == 1 || std::abs(O.k - S.k) == K - 1) && O.What[0] == B.Name[0] && O.What[1] == B.Name[1]) bTwin = true;
+					if (bTwin && t < 50) continue;
+					S.What = B.Name; break;
+				}
+			}
+			for (int k = 0; k < K; ++k)
+			{
+				const float A = Ang(k), C = std::cos(A), Yaw = Deg(A) + 180;
+				const FPt P = Polar(A, M.Rad + WallT), F = Polar(A, M.Rad - 6);
+				if (bTop)
+				{
+					M.Items.push_back({ "mur", P.X, P.Y, -34, Yaw, W / 200 * 1.03f, 1.05f, 0.28f, ETint::Pierre });
+					const FPt Q = Polar(A, M.Rad + 60);
+					M.Items.push_back({ "palissade", Q.X, Q.Y, C < -0.3f ? -95.f : C < 0.2f ? -25.f : 20.f, Yaw + R.R(-2, 2), W / 200 * 1.04f, 1.f, R.R(0.94f, 1.08f), ETint::Blanc });
+					if (k % 6 == 0 && C > 0.f) Put("banniere", Polar(A, M.Rad + 30), 50, Yaw, 1.15f);
+					continue;
+				}
+				const char* What = nullptr;
+				for (const FSlot& S : Slots) if (S.k == k) What = S.What;
+				const bool bWindow = What && What[0] == 'm';
+				M.Items.push_back({ bWindow ? What : "mur", P.X, P.Y, -30, Yaw, W / 200 * 1.03f, 1.05f, Height(C) + (bWindow ? 0.f : R.R(-0.05f, 0.05f)), ETint::Pierre });
+				if (bWindow) M.Windows.push_back(Polar(A, M.Rad - 130));
+				else if (What && What[0] == 'p') { Put(What, F, 0, Yaw, 1.05f, ETint::Pierre); Keep.push_back({ Polar(A, M.Rad - 60), 110 }); }
+				else if (What && What[0] == 'b') Put(What, F, 62, Yaw, 1.15f);
+				else if (What && What[0] == 't') Put(What, F, 150, Yaw + R.R(-1.f, 1.f), 1.5f);
+			}
+			for (const FPt& O : Outlets) { const float A = std::atan2(O.Y, O.X); Put("bouche", Polar(A, M.Rad - 4), 0, Deg(A) + 180, 1.7f, ETint::Pierre); }
+			// Des tableaux et des bannières aussi sur les cloisons et sur le pilier central
+			if (Core > 0) for (int k = 0; k < 8; ++k)
+			{
+				const float A = A0 + (k + 0.5f) * 2 * Pi / 8;
+				bool bBusy = std::cos(A) > -0.3f;
+				const FPt P = Polar(A, Core * 0.925f + 6);
+				for (const FWall& I : M.Inner) bBusy |= SegDist(P, I.A, I.B) < 130;
+				if (!bBusy) { const int T = R.I(0, 3); Put(T == 0 ? "tableau_1" : T == 1 ? "tableau_2" : T == 2 ? "tableau_3" : "banniere", P, T == 3 ? 0.f : 68.f, Deg(A), T == 3 ? 0.8f : 1.1f); }
 			}
 		}
 
 		void FBuilder::Obstacles()
 		{
-			// Relais de foudre : un au bord du bassin, deux dans leur salle, au plus près de l'eau
-			auto Relay = [&](FPt P)
+			// Relais de foudre, au plus près de l'eau
+			for (int t = 0, Got = 0; t < 400 && Got < 3; ++t)
 			{
-				if (!Post(P, 45.f, 245.f)) return false;
-				M.Metal.push_back(P);
-				M.Items.push_back({ "pilier", P.X, P.Y, 0, 0, 0.8f, 0.8f, 0.72f, ETint::Metal });
-				return true;
-			};
-			for (const FRoom& Rm : M.Rooms)
-			{
-				if (Rm.Role != ERoom::Relais) continue;
-				for (int t = 0, Got = 0; t < 60 && Got < 2; ++t) Got += Relay({ Rm.C.X + R.R(-1, 1) * Rm.HX, Rm.C.Y + R.R(-1, 1) * Rm.HY });
+				const FPt P = Polar(R.R(0, 2 * Pi), M.Rad * std::sqrt(R.R(0.1f, 0.8f)));
+				if ((t < 300 && WaterDist(P) > 420.f) || !Post(P, 45.f, 170.f)) continue;
+				M.Metal.push_back(P); ++Got;
+				M.Items.push_back({ "pilier", P.X, P.Y, 0, 0, 0.8f, 0.8f, 0.5f, ETint::Metal });
 			}
-			for (int t = 0, Got = 0; t < 60 && Got < 2; ++t)
-			{
-				const float A = R.R(0, 2 * Pi), D = R.R(800, 1000);
-				Got += Relay({ std::cos(A) * D, std::sin(A) * D });
-			}
-			// Colonnes du quai et des salles, une sur trois brisée
-			for (int t = 0, Got = 0; t < 160 && Got < 9; ++t)
+			// Braseros contre l'enceinte, puis quelques-uns au milieu
+			const int Leans = M.Kind == EKind::Sommet ? 7 : 8;
+			const float Shift = R.R(0, 2 * Pi);
+			for (int k = 0; k < Leans; ++k) for (int t = 0; t < 12; ++t)
 			{
 				FPt P;
-				if (t % 2) { const float A = R.R(0, 2 * Pi), D = R.R(800, 1050); P = { std::cos(A) * D, std::sin(A) * D }; }
-				else { const FRoom& Rm = M.Rooms[R.I(0, 4)]; P = { Rm.C.X + R.R(-1, 1) * Rm.HX, Rm.C.Y + R.R(-1, 1) * Rm.HY }; }
-				const bool bBroken = Got % 3 == 2;
-				if (!Post(P, bBroken ? 70.f : 58.f, bBroken ? 125.f : 245.f)) continue;
-				Put(bBroken ? "pilier_casse" : "pilier", P, 0, bBroken ? R.R(0, 360) : 90.f * R.I(0, 3), 1.f, ETint::Pierre);
-				if (!bBroken) M.Items.back().SZ = 0.72f; // pas plus haut : la caméra doit voir derrière
-				++Got;
+				if (!Lean(Shift + (k + R.R(-0.3f, 0.3f)) * 2 * Pi / Leans, 45.f, 110.f, P)) continue;
+				M.Fires.push_back(P); break;
 			}
-			// Dans les coins : un brasero par salle, puis des caisses et des pots
-			const std::vector<FPt> Co = Corners();
-			std::vector<FPt> Used;
-			for (const FRoom& Rm : M.Rooms)
+			auto Any = [&] { return Polar(R.R(0, 2 * Pi), M.Rad * std::sqrt(R.R(0.02f, 0.85f))); };
+			for (int t = 0, Got = 0; t < 200 && Got < 3; ++t)
 			{
-				int Got = 0;
-				for (const FPt& P : Co)
-				{
-					if (Got >= 2) break;
-					if (std::abs(P.X - Rm.C.X) > Rm.HX || std::abs(P.Y - Rm.C.Y) > Rm.HY || Kept(P, 40.f)) continue;
-					bool bNear = false;
-					for (const FPt& F : M.Fires) bNear |= Dist(F, P) < 700.f;
-					if (bNear) continue;
-					M.Posts.push_back({ P.X, P.Y, 45.f, 110.f });
-					M.Fires.push_back(P); Used.push_back(P); ++Got;
-				}
-				if (!Got)
-				{
-					for (int t = 0; t < 80; ++t)
-					{
-						const FPt P{ Rm.C.X + R.R(-1, 1) * Rm.HX, Rm.C.Y + R.R(-1, 1) * Rm.HY };
-						if (Post(P, 45.f, 110.f)) { M.Fires.push_back(P); break; }
-					}
-				}
-			}
-			for (int t = 0, Got = 0; t < 160 && Got < 4; ++t)
-			{
-				const float A = R.R(0, 2 * Pi), D = R.R(800, 1050);
-				const FPt P{ std::cos(A) * D, std::sin(A) * D };
+				const FPt P = Any();
 				bool bNear = false;
-				for (const FPt& F : M.Fires) bNear |= Dist(F, P) < 650.f;
+				for (const FPt& F : M.Fires) bNear |= Dist(F, P) < 700.f;
 				if (!bNear && Post(P, 45.f, 110.f)) { M.Fires.push_back(P); ++Got; }
 			}
-			for (const FPt& P : Co)
+			// Ce qui fait l'étage
+			FPt P;
+			if (M.Kind == EKind::Crypte) for (int t = 0, Got = 0; t < 200 && Got < 6; ++t)
 			{
-				bool bUsed = Kept(P, 40.f);
-				for (const FPt& U : Used) bUsed |= Dist(U, P) < 20.f;
-				if (bUsed) continue;
+				// tombes : pieds vers le centre, deux ronds de collision bout à bout
+				const float A = R.R(0, 2 * Pi), D = R.R(1250, 1600);
+				const FPt C = Polar(A, D), E = Polar(A, D + 95), F = Polar(A, D - 45);
+				if (Kept(C, 120) || M.WallGap(F.X, F.Y) < 270 || M.WallGap(E.X, E.Y) < 255) continue;
+				bool bNear = false;
+				for (const FPost& O : M.Posts) bNear |= Dist({ O.X, O.Y }, E) < O.R + 255 || Dist({ O.X, O.Y }, F) < O.R + 255;
+				if (bNear) continue;
+				M.Posts.push_back({ E.X, E.Y, 58, 80 }); M.Posts.push_back({ F.X, F.Y, 58, 80 });
+				const FPt I = Polar(A, D + 25);
+				Put("tombe", I, 0, Deg(A) + (std::cos(A) > 0 ? 180.f : 0.f), 1.05f, ETint::Pierre); ++Got;
+			}
+			if (M.Kind == EKind::Forge) for (int t = 0, Got = 0; t < 200 && Got < 4; ++t) if (Post(P = Any(), 50.f, 100.f)) { Put("enclume", P, 0, R.R(120, 240), 1.15f); ++Got; }
+			if (M.Kind == EKind::Sommet) for (int k = 0, Got = 0; k < 60 && Got < 3; ++k) if (Lean(R.R(-1.4f, 1.4f), 95.f, 70.f, P)) { Put("tas_d_or", P, 0, R.R(150, 210), R.R(0.95f, 1.2f)); ++Got; }
+			// Colonnes, une sur trois brisée
+			const int Columns = M.Kind == EKind::Sommet ? 5 : M.Kind == EKind::Crypte ? 3 : 6;
+			for (int t = 0, Got = 0; t < 250 && Got < Columns; ++t)
+			{
+				const bool bBroken = Got % 3 == 2 || M.Kind == EKind::Sommet;
+				if (!Post(P = Any(), bBroken ? 70.f : 58.f, bBroken ? 125.f : 170.f)) continue;
+				Put(bBroken ? "pilier_casse" : "pilier", P, 0, bBroken ? R.R(0, 360) : 90.f * R.I(0, 3), 1.f, ETint::Pierre);
+				if (!bBroken) M.Items.back().SZ = 0.5f; // pas plus haut : la caméra doit voir derrière
+				++Got;
+			}
+			// Caisses et pots rangés contre le mur
+			for (int t = 0, Got = 0; t < 80 && Got < (M.Kind == EKind::Sommet ? 4 : 7); ++t)
+			{
+				if (!Lean(R.R(0, 2 * Pi), 48.f, 80.f, P)) continue;
 				const bool bPot = R.Chance(0.4f);
-				M.Posts.push_back({ P.X, P.Y, 48.f, 80.f });
-				Put(bPot ? "pot" : "caisse", P, 0, R.R(0, 360), bPot ? 1.35f : 1.05f);
+				Put(bPot ? "pot" : "caisse", P, 0, R.R(0, 360), bPot ? 1.35f : 1.05f); ++Got;
 				if (!bPot && R.Chance(0.5f)) Put("pot", { P.X + R.R(-12, 12), P.Y + R.R(-12, 12) }, 84.f, R.R(0, 360), 0.6f);
 			}
 		}
 
-		void FBuilder::Floors()
+		void FBuilder::FloorTiles()
 		{
-			// Dalles d'un mètre en rangées décalées, un peu de travers, comme sur les images d'ambiance
-			const char* Names[] = { "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_2", "dalle_3" };
-			for (int i = 0; i < N; ++i) for (int h = 0; h < 2; ++h)
+			// Pavés aux bords ronds, comme dans le menu principal, un peu de travers : en cercles dans les égouts et au sommet, en rangées ailleurs
+			const char* Names[] = { "pave_1", "pave_2", "pave_3", "pave_4" };
+			constexpr float Rank = 70.f; // profondeur d'un rang
+			const bool bRound = M.Kind == EKind::Egouts || M.Kind == EKind::Sommet;
+			const float Turn = M.Kind == EKind::Forge && !M.Inner.empty() ? std::atan2(M.Inner[0].B.Y - M.Inner[0].A.Y, M.Inner[0].B.X - M.Inner[0].A.X) : A0;
+			const FPt U = Polar(Turn, 1), V{ -U.Y, U.X };
+			const float Edge = M.Rad + 20;
+			auto Lay = [&](FPt P, float Yaw, float W, float D)
 			{
-				const float X = i * Cell - Half + (h + 0.5f) * Cell / 2;
-				for (int j = 0; j < N;)
+				M.Items.push_back({ Names[R.I(0, 3)], P.X, P.Y, R.R(-3.f, 1.f), Yaw + (R.Chance(0.5f) ? 0.f : 180.f) + R.R(-1.5f, 1.5f), W / 100.f, D / Rank, 1.f, R.Chance(0.15f) ? ETint::Sombre : ETint::Pierre });
+			};
+			auto Wet = [&](FPt P)
+			{
+				const float D = std::hypot(P.X, P.Y);
+				if (D < Core - 40 || D < Pool) return true;
+				for (const FPt& B : Basins) if (Dist(B, P) < 235.f) return true;
+				if (Pool > 0 && D < Pool + 110) // au bord du bassin, les cases ne suivent pas le cercle
 				{
-					if (Get(i, j) != ECell::Sol) { ++j; continue; }
-					int J1 = j; while (Get(i, J1 + 1) == ECell::Sol) ++J1;
-					float Y = j * Cell - Half; const float End = (J1 + 1) * Cell - Half;
-					while (Y < End - 1)
+					for (const FRect& G : Canal) if (P.X > G.X0 && P.X < G.X1 && P.Y > G.Y0 && P.Y < G.Y1) return true;
+					return false;
+				}
+				return Get(int(std::floor((P.X + Half) / Cell)), int(std::floor((P.Y + Half) / Cell))) != ECell::Sol;
+			};
+			// Suit une ligne de Len cm et pose des dalles sur chaque tronçon sec
+			auto Row = [&](float Len, auto At, auto Yaw, float Depth)
+			{
+				for (float S = 0; S < Len;)
+				{
+					while (S < Len && Wet(At(S))) S += 10;
+					float E = S; while (E < Len && !Wet(At(E))) E += 10;
+					E = std::min(E, Len);
+					while (E - S > 25)
 					{
-						float W = R.R(82, 148);
-						if (End - Y - W < 70) W = End - Y <= 160 ? End - Y : (End - Y) / 2;
-						bool bMoss = false;
-						for (const FRoom& Rm : M.Rooms)
-							if (Rm.Role == ERoom::Jardin && std::abs(X - Rm.C.X) < Rm.HX + 80 && std::abs(Y + W / 2 - Rm.C.Y) < Rm.HY + 80) bMoss = R.Chance(0.75f);
-						// une face au hasard (0 ou 180 degrés) : largeur le long de Y, profondeur le long de X
-						M.Items.push_back({ Names[R.I(0, 8)], X, Y + W / 2, R.R(-3.f, 0.f), (R.Chance(0.5f) ? 0.f : 180.f) + R.R(-1.2f, 1.2f), W / 100.f, 1.0f, 0.6f, bMoss ? ETint::Mousse : R.Chance(0.3f) ? ETint::Sombre : ETint::Pierre });
-						Y += W;
+						float W = R.R(84, 112);
+						if (E - S - W < 60) W = E - S <= 125 ? E - S : (E - S) / 2;
+						Lay(At(S + W / 2), Yaw(S + W / 2), W, Depth);
+						S += W;
 					}
-					j = J1 + 1;
+					S = E + 1;
+				}
+			};
+			if (bRound)
+			{
+				float Radius = Edge;
+				for (; Radius > 60; Radius -= Rank)
+				{
+					const float D = Radius - Rank / 2, L = 2 * Pi * D, Start = R.R(0, 2 * Pi);
+					if (D < 60) { Lay({ 0, 0 }, 0, 150, 150); break; }
+					Row(L, [&](float S) { return Polar(Start + S / D, D); }, [&](float S) { return Deg(Start + S / D); }, Rank);
 				}
 			}
-			// Dalles effondrées au bord de l'eau : la rive n'est plus une ligne droite
-			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
+			else for (float T = -Edge + 35; T < Edge; T += Rank)
 			{
-				if (Get(i, j) != ECell::Eau) continue;
-				const FPt C = Mid(i, j);
-				const int Dd[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
-				for (const auto& D : Dd)
-				{
-					if (Get(i + D[0], j + D[1]) != ECell::Sol) continue;
-					for (int s = -1; s <= 1; s += 2)
-					{
-						if (!R.Chance(0.42f)) continue;
-						const float Out = R.R(48, 78), Along = s * 50.f + R.R(-22, 22), S = R.R(0.5f, 0.95f);
-						M.Items.push_back({ Names[R.I(0, 8)], C.X + D[0] * Out + D[1] * Along, C.Y + D[1] * Out + D[0] * Along, R.R(-6.f, -3.f), R.R(0, 360), S, S * R.R(0.7f, 1.f), 0.6f, ETint::Pierre });
-					}
-				}
+				const float L = std::sqrt(std::max(0.f, Edge * Edge - std::max(0.f, std::abs(T) - 30) * std::max(0.f, std::abs(T) - 30)));
+				if (L < 60) continue;
+				Row(2 * L, [&](float S) { return FPt{ U.X * T + V.X * (S - L), U.Y * T + V.Y * (S - L) }; }, [&](float) { return Deg(Turn); }, Rank);
 			}
 			// Ponts de planches, en travers du passage
 			M.Bridges = Merge([&](int i, int j) { return Get(i, j) == ECell::Pont; });
@@ -415,90 +545,62 @@ namespace ArcMap
 			}
 			M.Ground = Merge([&](int i, int j) { return Get(i, j) == ECell::Sol; });
 			M.Water = Merge([&](int i, int j) { return Get(i, j) == ECell::Eau || Get(i, j) == ECell::Pont; });
-			M.Walls = Merge([&](int i, int j)
-			{
-				if (Walk(i, j)) return false;
-				for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b) if (Walk(i + a, j + b)) return true;
-				return false;
-			});
-		}
-
-		void FBuilder::Walls()
-		{
-			// Hauts au fond (là où ils ne cachent rien), moyens sur les côtés, simple muret devant la caméra
-			int Bay = R.I(0, 2);
-			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
-			{
-				if (!Walk(i, j)) continue;
-				const FPt C = Mid(i, j);
-				if (!Walk(i + 1, j))
-				{
-					M.Items.push_back({ "mur", C.X + 142, C.Y, -30, 180, 1.03f, 1.05f, 1.12f + R.R(-0.06f, 0.06f), ETint::Pierre });
-					if (++Bay % 4 == 0) M.Items.push_back({ "banniere", C.X + 88, C.Y, 62, 180, 1.15f, 1.f, 1.05f, ETint::Blanc });
-				}
-				if (!Walk(i - 1, j)) M.Items.push_back({ "mur", C.X - 140, C.Y, -34, 0, 1.03f, 0.95f, 0.32f + R.R(-0.03f, 0.03f), ETint::Pierre });
-				if (!Walk(i, j + 1)) M.Items.push_back({ "mur", C.X, C.Y + 142, -30, 270, 1.03f, 1.05f, 0.85f + R.R(-0.05f, 0.05f), ETint::Pierre });
-				if (!Walk(i, j - 1)) M.Items.push_back({ "mur", C.X, C.Y - 142, -30, 90, 1.03f, 1.05f, 0.85f + R.R(-0.05f, 0.05f), ETint::Pierre });
-			}
 		}
 
 		void FBuilder::Dressing()
 		{
-			// Petit décor sans collision : posé au bord, jamais dans les zones dégagées
-			auto Spot = [&](const FRoom* Rm, float Near, float Rad, FPt& Out)
+			// Petit décor sans collision : posé au bord des murs, jamais dans les zones dégagées
+			auto Spot = [&](float Near, float Rad, FPt& Out)
 			{
-				for (int t = 0; t < 80; ++t)
+				for (int t = 0; t < 120; ++t)
 				{
-					const FPt P = Rm ? FPt{ Rm->C.X + R.R(-1, 1) * Rm->HX, Rm->C.Y + R.R(-1, 1) * Rm->HY } : FPt{ R.R(-Half, Half), R.R(-Half, Half) };
-					bool bDry = true, bEdge = false;
-					for (int a = 0; a < 8 && bDry; ++a)
-					{
-						const float Cx = std::cos(a * Pi / 4), Sy = std::sin(a * Pi / 4);
-						bDry = M.At(P.X + Cx * Rad, P.Y + Sy * Rad) == ECell::Sol;
-						bEdge |= M.At(P.X + Cx * Near, P.Y + Sy * Near) != ECell::Sol;
-					}
-					if (!bDry || (Near > 0 && !bEdge) || !M.Free(P.X, P.Y, Rad) || Kept(P, Rad)) continue;
+					const FPt P = Polar(R.R(0, 2 * Pi), M.Rad * std::sqrt(R.F()));
+					if (!M.Free(P.X, P.Y, Rad) || !Dry(P, Rad) || Kept(P, Rad)) continue;
+					if (Near > 0 && M.WallGap(P.X, P.Y) > Near) continue;
 					Out = P; return true;
 				}
 				return false;
 			};
 			FPt P;
-			// Tas de crânes : trois près du réveil (la cinématique d'ouverture les filme), puis ailleurs
-			for (int k = 0; k < 7; ++k)
+			if (M.Kind == EKind::Galerie) for (int k = 0, Got = 0; k < 40 && Got < 4; ++k)
 			{
-				const FRoom* Rm = k < 2 ? &M.Rooms[0] : k == 2 ? nullptr : &M.Rooms[k - 2];
-				if (!Spot(Rm, 190.f, 85.f, P)) continue;
+				const float A = R.R(0, 2 * Pi); const FPt C = Polar(A, R.R(850, 1350));
+				bool bOk = M.WallGap(C.X, C.Y) > 230;
+				for (const FItem& I : M.Items) if (I.Name[0] == 't' && I.Name[2] == 'p') bOk &= Dist({ I.X, I.Y }, C) > 420;
+				for (const FPt& B : Basins) bOk &= Dist(B, C) > 480;
+				for (const FPost& O : M.Posts) bOk &= Dist({ O.X, O.Y }, C) > O.R + 190;
+				if (bOk) { Put("tapis", C, 3, Deg(A) + 90, 1.25f); ++Got; }
+			}
+			// Tas de crânes : la cinématique d'ouverture filme les trois premiers
+			for (int k = 0; k < 6; ++k)
+			{
+				if (!Spot(190.f, 85.f, P)) continue;
 				M.Piles.push_back(P); Keep.push_back({ P, 90.f });
 				Put("tas_de_cranes", P, 0, R.R(130, 230), 1.05f);
 				M.Candles.push_back(P);
 				Put("bougies", { P.X - 75, P.Y - 60 }, 0, R.R(0, 360), 1.3f);
 				for (int n = 0; n < 5; ++n)
 				{
-					const float A = R.R(0, 2 * Pi), D = R.R(85, 150);
-					const FPt Q{ P.X + std::cos(A) * D, P.Y + std::sin(A) * D };
-					if (M.At(Q.X, Q.Y) == ECell::Sol) Put(n == 0 ? "crane" : "os", Q, 0, R.R(0, 360), n == 0 ? 0.55f : 1.1f);
+					const FPt O = Polar(R.R(0, 2 * Pi), R.R(85, 150)), Q{ P.X + O.X, P.Y + O.Y };
+					if (M.Free(Q.X, Q.Y, 20) && Dry(Q, 10)) Put(n == 0 ? "crane" : "os", Q, 0, R.R(0, 360), n == 0 ? 0.55f : 1.1f);
 				}
 			}
-			for (const FRoom& Rm : M.Rooms)
-			{
-				const bool bGarden = Rm.Role == ERoom::Jardin;
-				for (int n = 0; n < (bGarden ? 12 : 2); ++n) if (Spot(&Rm, bGarden ? 0.f : 90.f, 25.f, P)) Put("champignons", P, 0, R.R(0, 360), bGarden ? R.R(1.0f, 2.1f) : R.R(0.9f, 1.4f));
-				if (Rm.Role == ERoom::Sanctuaire) for (int n = 0; n < 5; ++n) if (Spot(&Rm, 110.f, 25.f, P)) { Put("bougies", P, 0, R.R(0, 360), 1.5f); if (n < 2) M.Candles.push_back(P); }
-				if (Rm.Role == ERoom::Reserve) for (int n = 0; n < 6; ++n) if (Spot(&Rm, 80.f, 40.f, P)) Put("pot", P, 0, R.R(0, 360), R.R(0.8f, 1.2f));
-			}
-			for (int n = 0; n < 10; ++n) if (Spot(nullptr, 80.f, 25.f, P)) Put("champignons", P, 0, R.R(0, 360), R.R(0.8f, 1.5f));
-			for (int n = 0; n < 16; ++n) if (Spot(nullptr, 0.f, 25.f, P)) Put(n % 3 ? "os" : "crane", P, 0, R.R(0, 360), n % 3 ? 1.1f : 0.5f);
+			const int Shrooms[] = { 22, 5, 0, 0, 0 };
+			for (int n = 0; n < Shrooms[int(M.Kind)]; ++n) if (Spot(110.f, 25.f, P)) Put("champignons", P, 0, R.R(0, 360), R.R(0.9f, 1.8f));
+			if (M.Kind == EKind::Crypte || M.Kind == EKind::Galerie) for (int n = 0; n < 8; ++n) if (Spot(100.f, 25.f, P)) { Put("bougies", P, 0, R.R(0, 360), 1.5f); if (n < 2) M.Candles.push_back(P); }
+			for (int n = 0; n < 5; ++n) if (Spot(80.f, 40.f, P)) Put("pot", P, 0, R.R(0, 360), R.R(0.8f, 1.2f));
+			for (int n = 0; n < 16; ++n) if (Spot(0.f, 25.f, P)) Put(n % 3 ? "os" : "crane", P, 0, R.R(0, 360), n % 3 ? 1.1f : 0.5f);
 		}
 
 		void FBuilder::Spawning()
 		{
 			// Arrivées des monstres : éparpillées, au large des murs, loin du réveil
-			std::vector<FPt> Dry, Wet;
+			std::vector<FPt> Land, Wet;
 			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
 			{
 				const FPt P = Mid(i, j);
-				if (Get(i, j) == ECell::Sol && M.Free(P.X, P.Y, 130.f) && Dist(P, M.Hero) > 900.f) Dry.push_back(P);
-				if (Get(i, j) == ECell::Eau && M.Free(P.X, P.Y, 100.f) && Dist(P, M.Hero) > 700.f) Wet.push_back(P);
+				if (Get(i, j) == ECell::Sol && M.Free(P.X, P.Y, 130.f) && Dist(P, M.Hero) > 900.f) Land.push_back(P);
+				if (M.Kind == EKind::Egouts && Get(i, j) == ECell::Eau && M.Free(P.X, P.Y, 100.f) && Dist(P, M.Hero) > 700.f) Wet.push_back(P);
 			}
 			auto Spread = [&](std::vector<FPt>& From, std::vector<FPt>& To, size_t Count)
 			{
@@ -514,29 +616,28 @@ namespace ArcMap
 					To.push_back(From[Best]); From.erase(From.begin() + Best);
 				}
 			};
-			Spread(Dry, M.Spawns, 12);
+			Spread(Land, M.Spawns, 12);
 			Spread(Wet, M.WaterSpawns, 6);
 		}
 
 		bool FBuilder::Valid() const
 		{
-			if (M.Spawns.size() < 8 || M.WaterSpawns.size() < 4 || M.Piles.size() < 3 || M.Metal.size() < 3 || M.Fires.size() < 6 || M.Fires.size() > 14 || M.Oil.empty() || M.Bridges.empty()) return false;
-			int Count = 0;
+			if (M.Spawns.size() < 8 || M.Piles.size() < 3 || M.Metal.size() < 2 || M.Fires.size() < 6) return false;
+			if (M.Kind == EKind::Egouts && (M.WaterSpawns.size() < 4 || M.Inner.size() < 3)) return false;
 			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
 			{
-				if (!Walk(i, j)) continue;
-				++Count;
-				if (WaterDist(Mid(i, j)) > 1300.f) return false; // l'eau doit rester à portée de sort
+				const FPt P = Mid(i, j);
+				if (M.Free(P.X, P.Y, 40.f) && WaterDist(P) > 2400.f) return false; // l'eau doit rester à portée
 			}
-			if (Count < 230 || Count > 340) return false;
 			const FPt Must[] = { M.Hero, M.Chest, M.Stairs, M.Loot };
-			for (const FPt& P : Must) if (M.At(P.X, P.Y) != ECell::Sol || !M.Free(P.X, P.Y, 120.f)) return false;
-			if (!M.Free(M.Stairs.X, M.Stairs.Y, 300.f) || Dist(M.Stairs, M.Hero) < 800.f || Dist(M.Chest, M.Hero) < 1200.f) return false;
+			for (const FPt& P : Must) if (!M.Free(P.X, P.Y, 120.f) || !Dry(P, 100.f)) return false;
+			for (const FPt& P : M.Oil) if (!M.Free(P.X, P.Y, 100.f)) return false;
+			if (!M.Free(M.Hero.X, M.Hero.Y, 200.f) || !M.Free(M.Stairs.X, M.Stairs.Y, 300.f) || Dist(M.Stairs, M.Hero) < 1200.f || Dist(M.Chest, M.Hero) < 1000.f) return false;
 
 			// Tout ce qui tient quelque part doit pouvoir rejoindre tout le reste, du gobelin à l'ogre
-			for (float Rad : { 30.f, 45.f, 75.f })
+			auto Whole = [&](int K, float Rad)
 			{
-				constexpr int K = N * 8; constexpr float S = Cell / 8;
+				const float S = 2 * Half / K;
 				std::vector<unsigned char> F(K * K);
 				int Total = 0, Start = -1;
 				for (int a = 0; a < K * K; ++a)
@@ -544,52 +645,39 @@ namespace ArcMap
 					F[a] = M.Free((a / K + 0.5f) * S - Half, (a % K + 0.5f) * S - Half, Rad);
 					if (F[a]) { ++Total; Start = a; }
 				}
+				if (Start < 0) return false;
 				std::vector<int> Q{ Start }; F[Start] = 0; int Seen = 0;
 				while (!Q.empty())
 				{
 					const int a = Q.back(); Q.pop_back(); ++Seen;
 					for (int d : { -K, K, -1, 1 }) { const int b = a + d; if (b >= 0 && b < K * K && F[b]) { F[b] = 0; Q.push_back(b); } }
 				}
-				if (Seen != Total) return false;
-			}
-			// La grille des chemins (un pas d'un mètre) doit relier toute la map d'un seul tenant
-			constexpr int K = N * 2; constexpr float S = Cell / 2;
-			unsigned char F[K * K]; int Total = 0, Start = 0;
-			for (int a = 0; a < K * K; ++a)
-			{
-				F[a] = M.Free((a / K + 0.5f) * S - Half, (a % K + 0.5f) * S - Half, NavR);
-				if (F[a]) { ++Total; Start = a; }
-			}
-			std::vector<int> Q{ Start }; F[Start] = 0; int Seen = 0;
-			while (!Q.empty())
-			{
-				const int a = Q.back(); Q.pop_back(); ++Seen;
-				for (int d : { -K, K, -1, 1 }) { const int b = a + d; if (b >= 0 && b < K * K && F[b]) { F[b] = 0; Q.push_back(b); } }
-			}
-			return Seen == Total;
+				return Seen == Total;
+			};
+			// d'abord la grille des chemins (un pas d'un mètre), puis le détail
+			return Whole(N, NavR) && Whole(N * 4, 75.f) && Whole(N * 4, 45.f) && Whole(N * 4, 30.f);
 		}
 	}
 
 	ECell FMap::At(float X, float Y) const
 	{
+		if (X * X + Y * Y > Rad * Rad) return ECell::Vide;
 		const int i = int(std::floor((X + Half) / Cell)), j = int(std::floor((Y + Half) / Cell));
 		return In(i, j) ? Cells[i][j] : ECell::Vide;
 	}
 
+	float FMap::WallGap(float X, float Y) const
+	{
+		float Best = Rad - std::hypot(X, Y);
+		for (const FWall& W : Inner) Best = std::min(Best, SegDist({ X, Y }, W.A, W.B) - W.T);
+		return Best;
+	}
+
 	bool FMap::Free(float X, float Y, float R) const
 	{
-		if (!Walkable(X, Y)) return false;
+		if (Rad - std::hypot(X, Y) < R) return false;
 		for (const FPost& P : Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + R) return false;
-		const int I0 = int(std::floor((X - R + Half) / Cell)), I1 = int(std::floor((X + R + Half) / Cell));
-		const int J0 = int(std::floor((Y - R + Half) / Cell)), J1 = int(std::floor((Y + R + Half) / Cell));
-		for (int i = I0; i <= I1; ++i) for (int j = J0; j <= J1; ++j)
-		{
-			if (In(i, j) && Cells[i][j] != ECell::Vide) continue;
-			const float X0 = i * Cell - Half, Y0 = j * Cell - Half;
-			const float Dx = X - std::clamp(X, X0, X0 + Cell), Dy = Y - std::clamp(Y, Y0, Y0 + Cell);
-			if (Dx * Dx + Dy * Dy < R * R) return false;
-		}
-		return true;
+		return WallGap(X, Y) >= R;
 	}
 
 	FPt FMap::Safe(FPt P, float R) const
@@ -621,12 +709,13 @@ namespace ArcMap
 		for (unsigned Try = 0;; ++Try)
 		{
 			Out = FMap();
+			Out.Kind = EKind((std::max(1, Floor) - 1) % Floors);
 			FBuilder B(Out, Seed * 7919u + unsigned(Floor) * 104729u + Try * 31u);
 			B.Plan();
 			B.Places();
+			B.Enclosure();
 			B.Obstacles();
-			B.Floors();
-			B.Walls();
+			B.FloorTiles();
 			B.Dressing();
 			B.Spawning();
 			if (B.Valid()) return;
@@ -691,9 +780,20 @@ namespace ArcMap
 	FPt FNav::Steer(FPt From, FPt To, float Radius)
 	{
 		if (!M || M->LineFree(From, To, Radius)) return To;
-		const int Goal = Nearest(To);
+		int Goal = Nearest(To);
 		int Start = Nearest(From);
 		if (Goal < 0 || Start < 0) return To;
+		if (!M->LineFree(Center(Goal), To, 25.f))
+		{
+			// cible tapie derrière un brasero : on vise une case d'où on la voit vraiment
+			float BestD = 1e18f;
+			for (int a = 0; a < G * G; ++a)
+			{
+				const float D = Dist(Center(a), To);
+				if (Open[a] && D < BestD && D < 500.f && M->LineFree(Center(a), To, 25.f)) { BestD = D; Goal = a; }
+			}
+		}
+		if (Dist(From, Center(Goal)) < 60.f || (Dist(From, Center(Goal)) < 200.f && Dist(From, To) < Dist(Center(Goal), To))) return To; // arrivé au bout du chemin : le reste se fait en glissant
 		if (!M->LineFree(From, Center(Start), Radius))
 		{
 			// coincé contre une caisse ou un mur : on rejoint d'abord la case la plus proche que l'on voit

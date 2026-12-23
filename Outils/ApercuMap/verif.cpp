@@ -17,15 +17,13 @@ static void Json(const FMap& M)
 {
 	printf("{\"items\":[");
 	for (size_t i = 0; i < M.Items.size(); ++i) { const FItem& I = M.Items[i]; printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%d]", i ? ",\n" : "", I.Name, I.X, I.Y, I.Z, I.Yaw, I.SX, I.SY, I.SZ, int(I.Tint)); }
-	printf("],\n\"rooms\":[");
-	for (size_t i = 0; i < M.Rooms.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f,%d]", i ? "," : "", M.Rooms[i].C.X, M.Rooms[i].C.Y, M.Rooms[i].HX, M.Rooms[i].HY, int(M.Rooms[i].Role));
 	printf("],\n\"cells\":[");
 	for (int i = 0; i < N; ++i) { printf("%s\"", i ? "," : ""); for (int j = 0; j < N; ++j) putchar(" .~="[int(M.Cells[i][j])]); printf("\""); }
 	printf("],\n");
-	Pts("metal", M.Metal); Pts("fires", M.Fires); Pts("candles", M.Candles); Pts("oil", M.Oil); Pts("spawns", M.Spawns); Pts("piles", M.Piles);
-	Recs("ground", M.Ground); Recs("water", M.Water); Recs("bridges", M.Bridges); Recs("walls", M.Walls);
+	Pts("metal", M.Metal); Pts("fires", M.Fires); Pts("candles", M.Candles); Pts("oil", M.Oil); Pts("spawns", M.Spawns); Pts("piles", M.Piles); Pts("windows", M.Windows);
+	Recs("ground", M.Ground); Recs("water", M.Water); Recs("bridges", M.Bridges);
 	Pts("places", { M.Hero, M.Loot, M.Chest, M.Stairs });
-	printf("\"half\":%.0f}\n", Half);
+	printf("\"rad\":%.0f,\"kind\":%d}\n", M.Rad, int(M.Kind));
 }
 
 /** Avance en glissant le long des obstacles, comme une capsule Unreal. */
@@ -39,6 +37,23 @@ static void Slide(const FMap& M, FPt& P, FPt D, float Step, float R)
 	}
 }
 
+/** Le torse d'un héros est-il caché à la caméra (inclinée à 56 degrés, au sud) par un mur ou un pilier ? */
+static bool Hidden(const FMap& M, FPt P)
+{
+	for (float T = 0; T < 200; T += 5)
+	{
+		const float X = P.X - T, Z = 120 + T * 1.48f;
+		for (const FPost& O : M.Posts) if (O.H > Z && std::hypot(O.X - X, O.Y - P.Y) < O.R) return true;
+		for (const FWall& W : M.Inner)
+		{
+			const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, L = Dx * Dx + Dy * Dy, K = std::min(1.f, std::max(0.f, ((X - W.A.X) * Dx + (P.Y - W.A.Y) * Dy) / L));
+			if (W.H > Z && std::hypot(X - W.A.X - Dx * K, P.Y - W.A.Y - Dy * K) < W.T) return true;
+		}
+		for (const FRim& R : M.Rim) if (R.H > Z && std::hypot(X, P.Y) > M.Rad && std::hypot(X, P.Y) < M.Rad + 84 && std::hypot(R.C.X - X, R.C.Y - P.Y) < 110) return true;
+	}
+	return false;
+}
+
 int main(int Argc, char** Argv)
 {
 	if (Argc > 3 && !strcmp(Argv[1], "json")) { FMap M; Generate(M, atoi(Argv[2]), atoi(Argv[3])); Json(M); return 0; }
@@ -46,12 +61,13 @@ int main(int Argc, char** Argv)
 	const int First = Argc > 2 ? atoi(Argv[2]) : 0;
 	std::mt19937 Rg(First + 1);
 	auto U = [&](float A, float B) { return A + (B - A) * (Rg() / 4294967296.f); };
-	int Walks = 0, Stuck = 0, StuckOld = 0, Bad = 0; double Area = 0, Wet = 0, Time = 0, MaxT = 0; size_t MaxW = 0, MaxI = 0, MaxF = 0;
+	int Spots = 0, Caches = 0, Walks = 0, Stuck = 0, StuckOld = 0, Bad = 0; double WetK[5] = {}; double Area = 0, Wet = 0, Time = 0, MaxT = 0; size_t MaxW = 0, MaxI = 0, MaxF = 0;
 	for (int s = First; s < First + Count; ++s)
 	{
-		FMap M; Generate(M, s, 1 + s % 6);
-		for (const auto& Row : M.Cells) for (ECell C : Row) { Area += C != ECell::Vide; Wet += C == ECell::Eau; }
+		FMap M; Generate(M, s, 1 + s % 5);
+		for (float X = -Half + 50; X < Half; X += 100) for (float Y = -Half + 50; Y < Half; Y += 100) { Area += M.At(X, Y) != ECell::Vide; Wet += M.At(X, Y) == ECell::Eau; WetK[s % 5] += M.At(X, Y) == ECell::Eau; }
 		MaxW = std::max(MaxW, M.Water.size()); MaxI = std::max(MaxI, M.Items.size()); MaxF = std::max(MaxF, M.Fires.size());
+		for (float X = -Half; X < Half; X += 40) for (float Y = -Half; Y < Half; Y += 40) if (M.Free(X, Y, 34)) { ++Spots; Caches += Hidden(M, { X, Y }); }
 		FNav Nav; Nav.Build(M);
 		for (int k = 0; k < 12; ++k)
 		{
@@ -73,8 +89,10 @@ int main(int Argc, char** Argv)
 			StuckOld += Walk(false) >= 40.f;
 		}
 	}
-	printf("%d maps, %.0f m2 en moyenne dont %.0f%% d'eau\n", Count, Area / Count * 4, 100 * Wet / Area);
+	printf("%d maps, %.0f m2 en moyenne dont %.0f%% d'eau\n", Count, Area / Count, 100 * Wet / Area);
+	printf("eau par etage :"); for (double W : WetK) printf(" %.0f m2", W * 5 / Count); printf("\n");
 	printf("departs invalides : %d\n%d trajets, coinces : %d avec contournement, %d en ligne droite ; %.1f s en moyenne, %.1f s au pire\n", Bad, Walks, Stuck, StuckOld, Time / Walks, MaxT);
+	printf("torse du heros cache a la camera : %.2f %% des places\n", 100.0 * Caches / Spots);
 	printf("au plus : %zu plans d'eau, %zu elements de decor, %zu braseros\n", MaxW, MaxI, MaxF);
 	return Stuck || Bad;
 }

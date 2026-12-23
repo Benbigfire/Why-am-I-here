@@ -72,6 +72,10 @@ public:
 	UPROPERTY(Replicated)
 	uint8 NeededOnStairs = 0;
 
+	/** À plusieurs : secondes restantes pour choisir sa capacité (0 = pas de limite). */
+	UPROPERTY(Replicated)
+	uint8 ChoiceSeconds = 0;
+
 	/** Reconstruit le décor pour l'étage courant (serveur : appelé par le mode de jeu ; clients : à la réplication). */
 	void RebuildArena();
 

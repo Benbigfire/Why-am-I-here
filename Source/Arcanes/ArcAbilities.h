@@ -1,4 +1,4 @@
-﻿// Données de jeu : classes, capacités, améliorations, objets.
+// Données de jeu : classes, capacités, améliorations, objets.
 // Pour ajouter une capacité, une classe ou un objet : ajoute une entrée dans ArcAbilities.cpp. Rien d'autre à toucher.
 #pragma once
 
@@ -68,7 +68,7 @@ struct FArcAbility
 /** Ce qu'un héros a réellement en main, recalculé à partir de sa classe, de ses améliorations et de son équipement. */
 struct FArcKit
 {
-	TArray<FArcAbility> Abilities; // 0 = attaque de base, 1..4 = sorts (Q W E R), 5 = relique (D, peut être vide)
+	TArray<FArcAbility> Abilities; // 0 = attaque de base, 1..3 = sorts (Q W E), 4 = relique (D, peut être vide)
 	float MaxHealthMul = 1.f;
 	float Armor = 0.f;
 	float DamageMul = 1.f;
@@ -86,6 +86,7 @@ struct FArcUpgradeDef
 	FString Name;
 	FString Desc;
 	bool bRepeatable = false;
+	FName For; // le sort amélioré ; vide = bonus général
 	TFunction<void(FArcKit&)> Apply;
 };
 
@@ -101,7 +102,8 @@ struct FArcClassDef
 	float Speed = 600.f;
 	FLinearColor Color = FLinearColor::White;
 	FLinearColor Trim = FLinearColor::White;
-	TArray<FArcAbility> Abilities; // 5 entrées : attaque de base + 4 sorts (Q W E R)
+	TArray<FArcAbility> Abilities; // attaque de base, puis les sorts que la classe peut apprendre
+	TArray<FName> Start;           // les 2 sorts connus au départ
 	TArray<FArcUpgradeDef> Upgrades;
 };
 
@@ -113,13 +115,52 @@ struct FArcItemDef
 	EArcItemSlot Slot = EArcItemSlot::Weapon;
 	FLinearColor Color = FLinearColor::White;
 	bool bBossOnly = false;
+	EArcElement BaseElement = EArcElement::None; // arme : élément donné à l'attaque de base
 	TFunction<void(FArcKit&)> Apply;
+};
+
+/** Un effet tel qu'on le montre au joueur : toujours le même logo et la même couleur. */
+struct FArcEffectInfo
+{
+	FName Icon;
+	FString Name;
+	FString Text;
+	FLinearColor Color = FLinearColor::White;
+	float Seconds = 0.f; // 0 = immédiat
+};
+
+/** Contenu d'une carte de l'écran de choix. */
+struct FArcCard
+{
+	FString Kind;    // « Nouveau sort », « Remplace Charge »...
+	FString Name;
+	FString Desc;
+	FString Numbers;
+	FName Icon;
+	FLinearColor Color = FLinearColor::White;
+	TArray<FArcEffectInfo> Effects;
+};
+
+enum class EArcOffer : uint8 { Spell, Element, Upgrade };
+
+/** Proposition de niveau, transmise en ligne sous forme de nom : sort.<id>, sort.<id>.<remplacé>, element.<nom>, ou l'id d'une amélioration. */
+struct FArcOffer
+{
+	EArcOffer Type = EArcOffer::Upgrade;
+	FName Id;
+	FName Replaces;
+	EArcElement Element = EArcElement::None;
+
+	FName Pack() const;
+	static FArcOffer Unpack(FName Packed);
 };
 
 namespace ArcData
 {
-	constexpr int32 NumSlots = 6; // base + QWER + relique
-	constexpr int32 RelicSlot = 5;
+	constexpr int32 NumSlots = 5; // base + Q W E + relique
+	constexpr int32 RelicSlot = 4;
+	constexpr int32 MaxSpells = 3;
+	constexpr int32 ThirdSpellLevel = 5;
 
 	const TArray<FArcClassDef>& Classes();
 	const FArcClassDef* FindClass(FName Id);
@@ -127,6 +168,14 @@ namespace ArcData
 	const FArcUpgradeDef* FindUpgrade(FName ClassId, FName UpgradeId);
 	const TArray<FArcItemDef>& Items();
 	const FArcItemDef* FindItem(FName Id);
-	FArcKit BuildKit(FName ClassId, const TArray<FName>& Upgrades, const TArray<FName>& Items);
+	/** Un sort de la classe, ou un sort commun à tous. */
+	const FArcAbility* FindSpell(FName ClassId, FName SpellId);
+	/** Tous les sorts que cette classe peut apprendre. */
+	TArray<FName> LearnableSpells(FName ClassId);
+	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& Items, EArcElement BaseElement = EArcElement::None);
+	/** Effets d'une capacité, déduits de ses vrais chiffres. */
+	TArray<FArcEffectInfo> Effects(const FArcAbility& A);
+	FString Numbers(const FArcAbility& A, float Scale = 1.f);
+	FArcCard DescribeOffer(FName ClassId, const FArcKit& Kit, FName Packed, float Scale = 1.f);
 	FString SlotName(EArcItemSlot S);
 }

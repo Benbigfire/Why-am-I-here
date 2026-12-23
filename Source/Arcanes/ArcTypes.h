@@ -1,4 +1,4 @@
-﻿// Types communs : éléments, statuts, paramètres de coups.
+// Types communs : éléments, statuts, paramètres de coups.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -117,6 +117,10 @@ namespace Arc
 {
 	FString StatusName(EArcStatus S);
 	FLinearColor StatusColor(EArcStatus S);
+	/** Nom du logo de l'effet (T_Effet_<nom>). */
+	FString StatusIcon(EArcStatus S);
+	/** Couleur de l'effet dans l'interface (logo, texte, billes) : bien distincte pour chacun. */
+	FLinearColor StatusUiColor(EArcStatus S);
 	FLinearColor ElementColor(EArcElement E);
 	FString ElementName(EArcElement E);
 	EArcElement ParseElement(const FString& S);

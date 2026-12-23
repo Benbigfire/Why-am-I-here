@@ -61,6 +61,9 @@ void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AArcHero, ClassId);
+	DOREPLIFETIME(AArcHero, Spells);
+	DOREPLIFETIME(AArcHero, BaseElement);
+	DOREPLIFETIME(AArcHero, bChoosing);
 	DOREPLIFETIME(AArcHero, Upgrades);
 	DOREPLIFETIME(AArcHero, Equipped);
 	DOREPLIFETIME(AArcHero, Level);
@@ -69,7 +72,7 @@ void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 	DOREPLIFETIME(AArcHero, CastSlot);
 	DOREPLIFETIME(AArcHero, CastCounter);
 	DOREPLIFETIME(AArcHero, PlayerSlot);
-	DOREPLIFETIME_CONDITION(AArcHero, bClassChosen, COND_OwnerOnly);
+	DOREPLIFETIME(AArcHero, bClassChosen);
 	DOREPLIFETIME_CONDITION(AArcHero, XP, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AArcHero, Offers, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AArcHero, ReadyAt, COND_OwnerOnly);
@@ -86,6 +89,11 @@ void AArcHero::BeginPlay()
 		Health = MaxHealth;
 		Resource = MaxResource;
 	}
+}
+
+FArcCard AArcHero::DescribeOffer(int32 Index) const
+{
+	return Offers.IsValidIndex(Index) ? ArcData::DescribeOffer(ClassId, Kit, Offers[Index], ShownDamageScale()) : FArcCard();
 }
 
 FString AArcHero::GetDisplayName() const
@@ -118,7 +126,7 @@ void AArcHero::RebuildKit()
 {
 	const FArcClassDef* C = ArcData::FindClass(ClassId);
 	if (!C) return;
-	Kit = ArcData::BuildKit(ClassId, Upgrades, Equipped);
+	Kit = ArcData::BuildKit(ClassId, Spells.Num() > 0 ? Spells : C->Start, Upgrades, Equipped, BaseElement);
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
@@ -245,10 +253,16 @@ void AArcHero::SetClass(FName NewClass)
 	// les améliorations de l'ancienne classe ne s'appliquent plus ; les génériques restent
 	const FArcClassDef* C = ArcData::FindClass(NewClass);
 	Upgrades.RemoveAll([C](const FName& U) { return ArcData::FindUpgrade(C->Id, U) == nullptr; });
+	Spells = C->Start;
 	RebuildKit();
 	Health = MaxHealth;
 	Resource = MaxResource;
 	ReadyAt.Init(0.0, ArcData::NumSlots);
+	// niveaux gagnés avant d'avoir choisi, et 3e sort si le niveau le permet déjà
+	if (Offers.Num() > 0) { Offers.Reset(); ++PendingLevels; }
+	if (Level >= ArcData::ThirdSpellLevel) PendingLevels = FMath::Max(1, PendingLevels);
+	if (PendingLevels > 0) { --PendingLevels; RollOffers(); }
+	OffersChanged();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -472,22 +486,44 @@ void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
 void AArcHero::ServerChooseOffer_Implementation(int32 Index)
 {
 	if (!Offers.IsValidIndex(Index)) return;
-	const FName Pick = Offers[Index];
-	Upgrades.Add(Pick);
+	const FArcCard Card = DescribeOffer(Index);
+	const FArcOffer Pick = FArcOffer::Unpack(Offers[Index]);
+	if (Pick.Type == EArcOffer::Element) BaseElement = Pick.Element;
+	else if (Pick.Type == EArcOffer::Upgrade) Upgrades.Add(Pick.Id);
+	else if (!Spells.Contains(Pick.Id))
+	{
+		int32 At = Spells.Find(Pick.Replaces);
+		if (At == INDEX_NONE && Spells.Num() < ArcData::MaxSpells) At = Spells.AddDefaulted();
+		if (Spells.IsValidIndex(At))
+		{
+			Spells[At] = Pick.Id;
+			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
+		}
+	}
 	Offers.Reset();
 	RebuildKit();
-	if (const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Pick))
+	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		if (AArcGameState* GS = ArcRules::GS(this))
-		{
-			GS->MulticastText(GetActorLocation() + FVector(0, 0, 220), U->Name, FLinearColor(1.f, 0.85f, 0.4f), true);
-		}
+		GS->MulticastText(GetActorLocation() + FVector(0, 0, 220), Card.Name, FLinearColor(1.f, 0.85f, 0.4f), true);
 	}
 	if (PendingLevels > 0)
 	{
 		--PendingLevels;
 		RollOffers();
 	}
+	OffersChanged();
+}
+
+void AArcHero::ChooseForMe()
+{
+	if (HasAuthority() && Offers.Num() > 0) ServerChooseOffer_Implementation(0);
+}
+
+void AArcHero::OffersChanged()
+{
+	bChoosing = Offers.Num() > 0;
+	ForceNetUpdate(); // le temps du jeu peut être arrêté : on n'attend pas le prochain envoi
+	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->UpdateChoicePause();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -509,31 +545,84 @@ void AArcHero::AddXP(int32 Amount)
 			GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
 			GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
 		}
-		if (Offers.Num() == 0) RollOffers();
+		if (Offers.Num() == 0 && bClassChosen) RollOffers();
 		else ++PendingLevels;
 	}
+	if (Offers.Num() > 0 && !bChoosing) OffersChanged();
 }
 
 void AArcHero::RollOffers()
 {
 	const FArcClassDef* C = ArcData::FindClass(ClassId);
 	if (!C) return;
+	constexpr int32 NumCards = 3;
+	Offers.Reset();
+	auto Take = [](TArray<FName>& From)
+	{
+		const int32 I = FMath::RandRange(0, From.Num() - 1);
+		const FName Out = From[I];
+		From.RemoveAt(I);
+		return Out;
+	};
+
+	TArray<FName> New = ArcData::LearnableSpells(ClassId);
+	const FName Relic = Kit.Abilities.IsValidIndex(ArcData::RelicSlot) ? Kit.Abilities[ArcData::RelicSlot].Id : FName();
+	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Id == Relic; });
+
+	// niveau 5 : le 3e emplacement s'ouvre, les trois cartes sont des sorts (d'abord ceux de la classe)
+	if (Level >= ArcData::ThirdSpellLevel && Spells.Num() < ArcData::MaxSpells)
+	{
+		TArray<FName> Own, Common;
+		for (const FName& Id : New)
+		{
+			const bool bOwn = C->Abilities.ContainsByPredicate([Id](const FArcAbility& A) { return A.Id == Id; });
+			(bOwn ? Own : Common).Add(Id);
+		}
+		while (Offers.Num() < NumCards && Own.Num() + Common.Num() > 0)
+		{
+			FArcOffer O;
+			O.Type = EArcOffer::Spell;
+			O.Id = Take(Own.Num() > 0 ? Own : Common);
+			Offers.Add(O.Pack());
+		}
+		return;
+	}
+
 	TArray<FName> Pool;
 	for (const FArcUpgradeDef& U : C->Upgrades)
 	{
-		if (!Upgrades.Contains(U.Id)) Pool.Add(U.Id);
+		if (!Upgrades.Contains(U.Id) && Spells.Contains(U.For)) Pool.Add(U.Id);
 	}
-	for (const FArcUpgradeDef& U : ArcData::GenericUpgrades())
+	if (Pool.Num() > 0) Offers.Add(Take(Pool)); // toujours de quoi améliorer un de ses sorts
+
+	// une seule carte qui change les habitudes : un élément pour l'attaque, ou un sort à échanger
+	const float Roll = FMath::FRand();
+	if (Roll < 0.45f)
 	{
-		Pool.Add(U.Id);
+		TArray<EArcElement> E = { EArcElement::Fire, EArcElement::Cold, EArcElement::Lightning, EArcElement::Water, EArcElement::Poison };
+		E.Remove(BaseElement);
+		FArcOffer O;
+		O.Type = EArcOffer::Element;
+		O.Element = E[FMath::RandRange(0, E.Num() - 1)];
+		Offers.Add(O.Pack());
 	}
-	Offers.Reset();
-	while (Offers.Num() < 2 && Pool.Num() > 0)
+	else if (Roll < 0.8f && New.Num() > 0 && Spells.Num() > 0)
 	{
-		const int32 I = FMath::RandRange(0, Pool.Num() - 1);
-		Offers.Add(Pool[I]);
-		Pool.RemoveAt(I);
+		// on propose d'échanger le sort le moins amélioré
+		auto Invested = [&](const FName& Id)
+		{
+			return C->Upgrades.FilterByPredicate([&](const FArcUpgradeDef& U) { return U.For == Id && Upgrades.Contains(U.Id); }).Num();
+		};
+		FName Worst = Spells[0];
+		for (const FName& Id : Spells) if (Invested(Id) < Invested(Worst)) Worst = Id;
+		FArcOffer O;
+		O.Type = EArcOffer::Spell;
+		O.Id = Take(New);
+		O.Replaces = Worst;
+		Offers.Add(O.Pack());
 	}
+	for (const FArcUpgradeDef& U : ArcData::GenericUpgrades()) Pool.Add(U.Id);
+	while (Offers.Num() < NumCards && Pool.Num() > 0) Offers.Add(Take(Pool));
 }
 
 void AArcHero::Equip(FName ItemId)
@@ -546,6 +635,7 @@ void AArcHero::Equip(FName ItemId)
 		return O && O->Slot == D->Slot;
 	});
 	Equipped.Add(ItemId);
+	if (D->BaseElement != EArcElement::None) BaseElement = D->BaseElement;
 	RebuildKit();
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{

@@ -1,6 +1,7 @@
 #include "ArcGameState.h"
 #include "ArcFx.h"
 #include "ArcVitrine.h"
+#include "ArcEssaiAth.h"
 #include "ArcHUD.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
@@ -33,6 +34,7 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, bStairsOpen);
 	DOREPLIFETIME(AArcGameState, OnStairs);
 	DOREPLIFETIME(AArcGameState, NeededOnStairs);
+	DOREPLIFETIME(AArcGameState, ChoiceSeconds);
 	DOREPLIFETIME(AArcGameState, MapSeed);
 }
 
@@ -57,6 +59,7 @@ void AArcGameState::BeginPlay()
 		Ambience = GetWorld()->SpawnActor<AArcAmbience>(AArcAmbience::StaticClass(), FTransform::Identity, P);
 #if !UE_BUILD_SHIPPING
 		AArcVitrine::StartIfAsked(GetWorld());
+		AArcEssaiAth::StartIfAsked(GetWorld());
 #endif
 	}
 }

@@ -1,4 +1,4 @@
-﻿// Boucle de jeu coop : manches de monstres de plus en plus nombreuses, boss toutes les 5 manches
+// Boucle de jeu coop : manches de monstres de plus en plus nombreuses, boss toutes les 5 manches
 // (la Matriarche, puis Vorgath, puis les deux reviennent plus forts), butin entre les manches. Sans fin.
 #pragma once
 
@@ -26,6 +26,8 @@ public:
 	virtual void RestartPlayer(AController* NewPlayer) override;
 
 	void NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Killer);
+	/** Le jeu s'arrête pour tout le groupe tant qu'un joueur choisit sa capacité. */
+	void UpdateChoicePause();
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
 private:
@@ -57,6 +59,8 @@ private:
 	int32 NextSlot = 0;
 	int32 BossesBeaten = 0;
 	float DescendHold = 0.f;
+	bool bChoicePause = false;
+	double ChoiceEnd = 0.0; // heure réelle : le temps du jeu est arrêté
 
 	UPROPERTY()
 	TObjectPtr<AArcStairs> Stairs = nullptr;

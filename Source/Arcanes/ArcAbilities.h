@@ -13,6 +13,7 @@ struct FArcAbility
 	EArcForm Form = EArcForm::Projectile;
 
 	float Cooldown = 1.f;
+	float Windup = 0.25f;    // préparation : le héros arme son geste, l'effet et les dégâts partent à la fin (s)
 	float Cost = 0.f;
 	float Damage = 0.f;
 	float Range = 0.f;       // portée (mêlée, cône, chaîne, distance de charge, portée de pose de zone)
@@ -63,6 +64,8 @@ struct FArcAbility
 	FLinearColor Color = FLinearColor::White;
 
 	bool IsValid() const { return !Id.IsNone(); }
+	/** La préparation raccourcit avec les recharges, pour ne jamais ralentir la cadence. */
+	float GetWindup() const { return FMath::Min(Windup, 0.5f * Cooldown); }
 };
 
 /** Ce qu'un héros a réellement en main, recalculé à partir de sa classe, de ses améliorations et de son équipement. */

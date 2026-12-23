@@ -248,6 +248,7 @@ void AArcHero::BuildBody()
 void AArcHero::SetClass(FName NewClass)
 {
 	if (!HasAuthority() || !ArcData::FindClass(NewClass)) return;
+	CastLeft = 0.f;
 	ClassId = NewClass;
 	bClassChosen = true;
 	// les améliorations de l'ancienne classe ne s'appliquent plus ; les génériques restent
@@ -299,7 +300,7 @@ void AArcHero::FaceTowards(const FVector& Point)
 bool AArcHero::TryCast(int32 Slot)
 {
 	if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) return false;
-	if (!CanAct() || NeedsClassChoice()) return false;
+	if (!CanAct() || NeedsClassChoice() || IsCasting()) return false;
 	const FArcAbility& A = Kit.Abilities[Slot];
 	if (GetCooldownLeft(Slot) > 0.f) return false;
 	if (Resource < A.Cost) return false;
@@ -307,17 +308,9 @@ bool AArcHero::TryCast(int32 Slot)
 	FVector Aim = AimPoint;
 	AArcCharacterBase* AimTarget = AssistAim(A, Aim);
 	FaceTowards(Aim);
-	if (A.Form == EArcForm::Melee || Slot == 0) bHasMoveTarget = false;
-	if (A.Form == EArcForm::Dash)
-	{
-		FVector D = AimPoint - GetActorLocation();
-		D.Z = 0;
-		StartDash(D.GetSafeNormal(), A.Range / 0.3f, 0.3f);
-		bHasMoveTarget = false;
-	}
-	if (A.Form == EArcForm::Melee && !HasAuthority()) MeleeStep(A, AimTarget);
+	if (A.Form == EArcForm::Melee || A.Form == EArcForm::Dash || Slot == 0) bHasMoveTarget = false;
+	if (!HasAuthority()) BeginCast(Slot, Aim, AimTarget);
 	ServerCast(Slot, Aim, AimTarget);
-	CastAnim = 0.25f;
 	return true;
 }
 
@@ -330,7 +323,7 @@ void AArcHero::RequestCast(int32 Slot)
 	}
 	// touche pressée un poil trop tôt : on la garde au lieu de l'ignorer
 	BufferedSlot = Slot;
-	BufferedUntil = GetWorld()->GetTimeSeconds() + 0.22;
+	BufferedUntil = GetWorld()->GetTimeSeconds() + 0.22 + FMath::Max(0.f, CastLeft);
 }
 
 AArcCharacterBase* AArcHero::AssistAim(const FArcAbility& A, FVector& InOutAim)
@@ -426,6 +419,7 @@ void AArcHero::TryDodge()
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < DodgeReady) return;
 	DodgeReady = T + 1.1;
+	CancelCast();
 	FVector D = GetLastMovementInputVector();
 	D.Z = 0;
 	if (D.SizeSquared() < 0.01f)
@@ -466,6 +460,7 @@ void AArcHero::ServerChooseClass_Implementation(FName NewClass)
 void AArcHero::ServerDodge_Implementation(FVector Dir)
 {
 	if (!CanAct()) return;
+	CancelCast();
 	StartDash(Dir.GetSafeNormal2D(), 1700.f, 0.22f);
 	InvulnUntil = Arc::Now(this) + 0.3;
 }
@@ -681,14 +676,86 @@ void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim, AArcCharacterB
 	const double T = Arc::Now(this);
 	if (ReadyAt[Slot] > T + 0.1) return; // petite tolérance réseau
 	if (Resource < A.Cost) return;
+	if (IsCasting()) ReleaseCast(); // message arrivé en avance : le geste précédent se termine d'abord
 	Resource -= A.Cost;
 	ReadyAt[Slot] = T + A.Cooldown;
 	FaceTowards(Aim);
 	CastSlot = uint8(Slot);
 	++CastCounter;
-	if (AimTarget && (AimTarget->IsDead() || !IsEnemyOf(AimTarget))) AimTarget = nullptr;
-	ExecuteAbility(A, Aim, AimTarget);
-	if (A.Form == EArcForm::Melee) MeleeStep(A, AimTarget);
+	BeginCast(Slot, Aim, AimTarget);
+}
+
+void AArcHero::BeginCast(int32 Slot, const FVector& Aim, AArcCharacterBase* AimTarget)
+{
+	CastAbility = Kit.Abilities[Slot];
+	PreparedSlot = Slot;
+	CastAim = Aim;
+	CastTarget = AimTarget;
+	CastTargetFrom = AimTarget ? AimTarget->GetActorLocation() : FVector::ZeroVector;
+	++CastSerial;
+	CastAnim = 0.25f;
+	CastLeft = CastAbility.GetWindup();
+	if (bBotAim) ReleaseCast(); // le banc d'essai compte les coups dès l'appui
+}
+
+void AArcHero::ReleaseCast()
+{
+	CastLeft = 0.f;
+	const FArcAbility A = CastAbility;
+	AArcCharacterBase* Target = CastTarget.Get();
+	if (Target && (Target->IsDead() || !IsEnemyOf(Target))) Target = nullptr;
+	// La cible visée a bougé pendant le geste : la visée la suit, sinon la préparation ferait rater des coups bien visés.
+	FVector Aim = CastAim;
+	if (Target) Aim += (Target->GetActorLocation() - CastTargetFrom).GetClampedToMaxSize(400.f);
+
+	if (HasAuthority())
+	{
+		FaceTowards(Aim);
+		ExecuteAbility(A, Aim, Target);
+	}
+	else if (!IsLocallyControlled()) return; // héros d'un autre joueur : le serveur s'occupe du reste
+	else if (A.Form == EArcForm::Dash)
+	{
+		StartDash(Aim - GetActorLocation(), A.Range / 0.3f, 0.3f);
+	}
+	if (A.Form == EArcForm::Melee) MeleeStep(A, Target);
+}
+
+void AArcHero::CancelCast()
+{
+	if (!IsCasting()) return;
+	CastLeft = 0.f;
+	if (LocalReady.IsValidIndex(PreparedSlot)) LocalReady[PreparedSlot] = 0.0;
+	if (HasAuthority())
+	{
+		if (ReadyAt.IsValidIndex(PreparedSlot)) ReadyAt[PreparedSlot] = 0.0;
+		Resource = FMath::Min(MaxResource, Resource + CastAbility.Cost);
+	}
+}
+
+void AArcHero::TickCast(float Dt)
+{
+	if (!IsCasting()) return;
+	if (!CanAct())
+	{
+		CancelCast();
+		return;
+	}
+	if (DashLeft <= 0.f && (HasAuthority() || IsLocallyControlled())) FaceTowards(CastAim);
+	CastLeft -= Dt;
+	if (CastLeft <= 0.f) ReleaseCast();
+}
+
+void AArcHero::UpdateMovementSpeed()
+{
+	Super::UpdateMovementSpeed();
+	// On prend appui pour frapper : le héros avance encore, mais au ralenti.
+	if (IsCasting())
+	{
+		GetCharacterMovement()->MaxWalkSpeed *= 0.4f;
+		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
+	}
+	GetCharacterMovement()->bOrientRotationToMovement = !IsCasting();
 }
 
 FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
@@ -958,7 +1025,8 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 
 void AArcHero::OnRep_Cast()
 {
-	CastAnim = 0.25f;
+	if (IsLocallyControlled() || !Kit.Abilities.IsValidIndex(CastSlot)) return; // le joueur a déjà commencé son geste
+	BeginCast(CastSlot, GetActorLocation() + GetActorForwardVector() * 300.f, nullptr);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -968,7 +1036,12 @@ void AArcHero::OnRep_Cast()
 void AArcHero::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (IsDead()) return;
+	if (IsDead())
+	{
+		CastLeft = 0.f;
+		return;
+	}
+	TickCast(DeltaSeconds);
 
 	// Cinématique d'ouverture : les héros sont étendus au sol, inconscients, puis se relèvent.
 	const float Wake = AArcIntro::WakeAlpha(GetWorld());

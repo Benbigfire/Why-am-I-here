@@ -28,15 +28,15 @@ UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 	{
 		A->ModelName = Model;
 		A->Animator.Reset(ArcHeroPose::EHero(Class));
-		A->LastCooldowns.Reset();
+		A->LastCast = Hero->GetCastSerial();
 		A->LastHealth = -1.f;
 	}
 	return A;
 }
 
-bool UArcHeroAnim::Play(const FString& Id)
+bool UArcHeroAnim::Play(const FString& Id, float Windup)
 {
-	return Animator.Play(TCHAR_TO_UTF8(*Id));
+	return Animator.Play(TCHAR_TO_UTF8(*Id), Windup);
 }
 
 bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
@@ -44,34 +44,24 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	const AArcHero* Hero = Cast<AArcHero>(GetOwner());
 	if (!Hero) return false;
 	bool bCue = false;
-	SinceCast += Dt;
+	SinceDash += Dt;
 	SinceDodge += Dt;
 
-	// Sort lancé : sa recharge vient de repartir. Le joueur local et le serveur la connaissent.
-	const TArray<FArcAbility>& Abilities = Hero->GetKit().Abilities;
-	const bool bFirst = LastCooldowns.Num() != Abilities.Num();
-	if (bFirst) LastCooldowns.Init(0.f, Abilities.Num());
-	for (int32 i = 0; i < Abilities.Num(); ++i)
+	// Sort commencé : le geste est calé pour frapper à la fin de la préparation, quand l'effet part.
+	if (Hero->GetCastSerial() != LastCast)
 	{
-		const float Left = Hero->GetCooldownLeft(i);
-		if (!bFirst && Abilities[i].IsValid() && Left > LastCooldowns[i] + 0.5f * Abilities[i].Cooldown)
-		{
-			if (!Play(Abilities[i].Id.ToString())) Play(TEXT("relique"));
-			SinceCast = 0.f;
-			bCue = true;
-		}
-		LastCooldowns[i] = Left;
-	}
-	// Héros d'un autre joueur vu par un client : le serveur envoie le numéro du sort.
-	const bool bStriking = Pose.Back > 0.f || Pose.Strike > 0.f;
-	if (bStriking && !bWasStriking && !Hero->HasAuthority() && !Hero->IsLocallyControlled() && Abilities.Num() > 0)
-	{
-		const int32 Slot = Abilities.IsValidIndex(Hero->GetLastCastSlot()) ? Hero->GetLastCastSlot() : 0;
-		if (!Play(Abilities[Slot].Id.ToString())) Play(TEXT("relique"));
-		SinceCast = 0.f;
+		LastCast = Hero->GetCastSerial();
+		const FArcAbility& A = Hero->GetCastAbility();
+		if (!Play(A.Id.ToString(), A.GetWindup())) Play(TEXT("relique"), A.GetWindup());
+		if (A.Form == EArcForm::Dash) SinceDash = 0.f;
 		bCue = true;
 	}
-	bWasStriking = bStriking;
+	else if (bWasCasting && !Hero->IsCasting() && !Hero->CanAct())
+	{
+		Animator.Stop(); // interrompu avant d'avoir frappé
+		bCue = true;
+	}
+	bWasCasting = Hero->IsCasting();
 
 	const FVector Vel = Hero->GetVelocity();
 	const FVector Local = Hero->GetActorRotation().UnrotateVector(Vel);
@@ -87,9 +77,9 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	}
 	LastHealth = Health;
 
-	// Roulade : bien plus vite que la course, au sol, sans sort ni recul en cours.
+	// Roulade : bien plus vite que la course, au sol, sans charge ni recul en cours.
 	const float Speed = float(Vel.Size2D());
-	if (Speed > 1400.f && Movement->IsMovingOnGround() && SinceCast > 0.5f && SinceDodge > 0.6f && Pose.Face != EArcFace::Touche)
+	if (Speed > 1400.f && Movement->IsMovingOnGround() && SinceDash > 1.f && SinceDodge > 0.6f && Pose.Face != EArcFace::Touche)
 	{
 		Play(TEXT("roulade"));
 		SinceDodge = 0.f;
@@ -97,7 +87,7 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	}
 
 	const int32 Level = Hero->GetLevel();
-	if (LastLevel > 0 && Level > LastLevel && SinceCast > 0.5f)
+	if (LastLevel > 0 && Level > LastLevel && !Hero->IsCasting())
 	{
 		Play(TEXT("victoire"));
 		bCue = true;

@@ -55,18 +55,23 @@ namespace
 			C.Color = FLinearColor(0.55f, 0.12f, 0.09f); C.Trim = FLinearColor(0.6f, 0.62f, 0.66f);
 
 			FArcAbility A0 = Make(TEXT("taille"), TEXT("Taille"), EArcForm::Melee, 0.6f, 0, 26, TEXT("Coup d'épée large."));
+			A0.Windup = 0.18f;
 			A0.Range = 300; A0.AngleDeg = 120; A0.bHeavy = true; A0.Color = FLinearColor(1.f, 0.85f, 0.6f);
 
 			FArcAbility A1 = Make(TEXT("charge"), TEXT("Charge"), EArcForm::Dash, 7, 25, 28, TEXT("Fonce et étourdit ce qu'il percute."));
+			A1.Windup = 0.22f;
 			A1.Range = 1000; A1.Stun = 1.f; A1.Radius = 220; A1.Color = FLinearColor(0.9f, 0.8f, 0.6f);
 
 			FArcAbility A2 = Make(TEXT("tourbillon"), TEXT("Tourbillon"), EArcForm::Nova, 8, 30, 30, TEXT("Lames tournoyantes : saignement."));
+			A2.Windup = 0.28f;
 			A2.Radius = 450; A2.Bleed = 4; A2.bHeavy = true; A2.Color = FLinearColor(1.f, 0.3f, 0.25f);
 
 			FArcAbility A3 = Make(TEXT("marteau"), TEXT("Marteau lancé"), EArcForm::Projectile, 5, 20, 32, TEXT("Un marteau énorme qui étourdit."));
+			A3.Windup = 0.32f;
 			A3.Speed = 2200; A3.Size = 45; A3.Stun = 1.f; A3.bHeavy = true; A3.Color = FLinearColor(0.7f, 0.75f, 0.85f);
 
 			FArcAbility A4 = Make(TEXT("cri"), TEXT("Cri de guerre"), EArcForm::Nova, 16, 40, 20, TEXT("Étourdit autour de toi et déclenche la frénésie."));
+			A4.Windup = 0.40f;
 			A4.Radius = 650; A4.Stun = 1.5f; A4.bHasSelfStatus = true; A4.SelfStatus = EArcStatus::Frenzy; A4.SelfStatusDur = 7; A4.Color = FLinearColor(1.f, 0.3f, 0.15f);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
@@ -88,20 +93,25 @@ namespace
 			C.Color = FLinearColor(0.22f, 0.14f, 0.45f); C.Trim = FLinearColor(0.85f, 0.75f, 0.35f);
 
 			FArcAbility A0 = Make(TEXT("trait"), TEXT("Trait arcanique"), EArcForm::Projectile, 0.45f, 3, 17, TEXT("Projectile arcanique."));
+			A0.Windup = 0.16f;
 			A0.Speed = 2800; A0.Size = 24; A0.Color = FLinearColor(0.65f, 0.45f, 1.f);
 
 			FArcAbility A1 = Make(TEXT("chaine"), TEXT("Éclair en chaîne"), EArcForm::Chain, 4, 25, 28, TEXT("Rebondit sur 3 cibles. Dévastateur dans l'eau."));
+			A1.Windup = 0.30f;
 			A1.Range = 2200; A1.Bounces = 3; A1.Element = EArcElement::Lightning; A1.Color = Arc::ElementColor(EArcElement::Lightning);
 
 			FArcAbility A2 = Make(TEXT("orage"), TEXT("Nuage d'orage"), EArcForm::Zone, 13, 40, 24, TEXT("Pluie qui mouille et foudre qui frappe."));
+			A2.Windup = 0.45f;
 			A2.Range = 2000; A2.Radius = 550; A2.ZoneKind = EArcZoneKind::StormCloud; A2.ZoneDuration = 7; A2.Element = EArcElement::Lightning;
 			A2.Color = FLinearColor(0.4f, 0.45f, 0.7f);
 
 			FArcAbility A3 = Make(TEXT("boule_feu"), TEXT("Boule de feu"), EArcForm::Projectile, 5, 30, 28, TEXT("Une vraie boule de feu qui explose."));
+			A3.Windup = 0.42f;
 			A3.Speed = 1800; A3.Size = 70; A3.Element = EArcElement::Fire; A3.ExplodeRadius = 420; A3.ExplodeDamage = 26;
 			A3.Color = Arc::ElementColor(EArcElement::Fire);
 
 			FArcAbility A4 = Make(TEXT("pas_foudre"), TEXT("Pas de foudre"), EArcForm::Blink, 8, 25, 24, TEXT("Te téléporte dans un éclair qui étourdit au départ et à l'arrivée."));
+			A4.Windup = 0.15f;
 			A4.Range = 1000; A4.Radius = 350; A4.Stun = 0.8f; A4.Element = EArcElement::Lightning; A4.Color = Arc::ElementColor(EArcElement::Lightning);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
@@ -123,18 +133,23 @@ namespace
 			C.Color = FLinearColor(0.75f, 0.7f, 0.58f); C.Trim = FLinearColor(0.95f, 0.75f, 0.25f);
 
 			FArcAbility A0 = Make(TEXT("masse"), TEXT("Masse bénie"), EArcForm::Melee, 0.7f, 0, 22, TEXT("Frappe et soigne un peu."));
+			A0.Windup = 0.20f;
 			A0.Range = 280; A0.AngleDeg = 100; A0.bHeavy = true; A0.SelfHeal = 5; A0.Color = FLinearColor(1.f, 0.9f, 0.5f);
 
 			FArcAbility A1 = Make(TEXT("vague"), TEXT("Vague"), EArcForm::Cone, 5, 20, 16, TEXT("Une vague qui mouille et repousse."));
+			A1.Windup = 0.32f;
 			A1.Range = 750; A1.AngleDeg = 80; A1.Element = EArcElement::Water; A1.Push = 1300; A1.Color = Arc::ElementColor(EArcElement::Water);
 
 			FArcAbility A2 = Make(TEXT("priere"), TEXT("Prière de soin"), EArcForm::Heal, 10, 40, 0, TEXT("Soigne tous les alliés proches."));
+			A2.Windup = 0.40f;
 			A2.Radius = 1000; A2.Heal = 80; A2.Color = FLinearColor(1.f, 0.9f, 0.5f);
 
 			FArcAbility A3 = Make(TEXT("marteau_sacre"), TEXT("Marteau sacré"), EArcForm::Projectile, 4, 18, 26, TEXT("Étourdit et marque la cible."));
+			A3.Windup = 0.32f;
 			A3.Speed = 2200; A3.Size = 42; A3.Stun = 0.8f; A3.Mark = 6; A3.bHeavy = true; A3.Color = FLinearColor(1.f, 0.8f, 0.25f);
 
 			FArcAbility A4 = Make(TEXT("sanctuaire"), TEXT("Sanctuaire"), EArcForm::Zone, 18, 50, 12, TEXT("Zone sacrée : soigne les alliés, blesse les ennemis."));
+			A4.Windup = 0.48f;
 			A4.Range = 1200; A4.Radius = 520; A4.ZoneKind = EArcZoneKind::Sanctuary; A4.ZoneDuration = 7; A4.Heal = 14; A4.Color = FLinearColor(1.f, 0.88f, 0.5f);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
@@ -156,21 +171,26 @@ namespace
 			C.Color = FLinearColor(0.16f, 0.3f, 0.17f); C.Trim = FLinearColor(0.55f, 0.4f, 0.22f);
 
 			FArcAbility A0 = Make(TEXT("tir"), TEXT("Tir"), EArcForm::Projectile, 0.5f, 0, 17, TEXT("Une flèche."));
+			A0.Windup = 0.17f;
 			A0.Speed = 4200; A0.Size = 14; A0.bArrow = true; A0.Life = 1.2f; A0.Color = FLinearColor(0.85f, 0.78f, 0.62f);
 
 			FArcAbility A1 = Make(TEXT("givre"), TEXT("Flèche de givre"), EArcForm::Projectile, 4, 18, 22, TEXT("Traverse, refroidit puis gèle. Gèle l'eau."));
+			A1.Windup = 0.30f;
 			A1.Speed = 3800; A1.Size = 18; A1.bArrow = true; A1.bPierce = true; A1.Element = EArcElement::Cold; A1.Color = Arc::ElementColor(EArcElement::Cold);
 
 			FArcAbility A2 = Make(TEXT("explosive"), TEXT("Flèche explosive"), EArcForm::Projectile, 7, 25, 20, TEXT("Explose à l'impact."));
+			A2.Windup = 0.38f;
 			A2.Speed = 3400; A2.Size = 20; A2.bArrow = true; A2.ExplodeRadius = 420; A2.ExplodeDamage = 32; A2.Element = EArcElement::Fire;
 			A2.Color = FLinearColor(1.f, 0.55f, 0.15f);
 
 			FArcAbility A3 = Make(TEXT("huile"), TEXT("Flèche d'huile"), EArcForm::Projectile, 6, 20, 10, TEXT("Laisse une flaque d'huile inflammable."));
+			A3.Windup = 0.30f;
 			A3.Speed = 3400; A3.Size = 20; A3.bArrow = true; A3.Element = EArcElement::Oil;
 			A3.bLeaveZone = true; A3.LeaveKind = EArcZoneKind::Oil; A3.LeaveRadius = 320; A3.LeaveDuration = 18;
 			A3.Color = Arc::ElementColor(EArcElement::Oil);
 
 			FArcAbility A4 = Make(TEXT("pluie"), TEXT("Pluie de flèches"), EArcForm::Zone, 10, 35, 22, TEXT("Une averse de flèches sur la zone."));
+			A4.Windup = 0.42f;
 			A4.Range = 2200; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::ArrowRain; A4.ZoneDuration = 3.5f; A4.Color = FLinearColor(0.85f, 0.78f, 0.62f);
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
@@ -238,6 +258,7 @@ namespace
 		// --- Reliques : capacité bonus sur la touche D ---
 		{
 			FArcAbility A = Make(TEXT("tentacules"), TEXT("Appel des Profondeurs"), EArcForm::Zone, 14, 30, 34, TEXT("Des tentacules jaillissent et frappent."));
+			A.Windup = 0.40f;
 			A.Range = 1800; A.Radius = 380; A.ZoneKind = EArcZoneKind::Tentacles; A.ZoneDuration = 4.5f; A.Element = EArcElement::Water; A.Stun = 0.8f;
 			A.Color = FLinearColor(0.45f, 0.2f, 0.55f);
 			I.Add(Item(TEXT("relique_tentacules"), TEXT("Appel des Profondeurs"), EArcItemSlot::Relic, A.Color, true,
@@ -245,6 +266,7 @@ namespace
 		}
 		{
 			FArcAbility A = Make(TEXT("souffle"), TEXT("Souffle de Vorgath"), EArcForm::Cone, 12, 35, 48, TEXT("Un souffle de dragon."));
+			A.Windup = 0.45f;
 			A.Range = 1000; A.AngleDeg = 55; A.Element = EArcElement::Fire; A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Fire;
 			A.LeaveRadius = 260; A.LeaveDuration = 4; A.LeaveDps = 12; A.Color = Arc::ElementColor(EArcElement::Fire);
 			I.Add(Item(TEXT("relique_souffle"), TEXT("Souffle de Vorgath"), EArcItemSlot::Relic, A.Color, true,
@@ -252,12 +274,14 @@ namespace
 		}
 		{
 			FArcAbility A = Make(TEXT("glas"), TEXT("Glas de givre"), EArcForm::Nova, 15, 35, 26, TEXT("Onde de froid autour de toi."));
+			A.Windup = 0.35f;
 			A.Radius = 650; A.Element = EArcElement::Cold; A.Color = Arc::ElementColor(EArcElement::Cold);
 			I.Add(Item(TEXT("relique_glas"), TEXT("Glas de givre"), EArcItemSlot::Relic, A.Color, false,
 				TEXT("Touche D : onde de froid."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		{
 			FArcAbility A = Make(TEXT("tonnerre"), TEXT("Orbe du tonnerre"), EArcForm::Chain, 10, 30, 30, TEXT("Éclair qui rebondit 6 fois."));
+			A.Windup = 0.35f;
 			A.Range = 2200; A.Bounces = 6; A.Element = EArcElement::Lightning; A.Color = Arc::ElementColor(EArcElement::Lightning);
 			I.Add(Item(TEXT("relique_tonnerre"), TEXT("Orbe du tonnerre"), EArcItemSlot::Relic, A.Color, false,
 				TEXT("Touche D : éclair en chaîne."), [A](FArcKit& K) { SetRelic(K, A); }));

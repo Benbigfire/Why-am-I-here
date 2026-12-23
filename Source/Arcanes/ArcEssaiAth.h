@@ -24,6 +24,7 @@ private:
 	void Photo(const TCHAR* Name);
 	void Next(double Wait);
 	void Solo(AArcPlayerController* PC, AArcHero* H);
+	void Bosses(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();

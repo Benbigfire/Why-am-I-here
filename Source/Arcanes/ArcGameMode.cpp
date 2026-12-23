@@ -654,7 +654,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		Queue.Reset();
 		const FString Who = Arg.ToLower();
-		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : 0;
+		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : Who == TEXT("forge") ? 2 : Who == TEXT("conservateur") ? 3 : 0;
 		if (!G) return;
 		// chaque grand boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel
 		if (AArcArena::Theme(G->Floor).Kind != Home) GoToFloor(Home + 1);

@@ -1,5 +1,6 @@
 # Essai automatique de l'ATH et des cartes de choix. Images : Saved\EssaiAth. Lignes ESSAI : regles verifiees.
 #   .\Outils\essai_ath.ps1 -Classes archer,mage       un joueur, une classe apres l'autre
+#   .\Outils\essai_ath.ps1 -Classes boss              les barres de vie des boss
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
 param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$L = 1920, [int]$H = 1080)
 $ErrorActionPreference = 'Stop'

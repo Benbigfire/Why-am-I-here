@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "ArcAbilities.h"
+#include "ArcBossBarCore.h"
 #include "ArcHUD.generated.h"
 
 class AArcHero;
@@ -80,7 +81,12 @@ private:
 	void Icon(FName Name, float Cx, float Cy, float Size, const FLinearColor& Fallback, float Alpha = 1.f);
 	void Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FLinearColor& C);
 	void Key(const FString& S, float Cx, float Cy, float Scale = 1.f);
-	void DrawTop();
+	void DrawTop(float Dt);
+	/** Barre de vie à l'image du boss : ArcHUDBoss.cpp. Faux si elle n'a rien dessiné. */
+	bool DrawBossBar(const class AArcGameState& G, float Cx, float Room, float Dt);
+	/** Ligne sous la barre : ce que fait le boss. */
+	static FString BossStateLine(const class AArcCharacterBase& Boss);
+	void LoadBossImages(ArcBossBar::ETheme Theme);
 	void DrawDebug();
 	void DrawIntro(class AArcIntro* Intro);
 	void DrawMap(AArcHero* Me);
@@ -102,6 +108,11 @@ private:
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UTexture2D>> Textures;
+
+	// boss
+	ArcBossBar::FBar BossBar;
+	FString BossBarName;
+	int32 BossBarFloor = -1;
 
 	// héros
 	float ShownHealth = 1.f;

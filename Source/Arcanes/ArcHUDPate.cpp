@@ -56,7 +56,7 @@ UTexture2D* AArcHUD::Tex(FName Name)
 {
 	if (const TObjectPtr<UTexture2D>* Found = Textures.Find(Name)) return *Found;
 	UTexture2D* T = nullptr;
-	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu") })
+	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu"), TEXT("Boss") })
 	{
 		const FString N = Name.ToString();
 		T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Arc/%s/%s.%s"), Dir, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet);

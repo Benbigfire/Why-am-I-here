@@ -5,6 +5,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ArcWater.h"
+#include "ArcDeck.h"
 #include "ArcGameState.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -278,9 +279,11 @@ void AArcArena::BuildLighting()
 	PP->RegisterComponent();
 
 	// Les braseros éclairent la map ; seuls les six premiers projettent des ombres (coût).
+	// Sur Steam Deck aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
+	const int32 MaxShadows = UArcDeck::IsDeck() ? 0 : 6;
 	const ArcMap::FMap& M = CurrentMap();
 	int32 Shadows = 0;
-	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows++ < 6);
+	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows++ < MaxShadows);
 	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 70) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false);
 	// clair de lune au pied des grillages
 	for (const ArcMap::FPt& P : M.Windows) Light(ToVector(P, 130), FLinearColor(0.45f, 0.6f, 1.f), 14.f, 500.f, false);

@@ -1,4 +1,4 @@
-﻿// L'arène des égouts engloutis, construite en code au lancement (aucune carte à créer).
+// L'arène des égouts engloutis, construite en code au lancement (aucune carte à créer).
 //  - Centre : grand bassin profond (repaire de la Matriarche), piliers de métal dans l'eau.
 //  - Quatre canaux peu profonds en croix, avec passerelles.
 //  - Nord : remparts surélevés reliés par un chemin de ronde au-dessus du canal.
@@ -24,7 +24,9 @@ struct FArcFloorTheme
 	FLinearColor Stone, Wall, Moss, Wood, Bone;
 	/** Teinte du décor en pâte : les modèles ont leurs couleurs, l'étage les réchauffe ou les refroidit. */
 	FLinearColor Clay() const { return Kind == 1 ? FLinearColor(0.85f, 1.05f, 1.35f) : Kind == 2 ? FLinearColor(0.95f, 0.65f, 0.5f) : FLinearColor(1.f, 1.f, 1.f); }
-	FLinearColor ClayMoss() const { return Kind == 1 ? FLinearColor(1.5f, 1.65f, 1.8f) : Kind == 2 ? FLinearColor(0.7f, 0.6f, 0.55f) : FLinearColor(0.6f, 0.95f, 0.45f); }
+	/** La pierre des modèles est très foncée : éclaircie pour que le sol et les murs restent lisibles de nuit. */
+	FLinearColor ClayStone() const { return Clay() * 1.6f; }
+	FLinearColor ClayMoss() const { return Kind == 1 ? FLinearColor(3.f, 3.3f, 3.6f) : Kind == 2 ? FLinearColor(1.3f, 1.1f, 1.f) : FLinearColor(0.9f, 1.5f, 0.6f); }
 	FLinearColor Fog, Flame, Moon, Sky;
 	float FogDensity = 0.035f;
 	float MoonIntensity = 3.f;

@@ -54,18 +54,15 @@ def creer_materiau(tex):
         if not MEL.connect_material_expressions(a, sortie, b, entree):
             raise RuntimeError("liaison %s -> %s.%s" % (a.get_name(), b.get_name(), entree))
 
-    # Les couleurs par sommet sont stockées en sRGB par Unreal : on les ramène en linéaire.
+    # Unreal garde les couleurs par sommet telles quelles (linéaires, vérifié sur les maillages importés).
     vc = noeud(unreal.MaterialExpressionVertexColor, -1100, 0)
-    lin = noeud(unreal.MaterialExpressionPower, -900, 0)
-    lin.set_editor_property("const_exponent", 2.2)
-    lier(vc, "", lin, "Base")
 
     # Color / Glow : mêmes noms que le matériau de base du jeu (teinte des statuts, éclat des coups).
     teinte = noeud(unreal.MaterialExpressionVectorParameter, -1100, 250)
     teinte.set_editor_property("parameter_name", "Color")
     teinte.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
     base = noeud(unreal.MaterialExpressionMultiply, -650, 50)
-    lier(lin, "", base, "A")
+    lier(vc, "", base, "A")
     lier(teinte, "", base, "B")
 
     eclat = noeud(unreal.MaterialExpressionScalarParameter, -1100, 500)

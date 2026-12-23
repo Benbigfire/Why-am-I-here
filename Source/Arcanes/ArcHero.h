@@ -44,8 +44,8 @@ public:
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
 	void Zoom(float Delta);
-	/** Couch coop, écran coupé en deux : la moitié est étroite, on resserre le champ pour garder des héros aussi grands. */
-	void SetHalfScreen(bool bHalf);
+	/** Couch coop : champ de la caméra de ce héros quand l'écran est coupé entre Players joueurs (1 = plein écran). */
+	void SetSplitView(int32 Players);
 
 	// ----- Serveur -----
 	void AddXP(int32 Amount);

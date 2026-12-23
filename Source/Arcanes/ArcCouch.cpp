@@ -164,7 +164,7 @@ void UArcCouch::EnsureCamera()
 	for (TActorIterator<AArcCouchCamera> It(W); It; ++It) return;
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ApplyScreen(false, false); // sinon Unreal coupe l'écran dès qu'un deuxième joueur existe
+	ApplyScreen(false); // sinon Unreal coupe l'écran dès qu'un deuxième joueur existe
 	W->SpawnActor<AArcCouchCamera>(AArcCouchCamera::StaticClass(), FTransform::Identity, P);
 }
 
@@ -182,6 +182,12 @@ void UArcCouch::ReleaseInputs()
 	}
 }
 
+bool UArcCouch::PadLost(const FArcSeat& Seat)
+{
+	return !Seat.bKeyboard && !Seat.bBot
+		&& IPlatformInputDeviceMapper::Get().GetInputDeviceConnectionState(Seat.Pad) == EInputDeviceConnectionState::Disconnected;
+}
+
 bool UArcCouch::JoinWithPad(FInputDeviceId Pad)
 {
 	TArray<FArcSeat> New = Seats;
@@ -197,8 +203,7 @@ bool UArcCouch::JoinWithPad(FInputDeviceId Pad)
 	// manette rebranchée sous un autre numéro : elle retrouve le héros resté sans manette
 	for (FArcSeat& S : New)
 	{
-		if (S.bKeyboard || S.bBot) continue;
-		if (IPlatformInputDeviceMapper::Get().GetInputDeviceConnectionState(S.Pad) == EInputDeviceConnectionState::Disconnected)
+		if (PadLost(S))
 		{
 			S.Pad = Pad;
 			Seats = New;
@@ -241,7 +246,7 @@ void UArcCouch::DriveBots(float Time)
 		if (H->NeedsClassChoice()) H->ChooseClass(i);
 		else if (H->GetOffers().Num() > 0) H->ChooseOffer(0);
 		// grands allers-retours : assez loin pour couper l'écran, puis retour pour le recoller
-		H->SetStickMove(FVector2D(FMath::Sin(Time * 0.55f + i), 0.35f * FMath::Cos(Time * 0.8f + i)));
+		H->SetStickMove(FVector2D(FMath::Sin(Time * 0.25f + i * 2.f), 0.35f * FMath::Cos(Time * 0.4f + i)));
 	}
 }
 
@@ -284,7 +289,8 @@ void UArcCouch::CloseLobby()
 
 void UArcCouch::ConfirmLobby()
 {
-	const TArray<FArcSeat> New = Draft;
+	TArray<FArcSeat> New = Draft;
+	New.RemoveAll([](const FArcSeat& S) { return PadLost(S); }); // personne ne peut plus rendre cette place
 	CloseLobby();
 	ApplySeats(New);
 }
@@ -315,6 +321,10 @@ bool UArcCouch::LobbyKey(const FKeyEvent& E, bool bDown)
 	if (bGo && Mine != INDEX_NONE)
 	{
 		ConfirmLobby();
+	}
+	else if (FArcSeat* Lost = bPad && (bTake || bGo) && Mine == INDEX_NONE ? Draft.FindByPredicate([](const FArcSeat& S) { return PadLost(S); }) : nullptr)
+	{
+		Lost->Pad = Dev; // manette rebranchée sous un autre numéro : elle reprend son héros
 	}
 	else if ((bTake || bGo) && Mine == INDEX_NONE && Draft.Num() < MaxSeats)
 	{
@@ -349,12 +359,13 @@ bool UArcCouch::HandleKey(const FKeyEvent& E, bool bDown)
 	if (Seats.Num() == 0)
 	{
 		// Solo : Unreal garde la main. Une manette qui n'a encore servi à rien rejoint avec Start.
-		const AArcPlayerController* PC = PrimaryController();
+		AArcPlayerController* PC = PrimaryController();
 		const AArcHero* H = PC ? PC->GetHero() : nullptr;
 		if (!H) return false;
 		const bool bIsMine = SoloPad.IsValid() ? Dev == SoloPad : PC->IsUsingGamepad();
 		if (bStart && !bIsMine && !H->NeedsClassChoice() && !UGameplayStatics::IsGamePaused(PC)) return JoinWithPad(Dev);
 		if (!SoloPad.IsValid() && bDown && !bStart) SoloPad = Dev;
+		if (bDown && Dev == SoloPad) PC->NotePad();
 		return false;
 	}
 
@@ -403,18 +414,18 @@ bool UArcCouch::HandleAnalog(const FAnalogInputEvent& E)
 // Image commune ou écran coupé
 // ------------------------------------------------------------------------------------------------
 
-void UArcCouch::ApplyScreen(bool bInSplit, bool bFirstOnRight)
+void UArcCouch::ApplyScreen(bool bInSplit, const TArray<int32>& ColumnOf)
 {
 	UGameViewportClient* VC = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
 	if (!VC) return;
 	if (bInSplit && !bSplit)
 	{
-		// à deux, chacun a la moitié du côté où se trouve son héros
-		const int32 Type = int32(ESplitScreenType::TwoPlayer_Vertical);
-		if (VC->SplitscreenInfo.IsValidIndex(Type) && VC->SplitscreenInfo[Type].PlayerData.Num() >= 2)
+		// en colonnes, chacun est du côté où se trouve son héros
+		for (FSplitscreenData& Layout : VC->SplitscreenInfo)
 		{
-			VC->SplitscreenInfo[Type].PlayerData[0].OriginX = bFirstOnRight ? 0.5f : 0.f;
-			VC->SplitscreenInfo[Type].PlayerData[1].OriginX = bFirstOnRight ? 0.f : 0.5f;
+			const bool bColumns = !Layout.PlayerData.ContainsByPredicate([](const FPerPlayerSplitscreenData& P) { return P.SizeY < 0.99f || P.SizeX > 0.99f; });
+			if (!bColumns || Layout.PlayerData.Num() != ColumnOf.Num()) continue;
+			for (int32 i = 0; i < ColumnOf.Num(); ++i) Layout.PlayerData[i].OriginX = float(ColumnOf[i]) / ColumnOf.Num();
 		}
 	}
 	bSplit = bInSplit;
@@ -441,12 +452,12 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 	if (!Couch->IsActive())
 	{
 		// il ne reste qu'un joueur : on lui rend sa caméra
-		Couch->ApplyScreen(false, false);
+		Couch->ApplyScreen(false);
 		for (AArcPlayerController* PC : PCs)
 		{
 			if (AArcHero* H = PC->GetHero())
 			{
-				H->SetHalfScreen(false);
+				H->SetSplitView(1);
 				PC->SetViewTargetWithBlend(H, 0.f);
 			}
 		}
@@ -455,7 +466,7 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 	}
 	if (AArcIntro::IsPlaying(GetWorld()))
 	{
-		Couch->ApplyScreen(false, false);
+		Couch->ApplyScreen(false);
 		return;
 	}
 	Couch->DriveBots(GetWorld()->GetTimeSeconds());
@@ -493,17 +504,27 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 
 	const bool bWasSplit = Splitter.bSplit;
 	const bool bSplitNow = Splitter.Update(F.Dist, DeltaSeconds);
-	const bool bFirstOnRight = PCs.Num() == 2 && PCs[0]->GetHero() && PCs[1]->GetHero()
-		&& PCs[0]->GetHero()->GetActorLocation().Y > PCs[1]->GetHero()->GetActorLocation().Y;
+	TArray<int32> ColumnOf;
+	auto SideOf = [&PCs](int32 i) { return PCs[i]->GetHero() ? PCs[i]->GetHero()->GetActorLocation().Y : 0.0; };
+	for (int32 i = 0; i < PCs.Num(); ++i)
+	{
+		int32 Column = 0;
+		for (int32 k = 0; k < PCs.Num(); ++k)
+		{
+			if (k != i && (SideOf(k) < SideOf(i) || (SideOf(k) == SideOf(i) && k < i))) ++Column;
+		}
+		ColumnOf.Add(Column);
+	}
 	const bool bChoice = All.ContainsByPredicate([](const AArcHero* H) { return H->NeedsClassChoice() || H->GetOffers().Num() > 0; });
-	Couch->ApplyScreen(bSplitNow && !bChoice, bFirstOnRight);
+	// les cartes et « Qui joue ? » prennent toute l'image
+	Couch->ApplyScreen(bSplitNow && !bChoice && !Couch->IsLobbyOpen(), ColumnOf);
 
 	if (bSplitNow)
 	{
 		bPlaced = false;
 		for (AArcPlayerController* PC : PCs)
 		{
-			if (AArcHero* H = PC->GetHero()) H->SetHalfScreen(PCs.Num() == 2);
+			if (AArcHero* H = PC->GetHero()) H->SetSplitView(PCs.Num());
 			if (PC->GetPawn() && PC->GetViewTarget() != PC->GetPawn()) PC->SetViewTarget(PC->GetPawn());
 		}
 		return;

@@ -69,6 +69,17 @@ int main()
 	for (int i = 0; i < 60; ++i) S.Update(MinDist, 1.f / 60.f);
 	Check(!S.bSplit, "l'image se recolle quand on se rejoint");
 
+	// 4. la coupure ne change pas la taille des héros (pixels par mètre, écran de 1920)
+	const float TanH = std::tan(FovDeg * 0.5f * 3.14159265f / 180.f);
+	const float Before = 960.f / (SplitDist * TanH);
+	for (int N = 2; N <= 4; ++N)
+	{
+		const float Width = N == 3 ? 320.f : 480.f;
+		const float After = Width / (HeroArm * std::tan(SplitFov(N) * 0.5f * 3.14159265f / 180.f));
+		std::printf("       à %d : champ %.1f degrés, taille x%.2f\n", N, SplitFov(N), After / Before);
+		Check(After / Before > 0.8f && After / Before < 1.05f, "les héros gardent leur taille à la coupure");
+	}
+
 	std::printf("%d échec(s)\n", Failures);
 	return Failures;
 }

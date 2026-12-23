@@ -74,9 +74,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Zoom | Molette | |
 | Carte (grande / petite) | M ou Tab | Bouton Menu |
 | Passer la cinématique | Espace, Échap ou Entrée | A |
-| Couch coop : qui joue ? | J | |
+| Couch coop : qui joue ? | J | Bouton Vue |
 | Rejoindre une partie en cours | | Start, sur une manette libre |
-| Menu debug | F2 | Bouton Vue |
+| Menu debug | F2 | |
 
 Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
 F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène seul,

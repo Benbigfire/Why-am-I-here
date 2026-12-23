@@ -1,4 +1,5 @@
 #include "ArcHero.h"
+#include "ArcCouchFrame.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -280,9 +281,9 @@ void AArcHero::Zoom(float Delta)
 	CameraArm->TargetArmLength = FMath::Clamp(CameraArm->TargetArmLength - Delta * 150.f, 1200.f, 2800.f);
 }
 
-void AArcHero::SetHalfScreen(bool bHalf)
+void AArcHero::SetSplitView(int32 Players)
 {
-	Camera->SetFieldOfView(bHalf ? 32.f : 55.f);
+	Camera->SetFieldOfView(Players > 1 ? ArcCouchFrame::SplitFov(Players) : ArcCouchFrame::FovDeg);
 }
 
 float AArcHero::GetCooldownLeft(int32 Slot) const

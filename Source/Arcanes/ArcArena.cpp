@@ -259,7 +259,6 @@ void AArcArena::BuildLighting()
 	Sky->SetMobility(EComponentMobility::Movable);
 	Sky->SetupAttachment(RootComponent);
 	Sky->SourceType = ESkyLightSourceType::SLS_CapturedScene;
-	Sky->bRealTimeCapture = true;
 	Sky->SetIntensity(1.2f);
 	Sky->SetLightColor(Th.Sky);
 	Sky->SetLowerHemisphereColor(FLinearColor(0.05f, 0.06f, 0.08f));
@@ -281,8 +280,13 @@ void AArcArena::BuildLighting()
 	PP->Settings.BloomIntensity = 1.2f;
 	PP->Settings.bOverride_VignetteIntensity = true;
 	PP->Settings.VignetteIntensity = 0.55f;
+	// Exposition fixe : sinon l'adaptation automatique éclaircit le donjon jusqu'à le rendre pâle.
+	PP->Settings.bOverride_AutoExposureMinBrightness = true;
+	PP->Settings.AutoExposureMinBrightness = 1.f;
+	PP->Settings.bOverride_AutoExposureMaxBrightness = true;
+	PP->Settings.AutoExposureMaxBrightness = 1.f;
 	PP->Settings.bOverride_AutoExposureBias = true;
-	PP->Settings.AutoExposureBias = 0.6f;
+	PP->Settings.AutoExposureBias = 0.f;
 	PP->Settings.bOverride_ColorSaturation = true;
 	PP->Settings.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.f);
 	PP->RegisterComponent();

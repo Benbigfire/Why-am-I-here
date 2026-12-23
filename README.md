@@ -70,15 +70,21 @@ F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Dans la console (touche
 
 ## Installer et lancer (Windows)
 
-1. Installe **Unreal Engine 5.7** depuis l'Epic Games Launcher (onglet Unreal Engine, Bibliothèque).
-2. Installe **Visual Studio 2022 Community** avec la charge de travail **« Développement de jeux en C++ »**
-   (coche aussi le SDK Windows proposé). C'est ce qui compile le code.
+1. Installe **Unreal Engine 5.9** depuis l'Epic Games Launcher (onglet Unreal Engine, Bibliothèque).
+2. Installe **Visual Studio** (Community suffit), version **2022 17.14 ou plus récente**, ou **2026**.
+   Dans l'installateur, coche :
+   - les charges de travail **« Développement Desktop en C++ »** et **« Développement de jeux en C++ »** ;
+   - dans le détail de « Développement de jeux en C++ » : **Programme d'installation Unreal Engine** et un
+     **SDK Windows 10 ou 11** (10.0.22621 ou plus récent, 10.0.26100 conseillé) ;
+   - avec **Visual Studio 2026 version 18.10 ou plus récente** : dans *Composants individuels*, ajoute aussi
+     l'outil **MSVC v14.50 (LTSC)**. L'outil 14.51 n'est pas pris en charge par Unreal 5.9.
+   C'est ce qui compile le code.
 3. Récupère ce dépôt (le plus simple : **GitHub Desktop** → File → Clone repository → `Why-am-I-here`).
 4. Double-clique sur **`Arcanes.uproject`**. Unreal dit que le module *Arcanes* est manquant et propose de le
    reconstruire : réponds **Oui**. La première compilation prend quelques minutes.
 5. L'éditeur s'ouvre. Clique sur **Play** (▶). Choisis ta classe avec 1 2 3 4.
 
-Si tu as une autre version d'Unreal : clic droit sur `Arcanes.uproject` → *Switch Unreal Engine version*.
+Le projet est réglé pour Unreal 5.9. Si tu as une autre version : clic droit sur `Arcanes.uproject` → *Switch Unreal Engine version*.
 
 Si la compilation échoue, ouvre `Saved/Logs/` (ou la fenêtre de sortie) et envoie-moi le message d'erreur :
 le code a été écrit sans pouvoir lancer Unreal de mon côté, donc une petite correction au premier essai est possible.

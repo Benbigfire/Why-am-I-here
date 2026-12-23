@@ -67,7 +67,8 @@ public:
 	// ----- Appelé par le préprocesseur d'entrées et la caméra -----
 	bool HandleKey(const FKeyEvent& E, bool bDown);
 	bool HandleAnalog(const FAnalogInputEvent& E);
-	void ApplyScreen(bool bInSplit, bool bFirstOnRight);
+	/** ColumnOf : colonne (à partir de la gauche) de chaque joueur, à deux ou trois. */
+	void ApplyScreen(bool bInSplit, const TArray<int32>& ColumnOf = TArray<int32>());
 	void DriveBots(float Time);
 
 private:

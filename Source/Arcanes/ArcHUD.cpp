@@ -243,6 +243,8 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		}
 	}
 
+	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) DrawHiddenHero(*It);
+
 	// noms du butin au sol
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It)
 	{

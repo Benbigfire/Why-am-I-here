@@ -9,12 +9,27 @@ namespace ArcCouchFrame
 	constexpr float PitchDeg = 56.f;
 	constexpr float FovDeg = 55.f;        // horizontal, comme la caméra des héros
 	constexpr float MinDist = 1900.f;     // groupe serré : un peu plus près que la caméra solo
-	constexpr float SplitDist = 3300.f;   // au-delà, les héros deviendraient trop petits : on coupe l'écran
-	constexpr float MergeDist = 2800.f;   // on recolle nettement plus tôt, pour ne pas clignoter à la limite
+	constexpr float SplitDist = 2700.f;   // au-delà, les héros deviendraient trop petits : on coupe l'écran
+	constexpr float MergeDist = 2350.f;   // on recolle nettement plus tôt, pour ne pas clignoter à la limite
 	constexpr float MergeDelay = 0.35f;
 	constexpr float MarginX = 0.86f;      // part de l'image où les héros restent
 	constexpr float MarginY = 0.70f;
 	constexpr float Lift = 0.12f;         // tout le groupe est remonté : les panneaux des joueurs occupent le bas
+
+	constexpr float HeroArm = 2000.f;     // recul de la caméra propre à chaque héros, zoom par défaut
+
+	/**
+	 * Champ horizontal d'une vue d'écran coupé, large de Share (1 = tout l'écran). À deux ou trois colonnes, les héros
+	 * gardent exactement la taille qu'ils avaient au moment de la coupure. En quarts d'écran, deux fois moins hauts,
+	 * on montre un peu plus large pour garder les ennemis en vue.
+	 */
+	inline float SplitFov(int Players)
+	{
+		const float Share = Players == 3 ? 1.f / 3.f : 0.5f;
+		const float Wider = Players >= 4 ? 1.2f : 1.f;
+		const float Tan = std::tan(FovDeg * 0.5f * 3.14159265f / 180.f) * Share * Wider * SplitDist / HeroArm;
+		return 2.f * std::atan(Tan) * 180.f / 3.14159265f;
+	}
 
 	struct FPoint { float X, Y, Z; };
 	struct FFrame { FPoint Center; float Dist; };

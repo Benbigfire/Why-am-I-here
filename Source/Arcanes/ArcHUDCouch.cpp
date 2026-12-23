@@ -7,6 +7,8 @@
 #include "ArcPlayerController.h"
 #include "ArcStatusComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 
 namespace
 {
@@ -28,6 +30,25 @@ AArcPlayerController* AArcHUD::MenuController() const
 	const AArcHero* H = MenuOwner.Get();
 	AArcPlayerController* PC = H ? Cast<AArcPlayerController>(H->GetController()) : nullptr;
 	return PC ? PC : Cast<AArcPlayerController>(PlayerOwner);
+}
+
+void AArcHUD::DrawHiddenHero(AArcHero* H)
+{
+	// un mur ou un pilier entre la caméra et le héros : son portrait le montre par-dessus
+	if (!PlayerOwner || H->IsDead()) return;
+	FVector Eye;
+	FRotator Rot;
+	PlayerOwner->GetPlayerViewPoint(Eye, Rot);
+	const FVector Head = H->GetActorLocation() + FVector(0, 0, 60.f);
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(ArcHidden), false, H);
+	if (!GetWorld()->LineTraceTestByObjectType(Eye, Head, FCollisionObjectQueryParams(ECC_WorldStatic), Q)) return;
+	const FVector S = Project(H->GetActorLocation());
+	const FArcClassDef* Def = H->GetClassDef();
+	if (S.Z <= 0 || !Def) return;
+	const float R = 34.f * U;
+	Piece(TEXT("bille"), S.X - R, S.Y - R, 2 * R, 2 * R, H->GetPlayerColor());
+	const float P = 84.f * U;
+	if (UTexture2D* T = Tex(FName(*(TEXT("T_Portrait_") + Def->Id.ToString())))) Tile(T, S.X - P * 0.5f, S.Y - P * 0.5f, P, P, FLinearColor::White);
 }
 
 void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)

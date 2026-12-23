@@ -50,6 +50,7 @@ private:
 	void DrawSlots(AArcHero* Me, float Dt);
 	void DrawMenus(AArcHero* Me);
 	// couch coop : ArcHUDCouch.cpp
+	void DrawHiddenHero(AArcHero* H);
 	void DrawCouchPanel(AArcHero* H, float Cx);
 	void DrawCouchLobby(const class UArcCouch& Couch);
 	class AArcPlayerController* MenuController() const;

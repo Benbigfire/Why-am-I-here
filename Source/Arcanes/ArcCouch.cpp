@@ -444,7 +444,11 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 		Couch->ApplyScreen(false, false);
 		for (AArcPlayerController* PC : PCs)
 		{
-			if (PC->GetPawn()) PC->SetViewTargetWithBlend(PC->GetPawn(), 0.f);
+			if (AArcHero* H = PC->GetHero())
+			{
+				H->SetHalfScreen(false);
+				PC->SetViewTargetWithBlend(H, 0.f);
+			}
 		}
 		Destroy();
 		return;
@@ -499,6 +503,7 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 		bPlaced = false;
 		for (AArcPlayerController* PC : PCs)
 		{
+			if (AArcHero* H = PC->GetHero()) H->SetHalfScreen(PCs.Num() == 2);
 			if (PC->GetPawn() && PC->GetViewTarget() != PC->GetPawn()) PC->SetViewTarget(PC->GetPawn());
 		}
 		return;

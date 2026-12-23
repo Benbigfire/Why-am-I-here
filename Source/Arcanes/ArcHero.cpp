@@ -280,6 +280,11 @@ void AArcHero::Zoom(float Delta)
 	CameraArm->TargetArmLength = FMath::Clamp(CameraArm->TargetArmLength - Delta * 150.f, 1200.f, 2800.f);
 }
 
+void AArcHero::SetHalfScreen(bool bHalf)
+{
+	Camera->SetFieldOfView(bHalf ? 32.f : 55.f);
+}
+
 float AArcHero::GetCooldownLeft(int32 Slot) const
 {
 	const double T = Arc::Now(this);

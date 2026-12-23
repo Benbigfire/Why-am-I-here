@@ -44,6 +44,8 @@ public:
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
 	void Zoom(float Delta);
+	/** Couch coop, écran coupé en deux : la moitié est étroite, on resserre le champ pour garder des héros aussi grands. */
+	void SetHalfScreen(bool bHalf);
 
 	// ----- Serveur -----
 	void AddXP(int32 Amount);

@@ -180,7 +180,7 @@ void AArcPickup::TryGive(AArcHero* H)
 		H->Heal(H->GetMaxHealth() * 0.2f);
 		break;
 	case EArcPickupKind::EssenceOrb:
-		H->AddXP(15);
+		H->AddXP(5);
 		break;
 	case EArcPickupKind::Item:
 		H->Equip(ItemId);

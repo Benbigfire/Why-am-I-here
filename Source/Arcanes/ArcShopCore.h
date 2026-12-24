@@ -1,0 +1,42 @@
+// Magasin entre les étages : la place du marchand, ce qu'il vend et ce que rapporte un étage, sans aucune dépendance
+// à Unreal. Se compile aussi avec g++ seul (Outils/ApercuMagasin), donc le jeu et les vérifications ont les mêmes règles.
+#pragma once
+
+#include "ArcMapCore.h"
+
+#include <vector>
+
+namespace ArcShop
+{
+	// ----- L'étal : le marchand au fond, quatre socles devant lui en arc de cercle -----
+	constexpr int Stands = 4;
+	constexpr float MerchantR = 105.f; // collision du marchand et de sa coquille
+	constexpr float StandR = 34.f;     // collision d'un socle
+	constexpr float Reach = 125.f;     // un héros à cette distance d'un socle regarde ce qu'il porte
+
+	/** Position d'un socle par rapport au centre du magasin (repère Unreal : -X = vers la caméra). */
+	ArcMap::FPt StandAt(int I);
+	ArcMap::FPt MerchantAt();
+
+	/** Où poser le magasin : au sec, dégagé, près de l'escalier sans gêner le groupe qui s'y réunit. */
+	ArcMap::FPt FindPlace(const ArcMap::FMap& M);
+	/** Vrai si tout le magasin tient ici avec de quoi circuler autour. */
+	bool Fits(const ArcMap::FMap& M, ArcMap::FPt P);
+	/** Vrai si le butin, le coffre et chaque socle restent accessibles depuis l'escalier, magasin posé. */
+	bool KeepsOpen(const ArcMap::FMap& M, ArcMap::FPt P);
+
+	// ----- Les pièces : chaque héros reçoit la même somme, personne ne se dispute le butin -----
+	constexpr int CoinKill = 1;    // un monstre, quel que soit celui qui l'a battu
+	constexpr int CoinBig = 5;     // un ogre
+	constexpr int CoinRound = 20;  // une manche terminée
+	constexpr int CoinBoss = 40;   // le maître de l'étage
+	constexpr int CoinChest = 15;  // le coffre marqué d'un X
+
+	constexpr int PriceSmall = 80;
+	constexpr int PriceMid = 120;
+	constexpr int PriceBig = 170;
+
+	/** Ce que le marchand propose à cet étage : des numéros dans le catalogue, sans répétition d'un étage à l'autre
+	    tant qu'il reste du neuf. Skip[i] : relique inutile (déjà chez tout le monde, ou à plusieurs seulement). */
+	std::vector<int> PickStock(const std::vector<int>& Prices, const std::vector<bool>& Skip, unsigned Seed, int Floor);
+}

@@ -99,9 +99,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Passer la cinématique | Espace, Échap ou Entrée | A ou Start |
 | Couch coop : qui joue ? | J | Bouton Vue |
 | Rejoindre une partie en cours | | Start, sur une manette libre |
-| Menu debug | F2 | |
+| Menu debug (aller à un boss, stuff au hasard, héros, salle suivante...) | F2 | Start, puis Debug |
 
-Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
+Le menu debug agit sur tout le groupe ; pour une sortie publique, `UArcMenu::bWithDebug` à `false` l'enlève.
+Raccourcis : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
 F8 boss Matriarche, F9 boss Vorgath, F12 boss Micacaël, F10 étage suivant. `Arc_Magasin` dans la console ouvre le magasin, avec 1000 pièces. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
 pour voir l'écran se couper et se recoller. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
 

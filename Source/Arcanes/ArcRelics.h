@@ -56,6 +56,9 @@ public:
 	/** Un joueur arrivé en cours de partie reçoit ce que les autres ont déjà gagné. */
 	static void CatchUp(const UWorld* W);
 
+	/** Essais : ce nombre de reliques au hasard, à la place de celles du héros. */
+	void DebugFill(int32 Count);
+
 	// ----- Achat (machine du joueur) -----
 	/** Bouton d'achat enfoncé (celui de la roulade). Vrai s'il sert à acheter : le héros ne roule pas. */
 	bool PressBuy();

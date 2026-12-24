@@ -88,6 +88,8 @@ public:
 	void SetClass(FName NewClass);
 	/** Essais : habille le héros d'améliorations et d'un élément, « belier+elan+feu » ; la classe suit. */
 	void DebugWear(const FString& List);
+	/** Essais : comme après une vraie partie jusqu'à ce niveau, avec des cartes, des objets et trois reliques au hasard. */
+	void DebugKit(int32 NewLevel);
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }
@@ -215,6 +217,8 @@ private:
 	void StartDash(const FVector& Dir, float Speed, float Duration);
 	void OfferPending();
 	void RollOffers();
+	/** Applique une carte, sans refaire le kit. */
+	void TakeOffer(FName Packed);
 	void OffersChanged();
 	float DamageScale() const { return ArcBalance::LevelDamage(Level); }
 	FVector ClampToRange(const FVector& Aim, float Range) const;

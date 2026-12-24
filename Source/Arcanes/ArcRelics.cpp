@@ -99,6 +99,22 @@ void UArcRelicBag::PayAll(const UWorld* W, int32 Amount)
 	for (TActorIterator<AArcHero> It(W); It; ++It) It->GetRelics()->AddGold(Amount);
 }
 
+void UArcRelicBag::DebugFill(int32 Count)
+{
+	const AGameStateBase* GS = GetWorld()->GetGameState();
+	const bool bCoop = GS && GS->PlayerArray.Num() > 1;
+	TArray<FName> Pool;
+	for (const FArcRelicDef& D : ArcRelics::All()) if (bCoop || !D.bCoopOnly) Pool.Add(D.Id);
+	Owned.Reset();
+	HeartFloor = 0;
+	while (Owned.Num() < Count && Pool.Num() > 0)
+	{
+		const int32 I = FMath::RandRange(0, Pool.Num() - 1);
+		Owned.Add(Pool[I]);
+		Pool.RemoveAt(I);
+	}
+}
+
 void UArcRelicBag::CatchUp(const UWorld* W)
 {
 	int32 Most = 0;

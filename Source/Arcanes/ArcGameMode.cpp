@@ -749,6 +749,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	if (Cmd == TEXT("dieu") && H)
 	{
 		H->bGodMode = !H->bGodMode;
+		if (Arg == TEXT("tous")) for (AArcHero* Each : Heroes()) Each->bGodMode = H->bGodMode;
 		if (G) G->MulticastFeed(H->bGodMode ? TEXT("Mode dieu activé") : TEXT("Mode dieu désactivé"), FLinearColor::Yellow);
 	}
 	else if (Cmd == TEXT("monstre"))
@@ -783,17 +784,27 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	}
 	else if (Cmd == TEXT("niveau") && H)
 	{
-		H->ServerLevelUp();
+		if (Arg == TEXT("tous")) for (AArcHero* Each : Heroes()) Each->ServerLevelUp();
+		else H->ServerLevelUp();
+	}
+	else if (Cmd == TEXT("stuff"))
+	{
+		for (AArcHero* Each : Heroes()) Each->DebugKit(Arg.IsEmpty() ? 10 : FCString::Atoi(*Arg));
 	}
 	else if (Cmd == TEXT("manche"))
 	{
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		if (G) G->Boss = nullptr;
+		// après la salle du boss, la suivante est à l'étage du dessus
+		if (G && Arg.IsEmpty() && G->Round > 0 && G->Round % RoundsPerFloor == 0) GoToFloor(G->Floor + 1);
 		const int32 N = Arg.IsEmpty() ? (G ? G->Round + 1 : 1) : FMath::Max(1, FCString::Atoi(*Arg));
 		StartRound(N);
+		for (AArcHero* Each : Heroes()) if (Each->IsDead()) Each->Revive(ReturnPoint(Each->PlayerSlot, Each)); // relancé depuis l'écran de défaite
+		RespawnAt.Reset();
 	}
 	else if (Cmd == TEXT("tuer"))
 	{
+		Queue.Reset(); // ceux qui attendaient leur tour aussi
 		for (TActorIterator<AArcMonster> It(W); It; ++It)
 		{
 			if (!It->IsDead() && !It->IsServant()) It->Kill(H);
@@ -811,8 +822,11 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		const FString Who = Arg.ToLower();
 		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : Who == TEXT("forge") ? 2 : Who == TEXT("peintre") ? 3 : 0;
 		if (!G) return;
-		// chaque grand boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel
-		if (AArcArena::Theme(G->Floor).Kind != Home) GoToFloor(Home + 1);
+		// sans héros choisi, le combat commencerait devant l'écran de choix
+		for (AArcHero* Each : Heroes()) if (Each->NeedsClassChoice()) Each->SetClass(ArcData::Classes()[FMath::RandRange(0, ArcData::Classes().Num() - 1)].Id);
+		// chaque boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel. Déjà au bon étage, on y retourne
+		// quand même : cela relève et soigne les héros, et enlève l'escalier, le marchand et ce qui traîne du combat d'avant
+		GoToFloor(AArcArena::Theme(G->Floor).Kind != Home ? Home + 1 : G->Floor);
 		G->Round = G->Floor * RoundsPerFloor;
 		bWaitingNext = false;
 		G->Room = ArcMap::BossRoom;
@@ -844,6 +858,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	}
 	else if (Cmd == TEXT("etage") && G)
 	{
+		G->Round = G->Floor * RoundsPerFloor; // la suivante sera la première salle du nouvel étage
 		GoToFloor(G->Floor + 1);
 	}
 }

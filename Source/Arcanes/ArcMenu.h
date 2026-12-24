@@ -1,6 +1,6 @@
 // Menu principal : solo, même écran (couch coop), en ligne, options, quitter.
 // UArcMenu garde l'état et reçoit clavier, souris et manette ; le dessin est dans ArcHUDMenu.cpp.
-// En partie : menu pause (Start ou Échap) et écran de défaite, par-dessus le jeu.
+// En partie : menu pause (Start ou Échap), écran de défaite et menu debug (F2, ou depuis la pause), par-dessus le jeu.
 // S'ouvre à chaque début de partie locale, jeu en pause. Tout paramètre de lancement « -Arc... » (essais, démos) le saute,
 // et « -ArcSansMenu » ne fait que ça.
 #pragma once
@@ -21,7 +21,8 @@ enum class EArcMenuPage : uint8
 	Options,
 	Graphics, // sous-page des options
 	Pause,   // en pleine partie
-	Defeat   // tout le groupe est tombé
+	Defeat,  // tout le groupe est tombé
+	Debug    // essais : aller à un boss, stuff au hasard...
 };
 
 enum class EArcMenuAction : uint8
@@ -49,7 +50,9 @@ enum class EArcMenuAction : uint8
 	Back,
 	Resume,
 	Restart,
-	ToFront  // retour au menu principal
+	ToFront, // retour au menu principal
+	Debug,
+	DebugRun // une commande d'essai : FArcMenuItem::Cmd
 };
 
 struct FArcMenuItem
@@ -59,6 +62,8 @@ struct FArcMenuItem
 	FString Value;     // réglage affiché à droite
 	int32 Awake = 0;   // héros éveillés quand l'entrée est choisie (0 : on ne change rien)
 	bool bSmall = false;
+	const TCHAR* Cmd = nullptr; // menu debug : commande de AArcGameMode::HandleDebug
+	const TCHAR* Arg = TEXT("");
 };
 
 UCLASS()
@@ -67,6 +72,11 @@ class ARCANES_API UArcMenu : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	/** À passer à false pour une sortie publique : plus de menu debug, ni par F2 ni dans la pause. */
+	static constexpr bool bWithDebug = true;
+	/** Menu debug : trois colonnes de cinq entrées. */
+	static constexpr int32 DebugRows = 5;
+
 	static UArcMenu* Get(const UObject* Context);
 	static bool IsOpen(const UObject* Context);
 	/** Lancé avec un paramètre « -Arc... » : essais et démos, sans personne pour répondre aux menus. */
@@ -80,6 +90,8 @@ public:
 
 	/** Menu pause. Hors réseau, le jeu s'arrête ; en ligne, il continue pour les autres. */
 	void OpenPause();
+	/** Menu debug (F2). Rien pour un invité en ligne : c'est l'hôte qui décide. */
+	void OpenDebug();
 	/** Appelé par l'ATH à chaque image de jeu : ouvre l'écran de défaite, et le ferme quand une nouvelle partie commence. */
 	void WatchDefeat();
 
@@ -119,6 +131,9 @@ private:
 	void Open(EArcMenuPage NewHome);
 	void Close();
 	void Restart();
+	bool CanOpen() const;
+	bool CanDebug() const;
+	void RunDebug(const FArcMenuItem& It);
 	void ToFront();
 	bool IsFresh() const;
 	void Join();

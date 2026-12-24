@@ -47,6 +47,8 @@ public:
 	UFUNCTION(Exec) void Arc_Element(const FString& Name);
 	UFUNCTION(Exec) void Arc_Niveau();
 	UFUNCTION(Exec) void Arc_Manche(int32 Round);
+	UFUNCTION(Exec) void Arc_Debug();
+	UFUNCTION(Exec) void Arc_Stuff(int32 Level);
 	UFUNCTION(Exec) void Arc_Tuer();
 	UFUNCTION(Exec) void Arc_Objet(const FString& Id);
 	UFUNCTION(Exec) void Arc_Boss(const FString& Which);

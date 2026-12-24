@@ -216,6 +216,7 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
 	MapKey(ZoomA, EKeys::MouseWheelAxis);
 	MapKey(Dbg, EKeys::F2);
+	Dbg->bTriggerWhenPaused = true; // aussi pendant le choix des cartes
 	MapKey(DGod, EKeys::F3);
 	MapKey(DMon, EKeys::F4);
 	MapKey(DLvl, EKeys::F5);
@@ -550,7 +551,7 @@ void AArcPlayerController::Pick(int32 Index)
 
 void AArcPlayerController::ToggleDebug()
 {
-	if (AArcHUD* HUD = GetSharedHUD()) HUD->bShowArcDebug = !HUD->bShowArcDebug;
+	if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenDebug(); // ouvert, il se referme lui-même avec F2
 }
 
 void AArcPlayerController::Debug(FString Cmd, FString Arg)
@@ -575,6 +576,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
+		TEXT("Arc_Stuff 10 : tout le groupe au niveau 10, avec du stuff au hasard | F2 ou Arc_Debug : menu debug"),
 		TEXT("Arc_Parure belier+elan+feu : porter des améliorations et un élément, pour voir le modèle"),
 		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène et se bat seul"),
 		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (croix vers le haut) | arc.AutoAim 0 : viser soi-même"),
@@ -594,6 +596,8 @@ void AArcPlayerController::Arc_Statut(const FString& Name) { Debug(TEXT("statut"
 void AArcPlayerController::Arc_Element(const FString& Name) { Debug(TEXT("element"), Name); }
 void AArcPlayerController::Arc_Niveau() { Debug(TEXT("niveau")); }
 void AArcPlayerController::Arc_Manche(int32 Round) { Debug(TEXT("manche"), FString::FromInt(Round)); }
+void AArcPlayerController::Arc_Debug() { ToggleDebug(); }
+void AArcPlayerController::Arc_Stuff(int32 Level) { Debug(TEXT("stuff"), FString::FromInt(Level)); }
 void AArcPlayerController::Arc_Tuer() { Debug(TEXT("tuer")); }
 void AArcPlayerController::Arc_Objet(const FString& Id) { Debug(TEXT("objet"), Id); }
 void AArcPlayerController::Arc_Boss(const FString& Which) { Debug(TEXT("boss"), Which); }

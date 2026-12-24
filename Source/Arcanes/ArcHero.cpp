@@ -762,25 +762,20 @@ void AArcHero::OffersChanged()
 // Serveur : niveaux, butin, résurrection
 // ------------------------------------------------------------------------------------------------
 
-void AArcHero::AddXP(int32 Amount)
+void AArcHero::ServerLevelUp()
 {
-	if (!HasAuthority() || bDead) return;
-	XP += Amount;
-	while (XP >= XPToNext())
+	if (!HasAuthority()) return;
+	XP = 0;
+	++Level;
+	RebuildKit();
+	if (!bDead) Heal(MaxHealth * 0.3f, false);
+	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		XP -= XPToNext();
-		++Level;
-		RebuildKit();
-		Heal(MaxHealth * 0.3f, false);
-		if (AArcGameState* GS = ArcRules::GS(this))
-		{
-			GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
-			GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
-		}
-		++PendingLevels;
+		GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
+		GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
 	}
-	const AArcGameState* GS = ArcRules::GS(this);
-	if (!GS || (GS->Phase != EArcPhase::Fight && GS->Phase != EArcPhase::Boss)) OfferPending();
+	++PendingLevels;
+	OfferPending();
 }
 
 void AArcHero::OfferPending()

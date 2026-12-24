@@ -6,13 +6,12 @@ seule leur expérience compte. C'est une approximation du jeu, pas le jeu.
 
     g++ -O2 -std=c++17 -pthread -I../../Source/Arcanes equilibre.cpp ../../Source/Arcanes/ArcPackCore.cpp ../../Source/Arcanes/ArcMapCore.cpp -o equilibre
     ./equilibre calibrer    # doit rester proche de l'essai en jeu du 23 décembre : 357 s, environ 3 500 points de vie perdus
-    ./equilibre comparer    # avant et maintenant, manche par manche, à 1, 2 et 4 héros
-    ./equilibre grimper     # hill climb : 3 000 versions en moins d'une minute, les meilleures départagées en combat
+    ./equilibre comparer    # salles, et version à 3 manches du 24 décembre, par rapport à avant, à 1, 2 et 4 héros
+    ./equilibre grimper     # hill climb : 1 000 versions en moins d'une minute, les meilleures départagées en combat
 
-Ce que cherche le hill climb est écrit dans `Judge` : 20 à 30 % d'ennemis en moins aux deux premiers étages, montée sans grosse
-marche, jamais plus d'un niveau par manche, héros aussi forts qu'avant devant chaque boss, combats ni plus longs ni plus durs.
+Une manche = une salle : quatre salles, puis le boss. Chaque salle donne exactement un niveau à tous les héros. Les courbes sont
+réglées en « profondeur » (`Depth`), qui ne dépend pas du nombre de salles par étage. Ce que cherche le hill climb est dans `Judge`.
 
-Hypothèse : une carte rend un héros 12 % plus fort (`NewCard`, mesuré sur les améliorations de sorts en manches simulées), contre
-6 % avant (`OldCard`). `./equilibre niveaux` compare les dégâts par niveau : 5 % garde à peu près la force d'avant devant les boss.
-Le magasin n'est pas compté.
+Hypothèses : une carte rend un héros 12 % plus fort (`NewCard`, mesuré sur les améliorations de sorts en manches simulées), contre
+6 % avant (`OldCard`) ; le magasin n'est pas compté ; les combats sont simulés sur les anciens étages ronds, plus grands que les salles.
 Les valeurs des ennemis et la table des apparitions sont recopiées du jeu en haut du fichier : les tenir à jour.

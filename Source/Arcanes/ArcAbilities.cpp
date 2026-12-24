@@ -249,7 +249,11 @@ namespace
 			A4.Windup = 0.45f;
 			A4.Range = 1000; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::Fiesta; A4.ZoneDuration = 6; A4.bHealPct = true; A4.Color = FLinearColor(1.f, 0.5f, 0.06f);
 
-			C.Abilities = { A0, A1, A2, A3, A4 };
+			FArcAbility A5 = Make(TEXT("danse_macabre"), TEXT("Danse macabre"), EArcForm::Nova, 16, 45, 22, TEXT("Tout le monde danse, et des squelettes sortent de terre pour toi."));
+			A5.Windup = 0.40f;
+			A5.Radius = 520; A5.Dance = 1.6f; A5.Count = 3; A5.ServantLife = 14; A5.Color = FLinearColor(0.2f, 1.f, 0.42f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5 };
 			C.Start = { TEXT("danse"), TEXT("pinata") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -605,6 +609,7 @@ namespace ArcData
 		if (A.Form == EArcForm::Chain) return FString::Printf(TEXT("%.0f dégâts, touche %d ennemis"), D, A.Bounces + 1);
 		if (A.Form == EArcForm::Blink) return FString::Printf(TEXT("%.0f dégâts au départ et à l'arrivée"), D);
 		if (A.ExplodeRadius > 0.f) return FString::Printf(TEXT("%.0f dégâts, puis %.0f d'explosion"), D, A.ExplodeDamage * Scale);
+		if (A.Form == EArcForm::Nova && A.ServantLife > 0.f) return FString::Printf(TEXT("%.0f dégâts, %d squelettes pendant %s"), D, A.Count, *Secs(A.ServantLife));
 		if (A.Hits > 1) return FString::Printf(TEXT("%d fois %.0f dégâts"), A.Hits, D);
 		if (A.Count > 1) return FString::Printf(TEXT("%d tirs de %.0f dégâts"), A.Count, D);
 		return FString::Printf(TEXT("%.0f dégâts"), D);

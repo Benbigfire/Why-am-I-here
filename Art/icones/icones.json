@@ -333,6 +333,15 @@
    ],
    "fichier": "sorts/T_Sort_fiesta.png"
   },
+  "danse_macabre": {
+   "nom": "Danse macabre",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Dancing"
+   ],
+   "fichier": "sorts/T_Sort_danse_macabre.png"
+  },
   "drain": {
    "nom": "Rayon de vie",
    "classe": "necromancien",
@@ -691,6 +700,18 @@
   "piste_folle": {
    "sort": "fiesta",
    "fichier": "ameliorations/T_Amel_piste_folle.png"
+  },
+  "cortege": {
+   "sort": "danse_macabre",
+   "fichier": "ameliorations/T_Amel_cortege.png"
+  },
+  "chant_coq": {
+   "sort": "danse_macabre",
+   "fichier": "ameliorations/T_Amel_chant_coq.png"
+  },
+  "bal_vampires": {
+   "sort": "danse_macabre",
+   "fichier": "ameliorations/T_Amel_bal_vampires.png"
   },
   "legion": {
    "sort": "relever",

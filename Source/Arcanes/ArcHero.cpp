@@ -1173,6 +1173,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	case EArcForm::Nova:
 	{
 		NovaHit(A, DS);
+		if (A.ServantLife > 0.f) Necro->RaiseDancers(A);
 		for (int32 i = 1; i < A.Hits; ++i)
 		{
 			FTimerHandle H;

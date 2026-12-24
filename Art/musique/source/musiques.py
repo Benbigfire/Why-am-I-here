@@ -5,7 +5,7 @@ Soutien = majeur, guitares, violons chauds, trompettes à la tierce. Attaque = m
 import os, re, struct, subprocess, sys, tempfile, wave
 import numpy as np
 ICI = os.path.dirname(os.path.abspath(__file__)); BANQUE = '/usr/share/sounds/sf2/FluidR3_GM.sf2'; SR = 44100
-GUITARE, CONTREBASSE, TREMOLO, PIZZ, TIMBALES, VIOLONS, TUTTI, TROMPETTE, TROMBONE, ORGUE, PICCOLO, CLOCHES, ACCORDEON, VIOLON, XYLO = 24, 32, 44, 45, 47, 48, 55, 56, 57, 19, 72, 14, 21, 40, 13
+GUITARE, CONTREBASSE, TREMOLO, PIZZ, TIMBALES, VIOLONS, TUTTI, TROMPETTE, TROMBONE, ORGUE, PICCOLO, CLOCHES, ACCORDEON, VIOLON, XYLO, HARPE, CHOEUR = 24, 32, 44, 45, 47, 48, 55, 56, 57, 19, 72, 14, 21, 40, 13, 46, 52
 NOTES = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
 
 
@@ -85,44 +85,6 @@ FA = {5, 7, 9, 10, 0, 2, 4}; DO = {0, 2, 4, 5, 7, 9, 11}
 CASTAGNETTES, MARACAS, TAMBOURIN, MAINS, CAISSE, GROSSE, CYMBALE, CHARLEY, GUIRO = 85, 70, 54, 39, 38, 36, 49, 42, 73
 
 
-def cucaracha():
-    """Soutien. La Cucaracha (traditionnel) : un tour aux trompettes, un tour aux violons et à l'accordéon."""
-    p = Partition(126, 3)
-    A = 'F5:3 A5:2 C5:1 C5:1 C5:1 F5:3 A5:5 F5:2 F5:1 E5:2 E5:1 D5:1 D5:1 C5:5 C5:1 C5:1 C5:1 E5:3 G5:2 C5:1 C5:1 C5:1 E5:3 G5:5 C6:2 D6:1 C6:2 Bb5:1 A5:1 G5:1 F5:5 C5:1 C5:1 C5:1'
-    p.chant(TROMPETTE, A, 0, v=88, pan=46, vol=84, lie=.8, tierce=FA)
-    p.chant(VIOLONS, A, 32, v=84, pan=84, vol=88, lie=1., tierce=FA); p.chant(ACCORDEON, A, 32, v=70, pan=40, vol=62, lie=.9)
-    # réponses des violons sous les trompettes, puis des trompettes sous les violons
-    for t0, pr, pan, vol in ((0, VIOLONS, 84, 70), (32, TROMPETTE, 46, 58)):
-        p.chant(pr, '-:11 C6:1 A5:1 Bb5:1 C6:2 -:9 G5:1 A5:1 Bb5:1 C6:2', t0, v=70, pan=pan, vol=vol)
-        p.chant(pr, '-:11 Bb5:1 G5:1 A5:1 Bb5:2 -:9 A5:1 C6:1 F6:2 -:1', t0 + 16, v=70, pan=pan, vol=vol)
-    H = ['F', 'F', 'F', 'C', 'C', 'C', 'C', 'F'] * 2; V = dict(F='F3 A3 C4 F4 A4', C='E3 G3 Bb3 C4 E4'); B = dict(F=('F2', 'C2'), C=('C2', 'G2'))
-    for i, k in enumerate(H):
-        t = 4 * i
-        for q in (0, 2): p.chant(CONTREBASSE, f'{B[k][q // 2]}:2', t + q, v=98, vol=112, lie=.7)
-        for q, d, v, up in ((1, .4, 80, 0), (1.5, .25, 58, 1), (2.5, .25, 56, 1), (3, .4, 84, 0), (3.5, .25, 60, 1)): p.accord(GUITARE, V[k], t + q, d, v, 58, 100, .011, bool(up))
-        for q in range(8): p.frappe(MARACAS, t + q / 2, 62 if q % 2 else 84)
-        for q in (1, 3): p.frappe(MAINS, t + q, 48)
-        p.frappe(TAMBOURIN, t + 3.5, 46)
-    p.rendu('cucaracha', boucle=64 / 1)
-
-
-def roi_montagne():
-    """Attaque. Grieg, Dans l'antre du roi de la montagne : trémolos au bord du cri, piccolo, demi-tons contre la mélodie."""
-    p = Partition(172, 4)
-    A = 'B4:1 C#5:1 D5:1 E5:1 F#5:1 D5:1 F#5:2 F5:1 C#5:1 F5:2 E5:1 C5:1 E5:2 B4:1 C#5:1 D5:1 E5:1 F#5:1 D5:1 F#5:1 B5:1 A5:1 F#5:1 D5:1 F#5:1 A5:4'
-    B = 'F#5:1 G#5:1 A#5:1 B5:1 C#6:1 A#5:1 C#6:2 D6:1 A#5:1 D6:2 C#6:1 A#5:1 C#6:2 F#5:1 G#5:1 A#5:1 B5:1 C#6:1 A#5:1 C#6:2 D6:1 A#5:1 D6:2 C#6:4'
-    for t, M in ((0, A), (16, B)):
-        p.chant(VIOLON, M, t, v=112, pan=40, vol=100, lie=.6); p.chant(PICCOLO, M, t, oct=1, v=92, pan=92, vol=70, lie=.5); p.chant(GUITARE, M, t, oct=-1, v=112, pan=60, vol=112, lie=.7)
-        p.chant(TROMBONE, M, t, oct=-2, v=104, pan=70, vol=78, lie=.5)
-    p.chant(TREMOLO, 'B5:8 C6:8 B5:8 C6:4 C#6:4 F#6:8 G6:8 F#6:8 G6:4 G#6:4', 0, v=104, pan=100, vol=84, lie=1.); p.chant(TREMOLO, 'A#5:8 B5:8 A#5:8 B5:8 F6:8 F#6:8 F6:8 F#6:8', 0, v=88, pan=100, vol=84, lie=1.)
-    for i in range(8):
-        t = 4 * i; g = ('B1', 'F#2') if i < 4 else ('F#1', 'C#2')
-        for q in range(4): p.chant(CONTREBASSE, f'{g[q % 2]}:1', t + q, v=112, vol=118, lie=.6); p.frappe(GROSSE if q % 2 == 0 else CAISSE, t + q, 96)
-        for q in range(8): p.frappe(CHARLEY, t + q / 2, 74 if q % 2 else 54)
-        if i % 2: p.chant(TUTTI, f'{"B4" if i < 4 else "F#4"}:1', t + 3, v=104, vol=70); p.chant(TIMBALES, f'{"B2" if i < 4 else "F#2"}:.5 ' * 4, t + 3, u=.5, v=108, vol=100)
-    p.frappe(CYMBALE, 0, 84); p.frappe(CYMBALE, 16, 92); p.rendu('roi_montagne', boucle=32)
-
-
 def jarabe():
     """Danse endiablée. Jarabe tapatío (traditionnel, XIXe siècle) : impossible de rester en place."""
     p = Partition(156, 5); u = .5   # croche ; la mesure à 6/8 fait trois noires
@@ -192,6 +154,31 @@ def cancan():
     p.rendu('cancan', queue=1.5)
 
 
-TOUT = dict(cucaracha=cucaracha, roi_montagne=roi_montagne, jarabe=jarabe, joie=joie, destin=destin, toccata=toccata, cancan=cancan)
+def macabre():
+    """Danse macabre. Saint-Saëns, opus 40 (1874) : minuit sonne, la Mort accorde son violon, les os claquent, puis tout le cimetière valse."""
+    p = Partition(222, 10)      # à trois temps ; les deux thèmes sont lus sur la partition
+    # la Mort accorde : mi bémol contre la, l'intervalle du diable, sur les coups de minuit
+    p.chant(VIOLON, 'Eb5:1 Eb5:1 Eb5:2 A4:2 Eb5:1 Eb5:1 Eb5:2 D5:2', 0, v=122, pan=44, vol=112, lie=.85); p.chant(VIOLON, 'A4:1 A4:1 A4:2 A4:2 A4:1 A4:1 A4:2 A4:2', 0, v=112, pan=44, vol=112, lie=.85)
+    for t in (0, 3): p.chant(HARPE, 'D4:3', t, 1, v=112, pan=64, vol=110); p.chant(CLOCHES, 'D4:3', t, 1, v=104, pan=70, vol=92); p.chant(TREMOLO, 'A5:3' if t else 'Ab5:3', t, 1, v=84, pan=96, vol=78)
+    # premier thème : le xylophone fait les os, le violon ricane avec lui
+    A = 'G4:1 Bb4:1 G4:1 A4:1 Bb4:2 A4:1 Bb4:1 G4:1 Bb4:1 A4:.3 Bb4:.3 A4:.4 G4:1 G4:1 Bb4:1 G4:1 A4:1 Bb4:2 A4:1 Bb4:1 G4:1 Bb4:1 Ab4:1 -:1 Ab4:1 C5:1 Ab4:1 Bb4:1 C5:2 Bb4:1 C5:1 Ab4:1 C5:1 Bb4:.3 C5:.3 Bb4:.4 Ab4:1 Ab4:1 C5:1 Ab4:1 Bb4:1 C5:2 Ab4:1 C5:1 Bb4:1 Ab4:1 G4:2'
+    p.chant(XYLO, A, 7, oct=1, v=116, pan=84, vol=118, lie=.6); p.chant(VIOLON, A, 7, oct=1, v=104, pan=44, vol=94, lie=.5); p.chant(PIZZ, A, 7, v=108, pan=70, vol=92, lie=.5)
+    # second thème : la valse descend marche par marche, tout le monde s'y met
+    B = 'D4:1 G4:2 G4:1 F4:2 F4:1 E4:2 E4:1 Eb4:2 Eb4:1 D4:1 E4:1 G4:1 F#4:1 E4:1 D4:1 E4:2 E4:1 F#4:2 D4:1 G4:3'
+    for pr, o, vol, pan in ((VIOLON, 1, 112, 44), (TROMPETTE, 0, 92, 52), (TROMBONE, -1, 88, 78), (VIOLONS, 1, 88, 90)): p.chant(pr, B, 32, 1, oct=o, v=116, pan=pan, vol=vol, lie=.95, vib=.2 if pr == VIOLON else 0)
+    for i, n in enumerate(('G5 Bb5 D6', 'F5 Bb5 D6', 'E5 Bb5 D6', 'Eb5 Bb5 D6', 'D5 Bb5 D6', 'D5 A5 D6', 'E5 A5 C#6', 'D5 F#5 A5')):
+        a, b, c = n.split(); p.chant(XYLO, f'{c}:1 {b}:1 {c}:1 {b}:1 {a}:1 {b}:1', 33 + 3 * i, v=92, pan=84, vol=104, lie=.5)
+        p.accord(CHOEUR, n, 33 + 3 * i, 2.9, 92, 100, 84)
+    V = dict(g='G3 Bb3 D4 G4', a='Ab3 C4 Eb4 Ab4', d='F#3 A3 D4 F#4', f='F3 Bb3 D4 G4', e='E3 Bb3 D4 G4', c='Eb3 Bb3 D4 G4', x='E3 A3 C#4 G4'); F = dict(g='G2', a='Ab2', d='D2', f='F2', e='E2', c='Eb2', x='A1')
+    for i, k in enumerate('ggggaaad' + 'gfecgdxd'):
+        t = 9 + 3 * i; p.chant(CONTREBASSE, f'{F[k]}:1', t, 1, v=112, vol=118, lie=.8); p.frappe(GROSSE, t, 88 if i < 8 else 108)
+        for q in (1, 2): p.accord(GUITARE, V[k], t + q, .4, 96 - 8 * q, 58, 112, .01, q == 2); p.frappe(CASTAGNETTES, t + q, 88); p.frappe(CASTAGNETTES, t + q + .5, 60) if q == 2 else None
+    p.frappe(CYMBALE, 33, 104); p.chant(TIMBALES, 'D3:.5 ' * 6, 30, .66, v=104, vol=104)
+    # le coq a chanté : un dernier coup, et plus personne
+    p.accord(TROMPETTE, 'G4 Bb4 D5', 57, 1, 120, 52, 92); p.accord(GUITARE, 'G2 D3 G3 Bb3 D4 G4', 57, 2, 116, 58, 112, .012); p.accord(CHOEUR, 'G4 Bb4 D5 G5', 57, 2, 108, 100, 84); p.chant(TUTTI, 'G3:1', 57, 1, v=122, vol=88); p.frappe(CYMBALE, 57, 110); p.frappe(GROSSE, 57, 120); p.chant(XYLO, 'G6:1 D6:1 Bb5:1 G5:1 D5:1 G4:2', 58, .5, v=108, pan=84, vol=118)
+    p.rendu('macabre', queue=1.4)
+
+
+TOUT = dict(macabre=macabre, jarabe=jarabe, joie=joie, destin=destin, toccata=toccata, cancan=cancan)
 if __name__ == '__main__':
     for n in sys.argv[1:] or TOUT: TOUT[n]()

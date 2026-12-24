@@ -749,6 +749,16 @@ namespace ArcHeroPose
 					.At(0.84f, Accelere).Pos(BrasD, 8, 2, -18).Rot(Corps, 6, 0, 10).Rot(Tete, 0, 0, -12).Sq(Corps, -0.12f)
 					.Rest(1.12f, Depasse).C
 			};
+			// Danse macabre : il dresse la guitare comme un violon, l'archet monte, et les morts se lèvent avec sa main.
+			B["danse_macabre"] = {
+				FMaker().At(0.12f, Freine).Face(Attaque).Sq(Corps, -0.24f).Rot(Corps, 24, 0, 0).Rot(Tete, 18, 0, 0).Pos(BrasD, 10, 8, -26).Pos(BrasG, 6, -8, -10).Rot(Arme, 0, 0, -10)
+					.At(0.30f, Freine).Sq(Corps, -0.28f).Pos(BrasD, 26, 16, -26).Shake(1.2f)
+					.At(0.42f, Accelere).Hit().Face(Content).Pos(Racine, 0, 0, 10).Sq(Corps, 0.2f).Rot(Corps, -14, 0, 0).Rot(Tete, -20, 0, 12).Pos(BrasD, 26, 26, 72).Pos(BrasG, 8, -6, 16).Rot(Arme, 14, 0, 22).Pos(Bouclier, 0, 0, 10).Shake(2.f)
+					.At(0.62f, Freine).Pos(Racine, 0, 0, 0).Pos(Bouclier, 0, 0, 0).Rot(Tete, -18, 0, -12).Shake(0)
+					.At(0.78f, Accelere).Rot(Corps, 4, 18, 8).Pos(BrasD, 6, 2, -20).Rot(Arme, 4, 0, 10).Sq(Corps, -0.12f).Rot(Tete, 4, -14, -12)
+					.At(0.92f, Accelere).Rot(Corps, 4, -18, -8).Pos(BrasD, 4, 2, 22).Rot(Tete, 4, 14, 12).Sq(Corps, 0.06f)
+					.Rest(1.20f, Depasse).C
+			};
 			// Changer de mode : la guitare fait un tour, il la rattrape de l'autre humeur.
 			const auto Flip = [](EFace F, float Turn) {
 				return FMaker().At(0.06f, Freine).Sq(Corps, -0.12f).Pos(BrasD, 4, 8, -10).Pos(BrasG, 6, -8, -8)

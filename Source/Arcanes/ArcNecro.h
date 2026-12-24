@@ -23,6 +23,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
 
 	bool IsNecro() const;
+	/** Il a un sort qui lève des serviteurs : le nécromancien, ou le musicien avec sa Danse macabre. */
+	bool HasTroop() const;
 	bool IsFlying() const;
 	float FlySpeed() const { return IsFlying() ? 1.5f : 1.f; }
 	/** Un ordre d'attaque est en cours (interface). */
@@ -40,6 +42,8 @@ public:
 	// ----- Serveur : les sorts -----
 	void Drain(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
 	void Raise(const FArcAbility& A, const FVector& Dir);
+	/** Danse macabre : des squelettes sortent de terre autour de lui, dansent avec les ennemis, puis se battent. */
+	void RaiseDancers(const FArcAbility& A);
 	void Sacrifice(const FArcAbility& A);
 	void Fly(const FArcAbility& A);
 	void Devour(const FArcAbility& A, const FVector& Dir);

@@ -19,6 +19,7 @@ def props(m):
     b=m.node_tree.nodes['Principled BSDF']; e=b.inputs['Emission Strength'].default_value
     if e: return (*b.inputs['Emission Color'].default_value[:3],min(1,e/1.25))
     c=lin('#'+m.name[2:8]); return (*c,0.)
+def peinture(c): return (*c[:3],min(1,c[3]/1.25))   # sommet peint à la main (tenues.py), même échelle de lueur que props
 def gather(objs,dg,piv,sc):
     """fusionne les objets dans le repère du pivot"""
     V=[];F=[];MI=[];mats=[]
@@ -42,7 +43,7 @@ def bake(me,mats,ratio,piv,bvh,face,seed):
     n=len(m.vertices); nb=[Vector() for _ in range(n)]; ct=[0]*n
     for e in m.edges:
         a,b=e.vertices; nb[a]+=m.vertices[b].co; nb[b]+=m.vertices[a].co; ct[a]+=1; ct[b]+=1
-    vm=[0]*n
+    vm=[0]*n; pe=m.attributes.get('peint')
     for p in m.polygons:
         for i in p.vertices: vm[i]=p.material_index
     rr=random.Random(5); dirs=[]
@@ -51,8 +52,8 @@ def bake(me,mats,ratio,piv,bvh,face,seed):
         if .1<d.length<1: dirs.append(d.normalized())
     col=np.zeros((n,4),np.float32)
     for i,v in enumerate(m.vertices):
-        r,g,b,e=mats[vm[i]]; w=v.co+piv
-        if e: col[i]=(r,g,b,e); continue
+        r,g,b,e=pe.data[i].color if pe else mats[vm[i]]; w=v.co+piv
+        if e and not pe or e>.6: col[i]=(r,g,b,e); continue
         N=v.normal; l=(nb[i]/max(1,ct[i])-v.co); cv=l.dot(N)/(l.length+.012)
         wear=max(.62,min(1.45,1-cv*1.1)); q=w*TACHE+Vector((0,GRAINE,0))
         bl=.5+.5*max(-1,min(1,1.5*noise.noise(q+Vector((seed,0,0)))+.6*noise.noise(q*2.7))); k=.72+.5*bl
@@ -63,7 +64,7 @@ def bake(me,mats,ratio,piv,bvh,face,seed):
                 d=d if d.dot(N)>0 else -d
                 if bvh.ray_cast(w+N*.012,d,.38)[0] is not None: h+=1
             ao=1-.62*h/len(dirs)
-        s=k*wear*ao; col[i]=(min(1,r*s),min(1,g*s*(.98)),min(1,b*s*(1.06-.06*bl)),0)
+        s=k*wear*ao; s+=(1-s)*min(1,e/.6); col[i]=(min(1,r*s),min(1,g*s*(.98)),min(1,b*s*(1.06-.06*bl)),e)
     # sommets séparés par normale et UV
     m.calc_loop_triangles(); cn=m.corner_normals; seen={};P=[];Nn=[];U=[];C=[];I=[]
     for t in m.loop_triangles:

@@ -78,6 +78,10 @@ struct FArcAbility
 
 	FArcPerk Perk; // pouvoirs ajoutés par les améliorations et les variantes
 
+	float Boost = 1.f;         // force gagnée par les cartes de dégâts, déjà comptée dans les chiffres (sauf ceux des serviteurs)
+	/** Change la force : tous les dégâts du sort suivent, et les soins d'un sort de soin. */
+	void SetBoost(float NewBoost);
+
 	FLinearColor Color = FLinearColor::White;
 
 	bool IsValid() const { return !Id.IsNone(); }
@@ -108,6 +112,7 @@ struct FArcUpgradeDef
 	bool bRepeatable = false;
 	bool bVariant = false; // faux = le même sort en mieux, vrai = le sort marche autrement
 	bool bCoop = false;    // proposée seulement à plusieurs
+	bool bDamage = false;  // plus de dégâts et rien d'autre, autant de fois qu'on veut (« degats.<sort> »)
 	bool bTrophy = false;  // jamais sur une carte : gagnée en dévorant un boss
 	FName For;     // le sort amélioré ; vide = bonus général
 	FName After;   // à prendre d'abord
@@ -155,7 +160,7 @@ struct FArcEffectInfo
 };
 
 /** Ce qu'une carte propose : chaque type a son mot, son logo et sa couleur (ArcHUDChoix.cpp). */
-enum class EArcCardType : uint8 { Spell, Swap, Upgrade, Variant, Bonus };
+enum class EArcCardType : uint8 { Spell, Swap, Upgrade, Variant, Bonus, Damage };
 
 /** Contenu d'une carte de l'écran de choix. */
 struct FArcCard

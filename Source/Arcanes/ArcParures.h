@@ -42,7 +42,16 @@ private:
 	void Animate(float Dt);
 	UMaterialInstanceDynamic* Wear(UArcModel* Model, FName ClassId, const FArcKit& Kit, const TArray<FName>& Upgrades, bool& bOutWeapon);
 
+	/**
+	 * Tenue complète (Art/source/tenues.py) : le palier est le nombre d'améliorations, la couleur vient des sorts améliorés.
+	 * Remplace la tête, le corps et le bouclier. Renvoie leur matière, ou nullptr si la classe n'a pas de tenue.
+	 */
+	UMaterialInstanceDynamic* WearTenue(UArcModel* Model, FName ClassId, const FArcKit& Kit, const TArray<FName>& Upgrades, bool bNews);
+
 	TArray<FPart> Parts;
+	int32 Tier = 0;
+	FName HeadSpell;
+	FName BodySpell;
 	FName WornClass;
 	EArcElement Element = EArcElement::None;
 	float Size = 1.f;

@@ -48,8 +48,9 @@ namespace
 			{ TEXT("AMÉLIORATION"), TEXT("type_amelioration"), FLinearColor::FromSRGBColor(FColor(0xD0, 0x7A, 0x1E)) },
 			{ TEXT("VARIANTE"), TEXT("type_variante"), FLinearColor::FromSRGBColor(FColor(0x95, 0x4F, 0xD0)) },
 			{ TEXT("BONUS"), TEXT("type_bonus"), FLinearColor::FromSRGBColor(FColor(0xC2, 0x45, 0x5E)) },
+			{ TEXT("DÉGÂTS"), TEXT("type_amelioration"), FLinearColor::FromSRGBColor(FColor(0xB8, 0x2E, 0x26)) },
 		};
-		return Types[FMath::Clamp(int32(T), 0, 4)];
+		return Types[FMath::Clamp(int32(T), 0, 5)];
 	}
 }
 
@@ -260,7 +261,15 @@ void AArcHUD::DrawTallCard(const FArcCard& C, float X, float Y, float H, FName B
 	Say(C.Name, Mx, Ty, 32.f * U, ChoixBone, 0.5f, false, In);
 	DrawAbout(C, Ix, Ty + 24 * U, In, bPad);
 	Ty += 88 * U;
-	if (C.Numbers.IsEmpty() && (C.Type == EArcCardType::Bonus || C.Type == EArcCardType::Upgrade || C.Type == EArcCardType::Variant))
+	if (C.Type == EArcCardType::Damage && !C.Numbers.IsEmpty())
+	{
+		// se lit d'un coup d'œil : avant, après, rien d'autre
+		Say(C.Before, Mx, Ty + 26 * U, 21.f * U, ChoixSoft * FLinearColor(0.7f, 0.7f, 0.7f, 1.f), 0.5f, false, In, true);
+		Say(TEXT("devient"), Mx, Ty + 54 * U, 17.f * U, ChoixSoft * FLinearColor(0.5f, 0.5f, 0.5f, 1.f), 0.5f, false, In, true);
+		Say(C.Numbers, Mx, Ty + 86 * U, 28.f * U, ChoixGold, 0.5f, false, In);
+		return;
+	}
+	if (C.Numbers.IsEmpty() && (C.Type == EArcCardType::Damage || C.Type == EArcCardType::Bonus || C.Type == EArcCardType::Upgrade || C.Type == EArcCardType::Variant))
 	{
 		// aucun chiffre à comparer : la description en grand, puis l'effet nouveau s'il y en a un
 		const bool bEffect = C.Effects.Num() > 0;

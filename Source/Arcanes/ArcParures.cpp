@@ -11,10 +11,18 @@ static TAutoConsoleVariable<int32> CVarArcParures(TEXT("arc.Parures"), 0,
 	TEXT("Pièces des améliorations sur le héros : 0 = cachées tant que leur nouveau style n'est pas choisi (les armes élémentaires restent), 1 = visibles."));
 static TAutoConsoleVariable<float> CVarArcParuresLueur(TEXT("arc.ParuresLueur"), 6.f,
 	TEXT("Lueur des parures et des armes élémentaires (12 = comme les yeux)."));
+static TAutoConsoleVariable<float> CVarArcTenuesLueur(TEXT("arc.TenuesLueur"), 2.5f,
+	TEXT("Lueur des tenues : braise des capes, des cornes et des chapeaux."));
 
 namespace
 {
 	constexpr float ParurePopTime = 0.55f;
+	constexpr int32 TenueMaxTier = 5; // PALIERS dans Art/source/tenues.py
+
+	UStaticMesh* TenueMesh(const FString& Set, const TCHAR* Piece, FName Spell, int32 Tier)
+	{
+		return UArcModel::Mesh(Set, FString::Printf(TEXT("%s_%s_%d"), Piece, *Spell.ToString(), Tier));
+	}
 
 	struct FParureMove
 	{
@@ -129,12 +137,14 @@ UMaterialInstanceDynamic* UArcParures::Wear(UArcModel* Model, FName ClassId, con
 	}
 	Element = El;
 
+	UMaterialInstanceDynamic* Tenue = WearTenue(Model, ClassId, Kit, Upgrades, bNews);
+
 	// Une amélioration se voit tant que son sort est en main ; la pièce du sort lui-même (marteau, nuage) vient avec la première.
 	TSet<FName> Worn;
 	for (const FName& Id : Upgrades)
 	{
 		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Id);
-		if (CVarArcParures.GetValueOnGameThread() == 0 || !U || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
+		if (Tenue || CVarArcParures.GetValueOnGameThread() == 0 || !U || U->bDamage || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
 		Worn.Add(Id);
 		Worn.Add(U->For);
 	}
@@ -178,10 +188,68 @@ UMaterialInstanceDynamic* UArcParures::Wear(UArcModel* Model, FName ClassId, con
 	for (const FPart& P : Parts) Shown.Add(ParureFamily(*P.Name.ToString()));
 	Size = FMath::Lerp(1.f, 0.8f, FMath::Clamp((float(Shown.Num()) - 3.f) / 5.f, 0.f, 1.f));
 
-	if (Parts.Num() == 0) return nullptr;
+	if (Parts.Num() == 0) return Tenue;
 	SetComponentTickEnabled(true);
 	Animate(0.f); // bonne pose dès la première image, même si le choix des cartes met le jeu en pause
 	if (bNewPart) AArcFx::Burst(GetWorld(), GetOwner()->GetActorLocation() + FVector(0, 0, 40), 120.f, FLinearColor(1.f, 0.85f, 0.4f));
+	return MID;
+}
+
+UMaterialInstanceDynamic* UArcParures::WearTenue(UArcModel* Model, FName ClassId, const FArcKit& Kit, const TArray<FName>& Upgrades, bool bNews)
+{
+	const int32 OldTier = Tier;
+	const FName OldHead = HeadSpell, OldBody = BodySpell;
+	Tier = 0;
+	HeadSpell = BodySpell = NAME_None;
+	const FString Set = TEXT("tenues_") + ClassId.ToString();
+
+	// Les sorts en main, du plus amélioré au moins amélioré ; à égalité, le premier choisi.
+	struct FSpell { FName Id; int32 Num; };
+	TArray<FSpell> Best;
+	int32 Num = 0;
+	for (const FName& Id : Upgrades)
+	{
+		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Id);
+		if (!U || U->bDamage || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
+		++Num;
+		if (FSpell* S = Best.FindByPredicate([U](const FSpell& It) { return It.Id == U->For; })) ++S->Num;
+		else Best.Add({ U->For, 1 });
+	}
+	if (Num == 0) return nullptr;
+	Best.StableSort([](const FSpell& A, const FSpell& B) { return A.Num > B.Num; });
+	// un sort commun fait monter le palier mais n'a pas de couleur : à défaut d'un autre, celle du premier sort de la classe en main
+	for (const FArcAbility& A : Kit.Abilities)
+	{
+		if (!Best.ContainsByPredicate([&A](const FSpell& It) { return It.Id == A.Id; })) Best.Add({ A.Id, 0 });
+	}
+	const int32 NewTier = FMath::Min(Num, TenueMaxTier);
+	Best.RemoveAll([&](const FSpell& It) { return It.Id.IsNone() || !TenueMesh(Set, TEXT("tete"), It.Id, NewTier); });
+	if (Best.Num() == 0) return nullptr; // classe sans tenue, ou modèles pas encore importés
+
+	// La tête prend la couleur du sort préféré, le corps celle du deuxième.
+	Tier = NewTier;
+	HeadSpell = Best[0].Id;
+	BodySpell = Best.Num() > 1 && Best[1].Num > 0 ? Best[1].Id : HeadSpell;
+
+	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), Model);
+	MID->SetScalarParameterValue(TEXT("LueurModele"), CVarArcTenuesLueur.GetValueOnGameThread());
+	const auto PutOn = [&](const TCHAR* Piece, FName Spell)
+	{
+		UStaticMeshComponent* C = Model->Piece(Piece);
+		UStaticMesh* SM = C ? TenueMesh(Set, Piece, Spell, Tier) : nullptr;
+		if (!SM) return;
+		C->SetStaticMesh(SM); // même pivot : les animations ne changent pas
+		C->SetMaterial(0, MID);
+	};
+	PutOn(TEXT("tete"), HeadSpell);
+	PutOn(TEXT("corps"), BodySpell);
+	PutOn(TEXT("bouclier"), HeadSpell);
+
+	if (bNews && (Tier > OldTier || HeadSpell != OldHead || BodySpell != OldBody))
+	{
+		const FArcAbility* A = Kit.Abilities.FindByPredicate([this](const FArcAbility& It) { return It.Id == HeadSpell; });
+		AArcFx::Burst(GetWorld(), GetOwner()->GetActorLocation() + FVector(0, 0, 40), 140.f, A ? A->Color : FLinearColor(1.f, 0.85f, 0.4f));
+	}
 	return MID;
 }
 

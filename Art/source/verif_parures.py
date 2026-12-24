@@ -15,5 +15,12 @@ for classe,fonction in classes:
     trop=F-{i for _,i in A}-{s for s,_ in A}-{n for n in F if n.startswith('arme_')}; perdu=[n for n in P if f'TEXT("parures_{classe}"), TEXT("{n}")' not in pivots]
     bouge-=F; fautes+=len(manque)+len(trop)+len(perdu)
     print(f'{classe} : {len(A)} améliorations, {len(P)} morceaux, {max(o["triangles"] for o in e["objets"])} triangles au plus ; manque {manque}, inconnu {sorted(trop)}, hors de ArcModelData.inl {perdu}')
+# tenues : un maillage par morceau, sort et palier, pour chaque sort de la classe qui a des améliorations
+PAL=int(re.search(r'TenueMaxTier = (\d+)',lire('ArcParures.cpp')).group(1))
+for classe,fonction in classes:
+    e=M.get(f'parures/tenues_{classe}.glb')
+    if not e: continue
+    P={o['nom'] for o in e['objets']}; mo={n.split('_')[0] for n in P}; S={s for s,_ in ameliorations(fonction)}; att={f'{m}_{s}_{k}' for m in mo for s in S for k in range(1,PAL+1)}
+    fautes+=len(att^P); print(f'{classe} : tenues de {len(S)} sorts, {len(P)} maillages ; manque {sorted(att-P)}, en trop {sorted(P-att)}')
 if bouge: print('mouvement sans pièce :',sorted(bouge)); fautes+=1
 print(len(total),'améliorations en tout,',fautes,'faute(s)'); sys.exit(fautes>0)

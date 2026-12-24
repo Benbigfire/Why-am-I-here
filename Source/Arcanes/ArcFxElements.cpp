@@ -397,10 +397,10 @@ void AArcFx::Beam(UWorld* W, const FVector& A, const FVector& B, const FLinearCo
 	F->AddLight(Color, FMath::Clamp(Len * 0.8f, 450.f, 900.f), 34.f, AB * 0.6f + FVector(0, 0, 90));
 }
 
-void AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InLife, const FLinearColor& Color)
+AArcFx* AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InLife, const FLinearColor& Color)
 {
 	AArcFx* F = Spawn(W, Loc + FVector(0, 0, 3), InLife);
-	if (!F) return;
+	if (!F) return nullptr;
 	const float S = Radius / 100.f;
 	// bord net posé tout de suite : il montre la zone exacte
 	FArcFxPart& Rim = F->Add(TEXT("jonc"), FVector(0, 0, 3), FVector(S, S, 2.4f), Color, 1.5f, InLife);
@@ -420,6 +420,7 @@ void AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InLife
 		FArcFxPart& P = F->Add(TEXT("chevron"), Rot.Vector() * Radius * 0.84f + FVector(0, 0, 5), FVector(T, T, T * 0.8f), Color, 1.3f, InLife);
 		P.Rot = Rot + FRotator(0, 180, 0); P.Velocity = Rot.Vector() * -Radius * 0.1f / InLife; P.Grow = 0.12f; P.To = 1.f; P.GlowEnd = 2.f;
 	}
+	return F;
 }
 
 void AArcFx::TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float InLife, const FLinearColor& Color)

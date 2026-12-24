@@ -71,7 +71,7 @@ struct FFight
 		Quest = Brain.GetMove() == EMove::VersEnclume ? Quest + Dt : 0; MaxQuest = std::max(MaxQuest, Quest);
 		if (O.Start != EMove::Marche) ++Seen[int(O.Start)];
 		if (IsSweep(O.Start) || O.Start == EMove::Ecrase || O.Start == EMove::Pied) { Th = Brain.GetStrike(); ThT = 0; ThWarn = O.Warn; for (FHeroSim& X : Heroes) X.React = 0.25f + 0.25f * Rnd(); }
-		else if (ThT >= 0) { ThT += Dt; if (ThT > ThWarn + 0.1f) ThT = -1; }
+		else if (ThT >= 0) { if (!O.bHit && Brain.GetMove() == Th.M) Th = Brain.GetStrike(); ThT += Dt; if (ThT > ThWarn + 0.1f) ThT = -1; }
 		if (O.bHit)
 		{
 			for (FHeroSim& X : Heroes) if (Reaches(Th, X.P, HeroR)) { X.Hurt = 0; ++X.Hits; X.An.Hurt(0.9f); const float D = std::max(1.f, Gap(X.P, Here)), F = Th.M == EMove::Pied ? 1500.f : 700.f; X.V = { (X.P.X - Here.X) / D * F, (X.P.Y - Here.Y) / D * F }; }

@@ -38,11 +38,11 @@ UInstancedStaticMeshComponent* AArcDragonBreath::Pieces(const TCHAR* Piece, cons
 	return I;
 }
 
-AArcFx* AArcDragonBreath::Show(UWorld* World, const FVector& Origin, const std::vector<ArcVorgath::FMark>& Marks, float Late)
+AArcFx* AArcDragonBreath::Show(UWorld* World, const FVector& Origin, const std::vector<ArcVorgath::FMark>& Marks, float Late, bool bSettled)
 {
 	float Longest = 0.f;
 	for (const ArcVorgath::FMark& K : Marks) Longest = FMath::Max(Longest, K.Delay + K.Life);
-	AArcFx* Fx = Longest > Late ? AArcFx::Spawn(World, Origin, Longest) : nullptr;
+	AArcFx* Fx = Longest > Late ? AArcFx::Spawn(World, Origin, Longest - Late) : nullptr;
 	if (!Fx) return nullptr;
 	const FLinearColor Color = ArcLisible::Danger, Dark(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);
 	for (const ArcVorgath::FMark& K : Marks)
@@ -54,7 +54,7 @@ AArcFx* AArcDragonBreath::Show(UWorld* World, const FVector& Origin, const std::
 		const FVector Size = K.bChevron ? FVector(K.Long / 100.f, K.Width / 100.f, 0.9f) : FVector(K.bDark ? 0.04f : 0.12f, K.Width / 100.f, K.Long / 100.f);
 		FArcFxPart& Part = Fx->Add(K.bChevron ? TEXT("chevron") : TEXT("segment"), At, Size, K.bDark ? Dark : Color, K.bDark ? 0.3f : 1.5f, Life, Delay);
 		Part.Rot = K.bChevron ? FRotator(0.f, K.Yaw, 0.f) : FRotationMatrix::MakeFromZX(Dir, FVector::UpVector).Rotator();
-		Part.From = K.bChevron ? 0.4f : 0.88f;
+		Part.From = bSettled ? 1.f : K.bChevron ? 0.4f : 0.88f;
 		Part.Grow = FMath::Min(1.f, 0.12f / Life);
 		Part.To = 1.f;
 		if (!K.bDark) Part.GlowEnd = 2.5f;

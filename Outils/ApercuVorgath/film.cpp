@@ -144,7 +144,7 @@ int main(int Argc, char** Argv)
 		ArcCouchFrame::FPoint G[3]; for (int i = 0; i < 3; ++i) G[i] = { Heroes[i].P.X, Heroes[i].P.Y, Floor };
 		ArcCouchFrame::FFrame Want = ArcCouchFrame::Near(Whole, G, 3, 16.f / 9.f);
 		CamLift.Step(T > Down && !bOldCam, Dt);
-		if (CamLift.IsOn()) Want = ArcBossFrame::Mix(Want, ArcBossFrame::UnderBar(Want, { Here.X + std::cos(Yaw * Rad) * HeadAhead, Here.Y + std::sin(Yaw * Rad) * HeadAhead, Floor + HeadTop }, G, 3, 16.f / 9.f), CamLift.Way);
+		if (CamLift.IsOn()) Want = ArcBossFrame::Mix(Want, ArcBossFrame::ShowHead(ArcBossFrame::OverBar(Want, G, 3, 16.f / 9.f), { Here.X + std::cos(Yaw * Rad) * HeadAhead, Here.Y + std::sin(Yaw * Rad) * HeadAhead, Floor + HeadTop }, G, 3, 16.f / 9.f), CamLift.Way);
 		 const float K = bCam ? 1 - std::exp(-2.5f * Dt) : 1.f; bCam = true;
 		Cam.Center.X += (Want.Center.X - Cam.Center.X) * K; Cam.Center.Y += (Want.Center.Y - Cam.Center.Y) * K; Cam.Center.Z = Want.Center.Z; Cam.Dist += (Want.Dist - Cam.Dist) * K;
 

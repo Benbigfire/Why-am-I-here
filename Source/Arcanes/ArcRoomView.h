@@ -22,10 +22,11 @@ struct ARCANES_API FArcRoomView
 	FVector Eye() const { return Center - Rotation().Vector() * Dist; }
 
 private:
-	/** Lève le cadrage voulu pour que la tête d'un grand boss ne passe pas derrière sa barre de vie. */
-	void ClearBossBar(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want);
+	/** Contre un boss : les héros au-dessus de sa barre de vie, et sa tête à l'image. */
+	void FrameBoss(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want);
 
-	ArcBossFrame::FLift Lift;
+	/** Passage à la vue du boss, puis à celle qui montre aussi sa tête. */
+	ArcBossFrame::FLift Bar, Head;
 	FVector BossHead = FVector::ZeroVector;
 	bool bPlaced = false;
 	/** Où étaient les héros à l'image d'avant, et depuis combien de temps la caméra a été posée d'un coup. */

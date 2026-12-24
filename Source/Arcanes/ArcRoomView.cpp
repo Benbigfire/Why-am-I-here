@@ -72,33 +72,37 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	return V;
 }
 
-void FArcRoomView::ClearBossBar(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want)
+void FArcRoomView::FrameBoss(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want)
 {
-	// Vorgath, posé au fond de la salle : sa tête reste sous sa barre de vie
 	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
-	const AArcBossDragon* Dragon = G ? Cast<AArcBossDragon>(G->Boss.Get()) : nullptr;
-	// le maître de forge aussi, quand il frappe son enclume au fond de la sienne
-	const AArcBossForgeron* Smith = G ? Cast<AArcBossForgeron>(G->Boss.Get()) : nullptr;
-	const bool bSmith = Smith && !Smith->IsDead() && AArcArena::RoomAt(Smith->GetActorLocation()) == AArcArena::RoomAt(Heroes[0]);
-	const bool bUp = bSmith || (Dragon && !Dragon->IsDead() && Dragon->GetDragonState() == EArcDragonState::Ground && AArcArena::RoomAt(Dragon->GetActorLocation()) == AArcArena::RoomAt(Heroes[0]));
-	if (bSmith)
+	const AArcCharacterBase* Boss = G ? Cast<AArcCharacterBase>(G->Boss.Get()) : nullptr;
+	const bool bBoss = Boss && !Boss->IsDead();
+	// Vorgath en vol passe au-dessus de l'image, et un boss dans une autre salle attend
+	const AArcBossDragon* Dragon = Cast<AArcBossDragon>(Boss);
+	const bool bHead = bBoss && (!Dragon || Dragon->GetDragonState() == EArcDragonState::Ground) && AArcArena::RoomAt(Boss->GetActorLocation()) == AArcArena::RoomAt(Heroes[0]);
+	if (bHead)
 	{
-		BossHead = Smith->GetActorLocation();
-		BossHead.Z = AArcArena::FloorHeight(BossHead) + ArcForge::HeadTop;
+		BossHead = Boss->GetActorLocation();
+		if (Dragon)
+		{
+			const double Floor = AArcArena::FloorHeight(BossHead);
+			BossHead += Dragon->GetActorForwardVector() * ArcVorgath::HeadAhead;
+			BossHead.Z = Floor + ArcVorgath::HeadTop;
+		}
+		else if (Boss->IsA<AArcBossForgeron>()) BossHead.Z = AArcArena::FloorHeight(BossHead) + ArcForge::HeadTop;
+		else BossHead.Z += Boss->GetSimpleCollisionHalfHeight() + 60.f;
 	}
-	else if (bUp)
-	{
-		BossHead = Dragon->GetActorLocation() + Dragon->GetActorForwardVector() * ArcVorgath::HeadAhead;
-		BossHead.Z = AArcArena::FloorHeight(Dragon->GetActorLocation()) + ArcVorgath::HeadTop;
-	}
-	// envolé, on garde sa dernière place le temps de redescendre
-	Lift.Step(bUp, DeltaSeconds);
-	if (!Lift.IsOn()) return;
+	// parti, on garde sa dernière place le temps de revenir
+	Bar.Step(bBoss, DeltaSeconds);
+	Head.Step(bHead, DeltaSeconds);
+	if (!Bar.IsOn()) return;
+	const float Aspect = AspectOf(World);
 	TArray<ArcCouchFrame::FPoint> Feet;
 	for (const FVector& P : Heroes) Feet.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
-	const ArcCouchFrame::FFrame Low{ { float(Want.Center.X), float(Want.Center.Y), float(Want.Center.Z) }, Want.Dist };
-	const ArcCouchFrame::FFrame High = ArcBossFrame::UnderBar(Low, { float(BossHead.X), float(BossHead.Y), float(BossHead.Z) }, Feet.GetData(), Feet.Num(), AspectOf(World));
-	const ArcCouchFrame::FFrame F = ArcBossFrame::Mix(Low, High, Lift.Way);
+	const ArcCouchFrame::FFrame Usual{ { float(Want.Center.X), float(Want.Center.Y), float(Want.Center.Z) }, Want.Dist };
+	ArcCouchFrame::FFrame F = ArcBossFrame::OverBar(Usual, Feet.GetData(), Feet.Num(), Aspect);
+	if (Head.IsOn()) F = ArcBossFrame::Mix(F, ArcBossFrame::ShowHead(F, { float(BossHead.X), float(BossHead.Y), float(BossHead.Z) }, Feet.GetData(), Feet.Num(), Aspect), Head.Way);
+	F = ArcBossFrame::Mix(Usual, F, Bar.Way);
 	Want.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	Want.Dist = F.Dist;
 }
@@ -107,7 +111,7 @@ void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, fl
 {
 	FArcRoomView Want = Frame(World, Heroes);
 	if (!Want.bPlaced) return;
-	ClearBossBar(World, Heroes, DeltaSeconds, Want);
+	FrameBoss(World, Heroes, DeltaSeconds, Want);
 	// Partie lancée, étage changé, tout le groupe déplacé d'un coup : la caméra se pose, sans traverser la tour.
 	bool bJump = !bPlaced || (Age < 3.f && Heroes.Num() != Last.Num());
 	if (!bJump && Heroes.Num() == Last.Num())

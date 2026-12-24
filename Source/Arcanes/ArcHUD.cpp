@@ -346,7 +346,7 @@ void AArcHUD::DrawHUD()
 		const float A = FMath::Clamp(FMath::Min(AnnAge * 4.f, (3.5f - AnnAge) * 1.5f), 0.f, 1.f);
 		FLinearColor C = AnnColor; C.A = A;
 		FLinearColor S = Parchment; S.A = A * 0.9f;
-		// en haut, sous la barre du boss : le milieu de l'image reste au combat
+		// en haut : le milieu de l'image reste au combat
 		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f, C, LargePx, 0.9f * U, true);
 		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f + 44 * U, S, MediumPx, 0.85f * U, true);
 	}
@@ -362,7 +362,7 @@ void AArcHUD::DrawHUD()
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
 		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix droite : ta fiche · Start : pause")
 			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · Échap : pause"),
-			Canvas->ClipX * 0.5f, Canvas->ClipY - 252 * U, C, SmallPx, 1.f * U, true);
+			Canvas->ClipX * 0.5f, Canvas->ClipY - (BossBar.IsVisible() ? 412.f : 252.f) * U, C, SmallPx, 1.f * U, true);
 	}
 
 	if (Chooser) DrawMenus(Chooser); // par-dessus tout le reste
@@ -489,15 +489,14 @@ void AArcHUD::DrawTop(float Dt)
 	Piece(TEXT("plaque"), Cx - PlaqueW * 0.5f, 6 * U, PlaqueW, 38 * U);
 	Say(Line, Cx, 25 * U, 21.f * U, Parchment, 0.5f, false, PlaqueW - 24 * U);
 
-	if (DrawBossBar(*G, Cx, bNarrowView ? Room : Canvas->ClipX, Dt)) return;
+	// juste au-dessus des sorts ; les panneaux et les menus, dessinés après, passent devant
+	if (DrawBossBar(*G, Dt)) return;
 	if (G->Boss && !G->Boss->IsDead())
 	{
-		const float W = bNarrowView ? FMath::Min(660.f * U, Room - 24.f * U) : 660.f * U;
-		const float Y = 44.f * U;
-		Txt(G->BossName, Cx, Y, FLinearColor(1.f, 0.75f, 0.45f), MediumPx, 0.85f * U, true);
-		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y + 30 * U, W, 36 * U);
-		Fill(Cx - W * 0.5f + 7 * U, Y + 36 * U, W - 14 * U, 24 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
-		Txt(BossStateLine(*G->Boss), Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
+		const float W = FMath::Min(660.f * U, Canvas->ClipX - 24.f * U), X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY - 268.f * U;
+		Piece(TEXT("barre_boss"), X, Y, W, 36 * U);
+		Fill(X + 7 * U, Y + 6 * U, W - 14 * U, 24 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
+		DrawBossName(G->BossName, G->Boss, 1.f);
 	}
 }
 

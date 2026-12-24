@@ -80,7 +80,7 @@ private:
 	/** Serveur : choisit ceux que le sort tient ; un ennemi mort passe le relais à son voisin. */
 	void Catch();
 	bool HelpsAllies() const;
-	/** Orage : monte au-dessus des têtes, reste sous la barre du boss, s'ouvre s'il n'y a pas la place. Dt négatif : tout de suite. */
+	/** Orage : monte au-dessus des têtes, reste à l'image, s'ouvre s'il n'y a pas la place. Dt négatif : tout de suite. */
 	void PlaceCloud(float Dt);
 	float CloudRoof() const;
 	/** Ombre douce du nuage au sol : elle a la taille exacte de la zone. */

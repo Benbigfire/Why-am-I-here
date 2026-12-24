@@ -122,8 +122,8 @@ namespace ArcCouchFrame
 		return F;
 	}
 
-	/** Lève la vue si un héros, au fond ou en haut des marches, passe sous le bandeau ; recule si le bas du groupe se perd. */
-	inline FFrame UnderBanner(FFrame F, const FPoint* Heroes, int N, float Aspect, FAngle View = {})
+	/** Lève la vue si un héros, au fond ou en haut des marches, passe sous le bandeau ; recule si le bas du groupe se perd. LowEdge : jusqu'où leurs pieds descendent. */
+	inline FFrame UnderBanner(FFrame F, const FPoint* Heroes, int N, float Aspect, FAngle View = {}, float LowEdge = MarginLow)
 	{
 		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = std::tan(Rad(FovDeg) * 0.5f) / Aspect;
 		for (int Step = 0; Step < 30; ++Step)
@@ -133,7 +133,7 @@ namespace ArcCouchFrame
 			const float X = Turn(F.Center, View.Yaw).X;
 			for (int i = 0; i < N; ++i)
 			{
-				const float QX = Turn(Heroes[i], View.Yaw).X, Foot = Heroes[i].Z - F.Center.Z, Head = Foot + HeroHead, Top = BannerLow * T, Low = MarginLow * T;
+				const float QX = Turn(Heroes[i], View.Yaw).X, Foot = Heroes[i].Z - F.Center.Z, Head = Foot + HeroHead, Top = BannerLow * T, Low = LowEdge * T;
 				Lo = std::fmax(Lo, QX - (Top * (F.Dist - Head * S) - Head * C) / (S - Top * C));
 				Hi = std::fmin(Hi, QX + (Low * (F.Dist - Foot * S) + Foot * C) / (S + Low * C));
 			}

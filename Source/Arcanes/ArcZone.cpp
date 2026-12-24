@@ -392,15 +392,14 @@ void AArcZone::BuildLook()
 
 float AArcZone::CloudRoof() const
 {
-	// la hauteur où le dessus du nuage passerait sous la barre du boss (ou sortirait de l'image), pour la caméra de cette machine
+	// la hauteur où le dessus du nuage sortirait de l'image, pour la caméra de cette machine
 	constexpr float Highest = 800.f, Lowest = 300.f;
 	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (!PC || !PC->PlayerCameraManager) return Highest;
 	int32 W = 0, H = 0;
 	PC->GetViewportSize(W, H);
 	if (W <= 0 || H <= 0) return Highest;
-	const AArcGameState* GS = ArcRules::GS(this);
-	const float Line = GS && !GS->BossName.IsEmpty() ? 0.54f : 0.94f; // de 0 (milieu de l'image) à 1 (bord du haut)
+	constexpr float Line = 0.94f; // de 0 (milieu de l'image) à 1 (bord du haut)
 	const FRotationMatrix Axes(PC->PlayerCameraManager->GetCameraRotation());
 	const FVector F = Axes.GetUnitAxis(EAxis::X), U = Axes.GetUnitAxis(EAxis::Z);
 	const float K = Line * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f)) * H / W;

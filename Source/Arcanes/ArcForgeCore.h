@@ -38,7 +38,7 @@ namespace ArcForge
 	constexpr float FireHaste = 0.72f;                     // en feu, ses alertes durent 28 % de moins
 	constexpr float Close = 270.f;
 	constexpr float Body = 95.f;
-	constexpr float HeadTop = 385.f;                       // le haut de sa tête, flammes comprises : la caméra le garde sous sa barre de vie
+	constexpr float HeadTop = 385.f;                       // le haut de sa tête, flammes comprises : la caméra le garde à l'image
 
 	// ----- Attaques -----
 	constexpr float SweepRange = 440.f, SweepHalf = 78.f, SweepWarn = 0.85f, SweepRest = 0.75f;

@@ -1,5 +1,6 @@
 // Vérifie sans Unreal que la caméra ne perd jamais un héros ni une salle entière vue de loin, et la taille des héros à l'écran :
 //   g++ -O2 -std=c++17 -I Source/Arcanes Outils/VerifCouch/verif.cpp Source/Arcanes/ArcMapCore.cpp -o /tmp/verif && /tmp/verif
+#include "ArcBossFrame.h"
 #include "ArcCouchFrame.h"
 #include "ArcMapCore.h"
 
@@ -67,6 +68,61 @@ int main()
 		std::printf("       sol de la salle à l'image : %.0f %% en moyenne, %.0f %% au moins\n", 100 * Seen / Groups, 100 * SeenLeast);
 		Check(Worst < 0.002f, "vue de loin : toute la salle est à l'image, au-dessus des panneaux");
 		Check(Lost <= 0.f, "vue du jeu : aucun héros ne sort de l'image ni ne passe sous le bandeau");
+	}
+	// Contre un boss, sa barre de vie est juste au-dessus des sorts : personne derrière elle, et la tête du boss à l'image.
+	struct FBoss { const char* Name; float Ahead, Top; };
+	const FBoss Bosses[] = { { "Micacaël", 0, 340 }, { "maître de forge", 0, 385 }, { "toiles du peintre", 0, 360 }, { "Matriarche", 0, 540 }, { "Vorgath au sol", 300, 580 } };
+	for (const FScreen& S : Screens)
+	{
+		const float Aspect = S.W / S.H;
+		std::mt19937 Rng(11);
+		auto In = [&](float A0, float A1) { return A0 + (A1 - A0) * (Rng() % 1000) / 999.f; };
+		float Lost = 0.f, Low = 1.f;
+		std::printf("%s, salle du boss\n", S.Name);
+		for (const FBoss& B : Bosses)
+		{
+			int Cut = 0, CutBefore = 0, All = 0; float Bar = 0.f, Mean = 0.f, Most = 1.f;
+			for (int Seed = 0; Seed < 20; ++Seed)
+			{
+				ArcMap::FMap M;
+				ArcMap::Generate(M, Seed, 1 + Seed % 5);
+				const ArcMap::FRect& R = M.Box[ArcMap::BossRoom];
+				std::vector<FPoint> P;
+				for (const ArcMap::FSpot& C : M.Shown(ArcMap::BossRoom, WallShown)) P.push_back({ C.X, C.Y, C.Z });
+				const FFrame F = Fit(P.data(), int(P.size()), Aspect);
+				for (int g = 0; g < 40; ++g)
+				{
+					std::vector<FPoint> H;
+					FPoint Boss{ 0, 0, 0 };
+					for (int Tries = 0; int(H.size()) < 1 + g % 4 && Tries < 500; ++Tries) { const FPoint Q{ In(R.X0, R.X1), In(R.Y0, R.Y1), 0 }; if (M.Free(Q.X, Q.Y, 34)) H.push_back({ Q.X, Q.Y, M.FloorAt(Q.X, Q.Y) }); }
+					for (int Tries = 0; Tries < 500; ++Tries) { Boss = { In(R.X0, R.X1), In(R.Y0, R.Y1), 0 }; if (M.Free(Boss.X, Boss.Y, 150)) break; }
+					const float Yaw = In(0, 6.283f);
+					const FPoint Head{ Boss.X + std::cos(Yaw) * B.Ahead, Boss.Y + std::sin(Yaw) * B.Ahead, M.FloorAt(Boss.X, Boss.Y) + B.Top };
+					const FFrame F0 = UnderBanner(Near(F, H.data(), int(H.size()), Aspect), H.data(), int(H.size()), Aspect);
+					const FFrame F1 = ArcBossFrame::OverBar(F0, H.data(), int(H.size()), Aspect);
+					const FFrame F2 = ArcBossFrame::ShowHead(F1, Head, H.data(), int(H.size()), Aspect);
+					float X, Y;
+					++All;
+					ToScreen(Head, F0, Aspect, X, Y); CutBefore += Y > 1.f;
+					ToScreen(Head, F2, Aspect, X, Y); Cut += Y > 1.f;
+					for (float K : { 0.f, 0.3f, 0.7f, 1.f })
+					{
+						const FFrame G = ArcBossFrame::Mix(F1, F2, K);
+						for (const FPoint& Q : H) for (float Up : { 0.f, HeroHead })
+						{
+							ToScreen({ Q.X, Q.Y, Q.Z + Up }, G, Aspect, X, Y);
+							Lost = std::fmax(Lost, std::fmax(std::fabs(X), std::fabs(Y)) - 1.f);
+							if (Up <= 0.f) Low = std::fmin(Low, Y);
+						}
+					}
+					Bar += F1.Dist / F0.Dist; Mean += F2.Dist / F0.Dist; Most = std::fmax(Most, F2.Dist / F0.Dist);
+				}
+			}
+			std::printf("       %-18s tête hors de l'image %.1f %% du temps (%.1f %% avec la vue ordinaire) ; recul %.0f %% pour la barre, %.0f %% avec la tête, %.0f %% au plus\n", B.Name, 100.f * Cut / All, 100.f * CutBefore / All, 100 * Bar / All - 100, 100 * Mean / All - 100, 100 * Most - 100);
+		}
+		std::printf("       pieds les plus bas : %.2f\n", Low);
+		Check(Low > -ArcBossFrame::FeetLow - 0.01f, "contre un boss : aucun héros derrière sa barre de vie");
+		Check(Lost <= 0.f, "contre un boss : aucun héros ne sort de l'image");
 	}
 	std::printf("%d échec(s)\n", Failures);
 	return Failures;

@@ -156,8 +156,10 @@ private:
 	void Key(const FString& S, float Cx, float Cy, float Scale = 1.f);
 	void DrawTop(float Dt);
 	/** Barre de vie à l'image du boss : ArcHUDBoss.cpp. Faux si elle n'a rien dessiné. */
-	bool DrawBossBar(const class AArcGameState& G, float Cx, float Room, float Dt);
-	/** Ligne sous la barre : ce que fait le boss. */
+	bool DrawBossBar(const class AArcGameState& G, float Dt);
+	/** Son nom et ce qu'il fait, sous la barre. */
+	void DrawBossName(const FString& Name, const class AArcCharacterBase* Boss, float Alpha);
+	/** Ce que fait le boss, à côté de son nom. */
 	static FString BossStateLine(const class AArcCharacterBase& Boss);
 	void LoadBossImages(ArcBossBar::ETheme Theme);
 	void DrawIntro(class AArcIntro* Intro);

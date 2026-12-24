@@ -46,7 +46,11 @@ namespace ArcMAnim
 		PeintreAnime,      // il puise dans sa palette et lance un jet vers une toile
 		PeintreColere,     // il trépigne pendant TantrumTime secondes
 		PeintreSaut,       // il prend son élan, saute du balcon ; il touche le sol à l'impact
-		PeintrePied        // coup de pied
+		PeintrePied,       // coup de pied
+		DragonGriffeG,     // grand coup de patte avant, de sa gauche vers le milieu
+		DragonGriffeD,
+		DragonBalaieG,     // un seul jet qui balaie de droite à gauche pendant BreathTime secondes
+		DragonBalaieD      // ... de gauche à droite
 	};
 
 	/** Situation des boss (Normal pour tous les autres). */
@@ -54,6 +58,10 @@ namespace ArcMAnim
 
 	/** Durée des tourbillons de Micacaël, la même pour les dégâts et pour l'image. */
 	constexpr float WhirlTime = 3.2f;
+	/** Souffles de Vorgath : durée du jet au sol et depuis le ciel, et angle qu'il balaie de part et d'autre. */
+	constexpr float BreathTime = 1.5f;
+	constexpr float SkyBreathTime = 1.1f;
+	constexpr float BreathHalf = 43.f;
 	/** Durée de la colère du peintre, et temps qu'il passe en l'air à la fin de son saut. */
 	constexpr float TantrumTime = 1.9f;
 	constexpr float LeapTime = 0.9f;
@@ -94,6 +102,7 @@ namespace ArcMAnim
 	{
 		float Dt = 0.f;
 		float Speed = 0.f;           // vitesse horizontale, cm/s
+		float Turn = 0.f;            // vitesse à laquelle il pivote, degrés/s (dragon)
 		bool bInWater = false;
 		bool bDead = false;
 		bool bFrozen = false;
@@ -183,6 +192,7 @@ namespace ArcMAnim
 		float SeedA = 0.f, SeedB = 0.f;
 		float Phase = 0.f;     // cycle de marche, en tours
 		float Move = 0.f;      // 0 immobile, 1 en marche
+		float TurnW = 0.f;     // dragon : 1 quand il pivote sur place
 		float Dead = -1.f;     // temps depuis la mort, < 0 vivant
 		float FallFrom = 0.f;
 		EAct Act = EAct::Aucun;

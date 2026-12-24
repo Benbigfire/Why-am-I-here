@@ -8,6 +8,9 @@
 #include "ArcZone.h"
 #include "ArcGameState.h"
 #include "ArcFx.h"
+#include "ArcModel.h"
+#include "ArcPeintures.h"
+#include "ArcVorgathFx.h"
 #include "EngineUtils.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -267,6 +270,7 @@ void AArcBossDragon::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AArcBossDragon, State);
+	DOREPLIFETIME(AArcBossDragon, BreathRep);
 }
 
 void AArcBossDragon::BuildBody()
@@ -323,7 +327,7 @@ void AArcBossDragon::BuildBody()
 
 float AArcBossDragon::IncomingDamageMul(const FArcHit& Hit) const
 {
-	if (State == EArcDragonState::Ground) return HasStatus(EArcStatus::Frozen) ? 1.3f : 1.f;
+	if (State == EArcDragonState::Ground) return (HasStatus(EArcStatus::Frozen) ? 1.3f : 1.f) * (Brain.IsTired() ? ArcVorgath::TiredMul : 1.f);
 	return 0.12f;
 }
 
@@ -353,121 +357,224 @@ FVector AArcBossDragon::PickLanding() const
 	return AArcArena::BossSpot(); // toujours dégagé
 }
 
-void AArcBossDragon::BreathLine()
+TArray<AArcCharacterBase*> AArcBossDragon::LivingHeroes() const
 {
-	TArray<AArcCharacterBase*> Heroes;
+	TArray<AArcCharacterBase*> Out;
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) Heroes.Add(*It);
+		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) Out.Add(*It);
 	}
-	if (Heroes.Num() == 0) return;
-	AArcCharacterBase* T = Heroes[FMath::RandRange(0, Heroes.Num() - 1)];
-	FVector Dir = GetVelocity().GetSafeNormal2D();
-	if (Dir.IsNearlyZero()) Dir = FVector(1, 0, 0);
-	const FVector Mid = T->GetActorLocation();
-	const FVector A = ArcRules::GroundPoint(GetWorld(), Mid - Dir * 700.f);
-	const FVector B = ArcRules::GroundPoint(GetWorld(), Mid + Dir * 700.f);
-	WindupLeft = WindupTotal = 1.3f;
-	Anim->ServerPlay(EArcMonsterAct::DragonSouffleCiel, 1.3f);
-	if (AArcGameState* GS = ArcRules::GS(this))
-	{
-		GS->MulticastTelegraphLine(A, B, 340.f, 1.3f);
-	}
-	const float DM = DamageMul;
-	FTimerHandle H;
-	GetWorld()->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, A, B, DM]()
-	{
-		if (IsDead()) return;
-		AArcGameState* GS = ArcRules::GS(this);
-		for (int32 i = 0; i <= 5; ++i)
-		{
-			const FVector P = FMath::Lerp(A, B, i / 5.f);
-			if (GS)
-			{
-				GS->MulticastBeam(GetActorLocation() + GetActorForwardVector() * 400.f, P, FLinearColor(1.f, 0.4f, 0.05f), false);
-			}
-			FArcZoneSpec Z;
-			Z.Kind = EArcZoneKind::Fire;
-			Z.Radius = 220.f;
-			Z.Duration = 5.f;
-			Z.Dps = 16.f * DM;
-			Z.Element = EArcElement::Fire;
-			ArcRules::SpawnZone(GetWorld(), P, Z, this); // avant l'explosion, qui sécherait la flaque censée l'arrêter
-			ArcRules::Explode(GetWorld(), P, 260.f, 22.f * DM, EArcElement::Fire, this, 0.f);
-		}
-	}), 1.3f, false);
+	return Out;
 }
 
-void AArcBossDragon::GroundAttack()
+// ----- Souffles -----
+
+FVector AArcBossDragon::GetMouth() const
 {
+	// bout du museau, dans le repère du morceau « tete » (les modèles regardent vers +Y)
+	const UStaticMeshComponent* Head = Model ? Model->Piece(TEXT("tete")) : nullptr;
+	if (Head) return Head->GetComponentTransform().TransformPosition(FVector(0.f, 150.f, 5.f));
+	return GetActorLocation() + GetActorForwardVector() * 440.f + FVector(0, 0, 150);
+}
+
+void AArcBossDragon::SkyBreath()
+{
+	const TArray<AArcCharacterBase*> Heroes = LivingHeroes();
+	if (Heroes.Num() == 0) return;
+	const FVector At = Heroes[FMath::RandRange(0, Heroes.Num() - 1)]->GetActorLocation(), Here = GetActorLocation();
+	Anim->ServerPlay(EArcMonsterAct::DragonSouffleCiel, ArcVorgath::SkyWarn);
+	StartBreath(ArcVorgath::SkyBreath(AArcArena::Plan(), { float(Here.X), float(Here.Y) }, float(GetActorRotation().Yaw), { float(At.X), float(At.Y) }, ArcRules::GroundPoint(GetWorld(), At).Z));
+}
+
+void AArcBossDragon::StartBreath(const ArcVorgath::FBreath& B)
+{
+	Breath = B;
+	bBreathing = true;
+	BreathTime = -B.Warn();
+	BreathStep = 0;
+	Burnt.Reset();
+	WindupLeft = WindupTotal = B.Warn();
+
+	++BreathRep.Serial;
+	BreathRep.bOn = true;
+	BreathRep.bSky = B.bSky;
+	BreathRep.A = B.bSky ? FVector(B.A.X, B.A.Y, B.Ground) : FVector(B.From.X, B.From.Y, B.Ground);
+	BreathRep.B = B.bSky ? FVector(B.B.X, B.B.Y, B.Ground) : FVector::ZeroVector;
+	BreathRep.Yaw = B.Yaw;
+	BreathRep.Side = B.Side;
+	BreathRep.FireAt = Arc::Now(this) + B.Warn();
+	OnRep_Breath();
+}
+
+void AArcBossDragon::StopBreath()
+{
+	if (!bBreathing) return;
+	bBreathing = false;
+	BreathRep.bOn = false;
+	OnRep_Breath();
+}
+
+void AArcBossDragon::OnRep_Breath()
+{
+	if (!BreathRep.bOn)
+	{
+		if (IsValid(BreathFx)) BreathFx->Stop();
+		BreathFx = nullptr;
+		return;
+	}
+	ArcVorgath::FBreath B;
+	B.bSky = BreathRep.bSky;
+	B.Ground = BreathRep.A.Z;
+	B.Yaw = BreathRep.Yaw;
+	B.Side = BreathRep.Side;
+	B.From = B.A = { float(BreathRep.A.X), float(BreathRep.A.Y) };
+	B.B = { float(BreathRep.B.X), float(BreathRep.B.Y) };
+	BreathFx = AArcDragonBreath::Start(this, B, BreathRep.FireAt);
+}
+
+void AArcBossDragon::TickBreath(float Dt)
+{
+	if (!bBreathing) return;
+	const float T0 = BreathTime;
+	BreathTime += Dt;
+	if (BreathTime < 0.f) return;
+	UWorld* W = GetWorld();
+	const float From = FMath::Max(0.f, T0);
+	const FVector Middle = Breath.bSky ? FVector((Breath.A.X + Breath.B.X) * 0.5f, (Breath.A.Y + Breath.B.Y) * 0.5f, Breath.Ground) : FVector(Breath.From.X, Breath.From.Y, Breath.Ground);
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(W, Middle, ArcVorgath::BreathRange + 200.f))
+	{
+		if (!IsEnemyOf(C) || Burnt.Contains(C)) continue;
+		const FVector L = C->GetActorLocation();
+		if (!Breath.Touches(From, BreathTime, { float(L.X), float(L.Y) }, C->GetSimpleCollisionRadius())) continue;
+		Burnt.Add(C);
+		FArcHit H;
+		H.Damage = (Breath.bSky ? 34.f : 36.f) * DamageMul;
+		H.Element = EArcElement::Fire;
+		H.From = GetActorLocation();
+		C->ReceiveHit(H, this);
+	}
+
+	// le sol prend feu derrière le jet, là où il vient de passer
+	constexpr int32 Steps = 7;
+	while (BreathStep < Steps && BreathTime >= Breath.Sweep() * (BreathStep + 0.5f) / Steps)
+	{
+		const ArcVorgath::FPt E = Breath.End(Breath.Sweep() * (BreathStep + 0.5f) / Steps);
+		const FVector End(E.X, E.Y, Breath.Ground);
+		// au sol, une fois près du bout, une fois à mi-chemin
+		const FVector P = ArcRules::GroundPoint(W, Breath.bSky ? End : FMath::Lerp(Middle, End, BreathStep % 2 ? 0.6f : 0.88f));
+		++BreathStep;
+		FArcZoneSpec Z;
+		Z.Kind = EArcZoneKind::Fire; Z.Radius = 150.f; Z.Duration = 4.f; Z.Dps = 14.f * DamageMul; Z.Element = EArcElement::Fire;
+		ArcRules::SpawnZone(W, P, Z, this); // avant le reste, qui sécherait la flaque censée l'arrêter
+		ArcRules::ElementAt(W, P, 170.f, EArcElement::Fire, this, 24.f * DamageMul);
+	}
+	if (BreathTime >= Breath.Sweep()) bBreathing = false; // l'image finit toute seule
+}
+
+// ----- Au sol -----
+
+void AArcBossDragon::MulticastClaw_Implementation(FVector Loc, float Yaw, float Seconds)
+{
+	ArcPeint::Secteur(GetWorld(), Loc, Yaw, ArcVorgath::ClawRange, ArcVorgath::ClawAngle, Seconds, ArcLisible::Danger);
+}
+
+void AArcBossDragon::Strike(ArcVorgath::EMove Move)
+{
+	using ArcVorgath::EMove;
 	AArcGameState* GS = ArcRules::GS(this);
 	UWorld* W = GetWorld();
-	const FVector Fwd = GetActorForwardVector();
 	const FVector Here = ArcRules::GroundPoint(W, GetActorLocation());
-	const int32 Which = GroundAtkIndex++ % 3;
-	const float DM = DamageMul;
-	WindupLeft = WindupTotal = Which == 0 ? 0.7f : Which == 1 ? 0.9f : 1.f; // pour l'animation
-	Anim->ServerPlay(Which == 0 ? EArcMonsterAct::DragonMorsure : Which == 1 ? EArcMonsterAct::DragonQueue : EArcMonsterAct::DragonSouffleSol, WindupTotal);
-
-	if (Which == 0)
+	const float Yaw = GetActorRotation().Yaw, Warn = ArcVorgath::WarnOf(Move);
+	const ArcVorgath::FPt At{ float(Here.X), float(Here.Y) };
+	WindupLeft = WindupTotal = Warn; // pour l'animation
+	if (ArcVorgath::IsBreath(Move))
 	{
-		// morsure devant
-		const FVector P = Here + Fwd * 420.f;
-		if (GS) GS->MulticastTelegraph(P, 330.f, 0.7f);
-		FTimerHandle H;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, P, DM]()
-		{
-			if (!CanAct()) return;
-			for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), P, 330.f))
-			{
-				if (!IsEnemyOf(C)) continue;
-				FArcHit Hh; Hh.Damage = 38.f * DM; Hh.bHeavy = true; Hh.Push = 600.f; Hh.From = GetActorLocation();
-				C->ReceiveHit(Hh, this);
-			}
-			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastBurst(P, 200.f, FLinearColor(1.f, 0.8f, 0.6f));
-		}), 0.7f, false);
+		Anim->ServerPlay(Move == EMove::BalaieG ? EArcMonsterAct::DragonBalaieG : EArcMonsterAct::DragonBalaieD, Warn);
+		StartBreath(ArcVorgath::GroundBreath(At, Yaw, Move, Here.Z));
+		return;
 	}
-	else if (Which == 1)
+
+	const FVector Bite = Here + FRotator(0, Yaw, 0).Vector() * ArcVorgath::BiteAhead;
+	const float ClawYaw = Yaw + (Move == EMove::GriffeD ? ArcVorgath::ClawSide : -ArcVorgath::ClawSide);
+	switch (Move)
 	{
-		// coup de queue circulaire
-		if (GS) GS->MulticastTelegraph(Here, 620.f, 0.9f);
-		FTimerHandle H;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Here, DM]()
+	case EMove::Morsure:
+		Anim->ServerPlay(EArcMonsterAct::DragonMorsure, Warn);
+		if (GS) GS->MulticastTelegraph(Bite, ArcVorgath::BiteRadius, Warn);
+		break;
+	case EMove::Queue:
+		Anim->ServerPlay(EArcMonsterAct::DragonQueue, Warn);
+		if (GS) GS->MulticastTelegraph(Here, ArcVorgath::TailRadius, Warn);
+		break;
+	default:
+		Anim->ServerPlay(Move == EMove::GriffeG ? EArcMonsterAct::DragonGriffeG : EArcMonsterAct::DragonGriffeD, Warn);
+		MulticastClaw(Here, ClawYaw, Warn);
+		break;
+	}
+
+	const float DM = DamageMul;
+	FTimerHandle Handle;
+	W->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Move, At, Yaw, ClawYaw, Here, Bite, DM]()
+	{
+		if (!CanAct()) return;
+		for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Here, ArcVorgath::BiteAhead + ArcVorgath::BiteRadius + 60.f))
 		{
-			if (!CanAct()) return;
-			for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Here, 620.f))
-			{
-				if (!IsEnemyOf(C)) continue;
-				FArcHit Hh; Hh.Damage = 26.f * DM; Hh.Push = 750.f; Hh.Stun = 0.25f; Hh.From = Here;
-				C->ReceiveHit(Hh, this);
-			}
-			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, ArcLisible::Danger);
-		}), 0.9f, false);
+			const FVector L = C->GetActorLocation();
+			if (!IsEnemyOf(C) || !ArcVorgath::Reaches(Move, At, Yaw, { float(L.X), float(L.Y) }, C->GetSimpleCollisionRadius())) continue;
+			FArcHit H;
+			H.From = Here;
+			if (Move == EMove::Morsure) { H.Damage = 38.f * DM; H.bHeavy = true; H.Push = 600.f; }
+			else if (Move == EMove::Queue) { H.Damage = 26.f * DM; H.Push = 750.f; H.Stun = 0.25f; }
+			else { H.Damage = 28.f * DM; H.Push = 500.f; }
+			C->ReceiveHit(H, this);
+		}
+		AArcGameState* G = ArcRules::GS(this);
+		if (!G) return;
+		if (Move == EMove::Morsure) G->MulticastBurst(Bite, 200.f, FLinearColor(1.f, 0.8f, 0.6f));
+		else if (Move == EMove::Queue) G->MulticastRing(Here, 680.f, ArcLisible::Danger);
+		else
+		{
+			G->MulticastSlash(Here + FVector(0, 0, 80), FRotator(0, ClawYaw, 0).Vector(), ArcVorgath::ClawRange, ArcVorgath::ClawAngle, ArcLisible::Danger);
+			G->MulticastSound(EArcSfx::Whoosh, Bite, 0.9f, false);
+		}
+	}), Warn, false);
+}
+
+void AArcBossDragon::Stalk(float Dt)
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	const FVector Here = GetActorLocation();
+	const float Feet = AArcArena::FloorHeight(Here) + Def(Kind).HalfHeight + 5.f - Here.Z;
+	FVector Want(0, 0, FMath::Abs(Feet) > 6.f ? FMath::Clamp(Feet * 4.f, -300.f, 300.f) : 0.f);
+	if (!CanAct())
+	{
+		Brain.Cancel();
 	}
 	else
 	{
-		// souffle de feu en cône
-		const FVector A = Here + Fwd * 200.f;
-		const FVector B = Here + Fwd * 1300.f;
-		if (GS) GS->MulticastTelegraphLine(A, B, 500.f, 1.0f);
-		FTimerHandle H;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, A, B, DM]()
+		const TArray<AArcCharacterBase*> Heroes = LivingHeroes();
+		if (!Target.IsValid() || Target->IsDead()) Target = FindTarget();
+		if (const AArcCharacterBase* T = Target.Get())
 		{
-			if (!CanAct()) return;
-			AArcGameState* G = ArcRules::GS(this);
-			// le feu au sol avant l'explosion, qui sécherait la flaque censée l'arrêter
-			FArcZoneSpec Z;
-			Z.Kind = EArcZoneKind::Fire; Z.Radius = 260.f; Z.Duration = 4.f; Z.Dps = 14.f * DM; Z.Element = EArcElement::Fire;
-			ArcRules::SpawnZone(GetWorld(), (A + B) * 0.5f, Z, this);
-			ArcRules::SpawnZone(GetWorld(), B, Z, this);
-			for (int32 i = 0; i <= 4; ++i)
+			std::vector<ArcVorgath::FPt> All;
+			for (const AArcCharacterBase* H : Heroes) All.push_back({ float(H->GetActorLocation().X), float(H->GetActorLocation().Y) });
+			const FVector P = T->GetActorLocation();
+			// froid et ralentissements : UpdateMovementSpeed vient de les compter dans MaxFlySpeed
+			const float Slow = BaseSpeed > 1.f ? FMath::Clamp(Move->MaxFlySpeed / BaseSpeed, 0.f, 1.2f) : 1.f;
+			const ArcVorgath::FOrder O = Brain.Step(Dt, { float(Here.X), float(Here.Y) }, float(GetActorRotation().Yaw), { float(P.X), float(P.Y) }, All, GetHealthPct(), Slow, AArcArena::Plan());
+			SetActorRotation(FRotator(0.f, O.Yaw, 0.f));
+			Want += FVector(O.Dir.X, O.Dir.Y, 0.f) * O.Speed;
+			if (O.Start != ArcVorgath::EMove::Rien)
 			{
-				const FVector P = FMath::Lerp(A, B, i / 4.f);
-				if (G) G->MulticastBurst(P + FVector(0, 0, 60), 160.f + i * 40.f, FLinearColor(1.f, 0.35f, 0.04f));
-				ArcRules::Explode(GetWorld(), P, 200.f + i * 40.f, 24.f * DM, EArcElement::Fire, this, 0.f);
+				Strike(O.Start);
+				// ensuite il s'en prend au plus proche, ou à un autre : personne n'est oublié dans son coin
+				Target = Heroes.Num() > 1 && FMath::FRand() < 0.4f ? Heroes[FMath::RandRange(0, Heroes.Num() - 1)] : FindTarget();
 			}
-		}), 1.0f, false);
+		}
 	}
+	const float Speed = Want.Size();
+	Move->MaxFlySpeed = FMath::Max(Speed, 50.f);
+	if (Speed > 5.f) AddMovementInput(Want / Speed, 1.f);
 }
 
 void AArcBossDragon::ThinkAI(float Dt)
@@ -477,6 +584,8 @@ void AArcBossDragon::ThinkAI(float Dt)
 	StateTime += Dt;
 	AddsCd -= Dt;
 	WindupLeft = FMath::Max(0.f, WindupLeft - Dt);
+	if (!CanAct()) StopBreath();
+	TickBreath(Dt);
 	// il tourne au-dessus de sa salle, pas de toute la tour
 	const FVector Nest = AArcArena::BossSpot();
 	const float SkyZ = Nest.Z + 1500.f;
@@ -495,15 +604,25 @@ void AArcBossDragon::ThinkAI(float Dt)
 	{
 	case EArcDragonState::Sky:
 	{
+		NextLand -= Dt;
+		if (bBreathing)
+		{
+			// il plane sur place, tourné vers son feu
+			const ArcVorgath::FPt E = Breath.End(BreathTime);
+			Face(FVector(E.X, E.Y, GetActorLocation().Z), Dt, 5.f);
+			GetCharacterMovement()->MaxFlySpeed = 200.f;
+			Orbit = FMath::Atan2(GetActorLocation().Y - Nest.Y, GetActorLocation().X - Nest.X);
+			break;
+		}
 		Orbit += Dt * 0.45f;
 		FlyTowards(FVector(Nest.X + FMath::Cos(Orbit) * 950.f, Nest.Y + FMath::Sin(Orbit) * 950.f, SkyZ), 1300.f);
 		BreathCd -= Dt;
 		if (BreathCd <= 0.f)
 		{
 			BreathCd = FMath::FRandRange(2.8f, 4.2f) * (GetHealthPct() < 0.5f ? 0.7f : 1.f);
-			BreathLine();
+			SkyBreath();
+			break;
 		}
-		NextLand -= Dt;
 		if (NextLand <= 0.f)
 		{
 			LandPoint = PickLanding();
@@ -525,7 +644,8 @@ void AArcBossDragon::ThinkAI(float Dt)
 		{
 			State = EArcDragonState::Ground;
 			StateTime = 0.f;
-			GroundAtkCd = 2.f; // le temps d'accourir
+			Brain.Land(FMath::Rand()); // il laisse le temps d'accourir
+			Target = FindTarget();
 			for (AArcCharacterBase* C : ArcRules::CharactersIn(W, LandPoint, 600.f))
 			{
 				if (!IsEnemyOf(C)) continue;
@@ -544,17 +664,8 @@ void AArcBossDragon::ThinkAI(float Dt)
 	{
 		// reste posé ; gelé ou étourdi, il ne peut pas repartir
 		if (CanAct()) StateTime += 0.f; else StateTime -= Dt;
-		const FVector Goal = LandPoint + FVector(0, 0, Half + 5.f);
-		GetCharacterMovement()->MaxFlySpeed = 200.f;
-		if (FVector::Dist(GetActorLocation(), Goal) > 60.f) AddMovementInput((Goal - GetActorLocation()).GetSafeNormal(), 0.5f);
-		if (AArcCharacterBase* T = FindTarget()) Face(T->GetActorLocation(), Dt, 2.f);
-		GroundAtkCd -= Dt;
-		if (GroundAtkCd <= 0.f && CanAct())
-		{
-			GroundAtkCd = GetHealthPct() < 0.5f ? 2.2f : 2.8f;
-			GroundAttack();
-		}
-		if (StateTime > 14.f)
+		Stalk(Dt);
+		if (StateTime > ArcVorgath::GroundTime && !Brain.IsBusy() && CanAct())
 		{
 			State = EArcDragonState::Rising;
 			StateTime = 0.f;
@@ -569,7 +680,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		{
 			State = EArcDragonState::Sky;
 			StateTime = 0.f;
-			NextLand = FMath::FRandRange(7.f, 12.f);
+			NextLand = FMath::FRandRange(ArcVorgath::SkyMin, ArcVorgath::SkyMax);
 			Orbit = FMath::Atan2(GetActorLocation().Y - Nest.Y, GetActorLocation().X - Nest.X);
 		}
 		break;

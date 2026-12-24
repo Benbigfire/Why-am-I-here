@@ -21,12 +21,12 @@ def livre_ouvert(w,s=1.):
         for y in(-.26,.26): box((q*.385*s,y*s,-.0),(.09*s,.08*s,.07*s),bone(),e,bevel=.015)
     tube([(0,-.28*s,.03),(0,0,.0),(0,.28*s,.03)],.04*s,mat('#33141f',.8),w)
     tube([(.02,.24*s,.06),(.03,.36*s,.04),(.06,.42*s,-.1),(.05,.4*s,-.22)],[.02,.045,.05,.02],sang(),w)      # marque-page : sa langue
-def livre_vivant(m,s=1.,ang=14):
+def livre_vivant(m,s=1.,ang=14,encre='#4a2230'):
     """grimoire ouvert, pages vers le haut (+Z), haut du livre vers -Y. Deux moitiés articulées au dos : il se referme pour croquer."""
     P=[]
     for q in(-1,1):
         p=empty('moitie',m,(0,0,0)); P.append(p); e=empty('p',p,(0,0,0),(0,-q*ang,0))
-        c=mat('#4a2230',.8); box((q*.22*s,0,-.03*s),(.46*s,.6*s,.05*s),c,e,bevel=.018,wob=.01)
+        c=mat(encre,.8); box((q*.22*s,0,-.03*s),(.46*s,.6*s,.05*s),c,e,bevel=.018,wob=.01)
         box((q*.2*s,0,.035*s),(.38*s,.52*s,.085*s),mat('#e6dab8',.9),e,bevel=.02,wob=.012)
         for y in(-.28,.28): box((q*.42*s,y*s,-.01),(.1*s,.09*s,.08*s),bone(),e,bevel=.015)
         for i in range(5): dent(e,(q*(.405-.012*abs(i-2))*s,(-.2+.1*i)*s,.0),(.15 if i%2 else .19)*s,(0,-q*14,0))          # crocs sur la tranche

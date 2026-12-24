@@ -12036,6 +12036,93 @@
      "visible_au_depart": false
     }
    ]
+  },
+  {
+   "fichier": "parures/parures_necromancien.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 0,
+   "objets": [
+    {
+     "nom": "arme_feu",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.7562,
+      0.6752
+     ],
+     "triangles": 1499,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_froid",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.7562,
+      0.6752
+     ],
+     "triangles": 1500,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_foudre",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.7562,
+      0.6752
+     ],
+     "triangles": 1500,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_eau",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.7562,
+      0.6752
+     ],
+     "triangles": 1499,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_poison",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.7562,
+      0.6752
+     ],
+     "triangles": 1500,
+     "visible_au_depart": false
+    }
+   ]
   }
  ]
 }

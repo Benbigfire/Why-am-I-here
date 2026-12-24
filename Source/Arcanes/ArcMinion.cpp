@@ -164,12 +164,15 @@ void AArcMinion::ThinkAI(float Dt)
 		return;
 	}
 
-	if (!T)
+	// une grille s'est refermée entre eux : il ressort de terre du bon côté, même avec un ennemi en vue
+	const int32 Locked = AArcArena::Plan().Only;
+	const bool bShutOut = Locked >= 0 && AArcArena::RoomAt(Hero->GetActorLocation()) == Locked && AArcArena::RoomAt(Here) != Locked;
+	if (!T || bShutOut)
 	{
-		if (IsAnchored()) return;
+		if (IsAnchored() && !bShutOut) return;
 		const float Gap = FVector::Dist2D(Here, Place);
 		Lost = Gap > 500.f && GetVelocity().Size2D() < 60.f ? Lost + Dt : 0.f;
-		if (Gap > ArcMinionTuning::FarFromMaster || Lost > 3.f || !AArcArena::IsInside(Here))
+		if (bShutOut || Gap > ArcMinionTuning::FarFromMaster || Lost > 3.f || !AArcArena::IsInside(Here))
 		{
 			Lost = 0.f;
 			const FVector Out = AArcArena::Safe(Hero->GetActorLocation(), GetSimpleCollisionRadius() + 10.f);

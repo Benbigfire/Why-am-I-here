@@ -168,7 +168,7 @@ def mage(sort,k):
     return r
 HEROS={'guerrier':guerrier,'mage':mage}
 # ---------------------------------------------------------------- export
-TRIANGLES={'tete':2900,'corps':2700,'bouclier':1100}
+TRIANGLES={'tete':2900,'corps':2700,'bouclier':1100}; TRIANGLES_DE={}   # TRIANGLES_DE : exceptions, (héros, morceau)
 def assemble(X,objs,dg,piv,sc):
     """comme export_ue.gather, en gardant la peinture des sommets"""
     V=[];F=[];C=[]
@@ -194,7 +194,7 @@ def exporter(nom,sorts=None,paliers=None):
             for mo in MORCEAUX[nom]:
                 e=r[NOMS[mo]]; objs=[o for o in D.objects if o.type=='MESH' and tenu(o)==NOMS[mo] and not any(n in o.name for n in('visage',))]; piv=e.matrix_world.translation.copy()
                 me=assemble(X,objs,dg,piv,sc); bvh=BVHTree.FromPolygons([v.co+mir(piv*sc) for v in me.vertices],[p.vertices[:] for p in me.polygons]); n=X.tris(me)
-                d=X.bake(me,None,min(1,TRIANGLES[mo]/n),mir(piv*sc),bvh,False,len(nom)); w=mir(piv*sc); piece=f'{mo}_{sort}_{k}'
+                d=X.bake(me,None,min(1,TRIANGLES_DE.get((nom,mo),TRIANGLES[mo])/n),mir(piv*sc),bvh,False,len(nom)); w=mir(piv*sc); piece=f'{mo}_{sort}_{k}'
                 noeuds.append((piece,None,tuple(w),d)); man.append({'nom':piece,'parent':mo,'pivot_parent_m':[0,0,0],'pivot_monde_m':[round(c,4) for c in w],'triangles':len(d[4])//3,'visible_au_depart':False})
     return noeuds,man
 def ecrire(nom,noeuds,man):

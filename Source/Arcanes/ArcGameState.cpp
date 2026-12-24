@@ -125,6 +125,12 @@ void AArcGameState::MulticastRing_Implementation(FVector Loc, float Radius, FLin
 	ArcSound::Play(this, EArcSfx::Thump, Loc, 0.6f);
 }
 
+void AArcGameState::MulticastWhirl_Implementation(FVector Loc, float Radius, FLinearColor Color, bool bBlades)
+{
+	AArcFx::Whirl(GetWorld(), Loc, Radius, Color, bBlades);
+	ArcSound::Play(this, EArcSfx::Thump, Loc, 0.6f);
+}
+
 void AArcGameState::MulticastSlash_Implementation(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color)
 {
 	AArcFx::Slash(GetWorld(), Loc, Dir, Range, AngleDeg, Color);

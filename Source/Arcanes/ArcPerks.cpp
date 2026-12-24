@@ -60,7 +60,6 @@ namespace ArcPerksImpl
 		E.Perk.StrikeDamage = A.Perk.StrikeDamage;
 		ArcPerks::FScope Scope(&E);
 		const FVector At = C->GetActorLocation();
-		if (AArcGameState* GS = ArcRules::GS(&H)) GS->MulticastText(At + FVector(0, 0, C->GetVisualHeight()), TEXT("Écho"), A.Color, true);
 
 		if (A.Form == EArcForm::Projectile)
 		{
@@ -154,7 +153,7 @@ namespace ArcPerksImpl
 			C->ReceiveHit(Hit, &H);
 			ArcPerks::PullTo(C, Me, 0.65f);
 		}
-		if (AArcGameState* GS = ArcRules::GS(&H)) GS->MulticastRing(Me - FVector(0, 0, 85), A.Range * 0.8f, A.Color);
+		if (AArcGameState* GS = ArcRules::GS(&H)) GS->MulticastWhirl(Me, A.Range * 0.8f, A.Color, false);
 	}
 }
 
@@ -198,8 +197,7 @@ namespace ArcPerks
 		}
 		if (AArcGameState* GS = ArcRules::GS(&H))
 		{
-			GS->MulticastRing(Center - FVector(0, 0, 85), A.Radius, A.Color);
-			GS->MulticastBurst(Center, A.Radius * 0.45f, A.Color);
+			GS->MulticastWhirl(Center, A.Radius, A.Color, A.Bleed > 0.f || (A.Perk.Pull > 0.f && A.Element == EArcElement::None && A.Dance <= 0.f)); // le tourbillon et le cyclone ont des lames
 		}
 		ArcRules::ElementAt(W, Center, A.Radius, A.Element, &H, A.Damage);
 	}
@@ -373,7 +371,6 @@ namespace ArcPerks
 		if (!Src) return;
 		UWorld* W = Src->GetWorld();
 		for (AArcCharacterBase* C : EnemiesNear(Src, W, Loc, A.ExplodeRadius * 1.6f)) PullTo(C, Loc, A.Perk.Pull);
-		if (AArcGameState* GS = ArcRules::GS(Src)) GS->MulticastRing(Loc, A.ExplodeRadius * 0.6f, A.Color);
 		const TWeakObjectPtr<AArcCharacterBase> Weak(Src);
 		FTimerHandle T;
 		W->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(Src, [Weak, W, A, Loc, DmgScale]()
@@ -445,7 +442,7 @@ namespace ArcPerks
 			if (!Src || Src->IsDead()) return;
 			To = Src->GetActorLocation();
 		}
-		else if (Z.Perk.bSeek)
+		else if (Z.Perk.bSeek && !Z.bHeld) // accroché à ses cibles, il les suit déjà ; bSeek l'envoie seulement chercher la suivante plus loin
 		{
 			const TArray<AArcCharacterBase*> Near = EnemiesNear(Z.Source.Get(), Z.GetWorld(), L, 1600.f);
 			if (Near.Num() == 0) return;
@@ -463,11 +460,10 @@ namespace ArcPerks
 		if (Z.Perk.EndBlast <= 0.f) return;
 		const AArcHero* H = Cast<AArcHero>(Z.Source.Get());
 		UWorld* W = Z.GetWorld();
-		const FVector L = Z.GetActorLocation();
+		const FVector L = Z.Held.Num() > 0 && Z.Held[0] ? Z.Held[0]->GetActorLocation() : Z.GetActorLocation();
 		if (AArcGameState* GS = ArcRules::GS(&Z))
 		{
-			GS->MulticastRing(L, Z.Perk.EndBlastRadius, FLinearColor(1.f, 0.88f, 0.5f));
-			GS->MulticastBurst(L + FVector(0, 0, 60), Z.Perk.EndBlastRadius * 0.5f, FLinearColor(1.f, 0.88f, 0.5f));
+			GS->MulticastBurst(L + FVector(0, 0, 60), 130.f, FLinearColor(1.f, 0.88f, 0.5f));
 		}
 		for (AArcCharacterBase* C : EnemiesNear(Z.Source.Get(), W, L, Z.Perk.EndBlastRadius))
 		{

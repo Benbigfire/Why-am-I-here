@@ -2,6 +2,7 @@
 #include "ArcCharacterBase.h"
 #include "ArcStatusComponent.h"
 #include "ArcZone.h"
+#include "ArcLisible.h"
 #include "ArcPerks.h"
 #include "ArcAbilities.h"
 #include "ArcWater.h"
@@ -284,8 +285,13 @@ namespace ArcRules
 		if (!W) return;
 		if (AArcGameState* G = GS(W))
 		{
-			G->MulticastBurst(Loc + FVector(0, 0, 40), Radius, Arc::ElementColor(El));
-			G->MulticastRing(Loc, Radius, Arc::ElementColor(El));
+			if (Src && Src->GetTeam() == EArcTeam::Monsters)
+			{
+				// ennemi : la limite exacte, dans sa couleur ; un boss garde son élément au milieu
+				G->MulticastBurst(Loc + FVector(0, 0, 40), Radius * 0.7f, Src->bBoss && El != EArcElement::None ? Arc::ElementColor(El) : ArcLisible::Danger);
+				G->MulticastRing(Loc, Radius, ArcLisible::Danger);
+			}
+			else G->MulticastBurst(Loc + FVector(0, 0, 40), FMath::Clamp(Radius * 0.6f, 60.f, 160.f), Arc::ElementColor(El)); // le reste se lit sur ceux qui sont touchés
 		}
 		for (AArcCharacterBase* C : CharactersIn(W, Loc, Radius))
 		{
@@ -339,6 +345,7 @@ namespace ArcRules
 		Z->Source = Src;
 		Z->bHasSource = Src != nullptr;
 		Z->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
+		Z->bHeld = Z->SourceTeam == EArcTeam::Heroes && AArcZone::CanBeHeld(Spec.Kind);
 		ArcPerks::TagZone(*Z);
 		Z->FinishSpawning(FTransform(P));
 		return Z;

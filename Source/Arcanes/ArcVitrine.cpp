@@ -1,4 +1,5 @@
 #include "ArcVitrine.h"
+#include "ArcLisible.h"
 #include "ArcAbilities.h"
 #include "ArcFx.h"
 #include "ArcGameMode.h"
@@ -152,6 +153,7 @@ void AArcVitrine::Play(const FString& Name)
 		if (const FArcClassDef* Def = ArcData::FindClass(FName(*Kind))) Kit.Abilities = Def->Abilities;
 		if (Kit.Abilities.IsValidIndex(N) && Kit.Abilities[N].IsValid())
 		{
+			ArcLisible::Calm(Kit.Abilities[N], N == 0); // tel qu'en jeu
 			const FVector At = Kit.Abilities[N].Form == EArcForm::Melee ? Home + FVector(200, 0, 0) : Ground;
 			H->ExecuteAbility(Kit.Abilities[N], At, nullptr);
 		}

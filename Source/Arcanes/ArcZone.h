@@ -1,4 +1,5 @@
-// Zone au sol : huile, glace, poison, nuage d'orage, pluie de flèches, sanctuaire, tentacules.
+// Zone au sol : huile, glace des bassins, poison des ennemis. L'eau et le feu sont dans ArcElements.
+// Les sorts posés par un héros ne couvrent pas le sol : ils s'accrochent à des personnages (Held) et se dessinent sur eux.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -41,6 +42,15 @@ public:
 	UPROPERTY(Replicated)
 	EArcElement Element = EArcElement::None;
 
+	/** Sort de héros accroché à des personnages : les ennemis qu'il frappe, ou les alliés qu'il soutient. */
+	UPROPERTY(Replicated)
+	bool bHeld = false;
+
+	UPROPERTY(Replicated)
+	TArray<TObjectPtr<AArcCharacterBase>> Held;
+
+	static bool CanBeHeld(EArcZoneKind K);
+
 	float Duration = 5.f;
 	float Dps = 0.f;
 	float Damage = 0.f;
@@ -65,6 +75,11 @@ private:
 
 	void BuildLook();
 	void ServerPulse();
+	/** Serveur : choisit ceux que le sort tient ; un ennemi mort passe le relais à son voisin. */
+	void Catch();
+	bool HelpsAllies() const;
+	/** Pièces du sort sur un personnage tenu (numéro dans Held). */
+	void BuildHeldLook(int32 Slot);
 	bool Hostile(const AArcCharacterBase* C) const;
 
 	UPROPERTY()
@@ -87,6 +102,7 @@ private:
 		FRotator Rot = FRotator::ZeroRotator;
 		float Phase = 0.f;
 		float Rythme = 1.f;     // cycles par seconde
+		int32 Slot = INDEX_NONE; // sur quel personnage tenu
 	};
 	TArray<FMouv> Mouvs;
 
@@ -102,6 +118,8 @@ private:
 
 	float PulseAccum = 0.f;
 	float StrikeAccum = 0.f;
+	int32 HeldWanted = 0;   // combien d'ennemis le sort a pris d'abord : il en garde autant
+	int32 HeldBuilt = 0;    // personnages déjà habillés, sur cette machine
 	int32 Beats = 0;        // fiesta : battements depuis le début
 	float LookAge = 0.f;    // temps depuis que la zone est visible
 	EArcZoneKind BuiltKind = EArcZoneKind::Oil;

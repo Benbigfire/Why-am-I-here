@@ -225,8 +225,8 @@ void AArcChampion::Whirl(float Radius, float Stun)
 	}
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		GS->MulticastSlash(GetActorLocation(), Aim, Radius, 350.f, ChampGold);
-		if (Stun > 0.f) GS->MulticastRing(ArcRules::GroundPoint(GetWorld(), GetActorLocation()), Radius, FLinearColor(0.7f, 0.55f, 0.35f));
+		GS->MulticastSlash(GetActorLocation(), Aim, Radius, 350.f, ArcLisible::Danger);
+		if (Stun > 0.f) GS->MulticastRing(ArcRules::GroundPoint(GetWorld(), GetActorLocation()), Radius, ArcLisible::Danger);
 	}
 }
 
@@ -260,8 +260,8 @@ void AArcChampion::Cleave()
 	}
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		GS->MulticastCone(Here, Aim, CleaveLength, 24.f, ChampGold);
-		GS->MulticastSlash(Here, Aim, 260.f, 120.f, ChampGold);
+		GS->MulticastCone(Here, Aim, CleaveLength, 24.f, ArcLisible::Danger);
+		GS->MulticastSlash(Here, Aim, 260.f, 120.f, ArcLisible::Danger);
 	}
 }
 

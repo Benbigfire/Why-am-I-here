@@ -90,9 +90,9 @@ namespace ArcUpgradeTable
 
 		O.Add(Better(TEXT("orage"), TEXT("deluge"), TEXT("Déluge"), TEXT("Le nuage laisse une grande flaque qui conduit la foudre."),
 			[](FArcAbility& A) { A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Puddle; A.LeaveRadius = 600; A.LeaveDuration = 15; }));
-		O.Add(Without(TEXT("nuage_fidele"), Better(TEXT("orage"), TEXT("nuage_chasseur"), TEXT("Nuage chasseur"), TEXT("Le nuage poursuit les ennemis au lieu de rester sur place."),
+		O.Add(Without(TEXT("nuage_fidele"), Better(TEXT("orage"), TEXT("nuage_chasseur"), TEXT("Nuage chasseur"), TEXT("Quand un ennemi tombe, son nuage part chasser bien plus loin."),
 			[](FArcAbility& A) { A.Perk.bSeek = true; })));
-		O.Add(Without(TEXT("nuage_chasseur"), Variant(TEXT("orage"), TEXT("nuage_fidele"), TEXT("Nuage fidèle"), TEXT("Le nuage reste au-dessus de toi et te suit partout."),
+		O.Add(Without(TEXT("nuage_chasseur"), Variant(TEXT("orage"), TEXT("nuage_fidele"), TEXT("Nuage fidèle"), TEXT("Chaque ennemi qui t'approche attrape son propre nuage."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; A.Radius = 420; A.Damage = 16; })));
 
 		O.Add(Better(TEXT("boule_feu"), TEXT("sol_ardent"), TEXT("Sol ardent"), TEXT("La boule de feu laisse le sol en feu."),
@@ -140,11 +140,11 @@ namespace ArcUpgradeTable
 		O.Add(Variant(TEXT("marteau_sacre"), TEXT("orbite"), TEXT("Marteaux en orbite"), TEXT("Deux marteaux tournent autour de toi pendant 5 secondes."),
 			[](FArcAbility& A) { A.Count = 2; A.bPierce = true; A.Life = 5; A.Stun = 0.3f; A.Damage *= 0.6f; A.Cooldown = 7; A.Perk.bOrbit = true; }));
 
-		O.Add(Better(TEXT("sanctuaire"), TEXT("sanctuaire_errant"), TEXT("Sanctuaire errant"), TEXT("Le sanctuaire te suit partout."),
+		O.Add(Better(TEXT("sanctuaire"), TEXT("sanctuaire_errant"), TEXT("Sanctuaire errant"), TEXT("Tout allié que tu croises reçoit aussi son auréole."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; }));
-		O.Add(Better(TEXT("sanctuaire"), TEXT("dernier_jugement"), TEXT("Dernier jugement"), TEXT("À la fin, le sanctuaire explose et étourdit les ennemis."),
+		O.Add(Better(TEXT("sanctuaire"), TEXT("dernier_jugement"), TEXT("Dernier jugement"), TEXT("À la fin, les auréoles explosent et étourdissent les ennemis."),
 			[](FArcAbility& A) { A.Perk.EndBlast = 60; A.Perk.EndBlastRadius = 560; A.Perk.EndBlastStun = 1.2f; }));
-		O.Add(Variant(TEXT("sanctuaire"), TEXT("bastion"), TEXT("Bastion"), TEXT("Il ne soigne plus : dedans, vous subissez 2x moins de dégâts."),
+		O.Add(Variant(TEXT("sanctuaire"), TEXT("bastion"), TEXT("Bastion"), TEXT("L'auréole ne soigne plus : tu subis 2 fois moins de dégâts."),
 			[](FArcAbility& A) { A.Heal = 0; A.Damage = 22; A.Perk.bBastion = true; }));
 	}
 
@@ -168,12 +168,12 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.Count = 3; A.SpreadDeg = 18; }));
 		O.Add(Without(TEXT("venin"), Better(TEXT("huile"), TEXT("incendiaire"), TEXT("Flèche incendiaire"), TEXT("Un tir d'huile sur trois s'enflamme tout seul."),
 			[](FArcAbility& A) { A.IgniteEvery = 3; })));
-		O.Add(Without(TEXT("incendiaire"), Variant(TEXT("huile"), TEXT("venin"), TEXT("Flèche de venin"), TEXT("Du poison au lieu de l'huile : une mare toxique au sol."),
+		O.Add(Without(TEXT("incendiaire"), Variant(TEXT("huile"), TEXT("venin"), TEXT("Flèche de venin"), TEXT("Du poison au lieu de l'huile : il passe d'un ennemi à l'autre."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Poison); A.LeaveKind = EArcZoneKind::Toxic; A.LeaveDuration = 8; })));
 
 		O.Add(Better(TEXT("pluie"), TEXT("averse_errante"), TEXT("Averse errante"), TEXT("Une chance sur deux que la pluie tombe aussi ailleurs."),
 			[](FArcAbility& A) { A.Perk.Echo = 0.5f; }));
-		O.Add(After(TEXT("averse_errante"), Better(TEXT("pluie"), TEXT("pluie_chasse"), TEXT("Pluie chasseresse"), TEXT("La pluie poursuit les ennemis."),
+		O.Add(After(TEXT("averse_errante"), Better(TEXT("pluie"), TEXT("pluie_chasse"), TEXT("Pluie chasseresse"), TEXT("Quand sa cible tombe, la pluie en cherche une bien plus loin."),
 			[](FArcAbility& A) { A.Perk.bSeek = true; })));
 		O.Add(Variant(TEXT("pluie"), TEXT("pluie_feu"), TEXT("Pluie de feu"), TEXT("Des flèches en feu : elles brûlent les ennemis et allument l'huile."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); }));
@@ -195,11 +195,11 @@ namespace ArcUpgradeTable
 		O.Add(Variant(TEXT("lance_sang"), TEXT("lance_os"), TEXT("Lance d'os"), TEXT("Elle ne coûte plus de vie et étourdit, mais n'en rend plus."),
 			[](FArcAbility& A) { A.LifeCost = 0; A.Leech = 0; A.Bleed = 0; A.Stun = 0.7f; A.bHeavy = true; A.Color = FLinearColor(0.85f, 0.78f, 0.62f); }));
 
-		O.Add(Better(TEXT("mare_sang"), TEXT("mare_fidele"), TEXT("Mare fidèle"), TEXT("La mare te suit partout."),
+		O.Add(Better(TEXT("mare_sang"), TEXT("mare_fidele"), TEXT("Mare fidèle"), TEXT("Chaque ennemi qui t'approche se met à saigner pour toi."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; }));
-		O.Add(Better(TEXT("mare_sang"), TEXT("geyser_sang"), TEXT("Geyser de sang"), TEXT("À la fin, la mare explose sous les ennemis."),
+		O.Add(Better(TEXT("mare_sang"), TEXT("geyser_sang"), TEXT("Geyser de sang"), TEXT("À la fin, le sang explose autour des ennemis."),
 			[](FArcAbility& A) { A.Perk.EndBlast = 95; A.Perk.EndBlastRadius = 560; A.Perk.EndBlastStun = 0.6f; }));
-		O.Add(Variant(TEXT("mare_sang"), TEXT("mare_peste"), TEXT("Mare de peste"), TEXT("Plus large et gratuite, elle empoisonne mais ne rend plus de vie."),
+		O.Add(Variant(TEXT("mare_sang"), TEXT("mare_peste"), TEXT("Mare de peste"), TEXT("Plus large et gratuit, il empoisonne mais ne rend plus de vie."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Poison); A.ZoneKind = EArcZoneKind::Toxic; A.LifeCost = 0; A.LifeGain = 0; A.Damage = 0; A.Radius = 720; A.ZoneDuration = 11; }));
 
 		O.Add(Better(TEXT("sacrifice"), TEXT("eclats_os"), TEXT("Éclats d'os"), TEXT("Chaque serviteur qui éclate lance 3 os vers les ennemis."),
@@ -266,9 +266,9 @@ namespace ArcUpgradeTable
 
 		O.Add(Better(TEXT("fiesta"), TEXT("buffet"), TEXT("Buffet à volonté"), TEXT("La fiesta soigne aussi les alliés qui dansent dessus."),
 			[](FArcAbility& A) { A.Heal = 3; }));
-		O.Add(After(TEXT("buffet"), Better(TEXT("fiesta"), TEXT("fanfare"), TEXT("Fanfare"), TEXT("La fiesta te suit partout."),
+		O.Add(After(TEXT("buffet"), Better(TEXT("fiesta"), TEXT("fanfare"), TEXT("Fanfare"), TEXT("Tout allié que tu croises entre dans la fiesta."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; })));
-		O.Add(Variant(TEXT("fiesta"), TEXT("piste_folle"), TEXT("Piste folle"), TEXT("Les ennemis dansent dessus. Tes alliés n'y frappent plus plus fort."),
+		O.Add(Variant(TEXT("fiesta"), TEXT("piste_folle"), TEXT("Piste folle"), TEXT("Les ennemis proches dansent. Tes alliés ne frappent plus plus fort."),
 			[](FArcAbility& A) { A.Perk.bDanceFloor = true; }));
 	}
 

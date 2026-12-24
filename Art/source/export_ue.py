@@ -10,9 +10,10 @@ TACHE=5.5; GRAINE=0.  # taille et tirage des taches de couleur (decor.py les cha
 NOM={'root':'racine','body':'corps','head':'tete','handL':'bras_d','handR':'bras_d','footL':'jambe_g','footR':'jambe_d','weapon':'arme','shield':'bouclier','pot':'casserole','jaw':'machoire','crown':'couronne','mid':'milieu','tip':'bout'}
 # l'export est en miroir (x -> -x) : handR (à droite de l'image) devient la vraie main droite du personnage
 NOM.update(handL='bras_g',handR='bras_d')
-H={'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None,'micacael':None,'micacael_volant':None}
-HEAD={'guerrier':1.37,'mage':1.4,'clerc':1.37,'archer':1.37}  # héros : même échelle, chapeaux et plumet en plus
+H={'necromancien':1.85,'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None,'micacael':None,'micacael_volant':None}
+HEAD={'necromancien':1.37,'guerrier':1.37,'mage':1.4,'clerc':1.37,'archer':1.37}  # héros : même échelle, chapeaux et plumet en plus
 BUD={'ogre':14500,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500,'ogre_champion':14500}
+BUDZ={'ogre':9000,'ogre_champion':9000,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500}  # un serviteur est plus léger que l'original : il y en a plusieurs à l'écran
 TAILLE=1.2  # un champion, par rapport à son modèle d'origine
 def props(m):
     b=m.node_tree.nodes['Principled BSDF']; e=b.inputs['Emission Strength'].default_value
@@ -98,6 +99,7 @@ def glb(path,nodes):
     g['buffers']=[{'byteLength':len(bn)}]; j=json.dumps(g,separators=(',',':')).encode(); j+=b' '*(-len(j)%4); bn+=b'\0'*(-len(bn)%4)
     open(path,'wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(bn))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(bn),0x004E4942)+bytes(bn))
 def export(name,fn,height,budget,sub):
+    zombie=name.startswith('zombie_'); entier=name; name=name.removeprefix('zombie_')  # un zombie suit les règles du modèle d'origine
     reset(); r=fn(); bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get()
     E={}   # empty -> nom
     for k,e in r.items():
@@ -118,6 +120,9 @@ def export(name,fn,height,budget,sub):
     if name.endswith('_champion'):  # même échelle que l'original, à la hauteur du cou près
         o=next(o for f in json.load(open(OUT+'manifest.json'))['fichiers'] if f['fichier']==f'personnages/{name[:-9]}.glb' for o in f['objets'] if o['nom']=='tete')
         sc=TAILLE*o['pivot_monde_m'][2]/r['head'].matrix_world.translation.z
+    if zombie and sc!=1.:  # à l'échelle exacte de l'original : on compare le pivot le plus haut des deux
+        o=max((o for f in json.load(open(OUT+'manifest.json'))['fichiers'] if f['fichier']==f'personnages/{name}.glb' for o in f['objets'] if not o['nom'].startswith('visage')),key=lambda o:o['pivot_monde_m'][2])
+        sc=o['pivot_monde_m'][2]/(next(e for e,n in E.items() if n==o['nom']).matrix_world.translation.z-(zmin if name=='follet' else 0))
     off=Vector((0,0,zmin)) if sub=='personnages' and name not in('tentacule','pieuvre') else Vector()
     bv,bp=[],[]
     for o in allm:
@@ -147,9 +152,11 @@ def export(name,fn,height,budget,sub):
         if n.startswith('visage'): mx=max(mx,t)
         else: vis+=t
         nodes.append((n,par[n],w-pw,d)); man.append({'nom':n,'parent':par[n],'pivot_parent_m':[round(c,4) for c in (w-pw)],'pivot_monde_m':[round(c,4) for c in w],'triangles':t,'visible_au_depart':not n.startswith('visage') or n=='visage_neutre'})
-    import os; os.makedirs(OUT+sub,exist_ok=True); glb(f'{OUT}{sub}/{name}.glb',nodes)
-    return {'fichier':f'{sub}/{name}.glb','triangles_affiches':vis+mx,'hauteur_totale_m':round((zmax-zmin)*sc,2),'objets':man}
+    import os; os.makedirs(OUT+sub,exist_ok=True); glb(f'{OUT}{sub}/{entier}.glb',nodes)
+    return {'fichier':f'{sub}/{entier}.glb','triangles_affiches':vis+mx,'hauteur_totale_m':round((zmax-zmin)*sc,2),'objets':man}
+def fabrique(n):
+    import chars,champions,necro
+    return getattr(necro if n.startswith(('zombie_','necro')) else champions if n.endswith('_champion') else chars if hasattr(chars,n) else __import__(n),n)
 if __name__=='__main__':
-    import chars,champions
     for n in sys.argv[1].split(','):
-        e=export(n,getattr(champions if n.endswith('_champion') else chars,n),H.get(n),BUD.get(n,7900),'personnages'); json.dump(e,open(f'/home/user/art/man_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],[(o['nom'],o['parent'],o['triangles']) for o in e['objets']])
+        z=n.removeprefix('zombie_'); e=export(n,fabrique(n),H.get(z),BUDZ.get(z,4500) if z!=n else BUD.get(n,7900),'personnages'); json.dump(e,open(f'/home/user/art/man_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],[(o['nom'],o['parent'],o['triangles']) for o in e['objets']])

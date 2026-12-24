@@ -90,9 +90,9 @@ namespace ArcUpgradeTable
 
 		O.Add(Better(TEXT("orage"), TEXT("deluge"), TEXT("Déluge"), TEXT("Le nuage laisse une grande flaque qui conduit la foudre."),
 			[](FArcAbility& A) { A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Puddle; A.LeaveRadius = 600; A.LeaveDuration = 15; }));
-		O.Add(Without(TEXT("nuage_fidele"), Better(TEXT("orage"), TEXT("nuage_chasseur"), TEXT("Nuage chasseur"), TEXT("Le nuage poursuit les ennemis au lieu de rester sur place."),
+		O.Add(Without(TEXT("nuage_fidele"), Better(TEXT("orage"), TEXT("nuage_chasseur"), TEXT("Nuage chasseur"), TEXT("Quand un ennemi tombe, son nuage part chasser bien plus loin."),
 			[](FArcAbility& A) { A.Perk.bSeek = true; })));
-		O.Add(Without(TEXT("nuage_chasseur"), Variant(TEXT("orage"), TEXT("nuage_fidele"), TEXT("Nuage fidèle"), TEXT("Le nuage reste au-dessus de toi et te suit partout."),
+		O.Add(Without(TEXT("nuage_chasseur"), Variant(TEXT("orage"), TEXT("nuage_fidele"), TEXT("Nuage fidèle"), TEXT("Chaque ennemi qui t'approche attrape son propre nuage."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; A.Radius = 420; A.Damage = 16; })));
 
 		O.Add(Better(TEXT("boule_feu"), TEXT("sol_ardent"), TEXT("Sol ardent"), TEXT("La boule de feu laisse le sol en feu."),
@@ -140,11 +140,11 @@ namespace ArcUpgradeTable
 		O.Add(Variant(TEXT("marteau_sacre"), TEXT("orbite"), TEXT("Marteaux en orbite"), TEXT("Deux marteaux tournent autour de toi pendant 5 secondes."),
 			[](FArcAbility& A) { A.Count = 2; A.bPierce = true; A.Life = 5; A.Stun = 0.3f; A.Damage *= 0.6f; A.Cooldown = 7; A.Perk.bOrbit = true; }));
 
-		O.Add(Better(TEXT("sanctuaire"), TEXT("sanctuaire_errant"), TEXT("Sanctuaire errant"), TEXT("Le sanctuaire te suit partout."),
+		O.Add(Better(TEXT("sanctuaire"), TEXT("sanctuaire_errant"), TEXT("Sanctuaire errant"), TEXT("Tout allié que tu croises reçoit aussi son auréole."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; }));
-		O.Add(Better(TEXT("sanctuaire"), TEXT("dernier_jugement"), TEXT("Dernier jugement"), TEXT("À la fin, le sanctuaire explose et étourdit les ennemis."),
+		O.Add(Better(TEXT("sanctuaire"), TEXT("dernier_jugement"), TEXT("Dernier jugement"), TEXT("À la fin, les auréoles explosent et étourdissent les ennemis."),
 			[](FArcAbility& A) { A.Perk.EndBlast = 60; A.Perk.EndBlastRadius = 560; A.Perk.EndBlastStun = 1.2f; }));
-		O.Add(Variant(TEXT("sanctuaire"), TEXT("bastion"), TEXT("Bastion"), TEXT("Il ne soigne plus : dedans, vous subissez 2x moins de dégâts."),
+		O.Add(Variant(TEXT("sanctuaire"), TEXT("bastion"), TEXT("Bastion"), TEXT("L'auréole ne soigne plus : tu subis 2 fois moins de dégâts."),
 			[](FArcAbility& A) { A.Heal = 0; A.Damage = 22; A.Perk.bBastion = true; }));
 	}
 
@@ -168,12 +168,12 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.Count = 3; A.SpreadDeg = 18; }));
 		O.Add(Without(TEXT("venin"), Better(TEXT("huile"), TEXT("incendiaire"), TEXT("Flèche incendiaire"), TEXT("Un tir d'huile sur trois s'enflamme tout seul."),
 			[](FArcAbility& A) { A.IgniteEvery = 3; })));
-		O.Add(Without(TEXT("incendiaire"), Variant(TEXT("huile"), TEXT("venin"), TEXT("Flèche de venin"), TEXT("Du poison au lieu de l'huile : une mare toxique au sol."),
+		O.Add(Without(TEXT("incendiaire"), Variant(TEXT("huile"), TEXT("venin"), TEXT("Flèche de venin"), TEXT("Du poison au lieu de l'huile : il passe d'un ennemi à l'autre."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Poison); A.LeaveKind = EArcZoneKind::Toxic; A.LeaveDuration = 8; })));
 
 		O.Add(Better(TEXT("pluie"), TEXT("averse_errante"), TEXT("Averse errante"), TEXT("Une chance sur deux que la pluie tombe aussi ailleurs."),
 			[](FArcAbility& A) { A.Perk.Echo = 0.5f; }));
-		O.Add(After(TEXT("averse_errante"), Better(TEXT("pluie"), TEXT("pluie_chasse"), TEXT("Pluie chasseresse"), TEXT("La pluie poursuit les ennemis."),
+		O.Add(After(TEXT("averse_errante"), Better(TEXT("pluie"), TEXT("pluie_chasse"), TEXT("Pluie chasseresse"), TEXT("Quand sa cible tombe, la pluie en cherche une bien plus loin."),
 			[](FArcAbility& A) { A.Perk.bSeek = true; })));
 		O.Add(Variant(TEXT("pluie"), TEXT("pluie_feu"), TEXT("Pluie de feu"), TEXT("Des flèches en feu : elles brûlent les ennemis et allument l'huile."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); }));
@@ -195,11 +195,11 @@ namespace ArcUpgradeTable
 		O.Add(Variant(TEXT("lance_sang"), TEXT("lance_os"), TEXT("Lance d'os"), TEXT("Elle ne coûte plus de vie et étourdit, mais n'en rend plus."),
 			[](FArcAbility& A) { A.LifeCost = 0; A.Leech = 0; A.Bleed = 0; A.Stun = 0.7f; A.bHeavy = true; A.Color = FLinearColor(0.85f, 0.78f, 0.62f); }));
 
-		O.Add(Better(TEXT("mare_sang"), TEXT("mare_fidele"), TEXT("Mare fidèle"), TEXT("La mare te suit partout."),
+		O.Add(Better(TEXT("mare_sang"), TEXT("mare_fidele"), TEXT("Mare fidèle"), TEXT("Chaque ennemi qui t'approche se met à saigner pour toi."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; }));
-		O.Add(Better(TEXT("mare_sang"), TEXT("geyser_sang"), TEXT("Geyser de sang"), TEXT("À la fin, la mare explose sous les ennemis."),
+		O.Add(Better(TEXT("mare_sang"), TEXT("geyser_sang"), TEXT("Geyser de sang"), TEXT("À la fin, le sang explose autour des ennemis."),
 			[](FArcAbility& A) { A.Perk.EndBlast = 95; A.Perk.EndBlastRadius = 560; A.Perk.EndBlastStun = 0.6f; }));
-		O.Add(Variant(TEXT("mare_sang"), TEXT("mare_peste"), TEXT("Mare de peste"), TEXT("Plus large et gratuite, elle empoisonne mais ne rend plus de vie."),
+		O.Add(Variant(TEXT("mare_sang"), TEXT("mare_peste"), TEXT("Mare de peste"), TEXT("Plus large et gratuit, il empoisonne mais ne rend plus de vie."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Poison); A.ZoneKind = EArcZoneKind::Toxic; A.LifeCost = 0; A.LifeGain = 0; A.Damage = 0; A.Radius = 720; A.ZoneDuration = 11; }));
 
 		O.Add(Better(TEXT("sacrifice"), TEXT("eclats_os"), TEXT("Éclats d'os"), TEXT("Chaque serviteur qui éclate lance 3 os vers les ennemis."),
@@ -266,9 +266,9 @@ namespace ArcUpgradeTable
 
 		O.Add(Better(TEXT("fiesta"), TEXT("buffet"), TEXT("Buffet à volonté"), TEXT("La fiesta soigne aussi les alliés qui dansent dessus."),
 			[](FArcAbility& A) { A.Heal = 3; }));
-		O.Add(After(TEXT("buffet"), Better(TEXT("fiesta"), TEXT("fanfare"), TEXT("Fanfare"), TEXT("La fiesta te suit partout."),
+		O.Add(After(TEXT("buffet"), Better(TEXT("fiesta"), TEXT("fanfare"), TEXT("Fanfare"), TEXT("Tout allié que tu croises entre dans la fiesta."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; })));
-		O.Add(Variant(TEXT("fiesta"), TEXT("piste_folle"), TEXT("Piste folle"), TEXT("Les ennemis dansent dessus. Tes alliés n'y frappent plus plus fort."),
+		O.Add(Variant(TEXT("fiesta"), TEXT("piste_folle"), TEXT("Piste folle"), TEXT("Les ennemis proches dansent. Tes alliés ne frappent plus plus fort."),
 			[](FArcAbility& A) { A.Perk.bDanceFloor = true; }));
 	}
 
@@ -309,34 +309,89 @@ namespace ArcUpgrades
 		return true;
 	}
 
+	const FArcUpgradeDef* FindDamage(FName Id)
+	{
+		static const TArray<FArcUpgradeDef> All = []
+		{
+			TArray<FArcUpgradeDef> Out;
+			TArray<FName> Known;
+			auto Add = [&](const FArcAbility* A)
+			{
+				// un sort qui ne blesse ni ne soigne n'a rien à monter ; le festin se joue sur la vie du boss
+				if (!A || Known.Contains(A->Id) || A->Form == EArcForm::Devour) return;
+				const bool bHeal = A->Form == EArcForm::Heal, bServants = A->Form == EArcForm::Raise;
+				if (A->Damage <= 0.f && !bHeal && !bServants) return;
+				Known.Add(A->Id);
+				FArcUpgradeDef U = ArcUpgradeTable::Better(*A->Id.ToString(), *(TEXT("degats.") + A->Id.ToString()),
+					bHeal ? TEXT("+10 % de soin") : TEXT("+10 % de dégâts"),
+					bHeal ? TEXT("Ce sort soigne plus.") : bServants ? TEXT("Tes serviteurs frappent plus fort.") : TEXT("Ce sort frappe plus fort."),
+					[](FArcAbility& It) { It.SetBoost(It.Boost + DamageStep); });
+				U.bDamage = U.bRepeatable = true;
+				Out.Add(U);
+			};
+			for (const FArcClassDef& C : ArcData::Classes())
+			{
+				Add(&C.Abilities[0]);
+				for (const FName& Spell : ArcData::LearnableSpells(C.Id)) Add(ArcData::FindSpell(C.Id, Spell));
+			}
+			return Out;
+		}();
+		return All.FindByPredicate([Id](const FArcUpgradeDef& U) { return U.Id == Id; });
+	}
+
+	TArray<FName> DamageCards(const FArcClassDef& C, const TArray<FName>& Spells)
+	{
+		TArray<FName> Hands = Spells, Out;
+		Hands.Add(C.Abilities[0].Id);
+		for (const FName& Id : Hands)
+		{
+			if (const FArcUpgradeDef* U = FindDamage(FName(*(TEXT("degats.") + Id.ToString())))) Out.Add(U->Id);
+		}
+		return Out;
+	}
+
 	TArray<FName> Roll(const FArcClassDef& C, const TArray<FName>& Spells, const TArray<FName>& Owned, EArcElement BaseElement, TArray<FName> New, bool bCoop, int32 NumCards)
 	{
-		TArray<const FArcUpgradeDef*> Same, Other;
-		for (const FArcUpgradeDef& U : C.Upgrades)
+		TArray<FName> Out;
+		auto Take = [](TArray<FName>& From)
 		{
-			if (CanOffer(U, C.Upgrades, Spells, Owned, bCoop)) (U.bVariant ? Other : Same).Add(&U);
-		}
-
-		TArray<FName> Out, Shown; // Shown : sorts déjà sur une carte, pour varier
-		auto TakeFrom = [&](TArray<const FArcUpgradeDef*>& From)
-		{
-			if (From.Num() == 0) return false;
-			TArray<int32> Fresh;
-			for (int32 i = 0; i < From.Num(); ++i) if (!Shown.Contains(From[i]->For)) Fresh.Add(i);
-			const int32 I = Fresh.Num() > 0 ? Fresh[FMath::RandRange(0, Fresh.Num() - 1)] : FMath::RandRange(0, From.Num() - 1);
-			Out.Add(From[I]->Id);
-			Shown.Add(From[I]->For);
+			const int32 I = FMath::RandRange(0, From.Num() - 1);
+			const FName Id = From[I];
 			From.RemoveAt(I);
-			return true;
+			return Id;
 		};
 
-		// 1. toujours de quoi améliorer un de ses sorts
-		if (!TakeFrom(Same)) TakeFrom(Other);
-
-		// 2. une carte qui change les habitudes : une variante, un élément pour l'attaque, ou un sort à échanger
+		// 1. une seule carte qui change la façon de jouer : variante, sort à échanger, amélioration ou élément
+		TArray<FName> Better, Variants;
+		for (const FArcUpgradeDef& U : C.Upgrades)
+		{
+			if (CanOffer(U, C.Upgrades, Spells, Owned, bCoop)) (U.bVariant ? Variants : Better).Add(U.Id);
+		}
 		const float Dice = FMath::FRand();
-		if (Dice < 0.5f && Other.Num() > 0) TakeFrom(Other);
-		else if (Dice < 0.75f || New.Num() == 0 || Spells.Num() == 0)
+		if (Dice < 0.35f && Variants.Num() > 0) Out.Add(Take(Variants));
+		else if (Dice < 0.6f && New.Num() > 0 && Spells.Num() > 0)
+		{
+			// on propose d'échanger le sort le moins amélioré, cartes de dégâts comprises
+			auto Invested = [&](const FName& Spell)
+			{
+				int32 N = 0;
+				for (const FName& Id : Owned)
+				{
+					const FArcUpgradeDef* U = ArcData::FindUpgrade(C.Id, Id);
+					if (U && U->For == Spell) ++N;
+				}
+				return N;
+			};
+			FName Worst = Spells[0];
+			for (const FName& Id : Spells) if (Invested(Id) < Invested(Worst)) Worst = Id;
+			FArcOffer O;
+			O.Type = EArcOffer::Spell;
+			O.Id = Take(New);
+			O.Replaces = Worst;
+			Out.Add(O.Pack());
+		}
+		else if (Dice < 0.9f && Better.Num() > 0) Out.Add(Take(Better));
+		else
 		{
 			TArray<EArcElement> E = { EArcElement::Fire, EArcElement::Cold, EArcElement::Lightning, EArcElement::Water, EArcElement::Poison };
 			E.Remove(BaseElement);
@@ -345,34 +400,15 @@ namespace ArcUpgrades
 			O.Element = E[FMath::RandRange(0, E.Num() - 1)];
 			Out.Add(O.Pack());
 		}
-		else
-		{
-			// on propose d'échanger le sort le moins amélioré
-			auto Invested = [&](const FName& Id)
-			{
-				int32 N = 0;
-				for (const FArcUpgradeDef& U : C.Upgrades) if (U.For == Id && Owned.Contains(U.Id)) ++N;
-				return N;
-			};
-			FName Worst = Spells[0];
-			for (const FName& Id : Spells) if (Invested(Id) < Invested(Worst)) Worst = Id;
-			FArcOffer O;
-			O.Type = EArcOffer::Spell;
-			O.Id = New[FMath::RandRange(0, New.Num() - 1)];
-			O.Replaces = Worst;
-			Out.Add(O.Pack());
-		}
 
-		// 3. surtout des pouvoirs, parfois un simple bonus ; les bonus comblent quand tout est pris
-		if (Out.Num() < NumCards && FMath::FRand() < 0.7f) { if (!TakeFrom(Same)) TakeFrom(Other); }
+		// 2. les autres cartes : plus de dégâts sur deux sorts différents, simple à choisir et à suivre
+		TArray<FName> Damage = DamageCards(C, Spells);
+		while (Out.Num() < NumCards && Damage.Num() > 0) Out.Add(Take(Damage));
+
+		// 3. un bonus général, seulement s'il reste une place
 		TArray<FName> Bonus;
 		for (const FArcUpgradeDef& U : ArcData::GenericUpgrades()) Bonus.Add(U.Id);
-		while (Out.Num() < NumCards && Bonus.Num() > 0)
-		{
-			const int32 I = FMath::RandRange(0, Bonus.Num() - 1);
-			Out.Add(Bonus[I]);
-			Bonus.RemoveAt(I);
-		}
+		while (Out.Num() < NumCards && Bonus.Num() > 0) Out.Add(Take(Bonus));
 		return Out;
 	}
 }

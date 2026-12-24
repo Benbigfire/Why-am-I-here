@@ -466,7 +466,7 @@ void AArcMonster::ThinkAI(float Dt)
 				LockedTarget = B;
 				GS->MulticastTelegraphLine(ArcRules::GroundPoint(GetWorld(), A), ArcRules::GroundPoint(GetWorld(), B), 220.f, D.Windup);
 			}
-			else if (!D.bRanged)
+			else if (!D.bRanged && D.Damage >= 15.f) // les petits coups se voient au geste : dix cercles à la fois ne disent plus rien
 			{
 				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), GetActorLocation() + ToT.GetSafeNormal2D() * D.Range * 0.55f), D.Range * 0.5f, D.Windup);
 			}
@@ -598,8 +598,8 @@ void AArcMonster::PerformAttack()
 		}
 		if (GS)
 		{
-			GS->MulticastRing(P, D.AoE * 1.2f, FLinearColor(0.7f, 0.55f, 0.35f));
-			GS->MulticastBurst(P, D.AoE * 0.5f, FLinearColor(0.6f, 0.5f, 0.35f));
+			GS->MulticastRing(P, D.AoE, ArcLisible::Danger);
+			GS->MulticastBurst(P, D.AoE * 0.5f, ArcLisible::Danger);
 		}
 		ArcRules::ElementAt(W, P, D.AoE, EArcElement::None, this, D.Damage);
 		return;
@@ -620,7 +620,7 @@ void AArcMonster::PerformAttack()
 		H.Push = Kind == EArcMonsterKind::Armure ? 500.f : 0.f;
 		C->ReceiveHit(H, this);
 	}
-	if (GS) GS->MulticastBurst(GetActorLocation() + Fwd * D.Range * 0.6f, 80.f, D.Element != EArcElement::None ? Arc::ElementColor(D.Element) : FLinearColor(1.f, 0.85f, 0.7f));
+	if (GS) GS->MulticastBurst(GetActorLocation() + Fwd * D.Range * 0.6f, 60.f, ArcLisible::Danger);
 }
 
 void AArcMonster::OnDied(AArcCharacterBase* Killer)

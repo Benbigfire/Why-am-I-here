@@ -24,7 +24,7 @@ static const FKind Kinds[] = {   // mêmes valeurs que ArcMonster.cpp, et que la
 
 // Réglé sur les anciens étages ronds pour retrouver un essai en jeu (robot seul, le 23 décembre, manches 2, 3, 5, 6, 7 :
 // 357 s, environ 3 500 points de vie perdus). Une carte d'amélioration rend un héros NewCard plus fort.
-static const float HeroHit = 11.f, HeroBurst = 11.f, Dodge = 0.8f, NewCard = 0.12f;
+static const float HeroHit = 11.f, HeroBurst = 11.f, Dodge = 0.8f, NewCard = 0.03f;
 
 /** La partie du 23 décembre, avant tout rééquilibrage : la référence, simulée sur les anciens étages. À 1, 2 et 4 héros. */
 struct FRef { double Foes, Time, Lost, Power; }; // un étage : ennemis, secondes de combat, vie perdue (ramenée à la vie du niveau 1), force devant le boss
@@ -79,7 +79,7 @@ static void Fight(const ArcBalance::FTuning& Tu, unsigned Seed, int Round, int H
 	std::vector<FHero> H(Heroes);
 	for (FHero& A : H) A.Pos = A.Way = A.Aim = M.Safe({ M.Enter[Room].X + U(Gh, -150, 150), M.Enter[Room].Y + U(Gh, -150, 150) }, 40);
 	std::vector<std::unique_ptr<FFoe>> Foes;
-	const float HpMul = ArcBalance::FoeHealth(Round, Heroes, Tu), DmgMul = ArcBalance::FoeDamage(Round), Pow = Force(Level, Tu);
+	const float HpMul = ArcBalance::FoeHealth(Round, Heroes), DmgMul = ArcBalance::FoeDamage(Round), Pow = Force(Level, Tu);
 	float T = 0, Spawn = .5f, PlanCd = 0; double Near = 0, NearN = 0, Lost = 0; int Peak = 0;
 	for (; T < 400 && (!Queue.empty() || !Foes.empty()); T += Dt)
 	{
@@ -191,7 +191,7 @@ static void Fight(const ArcBalance::FTuning& Tu, unsigned Seed, int Round, int H
 	Out.Time += T; Out.Peak += Peak; Out.Near += Near / std::max(1., NearN); Out.Lost += Lost / Heroes * Base / ArcBalance::HeroLife(Base, Level, Tu);
 }
 
-/** Tours complètes, moyennées. Rows[1..25]. Le boss n'est pas joué : Power y est la force des héros divisée par sa vie en plus. */
+/** Tours complètes, moyennées. Rows[1..25]. Le boss n'est pas joué. */
 static std::vector<FRow> Tower(const ArcBalance::FTuning& T, int Heroes, int Seeds, bool bCombat)
 {
 	const int P = ArcBalance::RoundsPerFloor, Jobs = 5 * P * Seeds;
@@ -201,7 +201,6 @@ static std::vector<FRow> Tower(const ArcBalance::FTuning& T, int Heroes, int See
 	if (bCombat) { std::vector<std::thread> Th; for (unsigned t = 0; t < std::max(1u, std::thread::hardware_concurrency()); ++t) Th.emplace_back(Work); for (auto& X : Th) X.join(); }
 	else Work();
 	for (int k = 0; k < Jobs; ++k) for (double FRow::* F : { &FRow::Foes, &FRow::Time, &FRow::Peak, &FRow::Near, &FRow::Lost, &FRow::Level, &FRow::Power }) Out[k % (5 * P) + 1].*F += Each[k].*F / Seeds;
-	for (int F = 1; F <= 5; ++F) { const int L = 1 + F * (P - 1); Out[F * P].Level = L; Out[F * P].Power = Force(L, T) / ArcBalance::LateHealth(F * P, T); }
 	return Out;
 }
 
@@ -213,7 +212,7 @@ static void Print(const std::vector<FRow>& A)
 
 /**
  * Pénalités (0 : parfait) par rapport à la référence. Les deux premiers étages gardent 20 à 35 % d'ennemis en moins et sont
- * plus doux ; le haut de la tour garde ses ennemis, sans coûter plus de vie qu'avant ; les boss, réglés sur la force d'avant, durent autant.
+ * plus doux ; le haut de la tour garde ses ennemis, sans coûter plus de vie qu'avant. Les boss ne sont pas jugés ici : leur durée se mesure en jeu.
  */
 static double Judge(const FRef (&A)[5], const std::vector<FRow>& B, bool bCombat, bool bSay = false)
 {
@@ -223,12 +222,12 @@ static double Judge(const FRef (&A)[5], const std::vector<FRow>& B, bool bCombat
 	for (int F = 0; F < 5; ++F)
 	{
 		auto Sum = [&](double FRow::* M) { double X = 0; for (int R = F * P + 1; R < (F + 1) * P; ++R) X += B[R].*M; return X; };
-		const double Foes = Sum(&FRow::Foes) / A[F].Foes, Boss = B[(F + 1) * P].Power / A[F].Power;
-		S += 20 * Over(Foes, F < 3 ? .65 : .8, F < 2 ? .8 : F == 2 ? .9 : 1.05) + 12 * Over(Boss, .95, 1.1);
+		const double Foes = Sum(&FRow::Foes) / A[F].Foes;
+		S += 20 * Over(Foes, F < 3 ? .65 : .8, F < 2 ? .8 : F == 2 ? .9 : 1.05);
 		if (!bCombat) continue;
 		const double Time = Sum(&FRow::Time) / A[F].Time, Lost = Sum(&FRow::Lost) / A[F].Lost;
 		S += 8 * Over(Time, .6, F < 2 ? 1. : 1.15) + 4 * Over(Lost, .5, F < 2 ? .85 : 1.); // le mage tombait trop en haut
-		if (bSay) printf("  etage %d : ennemis %+.0f %%, duree %+.0f %%, vie perdue %+.0f %%, force devant le boss %+.0f %%\n", F + 1, 100 * (Foes - 1), 100 * (Time - 1), 100 * (Lost - 1), 100 * (Boss - 1));
+		if (bSay) printf("  etage %d : ennemis %+.0f %%, duree %+.0f %%, vie perdue %+.0f %%\n", F + 1, 100 * (Foes - 1), 100 * (Time - 1), 100 * (Lost - 1));
 	}
 	for (int R = 2; R < 5 * P; ++R) if (R % P > 1) S += .6 * Over(B[R].Foes - B[R - 1].Foes, 0, 4);
 	return S;
@@ -236,8 +235,7 @@ static double Judge(const FRef (&A)[5], const std::vector<FRow>& B, bool bCombat
 
 struct FKnob { const char* Name; float ArcBalance::FTuning::* P; float Min, Max, Step, Grain; };
 static const FKnob Knobs[] = {
-	{ "RoomShare", &ArcBalance::FTuning::RoomShare, .6f, 1.f, .05f, .05f }, { "LevelDamage", &ArcBalance::FTuning::LevelDamage, 0, .06f, .01f, .01f },
-	{ "LateHealth", &ArcBalance::FTuning::LateHealth, 1, 1.15f, .01f, .005f }, { "LateFrom", &ArcBalance::FTuning::LateFrom, 1, 14, 1, 1 },
+	{ "RoomShare", &ArcBalance::FTuning::RoomShare, .6f, 1.f, .05f, .05f }, { "LevelDamage", &ArcBalance::FTuning::LevelDamage, 0, .1f, .01f, .01f },
 	{ "AliveFirst", &ArcBalance::FTuning::AliveFirst, 8, 18, 2, 1 }, { "AliveLast", &ArcBalance::FTuning::AliveLast, 12, 20, 2, 1 } };
 static void Say(const ArcBalance::FTuning& T) { for (const FKnob& K : Knobs) printf(" %s %.3g", K.Name, T.*K.P); printf("\n"); }
 

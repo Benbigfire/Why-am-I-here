@@ -198,7 +198,6 @@ void UArcNecro::ServerCommand_Implementation(AArcCharacterBase* Enemy)
 	if (AArcGameState* GS = ArcRules::GS(H))
 	{
 		const AArcCharacterBase* At = bAttack ? Enemy : H;
-		GS->MulticastRing(ArcRules::GroundPoint(GetWorld(), At->GetActorLocation()), 90.f + At->GetSimpleCollisionRadius(), Soul);
 		GS->MulticastText(At->GetActorLocation() + FVector(0, 0, At->GetVisualHeight()), bAttack ? TEXT("Attaquez !") : TEXT("À moi !"), Soul, true);
 	}
 }
@@ -299,6 +298,7 @@ void UArcNecro::Raise(const FArcAbility& A, const FVector& Dir)
 			S.Kind = EArcMonsterKind::Squelette;
 			S.Look = TEXT("zombie_squelette");
 		}
+		S.Power *= A.Boost; // cartes de dégâts
 		++Raised;
 		if (AArcMinion* M = AArcMinion::Raise(*H, S, At)) Servants.Add(M);
 	}
@@ -396,7 +396,7 @@ void UArcNecro::SummonTitan(const FArcAbility& A, const FVector& Dir)
 			if (AArcMinion* M = AArcMinion::Raise(*H, L, At + Dir.RotateAngleAxis(120.f * i, FVector::UpVector) * 420.f)) Servants.Add(M);
 		}
 	}
-	if (AArcGameState* GS = ArcRules::GS(H)) GS->MulticastRing(ArcRules::GroundPoint(GetWorld(), At), 420.f, Soul);
+	if (AArcGameState* GS = ArcRules::GS(H)) GS->MulticastPillar(ArcRules::GroundPoint(GetWorld(), At), 90.f, Soul);
 	NextLead = 0.0;
 }
 

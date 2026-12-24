@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "ArcSound.h"
+#include "ArcLisible.h"
 #include "ArcGameState.generated.h"
 
 class AArcCharacterBase;
@@ -106,6 +107,10 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastRing(FVector Loc, float Radius, FLinearColor Color);
 
+	/** Frappe d'un héros autour de lui (AArcFx::Whirl). */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastWhirl(FVector Loc, float Radius, FLinearColor Color, bool bBlades);
+
 	/** Coup d'arme : croissant de pâte devant l'attaquant. */
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastSlash(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color);
@@ -118,7 +123,7 @@ public:
 	void MulticastBeam(FVector A, FVector B, FLinearColor Color, bool bZigzag);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastTelegraph(FVector Loc, float Radius, float Life, FLinearColor Color = FLinearColor(1.f, 0.15f, 0.05f));
+	void MulticastTelegraph(FVector Loc, float Radius, float Life, FLinearColor Color = ArcLisible::Danger);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastTelegraphLine(FVector A, FVector B, float Width, float Life);

@@ -68,6 +68,7 @@ public:
 		float DamageScale = 1.f, bool bIgnite = false, AArcCharacterBase* AimTarget = nullptr, float BendDegPerSec = 0.f,
 		const TSet<TWeakObjectPtr<AArcCharacterBase>>* Skip = nullptr);
 
+	FLinearColor ShownColor() const;
 	bool IsHostileTo(const AArcCharacterBase* C) const;
 
 	UPROPERTY(Replicated)
@@ -84,6 +85,10 @@ public:
 
 	UPROPERTY(Replicated)
 	EArcElement Element = EArcElement::None;
+
+	/** Tiré par un ennemi : même forme et même couleur pour tous, qu'on ne confond pas avec nos sorts. */
+	UPROPERTY(ReplicatedUsing = OnRep_Hostile)
+	bool bHostile = false;
 
 	/** Tourne autour du lanceur : le serveur le place, il ne vole pas. */
 	UPROPERTY(Replicated)
@@ -133,6 +138,9 @@ private:
 	void BuildBook();
 	void BuildOrb(float K);
 	void BuildNote(float K);
+	void BuildDanger();
+	UFUNCTION()
+	void OnRep_Hostile();
 	void PoseLook();
 
 	UPROPERTY()
@@ -142,6 +150,8 @@ private:
 	FRotator LookSpin = FRotator::ZeroRotator;   // rotation de l'ensemble, degrés/s
 	FVector LaunchedFrom = FVector::ZeroVector;
 	float LookAge = 0.f;
+	float FullSize = 20.f;  // taille d'origine : les formes sont composées pour elle...
+	float LookScale = 1.f;  // ... puis tout est réduit d'un coup (ArcLisible::SpellSize)
 	float LightPeak = 0.f;
 
 	// Serveur

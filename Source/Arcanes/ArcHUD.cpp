@@ -44,8 +44,30 @@ int32 AArcHUD::NumPlayers() const
 	return G ? FMath::Max(1, G->PlayerArray.Num()) : 1;
 }
 
+bool AArcHUD::MakeRoom(float Value)
+{
+	// place comptée : 10 chiffres seul, 7 à deux, 5 à trois et plus ; le plus petit cède la sienne
+	const int32 Most = NumPlayers() <= 1 ? 10 : NumPlayers() == 2 ? 7 : 5;
+	int32 Numbers = 0, Least = INDEX_NONE, LeastValue = FMath::RoundToInt32(Value);
+	for (int32 i = 0; i < Floats.Num(); ++i)
+	{
+		if (!Floats[i].Text.IsNumeric()) continue;
+		++Numbers;
+		const int32 V = FMath::Abs(FCString::Atoi(*Floats[i].Text));
+		if (V < LeastValue) { LeastValue = V; Least = i; }
+	}
+	if (Numbers >= Most)
+	{
+		if (Least == INDEX_NONE) return false;
+		Floats.RemoveAt(Least);
+	}
+	return true;
+}
+
 void AArcHUD::AddWorldText(const FVector& Loc, const FString& Text, const FLinearColor& Color, bool bBig)
 {
+	// cinq ennemis éteints d'un coup : le mot une seule fois
+	if (!Text.IsEmpty() && Floats.ContainsByPredicate([&](const FFloat& E) { return E.Sum <= 0.f && E.Age < 0.6f && E.Text == Text && FVector::DistSquared2D(E.Loc, Loc) < FMath::Square(500.f); })) return;
 	const bool bNumber = Text.IsNumeric();
 	if (!bNumber)
 	{
@@ -62,29 +84,46 @@ void AArcHUD::AddWorldText(const FVector& Loc, const FString& Text, const FLinea
 	// deux coups rapprochés sur le même ennemi : un seul chiffre qui grossit
 	for (FFloat& F : Floats)
 	{
-		if (F.Age > 0.6f || !F.Text.IsNumeric() || F.Text.StartsWith(TEXT("+")) != Text.StartsWith(TEXT("+")) || FVector::Dist2D(F.Loc, Loc) > 130.f) continue;
+		if (F.Sum > 0.f || F.Age > 0.6f || !F.Text.IsNumeric() || F.Text.StartsWith(TEXT("+")) != Text.StartsWith(TEXT("+")) || FVector::Dist2D(F.Loc, Loc) > 130.f) continue;
 		const int32 Sum = FCString::Atoi(*F.Text) + FCString::Atoi(*Text);
 		F.Text = Text.StartsWith(TEXT("+")) ? FString::Printf(TEXT("+%d"), Sum) : FString::FromInt(Sum);
 		F.bBig |= bBig || Sum >= 40;
 		F.Age = FMath::Min(F.Age, 0.1f);
 		return;
 	}
-	// place comptée : 10 chiffres seul, 7 à deux, 5 à trois et plus ; le plus petit cède la sienne
-	const int32 Most = NumPlayers() <= 1 ? 10 : NumPlayers() == 2 ? 7 : 5;
-	int32 Numbers = 0, Least = INDEX_NONE, LeastValue = FMath::Abs(FCString::Atoi(*Text));
-	for (int32 i = 0; i < Floats.Num(); ++i)
-	{
-		if (!Floats[i].Text.IsNumeric()) continue;
-		++Numbers;
-		const int32 V = FMath::Abs(FCString::Atoi(*Floats[i].Text));
-		if (V < LeastValue) { LeastValue = V; Least = i; }
-	}
-	if (Numbers >= Most)
-	{
-		if (Least == INDEX_NONE) return;
-		Floats.RemoveAt(Least);
-	}
+	if (!MakeRoom(FMath::Abs(FCString::Atof(*Text)))) return;
 	Floats.Add({ Loc, Text, Color, bBig, 0.f });
+}
+
+void AArcHUD::AddDamage(AArcCharacterBase* Victim, const FVector& Loc, float Amount, const FLinearColor& Color, AArcCharacterBase* By, bool bDot)
+{
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	const bool bShared = Couch && Couch->IsActive() && !Couch->IsSplit();
+	const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
+	const auto Mine = [&](const AArcCharacterBase* C)
+	{
+		const AArcHero* H = Cast<AArcHero>(C);
+		if (!H && C) H = C->GetMaster();
+		return H && (bShared ? H->IsLocallyControlled() : PC && PC->GetHero() == H);
+	};
+	const bool bHurtsMe = Cast<AArcHero>(Victim) && Mine(Victim);
+	if (!bHurtsMe && (bDot || !Mine(By))) return; // brûlure, poison : le logo au-dessus de l'ennemi le dit déjà
+	const double Now = GetWorld()->GetTimeSeconds();
+	FFloat* F = Floats.FindByPredicate([&](const FFloat& E) { return E.Sum > 0.f && Victim && E.Victim.Get() == Victim && E.Age < 0.5f && Now - E.Since < 1.5; });
+	if (!F)
+	{
+		if (!MakeRoom(Amount)) return;
+		Floats.Add({ Loc, FString(), Color, false, 0.f });
+		F = &Floats.Last();
+		F->Victim = Victim;
+		F->Since = Now;
+	}
+	F->Sum += Amount;
+	F->Text = FString::FromInt(FMath::RoundToInt32(F->Sum));
+	F->Color = Color;
+	F->bBig = F->Sum >= 40.f;
+	F->Loc = Loc;
+	F->Age = 0.f;
 }
 
 void AArcHUD::Announce(const FString& Title, const FString& Sub, const FLinearColor& Color)
@@ -258,29 +297,31 @@ void AArcHUD::DrawHUD()
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);
+	DrawSheets(Shoppers, bCouch, bChoosing);
 
 	// fil d'événements, sous la barre d'expérience et les effets
 	for (int32 i = Feed.Num() - 1; i >= 0; --i)
 	{
 		Feed[i].Age += Dt;
-		if (Feed[i].Age > 7.f) { Feed.RemoveAt(i); continue; }
+		if (Feed[i].Age > 5.f) { Feed.RemoveAt(i); continue; }
 	}
-	for (int32 i = 0; i < Feed.Num() && !bChoosing; ++i)
+	for (int32 i = 0; i < Feed.Num() && !bChoosing && bPrimary; ++i) // écran coupé : une seule fois, pas dans chaque vue
 	{
 		FLinearColor C = Feed[i].Color;
-		C.A = FMath::Clamp(7.f - Feed[i].Age, 0.f, 1.f);
+		C.A = FMath::Clamp(5.f - Feed[i].Age, 0.f, 1.f);
 		Txt(Feed[i].Text, 38 * U, (bNarrowView ? 330.f * U : bCouch ? 60.f * U : FMath::Max(FeedY, 330.f * U)) + i * 24 * U, C, SmallPx, 1.05f * U);
 	}
 
 	// annonce centrale
 	AnnAge += Dt;
-	if (AnnAge < 4.f && !bChoosing)
+	if (AnnAge < 3.5f && !bChoosing)
 	{
-		const float A = FMath::Clamp(FMath::Min(AnnAge * 4.f, (4.f - AnnAge) * 1.5f), 0.f, 1.f);
+		const float A = FMath::Clamp(FMath::Min(AnnAge * 4.f, (3.5f - AnnAge) * 1.5f), 0.f, 1.f);
 		FLinearColor C = AnnColor; C.A = A;
 		FLinearColor S = Parchment; S.A = A * 0.9f;
-		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f, C, LargePx, 1.1f * U, true);
-		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
+		// en haut, sous la barre du boss : le milieu de l'image reste au combat
+		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f, C, LargePx, 0.9f * U, true);
+		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f + 44 * U, S, MediumPx, 0.85f * U, true);
 	}
 
 	// le classement attend la fin des choix, sans clignoter entre deux niveaux gagnés d'un coup ; sa durée ne passe pas pendant la pause
@@ -288,11 +329,12 @@ void AArcHUD::DrawHUD()
 	if (bChoiceOver && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
-	if (HelpAge < 14.f && Me && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
+	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); });
+	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
-		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix haut : sorts automatiques · Start : pause")
-			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte · Échap : pause"),
+		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix droite : ta fiche · Start : pause")
+			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · Échap : pause"),
 			Canvas->ClipX * 0.5f, Canvas->ClipY - 252 * U, C, SmallPx, 1.f * U, true);
 	}
 
@@ -339,15 +381,16 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		if (C->IsDead() || C->bBoss) continue;
 		const bool bServant = C->IsServant();
 		const bool bHero = C->GetTeam() == EArcTeam::Heroes && !bServant;
-		if (!bHero && C->GetHealthPct() >= 0.999f) continue;
+		const bool bFullLife = C->GetHealthPct() >= 0.999f;
+		if (!bHero && bFullLife) continue;
 		if (bServant && NumPlayers() > 1 && C->GetHealthPct() > 0.5f) continue; // à plusieurs, seuls les serviteurs mal en point ont une barre
 		FVector S;
 		if (!ToView(C->GetActorLocation() + FVector(0, 0, C->GetVisualHeight() * 0.55f + 20.f), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
 		const float W = (bHero ? 70.f : 46.f) * U;
 		const float H = (bHero ? 6.f : 4.f) * U;
 		FLinearColor Col = bHero || bServant ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);
-		Bar(S.X - W * 0.5f, S.Y, W, H, C->GetHealthPct(), Col);
-		if (bHero)
+		if (!bFullLife) Bar(S.X - W * 0.5f, S.Y, W, H, C->GetHealthPct(), Col); // la vie pleine se lit déjà en bas
+		if (bHero && !C->IsLocallyControlled()) // sur le canapé, l'anneau et le portrait de sa couleur suffisent
 		{
 			AArcHero* Hh = Cast<AArcHero>(C);
 			if (Hh && Hh != Me)
@@ -377,6 +420,10 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It)
 	{
 		if (It->Kind != EArcPickupKind::Item && It->Kind != EArcPickupKind::Chest) continue;
+		// son nom seulement quand un joueur de cet écran s'en approche
+		bool bNear = false;
+		for (TActorIterator<AArcHero> H(GetWorld()); H && !bNear; ++H) bNear = H->IsLocallyControlled() && FVector::Dist2D(H->GetActorLocation(), It->GetActorLocation()) < 550.f;
+		if (!bNear) continue;
 		FVector S;
 		if (!ToView(It->GetActorLocation() + FVector(0, 0, 120), S, 90.f * U)) continue;
 		Txt(It->GetLabel(), S.X, S.Y, It->GetColor(), SmallPx, 1.f * U, true);
@@ -543,6 +590,8 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		}
 	}
 
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (!bBigMap && IsSheetOpen(Me) && !(Couch && Couch->IsActive())) return; // la grande fiche prend sa place
 	const float Size = bBigMap ? FMath::Min(Canvas->ClipY * 0.8f, 860.f * U) : 150.f * U;
 	const float X0 = bBigMap ? (Canvas->ClipX - Size) * 0.5f : Canvas->ClipX - Size - 22.f * U;
 	const float Y0 = bBigMap ? (Canvas->ClipY - Size) * 0.5f : 22.f * U;

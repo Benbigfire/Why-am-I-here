@@ -24,45 +24,58 @@ namespace Toile
 
 	constexpr float OutTime = 1.4f;        // le temps de sortir de la toile
 	constexpr float Bigger = 1.3f;         // Benjamin, 24 décembre : attaques 30 % plus grosses (alerte, image et zone touchée)
+	constexpr float Faster = 1.2f;         // puis, le soir : le cavalier et le Cri attaquent 20 % plus vite
 
 	// ----- Le cavalier -----
-	constexpr float AimTime = 1.15f;
+	constexpr float AimTime = 1.15f / Faster;
 	constexpr float ChargeSpeed = 1250.f;
 	constexpr float ChargeMax = 1700.f;
 	constexpr float ChargeWidth = 260.f * Bigger;
 	constexpr float ChargeDamage = 28.f;
-	constexpr float TiredTime = 2.4f;
+	constexpr float TiredTime = 2.4f / Faster;
 	constexpr int32 ConesPerCharge = 2;
 	constexpr float ConeRange = 440.f * Bigger;
 	constexpr float ConeAngle = 100.f;
 	constexpr float ConeSide = 65.f;       // le cône s'ouvre de ce côté du cheval, en degrés
-	constexpr float ConeWarning = 0.85f;
+	constexpr float ConeWarning = 0.85f / Faster;
 	constexpr float FootAt = 0.5f;         // part de vie où le cheval s'écroule
 	constexpr float FallTime = 2.f;
 	constexpr float FootConeRange = 360.f * Bigger;
-	constexpr float FootConeWarning = 0.95f;
+	constexpr float FootConeWarning = 0.95f / Faster;
 	constexpr float DizzyChance = 0.25f;   // une fois sur quatre, il s'assomme
 	constexpr float DizzyTime = 2.4f;
 	constexpr float TearEvery = 75.f;      // une flaque tous les 75 cm de marche
 	constexpr float TearRadius = 100.f;
 
 	// ----- Le Cri -----
-	constexpr float ScreamWarning = 0.95f;
+	constexpr float ScreamWarning = 0.95f / Faster;
 	constexpr float ScreamRange = 620.f * Bigger;
 	constexpr float ScreamAngle = 75.f;
-	constexpr float ScreamEvery = 2.8f;
+	constexpr float ScreamEvery = 2.8f / Faster;
 	constexpr float ScreamDamage = 18.f;
+	// le grand cri : toute la salle est touchée, mais bien moins fort hors du cercle d'alerte
+	constexpr float GreatEvery = 14.f;
+	constexpr float GreatWarning = 1.8f;
+	constexpr float GreatNear = 600.f;
+	constexpr float GreatNearDamage = 24.f;
+	constexpr float GreatFarDamage = 9.f;
+	constexpr float GreatReach = 5000.f;   // plus grand que n'importe quelle salle
+	constexpr float GreatShown = 1900.f;   // jusqu'où l'on voit partir les ondes
 
 	// ----- La copie du peintre -----
-	constexpr float BrushWarning = 0.6f;
+	// Elle attaque 50 % plus vite : un coup de pinceau toutes les 0,93 s au lieu de 1,4. Les pauses raccourcissent
+	// plus que les alertes, sinon personne n'aurait le temps d'esquiver.
+	constexpr float CopyPause = 0.43f;
+	constexpr float CopyPauseLow = 0.2f;   // sous la moitié de sa vie
+	constexpr float BrushWarning = 0.5f;
 	constexpr float BrushRange = 270.f * Bigger;
 	constexpr float BrushAngle = 120.f;
 	constexpr float BrushDamage = 18.f;
-	constexpr float JawWarning = 0.95f;
+	constexpr float JawWarning = 0.8f;
 	constexpr float JawRadius = 180.f * Bigger;     // deux fois la taille d'un joueur, d'un bord à l'autre, avant Bigger
 	constexpr float JawRange = 1000.f;
 	constexpr float JawDamage = 12.f;
-	constexpr float JawEvery = 6.5f;
+	constexpr float JawEvery = 6.5f / 1.5f;
 	constexpr float JetWarning = 1.f;      // compte la demi-seconde où les mâchoires ramènent la proie : il faut encore pouvoir sortir du cercle
 	constexpr float JetRadius = 85.f * Bigger;
 	constexpr float JetDamage = 14.f;
@@ -71,6 +84,20 @@ namespace Toile
 	constexpr float JetLow = 0.4f;
 	constexpr float ShieldTime = 5.f;
 	constexpr float ShieldEvery = 15.f;
+	// la vague de peinture : elle traverse la salle tout droit, on l'évite sur le côté
+	constexpr float WaveEvery = 9.f;
+	constexpr float WaveWarning = 0.9f;
+	constexpr float WaveSpeed = 1100.f;
+	constexpr float WaveMax = 1700.f;
+	constexpr float WaveWidth = 420.f;
+	constexpr float WaveDamage = 45.f;     // demandé tel quel : ni l'étage ni le réglage des boss ne le changent
+	constexpr float WaveShare = 0.03f;     // plus 3 % de la vie maximale de celui qui la prend
+	// elle se téléporte sur un héros quand elle perd trop de vie d'un coup
+	constexpr float BlinkShare = 0.15f;
+	constexpr float BlinkWindow = 12.f;
+	constexpr float BlinkWarning = 0.7f;
+	constexpr float BlinkRadius = 220.f;
+	constexpr float BlinkDamage = 16.f;
 }
 
 // =================================================================================================
@@ -139,7 +166,7 @@ namespace ArcPeint
 		AArcFx* F = AArcFx::Spawn(W, Loc, Run);
 		if (!F) return;
 		F->SetActorRotation(FRotator(0, Yaw, 0));
-		const int32 N = FMath::Clamp(FMath::CeilToInt(AngleDeg / 11.f), 5, 12);
+		const int32 N = FMath::Clamp(FMath::CeilToInt(AngleDeg / 11.f), 5, 24);
 		const float Chord = 2.f * Range * FMath::Tan(FMath::DegreesToRadians(AngleDeg / N * 0.5f));
 		for (int32 k = 0; k < 4; ++k)
 		{
@@ -238,6 +265,37 @@ namespace ArcPeint
 		}
 	}
 
+	void Vague(UWorld* W, const FVector& Loc, float Yaw, float Length, float Width, float Speed, const FLinearColor& Color)
+	{
+		const float Run = Length / Speed;
+		AArcFx* F = AArcFx::Spawn(W, Loc, Run + 0.9f);
+		if (!F) return;
+		F->SetActorRotation(FRotator(0, Yaw, 0));
+		const FLinearColor Light = FMath::Lerp(Color, FLinearColor::White, 0.45f), Deep(Color.R * 0.6f, Color.G * 0.6f, Color.B * 0.6f);
+		constexpr int32 N = 7;
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float Y = Width * ((i + 0.5f) / N - 0.5f);
+			const float Tall = 1.f + 0.25f * FMath::Sin(i * 2.1f);
+			// le rouleau, sa base plus sombre derrière, et la crête claire qui retombe devant
+			for (int32 k = 0; k < 3; ++k)
+			{
+				const FVector At = k == 0 ? FVector(-20.f, Y, 55.f * Tall) : k == 1 ? FVector(-75.f, Y, 25.f) : FVector(15.f, Y, 105.f * Tall);
+				const FVector Size = k == 0 ? FVector(0.9f, 0.8f, 1.2f * Tall) : k == 1 ? FVector(1.2f, 0.85f, 0.6f) : FVector(0.5f, 0.6f, 0.35f);
+				FArcFxPart& P = F->Add(TEXT("boule"), At, Size, k == 0 ? Color : k == 1 ? Deep : Light, 0.3f, Run);
+				P.Velocity = FVector(Speed, 0, 0); P.From = 0.4f; P.Grow = 0.15f; P.To = 0.85f;
+			}
+		}
+		// la traînée de peinture au sol, qui apparaît derrière elle
+		const int32 Stains = FMath::Clamp(FMath::CeilToInt(Length / 150.f), 3, 12);
+		for (int32 i = 0; i < Stains; ++i)
+		{
+			const float K = (i + 0.5f) / Stains, T = Width / 200.f * FMath::FRandRange(0.55f, 0.85f);
+			FArcFxPart& P = F->Add(TEXT("mare"), FVector(Length * K, Width * FMath::FRandRange(-0.2f, 0.2f), 3.f + i * 0.5f), FVector(T, T, 0.5f), i % 2 ? Color : Deep, 0.15f, 0.9f, Run * K);
+			P.Grow = 0.15f; P.To = 0.f;
+		}
+	}
+
 	void Machoires(UWorld* W, const FVector& Loc, float Radius, float Delay, const FLinearColor& Color)
 	{
 		AArcFx* F = AArcFx::Spawn(W, Loc, Delay + 0.5f);
@@ -294,6 +352,11 @@ void AArcPeinture::MulticastCouleurs_Implementation(FVector Loc, float Radius)
 void AArcPeinture::MulticastMachoires_Implementation(FVector Loc, float Radius, float Delay, FLinearColor Color)
 {
 	ArcPeint::Machoires(GetWorld(), Loc, Radius, Delay, Color);
+}
+
+void AArcPeinture::MulticastVague_Implementation(FVector Loc, float Yaw, float Length, float Width, float Speed, FLinearColor Color)
+{
+	ArcPeint::Vague(GetWorld(), Loc, Yaw, Length, Width, Speed, Color);
 }
 
 void AArcPeinture::StepOut(const FVector& Dir)
@@ -462,7 +525,7 @@ void AArcCavalier::StartMove(EArcCavMove M, float Seconds)
 	Current = M;
 	MoveLeft = Seconds;
 	SpeedMul = M == EArcCavMove::Charge ? Toile::ChargeSpeed / BaseSpeed : bOnFoot ? 0.42f : 1.f;
-	if (M == EArcCavMove::Marche) Pause = bOnFoot ? 0.9f : 0.6f;
+	if (M == EArcCavMove::Marche) Pause = (bOnFoot ? 0.9f : 0.6f) / Toile::Faster;
 }
 
 void AArcCavalier::Fight(float Dt)
@@ -698,6 +761,7 @@ void AArcCri::Fight(float Dt)
 {
 	bControlImmune = MoveLeft > 0.f;
 	ScreamCd -= Dt;
+	GreatCd -= Dt;
 	RunLeft -= Dt;
 	if (!CanAct())
 	{
@@ -707,18 +771,35 @@ void AArcCri::Fight(float Dt)
 	if (MoveLeft > 0.f)
 	{
 		MoveLeft -= Dt;
-		if (MoveLeft <= 0.f) Scream();
+		if (MoveLeft <= 0.f) { if (bGreat) GreatScream(); else Scream(); }
 		return;
 	}
 	if (AfterLeft > 0.f) { AfterLeft -= Dt; return; }
 
 	const FVector Here = GetActorLocation();
 	AArcCharacterBase* P = Prey(Dt, 0.5f);
+	if (P && GreatCd <= 0.f)
+	{
+		GreatCd = Toile::GreatEvery;
+		ScreamCd = Toile::GreatWarning + Toile::ScreamEvery * 0.5f;
+		bGreat = true;
+		MoveLeft = Toile::GreatWarning;
+		GetCharacterMovement()->StopMovementImmediately();
+		Anim->ServerPlay(EArcMonsterAct::CriHurle, Toile::GreatWarning);
+		if (AArcGameState* GS = ArcRules::GS(this))
+		{
+			GS->MulticastTelegraph(Feet(), Toile::GreatNear, Toile::GreatWarning);
+			if (!bToldGreat) GS->MulticastAnnounce(TEXT("Le grand cri !"), TEXT("Toute la salle l'entend : sortez du cercle pour avoir moins mal"), Toile::Orange);
+		}
+		bToldGreat = true;
+		return;
+	}
 	if (P && ScreamCd <= 0.f && FVector::Dist2D(P->GetActorLocation(), Here) < Toile::ScreamRange * 0.8f)
 	{
 		ScreamYaw = (P->GetActorLocation() - Here).Rotation().Yaw;
 		SetActorRotation(FRotator(0, ScreamYaw, 0));
 		GetCharacterMovement()->StopMovementImmediately();
+		bGreat = false;
 		MoveLeft = Toile::ScreamWarning;
 		ScreamCd = Toile::ScreamEvery;
 		Anim->ServerPlay(EArcMonsterAct::CriHurle, Toile::ScreamWarning);
@@ -744,6 +825,24 @@ void AArcCri::Scream()
 	for (AArcCharacterBase* C : HitSector(ScreamYaw, Toile::ScreamRange, Toile::ScreamAngle, H)) C->AddStatus(EArcStatus::Slowed, 1.5f);
 	MulticastOndes(GetActorLocation() + FVector(0, 0, 55), ScreamYaw, Toile::ScreamRange, Toile::ScreamAngle, Toile::Orange, Toile::Night);
 	AfterLeft = 0.5f;
+}
+
+void AArcCri::GreatScream()
+{
+	const FVector Here = GetActorLocation();
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Here, Toile::GreatReach))
+	{
+		if (!IsEnemyOf(C)) continue;
+		const bool bNear = FVector::Dist2D(C->GetActorLocation(), Here) < Toile::GreatNear;
+		FArcHit H;
+		H.Damage = bNear ? Toile::GreatNearDamage : Toile::GreatFarDamage;
+		H.Push = bNear ? 700.f : 0.f;
+		H.From = Here;
+		C->ReceiveHit(H, this);
+		if (bNear) C->AddStatus(EArcStatus::Slowed, 1.5f);
+	}
+	MulticastOndes(Here + FVector(0, 0, 55), GetActorRotation().Yaw, Toile::GreatShown, 360.f, Toile::Orange, Toile::Night);
+	AfterLeft = 0.7f;
 }
 
 // =================================================================================================
@@ -778,6 +877,8 @@ FString AArcCopie::GetStateLine() const
 {
 	if (HasStatus(EArcStatus::Shielded)) return TEXT("Protégé : la moitié des dégâts");
 	if (Current == EArcCopieMove::Machoires) return TEXT("Mâchoires : sortez du cercle !");
+	if (Current == EArcCopieMove::Vague) return TEXT("Vague de peinture : écartez-vous !");
+	if (Current == EArcCopieMove::Disparait) return TEXT("Il change de place !");
 	switch (Brush)
 	{
 	case EArcElement::Fire: return TEXT("Pinceau de feu");
@@ -803,7 +904,7 @@ void AArcCopie::StartMove(EArcCopieMove M, float Seconds)
 {
 	Current = M;
 	MoveLeft = Seconds;
-	if (M == EArcCopieMove::Marche) Pause = GetHealthPct() < 0.5f ? 0.45f : 0.8f;
+	if (M == EArcCopieMove::Marche) Pause = GetHealthPct() < 0.5f ? Toile::CopyPauseLow : Toile::CopyPause;
 }
 
 void AArcCopie::NextColor()
@@ -816,11 +917,14 @@ void AArcCopie::NextColor()
 
 void AArcCopie::Fight(float Dt)
 {
-	bControlImmune = Current == EArcCopieMove::Protege;
+	bControlImmune = Current == EArcCopieMove::Protege || Current == EArcCopieMove::Disparait;
+	CountLosses();
+	RollWave(Dt); // une fois partie, la vague ne dépend plus d'elle
 	MoveLeft -= Dt;
 	Pause -= Dt;
 	JawCd -= Dt;
 	ShieldCd -= Dt;
+	WaveCd -= Dt;
 	if (!CanAct())
 	{
 		if (Current != EArcCopieMove::Marche) StartMove(EArcCopieMove::Marche);
@@ -839,6 +943,7 @@ void AArcCopie::Fight(float Dt)
 	{
 	case EArcCopieMove::Marche:
 		Face(At, Dt, 7.f);
+		if (bHurtBadly) { StartBlink(); break; }
 		if (Dist > Toile::BrushRange * 0.6f) Approach(At, Dt, 1.f);
 		if (Pause > 0.f) break;
 		if (ShieldCd <= 0.f && GetHealthPct() < 0.85f)
@@ -856,6 +961,7 @@ void AArcCopie::Fight(float Dt)
 			if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(JawAt, Toile::JawRadius, Toile::JawWarning);
 			MulticastMachoires(JawAt, Toile::JawRadius, Toile::JawWarning, Arc::ElementColor(Brush));
 		}
+		else if (WaveCd <= 0.f && Dist < Toile::WaveMax * 0.8f) AimWave(At);
 		else if (Dist < Toile::BrushRange * 0.85f)
 		{
 			StrikeYaw = (At - GetActorLocation()).Rotation().Yaw;
@@ -882,6 +988,14 @@ void AArcCopie::Fight(float Dt)
 
 	case EArcCopieMove::Jet:
 		if (MoveLeft <= 0.f) { LandJet(); StartMove(EArcCopieMove::Marche); }
+		break;
+
+	case EArcCopieMove::Vague:
+		if (MoveLeft <= 0.f) { LaunchWave(); StartMove(EArcCopieMove::Marche); }
+		break;
+
+	case EArcCopieMove::Disparait:
+		if (MoveLeft <= 0.f) { LandBlink(); StartMove(EArcCopieMove::Marche); }
 		break;
 
 	case EArcCopieMove::Protege:
@@ -951,4 +1065,110 @@ void AArcCopie::LandJet()
 	}
 	ArcRules::ElementAt(GetWorld(), JetAt, Toile::JetRadius, Brush, this, Toile::JetDamage * 0.5f);
 	NextColor();
+}
+
+void AArcCopie::AimWave(const FVector& At)
+{
+	const FVector Here = GetActorLocation();
+	WaveCd = Toile::WaveEvery;
+	WaveDir = (At - Here).GetSafeNormal2D();
+	if (WaveDir.IsNearlyZero()) WaveDir = GetActorForwardVector();
+	SetActorRotation(FRotator(0, WaveDir.Rotation().Yaw, 0));
+	GetCharacterMovement()->StopMovementImmediately();
+	WaveFrom = Feet();
+	// la bande d'alerte s'arrête au mur, comme la vague
+	WaveLength = 300.f;
+	while (WaveLength < Toile::WaveMax && AArcArena::IsInside(Here + WaveDir * (WaveLength + 60.f))) WaveLength += 60.f;
+	StartMove(EArcCopieMove::Vague, Toile::WaveWarning);
+	Anim->ServerPlay(EArcMonsterAct::PeintreJet, Toile::WaveWarning);
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraphLine(WaveFrom, WaveFrom + WaveDir * WaveLength, Toile::WaveWidth, Toile::WaveWarning + WaveLength / Toile::WaveSpeed);
+}
+
+void AArcCopie::LaunchWave()
+{
+	WaveFront = 0.f;
+	WaveElement = Brush;
+	Soaked.Reset();
+	MulticastVague(WaveFrom, WaveDir.Rotation().Yaw, WaveLength, Toile::WaveWidth, Toile::WaveSpeed, Arc::ElementColor(WaveElement));
+	NextColor();
+}
+
+void AArcCopie::RollWave(float Dt)
+{
+	if (WaveFront < 0.f) return;
+	const float Before = WaveFront;
+	WaveFront += Toile::WaveSpeed * Dt;
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), WaveFrom + WaveDir * WaveFront, Toile::WaveWidth))
+	{
+		if (!IsEnemyOf(C) || Soaked.Contains(C)) continue;
+		const FVector To = (C->GetActorLocation() - WaveFrom) * FVector(1, 1, 0);
+		const float Along = FVector::DotProduct(To, WaveDir), Body = C->GetSimpleCollisionRadius();
+		// tout ce que le rouleau a balayé depuis l'image d'avant
+		if (Along < Before - 60.f - Body || Along > FMath::Min(WaveFront, WaveLength) + Body) continue;
+		if ((To - WaveDir * Along).Size() > Toile::WaveWidth * 0.5f + Body * 0.5f) continue;
+		Soaked.Add(C);
+		FArcHit H;
+		// divisé par ce que ReceiveHit va multiplier : les dégâts demandés sont exacts
+		H.Damage = (Toile::WaveDamage + Toile::WaveShare * C->GetMaxHealth()) / FMath::Max(0.01f, OutgoingDamageMul(WaveElement));
+		H.Element = WaveElement;
+		H.Push = 500.f;
+		H.From = C->GetActorLocation() - WaveDir * 100.f;
+		C->ReceiveHit(H, this);
+	}
+	if (WaveFront >= WaveLength) WaveFront = -1.f;
+}
+
+void AArcCopie::CountLosses()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Life = GetHealth();
+	if (LastLife > Life) Losses.Add(FVector2D(Now, LastLife - Life));
+	LastLife = Life;
+	double Lost = 0.0;
+	for (int32 i = Losses.Num() - 1; i >= 0; --i)
+	{
+		if (Now - Losses[i].X > Toile::BlinkWindow) Losses.RemoveAt(i);
+		else Lost += Losses[i].Y;
+	}
+	if (Lost > GetMaxHealth() * Toile::BlinkShare) bHurtBadly = true;
+}
+
+void AArcCopie::StartBlink()
+{
+	bHurtBadly = false;
+	Losses.Reset(); // le compte repart de zéro
+	// elle réapparaît contre un héros au hasard, de préférence loin d'ici
+	const FVector Here = GetActorLocation();
+	const TArray<AArcCharacterBase*> All = LivingHeroes();
+	const FVector Near = All.Num() > 0 ? All[FMath::RandRange(0, All.Num() - 1)]->GetActorLocation() : AArcArena::BossSpot();
+	BlinkAt = Here;
+	float Best = -1.f;
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const FVector Spot = AArcArena::Safe(Near + FRotator(0, i * 45.f, 0).Vector() * 170.f, GetSimpleCollisionRadius() + 20.f);
+		const float Far = FVector::Dist2D(Spot, Here) + FMath::FRandRange(0.f, 100.f);
+		if (Far > Best) { Best = Far; BlinkAt = Spot; }
+	}
+	BlinkAt.Z = AArcArena::FloorHeight(BlinkAt);
+	GetCharacterMovement()->StopMovementImmediately();
+	StartMove(EArcCopieMove::Disparait, Toile::BlinkWarning);
+	Anim->ServerPlay(EArcMonsterAct::PeintreProtege, Toile::BlinkWarning);
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(BlinkAt, Toile::BlinkRadius, Toile::BlinkWarning);
+}
+
+void AArcCopie::LandBlink()
+{
+	MulticastCouleurs(GetActorLocation(), 170.f);
+	SetActorLocation(BlinkAt + FVector(0, 0, GetSimpleCollisionHalfHeight() + 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+	MulticastCouleurs(GetActorLocation(), 200.f);
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), BlinkAt, Toile::BlinkRadius))
+	{
+		if (!IsEnemyOf(C)) continue;
+		FArcHit H;
+		H.Damage = Toile::BlinkDamage;
+		H.Push = 450.f;
+		H.From = BlinkAt;
+		C->ReceiveHit(H, this);
+	}
+	Target = FindTarget();
 }

@@ -1,4 +1,5 @@
 ﻿#include "ArcBosses.h"
+#include "ArcBalanceCore.h"
 #include "ArcMonsterAnim.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
@@ -92,6 +93,18 @@ void AArcBossOctopus::OnTentacleKilled()
 	if (!bSurfaced && KilledThisDive >= 2) SetSurfaced(true);
 }
 
+/** Premier boss de la tour : Benjamin l'a trouvé trop fort (moins de tentacules côte à côte, moins de flaques de poison). */
+namespace Matriarche
+{
+	constexpr float TentacleGap = 450.f;      // distance entre deux tentacules (son bassin fait 620 de rayon)
+	constexpr float DiveEvery = 5.5f, SurfaceEvery = 8.f; // entre deux invocations
+	constexpr float InkEvery = 22.f;
+	constexpr float InkRadius = 200.f, InkTime = 5.f;     // les flaques
+	constexpr int32 PuddleEvery = 3;          // un crachat sur trois laisse une flaque, une seule
+	/** Tentacules debout en même temps : 3 seul, 4 à deux ou trois, 5 à quatre. */
+	inline int32 MaxTentacles(int32 Heroes) { return 3 + Heroes / 2; }
+}
+
 void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 {
 	UWorld* W = GetWorld();
@@ -112,6 +125,34 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 	}
 	const FVector Jitter = Best + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 0);
 	if (AArcWater::FindAt(W, Jitter, -40.f)) Best = Jitter; // un tentacule sort de l'eau, jamais du sol
+	// jamais deux côte à côte : si la place est prise, le point libre du bassin le plus proche du héros, sinon il ne sort pas
+	TArray<FVector> Taken = Rising;
+	for (TActorIterator<AArcMonster> It(W); It; ++It)
+	{
+		if (!It->IsDead() && !It->IsServant() && It->Kind == EArcMonsterKind::Tentacule) Taken.Add(It->GetActorLocation());
+	}
+	auto IsFree = [&Taken](const FVector& P)
+	{
+		return !Taken.ContainsByPredicate([&P](const FVector& T) { return FVector::Dist2D(P, T) < Matriarche::TentacleGap; });
+	};
+	if (!IsFree(Best))
+	{
+		const FVector Wanted = Near ? Near->GetActorLocation() : Best;
+		bool bFound = false;
+		BestD = TNumericLimits<float>::Max();
+		for (TActorIterator<AArcWater> It(W); It; ++It)
+		{
+			if (It->bMurky || (Home && It->Group != Home->Group)) continue;
+			for (int32 i = 0; i < 4; ++i)
+			{
+				const FVector P = It->RandomPoint();
+				const float D = FVector::Dist2D(P, Wanted);
+				if (D < BestD && IsFree(P) && AArcWater::FindAt(W, P, -40.f)) { BestD = D; Best = P; bFound = true; }
+			}
+		}
+		if (!bFound) return;
+	}
+	Rising.Add(Best);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastTelegraph(Best, 220.f, 1.0f);
@@ -121,6 +162,7 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 	FTimerHandle T;
 	W->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this, Best, HM, DM]()
 	{
+		Rising.Remove(Best);
 		if (IsDead()) return;
 		const FArcMonsterDef& D = Def(EArcMonsterKind::Tentacule);
 		AArcMonster* Tm = SpawnMonster(GetWorld(), EArcMonsterKind::Tentacule, Best + FVector(0, 0, -D.HalfHeight - 10.f + 120.f), HM * 0.125f, DM);
@@ -169,24 +211,27 @@ void AArcBossOctopus::ThinkAI(float Dt)
 
 	if (TentacleCd <= 0.f)
 	{
-		TentacleCd = (bSurfaced ? 6.f : 4.f) / Rage;
-		const int32 N = FMath::Min(1 + Heroes.Num() / 2 + (GetHealthPct() < 0.5f ? 1 : 0), 7 - Alive);
+		TentacleCd = (bSurfaced ? Matriarche::SurfaceEvery : Matriarche::DiveEvery) / Rage;
+		const int32 N = FMath::Min(1 + Heroes.Num() / 2 + (GetHealthPct() < 0.5f ? 1 : 0), Matriarche::MaxTentacles(Heroes.Num()) - Alive - Rising.Num());
 		if (N > 0) Anim->ServerPlay(EArcMonsterAct::PieuvreInvoque, 1.f);
 		for (int32 i = 0; i < N; ++i) SummonTentacle(Heroes[FMath::RandRange(0, Heroes.Num() - 1)]);
 	}
 
 	if (InkCd <= 0.f)
 	{
-		InkCd = 16.f;
+		InkCd = Matriarche::InkEvery;
 		Anim->ServerPlay(EArcMonsterAct::PieuvreEncre, 0.f);
 		// l'encre ne se mélange pas à l'eau : elle retombe au sec, sous les héros, et l'eau devient l'abri
-		for (AArcCharacterBase* T : Heroes)
+		// une flaque pour deux héros, jamais tous à la fois
+		const int32 First = FMath::RandRange(0, Heroes.Num() - 1);
+		for (int32 i = 0; i < (Heroes.Num() + 1) / 2; ++i)
 		{
+			AArcCharacterBase* T = Heroes[(First + i) % Heroes.Num()];
 			FArcZoneSpec Z;
 			Z.Kind = EArcZoneKind::Toxic;
 			Z.Element = EArcElement::Poison;
-			Z.Radius = 240.f;
-			Z.Duration = 7.f;
+			Z.Radius = Matriarche::InkRadius;
+			Z.Duration = Matriarche::InkTime;
 			Z.Delay = 1.f;
 			ArcRules::SpawnZone(GetWorld(), T->GetActorLocation(), Z, this);
 			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), T->GetActorLocation()), Z.Radius, Z.Delay);
@@ -214,12 +259,14 @@ void AArcBossOctopus::ThinkAI(float Dt)
 			A.Element = EArcElement::Poison;
 			A.Life = 4.f;
 			A.Color = FLinearColor(0.25f, 0.6f, 0.1f);
-			A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = 260; A.LeaveDuration = 7;
+			A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = Matriarche::InkRadius; A.LeaveDuration = Matriarche::InkTime;
+			const bool bPuddle = Spits++ % Matriarche::PuddleEvery == 0;
 			const FVector From = GetActorLocation() + FVector(0, 0, 150);
 			FVector Dir = T->GetActorLocation() - From;
 			Dir.Z = 0;
 			for (int32 i = -1; i <= 1; ++i)
 			{
+				A.bLeaveZone = bPuddle && i == 0;
 				AArcProjectile::Launch(GetWorld(), A, From + Dir.GetSafeNormal() * 300.f - FVector(0, 0, 150), Dir.GetSafeNormal().RotateAngleAxis(i * 12.f, FVector::UpVector), this, 1.f);
 			}
 		}
@@ -452,7 +499,7 @@ void AArcBossDragon::TickBreath(float Dt)
 		if (!Breath.Touches(From, BreathTime, { float(L.X), float(L.Y) }, C->GetSimpleCollisionRadius())) continue;
 		Burnt.Add(C);
 		FArcHit H;
-		H.Damage = (Breath.bSky ? 34.f : 36.f) * DamageMul;
+		H.Damage = Breath.bSky ? 53.f : 56.f;
 		H.Element = EArcElement::Fire;
 		H.From = GetActorLocation();
 		C->ReceiveHit(H, this);
@@ -464,9 +511,9 @@ void AArcBossDragon::TickBreath(float Dt)
 		const ArcVorgath::FEmber& E = Fires[BreathStep];
 		const FVector P = ArcRules::GroundPoint(W, FVector(E.P.X, E.P.Y, Breath.Ground));
 		FArcZoneSpec Z;
-		Z.Kind = EArcZoneKind::Fire; Z.Radius = E.R; Z.Duration = 4.f; Z.Dps = 14.f * DamageMul; Z.Element = EArcElement::Fire;
+		Z.Kind = EArcZoneKind::Fire; Z.Radius = E.R; Z.Duration = 4.f; Z.Dps = 22.f; Z.Element = EArcElement::Fire;
 		ArcRules::SpawnZone(W, P, Z, this); // avant le reste, qui sécherait la flaque censée l'arrêter
-		ArcRules::ElementAt(W, P, E.R, EArcElement::Fire, this, 24.f * DamageMul);
+		ArcRules::ElementAt(W, P, E.R, EArcElement::Fire, this, 38.f);
 	}
 	if (BreathTime >= Breath.Sweep() + 0.1f) bBreathing = false; // l'image finit toute seule
 }
@@ -526,26 +573,25 @@ void AArcBossDragon::Strike(ArcVorgath::EMove Move)
 	}
 	MulticastWarn(Here, Yaw, uint8(Move));
 
-	const float DM = DamageMul;
 	FTimerHandle Handle;
-	W->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Move, At, Yaw, ClawYaw, Here, Bite, DM]()
+	W->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Move, At, Yaw, ClawYaw, Here, Bite]()
 	{
 		if (!CanAct()) return;
 		for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Here, ArcVorgath::BiteAhead + ArcVorgath::BiteRadius + 60.f))
 		{
 			const FVector L = C->GetActorLocation();
 			if (!IsEnemyOf(C) || !ArcVorgath::Reaches(Move, At, Yaw, { float(L.X), float(L.Y) }, C->GetSimpleCollisionRadius())) continue;
-			FArcHit H;
+			FArcHit H; // ReceiveHit y ajoute DamageMul
 			H.From = Here;
-			if (Move == EMove::Morsure) { H.Damage = 38.f * DM; H.bHeavy = true; H.Push = 600.f; }
-			else if (Move == EMove::Queue) { H.Damage = 26.f * DM; H.Push = 750.f; H.Stun = 0.25f; }
-			else { H.Damage = 28.f * DM; H.Push = 500.f; }
+			if (Move == EMove::Morsure) { H.Damage = 60.f; H.bHeavy = true; H.Push = 600.f; }
+			else if (Move == EMove::Queue) { H.Damage = 41.f; H.Push = 750.f; H.Stun = 0.25f; }
+			else { H.Damage = 44.f; H.Push = 500.f; }
 			C->ReceiveHit(H, this);
 		}
 		AArcGameState* G = ArcRules::GS(this);
 		if (!G) return;
 		if (Move == EMove::Morsure) G->MulticastBurst(Bite, 200.f, FLinearColor(1.f, 0.8f, 0.6f));
-		else if (Move == EMove::Queue) G->MulticastRing(Here, 680.f, ArcLisible::Danger);
+		else if (Move == EMove::Queue) G->MulticastRing(Here, ArcVorgath::TailRadius * 1.1f, ArcLisible::Danger);
 		else
 		{
 			G->MulticastSlash(Here + FVector(0, 0, 80), FRotator(0, ClawYaw, 0).Vector(), ArcVorgath::ClawRange, ArcVorgath::ClawAngle, ArcLisible::Danger);
@@ -609,7 +655,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		AddsCd = 22.f;
 		for (int32 i = 0; i < 3; ++i)
 		{
-			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(Nest + FVector(FMath::FRandRange(-1100.f, 1100.f), FMath::FRandRange(-1100.f, 1100.f), 300.f), 40.f), 1.f, DamageMul);
+			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(Nest + FVector(FMath::FRandRange(-1100.f, 1100.f), FMath::FRandRange(-1100.f, 1100.f), 300.f), 40.f), 1.f, DamageMul / ArcBalance::BossMight(4));
 		}
 	}
 
@@ -643,7 +689,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 			StateTime = 0.f;
 			if (GS)
 			{
-				MulticastWarnLanding(LandPoint, 600.f, 1.8f);
+				MulticastWarnLanding(LandPoint, ArcVorgath::LandRadius, 1.8f);
 				GS->MulticastAnnounce(TEXT("Vorgath plonge !"), TEXT("C'est le moment de frapper"), FLinearColor(1.f, 0.45f, 0.1f));
 			}
 		}
@@ -659,15 +705,15 @@ void AArcBossDragon::ThinkAI(float Dt)
 			StateTime = 0.f;
 			Brain.Land(FMath::Rand()); // il laisse le temps d'accourir
 			Target = FindTarget();
-			for (AArcCharacterBase* C : ArcRules::CharactersIn(W, LandPoint, 600.f))
+			for (AArcCharacterBase* C : ArcRules::CharactersIn(W, LandPoint, ArcVorgath::LandRadius))
 			{
 				if (!IsEnemyOf(C)) continue;
-				FArcHit H; H.Damage = 40.f * DamageMul; H.Push = 1100.f; H.Stun = 0.5f; H.From = LandPoint; H.bHeavy = true;
+				FArcHit H; H.Damage = 63.f; H.Push = 1100.f; H.Stun = 0.5f; H.From = LandPoint; H.bHeavy = true;
 				C->ReceiveHit(H, this);
 			}
 			if (GS)
 			{
-				GS->MulticastRing(LandPoint, 750.f, ArcLisible::Danger);
+				GS->MulticastRing(LandPoint, ArcVorgath::LandRadius * 1.1f, ArcLisible::Danger);
 				GS->MulticastBurst(LandPoint, 380.f, FLinearColor(0.6f, 0.45f, 0.3f));
 			}
 		}

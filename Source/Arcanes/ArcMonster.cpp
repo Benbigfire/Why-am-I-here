@@ -1,4 +1,5 @@
 ﻿#include "ArcMonster.h"
+#include "ArcBalanceCore.h"
 #include "ArcModel.h"
 #include "ArcMonsterAnim.h"
 #include "ArcVoix.h"
@@ -165,6 +166,11 @@ void AArcMonster::BeginPlay()
 		bBones = D.bBones;
 		bAquatic = D.bAquatic;
 		Armor = D.bMetal ? 0.3f : 0.f;
+		if (bBoss && Kind != EArcMonsterKind::Pieuvre)
+		{
+			const bool bCanvas = Kind == EArcMonsterKind::Cavalier || Kind == EArcMonsterKind::Cri || Kind == EArcMonsterKind::Copie;
+			Armor = FMath::Max(Armor, bCanvas ? ArcBalance::CanvasArmor : ArcBalance::BossArmor); // l'armure du cavalier vaut déjà un peu plus
+		}
 		AttackCd = FMath::FRandRange(0.5f, 1.5f);
 		SpecialCd = FMath::FRandRange(3.f, 6.f);
 	}

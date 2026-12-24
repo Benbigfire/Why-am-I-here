@@ -42,10 +42,10 @@ namespace ArcForge
 	constexpr float HeadTop = 385.f;                       // le haut de sa tête, flammes comprises : la caméra le garde à l'image
 
 	// ----- Attaques -----
-	constexpr float SweepRange = 440.f, SweepHalf = 78.f, SweepWarn = 0.85f, SweepRest = 0.75f;
-	constexpr float SlamAhead = 340.f, SlamRadius = 230.f, SlamWarn = 1.2f, SlamRest = 1.1f, SlamEvery = 6.5f;
-	constexpr float WaveReach = 820.f, WaveSpeed = 760.f, WaveThick = 70.f;
-	constexpr float KickWarn = 1.15f, KickReach = 210.f, KickRest = 1.1f, KickEvery = 26.f; // super rare
+	constexpr float SweepRange = 572.f, SweepHalf = 78.f, SweepWarn = 1.05f, SweepRest = 0.75f;
+	constexpr float SlamAhead = 340.f, SlamRadius = 300.f, SlamWarn = 1.2f, SlamRest = 1.1f, SlamEvery = 6.5f;
+	constexpr float WaveReach = 1066.f, WaveSpeed = 760.f, WaveThick = 70.f;
+	constexpr float KickWarn = 1.15f, KickReach = 273.f, KickRest = 1.1f, KickEvery = 26.f; // super rare
 	constexpr float KickNear = 380.f, KickFar = 1300.f, KickChance = 0.25f;
 
 	// ----- Suivi : pendant qu'il arme son coup, il corrige un peu sa visée, puis elle se fige pour laisser le temps d'esquiver -----

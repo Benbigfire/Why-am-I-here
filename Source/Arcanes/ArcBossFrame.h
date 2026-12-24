@@ -15,7 +15,7 @@ namespace ArcBossFrame
 	{
 		using namespace ArcCouchFrame;
 		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = std::tan(Rad(FovDeg) * 0.5f) / Aspect;
-		FFrame F = From;
+		ArcCouchFrame::FFrame F = From; // Unreal a aussi un FFrame
 		for (;;)
 		{
 			// place de la caméra, vers le fond : assez loin pour sa tête, pas trop pour les pieds des héros

@@ -194,7 +194,7 @@ namespace ArcMAnim
 			ActAge += Dt;
 			const bool bBreath = Act == EAct::DragonBalaieG || Act == EAct::DragonBalaieD;
 			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : bBreath ? BreathTime + 1.6f : 2.5f)) Act = EAct::Aucun;
-			if ((In.bStunned || In.bDancing) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
+			if ((In.bStunned || In.bDancing || In.bAsleep) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
 		}
 		const float K = Sat(Dt * 9.f);
 		Move += ((In.Speed > 25.f ? 1.f : 0.f) - Move) * K;
@@ -205,6 +205,7 @@ namespace ArcMAnim
 		Water += ((In.bInWater ? 1.f : 0.f) - Water) * Sat(Dt * 4.f);
 		StunAge = In.bStunned ? StunAge + Dt : 0.f;
 		DanceW += ((In.bDancing ? 1.f : 0.f) - DanceW) * K;
+		SleepW += ((In.bAsleep ? 1.f : 0.f) - SleepW) * Sat(Dt * (In.bAsleep ? 4.f : 14.f)); // il glisse dans le sommeil, il en sort d'un bond
 		DanceAge = In.bDancing || DanceW > 0.01f ? DanceAge + Dt : 0.f;
 
 		if (In.Boss != Boss) { Boss = In.Boss; BossAge = 0.f; }
@@ -259,6 +260,7 @@ namespace ArcMAnim
 		else if (In.bFrozen) Face = EFace::Peur;
 		else if (In.bStunned) Face = EFace::Touche;
 		else if (In.bDancing) Face = EFace::Content; // il ne peut pas s'en empêcher
+		else if (In.bAsleep) Face = EFace::Content; // les yeux fermés, il sourit
 		else if (bBusy) Face = EFace::Attaque;
 		else if (In.bBurning) Face = EFace::Peur;
 		else if (bGloat) Face = EFace::Content; // fier de son coup
@@ -314,6 +316,17 @@ namespace ArcMAnim
 				L(EPiece::BrasD).Move(0.f, 0.f, (14.f - 22.f * Side) * DanceW);
 				L(EPiece::JambeG).Move(0.f, 0.f, 10.f * Max0(Side) * DanceW);
 				L(EPiece::JambeD).Move(0.f, 0.f, 10.f * Max0(-Side) * DanceW);
+			}
+			// Endormi : tassé sur lui-même, la tête tombe, tout le corps respire lentement.
+			if (SleepW > 0.01f)
+			{
+				const float Breath = std::sin(Time * 2.1f);
+				L(EPiece::Corps).Squash(1.f - (0.20f - 0.07f * Breath) * SleepW);
+				L(EPiece::Corps).Rot(9.f * SleepW, 0.f, 7.f * SleepW);
+				L(EPiece::Tete).Move(0.f, 0.f, (-7.f + 3.f * Breath) * SleepW);
+				L(EPiece::Tete).Rot((17.f - 5.f * Breath) * SleepW, 0.f, 26.f * SleepW);
+				L(EPiece::BrasG).Move(0.f, 0.f, -12.f * SleepW);
+				L(EPiece::BrasD).Move(0.f, 0.f, -12.f * SleepW);
 			}
 			// Électrifié : il vibre de partout, bras en l'air.
 			if (ShockW > 0.01f)

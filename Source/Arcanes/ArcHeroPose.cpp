@@ -770,6 +770,15 @@ namespace ArcHeroPose
 					.At(0.70f, Accelere).Pos(BrasD, 6, 2, -12).Rot(Corps, 4, -6, -4).Sq(Corps, -0.05f)
 					.Rest(0.98f, Depasse).C
 			};
+			// Berceuse : il berce la guitare dans ses bras comme un bébé, puis s'endort presque dessus.
+			B["berceuse"] = {
+				FMaker().At(0.16f, Freine).Face(Content).Rot(Corps, 4, 0, 13).Rot(Tete, 8, -14, 16).Pos(Arme, 6, 0, 12).Rot(Arme, 0, 0, -16).Pos(BrasG, 12, 2, 8).Pos(BrasD, 12, -2, 2)
+					.At(0.46f).Hit().Rot(Corps, 4, 0, -13).Rot(Tete, 8, 10, -14).Rot(Arme, 0, 0, 14).Pos(BrasG, 12, 2, 2).Pos(BrasD, 12, -2, 8)
+					.At(0.78f).Rot(Corps, 4, 0, 11).Rot(Tete, 10, -10, 16).Rot(Arme, 0, 0, -12).Pos(BrasG, 12, 2, 8).Pos(BrasD, 12, -2, 2)
+					.At(1.02f).Rot(Corps, 10, 0, 0).Rot(Tete, 26, 0, 8).Sq(Corps, -0.12f).Rot(Arme, 0, 0, 0)
+					.At(1.18f, Freine).Rot(Tete, -8, 0, 0).Sq(Corps, 0.06f).Face(Touche) // il se réveille en sursaut
+					.Rest(1.45f, Depasse).C
+			};
 			// Changer de mode : la guitare fait un tour, il la rattrape de l'autre humeur.
 			const auto Flip = [](EFace F, float Turn) {
 				return FMaker().At(0.06f, Freine).Sq(Corps, -0.12f).Pos(BrasD, 4, 8, -10).Pos(BrasG, 6, -8, -8)

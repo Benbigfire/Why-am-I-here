@@ -24,6 +24,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Frénésie | `Frenzy` | `#FF4C93` | `effets/T_Effet_Frenzy.png` |
 | Rythme | `Haste` | `#FFE9A8` | `effets/T_Effet_Haste.png` |
 | Danse | `Dancing` | `#FF9AE0` | `effets/T_Effet_Dancing.png` |
+| Endormi | `Asleep` | `#A8A8FF` | `effets/T_Effet_Asleep.png` |
 | Soin | `Heal` | `#4FD983` | `effets/T_Effet_Heal.png` |
 | Recul | `Push` | `#F0DFC0` | `effets/T_Effet_Push.png` |
 
@@ -61,6 +62,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Fiesta | musicien | Frenzy, Haste | `sorts/T_Sort_fiesta.png` |
 | Danse macabre | musicien | Dancing | `sorts/T_Sort_danse_macabre.png` |
 | Écho | musicien | - | `sorts/T_Sort_echo.png` |
+| Berceuse | musicien | Asleep | `sorts/T_Sort_berceuse.png` |
 | Rayon de vie | necromancien | Heal | `sorts/T_Sort_drain.png` |
 | Levée des morts | necromancien | - | `sorts/T_Sort_relever.png` |
 | Lance de sang | necromancien | Bleeding, Heal | `sorts/T_Sort_lance_sang.png` |
@@ -103,6 +105,7 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Fiesta | `ameliorations/T_Amel_buffet.png`, `ameliorations/T_Amel_fanfare.png`, `ameliorations/T_Amel_piste_folle.png` |
 | Danse macabre | `ameliorations/T_Amel_cortege.png`, `ameliorations/T_Amel_chant_coq.png`, `ameliorations/T_Amel_bal_vampires.png` |
 | Écho | `ameliorations/T_Amel_oreille_fine.png`, `ameliorations/T_Amel_double_reponse.png`, `ameliorations/T_Amel_a_toi.png` |
+| Berceuse | `ameliorations/T_Amel_sommeil_plomb.png`, `ameliorations/T_Amel_doux_reves.png`, `ameliorations/T_Amel_cauchemar.png` |
 | Levée des morts | `ameliorations/T_Amel_legion.png`, `ameliorations/T_Amel_heros_dechu.png`, `ameliorations/T_Amel_archers_os.png` |
 | Lance de sang | `ameliorations/T_Amel_trident_sang.png`, `ameliorations/T_Amel_soif_sans_fin.png`, `ameliorations/T_Amel_lance_os.png` |
 | Mare de sang | `ameliorations/T_Amel_mare_fidele.png`, `ameliorations/T_Amel_geyser_sang.png`, `ameliorations/T_Amel_mare_peste.png` |

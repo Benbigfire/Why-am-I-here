@@ -43,6 +43,8 @@ public:
 	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source);
 	void ApplyElement(EArcElement El, AArcCharacterBase* Source);
 	void AddStatus(EArcStatus S, float Duration);
+	/** Endort (sauf un boss). Le premier coup direct réveille : multiplié par Blow, il fait aussi éclater le dormeur si Blast > 0. */
+	void FallAsleep(float Duration, float Blow, float Blast, float BlastRadius, AArcCharacterBase* Singer);
 	/** Rend la vie vraiment gagnée. */
 	float Heal(float Amount, bool bShowText = true);
 	void Kill(AArcCharacterBase* Killer);
@@ -215,4 +217,8 @@ private:
 	double NextDouse = 0.0;
 	double SteadyUntil = 0.0;    // boss : résiste aux étourdissements, gels et danses jusque-là
 	double NextSteadyText = 0.0;
+	float SleepBlow = 1.f;       // sommeil : voir FallAsleep
+	float SleepBlast = 0.f;
+	float SleepBlastRadius = 0.f;
+	TWeakObjectPtr<AArcCharacterBase> SleepSinger;
 };

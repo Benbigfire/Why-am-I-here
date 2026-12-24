@@ -47,6 +47,7 @@ enum class EArcStatus : uint8
 	Frenzy,     // Frénésie
 	Haste,      // Rythme : avance et attaque plus vite
 	Dancing,    // Danse : ne peut rien faire d'autre
+	Asleep,     // Endormi : ne fait rien ; le premier coup le réveille et fait bien plus mal
 	MAX UMETA(Hidden)
 };
 

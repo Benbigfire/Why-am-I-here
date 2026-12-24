@@ -284,6 +284,13 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.Hits = 2; }))));
 		O.Add(CoopOnly(Variant(TEXT("echo"), TEXT("a_toi"), TEXT("À toi de jouer !"), TEXT("Ton allié rejoue lui-même son sort, et gagne du rythme."),
 			[](FArcAbility& A) { A.Perk.bFromAlly = true; })));
+
+		O.Add(Better(TEXT("berceuse"), TEXT("sommeil_plomb"), TEXT("Sommeil de plomb"), TEXT("Ils dorment plus longtemps, et le premier coup fait encore plus mal."),
+			[](FArcAbility& A) { A.Sleep += 1.5f; A.SleepBlow += 1.f; }));
+		O.Add(After(TEXT("sommeil_plomb"), Better(TEXT("berceuse"), TEXT("doux_reves"), TEXT("Doux rêves"), TEXT("La berceuse rend aussi de la vie à tous les alliés proches."),
+			[](FArcAbility& A) { A.Heal = 5; A.bHealPct = true; })));
+		O.Add(Variant(TEXT("berceuse"), TEXT("cauchemar"), TEXT("Cauchemar"), TEXT("Un dormeur réveillé éclate et réveille les autres. Coup normal."),
+			[](FArcAbility& A) { A.SleepBlow = 1; A.Perk.EndBlast = 26; A.Perk.EndBlastRadius = 380; }));
 	}
 
 	void AddCommon(TArray<FArcUpgradeDef>& O)

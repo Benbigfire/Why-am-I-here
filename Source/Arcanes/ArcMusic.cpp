@@ -27,6 +27,7 @@ namespace ArcMusicData
 		{ TEXT("grito"), TEXT("toccata") },          // Bach, Toccata en ré mineur
 		{ TEXT("fiesta"), TEXT("cancan") },          // Offenbach, le Galop infernal
 		{ TEXT("danse_macabre"), TEXT("macabre") },  // Saint-Saëns, Danse macabre
+		{ TEXT("berceuse"), TEXT("berceuse") },      // Brahms, la Berceuse
 		{ TEXT("echo"), TEXT("canon") },             // Pachelbel, le Canon en ré : une voix répond à l'autre
 	};
 	/** Un écho ne rejoue ni un déplacement (il jetterait le musicien au contact), ni les pouvoirs du livre, ni un autre écho. */
@@ -218,7 +219,7 @@ bool UArcMusic::Echoed(const FArcAbility& Spell, FArcAbility& Out) const
 	const float Power = Spell.EchoPower * Spell.Boost;
 	Out.SetBoost(Out.Boost * Power); // les dégâts, et les soins d'un sort de soin
 	if (Out.Form != EArcForm::Heal) Out.Heal *= Power;
-	for (float* V : { &Out.SelfHeal, &Out.LifeGain, &Out.Leech, &Out.SelfStatusDur, &Out.ServantLife }) *V *= Power;
+	for (float* V : { &Out.SelfHeal, &Out.LifeGain, &Out.Leech, &Out.SelfStatusDur, &Out.ServantLife, &Out.Dance, &Out.Sleep }) *V *= Power;
 	Out.LifeCost = 0.f;
 	Out.Perk.Echo = 0.f;
 	Out.Perk.Charges = 1;

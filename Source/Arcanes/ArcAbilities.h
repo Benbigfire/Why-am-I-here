@@ -44,6 +44,8 @@ struct FArcAbility
 	float Push = 0.f;
 	float Mark = 0.f;
 	float Dance = 0.f;       // fait danser (nova)
+	float Sleep = 0.f;       // endort (nova) : pas les boss
+	float SleepBlow = 2.f;   // force du coup qui réveille
 	float Heal = 0.f;
 	bool bHealPct = false;   // Heal est en % de la vie maximale de chacun (piñata, fiesta)
 	float SelfHeal = 0.f;

@@ -261,7 +261,11 @@ namespace
 			A6.Windup = 0.30f;
 			A6.Range = 1400; A6.Radius = 420; A6.EchoPower = 0.6f; A6.bCoop = true; A6.Color = FLinearColor(0.35f, 0.75f, 1.f);
 
-			C.Abilities = { A0, A1, A2, A3, A4, A5, A6 };
+			FArcAbility A7 = Make(TEXT("berceuse"), TEXT("Berceuse"), EArcForm::Nova, 14, 35, 0, TEXT("Les petits ennemis s'endorment. Le premier coup fait double dégât."));
+			A7.Windup = 0.45f;
+			A7.Radius = 620; A7.Sleep = 5; A7.Color = FLinearColor(0.45f, 0.45f, 1.f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7 };
 			C.Start = { TEXT("danse"), TEXT("pinata") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -578,6 +582,7 @@ namespace ArcData
 		AddElement(Out, A.Element);
 		if (A.Stun > 0.f) AddEffect(Out, EArcStatus::Stunned, TEXT("Ne peut plus rien faire"), A.Stun);
 		if (A.Dance > 0.f) AddEffect(Out, EArcStatus::Dancing, TEXT("Danse au lieu d'attaquer"), A.Dance);
+		if (A.Sleep > 0.f) AddEffect(Out, EArcStatus::Asleep, TEXT("Dort jusqu'au premier coup (sauf les boss)"), A.Sleep);
 		if (A.Bleed > 0.f) AddEffect(Out, EArcStatus::Bleeding, TEXT("6 dégâts par seconde"), A.Bleed);
 		if (A.Mark > 0.f) AddEffect(Out, EArcStatus::Marked, TEXT("Subit 30 % de dégâts en plus"), A.Mark);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Frenzy) AddEffect(Out, EArcStatus::Frenzy, TEXT("Tu frappes 35 % plus fort"), A.SelfStatusDur);
@@ -622,6 +627,11 @@ namespace ArcData
 			const float Part = A.EchoPower * A.Boost * 100.f;
 			if (A.Hits > 1) return FString::Printf(TEXT("%d fois %.0f %% de la force du sort"), A.Hits, Part);
 			return FString::Printf(TEXT("%.0f %% de la force du sort"), Part);
+		}
+		if (A.Sleep > 0.f)
+		{
+			if (A.Perk.EndBlast > 0.f) return FString::Printf(TEXT("Premier coup x%.0f, puis %.0f dégâts autour"), A.SleepBlow, A.Perk.EndBlast * Scale);
+			return FString::Printf(TEXT("Premier coup : dégâts x%.0f"), A.SleepBlow);
 		}
 		if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
 		if (A.Form == EArcForm::Decoy) return FString::Printf(TEXT("%.0f dégâts quand elle éclate"), D);

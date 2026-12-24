@@ -81,6 +81,11 @@
    "couleur": "#FF9AE0",
    "fichier": "effets/T_Effet_Dancing.png"
   },
+  "Asleep": {
+   "nom": "Endormi",
+   "couleur": "#A8A8FF",
+   "fichier": "effets/T_Effet_Asleep.png"
+  },
   "Heal": {
    "nom": "Soin",
    "couleur": "#4FD983",
@@ -348,6 +353,15 @@
    "emplacement": 4,
    "effets": [],
    "fichier": "sorts/T_Sort_echo.png"
+  },
+  "berceuse": {
+   "nom": "Berceuse",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Asleep"
+   ],
+   "fichier": "sorts/T_Sort_berceuse.png"
   },
   "drain": {
    "nom": "Rayon de vie",
@@ -731,6 +745,18 @@
   "a_toi": {
    "sort": "echo",
    "fichier": "ameliorations/T_Amel_a_toi.png"
+  },
+  "sommeil_plomb": {
+   "sort": "berceuse",
+   "fichier": "ameliorations/T_Amel_sommeil_plomb.png"
+  },
+  "doux_reves": {
+   "sort": "berceuse",
+   "fichier": "ameliorations/T_Amel_doux_reves.png"
+  },
+  "cauchemar": {
+   "sort": "berceuse",
+   "fichier": "ameliorations/T_Amel_cauchemar.png"
   },
   "legion": {
    "sort": "relever",

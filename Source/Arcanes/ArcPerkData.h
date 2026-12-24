@@ -28,7 +28,7 @@ struct FArcPerk
 	float FrenzyKill = 0.f;    // secondes de frénésie gagnées, quel que soit le sort qui tue
 
 	// Fin de la charge ou de la zone
-	float EndBlast = 0.f;
+	float EndBlast = 0.f;      // berceuse : éclat de chaque dormeur réveillé
 	float EndBlastRadius = 0.f;
 	float EndBlastStun = 0.f;
 	int32 RechargeHits = 0;    // charge : prête aussitôt si elle percute autant d'ennemis

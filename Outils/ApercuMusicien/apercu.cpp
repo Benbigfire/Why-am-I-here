@@ -46,7 +46,8 @@ int main(int Argc, char** Argv)
 			{ "mode_attaque", .2f, 0, 0 }, { "victoire", .32f, 0, 0 }, { "victoire", .9f, 0, 0 }, { "mort", 2.f, 0, 0 },
 			{ "attente", .5f, 0, 0 }, { "attente", 1.0f, 1, 0 }, { "roulade", .16f, 0, 0 }, { "relique", .2f, 0, 0 },
 			{ "danse_macabre", .30f, 0, 0 }, { "danse_macabre", .44f, 0, 0 }, { "danse_macabre", .78f, 0, 0 }, { "danse_macabre", .92f, 0, 0 },
-			{ "echo", .22f, 0, 0 }, { "echo", .35f, 0, 0 }, { "echo", .62f, 0, 0 }, { "echo", .72f, 0, 0 } };
+			{ "echo", .22f, 0, 0 }, { "echo", .35f, 0, 0 }, { "echo", .62f, 0, 0 }, { "echo", .72f, 0, 0 },
+			{ "berceuse", .20f, 0, 0 }, { "berceuse", .46f, 0, 0 }, { "berceuse", 1.0f, 0, 0 }, { "berceuse", 1.2f, 0, 0 } };
 		for (int k = 0; k < 4; ++k)
 		{
 			const FShot& S = All[atoi(Argv[2]) * 4 + k];
@@ -56,6 +57,16 @@ int main(int Argc, char** Argv)
 			printf("%s{\"a\":[", k ? "," : ""); PutHero("musicien", A.Update(0.f, In), 0, 0, 0); printf("]}");
 		}
 		Names(); return 0;
+	}
+	if (Argc > 1 && !strcmp(Argv[1], "sommeil")) // la Berceuse : ils dorment debout, tassés, la tête qui tombe
+	{
+		H::FAnimator A; A.Reset(H::Musicien); H::FInput In; In.MaxSpeed = 590;
+		for (int i = 0; i < 40; ++i) A.Update(1 / 30.f, In);
+		A.Play("berceuse", .45f); for (int i = 0; i < 15; ++i) A.Update(1 / 30.f, In);
+		printf("{\"s\":9,\"t\":0,\"cam\":[0.8,2.75,12.5,2.6,0.5],\"a\":["); PutHero("musicien", A.Update(0.f, In), 0, 0, 0);
+		struct { const char* Model; M::EKind Kind; float X, Y; bool bSleep; } All[] = { { "gobelin", M::EKind::Gobelin, 260, -170, true }, { "gobelin", M::EKind::Gobelin, 330, 10, true }, { "squelette", M::EKind::Squelette, 250, 180, true }, { "gobelin", M::EKind::Gobelin, 480, -120, true }, { "squelette", M::EKind::Squelette, 520, 120, false } };
+		int i = 0; for (auto& E : All) { FFoe D(i, E.X, E.Y, 185, E.Model, E.Kind); D.In.bAsleep = E.bSleep; for (int j = 0; j < 40 + 9 * i; ++j) D.A.Update(D.In); D.Put(); ++i; }
+		printf("]}"); Names(); return 0;
 	}
 	if (Argc > 1 && !strcmp(Argv[1], "danseurs")) // les serviteurs de la Danse macabre : de près, en pleine pirouette, puis face aux ennemis
 	{

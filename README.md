@@ -34,7 +34,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Mage** : Trait arcanique, Éclair en chaîne, Nuage d'orage, Boule de feu, Pas de foudre
   - **Clerc** : Masse bénie, Vague, Prière de soin, Marteau sacré, Sanctuaire
   - **Archer** : Tir, Flèche de givre, Flèche explosive, Flèche d'huile, Pluie de flèches
-- **Choix de capacité** à chaque niveau : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
+- **51 améliorations et variantes**, environ 3 par sort. Une amélioration ajoute un pouvoir et se cumule (la salve se répète
+  ailleurs, le marteau revient, un ennemi tué explose) ; une variante change le sort (boule de feu : Soleil lent), une seule par sort.
+- **Choix de capacité** à chaque niveau, proposé à la fin de la manche : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
   En coop, le choix se fait tout seul après 45 secondes.
 - **Butin** : armes (changent l'élément de ton attaque), armures (changent tes règles : la cuirasse d'acier
   protège mais conduit la foudre et te fait couler), reliques (un sort de plus sur la touche D).
@@ -61,6 +63,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Vorgath, Fléau de Cendre** (étage 5, au sommet) : dragon qui tourne dans le ciel en crachant des traînées de feu,
     et qui se pose toutes les 5 à 30 secondes. C'est au sol qu'il est vulnérable ; le geler ou l'étourdir le retient.
   - Ensuite les manches continuent sans fin et les boss reviennent plus forts.
+- **Un magasin entre les étages** : le maître de l'étage battu, un marchand escargot s'installe près de l'escalier avec quatre
+  reliques. Elles n'ajoutent ni sort ni bouton : elles changent la façon de jouer (une roulade qui laisse des flaques, un
+  couvercle qui bloque un coup, un cœur de rechange...). Tout le groupe gagne les mêmes pièces en se battant et chacun achète
+  pour lui : on s'arrête devant une relique et on maintient A (ou Espace).
 - **Couch coop** jusqu'à 4 joueurs sur le même PC, une manette chacun (un seul peut prendre le clavier et la souris).
   Tout le monde partage la même image, la caméra recule pour garder le groupe ; quand il se sépare trop, l'écran se coupe,
   puis se recolle dès qu'on se rejoint.
@@ -77,7 +83,8 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Bouger | Clic droit (maintenir pour suivre la souris) | Stick gauche |
 | Attaque de base | Clic gauche (maintenir) | RT ou RB (maintenir) |
 | Sorts | Q W E (A et Z marchent aussi sur un clavier AZERTY) | X Y B |
-| Relique | D (ou F) | LB ou LT |
+| Bouclier du guerrier (tenir : bloquer, juste avant le coup : parer) | S, clic molette ou bouton latéral de la souris | LT |
+| Relique | D (ou F) | LB (LT aussi, sauf pour le guerrier) |
 | Roulade | Espace | A |
 | Viser | Souris | Automatique, ou stick droit |
 | Sorts automatiques, oui ou non | | Croix vers le haut |
@@ -91,7 +98,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Menu debug | F2 | |
 
 Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
-F8 boss Matriarche, F9 boss Vorgath, F12 boss Micacaël, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
+F8 boss Matriarche, F9 boss Vorgath, F12 boss Micacaël, F10 étage suivant. `Arc_Magasin` dans la console ouvre le magasin, avec 1000 pièces. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
 pour voir l'écran se couper et se recoller. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
 
 ## Installer et lancer (Windows)
@@ -152,6 +159,8 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | Fichier | Rôle |
 |---|---|
 | `ArcAbilities` | **Données** : classes, sorts, améliorations, objets. Ajouter du contenu = ajouter une entrée ici. |
+| `ArcUpgrades` | **Données** : améliorations et variantes, et tirage des trois cartes. |
+| `ArcPerkData` / `ArcPerks` | Pouvoirs que les améliorations ajoutent aux sorts, et ce qu'ils font en combat. |
 | `ArcTypes` | Éléments, statuts, couleurs, outils d'affichage. |
 | `ArcCharacterBase` | Vie, statuts, **règles des éléments**, eau (nager / couler), escalade des rebords. |
 | `ArcHero` | Héros joué : caméra de haut, sorts (`ExecuteAbility`), niveaux, équipement. |
@@ -168,6 +177,9 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcIntro` | Cinématique d'ouverture (plans de caméra, sous-titres, réveil des héros). |
 | `ArcSound` | Synthèse des sons avec écho, ambiance du donjon et réverbération. |
 | `ArcStairs` | Escalier vers l'étage suivant. |
+| `ArcShop` / `ArcHUDShop` | Le marchand et son étal entre deux étages ; les prix, les fiches et la bourse à l'écran. |
+| `ArcShopCore` | Place du magasin, stock, prix et pièces gagnées, sans Unreal (vérifiable avec `Outils/ApercuMagasin`). |
+| `ArcRelics` | **Données** : les reliques du marchand et leurs effets. |
 | `ArcGameMode` / `ArcGameState` | Manches, boss, étages, trésor, butin, défaite, réseau des effets et des sons. |
 | `ArcCouch` / `ArcCouchFrame` / `ArcHUDCouch` | Couch coop : qui joue avec quelle manette, caméra de groupe et écran coupé, panneaux des joueurs. Cadrage vérifié sans Unreal : `Outils/VerifCouch`. |
 | `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface (dont la carte au trésor). |
@@ -176,7 +188,7 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 (`Projectile`, `Melee`, `Cone`, `Nova`, `Dash`, `Chain`, `Zone`, `Heal`, `Leap`, `BackLeap`, `Blink`)
 et ses paramètres (élément, dégâts, zone laissée...). Une nouvelle forme = un `case` dans `AArcHero::ExecuteAbility`.
 
-**Ajouter une classe** : copie un bloc de classe dans `BuildClasses()` (attaque de base, sorts, deux sorts de départ et améliorations),
+**Ajouter une classe** : copie un bloc de classe dans `BuildClasses()` (attaque de base, sorts, deux sorts de départ) et ajoute ses améliorations dans `ArcUpgrades.cpp`,
 puis donne-lui une silhouette dans `AArcHero::BuildBody`.
 
 **Ajouter un objet** : une ligne `Item(...)` dans `BuildItems()` avec ce qu'il change sur le kit du héros.

@@ -1,4 +1,5 @@
 #include "ArcHeroAnim.h"
+#include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
 #include "ArcModel.h"
@@ -36,14 +37,16 @@ UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 
 bool UArcHeroAnim::Play(const FString& Id, float Windup)
 {
-	return Animator.Play(TCHAR_TO_UTF8(*Id), Windup);
+	bPlayed = Animator.Play(TCHAR_TO_UTF8(*Id), Windup);
+	return bPlayed;
 }
 
 bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 {
 	const AArcHero* Hero = Cast<AArcHero>(GetOwner());
 	if (!Hero) return false;
-	bool bCue = false;
+	bool bCue = bPlayed;
+	bPlayed = false;
 	SinceDash += Dt;
 	SinceDodge += Dt;
 
@@ -98,7 +101,9 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	const float Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / FMath::Max(Dt, 0.001f);
 	LastYaw = Yaw;
 
-	if (Hero->IsDead() != Input.bDead) bCue = true;
+	const bool bGuard = Hero->GetGuard()->IsUp();
+	if (Hero->IsDead() != Input.bDead || bGuard != Input.bGuard) bCue = true;
+	Input.bGuard = bGuard;
 	Input.VelForward = float(Local.X);
 	Input.VelRight = float(Local.Y);
 	Input.VelUp = float(Vel.Z);

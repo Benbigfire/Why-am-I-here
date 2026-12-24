@@ -118,6 +118,10 @@ protected:
 	/** Serveur : ce personnage vient de toucher quelqu'un (retour de coup pour le joueur). */
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) {}
 	virtual float OutgoingDamageMul(EArcElement El) const;
+	/** Serveur : quelqu'un vient de blesser ce personnage. */
+	virtual void OnHurt(AArcCharacterBase* Source) {}
+	/** Serveur : vrai si ce personnage échappe à la mort cette fois-ci (il a repris de la vie lui-même). */
+	virtual bool CheatDeath() { return false; }
 	virtual void UpdateMovementSpeed();
 
 	/** Enregistre un morceau de corps pour la teinte des statuts. */

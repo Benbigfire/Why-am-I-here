@@ -204,6 +204,18 @@ namespace ArcHeroPose
 					.At(0.80f, Lineaire).Sq(Corps, 0.13f).Shake(2.f)
 					.Rest(1.10f).C
 			};
+			// Parade parfaite : le bouclier chasse le coup vers le haut. S'ajoute à la garde.
+			B["parade"] = {
+				FMaker().At(0.05f, Freine).Hit().Face(Attaque).Pos(Racine, 12, 0, 0).Rot(Corps, -14, 26, 0).Sq(Corps, 0.12f).Pos(BrasG, 26, -12, 34).Rot(BrasG, -30, -34, -14).Pos(BrasD, -14, 10, 10).Rot(Tete, -8, -18, 0)
+					.At(0.20f, Freine).Pos(Racine, 8, 0, 0).Sq(Corps, 0.03f).Face(Content).Pos(BrasG, 20, -18, 30)
+					.Rest(0.46f, Depasse).C
+			};
+			// Coup bloqué : il encaisse, repoussé d'un cran. S'ajoute à la garde.
+			B["bloque"] = {
+				FMaker().At(0.03f, Freine).Hit().Face(Touche).Pos(Racine, -12, 0, 0).Rot(Corps, -12, 0, 0).Sq(Corps, -0.12f).Pos(BrasG, -16, 0, 2).Rot(Tete, 12, 0, 0)
+					.At(0.09f).Face(Attaque)
+					.Rest(0.26f, Depasse).C
+			};
 			// Attente : l'épée est trop lourde, elle glisse, il la rattrape.
 			B["attente"] = {
 				FMaker().At(0.30f).Pos(BrasD, 6, 0, -8).Rot(BrasD, 18, 0, 0)
@@ -873,6 +885,22 @@ namespace ArcHeroPose
 			O.J[BrasD].Z -= 10.f * Stun;
 			O.J[BrasD].P += 34.f * Stun;
 		}
+		if (Guard > 0.01f)
+		{
+			// Ramassé derrière le bouclier, juste sous les yeux, penché vers la caméra ; l'épée attend, haute.
+			static const FPose Gd = []
+			{
+				FPose P;
+				P.J[Corps] = { 0, 0, -8, 16, 24, 0, -0.18f };
+				P.J[Tete] = { 0, 0, -2, -12, -22, 0, 0 };
+				P.J[BrasG] = { 46, 36, 44, -44, -22, 0, 0 };
+				P.J[BrasD] = { -26, 10, 50, -48, 0, 30, 0 };
+				P.J[JambeG].X = 14.f;
+				P.J[JambeD].X = -12.f;
+				return P;
+			}();
+			for (int i = 0; i < NumJoints; ++i) Add(O.J[i], Gd.J[i], Guard * (i == JambeG || i == JambeD ? 1.f - Move : 1.f));
+		}
 		if (In.bFrozen) O.Shake += 0.7f;
 		if (In.Health < 0.3f)
 		{
@@ -900,7 +928,7 @@ namespace ArcHeroPose
 		if (In.bFrozen || In.bSinking) return Peur;
 		if (In.bStunned) return Touche;
 		if (ClipFace != FaceAuto) return ClipFace;
-		if (In.bFrenzy || Stance > 0.5f) return Attaque;
+		if (In.bFrenzy || In.bGuard || Stance > 0.5f) return Attaque;
 		if (In.Health < 0.3f || Air > 0.7f) return Peur;
 		return Neutre;
 	}
@@ -935,7 +963,9 @@ namespace ArcHeroPose
 		Air = Approach(Air, In.bAirborne && !In.bSwimming ? 1.f : 0.f, 16.f, Dt);
 		Swim = Approach(Swim, In.bSwimming ? 1.f : 0.f, 7.f, Dt);
 		Stun = Approach(Stun, In.bStunned && !In.bDead ? 1.f : 0.f, 12.f, Dt);
+		if (In.bGuard) StanceHold = std::max(StanceHold, 0.6f);
 		StanceHold = std::max(0.f, StanceHold - Dt);
+		Guard = Approach(Guard, In.bGuard && !In.bDead ? 1.f : 0.f, In.bGuard ? 32.f : 18.f, Dt); // levé en moins d'un dixième de seconde
 		Stance = Approach(Stance, StanceHold > 0.f ? 1.f : 0.f, StanceHold > 0.f ? 14.f : 5.f, Dt);
 
 		// Mort et résurrection.
@@ -1008,7 +1038,8 @@ namespace ArcHeroPose
 				const bool bLeg = i == JambeG || i == JambeD;
 				// Le corps garde un peu de rebond sous le geste, ce qui évite le haut du corps figé.
 				const float K = bLeg ? (bLegs ? Free : 1.f) : (i == Corps ? std::max(Free, 0.4f) : Free);
-				Add(Base.J[i], Loco.J[i], K);
+				const bool bArm = i == BrasG || i == BrasD || i == Arme || i == Bouclier;
+				Add(Base.J[i], Loco.J[i], K * (1.f - Guard * (bLeg ? 0.f : bArm ? 0.85f : 0.5f))); // la garde tient les bras
 			}
 			AddStates(Base, In);
 		}

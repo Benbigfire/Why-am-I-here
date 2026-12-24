@@ -53,11 +53,11 @@ namespace
 
 		auto& Te = D[int32(EArcMonsterKind::Tentacule)];
 		Te.Name = TEXT("Tentacule"); Te.Health = 200; Te.Speed = 0; Te.Damage = 26; Te.Cooldown = 2.4f; Te.Range = 700; Te.Windup = 0.9f;
-		Te.bAquatic = true; Te.bHover = true; Te.Radius = 55; Te.HalfHeight = 200; Te.XP = 8; Te.Color = FLinearColor(0.45f, 0.15f, 0.5f);
+		Te.bAquatic = true; Te.bHover = true; Te.Radius = 55; Te.HalfHeight = 200; Te.XP = 0; Te.Color = FLinearColor(0.45f, 0.15f, 0.5f);
 
 		auto& Pi = D[int32(EArcMonsterKind::Pieuvre)];
 		Pi.Name = TEXT("La Matriarche des égouts"); Pi.Health = 4200; Pi.Speed = 0; Pi.Damage = 20; Pi.Cooldown = 2.f; Pi.Range = 3000;
-		Pi.bAquatic = true; Pi.bHover = true; Pi.Radius = 230; Pi.HalfHeight = 240; Pi.XP = 300; Pi.Color = FLinearColor(0.35f, 0.1f, 0.4f);
+		Pi.bAquatic = true; Pi.bHover = true; Pi.Radius = 230; Pi.HalfHeight = 240; Pi.XP = 200; Pi.Color = FLinearColor(0.35f, 0.1f, 0.4f);
 
 		auto& Dr = D[int32(EArcMonsterKind::Dragon)];
 		Dr.Name = TEXT("Vorgath, Fléau de Cendre"); Dr.Health = 5200; Dr.Speed = 1400; Dr.Damage = 38; Dr.Cooldown = 2.f; Dr.Range = 450;
@@ -101,12 +101,12 @@ AArcMonster::AArcMonster()
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 }
 
-AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float InHealthMul, float InDamageMul, ArcPack::EMood Mood)
+AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float InHealthMul, float InDamageMul, ArcPack::EMood Mood, TSubclassOf<AArcMonster> Class)
 {
 	if (!W) return nullptr;
 	const FArcMonsterDef& D = Def(K);
 	const FTransform T(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), At + FVector(0, 0, D.HalfHeight + 10.f));
-	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(Class ? Class.Get() : AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!M) return nullptr;
 	M->Kind = K;
 	M->HealthMul = InHealthMul;

@@ -1,0 +1,283 @@
+#include "ArcUpgrades.h"
+
+namespace ArcUpgradeTable
+{
+	/** Le changement ne porte que sur le sort concerné, et seulement s'il est en main. */
+	FArcUpgradeDef Make(bool bVariant, const TCHAR* Spell, const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, TFunction<void(FArcAbility&)> Fn)
+	{
+		FArcUpgradeDef U;
+		U.Id = FName(Id);
+		U.Name = Name;
+		U.Desc = Desc;
+		U.For = FName(Spell);
+		U.bVariant = bVariant;
+		const FName SpellId = U.For;
+		U.Apply = [SpellId, Fn](FArcKit& K)
+		{
+			for (FArcAbility& A : K.Abilities) if (A.Id == SpellId) Fn(A);
+		};
+		return U;
+	}
+
+	FArcUpgradeDef Better(const TCHAR* Spell, const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, TFunction<void(FArcAbility&)> Fn)
+	{
+		return Make(false, Spell, Id, Name, Desc, MoveTemp(Fn));
+	}
+
+	FArcUpgradeDef Variant(const TCHAR* Spell, const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, TFunction<void(FArcAbility&)> Fn)
+	{
+		return Make(true, Spell, Id, Name, Desc, MoveTemp(Fn));
+	}
+
+	FArcUpgradeDef After(const TCHAR* Id, FArcUpgradeDef U) { U.After = FName(Id); return U; }
+	FArcUpgradeDef Without(const TCHAR* Id, FArcUpgradeDef U) { U.Without = FName(Id); return U; }
+	FArcUpgradeDef CoopOnly(FArcUpgradeDef U) { U.bCoop = true; return U; }
+
+	void SetElement(FArcAbility& A, EArcElement E)
+	{
+		A.Element = E;
+		A.Color = Arc::ElementColor(E);
+	}
+
+	void LeaveFire(FArcAbility& A, float Radius, float Duration, float Dps)
+	{
+		A.bLeaveZone = true;
+		A.LeaveKind = EArcZoneKind::Fire;
+		A.LeaveRadius = Radius;
+		A.LeaveDuration = Duration;
+		A.LeaveDps = Dps;
+	}
+
+	void AddWarrior(TArray<FArcUpgradeDef>& O)
+	{
+		O.Add(Better(TEXT("charge"), TEXT("belier"), TEXT("Onde de choc"), TEXT("La charge finit par une onde qui projette tout autour."),
+			[](FArcAbility& A) { A.Perk.EndBlast = 45; A.Perk.EndBlastRadius = 500; }));
+		O.Add(After(TEXT("belier"), Better(TEXT("charge"), TEXT("elan"), TEXT("Élan sans fin"), TEXT("Percute 2 ennemis d'un coup : la charge est prête aussitôt."),
+			[](FArcAbility& A) { A.Perk.RechargeHits = 2; })));
+		O.Add(Variant(TEXT("charge"), TEXT("charge_ardente"), TEXT("Charge ardente"), TEXT("Le feu remplace l'étourdissement : tout brûle sur ton passage."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Stun = 0; A.Perk.bTrail = true; }));
+
+		O.Add(Better(TEXT("tourbillon"), TEXT("tempete_lames"), TEXT("Tempête de lames"), TEXT("Le tourbillon frappe 3 fois en te suivant."),
+			[](FArcAbility& A) { A.Hits = 3; }));
+		O.Add(After(TEXT("tempete_lames"), Better(TEXT("tourbillon"), TEXT("lames_folles"), TEXT("Lames folles"), TEXT("35 % de chances que le tourbillon éclate aussi ailleurs."),
+			[](FArcAbility& A) { A.Perk.Echo = 0.35f; })));
+		O.Add(Variant(TEXT("tourbillon"), TEXT("cyclone"), TEXT("Cyclone"), TEXT("Plus large, il aspire les ennemis vers toi au lieu de saigner."),
+			[](FArcAbility& A) { A.Radius = 650; A.Bleed = 0; A.Damage = 40; A.Perk.Pull = 0.7f; }));
+
+		O.Add(Better(TEXT("marteau"), TEXT("ricochet"), TEXT("Ricochet"), TEXT("Le marteau rebondit sur 3 autres ennemis."),
+			[](FArcAbility& A) { A.Bounces = 3; }));
+		O.Add(After(TEXT("ricochet"), Better(TEXT("marteau"), TEXT("retour"), TEXT("Retour au poing"), TEXT("Le marteau revient en frappant. Rattrapé, il recharge 2x plus vite."),
+			[](FArcAbility& A) { A.Perk.bReturn = true; })));
+		O.Add(Variant(TEXT("marteau"), TEXT("marteau_foudre"), TEXT("Marteau-foudre"), TEXT("La foudre tombe sur chaque ennemi touché, mais étourdit moins."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Lightning); A.Stun = 0.3f; A.Perk.StrikeDamage = 26; }));
+
+		O.Add(Better(TEXT("cri"), TEXT("ralliement"), TEXT("Cri de ralliement"), TEXT("Frénésie pour tout le groupe, et un bouclier de 4 secondes."),
+			[](FArcAbility& A) { A.Perk.bShareStatus = true; A.Perk.Shield = 4; }));
+		O.Add(Better(TEXT("cri"), TEXT("soif_sang"), TEXT("Soif de sang"), TEXT("Chaque ennemi tué prolonge ta frénésie d'une demi-seconde."),
+			[](FArcAbility& A) { A.Perk.FrenzyKill = 0.5f; }));
+		O.Add(Variant(TEXT("cri"), TEXT("cri_givre"), TEXT("Cri de givre"), TEXT("Le cri gèle les ennemis au lieu de les étourdir."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Cold); A.Stun = 0; A.Hits = 2; A.Damage *= 0.9f; }));
+	}
+
+	void AddMage(TArray<FArcUpgradeDef>& O)
+	{
+		O.Add(Better(TEXT("chaine"), TEXT("arc_fourchu"), TEXT("Éclair fourchu"), TEXT("Un deuxième éclair part vers un autre ennemi."),
+			[](FArcAbility& A) { A.Perk.Fork = 1; }));
+		O.Add(After(TEXT("arc_fourchu"), Better(TEXT("chaine"), TEXT("surcharge"), TEXT("Surcharge"), TEXT("Un ennemi tué par l'éclair explose à son tour."),
+			[](FArcAbility& A) { A.Perk.KillBlast = 26; A.Perk.KillBlastRadius = 320; })));
+		O.Add(Variant(TEXT("chaine"), TEXT("arc_givre"), TEXT("Arc de givre"), TEXT("Froid au lieu de foudre : il ralentit, puis gèle au 2e coup."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Cold); A.Bounces += 1; A.Damage = 34; }));
+
+		O.Add(Better(TEXT("orage"), TEXT("deluge"), TEXT("Déluge"), TEXT("Le nuage laisse une grande flaque qui conduit la foudre."),
+			[](FArcAbility& A) { A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Puddle; A.LeaveRadius = 600; A.LeaveDuration = 15; }));
+		O.Add(Without(TEXT("nuage_fidele"), Better(TEXT("orage"), TEXT("nuage_chasseur"), TEXT("Nuage chasseur"), TEXT("Le nuage poursuit les ennemis au lieu de rester sur place."),
+			[](FArcAbility& A) { A.Perk.bSeek = true; })));
+		O.Add(Without(TEXT("nuage_chasseur"), Variant(TEXT("orage"), TEXT("nuage_fidele"), TEXT("Nuage fidèle"), TEXT("Le nuage reste au-dessus de toi et te suit partout."),
+			[](FArcAbility& A) { A.Perk.bFollow = true; A.Radius = 420; A.Damage = 16; })));
+
+		O.Add(Better(TEXT("boule_feu"), TEXT("sol_ardent"), TEXT("Sol ardent"), TEXT("La boule de feu laisse le sol en feu."),
+			[](FArcAbility& A) { LeaveFire(A, 300, 5, 14); }));
+		O.Add(Better(TEXT("boule_feu"), TEXT("eclats_feu"), TEXT("Éclats de feu"), TEXT("L'explosion lance 5 éclats de feu vers d'autres ennemis."),
+			[](FArcAbility& A) { A.Perk.Split = 5; }));
+		O.Add(Variant(TEXT("boule_feu"), TEXT("soleil_lent"), TEXT("Soleil lent"), TEXT("Une boule lente qui traverse tout et brûle en passant."),
+			[](FArcAbility& A)
+			{
+				A.Speed = 550; A.Life = 3.2f; A.Size = 90; A.bPierce = true;
+				A.ExplodeRadius = 0; A.ExplodeDamage = 0;
+				A.Perk.PulseRadius = 260; A.Perk.PulseDamage = 10;
+			}));
+
+		O.Add(Better(TEXT("pas_foudre"), TEXT("sillage"), TEXT("Sillage"), TEXT("Tout ennemi sur ton trajet est frappé."),
+			[](FArcAbility& A) { A.Perk.bTrail = true; }));
+		O.Add(After(TEXT("sillage"), Better(TEXT("pas_foudre"), TEXT("double_pas"), TEXT("Double pas"), TEXT("Tu peux te téléporter une deuxième fois aussitôt."),
+			[](FArcAbility& A) { A.Perk.Charges = 2; })));
+		O.Add(Variant(TEXT("pas_foudre"), TEXT("pas_braise"), TEXT("Pas de braise"), TEXT("Feu au lieu de foudre : le sol brûle au départ et à l'arrivée."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Stun = 0; LeaveFire(A, 240, 4, 14); }));
+	}
+
+	void AddCleric(TArray<FArcUpgradeDef>& O)
+	{
+		O.Add(Better(TEXT("vague"), TEXT("raz_maree"), TEXT("Raz-de-marée"), TEXT("La vague part tout autour de toi."),
+			[](FArcAbility& A) { A.AngleDeg = 360; }));
+		O.Add(After(TEXT("raz_maree"), Better(TEXT("vague"), TEXT("ressac"), TEXT("Ressac"), TEXT("Une deuxième vague ramène les ennemis vers toi."),
+			[](FArcAbility& A) { A.Perk.Backwash = 0.3f; })));
+		O.Add(Variant(TEXT("vague"), TEXT("vague_lumiere"), TEXT("Vague de lumière"), TEXT("Elle soigne tes alliés et marque les ennemis, sans mouiller."),
+			[](FArcAbility& A) { A.Element = EArcElement::None; A.Color = FLinearColor(1.f, 0.88f, 0.5f); A.Heal = 30; A.Mark = 5; A.Damage = 24; }));
+
+		O.Add(Better(TEXT("priere"), TEXT("purification"), TEXT("Purification"), TEXT("La prière retire feu, poison, gel et étourdissement."),
+			[](FArcAbility& A) { A.bCleanse = true; }));
+		O.Add(Better(TEXT("priere"), TEXT("armure_foi"), TEXT("Armure de foi"), TEXT("Les alliés soignés gagnent un bouclier de 4 secondes."),
+			[](FArcAbility& A) { A.Perk.Shield = 4; }));
+		O.Add(CoopOnly(Better(TEXT("priere"), TEXT("resurrection"), TEXT("Résurrection"), TEXT("La prière relève un allié tombé, à la moitié de sa vie."),
+			[](FArcAbility& A) { A.Perk.bRevive = true; })));
+		O.Add(Variant(TEXT("priere"), TEXT("priere_vengeresse"), TEXT("Prière vengeresse"), TEXT("Elle soigne un peu moins, mais frappe aussi les ennemis."),
+			[](FArcAbility& A) { A.Heal *= 0.75f; A.Damage = 34; A.Stun = 0.8f; }));
+
+		O.Add(Better(TEXT("marteau_sacre"), TEXT("trio_sacre"), TEXT("Trio sacré"), TEXT("Deux marteaux de plus à chaque lancer."),
+			[](FArcAbility& A) { A.Count += 2; A.SpreadDeg = 14; }));
+		O.Add(After(TEXT("trio_sacre"), Better(TEXT("marteau_sacre"), TEXT("jugement"), TEXT("Jugement"), TEXT("Un ennemi tué éclate en lumière et soigne tes alliés proches."),
+			[](FArcAbility& A) { A.Perk.KillBlast = 16; A.Perk.KillBlastRadius = 320; A.Perk.KillHeal = 8; })));
+		O.Add(Variant(TEXT("marteau_sacre"), TEXT("orbite"), TEXT("Marteaux en orbite"), TEXT("Deux marteaux tournent autour de toi pendant 5 secondes."),
+			[](FArcAbility& A) { A.Count = 2; A.bPierce = true; A.Life = 5; A.Stun = 0.3f; A.Damage *= 0.6f; A.Cooldown = 7; A.Perk.bOrbit = true; }));
+
+		O.Add(Better(TEXT("sanctuaire"), TEXT("sanctuaire_errant"), TEXT("Sanctuaire errant"), TEXT("Le sanctuaire te suit partout."),
+			[](FArcAbility& A) { A.Perk.bFollow = true; }));
+		O.Add(Better(TEXT("sanctuaire"), TEXT("dernier_jugement"), TEXT("Dernier jugement"), TEXT("À la fin, le sanctuaire explose et étourdit les ennemis."),
+			[](FArcAbility& A) { A.Perk.EndBlast = 60; A.Perk.EndBlastRadius = 560; A.Perk.EndBlastStun = 1.2f; }));
+		O.Add(Variant(TEXT("sanctuaire"), TEXT("bastion"), TEXT("Bastion"), TEXT("Il ne soigne plus : dedans, vous subissez 2x moins de dégâts."),
+			[](FArcAbility& A) { A.Heal = 0; A.Damage = 22; A.Perk.bBastion = true; }));
+	}
+
+	void AddArcher(TArray<FArcUpgradeDef>& O)
+	{
+		O.Add(Better(TEXT("givre"), TEXT("salve_givre"), TEXT("Salve de givre"), TEXT("La flèche part en éventail de 3."),
+			[](FArcAbility& A) { A.Count = 3; A.SpreadDeg = 9; }));
+		O.Add(After(TEXT("salve_givre"), Better(TEXT("givre"), TEXT("echo_givre"), TEXT("Salve errante"), TEXT("Une chance sur deux que la salve se répète ailleurs sur la carte."),
+			[](FArcAbility& A) { A.Perk.Echo = 0.5f; })));
+		O.Add(Variant(TEXT("givre"), TEXT("trait_orage"), TEXT("Trait d'orage"), TEXT("Foudre au lieu du froid : la flèche rebondit sur 3 ennemis."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Lightning); A.bPierce = false; A.Bounces = 3; A.Damage = 30; }));
+
+		O.Add(Better(TEXT("explosive"), TEXT("grappe"), TEXT("Flèche à grappe"), TEXT("L'explosion lance 5 petites flèches vers d'autres ennemis."),
+			[](FArcAbility& A) { A.Perk.Split = 5; }));
+		O.Add(Better(TEXT("explosive"), TEXT("napalm"), TEXT("Napalm"), TEXT("La flèche explosive laisse le sol en feu."),
+			[](FArcAbility& A) { LeaveFire(A, 320, 5, 14); }));
+		O.Add(Variant(TEXT("explosive"), TEXT("aspirante"), TEXT("Flèche aspirante"), TEXT("Elle attire les ennemis autour d'elle, puis explose."),
+			[](FArcAbility& A) { A.Perk.bImplode = true; A.Perk.Pull = 0.8f; }));
+
+		O.Add(Better(TEXT("huile"), TEXT("trois_nappes"), TEXT("Trois nappes"), TEXT("Trois flèches en éventail, trois flaques."),
+			[](FArcAbility& A) { A.Count = 3; A.SpreadDeg = 18; }));
+		O.Add(Without(TEXT("venin"), Better(TEXT("huile"), TEXT("incendiaire"), TEXT("Flèche incendiaire"), TEXT("Un tir d'huile sur trois s'enflamme tout seul."),
+			[](FArcAbility& A) { A.IgniteEvery = 3; })));
+		O.Add(Without(TEXT("incendiaire"), Variant(TEXT("huile"), TEXT("venin"), TEXT("Flèche de venin"), TEXT("Du poison au lieu de l'huile : une mare toxique au sol."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Poison); A.LeaveKind = EArcZoneKind::Toxic; A.LeaveDuration = 8; })));
+
+		O.Add(Better(TEXT("pluie"), TEXT("averse_errante"), TEXT("Averse errante"), TEXT("Une chance sur deux que la pluie tombe aussi ailleurs."),
+			[](FArcAbility& A) { A.Perk.Echo = 0.5f; }));
+		O.Add(After(TEXT("averse_errante"), Better(TEXT("pluie"), TEXT("pluie_chasse"), TEXT("Pluie chasseresse"), TEXT("La pluie poursuit les ennemis."),
+			[](FArcAbility& A) { A.Perk.bSeek = true; })));
+		O.Add(Variant(TEXT("pluie"), TEXT("pluie_feu"), TEXT("Pluie de feu"), TEXT("Des flèches en feu : elles brûlent les ennemis et allument l'huile."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); }));
+	}
+
+	void AddCommon(TArray<FArcUpgradeDef>& O)
+	{
+		O.Add(Better(TEXT("glas"), TEXT("double_glas"), TEXT("Double glas"), TEXT("L'onde part deux fois : la deuxième gèle."),
+			[](FArcAbility& A) { A.Hits = 2; }));
+		O.Add(Better(TEXT("tonnerre"), TEXT("double_tonnerre"), TEXT("Double tonnerre"), TEXT("Un deuxième éclair part vers un autre ennemi."),
+			[](FArcAbility& A) { A.Perk.Fork = 0.7f; }));
+	}
+}
+
+namespace ArcUpgrades
+{
+	TArray<FArcUpgradeDef> For(FName ClassId)
+	{
+		TArray<FArcUpgradeDef> O;
+		if (ClassId == TEXT("guerrier")) ArcUpgradeTable::AddWarrior(O);
+		else if (ClassId == TEXT("mage")) ArcUpgradeTable::AddMage(O);
+		else if (ClassId == TEXT("clerc")) ArcUpgradeTable::AddCleric(O);
+		else if (ClassId == TEXT("archer")) ArcUpgradeTable::AddArcher(O);
+		ArcUpgradeTable::AddCommon(O);
+		return O;
+	}
+
+	bool CanOffer(const FArcUpgradeDef& U, const TArray<FArcUpgradeDef>& All, const TArray<FName>& Spells, const TArray<FName>& Owned, bool bCoop)
+	{
+		if (Owned.Contains(U.Id) || !Spells.Contains(U.For)) return false;
+		if (U.bCoop && !bCoop) return false;
+		if (!U.After.IsNone() && !Owned.Contains(U.After)) return false;
+		if (!U.Without.IsNone() && Owned.Contains(U.Without)) return false;
+		if (U.bVariant)
+		{
+			for (const FArcUpgradeDef& O : All) if (O.bVariant && O.For == U.For && Owned.Contains(O.Id)) return false;
+		}
+		return true;
+	}
+
+	TArray<FName> Roll(const FArcClassDef& C, const TArray<FName>& Spells, const TArray<FName>& Owned, EArcElement BaseElement, TArray<FName> New, bool bCoop, int32 NumCards)
+	{
+		TArray<const FArcUpgradeDef*> Same, Other;
+		for (const FArcUpgradeDef& U : C.Upgrades)
+		{
+			if (CanOffer(U, C.Upgrades, Spells, Owned, bCoop)) (U.bVariant ? Other : Same).Add(&U);
+		}
+
+		TArray<FName> Out, Shown; // Shown : sorts déjà sur une carte, pour varier
+		auto TakeFrom = [&](TArray<const FArcUpgradeDef*>& From)
+		{
+			if (From.Num() == 0) return false;
+			TArray<int32> Fresh;
+			for (int32 i = 0; i < From.Num(); ++i) if (!Shown.Contains(From[i]->For)) Fresh.Add(i);
+			const int32 I = Fresh.Num() > 0 ? Fresh[FMath::RandRange(0, Fresh.Num() - 1)] : FMath::RandRange(0, From.Num() - 1);
+			Out.Add(From[I]->Id);
+			Shown.Add(From[I]->For);
+			From.RemoveAt(I);
+			return true;
+		};
+
+		// 1. toujours de quoi améliorer un de ses sorts
+		if (!TakeFrom(Same)) TakeFrom(Other);
+
+		// 2. une carte qui change les habitudes : une variante, un élément pour l'attaque, ou un sort à échanger
+		const float Dice = FMath::FRand();
+		if (Dice < 0.5f && Other.Num() > 0) TakeFrom(Other);
+		else if (Dice < 0.75f || New.Num() == 0 || Spells.Num() == 0)
+		{
+			TArray<EArcElement> E = { EArcElement::Fire, EArcElement::Cold, EArcElement::Lightning, EArcElement::Water, EArcElement::Poison };
+			E.Remove(BaseElement);
+			FArcOffer O;
+			O.Type = EArcOffer::Element;
+			O.Element = E[FMath::RandRange(0, E.Num() - 1)];
+			Out.Add(O.Pack());
+		}
+		else
+		{
+			// on propose d'échanger le sort le moins amélioré
+			auto Invested = [&](const FName& Id)
+			{
+				int32 N = 0;
+				for (const FArcUpgradeDef& U : C.Upgrades) if (U.For == Id && Owned.Contains(U.Id)) ++N;
+				return N;
+			};
+			FName Worst = Spells[0];
+			for (const FName& Id : Spells) if (Invested(Id) < Invested(Worst)) Worst = Id;
+			FArcOffer O;
+			O.Type = EArcOffer::Spell;
+			O.Id = New[FMath::RandRange(0, New.Num() - 1)];
+			O.Replaces = Worst;
+			Out.Add(O.Pack());
+		}
+
+		// 3. surtout des pouvoirs, parfois un simple bonus ; les bonus comblent quand tout est pris
+		if (Out.Num() < NumCards && FMath::FRand() < 0.7f) { if (!TakeFrom(Same)) TakeFrom(Other); }
+		TArray<FName> Bonus;
+		for (const FArcUpgradeDef& U : ArcData::GenericUpgrades()) Bonus.Add(U.Id);
+		while (Out.Num() < NumCards && Bonus.Num() > 0)
+		{
+			const int32 I = FMath::RandRange(0, Bonus.Num() - 1);
+			Out.Add(Bonus[I]);
+			Bonus.RemoveAt(I);
+		}
+		return Out;
+	}
+}

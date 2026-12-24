@@ -1,5 +1,5 @@
 // Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
-// Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, A roulade ; le héros vise tout seul,
+// Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
 // le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique.
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
 #pragma once
@@ -42,6 +42,7 @@ public:
 	UFUNCTION(Exec) void Arc_Aide();
 	UFUNCTION(Exec) void Arc_Dieu();
 	UFUNCTION(Exec) void Arc_Monstre(const FString& Kind);
+	UFUNCTION(Exec) void Arc_Champion(const FString& Kind);
 	UFUNCTION(Exec) void Arc_Statut(const FString& Name);
 	UFUNCTION(Exec) void Arc_Element(const FString& Name);
 	UFUNCTION(Exec) void Arc_Niveau();
@@ -54,6 +55,7 @@ public:
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
 	UFUNCTION(Exec) void Arc_Intro();
 	UFUNCTION(Exec) void Arc_Etage();
+	UFUNCTION(Exec) void Arc_Magasin();
 	UFUNCTION(Exec) void Arc_Couch();
 	UFUNCTION(Exec) void Arc_CouchTest();
 	UFUNCTION(Exec) void Arc_Auto();
@@ -75,12 +77,17 @@ private:
 	void OnStickAim(const FInputActionValue& V);
 	void OnZoom(const FInputActionValue& V);
 	void OnDodge(const FInputActionValue& V);
+	void OnDodgeStop(const FInputActionValue& V);
 	void CastSlot(int32 Slot);
 	void Pick(int32 Index);
 	void OnQ() { CastSlot(1); }
 	void OnW() { CastSlot(2); }
 	void OnE() { CastSlot(3); }
 	void OnRelic() { CastSlot(4); }
+	/** Bouclier du guerrier ; à la manette, LT reste la relique pour les autres classes. */
+	void OnGuardStart(const FInputActionValue& V);
+	void OnGuardStop(const FInputActionValue& V);
+	void OnPadGuardStart(const FInputActionValue& V);
 	void MovePadCard(int32 Step);
 	void OnPadLeft() { MovePadCard(-1); }
 	void OnPadRight() { MovePadCard(1); }

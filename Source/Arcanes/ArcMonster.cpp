@@ -552,7 +552,7 @@ void AArcMonster::PerformAttack()
 		A.Color = D.Element != EArcElement::None ? Arc::ElementColor(D.Element) : FLinearColor(0.8f, 0.75f, 0.6f);
 		if (Kind == EArcMonsterKind::Mutant)
 		{
-			A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = 200; A.LeaveDuration = 6;
+			A.bLeaveZone = !bNoPuddle; A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = 200; A.LeaveDuration = 6;
 		}
 		const FVector From = GetActorLocation() + GetActorForwardVector() * (D.Radius + 30.f) + FVector(0, 0, 20);
 		FVector Dir = (T->GetActorLocation() + T->GetVelocity() * 0.25f) - From;

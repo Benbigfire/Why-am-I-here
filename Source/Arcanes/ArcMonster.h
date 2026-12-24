@@ -76,6 +76,8 @@ public:
 	EArcMonsterKind Kind = EArcMonsterKind::Gobelin;
 
 	float HealthMul = 1.f;
+	/** Serveur : ses tirs ne laissent pas de flaque (renforts de la pieuvre). */
+	bool bNoPuddle = false;
 	/** Taille du corps par rapport à son espèce (serviteurs). */
 	virtual float GetBodySize() const { return 1.f; }
 	/** Temps avant que le coup armé ne parte, 0 si rien ne se prépare (serveur). */

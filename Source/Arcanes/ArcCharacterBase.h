@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "ArcTypes.h"
+#include "ArcBalanceCore.h"
 #include "ArcCharacterBase.generated.h"
 
 class UArcStatusComponent;
@@ -197,6 +198,9 @@ protected:
 	float DeathAge = 0.f;
 
 private:
+	/** Serveur : coups de boss reçus presque en même temps. */
+	ArcBalance::FBlows BossBlows;
+
 	void UpdateWater(float Dt);
 	/** Serveur : une créature de feu touchée par l'eau s'éteint et perd presque toute sa vie. */
 	void Douse();

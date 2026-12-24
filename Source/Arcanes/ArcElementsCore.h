@@ -86,7 +86,7 @@ namespace ArcElem
 		void Flames(std::vector<FFlame>& Out) const;
 		/** Bouffées de vapeur depuis le dernier appel. */
 		std::vector<FPuff> TakePuffs();
-		/** Image du sol, G x G texels de 4 octets : hauteur d'eau (0 = -9 cm, 255 = +3 cm), braise, glace, agitation. */
+		/** Image du sol, G x G texels de 4 octets : hauteur d'eau (0 = -9 cm, 255 = +3 cm), suie (jusqu'à 30 %) puis braise, glace, agitation. */
 		void Paint(std::vector<std::uint8_t>& Rgba) const;
 		/** Rectangle qui contient tout ce qui se voit. Faux s'il n'y a rien. */
 		bool Bounds(ArcMap::FRect& Out) const;
@@ -115,6 +115,7 @@ namespace ArcElem
 		std::vector<FPuff> Puffs;
 		float Left = 0.f;
 		int R0 = G, R1 = -1, C0 = G, C1 = -1; // cases actives
+		int K0 = G, K1 = -1, L0 = G, L1 = -1; // bois et tissus noircis
 		bool bRegrow = false;
 	};
 }

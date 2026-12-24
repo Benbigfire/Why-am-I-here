@@ -43,8 +43,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Éléments et statuts** qui se combinent sans être scriptés :
   mouillé + foudre = étourdi ; l'eau est toujours à portée de sort ;
   huile + feu = explosion ; froid sur l'eau = plaque de glace sur laquelle on marche ;
-  la foudre dans l'eau électrifie tout le canal ; les piliers de métal relaient la foudre ;
+  la foudre est un courant : elle court dans l'eau depuis le point frappé et touche ceux qu'elle atteint ; les piliers de métal relaient la foudre ;
   le feu fait fondre la glace, etc.
+- **Éléments réels au sol** : l'eau versée s'étale, reste 30 s, puis descend entre les pierres. Le feu tient longtemps sur le bois
+  et le tissu, à peine sur la pierre. Le poison ne prend pas sur l'eau. Le vent pousse l'eau, souffle les flammes de la pierre et attise celles du bois.
 - **L'eau éteint le feu**, partout : vague, pluie, flaque ou tir d'eau éteignent le sol en feu (celui du dragon aussi)
   et les alliés qui brûlent ; le feu ne prend pas sur l'eau. Un ennemi de feu mouillé ou poussé dans l'eau s'éteint,
   perd au moins 80 % de sa vie (15 % pour un boss) et ne peut plus lancer de feu tant qu'il n'a pas séché.
@@ -52,10 +54,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   décor des murs (portes, tableaux, bannières, grillages sur le dehors sauf au fond de la tour) changent à chaque fois.
   Environ 1 150 m² par étage, tout est plat, on a pied partout dans l'eau, et tout point peut être rejoint à pied.
 - **Monstres** : gobelins, squelettes archers, armures creuses (métal), feux follets (volent à portée d'épée, s'éteignent dans l'eau),
-  ogres, et des **mutants des égouts** : le mutant toxique empoisonne l'eau, l'anguillard l'électrifie.
+  ogres, et des **mutants des égouts** : le mutant toxique et l'anguillard, qui lance un courant dans l'eau.
 - **Boss** à la fin de chaque étage (4e manche) :
   - **La Matriarche des égouts** (étage 1) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules
-    dans l'eau près de vous, empoisonne les égouts et ne remonte à la surface que par moments.
+    dans l'eau près de vous, crache une encre toxique sur le sol sec (l'eau en protège) et ne remonte à la surface que par moments.
     Tuer ses tentacules la blesse et la force à remonter. La foudre dans l'eau la frappe aussi.
   - **Micacaël** (étage 2) : mi-homme, mi-merde. « Merde ! » lance des bombes puantes (80 %), « Nutella ! » des pots de
     chocolat qui soignent (20 %). Il cogne, et son cri étourdit ceux qui restent dans le cercle. À la moitié de sa vie, il
@@ -169,8 +171,9 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcBosses` | La Matriarche et Vorgath. |
 | `ArcMicacael` | Micacaël, ses deux phases, ses bombes puantes et ses pots de chocolat. |
 | `ArcProjectile` | Flèches, boules de feu, marteaux, crachats. |
-| `ArcZone` | Zones au sol : huile, feu, flaque, glace, poison, orage, pluie de flèches, sanctuaire, tentacules. |
-| `ArcWater` | Plans d'eau reliés : électrifiés ou empoisonnés ensemble. |
+| `ArcElements` | Eau, feu, glace, courant et vent au sol : grille légère de `ArcElementsCore`, rejouée chez chaque joueur (`Outils/ApercuElements`). |
+| `ArcZone` | Zones au sol : huile, glace des bassins, poison, orage, pluie de flèches, sanctuaire, tentacules. |
+| `ArcWater` | Plans d'eau des bassins : on y nage ou on y coule. |
 | `ArcRules` | Règles du monde : chaînes de foudre, explosions d'huile, effet des éléments sur le décor. |
 | `ArcArena` | Pose dans le monde le plan de `ArcMapCore` : collisions, décor, eau, lumière ; ambiance de chaque étage. |
 | `ArcMapCore` | Génération des maps et chemins des monstres, sans Unreal (vérifiable avec `Outils/ApercuMap`). |

@@ -89,6 +89,7 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);
+		C->SetReceivesDecals(false); // l'eau et la suie du sol ne montent pas sur les pieds
 		C->SetupAttachment(Under);
 		C->SetRelativeLocation(D.Pivot);
 		C->SetMaterial(0, FCString::Strcmp(D.Piece, TEXT("arme")) == 0 ? M->WeaponMID : M->BodyMID);

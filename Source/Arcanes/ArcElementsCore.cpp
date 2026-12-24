@@ -98,6 +98,7 @@ namespace ArcElem
 		Winds.clear();
 		Puffs.clear();
 		R0 = C0 = G; R1 = C1 = -1;
+		K0 = L0 = G; K1 = L1 = -1;
 		NumWet = NumHot = 0;
 		Left = 0.f;
 		++Version;
@@ -334,20 +335,23 @@ namespace ArcElem
 		bRegrow = false;
 		if (Version % 10 == 0 || NR1 < 0)
 		{
+			K0 = G; K1 = -1; L0 = G; L1 = -1;
 			for (int I = 0; I < G * G; ++I)
 			{
 				const float Full = Reserve(I);
 				if (Full <= 0.f || Heat[I] > 0.f || Fuel[I] >= Full) continue;
-				Fuel[I] = std::min(Full, Fuel[I] + (Version % 10 == 0 ? 0.6f : 0.f));
+				Fuel[I] = std::min(Full, Fuel[I] + (Version % 10 == 0 ? 0.2f : 0.f));
 				Warm[I] = 0.f;
 				bRegrow = true;
+				K0 = std::min(K0, I / G); K1 = std::max(K1, I / G);
+				L0 = std::min(L0, I % G); L1 = std::max(L1, I % G);
 			}
 		}
 		else bRegrow = true;
 
 		for (FWind& W : Winds) W.Life -= Dt;
 		Winds.erase(std::remove_if(Winds.begin(), Winds.end(), [](const FWind& W) { return W.Life <= 0.f; }), Winds.end());
-		R0 = NR0; R1 = NR1; C0 = NC0; C1 = NC1;
+		R0 = std::min(NR0, K0); R1 = std::max(NR1, K1); C0 = std::min(NC0, L0); C1 = std::max(NC1, L1);
 		NumWet = Wets;
 		NumHot = Hots;
 	}
@@ -456,7 +460,8 @@ namespace ArcElem
 			const int I = R * G + C;
 			std::uint8_t* P = &Rgba[size_t(I) * 4];
 			P[0] = std::uint8_t(std::max(0.f, std::min(255.f, (Level(I) + 9.f) / 12.f * 255.f)));
-			P[1] = std::uint8_t(std::min(1.f, Heat[I]) * 255.f);
+			const float Full = Reserve(I), Black = Full > 0.f ? std::min(1.f, 1.5f * (1.f - std::max(0.f, Fuel[I]) / Full)) : 0.f;
+			P[1] = std::uint8_t((0.3f * Black + 0.7f * std::min(1.f, Heat[I])) * 255.f);
 			P[2] = std::uint8_t(std::min(1.f, Ice[I] / 1.2f) * 255.f); // elle fond sur la fin
 			P[3] = std::uint8_t(Stir[I] * 255.f);
 		}

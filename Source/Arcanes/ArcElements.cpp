@@ -18,6 +18,7 @@ namespace ArcElemLook
 {
 	constexpr int32 MaxFlames = 130;
 	constexpr int32 MaxSteam = 28;
+	constexpr float FlameSize = 1.f; // à hauteur de genou : on voit toujours les personnages derrière
 	constexpr float SteamLife = 1.1f;
 	constexpr float BoltLife = 0.24f; // temps pendant lequel un segment reste visible derrière le front
 
@@ -454,7 +455,7 @@ void AArcElements::BuildLook()
 {
 	FlameISM = Pieces(TEXT("flamme_sol"), FLinearColor::White, 1.4f);
 	SteamISM = Pieces(TEXT("fumee"), FLinearColor(0.8f, 0.86f, 0.9f), 0.12f);
-	BoltISM = Pieces(TEXT("segment"), FLinearColor(1.f, 0.92f, 0.62f), 3.2f);
+	BoltISM = Pieces(TEXT("segment"), FLinearColor(1.f, 0.62f, 0.07f), 1.6f);
 
 	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Effets/M_Elements.M_Elements"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (!M)
@@ -470,7 +471,6 @@ void AArcElements::BuildLook()
 		SurfaceMID->SetTextureParameterValue(TEXT("Sol"), Ground);
 		SurfaceMID->SetTextureParameterValue(TEXT("Hauteurs"), Heights);
 		SurfaceMID->SetScalarParameterValue(TEXT("Demi"), ArcMap::Half);
-		SurfaceMID->SetScalarParameterValue(TEXT("Cases"), float(ArcElem::G));
 		Surface = NewObject<UDecalComponent>(this);
 		Surface->SetupAttachment(RootComponent);
 		Surface->SetDecalMaterial(SurfaceMID);
@@ -546,7 +546,7 @@ void AArcElements::UpdatePieces(float DeltaSeconds)
 		float VX = 0.f, VY = 0.f;
 		Field.WindAt(F.X, F.Y, VX, VY);
 		const float Ph = F.Seed * 0.618f, V = FMath::Sin((T * (1.6f + FMath::Frac(Ph)) + Ph) * 2.f * PI);
-		const FVector S = FVector(1.f - 0.12f * V, 1.f - 0.12f * V, 1.f + 0.24f * V) * (1.35f * F.H);
+		const FVector S = FVector(1.f - 0.12f * V, 1.f - 0.12f * V, 1.f + 0.24f * V) * (FlameSize * F.H);
 		const FQuat R = FRotator(-55.f * VX, 0, 55.f * VY).Quaternion() * Lean * FRotator(9.f * V, FMath::Frac(Ph * 7.f) * 360.f, 0).Quaternion();
 		X.Add(FTransform(R, FVector(F.X, F.Y, F.Z + 2.f), S));
 	}

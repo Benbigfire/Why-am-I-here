@@ -4,6 +4,7 @@
 #include "ArcBosses.h"
 #include "ArcGameState.h"
 #include "ArcMicacael.h"
+#include "ArcPeintures.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
@@ -70,7 +71,8 @@ bool AArcHUD::DrawBossBar(const AArcGameState& G, float Cx, float Room, float Dt
 		if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(Boss)) { bKnown = In.Theme == ETheme::Matriarche; In.bExposed = O->IsSurfaced(); }
 		else if (const AArcBossDragon* D = Cast<AArcBossDragon>(Boss)) { bKnown = In.Theme == ETheme::Vorgath; In.bExposed = D->GetDragonState() == EArcDragonState::Ground; }
 		else if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(Boss)) { bKnown = In.Theme == ETheme::Micacael; In.bFury = Mi->IsFurious(); }
-		else bKnown = Boss->Kind == EArcMonsterKind::Ogre && (In.Theme == ETheme::Forge || In.Theme == ETheme::Conservateur);
+		else if (Boss->IsA<AArcPeinture>()) bKnown = In.Theme == ETheme::Conservateur; // le cadre et la palette : une barre pour toutes ses toiles
+		else bKnown = Boss->Kind == EArcMonsterKind::Ogre && In.Theme == ETheme::Forge;
 		if (!bKnown) { BossBar.Reset(); return false; }
 		BossBar.Update(In, Dt);
 		BossBarName = G.BossName;

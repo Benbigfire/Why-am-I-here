@@ -1,6 +1,7 @@
 ﻿#include "ArcIntro.h"
 #include "ArcArena.h"
 #include "ArcMapCore.h"
+#include "ArcRoomView.h"
 #include "ArcGameState.h"
 #include "ArcSound.h"
 #include "Camera/CameraActor.h"
@@ -113,8 +114,8 @@ void AArcIntro::BuildShots()
 	// centre du groupe de héros (point de réveil)
 	FVector Heroes = (AArcArena::HeroSpawn(0) + AArcArena::HeroSpawn(3)) * 0.5f;
 	Heroes.Z = AArcArena::FloorHeight(Heroes);
-	// caméra finale = même cadrage que la caméra de jeu (bras de 20 m incliné à 56°)
-	const FVector GameCam = Heroes + FVector(-FMath::Cos(FMath::DegreesToRadians(56.f)) * 2000.f, 0.f, FMath::Sin(FMath::DegreesToRadians(56.f)) * 2000.f);
+	// caméra finale = même cadrage que la caméra de jeu
+	const FArcRoomView Game = FArcRoomView::Frame(GetWorld(), { Heroes });
 	const FVector High(-3000.f, 3000.f, 6900.f);
 	// au ras du sol, la caméra reste dans la salle
 	auto In = [](const FVector& P) { return AArcArena::Safe(P, 40.f); };
@@ -129,7 +130,7 @@ void AArcIntro::BuildShots()
 		// 4. Grand zoom arrière : toute l'arène, perdue dans le noir
 		{ 16.f, 22.5f, P2 + FVector(220, 260, 320), High, Pool, FVector(0, 0, -150), 55.f, 62.f },
 		// 5. La caméra redescend sur les héros étendus au sol, qui se réveillent
-		{ 22.5f, ArcIntroText::Length, High, GameCam, FVector(0, 0, -150), Heroes, 62.f, 55.f },
+		{ 22.5f, ArcIntroText::Length, High, Game.Eye(), FVector(0, 0, -150), Game.Center, 62.f, 55.f },
 	};
 }
 

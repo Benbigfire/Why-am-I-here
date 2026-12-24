@@ -14,6 +14,7 @@
 #include "ArcMapCore.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcPeintre.h"
 #include "ArcChampion.h"
 #include "ArcPickup.h"
 #include "ArcRules.h"
@@ -249,7 +250,8 @@ void AArcGameMode::StartBoss()
 	// Points de vie voulus pour un héros seul, étage par étage ; +45 % par joueur de plus, +60 % à chaque nouvelle tour.
 	const float Lives[] = { 4200.f, 4200.f, 6800.f, 10600.f, 12300.f };
 	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
-	const float Life = Lives[FMath::Clamp(Kind, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5));
+	auto LifeOf = [&](int32 K) { return Lives[FMath::Clamp(K, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5)); };
+	const float Life = LifeOf(Kind);
 	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };
 	const float DM = ArcBalance::BossDamage(G->Round); // les coups des boss montent deux fois moins vite que ceux des monstres
 	AArcMonster* B = nullptr;
@@ -279,6 +281,15 @@ void AArcGameMode::StartBoss()
 		B = Mi;
 		G->MulticastAnnounce(TEXT("Micacaël"), TEXT("« Merde » : fuyez ! « Nutella » : attrapez !"), FLinearColor(0.85f, 0.55f, 0.25f));
 	}
+	else if (Kind == 3)
+	{
+		// il met lui-même en jeu ce qui sort de ses toiles, et choisit la barre de vie à montrer ; ni barre ni sbires à lui tant qu'il est là-haut
+		AArcPeintre::Open(W, LifeOf(0), DM, HealthScale(), DamageScale(), NumHeroes(false));
+		G->Boss = nullptr;
+		G->BossName = FString();
+		G->MulticastAnnounce(TEXT("Le Peintre"), TEXT("Hors d'atteinte : battez ses toiles"), FLinearColor(1.f, 0.72f, 0.3f));
+		return;
+	}
 	else if (Kind == 4)
 	{
 		const FTransform T(FRotator::ZeroRotator, AArcArena::BossSpot() + FVector(0, 0, 1500));
@@ -293,16 +304,10 @@ void AArcGameMode::StartBoss()
 	else
 	{
 		// gardien de l'étage : un habitant du donjon, bien plus coriace
-		struct FGuard { EArcMonsterKind K; const TCHAR* Name; const TCHAR* Hint; };
-		const FGuard Guards[] = {
-			{ EArcMonsterKind::Ogre, TEXT("Le Maître de forge"), TEXT("Reculez quand il lève sa masse") },
-			{ EArcMonsterKind::Ogre, TEXT("Le Conservateur"), TEXT("Ne touchez pas aux tableaux") },
-		};
-		const FGuard& D = Guards[FMath::Clamp(Kind - 2, 0, 1)];
-		B = AArcMonster::SpawnMonster(W, D.K, AArcArena::BossSpot(), HealthFor(D.K), DM);
+		B = AArcMonster::SpawnMonster(W, EArcMonsterKind::Ogre, AArcArena::BossSpot(), HealthFor(EArcMonsterKind::Ogre), DM);
 		if (B) B->bBoss = true;
-		Name = D.Name;
-		G->MulticastAnnounce(Name, D.Hint, AArcArena::Theme(G->Floor).Flame);
+		Name = TEXT("Le Maître de forge");
+		G->MulticastAnnounce(Name, TEXT("Reculez quand il lève sa masse"), AArcArena::Theme(G->Floor).Flame);
 	}
 	G->Boss = B;
 	G->BossName = !Name.IsEmpty() ? Name : B ? B->GetDisplayName() : FString();
@@ -695,9 +700,9 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		return;
 	}
 
-	UArcRelicBag::PayAll(W, M->bBoss ? ArcShop::CoinBoss : M->Kind == EArcMonsterKind::Ogre ? ArcShop::CoinBig : ArcShop::CoinKill);
+	UArcRelicBag::PayAll(W, M->EndsFight() ? ArcShop::CoinBoss : M->bBoss || M->Kind == EArcMonsterKind::Ogre ? ArcShop::CoinBig : ArcShop::CoinKill);
 
-	if (M->bBoss)
+	if (M->EndsFight())
 	{
 		++BossesBeaten;
 		const bool bDragon = M->Kind == EArcMonsterKind::Dragon;
@@ -725,6 +730,8 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		OpenStairs();
 		return;
 	}
+
+	if (M->bBoss) return; // une toile du peintre : c'est lui qui laisse les soins
 
 	// butin ordinaire
 	const float R = FMath::FRand();
@@ -802,7 +809,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		Queue.Reset();
 		const FString Who = Arg.ToLower();
-		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : Who == TEXT("forge") ? 2 : Who == TEXT("conservateur") ? 3 : 0;
+		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : Who == TEXT("forge") ? 2 : Who == TEXT("peintre") ? 3 : 0;
 		if (!G) return;
 		// chaque grand boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel
 		if (AArcArena::Theme(G->Floor).Kind != Home) GoToFloor(Home + 1);

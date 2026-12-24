@@ -1,6 +1,8 @@
 #include "ArcCouch.h"
+#include "ArcCouchFrame.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
+#include "ArcGalerie.h"
 #include "ArcMenu.h"
 #include "ArcPlayerController.h"
 #include "Camera/CameraComponent.h"
@@ -165,7 +167,7 @@ void UArcCouch::EnsureCamera()
 	for (TActorIterator<AArcCouchCamera> It(W); It; ++It) return;
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ApplyScreen(false); // sinon Unreal coupe l'écran dès qu'un deuxième joueur existe
+	KeepOneScreen();
 	W->SpawnActor<AArcCouchCamera>(AArcCouchCamera::StaticClass(), FTransform::Identity, P);
 }
 
@@ -422,25 +424,12 @@ bool UArcCouch::HandleAnalog(const FAnalogInputEvent& E)
 }
 
 // ------------------------------------------------------------------------------------------------
-// Image commune ou écran coupé
+// Image commune
 // ------------------------------------------------------------------------------------------------
 
-void UArcCouch::ApplyScreen(bool bInSplit, const TArray<int32>& ColumnOf)
+void UArcCouch::KeepOneScreen()
 {
-	UGameViewportClient* VC = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
-	if (!VC) return;
-	if (bInSplit && !bSplit)
-	{
-		// en colonnes, chacun est du côté où se trouve son héros
-		for (FSplitscreenData& Layout : VC->SplitscreenInfo)
-		{
-			const bool bColumns = !Layout.PlayerData.ContainsByPredicate([](const FPerPlayerSplitscreenData& P) { return P.SizeY < 0.99f || P.SizeX > 0.99f; });
-			if (!bColumns || Layout.PlayerData.Num() != ColumnOf.Num()) continue;
-			for (int32 i = 0; i < ColumnOf.Num(); ++i) Layout.PlayerData[i].OriginX = float(ColumnOf[i]) / ColumnOf.Num();
-		}
-	}
-	bSplit = bInSplit;
-	VC->SetForceDisableSplitscreen(!bInSplit);
+	if (UGameViewportClient* VC = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr) VC->SetForceDisableSplitscreen(true);
 }
 
 AArcCouchCamera::AArcCouchCamera()
@@ -463,23 +452,15 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 	if (!Couch->IsActive())
 	{
 		// il ne reste qu'un joueur : on lui rend sa caméra
-		Couch->ApplyScreen(false);
 		for (AArcPlayerController* PC : PCs)
 		{
-			if (AArcHero* H = PC->GetHero())
-			{
-				H->SetSplitView(1);
-				PC->SetViewTargetWithBlend(H, 0.f);
-			}
+			if (AArcHero* H = PC->GetHero()) PC->SetViewTargetWithBlend(H, 0.f);
 		}
 		Destroy();
 		return;
 	}
-	if (AArcIntro::IsPlaying(GetWorld()))
-	{
-		Couch->ApplyScreen(false);
-		return;
-	}
+	Couch->KeepOneScreen();
+	if (AArcIntro::IsPlaying(GetWorld()) || AArcPeintreCine::IsPlaying(GetWorld())) return;
 	Couch->DriveBots(GetWorld()->GetTimeSeconds());
 
 	TArray<AArcHero*> Alive, All;
@@ -500,65 +481,17 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 	const TArray<AArcHero*>& Shown = Alive.Num() > 0 ? Alive : All;
 	if (Shown.Num() == 0) return;
 
-	FVector2D View(1920.f, 1080.f);
-	if (const UGameViewportClient* VC = GetWorld()->GetGameViewport()) VC->GetViewportSize(View);
-	const float Aspect = View.Y > 1.f ? float(View.X / View.Y) : 16.f / 9.f;
+	TArray<FVector> At;
+	for (const AArcHero* H : Shown) At.Add(H->GetActorLocation());
+	RoomView.Update(GetWorld(), At, DeltaSeconds);
 
-	TArray<ArcCouchFrame::FPoint> Pts;
-	for (const AArcHero* H : Shown)
-	{
-		const FVector L = H->GetActorLocation();
-		Pts.Add({ float(L.X), float(L.Y), float(L.Z) });
-	}
-	const ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(Pts.GetData(), Pts.Num(), Aspect);
-	const FVector Want(F.Center.X, F.Center.Y, F.Center.Z);
-
-	const bool bWasSplit = Splitter.bSplit;
-	const bool bSplitNow = Splitter.Update(F.Dist, DeltaSeconds);
-	TArray<int32> ColumnOf;
-	auto SideOf = [&PCs](int32 i) { return PCs[i]->GetHero() ? PCs[i]->GetHero()->GetActorLocation().Y : 0.0; };
-	for (int32 i = 0; i < PCs.Num(); ++i)
-	{
-		int32 Column = 0;
-		for (int32 k = 0; k < PCs.Num(); ++k)
-		{
-			if (k != i && (SideOf(k) < SideOf(i) || (SideOf(k) == SideOf(i) && k < i))) ++Column;
-		}
-		ColumnOf.Add(Column);
-	}
-	const bool bChoice = All.ContainsByPredicate([](const AArcHero* H) { return H->NeedsClassChoice() || H->GetOffers().Num() > 0; });
-	// les cartes, « Qui joue ? », la pause et la défaite prennent toute l'image
-	Couch->ApplyScreen(bSplitNow && !bChoice && !Couch->IsLobbyOpen() && !UArcMenu::IsOpen(this), ColumnOf);
-
-	if (bSplitNow)
-	{
-		bPlaced = false;
-		for (AArcPlayerController* PC : PCs)
-		{
-			if (AArcHero* H = PC->GetHero()) H->SetSplitView(PCs.Num());
-			if (PC->GetPawn() && PC->GetViewTarget() != PC->GetPawn()) PC->SetViewTarget(PC->GetPawn());
-		}
-		return;
-	}
-
-	if (!bPlaced)
-	{
-		Center = Want;
-		Dist = F.Dist;
-		bPlaced = true;
-	}
-	Center = FMath::VInterpTo(Center, Want, DeltaSeconds, 8.f);
-	// on recule vite pour ne perdre personne, on se rapproche doucement
-	Dist = FMath::FInterpTo(Dist, F.Dist, DeltaSeconds, F.Dist > Dist ? 7.f : 2.f);
-
-	const FRotator Rot(-ArcCouchFrame::PitchDeg, 0.f, 0.f);
-	const FVector Side(0.f, 1.f, 0.f);
-	const FVector Up = Rot.RotateVector(FVector::UpVector);
-	SetActorLocationAndRotation(Center - Rot.Vector() * Dist + Side * ShakeOffset.X + Up * ShakeOffset.Y, Rot);
+	const FRotator Rot = FArcRoomView::Rotation();
+	ShakeOffset *= RoomView.Dist / 2000.f; // la secousse garde sa taille à l'écran, quel que soit le recul
+	SetActorLocationAndRotation(RoomView.Eye() + FVector(0.f, ShakeOffset.X, 0.f) + Rot.RotateVector(FVector::UpVector) * ShakeOffset.Y, Rot);
 
 	for (AArcPlayerController* PC : PCs)
 	{
-		// fondu à l'arrivée d'un joueur, coupe franche quand l'écran se recolle
-		if (PC->GetViewTarget() != this) PC->SetViewTargetWithBlend(this, bWasSplit ? 0.f : 0.6f, VTBlend_Cubic);
+		// fondu à l'arrivée d'un joueur
+		if (PC->GetViewTarget() != this) PC->SetViewTargetWithBlend(this, 0.6f, VTBlend_Cubic);
 	}
 }

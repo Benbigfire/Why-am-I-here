@@ -172,6 +172,7 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcPackCore` / `ArcPack` | Comportement de groupe : rangs autour des héros, contournement, distraits, monstre caché, caractère de chacun. Sans Unreal, mesuré par `Outils/ApercuIA`. |
 | `ArcBosses` | La Matriarche et Vorgath. |
 | `ArcMicacael` | Micacaël, ses deux phases, ses bombes puantes et ses pots de chocolat. |
+| `ArcPeintre` / `ArcPeintures` / `ArcGalerie` | Le peintre de l'étage 4 : le déroulement du combat ; le cavalier, le Cri et la copie ; le balcon, les toiles et la caméra qui suit le jet. |
 | `ArcProjectile` | Flèches, boules de feu, marteaux, crachats. |
 | `ArcElements` | Eau, feu, glace, courant et vent au sol : grille légère de `ArcElementsCore`, rejouée chez chaque joueur (`Outils/ApercuElements`). |
 | `ArcZone` | Zones au sol : huile, glace des bassins, poison, orage, pluie de flèches, sanctuaire, tentacules. |

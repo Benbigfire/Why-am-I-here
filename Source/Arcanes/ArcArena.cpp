@@ -1,4 +1,5 @@
 #include "ArcArena.h"
+#include "ArcGalerie.h"
 #include "ArcMapCore.h"
 #include "ArcTypes.h"
 #include "ArcModel.h"
@@ -168,8 +169,7 @@ void AArcArena::BuildGeometry()
 	if (M.Kind == EKind::Sommet)
 	{
 		// en haut de la tour, le vide commence derrière la palissade
-		const float D = (M.Rad + 110.f) / 50.f;
-		MakeISM(TEXT("Cylinder"), Th.Wall * 0.25f)->AddInstance(FTransform(FRotator::ZeroRotator, FVector(0, 0, BedZ - 1500.f), FVector(D, D, 30.f)), true);
+		Box(Dark, -M.Hx - 110.f, M.Hx + 110.f, -M.Hy - 110.f, M.Hy + 110.f, BedZ - 3000.f, BedZ);
 	}
 	else Box(Dark, -Half - 3000, Half + 3000, -Half - 3000, Half + 3000, Bottom, BedZ);
 	for (const FRect& R : M.Ground)
@@ -184,11 +184,6 @@ void AArcArena::BuildGeometry()
 		const float Deep = Top - (BedZ - 5);
 		ISM->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(C.X, C.Y, Top - Deep * 0.5f), FVector(Long / 100.f, Wide / 100.f, Deep / 100.f)), true);
 	};
-	for (const FSlab& S : M.Slabs)
-	{
-		if (bClay) Slab(Dark, S.C, S.Yaw, S.Long, S.Wide, S.Z - 7);
-		Slab(bClay ? Blocker : Stone, S.C, S.Yaw, S.Long, S.Wide, S.Z);
-	}
 	for (const FRamp& R : M.Ramps)
 	{
 		// les marches sont un décor : on monte une pente douce, puis un palier jusqu'à la grille
@@ -285,8 +280,8 @@ void AArcArena::MoveGates(float DeltaSeconds)
 	if (GFloor == Floor && GSeed == Seed && GS->Floor == Floor) LockRoom(GS->OpenGate >= 0 ? -1 : GS->Room);
 	for (int32 k = 0; k < GateUp.Num(); ++k)
 	{
-		// le boss vaincu, tout se rouvre : on peut retourner chercher un coffre oublié
-		const bool bOpen = GS->OpenGate == k || GS->OpenGate == ArcMap::BossRoom;
+		// une seule à la fois : le groupe ne s'éparpille pas dans l'étage, une seule image suffit pour le montrer
+		const bool bOpen = GS->OpenGate == k;
 		const ECollisionEnabled::Type Want = bOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics;
 		if (GateStops[k]->GetCollisionEnabled() != Want) GateStops[k]->SetCollisionEnabled(Want);
 		const float Goal = bOpen ? 0.f : 1.f;
@@ -338,7 +333,7 @@ void AArcArena::BuildLighting()
 	UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetRelativeLocation(FVector(0, 0, -200));
-	Fog->SetFogDensity(Th.FogDensity);
+	Fog->SetFogDensity(Th.FogDensity * 0.55f); // la caméra est presque deux fois plus loin : la même brume à l'image
 	Fog->SetFogHeightFalloff(0.35f);
 	Fog->SetFogInscatteringColor(Th.Fog);
 	Fog->SetVolumetricFog(true);
@@ -422,6 +417,7 @@ void AArcArena::BeginPlay()
 	BuildGeometry();
 	BuildGates();
 	BuildThemeDecor();
+	if (Th.Kind == 3) UArcGalerie::Build(this);
 	BuildLighting();
 	SpawnWaters();
 }
@@ -467,7 +463,7 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	GRects.Reset();
 	for (int32 i = 0; i < ArcMap::N; ++i) for (int32 j = 0; j < ArcMap::N; ++j)
 	{
-		// le sol par rangées de cases dont le centre est dans l'anneau
+		// le sol par rangées de cases dont le centre est dans l'enceinte
 		auto Floored = [i](int32 J) { return GMap.At((i + 0.5f) * ArcMap::Cell - ArcMap::Half, (J + 0.5f) * ArcMap::Cell - ArcMap::Half) != ArcMap::ECell::Vide; };
 		if (!Floored(j)) continue;
 		const int32 First = j;
@@ -488,7 +484,7 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	}
 	for (const ArcMap::FWall& W : GMap.Inner)
 	{
-		// les cloisons sont de biais : une ligne de petits carrés sur la mini-carte
+		// une cloison : une ligne de petits carrés sur la mini-carte
 		const int32 K = FMath::Max(1, FMath::CeilToInt((FMath::Abs(W.B.X - W.A.X) + FMath::Abs(W.B.Y - W.A.Y)) / 70.f));
 		for (int32 k = 0; k <= K; ++k)
 		{
@@ -534,6 +530,12 @@ const TArray<FArcMapRect>& AArcArena::MapRects() { CurrentMap(); return GRects; 
 FVector AArcArena::PoolCenter() { return ToVector(CurrentMap().Pool, ArcMap::WaterZ); }
 FVector AArcArena::LootCenter(int32 Room) { return ToVector(CurrentMap().Prize[FMath::Clamp(Room, 0, ArcMap::Rooms - 1)]); }
 FVector AArcArena::BossSpot() { return ToVector(CurrentMap().Boss); }
+namespace
+{
+	FTransform OnWall(const ArcMap::FCanvas& C) { return FTransform(FRotator(0.f, C.Yaw, 0.f), FVector(C.X, C.Y, C.Z)); }
+}
+FTransform AArcArena::BalconySpot() { return OnWall(CurrentMap().Balcony); }
+FTransform AArcArena::CanvasSpot(int32 I) { return OnWall(CurrentMap().Canvas[FMath::Clamp(I, 0, 3)]); }
 FVector AArcArena::GateSpot(int32 Gate)
 {
 	const ArcMap::FGate& G = CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)];

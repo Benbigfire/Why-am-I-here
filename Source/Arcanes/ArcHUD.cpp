@@ -11,6 +11,8 @@
 #include "ArcAbilities.h"
 #include "ArcPlayerController.h"
 #include "ArcIntro.h"
+#include "ArcGalerie.h"
+#include "ArcPeintures.h"
 #include "ArcArena.h"
 #include "ArcShop.h"
 #include "EngineUtils.h"
@@ -176,6 +178,16 @@ void AArcHUD::DrawHUD()
 	{
 		DrawIntro(Intro);
 		HelpAge = 0.f; // l'aide des commandes attend que l'on puisse jouer
+		return;
+	}
+
+	if (const AArcPeintreCine* Cine = AArcPeintreCine::Get(GetWorld()))
+	{
+		const float Band = Canvas->ClipY * 0.11f * Cine->GetLetterbox();
+		DrawRect(FLinearColor::Black, 0, 0, Canvas->ClipX, Band);
+		DrawRect(FLinearColor::Black, 0, Canvas->ClipY - Band, Canvas->ClipX, Band);
+		const FString Title = Cine->GetTitle();
+		if (!Title.IsEmpty()) Say(Title, Canvas->ClipX * 0.5f, Canvas->ClipY - Band - 48.f * U, 30.f * U, Parchment, 0.5f, false, Canvas->ClipX - 80.f * U);
 		return;
 	}
 
@@ -376,6 +388,7 @@ FString AArcHUD::BossStateLine(const AArcCharacterBase& Boss)
 	if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(&Boss)) return O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
 	if (const AArcBossDragon* D = Cast<AArcBossDragon>(&Boss)) return D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
 	if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(&Boss)) return Mi->GetStateLine();
+	if (const AArcPeinture* Pt = Cast<AArcPeinture>(&Boss)) return Pt->GetStateLine();
 	return FString();
 }
 

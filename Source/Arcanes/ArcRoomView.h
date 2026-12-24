@@ -1,0 +1,23 @@
+// La vue du jeu, seul ou à plusieurs : la caméra se pose devant la salle et la montre en entier.
+// Entre deux salles, elle recule juste assez pour garder tout le groupe à l'image. Calculs dans ArcCouchFrame.h.
+#pragma once
+
+#include "CoreMinimal.h"
+
+struct ARCANES_API FArcRoomView
+{
+	/** Point visé et recul de la caméra, adoucis. */
+	FVector Center = FVector::ZeroVector;
+	float Dist = 0.f;
+
+	/** Heroes : ceux que cette image doit montrer. */
+	void Update(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds);
+
+	/** Le même cadrage, tout de suite. */
+	static FArcRoomView Frame(const UWorld* World, const TArray<FVector>& Heroes);
+	static FRotator Rotation();
+	FVector Eye() const { return Center - Rotation().Vector() * Dist; }
+
+private:
+	bool bPlaced = false;
+};

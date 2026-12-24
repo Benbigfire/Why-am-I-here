@@ -82,6 +82,9 @@ public:
 	static FVector BossSpot();
 	/** Grille entre une salle et la suivante, au niveau du haut des marches. */
 	static FVector GateSpot(int32 Gate);
+	/** Contre les murs de la salle du boss, tournés vers la salle : le balcon du peintre et ses toiles (0 cavalier, 1 Cri, 2 vagues, 3 portrait). */
+	static FTransform BalconySpot();
+	static FTransform CanvasSpot(int32 I);
 	static FVector TreasureSpot(int32 Floor);
 	static FVector StairsSpot(int32 Floor);
 	/** Tas de crânes (la cinématique d'ouverture filme les trois premiers). */

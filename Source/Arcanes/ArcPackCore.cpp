@@ -327,7 +327,8 @@ namespace ArcPack
 		float BestS = -1e18f;
 		for (int k = 0; k < 400; ++k)
 		{
-			const FPt P = Around({ 0, 0 }, Turn * Draw(S), Map.Rad * std::sqrt(Draw(S)));
+			const float X = (2.f * Draw(S) - 1.f) * Map.Hx;
+			const FPt P{ X, (2.f * Draw(S) - 1.f) * Map.Hy };
 			if ((Room >= 0 && Map.RoomAt(P.X, P.Y) != Room) || Map.At(P.X, P.Y) != ArcMap::ECell::Sol || !Map.Free(P.X, P.Y, R + 10.f)) continue;
 			float Near = 1500.f;
 			bool bSeen = false;

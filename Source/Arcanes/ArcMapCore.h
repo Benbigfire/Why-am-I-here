@@ -21,15 +21,17 @@ namespace ArcMap
 	constexpr int StairRoom = Fights + 1;
 	constexpr int Rooms = Fights + 2;
 	constexpr float StepH = 80.f;       // d'une salle à la suivante
+	constexpr float GrandRise = 240.f;  // du pied du grand escalier à son palier
 	constexpr float Half = N * Cell / 2;
 	constexpr float WaterZ = -12.f;     // surface, sous le sol de la salle
 	constexpr float BedZ = -32.f;       // fond : sous les 35 cm qui font escalader, au-dessus des 50 cm qui bloquent
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
-	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre };
+	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };
 	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet };
 
 	struct FPt { float X = 0, Y = 0; };
+	struct FSpot { float X, Y, Z; };
 	struct FRect { float X0, X1, Y0, Y1, Z = 0; }; // Z : sol de la salle
 
 	/** Un modèle du décor. Yaw = direction vers laquelle il regarde. */
@@ -46,7 +48,7 @@ namespace ArcMap
 	struct FRim { FPt C; float Yaw, H, Long, Z; };
 
 	/** Volée de marches : part de Foot vers Dir (unitaire), monte de Z0 à Z1. */
-	struct FRamp { FPt Foot, Dir; float Len, Side, Z0, Z1; };
+	struct FRamp { FPt Foot, Dir; float Len, Side, Z0, Z1; float Flat = 0; }; // Flat : palier tout en haut
 
 	/** Grille entre la salle k et la suivante. Yaw : le sens de la marche. */
 	struct FGate { FPt P; float Yaw, Z; };
@@ -78,16 +80,21 @@ namespace ArcMap
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
 		FPt Prize[Rooms];              // où tombe le butin de chaque salle
 		FCanvas Balcony, Canvas[4];    // salle du peintre : 0 cavalier, 1 Cri, 2 vagues, 3 portrait ; la place n'est gardée libre que dans la galerie
-		FPt Pool, Boss, Hero, Loot, Chest, Stairs; // Hero : entrée de la salle 1 ; Loot : butin du boss
+		FPt Pool, Boss, Hero, Loot, Chest, Stairs, Exit; // Hero : entrée de la salle 1 ; Loot : butin du boss ; Stairs : au pied du grand escalier ; Exit : en haut, devant la porte
+		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient
 
 		/** Salle de ce point : 0 à 3 les combats, 4 le boss, 5 le grand escalier. */
 		int RoomAt(float X, float Y) const;
+		/** Ce héros est-il arrivé en haut du grand escalier ? */
+		bool AtExit(float X, float Y) const { return X > Exit.X - ExitX && Y > Exit.Y - ExitY && Y < Exit.Y + ExitY; }
 		static float RoomZ(int Room) { return Room * StepH; }
 		/** Hauteur du sol sec, marches comprises. */
 		float FloorAt(float X, float Y) const;
 
-		/** Coins du sol d'une salle : ce que la caméra doit montrer. */
+		/** Coins du sol d'une salle. */
 		std::vector<FPt> Outline(int Room) const;
+		/** Ce que la caméra doit montrer d'une salle : son sol, High de haut du mur du fond, le balcon du peintre, le palier du grand escalier. */
+		std::vector<FSpot> Shown(int Room, float High) const;
 
 		ECell At(float X, float Y) const;
 		bool Walkable(float X, float Y) const { return At(X, Y) != ECell::Vide; }

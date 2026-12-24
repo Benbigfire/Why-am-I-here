@@ -475,7 +475,7 @@ void AArcHUD::DrawTop(float Dt)
 		Line = TEXT("Défaite");
 		break;
 	case EArcPhase::Descent:
-		Line = FString::Printf(TEXT("Escalier ouvert  ·  %d / %d héros dessus"), G->OnStairs, G->NeededOnStairs);
+		Line = FString::Printf(TEXT("Montez à la porte  ·  %d / %d héros en haut"), G->OnStairs, G->NeededOnStairs);
 		break;
 	}
 	Line = FString::Printf(TEXT("Étage %d  ·  "), G->Floor) + Line;

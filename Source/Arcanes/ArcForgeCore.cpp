@@ -11,6 +11,19 @@ namespace ArcForge
 		float Gap(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
 		float Heading(FPt A, FPt B) { return std::atan2(B.Y - A.Y, B.X - A.X) / Rad; }
 		FPt Ahead(FPt A, float Yaw, float L) { return { A.X + std::cos(Yaw * Rad) * L, A.Y + std::sin(Yaw * Rad) * L }; }
+		/** Le point visé, ramené dans la salle si un mur est plus près : ni le coup ni son annonce ne partent de l'autre côté. */
+		FPt Before(const ArcMap::FMap& M, FPt Here, float Yaw, float L)
+		{
+			const int Room = M.RoomAt(Here.X, Here.Y);
+			float D = 0.f;
+			while (D < L)
+			{
+				const FPt Q = Ahead(Here, Yaw, std::min(L, D + 15.f));
+				if (M.RoomAt(Q.X, Q.Y) != Room || M.WallGap(Q.X, Q.Y) < 45.f) break;
+				D = std::min(L, D + 15.f);
+			}
+			return Ahead(Here, Yaw, D);
+		}
 		float Smooth(float T) { T = std::clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
 	}
 
@@ -97,7 +110,7 @@ namespace ArcForge
 	std::vector<FDrop> Trail(const ArcMap::FMap& M, const FStrike& S)
 	{
 		std::vector<FDrop> Out;
-		auto Add = [&](FPt P) { if (M.Free(P.X, P.Y, 40.f) && M.At(P.X, P.Y) == ArcMap::ECell::Sol) Out.push_back({ P, P, TrailR, 0.f, -1 }); };
+		auto Add = [&](FPt P) { if (M.Free(P.X, P.Y, TrailR * 0.75f) && M.At(P.X, P.Y) == ArcMap::ECell::Sol) Out.push_back({ P, P, TrailR, 0.f, -1 }); };
 		if (IsSweep(S.M)) for (float A : { -48.f, 0.f, 48.f }) Add(Ahead(S.Here, S.Yaw + A, SweepRange * 0.8f));
 		else if (S.M == EMove::Ecrase) { Add(S.At); for (float A : { -60.f, 60.f, 180.f }) Add(Ahead(S.At, S.Yaw + A, 235.f)); }
 		else if (S.M == EMove::Pied) Add(S.At);
@@ -135,7 +148,7 @@ namespace ArcForge
 			{
 				const FPt To = M.Safe(Ahead(Prey, Aim + 180.f, 150.f), Body);
 				LeapFrom = Here; LeapTo = To;
-				Strike.M = EMove::Pied; Strike.Here = To; Strike.Yaw = Heading(To, Prey); Strike.At = Ahead(To, Strike.Yaw, 130.f);
+				Strike.M = EMove::Pied; Strike.Here = To; Strike.Yaw = Heading(To, Prey); Strike.At = Before(M, To, Strike.Yaw, 130.f);
 				Begin(EMove::Pied, WarnOf(EMove::Pied, bFire), O);
 				Rest = KickRest;
 				return;
@@ -144,7 +157,7 @@ namespace ArcForge
 		if (SlamCd <= 0.f && Dist < SlamAhead + SlamRadius + 160.f)
 		{
 			SlamCd = SlamEvery * (bFire ? 0.8f : 1.f);
-			Strike.M = EMove::Ecrase; Strike.At = Ahead(Here, Aim, std::clamp(Dist, 220.f, SlamAhead));
+			Strike.M = EMove::Ecrase; Strike.At = Before(M, Here, Aim, std::clamp(Dist, 220.f, SlamAhead));
 			Begin(EMove::Ecrase, WarnOf(EMove::Ecrase, bFire), O);
 			Rest = SlamRest * (bFire ? 0.8f : 1.f);
 			return;

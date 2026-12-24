@@ -333,6 +333,16 @@ namespace ArcVorgath
 		return Fan(Map, Here, 0.f, 360.f, 22, 6, Life, [](float) { return 0.f; }, [=](float) { return Radius; }, Out);
 	}
 
+	bool SliceMarks(const ArcMap::FMap& Map, FPt Here, float Yaw, float Range, float Angle, float Life, std::vector<FMark>& Out)
+	{
+		Out.clear();
+		const float First = Yaw - Angle * 0.5f;
+		const bool bCut = Fan(Map, Here, First, Angle, std::max(6, int(std::ceil(Angle / 11.f))), 3, Life, [](float) { return 0.f; }, [=](float) { return Range; }, Out);
+		const int Room = Map.RoomAt(Here.X, Here.Y);
+		for (float Edge : { First, First + Angle }) Out.push_back({ false, false, Here.X, Here.Y, Edge, 12.f, ToWall(Map, Room, Here, Edge, Range), 0.f, Life });
+		return bCut;
+	}
+
 	void Jet(const FBreath& B, float T, float MouthX, float MouthY, float MouthZ, std::vector<FPuff>& Out)
 	{
 		Out.clear();

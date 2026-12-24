@@ -4,10 +4,13 @@
 #include "ArcHeroAnim.h"
 #include "ArcMonsterAnim.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/AssetManager.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 
 static TAutoConsoleVariable<int32> CVarArcStopMotion(TEXT("arc.StopMotion"), 0,
 	TEXT("Personnages animés image par image, façon stop motion : 1 = activé, 0 = fluide (touche P en jeu)."));
@@ -49,6 +52,23 @@ UStaticMesh* UArcModel::Mesh(const FString& Model, const FString& Piece)
 UMaterialInterface* UArcModel::Clay()
 {
 	return LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Modeles/M_Argile.M_Argile"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+TSharedPtr<FStreamableHandle> UArcModel::Preload(const TCHAR* Model)
+{
+	TArray<FSoftObjectPath> Paths;
+	auto Want = [&](const TCHAR* Piece)
+	{
+		const FString Package = FString::Printf(TEXT("/Game/Arc/Modeles/%s/SM_%s"), Model, Piece);
+		if (FPackageName::DoesPackageExist(Package)) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("%s.SM_%s"), *Package, Piece)));
+	};
+	for (const FArcPieceDef& D : PieceDefs)
+	{
+		if (FCString::Strcmp(D.Model, Model) != 0) continue;
+		if (FCString::Strcmp(D.Piece, TEXT("visage")) != 0) Want(D.Piece);
+		else for (const TCHAR* F : FaceNames) Want(F);
+	}
+	return Paths.Num() > 0 ? UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths) : nullptr;
 }
 
 void UArcModel::ForEachDef(const TCHAR* Model, TFunctionRef<void(const TCHAR* Piece, const TCHAR* Parent, const FVector& Pivot)> Fn)

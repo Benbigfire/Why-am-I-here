@@ -10,8 +10,10 @@
 #include "ArcPeintures.h"
 #include "ArcRules.h"
 #include "ArcStatusComponent.h"
+#include "ArcVorgathFx.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Engine/StreamableManager.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 
@@ -44,6 +46,7 @@ void AArcBossForgeron::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 void AArcBossForgeron::BeginPlay()
 {
 	Super::BeginPlay();
+	if (GetNetMode() != NM_DedicatedServer) FireBody = UArcModel::Preload(TEXT("maitre_forge_feu"));
 	if (!HasAuthority()) return;
 	Brain.Reset(uint32(FMath::Rand()));
 	Lava = AArcLave::Open(this);
@@ -121,9 +124,17 @@ void AArcBossForgeron::Cue(const TCHAR* Name, const FVector& At) const
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastCue(Name, At);
 }
 
-void AArcBossForgeron::MulticastSweep_Implementation(FVector_NetQuantize Loc, float Yaw, float Seconds)
+void AArcBossForgeron::MulticastWarn_Implementation(FVector_NetQuantize Loc, float Yaw, uint8 InMove, float Seconds)
 {
-	if (GetNetMode() != NM_DedicatedServer) ArcPeint::Secteur(GetWorld(), Loc, Yaw, ArcForge::SweepRange, ArcForge::SweepHalf * 2.f, Seconds, ArcLisible::Danger);
+	if (GetNetMode() == NM_DedicatedServer) return;
+	const ArcForge::EMove M = ArcForge::EMove(InMove);
+	const ArcMap::FPt P{ float(Loc.X), float(Loc.Y) };
+	const float Radius = M == ArcForge::EMove::Pied ? ArcForge::KickReach : ArcForge::SlamRadius;
+	std::vector<ArcVorgath::FMark> Marks;
+	const bool bCut = ArcForge::IsSweep(M) ? ArcVorgath::SliceMarks(AArcArena::Plan(), P, Yaw, ArcForge::SweepRange, ArcForge::SweepHalf * 2.f, Seconds, Marks) : ArcVorgath::RoundMarks(AArcArena::Plan(), P, Radius, Seconds, Marks);
+	if (bCut) AArcDragonBreath::Show(GetWorld(), Loc + FVector(0, 0, 4), Marks); // un mur la coupe
+	else if (ArcForge::IsSweep(M)) ArcPeint::Secteur(GetWorld(), Loc, Yaw, ArcForge::SweepRange, ArcForge::SweepHalf * 2.f, Seconds, ArcLisible::Danger);
+	else AArcFx::Telegraph(GetWorld(), Loc, Radius, Seconds);
 }
 
 FVector AArcBossForgeron::OnFloor(ArcForge::FPt P) const
@@ -199,17 +210,17 @@ void AArcBossForgeron::Announce(ArcForge::EMove M, float Warn)
 	case ArcForge::EMove::BalaieG:
 	case ArcForge::EMove::BalaieD:
 		Anim->ServerPlay(M == ArcForge::EMove::BalaieG ? EArcMonsterAct::ForgeBalaieG : EArcMonsterAct::ForgeBalaieD, Warn);
-		MulticastSweep(OnFloor(S.Here), S.Yaw, Warn);
+		MulticastWarn(OnFloor(S.Here), S.Yaw, uint8(M), Warn);
 		break;
 
 	case ArcForge::EMove::Ecrase:
 		Anim->ServerPlay(EArcMonsterAct::ForgeEcrase, Warn);
-		if (GS) GS->MulticastTelegraph(OnFloor(S.At), ArcForge::SlamRadius, Warn);
+		MulticastWarn(OnFloor(S.At), S.Yaw, uint8(M), Warn);
 		break;
 
 	case ArcForge::EMove::Pied:
 		Anim->ServerPlay(EArcMonsterAct::ForgePied, Warn);
-		if (GS) GS->MulticastTelegraph(OnFloor(S.At), ArcForge::KickReach, Warn);
+		MulticastWarn(OnFloor(S.At), S.Yaw, uint8(M), Warn);
 		break;
 
 	case ArcForge::EMove::VersEnclume:

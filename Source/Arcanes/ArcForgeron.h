@@ -36,9 +36,9 @@ private:
 	UFUNCTION()
 	void OnRep_OnFire();
 
-	/** L'annonce au sol d'un balayage : la zone exacte qu'il touchera. */
+	/** L'annonce au sol : la zone exacte que le coup InMove (ArcForge::EMove) touchera, arrêtée aux murs. Loc : lui, ou le point visé. */
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastSweep(FVector_NetQuantize Loc, float Yaw, float Seconds);
+	void MulticastWarn(FVector_NetQuantize Loc, float Yaw, uint8 InMove, float Seconds);
 
 	/** Tous ses bruits, sauf ceux de ses gestes (ArcVoix, par ServerPlay). */
 	void Cue(const TCHAR* Name, const FVector& At) const;
@@ -67,6 +67,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<AArcLave> Lava;
+
+	/** Son corps en feu, chargé pendant le combat : pas d'à-coup quand il s'enflamme. */
+	TSharedPtr<struct FStreamableHandle> FireBody;
 
 	ArcForge::FBrain Brain;
 	FVector PathAim = FVector::ZeroVector;

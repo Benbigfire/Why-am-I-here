@@ -92,6 +92,9 @@ namespace ArcVorgath
 	/** Annonce ronde : là où il va se poser. */
 	bool RoundMarks(const ArcMap::FMap& Map, FPt Here, float Radius, float Life, std::vector<FMark>& Out);
 
+	/** Annonce en part de tarte, coupée aux murs : pour les autres boss aussi (le maître de forge). */
+	bool SliceMarks(const ArcMap::FMap& Map, FPt Here, float Yaw, float Range, float Angle, float Life, std::vector<FMark>& Out);
+
 	/** Un feu laissé au sol, At secondes après le début du jet, une fois qu'il est passé. */
 	struct FEmber { FPt P; float R, At; };
 	void Embers(const FBreath& B, const ArcMap::FMap& Map, std::vector<FEmber>& Out);

@@ -1,10 +1,12 @@
 // Le maître de forge filmé hors d'Unreal : vraie salle, vrai cerveau, vraie lave, vraies animations, vraie caméra.
 // Les trois héros sont simulés ; la vie du boss descend selon un calendrier, pour montrer les trois phases en une minute.
 //   ./film [graine] [hasard] > film.json   puis rendu.js        ./film verif 200   joue 200 combats sans image et cherche les blocages
+#include "ArcBossFrame.h"
 #include "ArcCouchFrame.h"
 #include "ArcForgeCore.h"
 #include "ArcHeroPose.h"
 #include "ArcMonsterAnimCore.h"
+#include "ArcVorgathCore.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -42,6 +44,14 @@ struct FFight
 		return false;
 	}
 
+	/** Comme AArcLave::MakeRoom : la plus ancienne fige pour laisser la place. */
+	void AddPool(const FPoolSim& New)
+	{
+		int Hot = 0; FPoolSim* Old = nullptr;
+		for (FPoolSim& Q : Pools) if (Q.Age < Q.Life) { ++Hot; if (Q.Age >= 0 && (!Old || Q.Age > Old->Age)) Old = &Q; }
+		if (Hot >= MaxPools && Old) Old->Life = Old->Age;
+		Pools.push_back(New);
+	}
 	FOrder Step(float Health)
 	{
 		std::vector<FPt> All; for (FHeroSim& X : Heroes) All.push_back(X.P);
@@ -67,11 +77,11 @@ struct FFight
 			for (FHeroSim& X : Heroes) if (Reaches(Th, X.P, HeroR)) { X.Hurt = 0; ++X.Hits; X.An.Hurt(0.9f); const float D = std::max(1.f, Gap(X.P, Here)), F = Th.M == EMove::Pied ? 1500.f : 700.f; X.V = { (X.P.X - Here.X) / D * F, (X.P.Y - Here.Y) / D * F }; }
 			Fx = Th.M == EMove::Ecrase ? "ecrase" : Th.M == EMove::Pied ? "pied" : "balaie"; FxAt = Th.M == EMove::Ecrase || Th.M == EMove::Pied ? Th.At : Th.Here;
 			if (Th.M == EMove::Ecrase) { Wave = Th.At; WaveAge = 0; bWaveFire = Brain.OnFire(); }
-			if (Brain.OnFire()) for (const FDrop& D : Trail(M, Th)) Pools.push_back({ D, 0, TrailLife });
+			if (Brain.OnFire()) for (const FDrop& D : Trail(M, Th)) AddPool({ D, 0, TrailLife });
 		}
 		if (O.Blow) { Fx = "enclume"; FxAt = M.Anvil; if (O.Change == 0) Pour = 0; }
 		if (O.bIgnite) { bFire = true; Fx = "feu"; FxAt = Here; }
-		if (O.bErupt) { Erupt = 0; for (const FDrop& D : Spray(M, All, Rnd)) Pools.push_back({ D, -D.Flight, LavaLife }); }
+		if (O.bErupt) { Erupt = 0; for (const FDrop& D : Spray(M, All, Rnd)) AddPool({ D, -D.Flight, LavaLife }); }
 		if (Pour >= 0) Pour += Dt;
 		if (Erupt >= 0) Erupt += Dt;
 		for (FPoolSim& Q : Pools) Q.Age += Dt;
@@ -113,21 +123,52 @@ int main(int Argc, char** Argv)
 	auto Cast = [&](FFight& F) { const FPt C = M.Boss; F.Heroes.push_back({ "guerrier", H::Guerrier, "taille", "tourbillon", 300, M.Safe({ C.X - 700, C.Y - 200 }, 60) }); F.Heroes.push_back({ "mage", H::Mage, "trait", "boule_feu", 800, M.Safe({ C.X - 800, C.Y + 250 }, 60) }); F.Heroes.push_back({ "archer", H::Archer, "tir", "tir", 900, M.Safe({ C.X - 600, C.Y + 600 }, 60) }); for (FHeroSim& X : F.Heroes) { X.An.Reset(X.Kind); X.Cd = 0.6f + Rnd(); } };
 	if (Argc > 2 && !strcmp(Argv[1], "verif"))
 	{
-		const int N = atoi(Argv[2]); int Bad = 0, Kicks = 0, Slams = 0, Sweeps = 0, Hits = 0, Drops = 0; float Worst = 0; double Lava = 0, Burn = 0;
+		const int N = atoi(Argv[2]); int Bad = 0, Kicks = 0, Slams = 0, Sweeps = 0, Hits = 0, Drops = 0; float Worst = 0; double Lava = 0, Burn = 0; int Warned = 0, Cut = 0; float Over = -1e9f;
 		for (int s = 0; s < N; ++s)
 		{
 			Rng = s * 977 + 5; Generate(M, s, 3); M.Only = BossRoom; FFight F(M, s + 1); Cast(F);
 			for (int f = 0; f < 120 * 30; ++f)
 			{
-				const float Before = F.Yaw; F.Step(std::max(0.05f, 1.f - f / (110.f * 30))); (void)Before;
-				if (!M.Free(F.Here.X, F.Here.Y, Body - 20) || M.RoomAt(F.Here.X, F.Here.Y) != BossRoom) { ++Bad; printf("graine %d : hors de la salle a %.1f s\n", s, f * Dt); break; }
-				int Hot = 0; for (const FPoolSim& Q : F.Pools) Hot += Q.Age > 0 && Q.Age < Q.Life; Drops = std::max(Drops, int(F.Pools.size())); Lava += Hot;
+				const float Before = F.Yaw; const FOrder O = F.Step(std::max(0.05f, 1.f - f / (110.f * 30))); (void)Before;
+				if (IsSweep(O.Start) || O.Start == EMove::Ecrase || O.Start == EMove::Pied)
+				{
+					// l'annonce ne passe jamais un mur
+					const FStrike& S = F.Brain.GetStrike(); std::vector<ArcVorgath::FMark> Marks; ++Warned;
+					Cut += IsSweep(S.M) ? ArcVorgath::SliceMarks(M, S.Here, S.Yaw, SweepRange, SweepHalf * 2, O.Warn, Marks) : ArcVorgath::RoundMarks(M, S.At, S.M == EMove::Pied ? KickReach : SlamRadius, O.Warn, Marks);
+					for (const ArcVorgath::FMark& K : Marks) for (float L : { 0.f, 0.5f, 1.f }) if (!K.bChevron) { const FPt P{ K.X + std::cos(K.Yaw * Rad) * K.Long * L, K.Y + std::sin(K.Yaw * Rad) * K.Long * L }; Over = std::max(Over, -M.WallGap(P.X, P.Y)); }
+				}
+				if (!O.bLeap && (!M.Free(F.Here.X, F.Here.Y, Body - 20) || M.RoomAt(F.Here.X, F.Here.Y) != BossRoom)) { ++Bad; printf("graine %d : hors de la salle a %.1f s\n", s, f * Dt); break; }
+				int Hot = 0, Live = 0; for (const FPoolSim& Q : F.Pools) { Hot += Q.Age > 0 && Q.Age < Q.Life; Live += Q.Age < Q.Life; } Drops = std::max(Drops, Live); Lava += Hot;
 			}
 			if (F.Brain.GetPhase() != Changes || !F.bFire || F.Seen[int(EMove::Enclume)] != 5) { ++Bad; printf("graine %d : phase %d, %d coups d'enclume\n", s, F.Brain.GetPhase(), F.Seen[int(EMove::Enclume)]); }
 			Worst = std::max(Worst, F.MaxQuest); Kicks += F.Seen[int(EMove::Pied)]; Slams += F.Seen[int(EMove::Ecrase)]; Sweeps += F.Seen[int(EMove::BalaieG)] + F.Seen[int(EMove::BalaieD)];
 			for (FHeroSim& X : F.Heroes) { Hits += X.Hits; Burn += X.Burns * Dt; }
 		}
 		printf("%d combats de 120 s, problemes : %d\npar combat : %.1f balayages, %.1f grands coups, %.1f coups de pied ; %.1f coups recus et %.1f s dans la lave pour trois heros\nmarche vers l'enclume : %.1f s au pire ; flaques : %.1f en moyenne, %d au plus\n", N, Bad, float(Sweeps) / N, float(Slams) / N, float(Kicks) / N, float(Hits) / N, Burn / N, Worst, Lava / N / 3600, Drops);
+		printf("annonces : %d, dont %d coupees par un mur ; elles depassent dans un mur de %.0f cm au plus\n", Warned, Cut, Over); Bad += Over > 25;
+		// La caméra : sa tête sous la barre de vie, à son enclume et ailleurs, sans perdre un héros.
+		for (float Aspect : { 16.f / 9.f, 1.6f }) for (int Where = 0; Where < 2; ++Where)
+		{
+			using namespace ArcCouchFrame;
+			int Hid[2] = {}, Lost = 0, All = 0;
+			for (int s = 0; s < N; ++s)
+			{
+				Generate(M, s, 3); Rng = 5 + s; const FRect R = M.Box[BossRoom]; const float Z = FMap::RoomZ(BossRoom);
+				std::vector<FPoint> Pts; for (const FPt& P : M.Outline(BossRoom)) { Pts.push_back({ P.X, P.Y, Z }); if (P.X > R.X1 - 1) Pts.push_back({ P.X, P.Y, Z + WallShown }); }
+				const FFrame Whole = Fit(Pts.data(), int(Pts.size()), Aspect);
+				auto Pick = [&](float Rr) { FPt P; do P = { R.X0 + (R.X1 - R.X0) * Rnd(), R.Y0 + (R.Y1 - R.Y0) * Rnd() }; while (!M.Free(P.X, P.Y, Rr)); return P; };
+				for (int k = 0; k < 400; ++k)
+				{
+					const FPt B = Where ? Pick(Body) : AnvilSpot(M); FPoint Hs[4]; const int Num = 1 + k % 4;
+					for (int i = 0; i < Num; ++i) { const FPt P = Pick(HeroR); Hs[i] = { P.X, P.Y, Z }; }
+					const FPoint Head{ B.X, B.Y, Z + HeadTop }; const FFrame F0 = Near(Whole, Hs, Num, Aspect), F1 = ArcBossFrame::UnderBar(F0, Head, Hs, Num, Aspect); float X, Y; ++All;
+					ToScreen(Head, F0, Aspect, X, Y); Hid[0] += Y > ArcBossFrame::BarLow + 0.01f && std::fabs(X) < 0.55f;
+					ToScreen(Head, F1, Aspect, X, Y); Hid[1] += Y > ArcBossFrame::BarLow + 0.01f && std::fabs(X) < 0.55f;
+					for (int i = 0; i < Num; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ Hs[i].X, Hs[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || Y < -0.9f; }
+				}
+			}
+			printf("camera %.2f, %s : tete sous la barre %.1f %% du temps avant, %.1f %% maintenant ; %d heros perdus\n", Aspect, Where ? "partout  " : "a l'enclume", 100.f * Hid[0] / All, 100.f * Hid[1] / All, Lost); Bad += Lost > 0;
+		}
 		return Bad > 0;
 	}
 	const unsigned Seed = Argc > 1 ? atoi(Argv[1]) : 2, Luck = Argc > 2 ? atoi(Argv[2]) : 1;

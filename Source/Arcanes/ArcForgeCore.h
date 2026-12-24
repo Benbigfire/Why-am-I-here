@@ -30,7 +30,7 @@ namespace ArcForge
 	constexpr float VatZ = 44.f;            // surface de la lave dans un bassin plein
 	constexpr float CoolTime = 1.4f;        // la croûte noire s'efface
 	constexpr float TrailLife = 5.f, TrailR = 92.f; // en feu, ce que chaque attaque laisse par terre
-	constexpr int MaxPools = 40;
+	constexpr int MaxPools = 40;            // brûlantes à la fois ; au-delà, la plus ancienne fige
 
 	// ----- Rythme et déplacement -----
 	constexpr float WalkSpeed = 300.f, FireSpeed = 455.f; // un héros court à 560-620
@@ -38,6 +38,7 @@ namespace ArcForge
 	constexpr float FireHaste = 0.72f;                     // en feu, ses alertes durent 28 % de moins
 	constexpr float Close = 270.f;
 	constexpr float Body = 95.f;
+	constexpr float HeadTop = 385.f;                       // le haut de sa tête, flammes comprises : la caméra le garde sous sa barre de vie
 
 	// ----- Attaques -----
 	constexpr float SweepRange = 440.f, SweepHalf = 78.f, SweepWarn = 0.85f, SweepRest = 0.75f;

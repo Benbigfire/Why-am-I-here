@@ -42,6 +42,8 @@ public:
 	/** Maillage importé, ou nullptr si Art/ n'a pas été importé. */
 	static UStaticMesh* Mesh(const FString& Model, const FString& Piece);
 	static UMaterialInterface* Clay();
+	/** Charge en arrière-plan toutes les pièces d'un modèle qui servira plus tard ; elles restent prêtes tant que le résultat est gardé. */
+	static TSharedPtr<struct FStreamableHandle> Preload(const TCHAR* Model);
 	/** Morceaux connus d'un modèle : nom, articulation qui le porte, pivot dans le repère de celle-ci. */
 	static void ForEachDef(const TCHAR* Model, TFunctionRef<void(const TCHAR* Piece, const TCHAR* Parent, const FVector& Pivot)> Fn);
 

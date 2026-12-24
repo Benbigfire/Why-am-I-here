@@ -3,6 +3,7 @@
 #include "ArcBosses.h"
 #include "ArcBossFrame.h"
 #include "ArcCouchFrame.h"
+#include "ArcForgeron.h"
 #include "ArcGameState.h"
 #include "ArcMapCore.h"
 #include "ArcRules.h"
@@ -76,8 +77,16 @@ void FArcRoomView::ClearBossBar(const UWorld* World, const TArray<FVector>& Hero
 	// Vorgath, posé au fond de la salle : sa tête reste sous sa barre de vie
 	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
 	const AArcBossDragon* Dragon = G ? Cast<AArcBossDragon>(G->Boss.Get()) : nullptr;
-	const bool bUp = Dragon && !Dragon->IsDead() && Dragon->GetDragonState() == EArcDragonState::Ground && AArcArena::RoomAt(Dragon->GetActorLocation()) == AArcArena::RoomAt(Heroes[0]);
-	if (bUp)
+	// le maître de forge aussi, quand il frappe son enclume au fond de la sienne
+	const AArcBossForgeron* Smith = G ? Cast<AArcBossForgeron>(G->Boss.Get()) : nullptr;
+	const bool bSmith = Smith && !Smith->IsDead() && AArcArena::RoomAt(Smith->GetActorLocation()) == AArcArena::RoomAt(Heroes[0]);
+	const bool bUp = bSmith || (Dragon && !Dragon->IsDead() && Dragon->GetDragonState() == EArcDragonState::Ground && AArcArena::RoomAt(Dragon->GetActorLocation()) == AArcArena::RoomAt(Heroes[0]));
+	if (bSmith)
+	{
+		BossHead = Smith->GetActorLocation();
+		BossHead.Z = AArcArena::FloorHeight(BossHead) + ArcForge::HeadTop;
+	}
+	else if (bUp)
 	{
 		BossHead = Dragon->GetActorLocation() + Dragon->GetActorForwardVector() * ArcVorgath::HeadAhead;
 		BossHead.Z = AArcArena::FloorHeight(Dragon->GetActorLocation()) + ArcVorgath::HeadTop;

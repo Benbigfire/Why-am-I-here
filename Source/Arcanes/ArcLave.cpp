@@ -163,13 +163,27 @@ void AArcLave::Erupt()
 
 void AArcLave::Put(const std::vector<ArcForge::FDrop>& Drops) { AddPools(Drops, ArcForge::TrailLife); }
 
+void AArcLave::MakeRoom(double Now)
+{
+	int32 Hot = 0;
+	FArcLavePool* Oldest = nullptr;
+	for (FArcLavePool& P : Pools)
+	{
+		const float Age = float(Now - P.Land);
+		if (Age >= P.Life) continue; // déjà figée
+		++Hot;
+		if (Age >= 0.f && (!Oldest || P.Land < Oldest->Land)) Oldest = &P;
+	}
+	if (Hot >= ArcForge::MaxPools && Oldest) Oldest->Life = float(Now - Oldest->Land);
+}
+
 void AArcLave::AddPools(const std::vector<ArcForge::FDrop>& Drops, float Life)
 {
 	const double Now = Arc::Now(this);
 	const float Floor = ArcMap::FMap::RoomZ(ArcMap::BossRoom);
 	for (const ArcForge::FDrop& D : Drops)
 	{
-		if (Pools.Num() >= ArcForge::MaxPools) return;
+		MakeRoom(Now);
 		FArcLavePool P;
 		P.Id = NextId++;
 		P.From = FVector(D.From.X, D.From.Y, Floor + ArcForge::VatZ);

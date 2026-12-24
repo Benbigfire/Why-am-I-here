@@ -79,6 +79,8 @@ public:
 	void Cool();
 
 private:
+	/** Trop de flaques : la plus ancienne fige pour laisser la place. */
+	void MakeRoom(double Now);
 	void AddPools(const std::vector<ArcForge::FDrop>& Drops, float Life);
 	void Burn(double Now);
 	void PushWave(double Now, float Dt);

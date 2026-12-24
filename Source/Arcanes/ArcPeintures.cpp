@@ -92,10 +92,10 @@ namespace ArcPeint
 		return P;
 	}
 
-	void Secteur(UWorld* W, const FVector& Loc, float Yaw, float Range, float AngleDeg, float Life, const FLinearColor& Color)
+	AArcFx* Secteur(UWorld* W, const FVector& Loc, float Yaw, float Range, float AngleDeg, float Life, const FLinearColor& Color)
 	{
 		AArcFx* F = AArcFx::Spawn(W, Loc + FVector(0, 0, 4), Life);
-		if (!F) return;
+		if (!F) return nullptr;
 		F->SetActorRotation(FRotator(0, Yaw, 0));
 		const FLinearColor Dark(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);
 		const float Half = AngleDeg * 0.5f;
@@ -131,6 +131,7 @@ namespace ArcPeint
 			FArcFxPart& P = F->Add(TEXT("chevron"), D * Range * 0.12f + FVector(0, 0, 6), FVector(0.6f, 0.8f, 0.9f), Color, 1.5f, Life);
 			P.Rot = D.Rotation(); P.Velocity = D * Range * 0.8f / Life; P.From = 0.4f; P.Grow = 0.4f; P.To = 1.f;
 		}
+		return F;
 	}
 
 	void Ondes(UWorld* W, const FVector& Loc, float Yaw, float Range, float AngleDeg, const FLinearColor& A, const FLinearColor& B)

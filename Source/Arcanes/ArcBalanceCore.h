@@ -18,6 +18,19 @@ namespace ArcBalance
 	/** Après un étourdissement, un gel ou une danse, un boss y résiste pendant ce temps (s) : Benjamin veut 5 à 7 secondes, pour qu'on ne répète pas les mêmes sorts. */
 	constexpr float BossSteady = 7.f;
 
+	/**
+	 * Force des coups d'un boss, selon l'étage dans la tour (0 à 4) : Benjamin veut 2 à 3 fois plus, sauf la pieuvre, le tout premier.
+	 * La forge et Vorgath frappaient déjà le plus fort : 2 fois, pour qu'aucun coup ne tue d'un seul coup un héros en pleine vie.
+	 * Elle passe par DamageMul, une seule fois : ne pas la remettre dans les dégâts d'un coup, ReceiveHit l'applique déjà.
+	 */
+	inline float BossMight(int Kind) { return Kind <= 0 ? 1.f : Kind == 2 || Kind == 4 ? 2.f : 2.5f; }
+
+	/** Rayons d'attaque des boss (demande de Benjamin : +30 %). Pas la pieuvre ; les toiles du peintre ont leur propre Bigger. */
+	constexpr float BossReach = 1.3f;
+
+	/** Part des dégâts qu'un boss ne reçoit pas ; les toiles du peintre résistent davantage. Rien pour la pieuvre. */
+	constexpr float BossArmor = 0.15f, CanvasArmor = 0.27f;
+
 	struct FTuning
 	{
 		float FoesFirst = 9.f;      // ennemis à la première manche, pour un héros seul

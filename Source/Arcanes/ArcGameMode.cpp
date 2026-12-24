@@ -253,7 +253,7 @@ void AArcGameMode::StartBoss()
 	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
 	const float Life = Lives[FMath::Clamp(Kind, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5));
 	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };
-	const float DM = ArcBalance::BossDamage(G->Round); // les coups des boss montent deux fois moins vite que ceux des monstres
+	const float DM = ArcBalance::BossDamage(G->Round) * ArcBalance::BossMight(Kind); // les coups des boss montent deux fois moins vite que ceux des monstres
 	AArcMonster* B = nullptr;
 	if (Kind == 0)
 	{

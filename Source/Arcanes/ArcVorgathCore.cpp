@@ -8,7 +8,7 @@ namespace ArcVorgath
 	namespace
 	{
 		constexpr float Deg = 3.14159265f / 180.f;
-		constexpr float JetNear = 70.f, JetFar = 150.f; // demi-largeur du jet, à la gueule et au bout
+		constexpr float JetNear = 70.f, JetFar = 195.f; // demi-largeur du jet, à la gueule et au bout
 		constexpr float JetRate = 95.f;                 // morceaux par seconde : assez serrés pour ne faire qu'un seul jet
 
 		float Dist(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
@@ -360,7 +360,7 @@ namespace ArcVorgath
 			const float K = std::min(1.f, Age / JetFly), U = Clamp((Age - JetFly) / JetFade, 0.f, 1.f);
 			// contre un mur, des boules plus petites et plus basses : elles ne passent pas par-dessus
 			const bool bWall = !B.bSky && B.ReachAt(YawTo(B.From, E)) < BreathRange - 20.f;
-			const float Wide = Mix(0.6f, 2.7f * Far * (bWall ? 0.7f : 1.f), std::pow(K, 0.8f)), Rise = bWall ? 15.f : 110.f;
+			const float Wide = Mix(0.6f, 3.5f * Far * (bWall ? 0.54f : 1.f), std::pow(K, 0.8f)), Rise = bWall ? 15.f : 110.f;
 			const float Loose = std::min(1.f, K * 1.6f); // serré et lisse à la gueule, bouillonnant au bout
 			const float Size = Wide * (1.f + (0.36f * Hash(n, 1.f) - 0.18f) * Loose) * (1.f + 0.15f * U) * (1.f - U * U);
 			if (Size < 0.05f) continue;

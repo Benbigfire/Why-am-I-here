@@ -107,7 +107,7 @@ public:
 	/** Serveur. */
 	static void Launch(UWorld* W, const FVector& A, const FVector& B, float InFlight, bool bInChocolate, float InDamage, AArcCharacterBase* By);
 
-	static constexpr float StinkRadius = 190.f;
+	static constexpr float StinkRadius = 247.f;
 
 private:
 	void Land();

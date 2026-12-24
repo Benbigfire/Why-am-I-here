@@ -34,7 +34,7 @@ int main()
 			for (int Room = 0; Room < ArcMap::Rooms; ++Room)
 			{
 				std::vector<FPoint> P;
-				for (const ArcMap::FPt& C : M.Outline(Room)) { P.push_back({ C.X, C.Y, M.RoomZ(Room) }); if (C.X > M.Box[Room].X1 - 1) P.push_back({ C.X, C.Y, M.RoomZ(Room) + WallShown }); }
+				for (const ArcMap::FSpot& C : M.Shown(Room, WallShown)) P.push_back({ C.X, C.Y, C.Z });
 				const FFrame F = Fit(P.data(), int(P.size()), Aspect);
 				Far[Room] = std::fmax(Far[Room], F.Dist);
 				for (const FPoint& Q : P)
@@ -49,11 +49,13 @@ int main()
 				for (int g = 0; g < 20; ++g)
 				{
 					std::vector<FPoint> H;
-					for (int Tries = 0; int(H.size()) < 1 + g % 4 && Tries < 500; ++Tries) { const FPoint Q{ In(B.X0, B.X1), In(B.Y0, B.Y1), M.RoomZ(Room) }; if (M.Free(Q.X, Q.Y, 34)) H.push_back(Q); }
-					const FFrame G = Near(F, H.data(), int(H.size()), Aspect);
+					for (int Tries = 0; int(H.size()) < 1 + g % 4 && Tries < 500; ++Tries) { const FPoint Q{ In(B.X0, B.X1), In(B.Y0, B.Y1), M.RoomZ(Room) }; if (M.Free(Q.X, Q.Y, 34)) H.push_back({ Q.X, Q.Y, M.FloorAt(Q.X, Q.Y) }); }
+					// parfois tout le monde en haut des marches, ou à cheval entre le palier et le bas
+					if (Room == ArcMap::StairRoom && g % 3 == 0) for (size_t i = g % 2; i < H.size(); ++i) H[i] = { M.Exit.X + In(-1, 1) * (M.ExitX - 40), M.Exit.Y + In(-1, 1) * (M.ExitY - 40), M.FloorAt(M.Exit.X, M.Exit.Y) };
+					const FFrame G = UnderBanner(Near(F, H.data(), int(H.size()), Aspect), H.data(), int(H.size()), Aspect);
 					Mean[Room] += G.Dist / (40 * 20);
 					float X, Y;
-					for (const FPoint& Q : H) for (float Up : { 0.f, HeroHead }) { ToScreen({ Q.X, Q.Y, Q.Z + Up }, G, Aspect, X, Y); Lost = std::fmax(Lost, std::fmax(std::fabs(X) - 1.f, std::fmax(Y - 1.f, -Y - 0.9f))); }
+					for (const FPoint& Q : H) for (float Up : { 0.f, HeroHead }) { ToScreen({ Q.X, Q.Y, Q.Z + Up }, G, Aspect, X, Y); Lost = std::fmax(Lost, std::fmax(std::fabs(X) - 1.f, std::fmax(Y - BannerLow - 0.001f, -Y - 0.9f))); }
 					int On = 0, All = 0;
 					for (float U = 0.05f; U < 1; U += 0.1f) for (float V = 0.05f; V < 1; V += 0.1f) { const FPoint Q{ B.X0 + (B.X1 - B.X0) * U, B.Y0 + (B.Y1 - B.Y0) * V, M.RoomZ(Room) }; if (!M.Free(Q.X, Q.Y, 0)) continue; ++All; ToScreen(Q, G, Aspect, X, Y); On += std::fabs(X) < 1.f && std::fabs(Y) < 1.f; }
 					if (All) { Seen += float(On) / All; SeenLeast = std::fmin(SeenLeast, float(On) / All); ++Groups; }
@@ -64,7 +66,7 @@ int main()
 		for (int Room = 0; Room < ArcMap::Rooms; ++Room) std::printf("       salle %d : au plus %.1f m, héros de %.0f px ; avec le groupe %.1f m, %.0f px\n", Room + 1, Far[Room] / 100.f, Pixels(Far[Room]), Mean[Room] / 100.f, Pixels(Mean[Room]));
 		std::printf("       sol de la salle à l'image : %.0f %% en moyenne, %.0f %% au moins\n", 100 * Seen / Groups, 100 * SeenLeast);
 		Check(Worst < 0.002f, "vue de loin : toute la salle est à l'image, au-dessus des panneaux");
-		Check(Lost <= 0.f, "vue du jeu : aucun héros ne sort de l'image");
+		Check(Lost <= 0.f, "vue du jeu : aucun héros ne sort de l'image ni ne passe sous le bandeau");
 	}
 	std::printf("%d échec(s)\n", Failures);
 	return Failures;

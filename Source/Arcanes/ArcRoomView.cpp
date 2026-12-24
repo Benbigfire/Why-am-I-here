@@ -10,16 +10,7 @@ namespace
 	/** Ce qu'il faut voir d'une salle : tout son sol et le bas du mur du fond. */
 	void AddRoom(TArray<ArcCouchFrame::FPoint>& Out, int32 Room)
 	{
-		const ArcMap::FMap& M = AArcArena::Plan();
-		const float Z = ArcMap::FMap::RoomZ(Room);
-		// le peintre se tient sur un balcon
-		const bool bBalcony = M.Kind == ArcMap::EKind::Galerie && Room == ArcMap::BossRoom;
-		for (const ArcMap::FPt& P : M.Outline(Room))
-		{
-			Out.Add({ P.X, P.Y, Z });
-			if (P.X > M.Box[Room].X1 - 1.f) Out.Add({ P.X, P.Y, Z + ArcCouchFrame::WallShown });
-		}
-		if (bBalcony) Out.Add({ M.Balcony.X, M.Balcony.Y, M.Balcony.Z + 220.f });
+		for (const ArcMap::FSpot& P : AArcArena::Plan().Shown(Room, ArcCouchFrame::WallShown)) Out.Add({ P.X, P.Y, P.Z });
 	}
 }
 
@@ -62,6 +53,9 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
 		F = ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect);
 	}
+	Pts.Reset();
+	for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
+	F = ArcCouchFrame::UnderBanner(F, Pts.GetData(), Pts.Num(), Aspect);
 	V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	V.Dist = F.Dist;
 	V.bPlaced = true;

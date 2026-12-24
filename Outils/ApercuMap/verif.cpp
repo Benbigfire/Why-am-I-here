@@ -23,7 +23,7 @@ static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 	printf("],\n");
 	Pts(M, "metal", M.Metal); Pts(M, "fires", M.Fires); Pts(M, "candles", M.Candles); Pts(M, "oil", M.Oil); Pts(M, "spawns", M.Spawns); Pts(M, "piles", M.Piles); Pts(M, "windows", M.Windows);
 	Recs("ground", M.Ground); Recs("water", M.Water); Recs("bridges", M.Bridges);
-	Pts(M, "places", { M.Hero, M.Loot, M.Chest, M.Stairs, M.Boss });
+	Pts(M, "places", { M.Hero, M.Loot, M.Chest, M.Stairs, M.Boss, M.Exit });
 	Pts(M, "entrees", std::vector<FPt>(M.Enter, M.Enter + Rooms));
 	printf("\"gates\":["); for (int k = 0; k < Rooms - 1; ++k) printf("%s[%.1f,%.1f,%.1f,%.1f]", k ? "," : "", M.Gates[k].P.X, M.Gates[k].P.Y, M.Gates[k].Z, M.Gates[k].Yaw); printf("],\n");
 	Recs("salles", std::vector<FRect>(M.Box, M.Box + Rooms));
@@ -33,13 +33,13 @@ static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 	for (int k = 0; k < Rooms; ++k)
 	{
 		std::vector<ArcCouchFrame::FPoint> P;
-		for (const FPt& C : M.Outline(k)) { P.push_back({ C.X, C.Y, M.RoomZ(k) }); if (C.X > M.Box[k].X1 - 1) P.push_back({ C.X, C.Y, M.RoomZ(k) + ArcCouchFrame::WallShown }); }
-		if (M.Kind == EKind::Galerie && k == BossRoom) P.push_back({ M.Balcony.X, M.Balcony.Y, M.Balcony.Z + 220 }); // comme ArcRoomView
+		for (const FSpot& C : M.Shown(k, ArcCouchFrame::WallShown)) P.push_back({ C.X, C.Y, C.Z });
 		const ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(P.data(), int(P.size()), 1.6f, View);
 		printf("%s[%.0f,%.0f,%.0f,%.0f]", k ? "," : "", F.Center.X, F.Center.Y, F.Center.Z, F.Dist);
 	}
 	printf("],\n");
 	printf("\"angle\":[%.0f,%.0f],\n", View.Pitch, View.Yaw);
+	printf("\"sortie\":[%.0f,%.0f,%.0f],\n", M.Exit.X, M.Exit.Y, M.FloorAt(M.Exit.X, M.Exit.Y));
 	printf("\"hx\":%.0f,\"hy\":%.0f,\"kind\":%d}\n", M.Hx, M.Hy, int(M.Kind));
 }
 

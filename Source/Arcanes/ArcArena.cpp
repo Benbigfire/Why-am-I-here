@@ -83,7 +83,7 @@ void AArcArena::Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, floa
 	ISM->AddInstance(FTransform(FRotator::ZeroRotator, C, S), true);
 }
 
-void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint)
+void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint, bool bShadow)
 {
 	// Rien de visible ne reçoit l'ombre du sol ni celle de la façade : les dessiner pour la lune doublait leur coût.
 	const int32 Room = RoomAt(At);
@@ -92,7 +92,8 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : celles qu'on ne voit pas ne sont pas dessinées
 	if (!I)
 	{
-		UStaticMesh* M = UArcModel::Mesh(Name, TEXT("corps"));
+		const bool bCloud = FCString::Strcmp(Name, TEXT("nuage")) == 0;
+		UStaticMesh* M = bCloud ? ArcClay::Mesh(Name) : UArcModel::Mesh(Name, TEXT("corps"));
 		if (!M) return;
 		I = NewObject<UInstancedStaticMeshComponent>(this);
 		I->SetStaticMesh(M);
@@ -102,8 +103,10 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 		UArcDeck::Simplify(I);
 		I->SetupAttachment(RootComponent);
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), I);
-		Arc::SetColor(MID, Tint, 0.f);
+		Arc::SetColor(MID, Tint, bCloud ? 0.2f : 0.f); // aucune lampe n'éclaire dehors : la brume luit un peu
 		I->SetMaterial(0, MID);
+		// les nuages et les grands murs qui ferment la vue n'ont pas à assombrir les salles
+		if (bCloud || !bShadow) I->SetCastShadow(false);
 		I->RegisterComponent();
 	}
 	I->AddInstance(FTransform(FRotator(0.f, Yaw - 90.f, 0.f), At, Scale), true); // les modèles regardent vers +Y
@@ -200,8 +203,9 @@ void AArcArena::BuildGeometry()
 		const FVector Mid(R.Foot.X + R.Dir.X * R.Len * 0.5f, R.Foot.Y + R.Dir.Y * R.Len * 0.5f, (R.Z0 + R.Z1) * 0.5f);
 		const float Thick = 60.f;
 		(bClay ? Blocker : Stone)->AddInstance(FTransform(Tilt, Mid - Tilt.RotateVector(FVector::UpVector) * Thick * 0.5f, FVector(FMath::Sqrt(R.Len * R.Len + Rise * Rise) / 100.f, R.Side / 50.f, Thick / 100.f)), true);
-		const FPt Top{ R.Foot.X + R.Dir.X * (R.Len + 22.f), R.Foot.Y + R.Dir.Y * (R.Len + 22.f) };
-		Slab(bClay ? Blocker : Stone, Top, Yaw, 46.f, R.Side * 2.f, R.Z1);
+		const float Flat = R.Flat > 0.f ? R.Flat : 46.f; // le palier
+		const FPt Top{ R.Foot.X + R.Dir.X * (R.Len + Flat * 0.5f - 1.f), R.Foot.Y + R.Dir.Y * (R.Len + Flat * 0.5f - 1.f) };
+		Slab(bClay ? Blocker : Stone, Top, Yaw, Flat, R.Side * 2.f, R.Z1);
 	}
 
 	// ----- Murs : une barrière pour les personnages ; les hauts arrêtent aussi les tirs, on vise par-dessus les murets -----
@@ -220,12 +224,12 @@ void AArcArena::BuildGeometry()
 	}
 
 	// ----- Décor -----
-	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f };
+	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f, Th.Fog * 2.6f };
 	for (const FItem& I : M.Items)
 	{
 		FLinearColor Tint = Tints[int32(I.Tint)];
 		if (Th.Kind == 1 && I.Tint == ETint::Blanc) Tint = Th.Clay();
-		Decor(ANSI_TO_TCHAR(I.Name), FVector(I.X, I.Y, I.Z), I.Yaw, FVector(I.SX, I.SY, I.SZ), Tint);
+		Decor(ANSI_TO_TCHAR(I.Name), FVector(I.X, I.Y, I.Z), I.Yaw, FVector(I.SX, I.SY, I.SZ), Tint, I.Tint != ETint::Sombre);
 	}
 	for (const FPost& P : M.Posts)
 	{
@@ -551,7 +555,8 @@ FVector AArcArena::GateSpot(int32 Gate)
 	return FVector(G.P.X, G.P.Y, G.Z);
 }
 FVector AArcArena::TreasureSpot(int32) { return ToVector(CurrentMap().Chest); }
-FVector AArcArena::StairsSpot(int32) { return ToVector(CurrentMap().Stairs); }
+FVector AArcArena::StairsSpot(int32) { return ToVector(CurrentMap().Exit); }
+bool AArcArena::AtExit(const FVector& P) { return CurrentMap().AtExit(P.X, P.Y); }
 
 FVector AArcArena::HeroSpawn(int32 Index, int32 Room)
 {

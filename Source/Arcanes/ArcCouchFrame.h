@@ -19,6 +19,7 @@ namespace ArcCouchFrame
 	constexpr float CloseDist = 0.66f;    // recul de la vue proche, en part de celui qui montre toute la salle
 	constexpr float HeroPad = 200.f;      // place gardée autour de chaque héros dans la vue proche
 	constexpr float HeroHead = 230.f;
+	constexpr float BannerLow = 0.84f;    // le bandeau du haut de l'écran descend jusque-là : les têtes restent dessous
 	constexpr float HeroRoom = 700.f;     // place gardée autour de chaque héros quand le groupe est entre deux salles
 
 	struct FPoint { float X, Y, Z; };
@@ -118,6 +119,41 @@ namespace ArcCouchFrame
 		F.Center.X += (Group.Center.X - Room.Center.X) * Closer;
 		F.Center.Y += (Group.Center.Y - Room.Center.Y) * Closer;
 		F.Dist += (Group.Dist - Room.Dist) * Closer;
+		return F;
+	}
+
+	/** Lève la vue si un héros, au fond ou en haut des marches, passe sous le bandeau ; recule si le bas du groupe se perd. */
+	inline FFrame UnderBanner(FFrame F, const FPoint* Heroes, int N, float Aspect, FAngle View = {})
+	{
+		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = std::tan(Rad(FovDeg) * 0.5f) / Aspect;
+		for (int Step = 0; Step < 30; ++Step)
+		{
+			// comme dans Fit, chaque tête et chaque pied borne la place de la caméra
+			float Lo = -1e9f, Hi = 1e9f;
+			const float X = Turn(F.Center, View.Yaw).X;
+			for (int i = 0; i < N; ++i)
+			{
+				const float QX = Turn(Heroes[i], View.Yaw).X, Foot = Heroes[i].Z - F.Center.Z, Head = Foot + HeroHead, Top = BannerLow * T, Low = MarginLow * T;
+				Lo = std::fmax(Lo, QX - (Top * (F.Dist - Head * S) - Head * C) / (S - Top * C));
+				Hi = std::fmin(Hi, QX + (Low * (F.Dist - Foot * S) + Foot * C) / (S + Low * C));
+			}
+			if (Lo > Hi) { F.Dist *= 1.03f; continue; }
+			const float Move = std::fmin(std::fmax(X, Lo), Hi) - X;
+			const FPoint D = Turn({ Move, 0.f, 0.f }, -View.Yaw);
+			F.Center.X += D.X; F.Center.Y += D.Y;
+			// en avançant, un héros peut sortir par le côté
+			bool bWide = true;
+			for (int i = 0; i < N; ++i)
+			{
+				float SX, SY;
+				ToScreen(Heroes[i], F, Aspect, SX, SY, View);
+				bWide &= std::fabs(SX) < MarginX;
+				ToScreen({ Heroes[i].X, Heroes[i].Y, Heroes[i].Z + HeroHead }, F, Aspect, SX, SY, View);
+				bWide &= std::fabs(SX) < MarginX;
+			}
+			if (bWide) break;
+			F.Dist *= 1.03f;
+		}
 		return F;
 	}
 }

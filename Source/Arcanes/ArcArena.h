@@ -86,7 +86,9 @@ public:
 	static FTransform BalconySpot();
 	static FTransform CanvasSpot(int32 I);
 	static FVector TreasureSpot(int32 Floor);
+	/** En haut du grand escalier, devant la porte de l'étage suivant. */
 	static FVector StairsSpot(int32 Floor);
+	static bool AtExit(const FVector& P);
 	/** Tas de crânes (la cinématique d'ouverture filme les trois premiers). */
 	static TArray<FVector> SkullPiles();
 	static const TArray<FArcMapRect>& MapRects();
@@ -102,7 +104,7 @@ public:
 private:
 	UInstancedStaticMeshComponent* MakeISM(const TCHAR* Shape, const FLinearColor& Color, bool bCollide = true);
 	void Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, float Y0, float Y1, float Z0, float Z1);
-	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White);
+	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White, bool bShadow = true);
 	void Fire(const FVector& At, bool bShadow);
 	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker);
 	void BuildGeometry();

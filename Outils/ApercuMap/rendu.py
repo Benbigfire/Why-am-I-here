@@ -8,7 +8,8 @@ js, out, w, spp, vue, th = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.a
 J = json.load(open(js.split(',')[0])); reset(); R.seed(4)
 FEU = ['#ff8430', '#ff9a4c', '#ff6a26', '#ffa040', '#ff7a30'][th]
 CIEL = ['#6a9bd0', '#9cc4ff', '#a07c8c', '#a090c8', '#8fb0ff'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (1.05, .82, .74), (1.1, .92, .95), (.9, .97, 1.15)][th]
-TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1), (1, 1, 1), (1, 1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG)}
+BRUME = tuple(2.6 * c for c in [(.08, .11, .16), (.25, .32, .45), (.25, .09, .04), (.12, .09, .16), (.12, .17, .3)][th])  # Th.Fog dans ArcArena.cpp
+TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1), (1, 1, 1), (1, 1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG), 6: BRUME}
 P = lambda x, y, z=0: (y / 100, x / 100, z / 100)
 
 def argile(t):
@@ -20,13 +21,14 @@ def argile(t):
     L.new(c.outputs[1], z.inputs[0]); L.new(k.outputs[0], z.inputs[6]); L.new(z.outputs[2], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .75
     L.new(c.outputs[0], b.inputs['Emission Color']); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = .75
     L.new(c.outputs[1], q.inputs[0]); L.new(q.outputs[0], b.inputs['Emission Strength'])
+    if t == 6: L.new(k.outputs[0], b.inputs['Emission Color']); L.new(k.outputs[0], b.inputs['Base Color']); b.inputs['Emission Strength'].default_value = .1; [L.remove(l) for l in list(b.inputs['Emission Strength'].links)]
     n = N.new('ShaderNodeTexImage'); n.image = D.images.load(os.path.join(ART, 'argile_normal.png'), check_existing=True); n.image.colorspace_settings.name = 'Non-Color'
     nm = N.new('ShaderNodeNormalMap'); nm.inputs[0].default_value = .8; L.new(n.outputs[0], nm.inputs[1]); L.new(nm.outputs[0], b.inputs['Normal'])
     return m
 MAT = {t: argile(t) for t in TINT}; LIB = {}
 def modele(nom, t):
     if (nom, t) not in LIB:
-        a = set(D.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ART, 'decor', nom + '.glb')); r = []
+        a = set(D.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ART, 'effets' if nom == 'nuage' else 'decor', nom + '.glb')); r = []
         for o in set(D.objects) - a:
             me = o.data.copy(); me.materials.clear(); me.materials.append(MAT[t]); r.append((me, o.matrix_world.translation.copy()))
         for o in set(D.objects) - a: D.objects.remove(o)
@@ -39,7 +41,7 @@ def pose(nom, x, y, z, yaw, sx, sy, sz, t):
 for i in J['items']: pose(*i)
 def pave(r, z0, z1, m): box(((r[2] + r[3]) / 200, (r[0] + r[1]) / 200, (z0 + z1) / 200), ((r[3] - r[2]) / 100, (r[1] - r[0]) / 100, (z1 - z0) / 100), m, bevel=0)
 noir = mat('#0a0b0e', .95, wear=0, bump=0)
-box((0, 0, (-16 if vue == 'salle' else -1.2) if th != 4 else -70), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
+box((0, 0, (-40 if vue == 'salle' else -1.2) if th != 4 else -70), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
 if th != 4:
     pass
 else:
@@ -49,7 +51,7 @@ else:
     g = N.new('ShaderNodeNewGeometry'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = .055; n.inputs['Detail'].default_value = 5; r = N.new('ShaderNodeValToRGB')
     r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (*lin('#070a14'), 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (*lin('#48608c'), 1)
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
-    box((0, 0, -14), (400, 400, .1), m, bevel=0)
+    box((0, 0, -40), (400, 400, .1), m, bevel=0)
 # chaque salle à sa hauteur, l'eau 32 cm plus bas
 for r in J['ground']: pave(r, -60, r[4] - 7, noir)
 for r in J['water']: pave(r, -60, r[4] - 32, noir)
@@ -69,6 +71,10 @@ for x, y, z in J['fires']: pose('brasero', x, y, z, 180, 1.15, 1.15, 1.15, 0); p
 for x, y, z in J['candles']: plight(P(x - 75, y - 60, z + 70), FEU, 14, .06)
 for x, y, z in J.get('windows', []): plight(P(x, y, z + 130), '#8fb4ff', 26, .3)
 for k, (x, y, z, yaw) in enumerate(J['gates']): pose('herse', x, y, z - (165 if k == J.get('ouverte', -1) else 0), yaw, 1, 1, 1, 4)
+if J.get('ouverte') == 'porte':
+    # l'étage est gagné : la porte du grand escalier s'emplit de lumière (ArcStairs.cpp)
+    x, y, z = J['sortie']; box(P(x + 148, y, z + 112), (2.5, .06, 2.2), mat('#59d9ff', emit=1.), bevel=0); plight(P(x, y, z + 220), '#59d9ff', 260, .3)
+    for i in range(12): a = i * math.pi / 6; sph(P(x + 130 * math.cos(a), y + 420 * math.sin(a), z + 6), (.22, .12, .06), mat('#59d9ff', emit=1.2))
 huile = mat('#1c1009', .3, wear=0, bump=.1)
 for x, y, z in J['oil']:
     v = [P(x, y, z + 3)] + [P(x + 100 * k * math.cos(a), y + 100 * k * math.sin(a), z + 3) for a, k in ((i / 48 * 6.2832, 1.7 + .25 * math.sin(i * .39 + x) + .2 * math.sin(i * .92)) for i in range(48))]

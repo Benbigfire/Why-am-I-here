@@ -299,6 +299,7 @@ void UArcNecro::Raise(const FArcAbility& A, const FVector& Dir)
 			S.Kind = EArcMonsterKind::Squelette;
 			S.Look = TEXT("zombie_squelette");
 		}
+		S.Power *= A.Boost; // cartes de dégâts
 		++Raised;
 		if (AArcMinion* M = AArcMinion::Raise(*H, S, At)) Servants.Add(M);
 	}

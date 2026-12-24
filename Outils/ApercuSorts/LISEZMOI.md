@@ -7,6 +7,8 @@ Les combats sont une version simplifiée : vue de dessus, sans murs, un seul hé
     g++ -O2 -pthread -std=c++20 -Ifaux-unreal -I$A essai.cpp $A/ArcAbilities.cpp $A/ArcUpgrades.cpp faux-unreal/ArcTypesFaux.cpp -o essai
     ./essai                 # la table : textes assez courts, préalables, cartes proposées pendant 4000 parties
     ./essai compare 300     # 300 manches avec et sans chaque amélioration : durée, dégâts subis
+    ./essai degats 60       # ce que rapporte une carte de dégâts selon sa taille (ArcUpgrades::DamageStep)
+    ./essai tours 60        # 18 cartes d'affilée : force gagnée selon ce que le joueur choisit
     ./essai climb 150       # hill climb : essaie les valeurs voisines, garde la plus proche de la force voulue (20)
 
 Le hill climb propose des valeurs ; elles se reportent à la main dans `ArcUpgrades.cpp`. Les réglages essayés sont dans `Knobs()`.

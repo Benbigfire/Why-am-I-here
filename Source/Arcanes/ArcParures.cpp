@@ -144,7 +144,7 @@ UMaterialInstanceDynamic* UArcParures::Wear(UArcModel* Model, FName ClassId, con
 	for (const FName& Id : Upgrades)
 	{
 		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Id);
-		if (Tenue || CVarArcParures.GetValueOnGameThread() == 0 || !U || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
+		if (Tenue || CVarArcParures.GetValueOnGameThread() == 0 || !U || U->bDamage || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
 		Worn.Add(Id);
 		Worn.Add(U->For);
 	}
@@ -210,7 +210,7 @@ UMaterialInstanceDynamic* UArcParures::WearTenue(UArcModel* Model, FName ClassId
 	for (const FName& Id : Upgrades)
 	{
 		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Id);
-		if (!U || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
+		if (!U || U->bDamage || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
 		++Num;
 		if (FSpell* S = Best.FindByPredicate([U](const FSpell& It) { return It.Id == U->For; })) ++S->Num;
 		else Best.Add({ U->For, 1 });

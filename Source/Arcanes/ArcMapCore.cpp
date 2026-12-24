@@ -200,7 +200,7 @@ namespace ArcMap
 					if (!bCorner && Get(i, j) != ECell::Vide) M.Cells[i][j] = ECell::Eau;
 				}
 				Basins.push_back(C);
-				Put("fontaine", C, 5, 180, 1.f, ETint::Pierre);
+				Put("fontaine", C, 8, 180, 1.f, ETint::Pierre);
 				M.Posts.push_back({ C.X, C.Y, 52.f, 150.f });
 			}
 
@@ -271,7 +271,9 @@ namespace ArcMap
 			Studio();
 			Smithy();
 
-			// De l'eau partout, mais peu, et contre un mur. Un grand bassin seulement chez la pieuvre.
+			// L'eau est rare : une seule fontaine ou mare par étage, contre un mur, jamais dans la salle d'entrée.
+			// En plus, le grand bassin de la pieuvre, et la fontaine du maître de forge pour s'y mouiller contre le feu.
+			const int WetRoom = R.I(1, Fights - 1);
 			if (M.Kind == EKind::Egouts)
 			{
 				Pool = 620.f;
@@ -280,11 +282,11 @@ namespace ArcMap
 			}
 			for (int k = 0; k <= BossRoom; ++k)
 			{
-				if (k == BossRoom && Pool > 0) break;
+				if (k == BossRoom ? M.Kind != EKind::Forge : k != WetRoom) continue;
 				FPt In, C2;
 				bool bOk = false;
-				const bool bMare = k < Fights && (M.Kind == EKind::Egouts || (M.Kind == EKind::Forge && k % 2));
-				const int Wall = k == 0 || k == 1 ? Gauche : Droite; // du côté de l'enceinte, loin de la caméra
+				const bool bMare = k < Fights && (M.Kind == EKind::Egouts || M.Kind == EKind::Forge);
+				const int Wall = k == 1 ? Gauche : Droite; // du côté de l'enceinte, loin de la caméra
 				for (int t = 0; t < 200 && !bOk; ++t)
 				{
 					const int Side = bMare || k == BossRoom ? Wall : R.Chance(0.5f) ? Fond : Wall;
@@ -302,7 +304,7 @@ namespace ArcMap
 				else
 				{
 					Fountain(C2);
-					if (k == BossRoom) M.Pool = Basins.back();
+					M.Pool = Basins.back();
 				}
 			}
 		}
@@ -629,11 +631,13 @@ namespace ArcMap
 			for (int Room = 0; Room <= BossRoom; ++Room)
 			{
 				const bool bBoss = Room == BossRoom;
-				// Relais de foudre, au bord de l'eau
+				// Relais de foudre, au bord de l'eau s'il y en a dans la salle
+				bool bWet = false;
+				for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) if (M.Cells[i][j] == ECell::Eau) { const FPt C = Mid(i, j); bWet |= M.RoomAt(C.X, C.Y) == Room; }
 				for (int t = 0, Got = 0; t < 1500 && Got < (bBoss && Pool > 0 ? 2 : 1); ++t)
 				{
 					P = Any(Room);
-					if ((t < 1200 && WaterDist(P) > 420.f) || (Pool <= 0 && t < 1200 && M.WallGap(P.X, P.Y) > 480.f) || !Post(P, 45.f, 170.f)) continue;
+					if ((bWet && t < 1200 && WaterDist(P) > 420.f) || (Pool <= 0 && t < 1200 && M.WallGap(P.X, P.Y) > 480.f) || !Post(P, 45.f, 170.f)) continue;
 					M.Metal.push_back(P); ++Got;
 					M.Items.push_back({ "relais", P.X, P.Y, Zed(P), 0, 1.f, 1.f, 1.f, ETint::Blanc });
 				}
@@ -853,13 +857,12 @@ namespace ArcMap
 
 		bool FBuilder::Valid() const
 		{
-			int Land[Rooms] = {}, Relay[Rooms] = {}, Fire[Rooms] = {}, Pile = 0; bool bWet[Rooms] = {};
+			int Land[Rooms] = {}, Relay[Rooms] = {}, Fire[Rooms] = {}, Pile = 0;
 			for (const FPt& P : M.Spawns) ++Land[M.RoomAt(P.X, P.Y)];
 			for (const FPt& P : M.Metal) ++Relay[M.RoomAt(P.X, P.Y)];
 			for (const FPt& P : M.Fires) ++Fire[M.RoomAt(P.X, P.Y)];
 			for (const FPt& P : M.Piles) Pile += M.RoomAt(P.X, P.Y) == 0;
-			for (const FRect& W : M.Water) bWet[M.RoomAt((W.X0 + W.X1) / 2, (W.Y0 + W.Y1) / 2)] = true;
-			for (int k = 0; k <= BossRoom; ++k) if (Land[k] < 5 || !Relay[k] || Fire[k] < 3 || !bWet[k]) return false; // chaque salle a de quoi faire des combos
+			for (int k = 0; k <= BossRoom; ++k) if (Land[k] < 5 || !Relay[k] || Fire[k] < 3) return false; // chaque salle a de quoi faire des combos
 			if (Pile < 3 || (Pool > 0 && M.WaterSpawns.size() < 4)) return false;
 			for (int k = 0; k < Rooms; ++k)
 			{

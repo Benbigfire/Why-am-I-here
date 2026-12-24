@@ -90,9 +90,9 @@ namespace ArcUpgradeTable
 
 		O.Add(Better(TEXT("orage"), TEXT("deluge"), TEXT("Déluge"), TEXT("Le nuage laisse une grande flaque qui conduit la foudre."),
 			[](FArcAbility& A) { A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Puddle; A.LeaveRadius = 600; A.LeaveDuration = 15; }));
-		O.Add(Without(TEXT("nuage_fidele"), Better(TEXT("orage"), TEXT("nuage_chasseur"), TEXT("Nuage chasseur"), TEXT("Quand un ennemi tombe, son nuage part chasser bien plus loin."),
+		O.Add(Without(TEXT("nuage_fidele"), Better(TEXT("orage"), TEXT("nuage_chasseur"), TEXT("Nuage chasseur"), TEXT("Le nuage poursuit les ennemis bien plus vite."),
 			[](FArcAbility& A) { A.Perk.bSeek = true; })));
-		O.Add(Without(TEXT("nuage_chasseur"), Variant(TEXT("orage"), TEXT("nuage_fidele"), TEXT("Nuage fidèle"), TEXT("Chaque ennemi qui t'approche attrape son propre nuage."),
+		O.Add(Without(TEXT("nuage_chasseur"), Variant(TEXT("orage"), TEXT("nuage_fidele"), TEXT("Nuage fidèle"), TEXT("Le nuage reste au-dessus de toi et te suit partout."),
 			[](FArcAbility& A) { A.Perk.bFollow = true; A.Radius = 420; A.Damage = 16; })));
 
 		O.Add(Better(TEXT("boule_feu"), TEXT("sol_ardent"), TEXT("Sol ardent"), TEXT("La boule de feu laisse le sol en feu."),
@@ -173,7 +173,7 @@ namespace ArcUpgradeTable
 
 		O.Add(Better(TEXT("pluie"), TEXT("averse_errante"), TEXT("Averse errante"), TEXT("Une chance sur deux que la pluie tombe aussi ailleurs."),
 			[](FArcAbility& A) { A.Perk.Echo = 0.5f; }));
-		O.Add(After(TEXT("averse_errante"), Better(TEXT("pluie"), TEXT("pluie_chasse"), TEXT("Pluie chasseresse"), TEXT("Quand sa cible tombe, la pluie en cherche une bien plus loin."),
+		O.Add(After(TEXT("averse_errante"), Better(TEXT("pluie"), TEXT("pluie_chasse"), TEXT("Pluie chasseresse"), TEXT("La pluie poursuit les ennemis."),
 			[](FArcAbility& A) { A.Perk.bSeek = true; })));
 		O.Add(Variant(TEXT("pluie"), TEXT("pluie_feu"), TEXT("Pluie de feu"), TEXT("Des flèches en feu : elles brûlent les ennemis et allument l'huile."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); }));

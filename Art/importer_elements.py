@@ -1,6 +1,6 @@
 # Crée le matériau du sol des éléments (eau, glace, braise) : un autocollant que AArcElements pose là où c'est mouillé ou brûlant.
 # Usage : UnrealEditor-Cmd.exe Arcanes.uproject -run=pythonscript -script="<chemin>/Art/importer_elements.py" -nullrhi
-# Résultat : /Game/Arc/Effets/M_Elements. À lancer après importer_effets.py (il prend T_ArgileFx_C comme image par défaut).
+# Résultat : /Game/Arc/Effets/M_Elements et M_Ombre (ombre du nuage d'orage). À lancer après importer_effets.py (il prend T_ArgileFx_C comme image par défaut).
 # Le calcul vient de Art/source/elements.hlsl, partagé avec l'aperçu sans Unreal (Outils/ApercuElements).
 import os
 import re
@@ -88,8 +88,34 @@ def principal():
     unreal.log("ARCELEM M_Elements pret")
 
 
+def ombre():
+    # Ombre douce sous le nuage d'orage (AArcZone::AddShade) : un autocollant sombre, plein au milieu, au bord fondu et un peu bosselé.
+    chemin = RACINE + "/M_Ombre"
+    if EAL.does_asset_exist(chemin):
+        mat = EAL.load_asset(chemin)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Ombre", RACINE, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    uv = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -700, 100)
+    n = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -450, 100)
+    n.set_editor_property("code", "float2 P = UV * 2 - 1; float A = atan2(P.y, P.x); float D = length(P) / (0.94 + 0.04 * sin(6 * A)); return 0.62 * (1 - smoothstep(0.78, 1.0, D));")
+    n.set_editor_property("output_type", T1)
+    n.set_editor_property("inputs", [structure(unreal.CustomInput, input_name="UV")])
+    noir = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -450, -100)
+    noir.set_editor_property("constant", unreal.LinearColor(0.004, 0.006, 0.02, 1.0))
+    if not (MEL.connect_material_expressions(uv, "", n, "UV") and MEL.connect_material_property(n, "", unreal.MaterialProperty.MP_OPACITY)
+            and MEL.connect_material_property(noir, "", unreal.MaterialProperty.MP_BASE_COLOR)):
+        raise RuntimeError("liaison M_Ombre")
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    unreal.log("ARCELEM M_Ombre pret")
+
+
 try:
     principal()
+    ombre()
 except Exception as ex:
     unreal.log_error("ARCELEM import echoue : %s" % ex)
     raise

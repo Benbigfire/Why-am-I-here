@@ -18,4 +18,4 @@ Pour voir un pouvoir dans Unreal : `.\Outils\vitrine.ps1 -Scenes echo_givre,sole
 
 ## Lisibilité (24 décembre 2026)
 
-Les recharges, la taille et la portée de nos sorts passent par `Source/Arcanes/ArcLisible.h` (`SpellRate`, `SpellSize`, `AreaRadius`), l'essai aussi. `SpellRate` et le rattrapage des dégâts (`ArcBalance::SpellPower`, fait par l'équilibrage) doivent rester l'inverse l'un de l'autre. Les sorts posés (nuage, pluie de flèches, sanctuaire...) s'accrochent aux personnages au lieu de couvrir le sol : l'essai les suit aussi.
+Les recharges, la taille et la portée de nos sorts passent par `Source/Arcanes/ArcLisible.h` (`SpellRate`, `SpellSize`, `AreaRadius`), l'essai aussi. `SpellRate` et le rattrapage des dégâts (`ArcBalance::SpellPower`, fait par l'équilibrage) doivent rester l'inverse l'un de l'autre. L'orage et la pluie de flèches ont une vraie zone (`SkyRadius`), montrée par le nuage, son ombre et ce qui tombe. Les autres sorts posés (sanctuaire, sang, fiesta...) s'accrochent aux personnages : l'essai les suit aussi.

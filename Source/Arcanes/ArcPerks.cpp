@@ -442,13 +442,13 @@ namespace ArcPerks
 			if (!Src || Src->IsDead()) return;
 			To = Src->GetActorLocation();
 		}
-		else if (Z.Perk.bSeek && !Z.bHeld) // accroché à ses cibles, il les suit déjà ; bSeek l'envoie seulement chercher la suivante plus loin
+		else if (!Z.bHeld && (Z.Perk.bSeek || Z.Kind == EArcZoneKind::StormCloud)) // l'orage dérive toujours un peu vers les ennemis ; accroché à ses cibles, il les suit déjà ; bSeek l'envoie seulement chercher la suivante plus loin
 		{
 			const TArray<AArcCharacterBase*> Near = EnemiesNear(Z.Source.Get(), Z.GetWorld(), L, 1600.f);
 			if (Near.Num() == 0) return;
 			FVector D = Near[0]->GetActorLocation() - L;
 			D.Z = 0;
-			To = L + D.GetClampedToMaxSize(260.f * Dt);
+			To = L + D.GetClampedToMaxSize((Z.Perk.bSeek ? 260.f : 100.f) * Dt);
 		}
 		else return;
 		if (FVector::Dist2D(To, L) < 1.f) return;

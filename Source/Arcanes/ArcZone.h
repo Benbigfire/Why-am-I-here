@@ -1,5 +1,6 @@
 // Zone au sol : huile, glace des bassins, poison des ennemis. L'eau et le feu sont dans ArcElements.
-// Les sorts posés par un héros ne couvrent pas le sol : ils s'accrochent à des personnages (Held) et se dessinent sur eux.
+// Les sorts posés par un héros ne dessinent pas de cercle : l'orage et la pluie de flèches se lisent par ce qui tombe du ciel,
+// les autres s'accrochent à des personnages (Held) et se dessinent sur eux.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,6 +11,7 @@
 
 class UStaticMeshComponent;
 class UPointLightComponent;
+class UDecalComponent;
 class UMaterialInstanceDynamic;
 class AArcCharacterBase;
 
@@ -78,6 +80,8 @@ private:
 	/** Serveur : choisit ceux que le sort tient ; un ennemi mort passe le relais à son voisin. */
 	void Catch();
 	bool HelpsAllies() const;
+	/** Ombre douce du nuage au sol : elle a la taille exacte de la zone. */
+	void AddShade();
 	/** Pièces du sort sur un personnage tenu (numéro dans Held). */
 	void BuildHeldLook(int32 Slot);
 	bool Hostile(const AArcCharacterBase* C) const;
@@ -113,6 +117,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
 
+	UPROPERTY()
+	TObjectPtr<UDecalComponent> Shade;
+
 	UPROPERTY(Replicated)
 	double BornAt = 0.0;
 
@@ -120,6 +127,7 @@ private:
 	float StrikeAccum = 0.f;
 	int32 HeldWanted = 0;   // combien d'ennemis le sort a pris d'abord : il en garde autant
 	int32 HeldBuilt = 0;    // personnages déjà habillés, sur cette machine
+	float CloudZ = 430.f;   // orage : hauteur du nuage
 	int32 Beats = 0;        // fiesta : battements depuis le début
 	float LookAge = 0.f;    // temps depuis que la zone est visible
 	EArcZoneKind BuiltKind = EArcZoneKind::Oil;

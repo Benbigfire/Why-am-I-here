@@ -1,4 +1,5 @@
 #include "ArcAbilities.h"
+#include "ArcBalanceCore.h"
 #include "ArcUpgrades.h"
 
 namespace
@@ -405,6 +406,12 @@ namespace ArcData
 		return nullptr;
 	}
 
+	/** Force des sorts, après toutes les améliorations. Pas pour l'attaque de base. Les effets (étourdir, brûler, marquer) ne changent pas. */
+	static void Strengthen(FArcAbility& A, float Power = ArcBalance::SpellPower)
+	{
+		for (float* Value : { &A.Damage, &A.ExplodeDamage, &A.LeaveDps, &A.Heal, &A.SelfHeal, &A.Perk.EndBlast }) *Value *= Power;
+	}
+
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& ItemIds, EArcElement BaseElement)
 	{
 		FArcKit K;
@@ -444,6 +451,7 @@ namespace ArcData
 			// sort commun ou relique que la classe ne pourrait jamais payer (8 serviteurs au plus) : elle le paie avec sa vie
 			if (A.Cost > C->Resource) { A.Cost = 0.f; A.LifeCost = FMath::Max(A.LifeCost, 0.08f); }
 		}
+		for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i]);
 		return K;
 	}
 
@@ -606,8 +614,11 @@ namespace ArcData
 		auto SpellIcon = [](FName Id) { return FName(*(TEXT("T_Sort_") + Id.ToString())); };
 		if (O.Type == EArcOffer::Spell)
 		{
-			const FArcAbility* A = FindSpell(ClassId, O.Id);
-			if (!A) return Card;
+			const FArcAbility* Found = FindSpell(ClassId, O.Id);
+			if (!Found) return Card;
+			FArcAbility Strong = *Found;
+			Strengthen(Strong); // la carte montre les vrais chiffres
+			const FArcAbility* A = &Strong;
 			const FArcAbility* Old = O.Replaces.IsNone() ? nullptr : FindSpell(ClassId, O.Replaces);
 			Card.Kind = Old ? TEXT("Remplace ") + Old->Name : FString(A->bRare ? TEXT("Sort rare") : TEXT("Nouveau sort"));
 			Card.Name = A->Name;
@@ -653,7 +664,10 @@ namespace ArcData
 			if (Before)
 			{
 				FArcKit K = Kit;
+				// comme BuildKit : l'amélioration s'applique aux chiffres de la table, la force des sorts vient après
+				for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i], 1.f / ArcBalance::SpellPower);
 				D->Apply(K);
+				for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i]);
 				const FArcAbility* After = K.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				Card.Kind = TEXT("Améliore ") + Before->Name;
 				Card.Icon = FName(*(TEXT("T_Amel_") + D->Id.ToString())); // la sienne ; l'écran de choix montre celle du sort si elle manque

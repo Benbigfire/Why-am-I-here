@@ -12,6 +12,9 @@ namespace ArcBalance
 	/** Quatre salles qui montent, puis le maître de l'étage dans la cinquième. Une manche = une salle. */
 	constexpr int RoundsPerFloor = 5;
 
+	/** Les sorts partent 65 % moins souvent (ArcLisible::SpellRate = 0,35) : chacun frappe et soigne d'autant plus fort. Changer les deux ensemble. */
+	constexpr float SpellPower = 1.f / 0.35f;
+
 	struct FTuning
 	{
 		float FoesFirst = 9.f;      // ennemis à la première manche, pour un héros seul

@@ -125,6 +125,8 @@ public:
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) {}
 	virtual float IncomingDamageMul(const FArcHit& Hit) const { return 1.f; }
+	/** Part des dégâts reçus de cet attaquant-là. */
+	virtual float ResistFrom(const AArcCharacterBase& Source) const { return 1.f; }
 	/** Serveur : ce personnage vient de toucher quelqu'un (retour de coup pour le joueur). */
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) {}
 	virtual float OutgoingDamageMul(EArcElement El) const;

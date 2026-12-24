@@ -222,7 +222,7 @@ void AArcCharacterBase::FallAsleep(float Duration, float Blow, float Blast, floa
 	if (!HasAuthority() || bDead) return;
 	if (bBoss)
 	{
-		FloatText(TEXT("Ne dort pas"), FLinearColor(0.75f, 0.75f, 0.8f));
+		FloatText(TEXT("Ne dort pas"), Arc::StatusColor(EArcStatus::Asleep), true);
 		return;
 	}
 	SleepBlow = Blow;
@@ -379,6 +379,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	if (H.Element == EArcElement::Fire && (bFireCreature || bFireImmune)) M = 0.f;
 	if (H.Element == EArcElement::Poison && bBones) M = 0.f;
 	M *= IncomingDamageMul(H);
+	if (Source) M *= ResistFrom(*Source);
 
 	const float Amount = FMath::RoundToFloat(H.Damage * M);
 	if (Amount > 0.f)

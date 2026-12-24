@@ -56,6 +56,7 @@ protected:
 	virtual void ThinkAI(float Dt) override;
 	virtual void PerformAttack() override;
 	virtual void OnDied(AArcCharacterBase* Killer) override;
+	virtual float ResistFrom(const AArcCharacterBase& Source) const override;
 
 private:
 	bool IsAnchored() const { return Def(Kind).Speed <= 0.f || Kind == EArcMonsterKind::Dragon; }

@@ -19,6 +19,7 @@ namespace ArcMinionTuning
 	constexpr float BreathReach = 720.f, BreathDeg = 75.f; // souffle de Vorgath zombie
 	constexpr float WhipRadius = 420.f;                    // éclaboussure de la Matriarche
 	constexpr float StompRadius = 330.f;                   // Micacaël
+	constexpr float DancerVsBoss = 0.45f;                  // part des coups d'un boss qu'un danseur mort encaisse
 	constexpr float FarFromMaster = 2300.f;                // au-delà, il ressort de terre à côté de lui
 }
 
@@ -93,6 +94,13 @@ void AArcMinion::SetOrder(AArcCharacterBase* NewTarget, const FVector& NewPlace,
 	Place = NewPlace;
 	const float Far = Master.IsValid() ? FVector::Dist2D(GetActorLocation(), Master->GetActorLocation()) : 0.f;
 	SpeedMul = !NewTarget && Far > 420.f ? 1.8f : bHurry ? 1.45f : 1.15f; // il traîne moins que l'original : il doit suivre un héros
+}
+
+float AArcMinion::ResistFrom(const AArcCharacterBase& Source) const
+{
+	if (!IsDancer()) return 1.f;
+	const AArcMonster* M = Cast<AArcMonster>(&Source);
+	return Source.bBoss || (M && M->Kind == EArcMonsterKind::Tentacule) ? ArcMinionTuning::DancerVsBoss : 1.f; // les bras de la pieuvre comptent comme elle
 }
 
 float AArcMinion::Reach() const

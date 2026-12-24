@@ -237,6 +237,51 @@ bool UArcMusic::Echoed(const FArcAbility& Spell, FArcAbility& Out) const
 	return true;
 }
 
+AArcCharacterBase* UArcMusic::PickEchoTarget(const AArcHero& Caster, const FArcAbility& E, AArcCharacterBase* Aimed, FVector& OutAim)
+{
+	const FVector From = Caster.GetActorLocation() + FVector(0, 0, 25.f);
+	const float Reach = Caster.AutoReach(E);
+	if (E.Form == EArcForm::Zone && (E.ZoneKind == EArcZoneKind::Sanctuary || E.ZoneKind == EArcZoneKind::Fiesta))
+	{
+		// une zone pour les alliés va sur le plus blessé, sinon sur place
+		const AArcCharacterBase* Ally = Caster.FindHurtAlly(Reach);
+		OutAim = Ally ? Ally->GetActorLocation() : Caster.GetActorLocation();
+		return nullptr;
+	}
+	// les sorts qui touchent autour de leur cible cherchent le groupe, les autres le plus proche
+	const float Splash = E.Form == EArcForm::Zone || E.Form == EArcForm::Decoy ? E.Radius : E.Form == EArcForm::Projectile ? E.ExplodeRadius : E.Form == EArcForm::Chain ? 500.f : 0.f;
+	const FCollisionQueryParams P(SCENE_QUERY_STAT(ArcEchoLos), false, &Caster);
+	const FCollisionObjectQueryParams O(ECC_WorldStatic);
+	TArray<AArcCharacterBase*> Seen;
+	for (TActorIterator<AArcCharacterBase> It(Caster.GetWorld()); It; ++It)
+	{
+		AArcCharacterBase* C = *It;
+		if (C->IsDead() || !Caster.IsEnemyOf(C) || !C->IsWorthTargeting()) continue;
+		const FVector L = C->GetActorLocation();
+		if (FVector::Dist2D(L, From) - C->GetSimpleCollisionRadius() > Reach || FMath::Abs(L.Z - From.Z) > 450.f) continue;
+		if (!C->bBoss && Caster.GetWorld()->LineTraceTestByObjectType(From, L, O, P)) continue; // derrière un mur
+		Seen.Add(C);
+	}
+	AArcCharacterBase* Best = nullptr;
+	float BestScore = MAX_flt;
+	for (AArcCharacterBase* C : Seen)
+	{
+		const FVector L = C->GetActorLocation();
+		float Score = float(FVector::Dist2D(L, From)) - (C == Aimed ? 300.f : 0.f); // celui que vise le joueur a la préférence
+		if (Splash > 0.f)
+		{
+			int32 Near = 0;
+			for (const AArcCharacterBase* N : Seen) Near += N != C && FVector::Dist2D(N->GetActorLocation(), L) < Splash;
+			Score -= 250.f * FMath::Min(Near, 4);
+		}
+		if (Score >= BestScore) continue;
+		BestScore = Score;
+		Best = C;
+	}
+	if (Best) OutAim = FVector(Best->GetActorLocation().X, Best->GetActorLocation().Y, Best->GetFeetZ());
+	return Best;
+}
+
 bool UArcMusic::Echo(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* Target)
 {
 	AArcHero* H = Hero();
@@ -248,7 +293,7 @@ bool UArcMusic::Echo(const FArcAbility& A, const FVector& Aim, AArcCharacterBase
 		if (!H) return false;
 		H->SetReady(H->GetKit().Abilities.IndexOfByPredicate([&A](const FArcAbility& It) { return It.Id == A.Id; }), Arc::Now(this));
 		H->Resource = FMath::Min(H->MaxResource, H->Resource + A.Cost);
-		if (GS) GS->MulticastText(H->GetActorLocation() + FVector(0, 0, 200.f), TEXT("Aucun sort à rejouer"), A.Color, false);
+		if (GS) GS->MulticastText(H->GetActorLocation() + FVector(0, 0, 200.f), TEXT("Aucun sort à rejouer"), A.Color, true);
 		return false;
 	}
 	if (GS) GS->MulticastText(H->GetActorLocation() + FVector(0, 0, 200.f), FString::Printf(TEXT("Écho : %s"), *E.Name), A.Color, true);
@@ -256,13 +301,16 @@ bool UArcMusic::Echo(const FArcAbility& A, const FVector& Aim, AArcCharacterBase
 	const TWeakObjectPtr<AArcHero> Caster(A.Perk.bFromAlly ? From : H);
 	if (A.Perk.bFromAlly) From->AddStatus(EArcStatus::Haste, 4.f);
 	const TWeakObjectPtr<AArcCharacterBase> Mark(Target);
-	auto Replay = [Caster, Mark, E, Aim]()
+	auto Replay = [this, Caster, Mark, E, Aim]()
 	{
 		AArcHero* C = Caster.Get();
 		if (!C || C->IsDead()) return; // l'allié est parti ou tombé entre les deux
 		AArcCharacterBase* T = Mark.IsValid() && !Mark->IsDead() ? Mark.Get() : nullptr;
+		FVector At = Aim;
+		T = PickEchoTarget(*C, E, T, At);
+		if (C->GetMusic() == this) C->FaceTowards(At); // l'allié qui rejoue garde sa direction : il est en plein combat
 		TGuardValue<bool> Quiet(C->GetMusic()->bEchoing, true);
-		C->ExecuteAbility(E, T ? T->GetActorLocation() : Aim, T);
+		C->ExecuteAbility(E, At, T);
 	};
 	Replay();
 	for (int32 i = 1; i < A.Hits; ++i)

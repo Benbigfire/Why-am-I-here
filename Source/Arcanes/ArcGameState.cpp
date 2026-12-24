@@ -163,6 +163,11 @@ void AArcGameState::MulticastText_Implementation(FVector Loc, const FString& Tex
 	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.AddWorldText(Loc, Text, Color, bBig); });
 }
 
+void AArcGameState::MulticastDamage_Implementation(AArcCharacterBase* Victim, FVector Loc, float Amount, FLinearColor Color, AArcCharacterBase* By, bool bDot)
+{
+	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.AddDamage(Victim, Loc, Amount, Color, By, bDot); });
+}
+
 void AArcGameState::MulticastAnnounce_Implementation(const FString& Title, const FString& Sub, FLinearColor Color)
 {
 	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.Announce(Title, Sub, Color); });

@@ -191,7 +191,8 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 	if (S == EArcStatus::Burning && (bFireCreature || bFireImmune || HasStatus(EArcStatus::Shielded))) return;
 	if (S == EArcStatus::Frozen && bFireCreature) return;
 	if (S == EArcStatus::Poisoned && bBones) return;
-	if ((S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing) && !HasStatus(S))
+	// pour un ennemi, le logo au-dessus de lui suffit
+	if (Team == EArcTeam::Heroes && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing) && !HasStatus(S))
 	{
 		FloatText(Arc::StatusName(S), Arc::StatusColor(S));
 	}
@@ -342,8 +343,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		FLinearColor Col = bHeroVictim ? FLinearColor(1.f, 0.3f, 0.25f) : (H.Element != EArcElement::None ? Arc::ElementColor(H.Element) : FLinearColor(1.f, 0.9f, 0.7f));
 		if (GS && !IsServant() && (!H.bDot || Amount >= 3.f))
 		{
-			GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), GetVisualHeight() * 0.5f),
-				FString::FromInt(int32(Amount)), Col, Amount >= 40.f);
+			GS->MulticastDamage(this, GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), Amount, Col, Source, H.bDot);
 		}
 		if (Source && Source->HasStatus(EArcStatus::Frenzy))
 		{
@@ -673,8 +673,7 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 		if (!bGodMode) Health = FMath::Max(0.f, Health - H.Damage);
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{
-			GS->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), FString::FromInt(FMath::RoundToInt(H.Damage)),
-				FLinearColor(0.9f, 0.6f, 0.4f) * 0.9f, false);
+			GS->MulticastDamage(this, GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), H.Damage, FLinearColor(0.9f, 0.6f, 0.4f) * 0.9f, Src, true);
 		}
 		if (Health <= 0.f) Kill(Src);
 	}

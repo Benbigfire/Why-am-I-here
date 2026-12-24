@@ -11,6 +11,21 @@ class AArcHero;
 class UTexture2D;
 struct FArcCard;
 struct FArcEffectInfo;
+struct FArcUpgradeDef;
+
+/** Une capacité expliquée sur la fiche du personnage. */
+struct FArcSheetLine
+{
+	FName Icon;
+	FString Key;
+	FString Name;
+	FString Price;   // recharge et coût
+	FString Desc;
+	FString Numbers;
+	FLinearColor Color = FLinearColor::White;
+	TArray<FArcEffectInfo> Effects;
+	TArray<const FArcUpgradeDef*> Upgrades;
+};
 
 UCLASS()
 class ARCANES_API AArcHUD : public AHUD
@@ -21,6 +36,8 @@ public:
 	virtual void DrawHUD() override;
 
 	void AddWorldText(const FVector& Loc, const FString& Text, const FLinearColor& Color, bool bBig);
+	/** Dégâts : un seul chiffre par cible, qui grossit coup après coup. Ceux des coéquipiers en ligne ne s'affichent pas. */
+	void AddDamage(class AArcCharacterBase* Victim, const FVector& Loc, float Amount, const FLinearColor& Color, class AArcCharacterBase* By, bool bDot);
 	void Announce(const FString& Title, const FString& Sub, const FLinearColor& Color);
 	void AddFeed(const FString& Line, const FLinearColor& Color);
 
@@ -29,6 +46,12 @@ public:
 
 	/** Nouvel étage : fondu au noir et carte à redécouvrir. */
 	void OnFloorChanged(int32 NewFloor);
+
+	// fiche du personnage : ArcHUDFiche.cpp
+	/** Croix droite (1) ou gauche (-1) : ouvre, tourne la page, ferme. */
+	void TurnSheet(AArcHero* H, int32 Step);
+	bool IsSheetOpen(const AArcHero* H) const;
+	static TArray<FArcSheetLine> SheetLines(const AArcHero& H, bool bPad);
 
 	/** Écran de choix (héros ou capacité). */
 	bool IsMenuOpen() const { return bMenuOpen; }
@@ -42,7 +65,7 @@ public:
 	int32 ForcedCard = INDEX_NONE;
 
 private:
-	struct FFloat { FVector Loc; FString Text; FLinearColor Color; bool bBig; float Age; };
+	struct FFloat { FVector Loc; FString Text; FLinearColor Color; bool bBig; float Age; TWeakObjectPtr<AActor> Victim; float Sum = 0.f; double Since = 0.0; };
 	struct FLine { FString Text; FLinearColor Color; float Age; };
 
 	void Txt(const FString& S, float X, float Y, const FLinearColor& C, float Size, float Scale = 1.f, bool bCenter = false);
@@ -78,6 +101,14 @@ private:
 	void DrawRelicCard(AArcHero* H, float Cx, float Y, const struct FArcRelicDef& D, float Fade);
 	/** Fait glisser la fiche de ce joueur à côté des héros qu'elle cacherait ; à défaut, son fond devient transparent. */
 	void MoveRelicCard(const AArcHero* H, float Home, float Y, float Dt);
+	struct FSheet { int32 Page = INDEX_NONE; float Slide = 0.f; float Tall = 0.f; float Fade = 1.f; }; // Tall : hauteur mesurée à l'image d'avant
+	TMap<TWeakObjectPtr<AArcHero>, FSheet> Sheets;
+	void DrawSheets(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoosing);
+	void DrawBigSheet(AArcHero* H, FSheet& S);
+	void DrawSmallSheet(AArcHero* H, FSheet& S, float Cx, float SeatW);
+	/** Une capacité, ses effets et ses améliorations. Rend la hauteur où elle finit. bBrief : les améliorations sans leur texte. */
+	float DrawSheetLine(const FArcSheetLine& L, float X, float Y, float W, bool bBrief);
+	float DrawSheetStats(const AArcHero& H, float X, float Y, float W);
 	// menu principal : ArcHUDMenu.cpp
 	void DrawMenu(class UArcMenu& Menu);
 	void DrawMenuScene(int32 Awake, float Dt);

@@ -67,10 +67,10 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	const TGuardValue<float> KeepU(U, FMath::Min(U, Canvas->ClipX / Seats / 464.f));
 	const float X = Cx - 222.f * U, Y = Canvas->ClipY - 196.f * U;
 
-	// portrait sur fond blanc, niveau
+	// portrait sur fond blanc, cerclé à la couleur du joueur, et niveau
 	const float Hw = 104.f * U, Hh = 119.f * U, Hy = Y + 26.f * U;
+	Piece(TEXT("hexa_fond"), X - 6 * U, Hy - 6 * U, Hw + 12 * U, Hh + 12 * U, H->GetPlayerColor());
 	Piece(TEXT("hexa_fond"), X, Hy, Hw, Hh);
-	Piece(TEXT("hexa_cadre"), X, Hy, Hw, Hh);
 	if (Def)
 	{
 		const FString Base = TEXT("T_Portrait_") + Def->Id.ToString();
@@ -82,22 +82,9 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	Piece(TEXT("niveau"), X + 72 * U, Hy + 82 * U, 40.f * U, 40.f * U);
 	Say(FString::FromInt(H->GetLevel()), X + 92 * U, Hy + 102 * U, 21.f * U, CouchBone, 0.5f, true);
 
-	// nom à la couleur du joueur, la même que l'anneau sous le héros
+	// sa couleur est autour du portrait, la même que l'anneau sous le héros ; ses effets sont au-dessus de sa tête
 	const float Bx = X + 122.f * U, Bw = 322.f * U;
-	Piece(TEXT("bille"), Bx + 2 * U, Y + 4 * U, 18.f * U, 18.f * U, H->GetPlayerColor());
-	const FVector2D Name = Say(H->GetDisplayName(), Bx + 28 * U, Y + 13 * U, 23.f * U, H->GetPlayerColor(), 0.f, true, 180.f * U);
-	const bool bAuto = H->IsAutoCasting();
-	if (bAuto) Say(TEXT("AUTO"), Bx + Bw, Y + 13 * U, 20.f * U, CouchGold, 1.f, true);
-	if (UArcStatusComponent* St = H->GetStatus())
-	{
-		float Sx = Bx + 52.f * U + Name.X;
-		for (const FArcStatusEntry& E : St->GetAll())
-		{
-			if (St->Remaining(E.Type) <= 0.f || Sx > Bx + Bw - (bAuto ? 70.f : 14.f) * U) continue;
-			Icon(FName(*Arc::StatusIcon(E.Type)), Sx, Y + 11 * U, 30.f * U, Arc::StatusUiColor(E.Type));
-			Sx += 32.f * U;
-		}
-	}
+	if (H->IsAutoCasting()) Say(TEXT("AUTO"), Bx + Bw, Y + 17 * U, 18.f * U, CouchGold, 1.f, true);
 
 	Piece(TEXT("barre_vie"), Bx, Y + 30 * U, Bw, 36.f * U);
 	Fill(Bx + 7 * U, Y + 36 * U, Bw - 14 * U, 24.f * U, H->GetHealthPct(), CouchRed);

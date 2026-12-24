@@ -40,6 +40,7 @@ void AArcHUD::DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt)
 	Icon(TEXT("T_Piece"), X, Y, Coin, ShopGold);
 	Say(FString::FromInt(FMath::RoundToInt32(P.Shown)), X + 20.f * S * U, Y, 23.f * S * U, ShopGold, 0.f, true);
 
+	if (bCouch) return; // ses reliques sont sur sa fiche : quatre rangées de plus cacheraient le jeu
 	// les reliques en rang, serrées s'il y en a beaucoup ; ternies pendant qu'elles se rechargent
 	const TArray<FName>& Owned = Bag->GetOwned();
 	const float Size = (bCouch ? 36.f : 44.f) * U, Room = (bCouch ? 322.f : 330.f) * U;
@@ -115,6 +116,7 @@ void AArcHUD::DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoos
 	const auto CenterOf = [this, N](int32 i) { return Canvas->ClipX * (i + 0.5f) / N; };
 	for (int32 i = 0; i < N; ++i)
 	{
+		const TGuardValue<float> KeepU(U, bCouch ? FMath::Min(U, Canvas->ClipX / N / 464.f) : U); // suit le panneau, plus petit à quatre
 		if (Heroes[i]) DrawPurse(Heroes[i], CenterOf(i), bCouch, Dt);
 	}
 

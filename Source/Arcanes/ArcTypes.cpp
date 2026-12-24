@@ -97,6 +97,7 @@ namespace Arc
 		case EArcElement::Water: return FLinearColor(0.15f, 0.55f, 1.f);
 		case EArcElement::Oil: return FLinearColor(0.55f, 0.36f, 0.12f);
 		case EArcElement::Poison: return FLinearColor(0.42f, 1.f, 0.2f);
+		case EArcElement::Wind: return FLinearColor(0.72f, 0.96f, 0.88f);
 		default: return FLinearColor(1.f, 0.85f, 0.65f);
 		}
 	}
@@ -111,6 +112,7 @@ namespace Arc
 		case EArcElement::Water: return TEXT("eau");
 		case EArcElement::Oil: return TEXT("huile");
 		case EArcElement::Poison: return TEXT("poison");
+		case EArcElement::Wind: return TEXT("vent");
 		default: return TEXT("aucun");
 		}
 	}
@@ -124,6 +126,7 @@ namespace Arc
 		if (L == TEXT("eau")) return EArcElement::Water;
 		if (L == TEXT("huile")) return EArcElement::Oil;
 		if (L == TEXT("poison")) return EArcElement::Poison;
+		if (L == TEXT("vent")) return EArcElement::Wind;
 		return EArcElement::None;
 	}
 

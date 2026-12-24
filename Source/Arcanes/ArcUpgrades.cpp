@@ -62,7 +62,7 @@ namespace ArcUpgradeTable
 		O.Add(After(TEXT("tempete_lames"), Better(TEXT("tourbillon"), TEXT("lames_folles"), TEXT("Lames folles"), TEXT("35 % de chances que le tourbillon éclate aussi ailleurs."),
 			[](FArcAbility& A) { A.Perk.Echo = 0.35f; })));
 		O.Add(Variant(TEXT("tourbillon"), TEXT("cyclone"), TEXT("Cyclone"), TEXT("Plus large, il aspire les ennemis vers toi au lieu de saigner."),
-			[](FArcAbility& A) { A.Radius = 650; A.Bleed = 0; A.Damage = 40; A.Perk.Pull = 0.7f; }));
+			[](FArcAbility& A) { SetElement(A, EArcElement::Wind); A.Radius = 650; A.Bleed = 0; A.Damage = 40; A.Perk.Pull = 0.7f; }));
 
 		O.Add(Better(TEXT("marteau"), TEXT("ricochet"), TEXT("Ricochet"), TEXT("Le marteau rebondit sur 3 autres ennemis."),
 			[](FArcAbility& A) { A.Bounces = 3; }));
@@ -338,7 +338,7 @@ namespace ArcUpgrades
 		if (Dice < 0.5f && Other.Num() > 0) TakeFrom(Other);
 		else if (Dice < 0.75f || New.Num() == 0 || Spells.Num() == 0)
 		{
-			TArray<EArcElement> E = { EArcElement::Fire, EArcElement::Cold, EArcElement::Lightning, EArcElement::Water, EArcElement::Poison };
+			TArray<EArcElement> E = { EArcElement::Fire, EArcElement::Cold, EArcElement::Lightning, EArcElement::Water, EArcElement::Poison, EArcElement::Wind };
 			E.Remove(BaseElement);
 			FArcOffer O;
 			O.Type = EArcOffer::Element;

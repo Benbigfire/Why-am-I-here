@@ -8,6 +8,7 @@
 #include "ArcPlayerController.h"
 #include "ArcRules.h"
 #include "ArcZone.h"
+#include "ArcElements.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -49,6 +50,7 @@ void AArcDemo::Begin(AArcHero* H)
 	UE_LOG(LogTemp, Display, TEXT("DEMO %s %llu"), Names[Scene], GFrameCounter);
 	for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(W); It; ++It) It->Destroy();
+	if (AArcElements* El = AArcElements::Get(W)) El->ClearAll();
 
 	Time = 0.f;
 	NextCast = 0.6f;

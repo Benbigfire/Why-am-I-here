@@ -1,4 +1,4 @@
-// Zone au sol : huile, feu, flaque, glace, poison, nuage d'orage, pluie de flèches, sanctuaire, tentacules.
+// Zone au sol : huile, glace, poison, nuage d'orage, pluie de flèches, sanctuaire, tentacules.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -52,13 +52,11 @@ public:
 	/** Pouvoirs donnés par les améliorations du sort (serveur). */
 	FArcPerk Perk;
 
-	/** Serveur : l'huile prend feu. */
+	/** Serveur : l'huile explose et laisse son feu à la grille des éléments. */
 	void Ignite(AArcCharacterBase* By);
-	/** Serveur : éteint le feu / fait fondre la glace. */
+	/** Serveur : fait fondre la glace, disperse la boue. */
 	void Extinguish();
-	void SetKind(EArcZoneKind NewKind, float NewDuration);
 	bool IsActive() const;
-	bool IsFire() const { return Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine; }
 	bool Covers(const FVector& P, float Margin = 0.f) const;
 
 private:
@@ -80,7 +78,7 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Decor;
 
-	enum class EMouv : uint8 { Fixe, Flamme, Bulle, Onde, Pluie, Fleche, Tentacule, Ronde, Nuage, Eclair };
+	enum class EMouv : uint8 { Fixe, Bulle, Pluie, Fleche, Tentacule, Ronde, Nuage, Eclair };
 	struct FMouv
 	{
 		EMouv Type = EMouv::Fixe;

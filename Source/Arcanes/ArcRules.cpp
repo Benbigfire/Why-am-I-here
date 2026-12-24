@@ -3,7 +3,9 @@
 #include "ArcStatusComponent.h"
 #include "ArcZone.h"
 #include "ArcPerks.h"
+#include "ArcAbilities.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcGameState.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -71,19 +73,8 @@ namespace ArcRules
 
 	int32 DouseFires(UWorld* W, const FVector& Loc, float Radius)
 	{
-		if (!W) return 0;
-		TArray<AArcZone*> Fires;
-		for (TActorIterator<AArcZone> It(W); It; ++It)
-		{
-			if (It->IsFire() && It->Covers(Loc, Radius)) Fires.Add(*It);
-		}
-		for (AArcZone* Z : Fires) Z->Extinguish();
-		if (Fires.Num() > 0)
-		{
-			// un seul mot, même si toute une traînée s'éteint d'un coup
-			if (AArcGameState* G = GS(W)) G->MulticastText(Fires[0]->GetActorLocation() + FVector(0, 0, 160), TEXT("Éteint"), Arc::StatusColor(EArcStatus::Wet), true);
-		}
-		return Fires.Num();
+		AArcElements* El = AArcElements::Get(W);
+		return El ? El->Cool(Loc, Radius) : 0;
 	}
 
 	void LightningChain(AArcCharacterBase* From, AArcCharacterBase* Src, float Damage)
@@ -184,7 +175,28 @@ namespace ArcRules
 		if (!W || El == EArcElement::None) return;
 		AArcGameState* G = GS(W);
 
-		if (El == EArcElement::Water || El == EArcElement::Cold) DouseFires(W, Loc, Radius);
+		// Le sol : l'eau versée, le feu et ce qui les traverse
+		if (AArcElements* Floor = AArcElements::Get(W))
+		{
+			switch (El)
+			{
+			case EArcElement::Water: Floor->Spill(Loc, FMath::Min(Radius * 0.7f, 220.f), Src); break;
+			case EArcElement::Fire: Floor->Spark(Loc, Radius * 0.8f, Src); break;
+			case EArcElement::Cold: Floor->Freeze(Loc, Radius); break;
+			case EArcElement::Lightning: Floor->Shock(Loc, Radius, Damage, Src); break;
+			case EArcElement::Wind:
+			{
+				// un coup de vent part du lanceur ; lancé sur lui-même, il tourne autour, vers lui si le sort aspire
+				const FArcAbility* Spell = ArcPerks::Current();
+				const FVector From = Src ? Src->GetActorLocation() : Loc;
+				const FVector Dir = (Loc - From).GetSafeNormal2D();
+				if (Dir.IsNearlyZero() || FVector::Dist2D(Loc, From) < 40.f) Floor->Wind(Loc, FVector::ZeroVector, Radius * 1.2f, 180.f, Spell && Spell->Perk.Pull > 0.f);
+				else Floor->Wind(From, Dir, FVector::Dist2D(Loc, From) + Radius * 1.6f, 40.f);
+				break;
+			}
+			default: break;
+			}
+		}
 		if (El == EArcElement::Water)
 		{
 			// l'eau d'un allié éteint aussi ceux de son camp qui brûlent, sans les mouiller
@@ -210,32 +222,16 @@ namespace ArcRules
 			case EArcElement::Fire:
 				if (Z->Kind == EArcZoneKind::Oil) Z->Ignite(Src);
 				else if (Z->Kind == EArcZoneKind::Ice) Z->Extinguish();
-				else if (Z->Kind == EArcZoneKind::Puddle) Z->Extinguish(); // évaporée
 				break;
-			case EArcElement::Cold:
-				if (Z->Kind == EArcZoneKind::Puddle) Z->SetKind(EArcZoneKind::Ice, 8.f);
-				break;
-			case EArcElement::Lightning:
-				if (Z->Kind == EArcZoneKind::Puddle)
-				{
-					for (AArcCharacterBase* C : CharactersIn(W, Z->GetActorLocation(), Z->Radius))
-					{
-						if (C == Src) continue;
-						FArcHit H;
-						H.Damage = Damage * 0.6f;
-						H.Element = EArcElement::Lightning;
-						H.bNoChain = true;
-						C->ReceiveHit(H, Src);
-					}
-					if (G) G->MulticastBurst(Z->GetActorLocation(), Z->Radius * 0.7f, Arc::ElementColor(EArcElement::Lightning));
-				}
+			case EArcElement::Wind:
+				if (Z->Kind == EArcZoneKind::Toxic) Z->Extinguish(); // dispersée
 				break;
 			default:
 				break;
 			}
 		}
 
-		// Eau : le froid crée une plaque de glace, la foudre électrifie, le poison contamine
+		// Bassin : le froid y pose une plaque de glace. Le poison ne s'y mélange pas.
 		if (AArcWater* Wt = AArcWater::FindAt(W, Loc))
 		{
 			if (FMath::Abs(Loc.Z - Wt->SurfaceZ) < 260.f)
@@ -259,14 +255,6 @@ namespace ArcRules
 							C->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics);
 						}
 					}
-				}
-				else if (El == EArcElement::Lightning)
-				{
-					Wt->Electrify(Src, Damage);
-				}
-				else if (El == EArcElement::Poison)
-				{
-					Wt->Poison(8.f);
 				}
 			}
 		}
@@ -317,23 +305,23 @@ namespace ArcRules
 		if (!W) return nullptr;
 		FVector P = Loc;
 		if (Spec.Kind != EArcZoneKind::Ice) P = GroundPoint(W, Loc);
+		AArcElements* Floor = AArcElements::Get(W);
+		if (Spec.Kind == EArcZoneKind::Puddle)
+		{
+			if (Floor) Floor->Spill(P, Spec.Radius, Src);
+			return nullptr;
+		}
 		if (Spec.Kind == EArcZoneKind::Fire || Spec.Kind == EArcZoneKind::FireLine)
 		{
-			// Le feu ne prend pas sur l'eau. Sur une flaque ou de la glace, les deux partent en vapeur.
-			if (OnOpenWater(W, P))
-			{
-				if (AArcGameState* G = GS(W)) G->MulticastBurst(P + FVector(0, 0, 40), Spec.Radius * 0.6f, FLinearColor(0.8f, 0.85f, 0.9f));
-				return nullptr;
-			}
-			for (TActorIterator<AArcZone> It(W); It; ++It)
-			{
-				if ((It->Kind == EArcZoneKind::Puddle || It->Kind == EArcZoneKind::Ice) && It->Covers(P))
-				{
-					It->Extinguish();
-					return nullptr;
-				}
-			}
+			// Le sol décide combien de temps il brûle. Sur la pierre c'est bien plus court qu'avant : un sort de héros
+			// y rend ses dégâts plus vite, pour que ses améliorations valent autant.
+			const bool bHero = Src && Src->GetTeam() == EArcTeam::Heroes;
+			const float Dps = bHero ? ArcElem::StoneDps(Spec.Dps, Spec.Duration) : Spec.Dps;
+			if (Floor) Floor->Ignite(P, Spec.Radius, Dps, Src);
+			return nullptr;
 		}
+		// la boue toxique ne prend pas sur l'eau, ni dans un bassin ni dans une flaque
+		if (Spec.Kind == EArcZoneKind::Toxic && (OnOpenWater(W, P) || (Floor && Floor->IsWet(P)))) return nullptr;
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		AArcZone* Z = W->SpawnActorDeferred<AArcZone>(AArcZone::StaticClass(), FTransform(P), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -353,7 +341,6 @@ namespace ArcRules
 		Z->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
 		ArcPerks::TagZone(*Z);
 		Z->FinishSpawning(FTransform(P));
-		if (Spec.Kind == EArcZoneKind::Puddle) ElementAt(W, P, Spec.Radius * 0.8f, EArcElement::Water, Src, 0.f);
 		return Z;
 	}
 }

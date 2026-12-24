@@ -6,6 +6,7 @@
 #include "ArcRules.h"
 #include "ArcArena.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcZone.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -365,17 +366,10 @@ void AArcMonster::ThinkAI(float Dt)
 	if (SpecialCd <= 0.f && IsInWater())
 	{
 		AArcGameState* GS = ArcRules::GS(this);
-		if (Kind == EArcMonsterKind::Mutant && GetCurrentWater())
-		{
-			GetCurrentWater()->Poison(6.f);
-			if (GS) GS->MulticastBurst(GetActorLocation(), 260.f, Arc::ElementColor(EArcElement::Poison));
-			SpecialCd = 8.f;
-			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
-		}
-		else if (Kind == EArcMonsterKind::Anguille && GetCurrentWater())
+		if (Kind == EArcMonsterKind::Anguille && GetCurrentWater())
 		{
 			if (GS) GS->MulticastBurst(GetActorLocation(), 220.f, Arc::ElementColor(EArcElement::Lightning));
-			GetCurrentWater()->Electrify(this, 14.f * DamageMul);
+			if (AArcElements* El = AArcElements::Get(GetWorld())) El->Shock(GetActorLocation(), 60.f, 14.f * DamageMul, this);
 			SpecialCd = 5.f;
 			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
 		}

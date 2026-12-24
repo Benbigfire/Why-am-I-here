@@ -20,6 +20,7 @@
 #include "ArcShop.h"
 #include "ArcShopCore.h"
 #include "ArcZone.h"
+#include "ArcElements.h"
 #include "ArcWater.h"
 #include "ArcStatusComponent.h"
 #include "ArcAbilities.h"
@@ -505,6 +506,7 @@ void AArcGameMode::ResetRun()
 	Queue.Reset();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+	if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
 	if (G)
 	{
@@ -929,6 +931,7 @@ void AArcGameMode::ClearFloor()
 	Queue.Reset();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+	if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
 	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
 	AArcShop::Close(GetWorld());

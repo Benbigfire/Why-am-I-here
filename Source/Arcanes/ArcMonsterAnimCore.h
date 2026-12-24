@@ -18,7 +18,7 @@ namespace ArcMAnim
 	{
 		Aucun,
 		Attaque,           // attaque normale du monstre ; l'impact tombe à la fin de l'armement
-		Pouvoir,           // le mutant empoisonne l'eau, l'anguillard l'électrifie (effet immédiat)
+		Pouvoir,           // l'anguillard lâche un courant dans l'eau (effet immédiat)
 		PieuvreInvoque,    // elle lève les bras et fait sortir un tentacule
 		PieuvreEncre,      // elle gonfle puis lâche son encre
 		PieuvreCrache,     // crachat d'encre

@@ -62,6 +62,7 @@ private:
 
 	TArray<EArcMonsterKind> Queue;
 	float SpawnCd = 0.f;
+	int32 RoomFoes = 0; // ennemis de la salle en cours
 	bool bWantLurker = false; // très rare : un monstre de cette manche ira se cacher
 	float LurkerAlone = 0.f;
 	double NextPhase = 0.0;

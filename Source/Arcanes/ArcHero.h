@@ -64,11 +64,13 @@ public:
 	void SetSplitView(int32 Players);
 
 	// ----- Serveur -----
-	void AddXP(int32 Amount);
 	void Equip(FName ItemId);
-	void ServerLevelUp() { AddXP(XPToNext()); OfferPending(); }
-	/** Propose les cartes des niveaux gagnés pendant le combat : elles attendent la fin de la manche pour ne pas couper l'action. */
-	void OfferPending();
+	/** Rend une part de la ressource (rage, mana, foi, concentration). */
+	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
+	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
+	void ServerLevelUp();
+	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
+	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
 	/** À plusieurs, quand le temps de choix est écoulé. */
@@ -99,7 +101,7 @@ public:
 	bool NeedsClassChoice() const { return !bClassChosen; }
 	FLinearColor GetPlayerColor() const;
 	FVector GetAimPoint() const { return AimPoint; }
-	int32 XPToNext() const { return ArcBalance::XPToNext(Level); }
+	int32 XPToNext() const { return 100; } // en pour cent de la salle
 
 	/** Banc d'essai (ArcAimRange) : visée simulée et compteur de projectiles au but. */
 	bool bBotAim = false;
@@ -173,6 +175,7 @@ private:
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
 	void NovaHit(const FArcAbility& A, float DmgScale);
 	void StartDash(const FVector& Dir, float Speed, float Duration);
+	void OfferPending();
 	void RollOffers();
 	void OffersChanged();
 	float DamageScale() const { return ArcBalance::LevelDamage(Level); }

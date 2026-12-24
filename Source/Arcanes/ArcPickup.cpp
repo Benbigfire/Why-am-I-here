@@ -180,7 +180,7 @@ void AArcPickup::TryGive(AArcHero* H)
 		H->Heal(H->GetMaxHealth() * 0.2f);
 		break;
 	case EArcPickupKind::EssenceOrb:
-		H->AddXP(5);
+		H->Refill(0.25f); // les niveaux viennent des salles : l'essence rend de quoi lancer des sorts
 		break;
 	case EArcPickupKind::Item:
 		H->Equip(ItemId);

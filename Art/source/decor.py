@@ -193,6 +193,8 @@ DECOR={'dalle_1':lambda:dalle(0),'dalle_2':lambda:dalle(1),'dalle_3':lambda:dall
  'pave_1':lambda:pave(0),'pave_2':lambda:pave(1),'pave_3':lambda:pave(2),'pave_4':lambda:pave(3),'bombe_puante':bombe_puante,'pot_chocolat':pot_chocolat}
 BUDD={'dalle_1':300,'dalle_2':400,'dalle_3':400,'pilier':1500,'pilier_casse':1500,'brasero':1800,'crane':1200,'tas_de_cranes':3000,'os':250,'champignons':700,'bougies':900,'caisse':900,'pot':700,'mur':1500,'planche':200,'banniere':1400,
  'mur_fenetre':1900,'porte':1800,'tableau_1':1300,'tableau_2':1000,'tableau_3':1500,'arche':2200,'bouche':1200,'fontaine':3200,'palissade':1300,'tas_d_or':2200,'tombe':1300,'enclume':1200,'tapis':900,'pave_1':420,'pave_2':420,'pave_3':420,'pave_4':420,'bombe_puante':1200,'pot_chocolat':1500}
+from meubles import MEUBLES,BUDGETS
+DECOR.update(MEUBLES); BUDD.update(BUDGETS)
 if __name__=='__main__':
     from export_ue import *
     import export_ue as X

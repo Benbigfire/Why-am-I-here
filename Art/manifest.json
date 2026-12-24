@@ -5548,8 +5548,8 @@
   },
   {
    "fichier": "decor/marche.glb",
-   "triangles_affiches": 299,
-   "hauteur_totale_m": 0.02,
+   "triangles_affiches": 300,
+   "hauteur_totale_m": 0.01,
    "objets": [
     {
      "nom": "corps",
@@ -5564,7 +5564,7 @@
       0.0,
       0.0
      ],
-     "triangles": 299,
+     "triangles": 300,
      "visible_au_depart": true
     }
    ]

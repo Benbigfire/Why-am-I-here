@@ -58,6 +58,22 @@ void AArcBossOctopus::BuildBody()
 	}
 }
 
+/** Premier boss de la tour : Benjamin l'a trouvé trop fort (moins de tentacules côte à côte, moins de flaques de poison). */
+namespace Matriarche
+{
+	constexpr float TentacleGap = 450.f;      // distance entre deux tentacules (son bassin fait 620 de rayon)
+	constexpr float DiveEvery = 5.5f, SurfaceEvery = 8.f; // entre deux invocations
+	constexpr float SurfaceTime = 9.f, DiveTime = 11.f;   // en surface, on la blesse vraiment
+	constexpr float KillShare = 0.06f;        // vie qu'elle perd à chaque tentacule tué : ils sont plus rares, chacun compte plus, sinon le combat s'allonge
+	constexpr float SpitEvery = 2.f;          // un seul crachat à la fois
+	constexpr float AddsEvery = 28.f;
+	constexpr float InkEvery = 22.f;
+	constexpr float InkRadius = 200.f, InkTime = 5.f;     // les flaques
+	constexpr int32 PuddleEvery = 3;          // un crachat sur trois empoisonne et laisse une flaque
+	/** Tentacules debout en même temps : 3 seul, 4 à deux ou trois, 5 à quatre. */
+	inline int32 MaxTentacles(int32 Heroes) { return 3 + Heroes / 2; }
+}
+
 float AArcBossOctopus::IncomingDamageMul(const FArcHit& Hit) const
 {
 	return bSurfaced ? 1.f : 0.2f;
@@ -68,7 +84,7 @@ void AArcBossOctopus::SetSurfaced(bool b)
 	if (bSurfaced == b) return;
 	bSurfaced = b;
 	KilledThisDive = 0;
-	PhaseLeft = b ? 7.f : 11.f;
+	PhaseLeft = b ? Matriarche::SurfaceTime : Matriarche::DiveTime;
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastSplash(GetActorLocation(), 700.f);
@@ -80,7 +96,7 @@ void AArcBossOctopus::OnTentacleKilled()
 {
 	if (!HasAuthority() || IsDead()) return;
 	FArcHit H;
-	H.Damage = MaxHealth * 0.035f;
+	H.Damage = MaxHealth * Matriarche::KillShare;
 	H.bDot = true;
 	const float Saved = Armor;
 	Health = FMath::Max(1.f, Health - H.Damage);
@@ -90,19 +106,7 @@ void AArcBossOctopus::OnTentacleKilled()
 		GS->MulticastText(GetActorLocation() + FVector(0, 0, 450), FString::Printf(TEXT("%d"), int32(H.Damage)), FLinearColor(1.f, 0.6f, 0.9f), true);
 	}
 	++KilledThisDive;
-	if (!bSurfaced && KilledThisDive >= 2) SetSurfaced(true);
-}
-
-/** Premier boss de la tour : Benjamin l'a trouvé trop fort (moins de tentacules côte à côte, moins de flaques de poison). */
-namespace Matriarche
-{
-	constexpr float TentacleGap = 450.f;      // distance entre deux tentacules (son bassin fait 620 de rayon)
-	constexpr float DiveEvery = 5.5f, SurfaceEvery = 8.f; // entre deux invocations
-	constexpr float InkEvery = 22.f;
-	constexpr float InkRadius = 200.f, InkTime = 5.f;     // les flaques
-	constexpr int32 PuddleEvery = 3;          // un crachat sur trois laisse une flaque, une seule
-	/** Tentacules debout en même temps : 3 seul, 4 à deux ou trois, 5 à quatre. */
-	inline int32 MaxTentacles(int32 Heroes) { return 3 + Heroes / 2; }
+	if (!bSurfaced && KilledThisDive >= KillsToSurface) SetSurfaced(true);
 }
 
 void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
@@ -201,12 +205,15 @@ void AArcBossOctopus::ThinkAI(float Dt)
 		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) Heroes.Add(*It);
 	}
 	if (Heroes.Num() == 0) return;
-	const float Rage = 1.f + (1.f - GetHealthPct()) * 0.8f;
+	const float Rage = 1.f + (1.f - GetHealthPct()) * 0.4f;
+	KillsToSurface = Heroes.Num() > 1 ? 2 : 1;
 
-	int32 Alive = 0;
+	int32 Alive = 0, Helpers = 0;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && !It->IsServant() && It->Kind == EArcMonsterKind::Tentacule) ++Alive;
+		if (It->IsDead() || It->IsServant()) continue;
+		if (It->Kind == EArcMonsterKind::Tentacule) ++Alive;
+		else if (It->bNoPuddle) ++Helpers;
 	}
 
 	if (TentacleCd <= 0.f)
@@ -248,7 +255,8 @@ void AArcBossOctopus::ThinkAI(float Dt)
 		SpitCd -= Dt;
 		if (SpitCd <= 0.f)
 		{
-			SpitCd = 1.4f / Rage;
+			SpitCd = Matriarche::SpitEvery / Rage;
+			const bool bPuddle = Spits++ % Matriarche::PuddleEvery == 0;
 			Anim->ServerPlay(EArcMonsterAct::PieuvreCrache, 0.f);
 			AArcCharacterBase* T = Heroes[FMath::RandRange(0, Heroes.Num() - 1)];
 			FArcAbility A;
@@ -256,33 +264,30 @@ void AArcBossOctopus::ThinkAI(float Dt)
 			A.Damage = 16.f;
 			A.Speed = 1200.f;
 			A.Size = 45.f;
-			A.Element = EArcElement::Poison;
+			A.Element = bPuddle ? EArcElement::Poison : EArcElement::None; // les autres : de l'encre noire, sans poison
 			A.Life = 4.f;
-			A.Color = FLinearColor(0.25f, 0.6f, 0.1f);
+			A.Color = bPuddle ? FLinearColor(0.25f, 0.6f, 0.1f) : FLinearColor(0.12f, 0.08f, 0.2f);
 			A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = Matriarche::InkRadius; A.LeaveDuration = Matriarche::InkTime;
-			const bool bPuddle = Spits++ % Matriarche::PuddleEvery == 0;
+			A.bLeaveZone = bPuddle;
 			const FVector From = GetActorLocation() + FVector(0, 0, 150);
 			FVector Dir = T->GetActorLocation() - From;
 			Dir.Z = 0;
-			for (int32 i = -1; i <= 1; ++i)
-			{
-				A.bLeaveZone = bPuddle && i == 0;
-				AArcProjectile::Launch(GetWorld(), A, From + Dir.GetSafeNormal() * 300.f - FVector(0, 0, 150), Dir.GetSafeNormal().RotateAngleAxis(i * 12.f, FVector::UpVector), this, 1.f);
-			}
+			AArcProjectile::Launch(GetWorld(), A, From + Dir.GetSafeNormal() * 300.f - FVector(0, 0, 150), Dir.GetSafeNormal(), this, 1.f);
 		}
 	}
 
 	if (AddsCd <= 0.f)
 	{
-		AddsCd = 20.f;
+		AddsCd = Matriarche::AddsEvery;
 		const AArcWater* Home = AArcWater::FindAt(GetWorld(), GetActorLocation());
-		for (int32 i = 0; i < 2; ++i)
+		for (int32 i = Helpers; i < 2; ++i) // deux renforts en vie au plus
 		{
 			for (TActorIterator<AArcWater> It(GetWorld()); It; ++It)
 			{
 				if (FMath::FRand() < 0.3f && !It->IsDeep() && (!Home || It->Group == Home->Group))
 				{
-					SpawnMonster(GetWorld(), FMath::RandBool() ? EArcMonsterKind::Mutant : EArcMonsterKind::Anguille, It->RandomPoint(), HealthMul * 0.06f, DamageMul);
+					AArcMonster* Helper = SpawnMonster(GetWorld(), FMath::RandBool() ? EArcMonsterKind::Mutant : EArcMonsterKind::Anguille, It->RandomPoint(), HealthMul * 0.06f, DamageMul);
+					if (Helper) Helper->bNoPuddle = true;
 					break;
 				}
 			}

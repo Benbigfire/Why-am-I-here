@@ -388,7 +388,10 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	M *= IncomingDamageMul(H);
 	if (Source) M *= ResistFrom(*Source);
 
-	const float Amount = Endure(FMath::RoundToFloat(H.Damage * M));
+	float Raw = FMath::RoundToFloat(H.Damage * M);
+	const bool bTogether = Raw > 0.f && Source && Source->bBoss && Team == EArcTeam::Heroes && !IsServant() && !H.bDot;
+	if (bTogether) Raw = BossBlows.Keep(Arc::Now(this), Raw);
+	const float Amount = Endure(Raw);
 	if (Amount > 0.f)
 	{
 		AArcPlayerState::CreditDamage(Source, this, FMath::Min(Health, Amount));

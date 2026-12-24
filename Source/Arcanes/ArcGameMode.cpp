@@ -913,7 +913,7 @@ void AArcGameMode::OpenStairs()
 		else H->Heal(H->GetMaxHealth());
 	}
 	RespawnAt.Reset();
-	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Passez voir le marchand, puis réunissez tout le groupe au pied du grand escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
+	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Passez voir le marchand, puis montez tous ensemble le grand escalier, jusqu'à la porte (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
 	AArcShop::Open(GetWorld());
 }
 
@@ -932,7 +932,7 @@ void AArcGameMode::UpdateDescent(float DeltaSeconds)
 		}
 		++Needed;
 		const FVector L = H->GetActorLocation();
-		if (FVector::Dist2D(L, At) < 380.f && FMath::Abs(L.Z - At.Z) < 300.f) ++On;
+		if (AArcArena::AtExit(L) && FMath::Abs(L.Z - At.Z) < 300.f) ++On;
 	}
 	G->OnStairs = uint8(On);
 	G->NeededOnStairs = uint8(Needed);

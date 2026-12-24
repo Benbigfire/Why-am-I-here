@@ -20,7 +20,7 @@ int main(int N, char** V)
 			for (int h = 0; h < 40; ++h) { const float At = 1.2f + h * 0.195f; if (S > At) P -= (h % 5 == 0 ? 0.052f : h % 5 < 3 ? 0.02f : 0.012f); }
 			In.Pct = P < 0.04f ? 0.04f : P;
 			In.bExposed = T == 1 || T == 5 ? std::fmod(S + 1.5f, 4.4f) > 2.2f : true;
-			In.bFury = T == 2 && In.Pct < 0.5f;
+			In.bFury = In.Pct < (T == 2 ? 0.5f : T == 3 ? 0.25f : 0.f);
 			B.Update(In, 1.f / Fps);
 		}
 		else { B.Die(); B.UpdateDeath(1.f / Fps); }

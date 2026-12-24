@@ -228,6 +228,7 @@ namespace ArcMap
 			void Plan();
 			void Doors();
 			void Studio();
+			void Smithy();
 			void Places();
 			void Enclosure();
 			void Obstacles();
@@ -268,6 +269,7 @@ namespace ArcMap
 			M.Boss = Center(BossRoom);
 			Doors();
 			Studio();
+			Smithy();
 
 			// De l'eau partout, mais peu, et contre un mur. Un grand bassin seulement chez la pieuvre.
 			if (M.Kind == EKind::Egouts)
@@ -320,7 +322,9 @@ namespace ArcMap
 				const FDoor& W = All[k];
 				const FPt Up = W.Up, D{ -Up.Y, Up.X }, Along{ (W.B.X - W.A.X) / Dist(W.A, W.B), (W.B.Y - W.A.Y) / Dist(W.A, W.B) };
 				const bool bStudio = M.Kind == EKind::Galerie && k == BossRoom - 1; // chez le peintre, on arrive par la droite
-				const float At = R.R(bStudio ? W.Hi - 100 : W.Lo, W.Hi);
+				float At = R.R(bStudio ? W.Hi - 100 : W.Lo, W.Hi);
+				if (M.Kind == EKind::Forge && k == BossRoom - 1) At = Center(BossRoom).Y - Ym; // chez le forgeron, on entre face à l'enclume
+				if (M.Kind == EKind::Forge && k == BossRoom) At = W.Hi; // et l'on sort entre deux bassins
 				const FPt P = Add(W.A, Along, At);
 				const float Z = M.RoomZ(k), High = Tall(D);
 				Span(W.A, Add(P, Along, -Door / 2), WallT, Z, StepH, High);
@@ -403,6 +407,43 @@ namespace ArcMap
 			{
 				const FPt In = Polar(C.Yaw * Pi / 180, 1);
 				for (float V = -200; V <= 200; V += 200) Keep.push_back({ { C.X + In.X * 150 - In.Y * V, C.Y + In.Y * 150 + In.X * V }, 200.f });
+			}
+		}
+
+		void FBuilder::Smithy()
+		{
+			// La salle du maître de forge : le grand fourneau au fond, l'enclume devant lui, un bassin de lave dans chaque coin.
+			// Le milieu reste vide, et la fontaine se range entre les deux bassins de droite : on s'y mouille contre le feu.
+			if (M.Kind != EKind::Forge) return;
+			const FPt C = Center(BossRoom);
+			const float Z = M.RoomZ(BossRoom);
+			M.Furnace = { M.Hx, C.Y, 180, Z };
+			Put("fourneau", { M.Hx - 4, C.Y }, 0, 180, 1.4f);
+			M.Inner.push_back({ { M.Hx - 115, C.Y - 320 }, { M.Hx - 115, C.Y + 320 }, 115, 300, Z });
+			Keep.push_back({ { M.Hx - 260, C.Y }, 420.f });
+			M.Anvil = { M.Hx - 800, C.Y };
+			Put("medaillon", M.Anvil, 1, 180, 1.f);
+			Put("enclume_maitre", M.Anvil, 3, 180, 1.05f);
+			M.Posts.push_back({ M.Anvil.X, M.Anvil.Y, 105.f, 100.f });
+			Keep.push_back({ M.Anvil, 430.f });
+			for (int k = 0; k < 4; ++k)
+			{
+				const float S = k % 2 ? 1.f : -1.f, Yaw = -90 * S; // la gueule tournée vers le milieu, le tuyau côté mur
+				const FPt P = M.Vats[k] = { k < 2 ? M.Box[BossRoom].X0 + 470 : M.Hx - 590, C.Y + S * 1080 };
+				Put("bassin_lave", P, 0, Yaw, 1.f);
+				Put("bec_lave", P, 0, Yaw, 1.f);
+				M.Posts.push_back({ P.X, P.Y, VatR, 50.f });
+				M.Posts.push_back({ P.X, P.Y + S * 215, 42.f, 280.f });
+				Keep.push_back({ P, 290.f });
+				// la conduite qui relie le bassin à l'enclume, au ras du sol
+				const float From = VatR + 5, L = Dist(P, M.Anvil) - From - 425;
+				const FPt D{ (M.Anvil.X - P.X) / Dist(P, M.Anvil), (M.Anvil.Y - P.Y) / Dist(P, M.Anvil) };
+				const int K = std::max(1, int(std::lround(L / 200)));
+				for (int i = 0; i < K; ++i)
+				{
+					const FPt Q = Add(P, D, From + L * (i + 0.5f) / K);
+					M.Items.push_back({ "rigole", Q.X, Q.Y, Z + 1, Deg(Angle(D)), 1.f, L / K / 200, 1.f, ETint::Blanc });
+				}
 			}
 		}
 
@@ -669,6 +710,11 @@ namespace ArcMap
 					if (M.OuterGap(P.X, P.Y) < -20 || M.RoomAt(P.X, P.Y) != Room) return true;
 					for (const FPt& B : Basins) if (Dist(B, P) < 235.f) return true;
 					if (Pool > 0 && Dist(P, M.Pool) < Pool + 60) return true;
+					if (M.Kind == EKind::Forge && Room == BossRoom) // sous la roue de l'enclume et les bassins, pas de pavés
+					{
+						if (Dist(P, M.Anvil) < 395) return true;
+						for (const FPt& V : M.Vats) if (Dist(P, V) < 170) return true;
+					}
 					for (const FRamp& Rp : M.Ramps)
 					{
 						// sous les marches, personne ne voit rien

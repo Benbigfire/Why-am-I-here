@@ -53,6 +53,8 @@ namespace ArcMap
 	/** Grille entre la salle k et la suivante. Yaw : le sens de la marche. */
 	struct FGate { FPt P; float Yaw, Z; };
 
+	constexpr float VatR = 205.f;       // rayon d'un bassin de lave, rebord compris
+
 	/** Place contre la face d'un mur, tournée vers la salle : le balcon et les toiles du peintre. */
 	struct FCanvas { float X = 0, Y = 0, Yaw = 180, Z = 0; };
 
@@ -80,6 +82,8 @@ namespace ArcMap
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
 		FPt Prize[Rooms];              // où tombe le butin de chaque salle
 		FCanvas Balcony, Canvas[4];    // salle du peintre : 0 cavalier, 1 Cri, 2 vagues, 3 portrait ; la place n'est gardée libre que dans la galerie
+		FPt Anvil, Vats[4];            // salle du maître de forge : son enclume, les bassins de lave (devant gauche, devant droite, fond gauche, fond droite)
+		FCanvas Furnace;               // et son fourneau ; vides aux autres étages
 		FPt Pool, Boss, Hero, Loot, Chest, Stairs, Exit; // Hero : entrée de la salle 1 ; Loot : butin du boss ; Stairs : au pied du grand escalier ; Exit : en haut, devant la porte
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient
 

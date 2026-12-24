@@ -384,6 +384,8 @@ void AArcArena::BuildLighting()
 	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 90) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false, 0.5f);
 	// clair de lune au pied des grillages
 	for (const ArcMap::FPt& P : M.Windows) Light(ToVector(P, 130), FLinearColor(0.45f, 0.6f, 1.f), 14.f, 500.f, false, 0.f);
+	// le grand fourneau du maître de forge rougeoie sur toute sa salle
+	if (Th.Kind == 2) Light(FVector(M.Furnace.X - 230.f, M.Furnace.Y, ArcMap::FMap::RoomZ(ArcMap::BossRoom) + 230.f), FLinearColor(1.f, 0.4f, 0.1f), 55.f, 1500.f, false, 0.25f);
 }
 
 void AArcArena::SpawnWaters()

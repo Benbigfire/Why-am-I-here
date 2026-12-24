@@ -5,6 +5,7 @@
 #include "ArcMonster.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcForgeron.h"
 #include "ArcGameState.h"
 #include "ArcPickup.h"
 #include "ArcStatusComponent.h"
@@ -448,6 +449,7 @@ FString AArcHUD::BossStateLine(const AArcCharacterBase& Boss)
 	if (const AArcBossDragon* D = Cast<AArcBossDragon>(&Boss)) return D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
 	if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(&Boss)) return Mi->GetStateLine();
 	if (const AArcPeinture* Pt = Cast<AArcPeinture>(&Boss)) return Pt->GetStateLine();
+	if (const AArcBossForgeron* Fo = Cast<AArcBossForgeron>(&Boss)) return Fo->GetStateLine();
 	return FString();
 }
 

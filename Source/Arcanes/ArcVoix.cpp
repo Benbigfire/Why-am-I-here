@@ -92,6 +92,12 @@ namespace ArcVoix
 		case A::PeintreAnime: return { TEXT("peintre_rire"), TEXT("peinture_jet") };
 		case A::PeintreColere: return { TEXT("peintre_colere") };
 		case A::PeintreSaut: return { TEXT("peintre_saut") };
+		case A::ForgeBalaieG:
+		case A::ForgeBalaieD: return { TEXT("forge_arme"), TEXT("forge_balaie") };
+		case A::ForgeEcrase: return { TEXT("forge_arme"), TEXT("forge_frappe") };
+		case A::ForgePied: return { TEXT("forge_bond"), TEXT("forge_pied") };
+		case A::ForgeEnclume: return { nullptr, TEXT("forge_enclume") };
+		case A::ForgeColere: return { nullptr, TEXT("forge_rage") };
 		default: return {};
 		}
 	}
@@ -129,6 +135,7 @@ namespace ArcVoix
 		case K::Pieuvre: return TEXT("pieuvre_appel");
 		case K::Micacael: return TEXT("mica_arrive");
 		case K::Dragon: return TEXT("dragon_rugit");
+		case K::Forgeron: return TEXT("forge_arrive");
 		case K::Peintre: return TEXT("peintre_rire");
 		case K::Cavalier:
 		case K::Cri:
@@ -152,7 +159,8 @@ namespace ArcVoix
 		{
 		case K::Ogre: return 210.f;
 		case K::Micacael: return Mood == ArcMAnim::EBoss::Colere ? 0.f : 190.f;
-		case K::Cavalier: return 200.f;
+		case K::Cavalier:
+		case K::Forgeron: return 200.f;
 		case K::Dragon: return Mood == ArcMAnim::EBoss::Sol ? 260.f : 0.f;
 		default: return 0.f;
 		}
@@ -230,6 +238,7 @@ namespace ArcVoix
 		case K::Cri: return TEXT("cri_mort");
 		case K::Copie: return TEXT("copie_mort");
 		case K::Peintre: return TEXT("peintre_mort");
+		case K::Forgeron: return TEXT("forge_mort");
 		default: return nullptr;
 		}
 	}
@@ -244,6 +253,7 @@ namespace ArcVoix
 		case K::Cavalier: return TEXT("cavalier_touche");
 		case K::Cri: return TEXT("cri_touche");
 		case K::Peintre: return TEXT("peintre_touche");
+		case K::Forgeron: return TEXT("forge_touche");
 		default: return nullptr;
 		}
 	}

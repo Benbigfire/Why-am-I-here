@@ -161,11 +161,12 @@ def ogre(z=0.,yaw=12,s=2.55):
     return r
 def forge():
     T='#ff8a3a'; B='forge'
-    def tete(e):
-        r=ogre(); h=r['head']; l=leath()                                  # lunettes de forgeron remontées sur le front
-        tube([(-.205,-.01,.1),(-.14,-.1,.15),(0,-.12,.165),(.14,-.1,.15),(.205,-.01,.1)],.022,l,h)
-        for q in(-1,1): torus((q*.062,-.135,.172),.044,.015,gold(),h,rot=(58,0,q*14)); sph((q*.062,-.13,.17),(.04,.022,.038),clay('#7fd8ff','#c4f0ff',rough=.12,emit=.1),h)
-    tetes(B,tete,(-1.,-.8,1.,1.),T)
+    import forge as FO                       # la vraie tête du boss, puis la même couverte de lave (dernière phase)
+    def tete(feu):
+        def f(e):
+            r=FO._maitre(feu); montre(r,[r['head']]); r['root'].scale=(.86,)*3; r['root'].location=(0,0,-2.02); r['head'].rotation_euler=(math.radians(-8),0,math.radians(9))
+        return f
+    tetes(B,tete(False),(-1.,-1.,1.,1.),T,pivot=(0,-.05)); tetes(B,tete(True),(-1.1,-1.1,1.1,1.25),T,pivot=(0,-.05),nom='furie')
     reset_(); f,n=FER(),NOIR(); N=9
     for q in(-1,1): 
         for i in range(N): w=(G1-G0+.3)/N; box((G0-.15+w*(i+.5),-.1,q*(H2+.07)),(w*.985,.2,.14),[n,f][i%2],bevel=.025,wob=.02); sph((G0-.15+w*(i+.5),-.21,q*(H2+.07)),(.032,.025,.032),f)

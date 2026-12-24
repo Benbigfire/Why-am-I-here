@@ -35,6 +35,9 @@ int main()
 	Scenes.push_back({"peintre_copie", EKind::Copie, "peintre_copie", 14.f, {{0, "vitesse", 0}, {1.2f, "vitesse", 380}, {3.f, "vitesse", 0}, {3.2f, "pinceau", .6f}, {5.f, "machoire", .95f}, {7.f, "jet", .8f}, {9.f, "protege", .7f}, {11.f, "coup", 1}, {12.f, "mort", 0}}});
 	Scenes.push_back({"peintre", EKind::Peintre, "peintre", 14.f, {{0, "anime", 1.3f}, {3.2f, "colere2", .4f}, {5.6f, "saut", 1.8f}, {8.6f, "vitesse", 430}, {10.f, "vitesse", 0}, {10.1f, "pied", .5f}, {11.4f, "pinceau", .5f}, {12.4f, "mort", 0}}});
 
+	Scenes.push_back({"maitre_forge", EKind::Forgeron, "maitre_forge", 15.f, {{0, "vitesse", 290}, {2.f, "vitesse", 0}, {2.2f, "balaieg", .85f}, {4.f, "balaied", .85f}, {5.8f, "marteau", 1.15f}, {8.3f, "piedface", 1.1f}, {10.6f, "enclume", 1.f}, {12.f, "coup", 1}, {12.6f, "mort", 0}}});
+	Scenes.push_back({"maitre_forge_feu", EKind::Forgeron, "maitre_forge_feu", 9.f, {{0, "colere", 0}, {0, "vitesse", 450}, {2.f, "vitesse", 0}, {2.2f, "balaieg", .62f}, {3.4f, "balaied", .62f}, {4.8f, "marteau", .85f}, {7.f, "ragelave", 1.6f}}});
+
 	printf("{");
 	bool bFirst = true;
 	for (const FScene& S : Scenes)
@@ -91,6 +94,12 @@ int main()
 				if (Is("colere2")) A.Play(EAct::PeintreColere, E.A);
 				if (Is("saut")) A.Play(EAct::PeintreSaut, E.A);
 				if (Is("pied")) A.Play(EAct::PeintrePied, E.A);
+				if (Is("balaieg")) A.Play(EAct::ForgeBalaieG, E.A);
+				if (Is("balaied")) A.Play(EAct::ForgeBalaieD, E.A);
+				if (Is("marteau")) A.Play(EAct::ForgeEcrase, E.A);
+				if (Is("piedface")) A.Play(EAct::ForgePied, E.A);
+				if (Is("enclume")) A.Play(EAct::ForgeEnclume, E.A);
+				if (Is("ragelave")) A.Play(EAct::ForgeColere, E.A);
 				if (Is("ciel")) In.Boss = EBoss::Ciel;
 				if (Is("plonge")) In.Boss = EBoss::Plonge;
 				if (Is("sol")) In.Boss = EBoss::Sol;

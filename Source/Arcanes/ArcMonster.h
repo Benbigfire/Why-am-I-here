@@ -25,7 +25,8 @@ enum class EArcMonsterKind : uint8
 	Cavalier,   // peintures du peintre (ArcPeintures.h)
 	Cri,
 	Copie,
-	Peintre     // boss
+	Peintre,    // boss
+	Forgeron    // boss
 };
 
 struct FArcMonsterDef

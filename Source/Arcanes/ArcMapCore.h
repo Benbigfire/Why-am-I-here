@@ -6,7 +6,7 @@
 // Un étage est une boucle de salles rectangulaires : 1 à gauche, 2 et 3 en bas, 4 à droite, le boss en haut à droite,
 // puis la cage du grand escalier. Chaque salle a la forme de l'écran, pour que la caméra la montre en entier d'aussi près
 // que possible (ArcCouchFrame.h). Elle est plate, presque vide au milieu, et une petite volée de marches (StepH) plus
-// haute que la précédente ; l'eau y est une marche de 32 cm plus bas où l'on a pied partout.
+// haute que la précédente ; l'eau y est une marche de 24 cm plus bas où l'on a pied partout.
 #pragma once
 
 #include <vector>
@@ -23,8 +23,8 @@ namespace ArcMap
 	constexpr float StepH = 80.f;       // d'une salle à la suivante
 	constexpr float GrandRise = 240.f;  // du pied du grand escalier à son palier
 	constexpr float Half = N * Cell / 2;
-	constexpr float WaterZ = -12.f;     // surface, sous le sol de la salle
-	constexpr float BedZ = -32.f;       // fond : sous les 35 cm qui font escalader, au-dessus des 50 cm qui bloquent
+	constexpr float WaterZ = -10.f;     // surface, sous le sol de la salle
+	constexpr float BedZ = -24.f;       // fond : une petite marche, on entre et on sort en marchant (50 cm bloqueraient)
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
 	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };

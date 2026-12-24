@@ -181,7 +181,7 @@ void AArcArena::BuildGeometry()
 	BarrierRound->SetVisibility(false);
 	BarrierRound->SetCollisionObjectType(ECC_WorldDynamic);
 
-	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 32 cm plus bas -----
+	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 24 cm plus bas -----
 	// autour et dessous, le vide : devant la caméra, on voit la façade de la tour (ArcMapCore, Enclosure)
 	for (const FRect& R : M.Ground)
 	{

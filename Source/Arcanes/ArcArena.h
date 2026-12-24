@@ -2,7 +2,7 @@
 // Le plan vient de ArcMapCore (génération sans Unreal, vérifiable avec Outils/ApercuMap) : cinq étages, du bassin
 // de la pieuvre au fond jusqu'au sommet à ciel ouvert où attend le dragon. Chaque étage est un anneau de salles plates,
 // chacune quelques marches plus haut que la précédente, le boss dans la dernière ; une grille s'ouvre quand la salle est
-// nettoyée. L'eau n'est qu'une marche de 32 cm où tout le monde a pied et peut se battre.
+// nettoyée. L'eau n'est qu'une marche de 24 cm où tout le monde a pied et peut se battre.
 // Chaque partie tire sa graine : l'étage change à chaque fois, mais il est identique chez tous les joueurs.
 #pragma once
 

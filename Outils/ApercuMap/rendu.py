@@ -53,9 +53,9 @@ else:
     r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (*lin('#070a14'), 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (*lin('#48608c'), 1)
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     box((0, 0, -40), (400, 400, .1), m, bevel=0)
-# chaque salle à sa hauteur, l'eau 32 cm plus bas
+# chaque salle à sa hauteur, l'eau 24 cm plus bas
 for r in J['ground']: pave(r, -60, r[4] - 7, noir)
-for r in J['water']: pave(r, -60, r[4] - 32, noir)
+for r in J['water']: pave(r, -60, r[4] - 24, noir)
 # les carreaux d'eau de 1 m se raccordent tous les 2 m, comme dans ArcWater.cpp
 import bpy as _b
 a_ = set(D.objects); _b.ops.import_scene.gltf(filepath=os.path.join(ART, 'decor', 'eau.glb')); n_ = set(D.objects) - a_; EAUX = {}
@@ -64,9 +64,9 @@ for o in n_: D.objects.remove(o)
 for r in J['water']:
     for x in range(round(r[0] / 100), round(r[1] / 100)):
         for y in range(round(r[2] / 100), round(r[3] / 100)):
-            o = D.objects.new('eau', EAUX['%d%d' % (x & 1, y & 1)]); bpy.context.scene.collection.objects.link(o); o.location = P(x * 100 + 50, y * 100 + 50, r[4] - 15); o.rotation_euler[2] = math.pi / 2
+            o = D.objects.new('eau', EAUX['%d%d' % (x & 1, y & 1)]); bpy.context.scene.collection.objects.link(o); o.location = P(x * 100 + 50, y * 100 + 50, r[4] - 14); o.rotation_euler[2] = math.pi / 2
             de = ((x * 73856093 & 0xffffffff) ^ (y * 19349663 & 0xffffffff)) >> 4
-            if de % 3 == 0: k = .75 + .1 * (de % 4); pose('ecume', x * 100 + 50, y * 100 + 50, r[4] - 15, 90 + (de % 5) * 9 - 18, k, k, k, 0)
+            if de % 3 == 0: k = .75 + .1 * (de % 4); pose('ecume', x * 100 + 50, y * 100 + 50, r[4] - 14, 90 + (de % 5) * 9 - 18, k, k, k, 0)
 for x, y, z in J['metal']: plight(P(x - 30, y, z + 310), '#6ad0ff', 60, .2)
 for x, y, z in J['fires']: pose('brasero', x, y, z, 180, 1.15, 1.15, 1.15, 0); plight(P(x, y, z + 225), FEU, 900, .2)
 for x, y, z in J['candles']: plight(P(x - 75, y - 60, z + 70), FEU, 14, .06)

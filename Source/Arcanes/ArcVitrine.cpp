@@ -122,7 +122,12 @@ void AArcVitrine::Play(const FString& Name)
 			if (Kind == TEXT("vent")) El->Wind(Ground - FVector(0, 500, 0), FVector(0, 1, 0), 1100.f, 35.f);
 		}), 1.f, false);
 	}
-	else if (Kind == TEXT("coffre")) AArcPickup::SpawnChest(W, Home); // sous le héros : il s'ouvre tout de suite
+	else if (Kind == TEXT("coffre"))
+	{
+		// à côté du héros : personne ne le touche, on l'ouvre nous-mêmes
+		AArcPickup* Chest = AArcPickup::SpawnChest(W, Ground);
+		if (Chest) Chest->OpenChest();
+	}
 	else if (Kind == TEXT("butin"))
 	{
 		const TArray<FArcItemDef>& All = ArcData::Items();

@@ -102,6 +102,8 @@ private:
 	void DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoosing, float Dt);
 	/** Butin au sol : ce que c'est et ce que ça change, seulement pour l'objet le plus proche de chaque héros. ArcHUDButin.cpp. */
 	void DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch);
+	struct FLootTag { TWeakObjectPtr<const AActor> Item; int32 Side = -1; FVector2D Shift = FVector2D::ZeroVector; float Fade = 1.f; }; // Shift : écart avec la place « au-dessus »
+	TMap<TWeakObjectPtr<const AArcHero>, FLootTag> LootTags;
 	void DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt);
 	void DrawRelicCard(AArcHero* H, float Cx, float Y, const struct FArcRelicDef& D, float Fade);
 	/** Fait glisser la fiche de ce joueur à côté des héros qu'elle cacherait ; à défaut, son fond devient transparent. */

@@ -49,13 +49,13 @@ public:
 	FLinearColor GetColor() const;
 	/** Ce héros porte déjà cet objet : il le laisse aux autres. */
 	bool IsOwnedBy(const AArcHero& H) const;
+	void OpenChest();
 
 private:
 	UFUNCTION()
 	void OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
 	void TryGive(AArcHero* H);
-	void OpenChest();
 	void SpillChest();
 	void TickChest(float DeltaSeconds);
 	void BuildBody();

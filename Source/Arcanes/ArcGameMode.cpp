@@ -565,6 +565,12 @@ void AArcGameMode::Tick(float DeltaSeconds)
 
 	if (bWaitingNext)
 	{
+		// personne n'a encore choisi son héros : la première manche attend, sinon on meurt devant l'écran de choix
+		if (G->Round == 0 && NumHeroes(false) > 0 && !Heroes().ContainsByPredicate([](const AArcHero* H) { return !H->NeedsClassChoice(); }))
+		{
+			NextPhase = FMath::Max(NextPhase, T + 12.0);
+			G->PhaseEnd = NextPhase;
+		}
 		if (G->OpenGate >= 0) UpdateClimb();
 		else if (T >= NextPhase) StartRound(G->Round + 1);
 		return;

@@ -80,6 +80,9 @@ private:
 	/** Serveur : choisit ceux que le sort tient ; un ennemi mort passe le relais à son voisin. */
 	void Catch();
 	bool HelpsAllies() const;
+	/** Orage : monte au-dessus des têtes, reste sous la barre du boss, s'ouvre s'il n'y a pas la place. Dt négatif : tout de suite. */
+	void PlaceCloud(float Dt);
+	float CloudRoof() const;
 	/** Ombre douce du nuage au sol : elle a la taille exacte de la zone. */
 	void AddShade();
 	/** Pièces du sort sur un personnage tenu (numéro dans Held). */
@@ -128,6 +131,9 @@ private:
 	int32 HeldWanted = 0;   // combien d'ennemis le sort a pris d'abord : il en garde autant
 	int32 HeldBuilt = 0;    // personnages déjà habillés, sur cette machine
 	float CloudZ = 430.f;   // orage : hauteur du nuage
+	float CloudOpen = 0.f;  // orage : 1 = ouvert autour d'une tête trop haute
+	float HeadY = 0.f;
+	float HeadHalf = 0.f;
 	int32 Beats = 0;        // fiesta : battements depuis le début
 	float LookAge = 0.f;    // temps depuis que la zone est visible
 	EArcZoneKind BuiltKind = EArcZoneKind::Oil;

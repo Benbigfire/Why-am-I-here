@@ -45,7 +45,11 @@ enum class EArcMonsterAct : uint8
 	PeintreAnime,
 	PeintreColere,
 	PeintreSaut,
-	PeintrePied
+	PeintrePied,
+	DragonGriffeG,
+	DragonGriffeD,
+	DragonBalaieG,
+	DragonBalaieD
 };
 
 USTRUCT()
@@ -120,5 +124,6 @@ private:
 	bool bWasDead = false;
 	float LastHealth = 0.f;
 	float FallDist = 0.f;
+	float LastYaw = 0.f;
 	float ModelScale = 1.f;
 };

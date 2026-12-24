@@ -11,6 +11,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DecalComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
+#include "ArcMonster.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
@@ -289,24 +292,19 @@ void AArcZone::BuildLook()
 	case EArcZoneKind::StormCloud:
 	{
 		// un seul gros nuage plat, aussi large que la zone. Rien n'est dessiné au sol : l'ombre et la pluie disent où il pleut.
-		// il passe au-dessus des têtes, celle d'un boss comprise
-		CloudZ = 430.f;
-		for (const AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Radius, 700.f))
-		{
-			CloudZ = FMath::Max(CloudZ, C->GetActorLocation().Z + C->GetSimpleCollisionHalfHeight() + 80.f - GetActorLocation().Z);
-		}
-		CloudZ = FMath::Min(CloudZ, 800.f);
-		AddClay(TEXT("nuage_orage"), EMouv::Nuage, FVector(0, 0, CloudZ + S * 20.f), FVector(S * 0.72f, S * 0.72f, S * 0.36f), FLinearColor(0.42f, 0.42f, 0.5f), 0.2f).Rythme = 0.2f;
+		// il passe au-dessus des têtes ; ses hauteurs sont comptées depuis CloudZ (voir PlaceCloud)
+		PlaceCloud(-1.f);
+		AddClay(TEXT("nuage_orage"), EMouv::Nuage, FVector(0, 0, S * 20.f), FVector(S * 0.72f, S * 0.72f, S * 0.36f), FLinearColor(0.42f, 0.42f, 0.5f), 0.2f).Rythme = 0.2f;
 		for (int32 i = 0; i < 6; ++i)
 		{
 			const float T = S * (i % 2 ? 0.42f : 0.5f);
 			const float G = i % 2 ? 0.7f : 0.52f;
-			FMouv& M = AddClay(TEXT("nuage_orage"), EMouv::Nuage, FRotator(0, Tour + 60.f * i, 0).Vector() * Radius * 0.58f + FVector(0, 0, CloudZ + S * (i % 2 ? 16.f : 9.f)), FVector(T, T, T * 0.62f), FLinearColor(G, G, G * 1.1f), 0.2f);
+			FMouv& M = AddClay(TEXT("nuage_orage"), EMouv::Nuage, FRotator(0, Tour + 60.f * i, 0).Vector() * Radius * 0.58f + FVector(0, 0, S * (i % 2 ? 16.f : 9.f)), FVector(T, T, T * 0.62f), FLinearColor(G, G, G * 1.1f), 0.2f);
 			M.Rot = FRotator(0, 97.f * i, 0); M.Phase = i / 6.f; M.Rythme = 0.3f;
 		}
 		for (int32 i = 0; i < 2; ++i)
 		{
-			FMouv& M = AddClay(TEXT("eclair"), EMouv::Eclair, FVector(0, (i ? 0.4f : -0.4f) * Radius, CloudZ), FVector(1.5f), FLinearColor(1.f, 0.76f, 0.14f), 1.4f);
+			FMouv& M = AddClay(TEXT("eclair"), EMouv::Eclair, FVector(0, (i ? 0.55f : -0.55f) * Radius, 0), FVector(1.5f), FLinearColor(1.f, 0.76f, 0.14f), 1.4f);
 			M.Rot = FRotator(0, 90, 180); M.Phase = 0.45f * i; M.Rythme = 0.8f;
 		}
 		for (int32 i = 0; i < 32; ++i)
@@ -390,6 +388,54 @@ void AArcZone::BuildLook()
 		Light->RegisterComponent();
 	}
 	Animate();
+}
+
+float AArcZone::CloudRoof() const
+{
+	// la hauteur où le dessus du nuage passerait sous la barre du boss (ou sortirait de l'image), pour la caméra de cette machine
+	constexpr float Highest = 800.f, Lowest = 300.f;
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager) return Highest;
+	int32 W = 0, H = 0;
+	PC->GetViewportSize(W, H);
+	if (W <= 0 || H <= 0) return Highest;
+	const AArcGameState* GS = ArcRules::GS(this);
+	const float Line = GS && !GS->BossName.IsEmpty() ? 0.54f : 0.94f; // de 0 (milieu de l'image) à 1 (bord du haut)
+	const FRotationMatrix Axes(PC->PlayerCameraManager->GetCameraRotation());
+	const FVector F = Axes.GetUnitAxis(EAxis::X), U = Axes.GetUnitAxis(EAxis::Z);
+	const float K = Line * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f)) * H / W;
+	const float Slope = U.Z - K * F.Z;
+	if (Slope < 0.1f) return Highest;
+	const FVector D = GetActorLocation() + F.GetSafeNormal2D() * Radius * 0.75f - PC->PlayerCameraManager->GetCameraLocation(); // le bord du fond est le plus haut à l'image
+	const float Up = (K * (D.X * F.X + D.Y * F.Y) - (D.X * U.X + D.Y * U.Y)) / Slope;
+	return FMath::Clamp(Up - D.Z - Radius * 0.45f, Lowest, Highest);
+}
+
+void AArcZone::PlaceCloud(float Dt)
+{
+	constexpr float Low = 430.f;
+	float Want = Low, Split = 0.f, Tallest = 0.f;
+	const FVector L = GetActorLocation();
+	const float Roof = CloudRoof();
+	for (const AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), L, Radius, 1500.f))
+	{
+		const float Feet = C->GetFeetZ() - L.Z;
+		if (Feet > FMath::Max(500.f, CloudZ - 100.f)) continue; // déjà passé au-dessus : le nuage redescend
+		// la capsule du dragon s'arrête au cou : ses cornes montent à 6 m, et sa tête est loin devant
+		const AArcMonster* M = Cast<AArcMonster>(C);
+		const bool bDragon = M && M->Kind == EArcMonsterKind::Dragon;
+		const float Top = Feet + (bDragon ? 640.f : C->GetSimpleCollisionHalfHeight() * 2.f + 60.f);
+		if (Top <= Tallest) continue;
+		Tallest = Top;
+		Want = FMath::Max(Low, Top + 30.f);
+		// pas la place de passer au-dessus : le nuage s'ouvre comme un rideau autour de la tête
+		Split = Top > FMath::Min(Want, Roof) ? 1.f : 0.f;
+		if (Split > 0.f) HeadY = FMath::Clamp(float(C->GetActorLocation().Y + (bDragon ? C->GetActorForwardVector().Y * 230.0 : 0.0) - L.Y), -Radius * 0.5f, Radius * 0.5f);
+		HeadHalf = bDragon ? 175.f : FMath::Min(175.f, C->GetSimpleCollisionRadius());
+	}
+	Want = FMath::Min(Want, Roof);
+	CloudZ = Dt < 0.f ? Want : FMath::FInterpTo(CloudZ, Want, Dt, 6.f);
+	CloudOpen = Dt < 0.f ? Split : FMath::FInterpTo(CloudOpen, Split, Dt, 6.f);
 }
 
 void AArcZone::AddShade()
@@ -501,7 +547,7 @@ void AArcZone::Animate()
 			const float Chute = FMath::Min(1.f, F / 0.8f);
 			L += ArcZoneForme::DansDisque(Radius * 0.93f, i, Cycle);
 			L.Z = CloudZ * (1.f - Chute) + 8.f;
-			if (F > 0.8f) Sc = FVector(M.Scale.X * 2.4f, M.Scale.X * 2.4f, M.Scale.Z * 0.18f * (1.f - (F - 0.8f) / 0.2f)); // s'écrase au sol
+			if (F > 0.8f) Sc = FVector(M.Scale.X * 3.4f, M.Scale.X * 3.4f, M.Scale.Z * 0.2f * (1.f - (F - 0.8f) / 0.2f)); // s'écrase au sol
 			break;
 		}
 		case EMouv::Fleche:
@@ -535,10 +581,19 @@ void AArcZone::Animate()
 			else R.Yaw += T * M.Rythme * 360.f;
 			break;
 		case EMouv::Nuage:
+			L.Z += CloudZ;
+			if (CloudOpen > 0.01f)
+			{
+				Sc *= 1.f - 0.35f * CloudOpen;
+				const float Side = M.Pos.Y >= HeadY ? 1.f : -1.f;
+				const float Clear = HeadY + Side * (HeadHalf + 90.f * Sc.X);
+				if (Side * (Clear - L.Y) > 0.f) L.Y = FMath::Lerp(L.Y, double(Clear), double(CloudOpen));
+			}
 			L += FVector(12.f * FMath::Sin(U * 2.f * PI), 16.f * FMath::Cos(U * 2.f * PI), 8.f * FMath::Sin(U * 4.f * PI));
 			Sc *= FVector(1.f + 0.04f * FMath::Sin(U * 4.f * PI), 1.f, 1.f + 0.06f * FMath::Cos(U * 4.f * PI));
 			break;
 		case EMouv::Eclair:
+			L.Z += CloudZ;
 			// deux clignotements par cycle
 			Sc *= (F < 0.1f || (F > 0.16f && F < 0.24f)) ? 1.f : 0.002f;
 			break;
@@ -574,6 +629,7 @@ void AArcZone::Tick(float DeltaSeconds)
 		if (Root && !bHeld) Root->SetVisibility(bActive, true);
 		if (bActive)
 		{
+			if (Kind == EArcZoneKind::StormCloud) PlaceCloud(DeltaSeconds);
 			Animate();
 			LookAge += DeltaSeconds;
 		}

@@ -261,6 +261,10 @@ void AArcHUD::DrawHUD()
 		if (F.bBig && !F.Text.IsNumeric())
 		{
 			const float Px = MediumPx * 1.2f * U;
+			// la mini-carte et le compteur d'ennemis tiennent le coin de droite : il se range à leur gauche
+			const float Corner = Canvas->ClipX - 215.f * U;
+			const FBox2D Wide = TextBox(S.X, S.Y, F.Text.Len(), Px);
+			if (Wide.Max.X > Corner && Wide.Min.Y < 290.f * U && Wide.Max.Y > 0.f) S.X -= Wide.Max.X - Corner;
 			// chaque case occupée ne peut le repousser qu'une fois : il ne fait que descendre
 			for (int32 Try = 0; Try < Taken.Num(); ++Try)
 			{

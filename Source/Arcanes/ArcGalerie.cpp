@@ -140,9 +140,9 @@ void AArcPeintreCine::Tick(float DeltaSeconds)
 	float Rate = 5.f;
 	if (T < ArcPeintreTemps::Lance)
 	{
-		// le peintre arme son geste, vu juste par-dessus la rambarde
-		WantLook = P->GetActorLocation() + FVector(0, 0, 25);
-		WantPos = WantLook + Room * (560.f - 90.f * T) + Balcony.GetRotation().GetRightVector() * Side * -170.f + FVector(0, 0, 25);
+		// le peintre arme son geste ; d'assez haut pour voir ses pieds par-dessus la rambarde
+		WantLook = P->GetActorLocation();
+		WantPos = WantLook + Room * (560.f - 90.f * T) + Balcony.GetRotation().GetRightVector() * Side * -170.f + FVector(0, 0, 230);
 	}
 	else if (T < ArcPeintreTemps::Touche)
 	{

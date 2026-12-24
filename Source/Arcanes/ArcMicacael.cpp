@@ -151,7 +151,7 @@ void AArcBossMicacael::Approach(const FVector& Goal, float Dt, float Strength)
 	{
 		StillTime = 0.f;
 		const FVector Out = AArcArena::Safe(FMath::Lerp(Here, PathAim, 0.3f), Radius + 15.f);
-		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, Def(Kind).HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
+		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, AArcArena::FloorHeight(Out) + Def(Kind).HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	AddMovementInput((PathAim - Here).GetSafeNormal2D(), Strength);
 }

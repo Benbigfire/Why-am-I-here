@@ -518,7 +518,7 @@ void AArcMonster::Walk(float Dt)
 		StuckTime = 0.f;
 		const FVector Aim = Target.IsValid() ? AArcArena::Steer(Here, Target->GetActorLocation(), D.Radius) : Here;
 		const FVector Out = AArcArena::Safe(FMath::Lerp(Here, Aim, 0.3f), D.Radius + 15.f);
-		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
+		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, AArcArena::FloorHeight(Out) + D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
 		return;
 	}
 	const FVector Way(Dir.X, Dir.Y, 0.f); // la hauteur des volants est réglée dans ThinkAI

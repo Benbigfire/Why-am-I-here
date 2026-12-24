@@ -188,7 +188,8 @@ void AArcArena::BuildGeometry()
 		if (bClay) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	}
-	for (const FRect& R : M.Water) if (R.Z > 0.f) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z + BedZ);
+	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour
+	for (const FRect& R : M.Water) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 65, R.Z + BedZ);
 	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	auto Slab = [&](UInstancedStaticMeshComponent* ISM, const FPt& C, float Yaw, float Long, float Wide, float Top)
 	{

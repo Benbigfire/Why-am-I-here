@@ -163,7 +163,7 @@ void AArcBossForgeron::Go(const FVector& Goal, float Dt)
 	{
 		StillTime = 0.f;
 		const FVector Out = AArcArena::Safe(FMath::Lerp(Here, PathAim, 0.3f), D.Radius + 15.f);
-		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
+		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, AArcArena::FloorHeight(Out) + D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	AddMovementInput((PathAim - Here).GetSafeNormal2D(), 1.f);
 }

@@ -1,4 +1,5 @@
 #include "ArcCharacterBase.h"
+#include "ArcArena.h"
 #include "ArcBalanceCore.h"
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
@@ -531,6 +532,18 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (HasAuthority())
+	{
+		// Dernier filet : passé sous le sol, on revient au point libre voisin au lieu de tomber sans fin.
+		const FVector L = GetActorLocation();
+		if (L.Z < AArcArena::FloorHeight(L) - 300.f)
+		{
+			const FVector Out = AArcArena::Safe(L, GetSimpleCollisionRadius() + 15.f);
+			UE_LOG(LogTemp, Warning, TEXT("FILET %s sous le sol en %s"), *GetName(), *L.ToCompactString());
+			GetCharacterMovement()->StopMovementImmediately();
+			SetActorLocation(FVector(Out.X, Out.Y, AArcArena::FloorHeight(Out) + GetSimpleCollisionHalfHeight() + 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	}
 	UpdateWater(DeltaSeconds);
 	if (HasAuthority() || IsLocallyControlled())
 	{

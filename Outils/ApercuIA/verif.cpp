@@ -40,7 +40,7 @@ static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bo
 	FPt Hero = M.Safe(M.Enter[Room], 40), Way = Hero, HAim = Hero; float Rest = 1.f, HSteer = 0, Kill = 0;
 	int Queue = 24; float Spawn = 0.5f, T = 0, PlanCd = 0, Alone = 0; bool bHidden = !(bForceHide || U(0, 1) < .12f); // au plus un caché, dans une manche sur huit
 	constexpr float Dt = 1.f / 30;
-	if (bFilm) printf("{\"rad\":%.0f,\"noms\":[\"gobelin\",\"squelette\",\"armure\",\"follet\",\"ogre\"],\"f\":[", M.Rad);
+	if (bFilm) printf("{\"hx\":%.0f,\"hy\":%.0f,\"cut\":%.0f,\"noms\":[\"gobelin\",\"squelette\",\"armure\",\"follet\",\"ogre\"],\"f\":[", M.Hx, M.Hy, M.Cut);
 	bool bFirst = true;
 	for (; T < 240 && (Queue || !Foes.empty()); T += Dt)
 	{

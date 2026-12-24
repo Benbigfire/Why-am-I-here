@@ -14,10 +14,15 @@ int main()
 	const float Sw = 1920, Sh = 1080, Top = Sh - 404;
 	for (int Players = 2; Players <= 4; ++Players)
 	{
+		std::vector<ArcMap::FMap> Maps(5);
+		for (int k = 0; k < 5; ++k) ArcMap::Generate(Maps[k], k, k + 1);
 		int Shown = 0, Hid[3] = {}, Over = 0; double Moved = 0; // fixe, glissée, glissée et opaque malgré un héros dessous
 		for (int t = 0; t < 40000; ++t)
 		{
-			// quelques-uns devant un socle, les autres autour ; magasin en 0, 0
+			// quelques-uns devant un socle, les autres autour
+			const ArcMap::FMap& M = Maps[t % 5];
+			static const std::vector<ArcMap::FPt> Shops = [&] { std::vector<ArcMap::FPt> O; for (const ArcMap::FMap& X : Maps) O.push_back(ArcShop::FindPlace(X)); return O; }();
+			const ArcMap::FPt Shop = Shops[t % 5];
 			std::vector<FPoint> P; std::vector<bool> Buys;
 			for (int i = 0; i < Players; ++i)
 			{
@@ -25,8 +30,11 @@ int main()
 				Buys.push_back(B);
 				P.push_back(B ? FPoint{ S.X - R(75, 120), S.Y + R(-45, 45), 95 } : FPoint{ R(-900, 250), R(-900, 900), 95 });
 			}
-			const FFrame F = Fit(P.data(), Players, Sw / Sh);
-			if (F.Dist > SplitDist) continue; // écran coupé
+			for (FPoint& Q : P) { Q.X += Shop.X; Q.Y += Shop.Y; }
+			// la caméra montre toute la salle du boss ; hauteurs comptées depuis son sol
+			std::vector<FPoint> Room;
+			for (const ArcMap::FPt& C : M.Outline(ArcMap::BossRoom)) { Room.push_back({ C.X, C.Y, 0 }); if (C.X > M.Hx - 1) Room.push_back({ C.X, C.Y, WallShown }); }
+			const FFrame F = Fit(Room.data(), int(Room.size()), Sw / Sh);
 			// chaque héros à l'écran, des pieds au chapeau
 			std::vector<ArcShopCard::FSpan> Wide, Low;
 			for (const FPoint& Q : P)

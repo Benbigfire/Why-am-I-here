@@ -230,7 +230,7 @@ int main(int Argc, char** Argv)
 		if (Eased) Bad += Jerk[0] > 150 || Jerk[1] > 100;
 	}
 
-	// La tête de Vorgath sous sa barre de vie, et aucun héros perdu, où qu'ils soient dans la salle.
+	// La tête de Vorgath à l'image, et aucun héros perdu ni derrière sa barre de vie, où qu'ils soient dans la salle.
 	for (float Aspect : { 16.f / 9.f, 1.6f })
 	{
 		using namespace ArcCouchFrame;
@@ -246,14 +246,14 @@ int main(int Argc, char** Argv)
 				const FPt D = Pick(Body); const float Yaw = Rnd() * 360; FPoint H[4]; const int N = 1 + k % 4;
 				for (int i = 0; i < N; ++i) { const FPt P = Pick(HeroR); H[i] = { P.X, P.Y, Z }; }
 				const FPoint Head{ D.X + std::cos(Yaw * ::Rad) * HeadAhead, D.Y + std::sin(Yaw * ::Rad) * HeadAhead, Z + HeadTop };
-				const FFrame F0 = Near(Whole, H, N, Aspect), F1 = ArcBossFrame::UnderBar(F0, Head, H, N, Aspect); float X, Y; ++All;
-				ToScreen(Head, F0, Aspect, X, Y); Hid[0] += Y > ArcBossFrame::BarLow + 0.01f && std::fabs(X) < 0.55f;
-				ToScreen(Head, F1, Aspect, X, Y); Hid[1] += Y > ArcBossFrame::BarLow + 0.01f && std::fabs(X) < 0.55f;
-				for (int i = 0; i < N; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ H[i].X, H[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || Y < -0.9f; }
+				const FFrame F0 = Near(Whole, H, N, Aspect), F1 = ArcBossFrame::ShowHead(ArcBossFrame::OverBar(F0, H, N, Aspect), Head, H, N, Aspect); float X, Y; ++All;
+				ToScreen(Head, F0, Aspect, X, Y); Hid[0] += Y > 1;
+				ToScreen(Head, F1, Aspect, X, Y); Hid[1] += Y > 1;
+				for (int i = 0; i < N; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ H[i].X, H[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || (Up <= 0 && Y < -ArcBossFrame::FeetLow - 0.01f); }
 				Back = std::max(Back, F1.Dist / F0.Dist); Mean += F1.Dist / F0.Dist;
 			}
 		}
-		printf("caméra %.2f : tête sous la barre %.1f %% du temps avant, %.1f %% maintenant ; %d héros perdus ; recul %.0f %% en moyenne, %.0f %% au plus\n", Aspect, 100.f * Hid[0] / All, 100.f * Hid[1] / All, Lost, 100 * Mean / All - 100, 100 * Back - 100);
+		printf("caméra %.2f : tête hors de l'image %.1f %% du temps avec la vue ordinaire, %.1f %% maintenant ; %d héros perdus ou derrière la barre ; recul %.0f %% en moyenne, %.0f %% au plus\n", Aspect, 100.f * Hid[0] / All, 100.f * Hid[1] / All, Lost, 100 * Mean / All - 100, 100 * Back - 100);
 		Bad += Lost > 0;
 	}
 	return Bad;

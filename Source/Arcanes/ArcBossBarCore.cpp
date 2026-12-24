@@ -411,7 +411,7 @@ namespace ArcBossBar
 	void FBar::Draw()
 	{
 		Num = 0;
-		OffY = -190.f * (1.f - Pop(Age / 0.9f));
+		OffY = 190.f * (1.f - Pop(Age / 0.9f)); // elle sort de derrière les sorts
 		if (HurtAge < 0.3f) OffY += 3.f * std::sin(HurtAge * 50.f) * (1.f - HurtAge / 0.3f);
 		if (In.Theme == ETheme::Vorgath) OffY += 4.f * (1.f - Open) * std::sin(Flap * 2.f * Pi + 2.f);
 		if (IsDying()) OffY += 26.f * Ease((DeadAge - 1.6f) / 1.f);

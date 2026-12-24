@@ -14,7 +14,9 @@ using ArcBossBar::ETheme;
 
 namespace
 {
-	constexpr float BarY = 152.f; // centre de la barre, pour un écran de 1080 : sous la ligne de l'étage
+	// Pour un écran de 1080, depuis le bas : le nom juste au-dessus du mana et des panneaux du couch coop, la barre sur le nom.
+	// Le haut du cadre arrive à 316 : ArcBossFrame::FeetLow garde les pieds des héros au-dessus.
+	constexpr float NameY = 213.f, BarY = 263.f;
 
 	/** Le boss de cet étage, comme AArcGameMode::StartBoss. */
 	ETheme ThemeOfFloor(int32 Floor)
@@ -52,7 +54,18 @@ void AArcHUD::LoadBossImages(ETheme Theme)
 	}
 }
 
-bool AArcHUD::DrawBossBar(const AArcGameState& G, float Cx, float Room, float Dt)
+void AArcHUD::DrawBossName(const FString& Name, const AArcCharacterBase* Boss, float Alpha)
+{
+	// plaque sombre : lisible sur l'eau électrifiée comme sur la lave
+	const float Cx = Canvas->ClipX * 0.5f, Y = Canvas->ClipY - NameY * U, Px = 21.f * U;
+	const FString State = Boss && !Boss->IsDead() ? BossStateLine(*Boss) : FString();
+	const FString Line = State.IsEmpty() ? Name : Name + TEXT("  ·  ") + State;
+	const float W = FMath::Min(Canvas->ClipX - 12.f * U, Line.Len() * Px * 0.56f + 56.f * U);
+	Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y - 15.f * U, W, 30.f * U, FLinearColor(1.f, 1.f, 1.f, Alpha));
+	Say(Line, Cx, Y, Px, FLinearColor(1.f, 0.8f, 0.52f, Alpha), 0.5f, true, W - 24.f * U);
+}
+
+bool AArcHUD::DrawBossBar(const AArcGameState& G, float Dt)
 {
 	// chargées à l'arrivée sur l'étage, pas à l'apparition du boss : pas d'à-coup en plein combat
 	if (BossBarFloor != G.Floor)
@@ -88,8 +101,9 @@ bool AArcHUD::DrawBossBar(const AArcGameState& G, float Cx, float Room, float Dt
 	if (!BossBar.IsVisible()) return false;
 
 	BossBar.Draw();
-	const float S = U * FMath::Min(1.f, Room / (2.f * ArcBossBar::HalfWidth * U)); // écran coupé : toute la barre rapetisse
-	const float Cy = 40.f * U + (BarY - 40.f) * S;
+	const float Cx = Canvas->ClipX * 0.5f;
+	const float S = FMath::Min(U, Canvas->ClipX / (2.f * ArcBossBar::HalfWidth)); // écran coupé : toute la barre rapetisse
+	const float Cy = Canvas->ClipY - NameY * U - (BarY - NameY) * S;
 	for (int32 i = 0; i < BossBar.Num; ++i)
 	{
 		const ArcBossBar::FQuad& Q = BossBar.Quads[i];
@@ -103,16 +117,6 @@ bool AArcHUD::DrawBossBar(const AArcGameState& G, float Cx, float Room, float Dt
 		Canvas->DrawItem(It);
 	}
 
-	// une annonce prend cette place pendant quelques secondes, et dit déjà le nom du boss
-	if (AnnAge >= 4.f)
-	{
-		const float A = BossBar.Alpha();
-		// plaque sombre : le nom reste lisible sur l'eau électrifiée comme sur la lave
-		const float Px = 23.f * U, Ny = Cy + 36.f * S + 14.f * U;
-		const float W = FMath::Min(Room - 12.f * U, BossBarName.Len() * Px * 0.56f + 56.f * U);
-		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Ny - 17.f * U, W, 34.f * U, FLinearColor(1.f, 1.f, 1.f, A));
-		Say(BossBarName, Cx, Ny, Px, FLinearColor(1.f, 0.8f, 0.52f, A), 0.5f, true, W - 24.f * U);
-		if (Boss && !Boss->IsDead()) Txt(BossStateLine(*Boss), Cx, Cy + 36.f * S + 34.f * U, FLinearColor(0.92f, 0.86f, 0.74f, A), 17.f, U, true);
-	}
+	DrawBossName(BossBarName, Boss, BossBar.Alpha());
 	return true;
 }

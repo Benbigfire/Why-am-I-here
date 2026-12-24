@@ -1,19 +1,20 @@
-// Un grand boss au fond de la salle ne passe pas derrière sa barre de vie : la caméra se lève, et recule un peu s'il le faut.
-// Aucune dépendance à Unreal, comme ArcCouchFrame.h : Outils/ApercuVorgath le vérifie avec exactement le même code.
+// La barre de vie d'un boss est juste au-dessus des sorts : tant qu'il est là, la caméra garde les pieds des héros plus haut
+// que cette barre, et la tête du boss à l'image. Elle glisse, et recule un peu s'il le faut.
+// Aucune dépendance à Unreal, comme ArcCouchFrame.h : Outils/VerifCouch le vérifie avec exactement le même code.
 #pragma once
 
 #include "ArcCouchFrame.h"
 
 namespace ArcBossFrame
 {
-	constexpr float BarLow = 0.56f;   // bas de la barre, de son nom et de la ligne d'état (ArcHUDBoss.cpp), de -1 à 1
-	constexpr float FeetLow = 0.8f;   // les héros restent au-dessus des sorts et des panneaux
+	constexpr float HeadHigh = 0.9f;  // la tête du boss reste sous la ligne de l'étage, de -1 à 1
+	constexpr float FeetLow = 0.4f;   // les pieds des héros restent au-dessus de la barre (ArcHUDBoss.cpp)
 	constexpr float MaxBack = 1.32f;  // recul au plus
 
-	constexpr float RiseTime = 1.2f;  // la caméra se lève quand il se pose
-	constexpr float FallTime = 2.2f;  // et revient quand il s'envole, sans à-coup
+	constexpr float RiseTime = 1.2f;  // la caméra change de cadrage quand il arrive
+	constexpr float FallTime = 2.2f;  // et revient quand il tombe, sans à-coup
 
-	/** De 0 (vue ordinaire) à 1 (vue levée), sans départ ni arrêt brusques. */
+	/** De 0 (vue ordinaire) à 1 (vue du boss), sans départ ni arrêt brusques. */
 	struct FLift
 	{
 		float Way = 0.f, Speed = 0.f;
@@ -40,8 +41,14 @@ namespace ArcBossFrame
 		return { { A.Center.X + (B.Center.X - A.Center.X) * K, A.Center.Y + (B.Center.Y - A.Center.Y) * K, A.Center.Z + (B.Center.Z - A.Center.Z) * K }, A.Dist + (B.Dist - A.Dist) * K };
 	}
 
-	/** Head : le haut de sa tête. Heroes : leurs pieds. */
-	inline ArcCouchFrame::FFrame UnderBar(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint& Head, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, ArcCouchFrame::FAngle View = {})
+	/** Les héros au-dessus de la barre. Heroes : leurs pieds. */
+	inline ArcCouchFrame::FFrame OverBar(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, ArcCouchFrame::FAngle View = {})
+	{
+		return ArcCouchFrame::UnderBanner(From, Heroes, N, Aspect, View, FeetLow);
+	}
+
+	/** Et la tête du boss à l'image, à partir du cadrage d'OverBar. Head : le haut de sa tête. */
+	inline ArcCouchFrame::FFrame ShowHead(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint& Head, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, ArcCouchFrame::FAngle View = {})
 	{
 		using namespace ArcCouchFrame;
 		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = std::tan(Rad(FovDeg) * 0.5f) / Aspect;
@@ -52,7 +59,7 @@ namespace ArcBossFrame
 		{
 			// place de la caméra, vers le fond : assez loin pour sa tête, pas trop pour les pieds des héros
 			const float X = Turn(From.Center, View.Yaw).X, Up = Head.Z - F.Center.Z;
-			const float Lo = Turn(Head, View.Yaw).X - (BarLow * T * (F.Dist - Up * S) - Up * C) / (S - BarLow * T * C);
+			const float Lo = Turn(Head, View.Yaw).X - (HeadHigh * T * (F.Dist - Up * S) - Up * C) / (S - HeadHigh * T * C);
 			float Hi = 1e9f;
 			for (int i = 0; i < N; ++i)
 			{

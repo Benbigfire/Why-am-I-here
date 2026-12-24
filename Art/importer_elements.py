@@ -71,8 +71,8 @@ def principal():
         images.append(t)
     sol, hauteurs = images
     # hauteur du sol sur deux canaux, en centimètres ; douze poses par seconde, comme le reste de la pâte
-    n = calcul("float Sol = floor(H.r * 255.0 + 0.5) + 256.0 * floor(H.g * 255.0 + 0.5);\nfloat T = floor(Temps * 12.0) / 12.0;\nfloat4 S = float4(Image, Agite);\n" + couleur,
-               0, T3, {"P": (pos, ""), "Image": (sol, "RGB"), "Agite": (sol, "A"), "H": (hauteurs, "RGB"), "Temps": (temps, "")},
+    n = calcul("float Sol = floor(HautSol.r * 255.0 + 0.5) + 256.0 * floor(HautSol.g * 255.0 + 0.5);\nfloat T = floor(Temps * 12.0) / 12.0;\nfloat4 S = float4(Image, Agite);\n" + couleur,
+               0, T3, {"P": (pos, ""), "Image": (sol, "RGB"), "Agite": (sol, "A"), "HautSol": (hauteurs, "RGB"), "Temps": (temps, "")},
                (("Opacite", T1), ("Relief", T3), ("Rugosite", T1), ("Lueur", T3)))
     P = unreal.MaterialProperty
     for sortie, prop in (("return", P.MP_BASE_COLOR), ("Opacite", P.MP_OPACITY), ("Relief", P.MP_NORMAL), ("Rugosite", P.MP_ROUGHNESS), ("Lueur", P.MP_EMISSIVE_COLOR)):

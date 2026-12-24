@@ -14,6 +14,14 @@ MEL = unreal.MaterialEditingLibrary
 T1, T3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
 
 
+def structure(classe, **props):
+    # CustomInput et CustomOutput refusent les arguments nommés à la création
+    s = classe()
+    for k, v in props.items():
+        s.set_editor_property(k, v)
+    return s
+
+
 def principal():
     with open(os.path.join(ART, "source", "elements.hlsl"), encoding="utf-8") as f:
         uv, couleur = re.split(r"^//---.*$", f.read(), flags=re.M)[1:]
@@ -41,9 +49,9 @@ def principal():
 
     def calcul(code, y, genre, entrees, sorties=()):
         n = noeud(unreal.MaterialExpressionCustom, -500, y, code=code, output_type=genre)
-        n.set_editor_property("inputs", [unreal.CustomInput(input_name=e) for e in entrees])
+        n.set_editor_property("inputs", [structure(unreal.CustomInput, input_name=e) for e in entrees])
         if sorties:
-            n.set_editor_property("additional_outputs", [unreal.CustomOutput(output_name=s, output_type=t) for s, t in sorties])
+            n.set_editor_property("additional_outputs", [structure(unreal.CustomOutput, output_name=s, output_type=t) for s, t in sorties])
         for e, (a, sortie) in entrees.items():
             lier(a, n, e, sortie)
         return n

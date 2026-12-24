@@ -14,6 +14,7 @@
 #include "ArcMapCore.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcForgeron.h"
 #include "ArcPeintre.h"
 #include "ArcChampion.h"
 #include "ArcPickup.h"
@@ -254,7 +255,6 @@ void AArcGameMode::StartBoss()
 	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };
 	const float DM = ArcBalance::BossDamage(G->Round); // les coups des boss montent deux fois moins vite que ceux des monstres
 	AArcMonster* B = nullptr;
-	FString Name;
 	if (Kind == 0)
 	{
 		const FArcMonsterDef& D = AArcMonster::Def(EArcMonsterKind::Pieuvre);
@@ -302,14 +302,18 @@ void AArcGameMode::StartBoss()
 	}
 	else
 	{
-		// gardien de l'étage : un habitant du donjon, bien plus coriace
-		B = AArcMonster::SpawnMonster(W, EArcMonsterKind::Ogre, AArcArena::BossSpot(), HealthFor(EArcMonsterKind::Ogre), DM);
-		if (B) B->bBoss = true;
-		Name = TEXT("Le Maître de forge");
-		G->MulticastAnnounce(Name, TEXT("Reculez quand il lève sa masse"), AArcArena::Theme(G->Floor).Flame);
+		const float Half = AArcMonster::Def(EArcMonsterKind::Forgeron).HalfHeight;
+		const FTransform T(FRotator(0, 180, 0), AArcArena::BossSpot() + FVector(0, 0, Half + 10.f));
+		AArcBossForgeron* Fo = W->SpawnActorDeferred<AArcBossForgeron>(AArcBossForgeron::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		Fo->HealthMul = HealthFor(EArcMonsterKind::Forgeron);
+		Fo->DamageMul = DM;
+		Fo->bBoss = true;
+		Fo->FinishSpawning(T);
+		B = Fo;
+		G->MulticastAnnounce(TEXT("Le Maître de forge"), TEXT("Esquivez son marteau, et gardez de l'eau sur vous"), AArcArena::Theme(G->Floor).Flame);
 	}
 	G->Boss = B;
-	G->BossName = !Name.IsEmpty() ? Name : B ? B->GetDisplayName() : FString();
+	G->BossName = B ? B->GetDisplayName() : FString();
 	// quelques sbires pour l'ambiance
 	for (int32 i = 0; i < 4 + NumHeroes(false); ++i) Queue.Add(EArcMonsterKind::Gobelin);
 	SpawnCd = 4.f;

@@ -22,7 +22,7 @@ namespace
 	TArray<FArcMonsterDef> BuildDefs()
 	{
 		TArray<FArcMonsterDef> D;
-		D.SetNum(int32(EArcMonsterKind::Peintre) + 1);
+		D.SetNum(int32(EArcMonsterKind::Forgeron) + 1);
 		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
 		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
 		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.3f, 0.45f, 0.15f);
@@ -85,6 +85,10 @@ namespace
 		auto& Pe = D[int32(EArcMonsterKind::Peintre)];
 		Pe.Name = TEXT("Le Peintre"); Pe.Health = 74; Pe.Speed = 430; Pe.Damage = 3; Pe.Cooldown = 1.f; Pe.Range = 170;
 		Pe.Radius = 38; Pe.HalfHeight = 92; Pe.XP = 30; Pe.Color = FLinearColor(1.f, 0.72f, 0.3f);
+
+		auto& Fo = D[int32(EArcMonsterKind::Forgeron)];
+		Fo.Name = TEXT("Le Maître de forge"); Fo.Health = 5000; Fo.Speed = 300; Fo.Damage = 24; Fo.Cooldown = 1.6f; Fo.Range = 440;
+		Fo.Radius = 95; Fo.HalfHeight = 170; Fo.XP = 200; Fo.Color = FLinearColor(0.34f, 0.2f, 0.16f);
 		return D;
 	}
 }

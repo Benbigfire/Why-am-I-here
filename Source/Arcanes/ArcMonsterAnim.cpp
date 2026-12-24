@@ -1,6 +1,7 @@
 #include "ArcMonsterAnim.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcForgeron.h"
 #include "ArcPeintures.h"
 #include "ArcMonster.h"
 #include "ArcRules.h"
@@ -105,6 +106,7 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 		In.Boss = Mi->IsFurious() ? ArcMAnim::EBoss::Colere : ArcMAnim::EBoss::Normal;
 		In.bStunned |= Mi->GetMove() == EArcMicaMove::Sonne; // la tête lui tourne après ses tourbillons
 	}
+	else if (const AArcBossForgeron* Fo = Cast<AArcBossForgeron>(M)) In.Boss = Fo->IsOnFire() ? ArcMAnim::EBoss::Colere : ArcMAnim::EBoss::Normal;
 	else if (const AArcCavalier* Ca = Cast<AArcCavalier>(M))
 	{
 		In.Boss = Ca->IsOnFoot() ? ArcMAnim::EBoss::APied : Ca->GetMove() == EArcCavMove::Fatigue ? ArcMAnim::EBoss::Fatigue : ArcMAnim::EBoss::Normal;

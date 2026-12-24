@@ -336,7 +336,9 @@ namespace ArcBossBar
 		H.X = -345.f;
 		H.Y = 1.5f * std::sin(Age * 1.8f) + (T > 0.31f && T < 0.45f ? 4.f : 0.f) + 60.f * Ease((DeadAge - 0.6f) / 1.2f); // le coup fait sauter tout le monde
 		H.Angle = 2.5f * std::sin(Age * 1.1f) - (IsDying() ? 20.f * Ease(DeadAge) : 0.f);
-		Face("tete", H);
+		const bool bFury = FuryAge >= 0.f; // couvert de lave : sa tête gonfle d'un coup
+		if (bFury) H.Sx = H.Sy = 0.55f + 0.45f * Pop(FuryAge / 0.8f);
+		Face(bFury ? "furie" : "tete", H);
 	}
 
 	void FBar::Conservateur()

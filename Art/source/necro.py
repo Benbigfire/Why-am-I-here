@@ -21,6 +21,24 @@ def livre_ouvert(w,s=1.):
         for y in(-.26,.26): box((q*.385*s,y*s,-.0),(.09*s,.08*s,.07*s),bone(),e,bevel=.015)
     tube([(0,-.28*s,.03),(0,0,.0),(0,.28*s,.03)],.04*s,mat('#33141f',.8),w)
     tube([(.02,.24*s,.06),(.03,.36*s,.04),(.06,.42*s,-.1),(.05,.4*s,-.22)],[.02,.045,.05,.02],sang(),w)      # marque-page : sa langue
+def livre_vivant(m,s=1.,ang=14):
+    """grimoire ouvert, pages vers le haut (+Z), haut du livre vers -Y. Deux moitiés articulées au dos : il se referme pour croquer."""
+    P=[]
+    for q in(-1,1):
+        p=empty('moitie',m,(0,0,0)); P.append(p); e=empty('p',p,(0,0,0),(0,-q*ang,0))
+        c=mat('#4a2230',.8); box((q*.22*s,0,-.03*s),(.46*s,.6*s,.05*s),c,e,bevel=.018,wob=.01)
+        box((q*.2*s,0,.035*s),(.38*s,.52*s,.085*s),mat('#e6dab8',.9),e,bevel=.02,wob=.012)
+        for y in(-.28,.28): box((q*.42*s,y*s,-.01),(.1*s,.09*s,.08*s),bone(),e,bevel=.015)
+        for i in range(5): dent(e,(q*(.405-.012*abs(i-2))*s,(-.2+.1*i)*s,.0),(.15 if i%2 else .19)*s,(0,-q*14,0))          # crocs sur la tranche
+        for i in range(3): dent(e,(q*(.09+.12*i)*s,-.285*s,.0),(.12+.03*(i%2))*s,(14,0,0))                                  # et sur le bord du haut
+        if q<0:
+            g=empty('o',e,(-.2*s,.06*s,.075*s),(-90,0,0)); oeil(g,(0,0,0),.135*s)
+            for i in(0,1): box((-.2*s,(-.13-.075*i)*s,.082*s),((.26-.08*i)*s,.028*s,.012),spectre(1.6),e,bevel=.004)
+        else:
+            for i in range(5): box(((.2-.02*(i%2))*s,(-.18+.09*i)*s,.082*s),((.28-.07*(i%2))*s,.028*s,.012),spectre(1.6),e,bevel=.004)
+    tube([(0,-.31*s,-.01),(0,0,-.03),(0,.31*s,-.01)],.045*s,mat('#33141f',.8),P[0])
+    tube([(.0,.1*s,.06*s),(.0,-.1*s,.1*s),(.02*s,-.3*s,.1*s),(.05*s,-.42*s,-.02*s),(.05*s,-.44*s,-.17*s)],[.03*s,.055*s,.065*s,.06*s,.025*s],sang(),P[0])   # sa langue pend par-dessus le bord
+    return P
 def livre_visage(w,s=1.):
     """grimoire fermé, épais, sa couverture (vers -Y) est un visage : oeil, dents, langue"""
     c=mat('#5a2836',.8)
@@ -80,11 +98,12 @@ def necromancien(loc=(0,0,0),yaw=0,scale=1.,v=3):
             for i in range(5): t=math.radians(200+i*35); lathe([(1,0),(.9,.15),(.0005,1)],mat('#4a3d45',.6),c,loc=(.27*math.cos(t),.27*math.sin(t)+.03,.24),rot=(-20*math.sin(t),20*math.cos(t),0),scale=(.055,.055,.26-.03*abs(i-2)),seg=10)
         if v==4:                                                                               # bougies vertes sur les épaules
             for x,y,hh in((-.33,0,.16),(-.4,.08,.09),(.35,.02,.12)): cyl((x,y,.52),.05,.04,hh,mat('#d8cda8',.5),b,bevel=.012,wob=.012); lathe([(.0005,-.5),(.6,-.2),(.5,.2),(.0005,1)],spectre(1.2),b,loc=(x,y,.52+hh+.03),scale=(.03,.03,.07))
-        hands(r,bone(),(-.4,-.3,.4),(.42,-.29,.44),.075)
+        hands(r,bone(),((-.4,-.3,.4) if v!=3 else (-.33,-.36,.4)),(.42,-.29,.44),.075)
         for k in('handL','handR'):
             for i in range(3): tube([((i-1)*.05,-.03,.0),((i-1)*.06,-.1,.03),((i-1)*.055,-.13,-.03)],[.028,.026,.02],bone(),r[k],res=3)
             q=-1 if k=='handL' else 1; tube([(0,.035,.0),(-q*.03,.12,.05),(-q*.16,.27,.12)],[.135,.115,.09],noir2(),r[k],wob=.02)   # manche, tenue par la main
-        w=empty('weapon',r.handL,(.17,-.13,.0),(-14,8,10)); r['weapon']=w; livre_visage(w,.8); plight((0,-.3,.1),SPECTRE,3,.15,w)
+        if v==3: w=empty('livre',r.handL,(.33,-.2,.1),(-20,0,0)); r['weapon'],r['shield']=livre_vivant(w,1.05); plight((0,0,.35),SPECTRE,4,.15,w)
+        else: w=empty('weapon',r.handL,(.17,-.13,.0),(-14,8,10)); r['weapon']=w; livre_visage(w,.8); plight((0,-.3,.1),SPECTRE,3,.15,w)
     else:         # capuche immense et pointue qui retombe, bougies vertes, livre à visage ouvert à la main gauche
         lathe([(.0005,-.86),(.5,-.85),(.9,-.6),(1.06,-.1),(1.02,.4),(.74,.82),(.0005,1.04)],noir(),h,scale=(.36,.345,.34),wob=.025)
         tube([(0,.02,.2),(0,.12,.46),(.04,.3,.66),(.12,.48,.62),(.15,.55,.46)],[.27,.19,.12,.06,.012],noir(),h,wob=.04)

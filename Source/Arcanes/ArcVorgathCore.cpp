@@ -24,6 +24,24 @@ namespace ArcVorgath
 			K = L < 1.f ? 0.f : Clamp(((P.X - A.X) * X + (P.Y - A.Y) * Y) / L, 0.f, 1.f);
 			return Dist(P, { A.X + X * K, A.Y + Y * K });
 		}
+
+		/** Distance au premier mur de la salle dans cette direction, Most au plus. */
+		float ToWall(const ArcMap::FMap& Map, int Room, FPt P, float Yaw, float Most)
+		{
+			for (float D = 0.f; D < Most; D += 15.f)
+			{
+				const FPt Q = Ahead(P, Yaw, D + 15.f);
+				if (Map.RoomAt(Q.X, Q.Y) != Room || Map.WallGap(Q.X, Q.Y) < 0.f) return D;
+			}
+			return Most;
+		}
+
+		float Read(const float* V, float K)
+		{
+			const float F = Clamp(K, 0.f, 1.f) * FBreath::Rays;
+			const int I = std::min(int(F), FBreath::Rays - 1);
+			return Mix(V[I], V[I + 1], F - I);
+		}
 	}
 
 	float Turn(float From, float To) { return std::remainder(To - From, 360.f); }
@@ -59,11 +77,32 @@ namespace ArcVorgath
 
 	// ----- Souffles -----
 
+	float FBreath::ReachAt(float Toward) const { return Read(Reach, Turn(Yaw, Toward) / BreathAngle + 0.5f); }
+	float FBreath::SideAt(float K, float S) const { return Read(S < 0.f ? SideG : SideD, K); }
+
+	void Fence(FBreath& B, const ArcMap::FMap& Map)
+	{
+		const float Way = YawTo(B.A, B.B);
+		// milieu de la bande : ses bouts touchent parfois un mur
+		const FPt Mid{ (B.A.X + B.B.X) * 0.5f, (B.A.Y + B.B.Y) * 0.5f };
+		const int Room = B.bSky ? Map.RoomAt(Mid.X, Mid.Y) : Map.RoomAt(B.From.X, B.From.Y);
+		for (int i = 0; i <= FBreath::Rays; ++i)
+		{
+			const float K = float(i) / FBreath::Rays;
+			const FPt P{ Mix(B.A.X, B.B.X, K), Mix(B.A.Y, B.B.Y, K) };
+			B.Reach[i] = B.bSky ? 0.f : ToWall(Map, Room, B.From, B.Yaw + (K - 0.5f) * BreathAngle, BreathRange);
+			B.SideG[i] = B.bSky ? ToWall(Map, Room, P, Way - 90.f, SkyWidth * 0.5f) : 0.f;
+			B.SideD[i] = B.bSky ? ToWall(Map, Room, P, Way + 90.f, SkyWidth * 0.5f) : 0.f;
+		}
+	}
+
 	FPt FBreath::End(float T) const
 	{
 		const float K = Clamp(T / Sweep(), 0.f, 1.f);
-		if (bSky) return { Mix(A.X, B.X, K), Mix(A.Y, B.Y, K) };
-		return Ahead(From, Yaw + Side * ArcMAnim::BreathHalf * (2.f * K - 1.f), BreathRange - JetFar * 0.5f);
+		// le long d'un mur, il vise le milieu de ce qui reste de la bande
+		if (bSky) return Ahead({ Mix(A.X, B.X, K), Mix(A.Y, B.Y, K) }, YawTo(A, B) + 90.f, (SideAt(K, 1.f) - SideAt(K, -1.f)) * 0.5f);
+		const float Aim = Yaw + Side * ArcMAnim::BreathHalf * (2.f * K - 1.f);
+		return Ahead(From, Aim, std::max(BreathNear, ReachAt(Aim) - JetFar * 0.5f));
 	}
 
 	bool FBreath::Touches(float T0, float T1, FPt P, float R) const
@@ -71,9 +110,16 @@ namespace ArcVorgath
 		if (T1 < 0.f || T0 > Sweep()) return false;
 		const FPt E0 = End(T0), E1 = End(T1);
 		float K;
-		if (bSky) return SegmentGap(P, E0, E1, K) <= SkyWidth * 0.5f + R * 0.5f;
+		if (bSky)
+		{
+			if (SegmentGap(P, E0, E1, K) > SkyWidth * 0.5f + R * 0.5f) return false;
+			// dans la bande annoncée, pas au-delà
+			const float Long = std::max(1.f, Dist(A, B)), Ux = (B.X - A.X) / Long, Uy = (B.Y - A.Y) / Long;
+			const float X = (P.X - A.X) * Ux + (P.Y - A.Y) * Uy, Y = (P.Y - A.Y) * Ux - (P.X - A.X) * Uy;
+			return X > -R * 0.5f && X < Long + R * 0.5f && std::fabs(Y) <= SideAt(X / Long, Y) + R * 0.5f;
+		}
 		const float D = Dist(From, P);
-		if (D < BreathNear || D > BreathRange + R * 0.5f) return false;
+		if (D < BreathNear || D > ReachAt(YawTo(From, P)) + R * 0.5f) return false;
 		// l'instant où l'axe du jet passe au plus près du héros
 		const float Y0 = YawTo(From, E0), Span = Turn(Y0, YawTo(From, E1));
 		const float To = Turn(Y0, YawTo(From, P));
@@ -82,10 +128,11 @@ namespace ArcVorgath
 		return Gap <= Mix(JetNear, JetFar, K) + R * 0.5f;
 	}
 
-	FBreath GroundBreath(FPt Here, float Yaw, EMove Side, float Ground)
+	FBreath GroundBreath(const ArcMap::FMap& Map, FPt Here, float Yaw, EMove Side, float Ground)
 	{
 		FBreath B;
 		B.From = Here; B.Yaw = Yaw; B.Side = Side == EMove::BalaieG ? -1.f : 1.f; B.Ground = Ground;
+		Fence(B, Map);
 		return B;
 	}
 
@@ -95,15 +142,33 @@ namespace ArcVorgath
 		B.bSky = true; B.Ground = Ground;
 		const float D = Dist(Here, Hero);
 		const float Way = D > 60.f ? YawTo(Here, Hero) : Yaw; // il vole juste au-dessus : tout droit
-		float S = std::max(0.f, D - SkyLength * 0.5f), E = S + SkyLength;
-		// pas de feu annoncé derrière la palissade
+		// du héros vers chaque bout, jusqu'au mur ; ce qui manque d'un côté s'ajoute de l'autre
 		const int Room = Map.RoomAt(Hero.X, Hero.Y);
-		auto In = [&](float At) { const FPt P = Ahead(Here, Way, At); return Map.RoomAt(P.X, P.Y) == Room && Map.Walkable(P.X, P.Y); };
-		while (E > D + 100.f && !In(E)) E -= 50.f;
-		while (S < D - 100.f && !In(S)) S += 50.f;
+		const float Front = ToWall(Map, Room, Hero, Way, SkyLength), Back = std::min(D, ToWall(Map, Room, Hero, Way + 180.f, SkyLength));
+		const float E = D + std::min(Front, std::max(SkyLength * 0.5f, SkyLength - Back)), S = std::max(D - Back, E - SkyLength);
 		B.A = Ahead(Here, Way, S);
 		B.B = Ahead(Here, Way, E);
+		Fence(B, Map);
 		return B;
+	}
+
+	void Embers(const FBreath& B, const ArcMap::FMap& Map, std::vector<FEmber>& Out)
+	{
+		Out.clear();
+		constexpr int Count = 7;
+		constexpr float Size = 150.f;
+		for (int i = 0; i < Count; ++i)
+		{
+			const float At = B.Sweep() * (i + 0.5f) / Count;
+			FEmber E;
+			E.At = At + 0.12f; // derrière le jet, jamais devant
+			E.P = B.End(At);
+			// au sol, une fois près du bout, une fois à mi-chemin
+			if (!B.bSky) E.P = Ahead(B.From, YawTo(B.From, E.P), Dist(B.From, E.P) * (i % 2 ? 0.63f : 0.93f));
+			E.R = std::min(Size, Map.WallGap(E.P.X, E.P.Y));
+			if (B.bSky) E.R = std::min({ E.R, Dist(E.P, B.A), Dist(E.P, B.B) });
+			if (E.R > 45.f) Out.push_back(E);
+		}
 	}
 
 	void Marks(const FBreath& B, std::vector<FMark>& Out)
@@ -113,58 +178,67 @@ namespace ArcVorgath
 		constexpr int Chevrons = 6;
 		if (B.bSky)
 		{
-			constexpr int N = 8;
+			constexpr int N = 10;
 			const float Yaw = YawTo(B.A, B.B), Long = Dist(B.A, B.B), Step = Long / N;
 			for (int i = 0; i < N; ++i)
 			{
-				const FPt P = Ahead(B.A, Yaw, Step * i);
-				const float Life = Warn + Sweep * (i + 1) / N;
-				Out.push_back({ false, true, P.X, P.Y, Yaw, SkyWidth, Step, 0.f, Life });
-				for (float C : { -0.5f, 0.5f })
+				const float K0 = float(i) / N, K1 = float(i + 1) / N;
+				const FPt P = Ahead(B.A, Yaw, Step * i), P1 = Ahead(B.A, Yaw, Step * (i + 1));
+				const float Life = Warn + Sweep * K1;
+				// le long d'un mur, la bande se rétrécit d'un côté
+				const float G = std::min(B.SideAt(K0, -1.f), B.SideAt(K1, -1.f)), D = std::min(B.SideAt(K0, 1.f), B.SideAt(K1, 1.f));
+				const FPt M = Ahead(P, Yaw + 90.f, (D - G) * 0.5f);
+				if (G + D > 20.f) Out.push_back({ false, true, M.X, M.Y, Yaw, G + D, Step, 0.f, Life });
+				for (float C : { -1.f, 1.f })
 				{
-					const FPt Q = Ahead(P, Yaw + 90.f, C * SkyWidth);
-					Out.push_back({ false, false, Q.X, Q.Y, Yaw, 12.f, Step, 0.f, Life });
+					const FPt Q = Ahead(P, Yaw + 90.f, C * B.SideAt(K0, C)), Q1 = Ahead(P1, Yaw + 90.f, C * B.SideAt(K1, C));
+					Out.push_back({ false, false, Q.X, Q.Y, YawTo(Q, Q1), 12.f, Dist(Q, Q1), 0.f, Life });
 				}
 			}
 			for (int i = 0; i < 2; ++i)
 			{
-				const FPt Q = Ahead(i ? B.B : B.A, Yaw - 90.f, SkyWidth * 0.5f);
-				Out.push_back({ false, false, Q.X, Q.Y, Yaw + 90.f, 12.f, SkyWidth, 0.f, i ? Warn + Sweep : Warn });
+				const float G = B.SideAt(float(i), -1.f), D = B.SideAt(float(i), 1.f);
+				const FPt Q = Ahead(i ? B.B : B.A, Yaw - 90.f, G);
+				Out.push_back({ false, false, Q.X, Q.Y, Yaw + 90.f, 12.f, G + D, 0.f, i ? Warn + Sweep : Warn });
 			}
 			for (int i = 0; i < Chevrons; ++i)
 			{
 				const float K = (i + 0.5f) / Chevrons, Delay = Warn * 0.85f * i / Chevrons;
-				const FPt P = Ahead(B.A, Yaw, Long * K);
-				Out.push_back({ true, false, P.X, P.Y, Yaw, SkyWidth * 0.6f, 150.f, Delay, Warn + Sweep * K - Delay });
+				const float G = B.SideAt(K, -1.f), D = B.SideAt(K, 1.f);
+				const FPt P = Ahead(Ahead(B.A, Yaw, Long * K), Yaw + 90.f, (D - G) * 0.5f);
+				if (G + D < 120.f || Long < 150.f * Chevrons * 0.6f) continue;
+				Out.push_back({ true, false, P.X, P.Y, Yaw, (G + D) * 0.6f, 150.f, Delay, Warn + Sweep * K - Delay });
 			}
 			return;
 		}
-		constexpr int N = 10;
+		constexpr int N = 14;
 		const float Step = BreathAngle / N, First = B.Yaw - B.Side * BreathAngle * 0.5f;
-		const float Chord = 2.f * BreathRange * std::sin(Step * 0.5f * Deg);
 		for (int i = 0; i < N; ++i)
 		{
 			const float Life = Warn + Sweep * (i + 1) / N;
-			const float Mid = First + B.Side * Step * (i + 0.5f), Edge = First + B.Side * Step * i;
+			const float Mid = First + B.Side * Step * (i + 0.5f), Edge = First + B.Side * Step * i, Next = Edge + B.Side * Step;
+			const float Far = std::min({ B.ReachAt(Edge), B.ReachAt(Mid), B.ReachAt(Next) }), Chord = 2.f * Far * std::sin(Step * 0.5f * Deg);
 			// les bandes du fond s'élargissent vers le bord : deux longueurs par part, sinon la pointe serait un gros tas
-			const FPt P = Ahead(B.From, Mid, BreathRange * 0.55f), Q = Ahead(B.From, Mid, BreathRange * 0.24f), E = Ahead(B.From, Edge, BreathRange);
-			Out.push_back({ false, true, P.X, P.Y, Mid, Chord * 0.86f, BreathRange * 0.44f, 0.f, Life });
-			Out.push_back({ false, true, Q.X, Q.Y, Mid, Chord * 0.46f, BreathRange * 0.32f, 0.f, Life });
-			Out.push_back({ false, false, E.X, E.Y, Edge + B.Side * (90.f + Step * 0.5f), 12.f, Chord, 0.f, Life });
+			const FPt P = Ahead(B.From, Mid, Far * 0.55f), Q = Ahead(B.From, Mid, Far * 0.24f);
+			const FPt E = Ahead(B.From, Edge, B.ReachAt(Edge)), E1 = Ahead(B.From, Next, B.ReachAt(Next));
+			Out.push_back({ false, true, P.X, P.Y, Mid, Chord * 0.86f, Far * 0.44f, 0.f, Life });
+			Out.push_back({ false, true, Q.X, Q.Y, Mid, Chord * 0.46f, Far * 0.32f, 0.f, Life });
+			Out.push_back({ false, false, E.X, E.Y, YawTo(E, E1), 12.f, Dist(E, E1), 0.f, Life });
 		}
 		for (int i = 0; i < 2; ++i)
 		{
 			const float Edge = First + (i ? B.Side * BreathAngle : 0.f);
 			const FPt P = Ahead(B.From, Edge, BreathNear);
-			Out.push_back({ false, false, P.X, P.Y, Edge, 12.f, BreathRange - BreathNear, 0.f, i ? Warn + Sweep : Warn });
+			Out.push_back({ false, false, P.X, P.Y, Edge, 12.f, std::max(10.f, B.ReachAt(Edge) - BreathNear), 0.f, i ? Warn + Sweep : Warn });
 		}
 		// les chevrons courent dans le sens du balayage
 		for (int i = 0; i < Chevrons; ++i)
 		{
 			const float K = (i + 0.5f) / Chevrons, Delay = Warn * 0.85f * i / Chevrons;
 			const float At = First + B.Side * BreathAngle * K;
-			const FPt P = Ahead(B.From, At, BreathRange * 0.7f);
-			Out.push_back({ true, false, P.X, P.Y, At + B.Side * 90.f, 230.f, 150.f, Delay, Warn + Sweep * K - Delay });
+			const float Far = B.ReachAt(At);
+			const FPt P = Ahead(B.From, At, Far * 0.7f);
+			Out.push_back({ true, false, P.X, P.Y, At + B.Side * 90.f, 230.f * Far / BreathRange, 150.f, Delay, Warn + Sweep * K - Delay });
 		}
 	}
 
@@ -179,7 +253,8 @@ namespace ArcVorgath
 			const float Age = T - n / JetRate;
 			const FPt E = B.End(n / JetRate);
 			const float X = E.X - MouthX, Y = E.Y - MouthY, L = std::max(1.f, std::hypot(X, Y));
-			const float Far = B.bSky ? 1.35f : 1.f; // la bande du ciel est plus large que le bout du jet au sol
+			// la bande du ciel est plus large que le bout du jet au sol, sauf contre un mur
+			const float Aim = n / JetRate / Sweep, Far = B.bSky ? 1.35f * std::max(0.5f, (B.SideAt(Aim, 1.f) + B.SideAt(Aim, -1.f)) / SkyWidth) : 1.f;
 			const float K = std::min(1.f, Age / JetFly), U = Clamp((Age - JetFly) / JetFade, 0.f, 1.f);
 			const float Wide = Mix(0.6f, 2.7f * Far, std::pow(K, 0.8f));
 			const float Loose = std::min(1.f, K * 1.6f); // serré et lisse à la gueule, bouillonnant au bout
@@ -256,7 +331,7 @@ namespace ArcVorgath
 		Wait = std::max(Wait, 0.5f);
 	}
 
-	EMove FBrain::Choose(FPt Here, float Yaw, FPt Prey, const std::vector<FPt>& Heroes)
+	EMove FBrain::Choose(FPt Here, float Yaw, FPt Prey, const std::vector<FPt>& Heroes, const ArcMap::FMap& Map)
 	{
 		const float D = Dist(Here, Prey), Off = Turn(Yaw, YawTo(Here, Prey));
 		// quelqu'un le tape dans le dos
@@ -264,7 +339,7 @@ namespace ArcVorgath
 		{
 			for (const FPt& H : Heroes) if (Dist(Here, H) < TailRadius - 40.f && std::fabs(Turn(Yaw, YawTo(Here, H))) > 95.f) return EMove::Queue;
 		}
-		if (BreathCd <= 0.f && D > 340.f && D < BreathRange - 80.f && std::fabs(Off) < 40.f) return Random() < 0.5f ? EMove::BalaieG : EMove::BalaieD;
+		if (BreathCd <= 0.f && D > 340.f && D < BreathRange - 80.f && std::fabs(Off) < 40.f && ToWall(Map, Map.RoomAt(Here.X, Here.Y), Here, Yaw, BreathRoom) >= BreathRoom) return Random() < 0.5f ? EMove::BalaieG : EMove::BalaieD;
 		const bool bClaw = D < ClawRange - 40.f && std::fabs(Off) < ClawSide + ClawAngle * 0.5f - 12.f;
 		if (D < BiteAhead + BiteRadius - 60.f && std::fabs(Off) < 30.f && (Last != EMove::Morsure || !bClaw)) return EMove::Morsure;
 		if (bClaw)
@@ -291,7 +366,7 @@ namespace ArcVorgath
 		const bool bHurt = Health < 0.5f;
 		if (Wait <= 0.f)
 		{
-			O.Start = Choose(Here, Yaw, Prey, Heroes);
+			O.Start = Choose(Here, Yaw, Prey, Heroes, Map);
 			if (O.Start != EMove::Rien)
 			{
 				Last = O.Start;

@@ -1,7 +1,11 @@
 #include "ArcRoomView.h"
 #include "ArcArena.h"
+#include "ArcBosses.h"
+#include "ArcBossFrame.h"
 #include "ArcCouchFrame.h"
+#include "ArcGameState.h"
 #include "ArcMapCore.h"
+#include "ArcRules.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 
@@ -65,6 +69,18 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	V.Dist = F.Dist;
 	V.bPlaced = true;
+	// Vorgath, posé au fond de la salle : sa tête reste sous sa barre de vie
+	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
+	const AArcBossDragon* Dragon = G ? Cast<AArcBossDragon>(G->Boss.Get()) : nullptr;
+	if (Dragon && !Dragon->IsDead() && Dragon->GetDragonState() == EArcDragonState::Ground && AArcArena::RoomAt(Dragon->GetActorLocation()) == Room)
+	{
+		const FVector Top = Dragon->GetActorLocation() + Dragon->GetActorForwardVector() * ArcVorgath::HeadAhead;
+		TArray<ArcCouchFrame::FPoint> Feet;
+		for (const FVector& P : Heroes) Feet.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
+		F = ArcBossFrame::UnderBar(F, { float(Top.X), float(Top.Y), AArcArena::FloorHeight(Dragon->GetActorLocation()) + ArcVorgath::HeadTop }, Feet.GetData(), Feet.Num(), Aspect);
+		V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
+		V.Dist = F.Dist;
+	}
 	return V;
 }
 

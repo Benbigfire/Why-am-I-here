@@ -26,6 +26,7 @@ namespace ArcVorgath
 	constexpr float TrotFrom = 900.f;
 	constexpr float TurnRate = 100.f;       // degrés par seconde
 	constexpr float Body = 200.f;           // rayon de sa capsule
+	constexpr float HeadAhead = 300.f, HeadTop = 580.f; // le haut de sa tête, debout : la caméra le garde à l'image
 	constexpr float Close = 440.f;          // il s'arrête quand sa gueule touche sa proie
 
 	// ----- Attaques au contact -----
@@ -36,6 +37,7 @@ namespace ArcVorgath
 	// ----- Souffles : un seul jet, qui parcourt toute la zone annoncée -----
 	constexpr float BreathWarn = 1.1f, BreathRest = 1.4f; // après, il reprend son souffle sans bouger : c'est le moment de frapper
 	constexpr float BreathRange = 1250.f, BreathNear = 150.f, BreathAngle = 100.f;
+	constexpr float BreathRoom = 460.f;     // il ne crache pas le nez contre un mur
 	constexpr float BreathEvery = 7.f, BreathEveryHurt = 5.f;
 	constexpr float SkyWarn = 1.3f, SkyLength = 1400.f, SkyWidth = 340.f;
 
@@ -59,21 +61,36 @@ namespace ArcVorgath
 		FPt A, B;               // dans le ciel : début et fin de la bande
 		float Ground = 0.f;     // hauteur du sol
 
+		// Les murs autour, mesurés par Fence : ni l'annonce ni le feu ne passent dans la salle voisine.
+		static constexpr int Rays = 40;
+		float Reach[Rays + 1];          // au sol : portée du jet, d'un bord de la zone à l'autre (lacets croissants)
+		float SideG[Rays + 1], SideD[Rays + 1]; // dans le ciel : demi-largeurs de chaque côté de l'axe, de A à B
+
 		float Warn() const { return bSky ? SkyWarn : BreathWarn; }
 		float Sweep() const { return bSky ? ArcMAnim::SkyBreathTime : ArcMAnim::BreathTime; }
+		/** Portée au sol dans cette direction. */
+		float ReachAt(float Toward) const;
+		/** Demi-largeur de la bande du ciel à K (0 à 1) de sa longueur ; Side : -1 ou 1. */
+		float SideAt(float K, float Side) const;
 		/** Bout du jet, T secondes après le début du feu. */
 		FPt End(float T) const;
 		/** Le jet a-t-il touché ce corps entre les instants T0 et T1 ? */
 		bool Touches(float T0, float T1, FPt P, float R) const;
 	};
 
-	FBreath GroundBreath(FPt Here, float Yaw, EMove Side, float Ground);
+	/** Mesure les murs autour d'un souffle. À refaire chez chaque joueur : seules sa place et sa direction voyagent sur le réseau. */
+	void Fence(FBreath& B, const ArcMap::FMap& Map);
+	FBreath GroundBreath(const ArcMap::FMap& Map, FPt Here, float Yaw, EMove Side, float Ground);
 	/** Bande au sol qui s'éloigne du dragon, passe par le héros et reste dans la salle. */
 	FBreath SkyBreath(const ArcMap::FMap& Map, FPt Here, float Yaw, FPt Hero, float Ground);
 
 	/** Un morceau de l'annonce au sol. Chacun s'efface quand le jet l'a dépassé. */
 	struct FMark { bool bChevron, bDark; float X, Y, Yaw, Width, Long, Delay, Life; };
 	void Marks(const FBreath& B, std::vector<FMark>& Out);
+
+	/** Un feu laissé au sol, At secondes après le début du jet, une fois qu'il est passé. */
+	struct FEmber { FPt P; float R, At; };
+	void Embers(const FBreath& B, const ArcMap::FMap& Map, std::vector<FEmber>& Out);
 
 	enum class EPuff : unsigned char { Vif, Orange, Rouge, Langue, Fumee, Nombre };
 	/** Un morceau du jet. Vif et Langue : dressés (+Z) dans le sens (Yaw, Pitch), Long fois plus longs ; les autres roulent sur eux-mêmes. */
@@ -106,7 +123,7 @@ namespace ArcVorgath
 		FOrder Step(float Dt, FPt Here, float Yaw, FPt Prey, const std::vector<FPt>& Heroes, float Health, float SpeedMul, const ArcMap::FMap& Map);
 
 	private:
-		EMove Choose(FPt Here, float Yaw, FPt Prey, const std::vector<FPt>& Heroes);
+		EMove Choose(FPt Here, float Yaw, FPt Prey, const std::vector<FPt>& Heroes, const ArcMap::FMap& Map);
 		float Random();
 
 		EMove Last = EMove::Rien;

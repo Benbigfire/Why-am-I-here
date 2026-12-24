@@ -1,8 +1,10 @@
 // Joue Vorgath au sol contre des joueurs simulés, dans de vraies salles du sommet, sans Unreal.
 //   ./verif [salles]     attaques reçues selon la façon de jouer, avant et maintenant ; déplacement ; blocages
+#include "ArcBossFrame.h"
 #include "joueurs.h"
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <thread>
 #include <vector>
 static thread_local unsigned Rng = 1;
@@ -45,7 +47,7 @@ static void Play(const FMap& M, EPlay How, bool bOld, FScore& S, unsigned Seed)
 		if (Gap(Here, Hero) < 760) S.Near += Dt;
 		if (Start != EMove::Rien)
 		{
-			Th = { Start, GroundBreath(Here, Yaw, Start, 0), Here, Yaw, 0, false, bOld }; React = 0.35f + 0.15f * Rnd();
+			Th = { Start, GroundBreath(M, Here, Yaw, Start, 0), Here, Yaw, 0, false, bOld }; React = 0.35f + 0.15f * Rnd();
 			++S.Thrown; ++S.Moves[int(Start)]; if (IsBreath(Start)) ++S.Breath;
 		}
 		if (Th.M != EMove::Rien)
@@ -94,18 +96,78 @@ int main(int Argc, char** Argv)
 		if (!Old) { printf(" ; coincé au pire %.1f s ; morsure %d, griffes %d, queue %d, souffle %d", S.Worst, S.Moves[1], S.Moves[2] + S.Moves[3], S.Moves[4], S.Breath); Bad += S.Worst > 2.f; }
 		printf("\n");
 	}
-	// le jet ne touche que là où il passe, et couvre bien toute la zone annoncée
-	const FBreath B = GroundBreath({ 0, 0 }, 0, EMove::BalaieD, 0);
-	int Miss = 0, Out = 0, Early = 0;
-	for (float A = -80; A <= 80; A += 2) for (float D = 200; D < 1500; D += 50)
+	std::vector<std::unique_ptr<FMap>> Maps;
+	for (int k = 0; k < Count; ++k) { Maps.push_back(std::make_unique<FMap>()); Generate(*Maps.back(), 100 + k, 5); }
+
+	// Souffles tirés au hasard dans toutes les salles : rien ne sort de la salle, rien ne touche hors de l'annonce ni avant le jet.
+	int Shots = 0, Miss = 0, Out = 0, Early = 0, Leak = 0, Fires = 0; float Least = 1e9f;
+	auto Inside = [](const FMap& M, FPt P, float Over) { return M.RoomAt(P.X, P.Y) == BossRoom && M.WallGap(P.X, P.Y) > -Over; };
+	for (const auto& MP : Maps)
 	{
-		const FPt P{ std::cos(A * Rad) * D, std::sin(A * Rad) * D }; float When = -1;
-		for (float T = 0; T < B.Sweep(); T += Dt) if (B.Touches(T, T + Dt, P, 0.f)) { When = T; break; }
-		const bool bIn = std::fabs(A) < BreathAngle / 2 && D < BreathRange;
-		if (bIn && When < 0) ++Miss;
-		if (std::fabs(A) > BreathAngle / 2 + 2 && D > 600 && When >= 0) ++Out;
-		if (bIn && A > 20 && When >= 0 && When < 0.5f) ++Early;
+		const FMap& M = *MP; const FRect R = M.Box[BossRoom]; Rng = 77;
+		auto Pick = [&](float Rr) { FPt P; do P = { R.X0 + (R.X1 - R.X0) * Rnd(), R.Y0 + (R.Y1 - R.Y0) * Rnd() }; while (!M.Free(P.X, P.Y, Rr)); return P; };
+		for (int k = 0; k < 40; ++k)
+		{
+			const bool bSky = k % 2; const FPt Hero = Pick(HeroR), Here = bSky ? FPt{ Hero.X + 1800 * Rnd() - 900, Hero.Y + 1800 * Rnd() - 900 } : Pick(Body);
+			const FBreath B = bSky ? SkyBreath(M, Here, Rnd() * 360, Hero, 0) : GroundBreath(M, Here, Rnd() * 360, k % 4 ? EMove::BalaieD : EMove::BalaieG, 0);
+			++Shots; if (bSky) Least = std::min(Least, Gap(B.A, B.B));
+			std::vector<FMark> Mk; Marks(B, Mk);
+			for (const FMark& X : Mk) if (!X.bChevron) for (float L : { 0.f, 0.5f, 1.f }) Leak += !Inside(M, { X.X + std::cos(X.Yaw * Rad) * X.Long * L, X.Y + std::sin(X.Yaw * Rad) * X.Long * L }, 25.f);
+			std::vector<FEmber> Em; Embers(B, M, Em); for (const FEmber& E : Em) Fires += M.WallGap(E.P.X, E.P.Y) < E.R - 1 || !Inside(M, E.P, 0);
+			const float Long = Gap(B.A, B.B), Ux = bSky ? (B.B.X - B.A.X) / Long : 0, Uy = bSky ? (B.B.Y - B.A.Y) / Long : 0;
+			for (float X = R.X0 - 500; X < R.X1 + 500; X += 70) for (float Y = R.Y0 - 500; Y < R.Y1 + 500; Y += 70)
+			{
+				const FPt P{ X, Y }; float When = -1;
+				for (float T = 0; T < B.Sweep(); T += Dt) if (B.Touches(T, T + Dt, P, 0.f)) { When = T; break; }
+				const bool bRoom = Inside(M, P, 0);
+				Leak += When >= 0 && !Inside(M, P, 25.f);
+				if (!bRoom) continue;
+				bool bIn, bOut;
+				if (bSky)
+				{
+					const float A = (X - B.A.X) * Ux + (Y - B.A.Y) * Uy, K = A / Long, S = (Y - B.A.Y) * Ux - (X - B.A.X) * Uy;
+					bIn = A > 10 && A < Long - 10 && std::fabs(S) < B.SideAt(K, S) - 10; bOut = A < -5 || A > Long + 5 || std::fabs(S) > SkyWidth / 2 + 5;
+					const FPt E = B.End(When); if (When >= 0 && (E.X - B.A.X) * Ux + (E.Y - B.A.Y) * Uy < A - SkyWidth / 2 - 60) ++Early;
+				}
+				else
+				{
+					const float D = Gap(P, Here), Off = Turn(B.Yaw, std::atan2(Y - Here.Y, X - Here.X) / Rad);
+					bIn = D > BreathNear + 50 && std::fabs(Off) < BreathAngle / 2 - 0.5f && D < B.ReachAt(B.Yaw + Off) - 40; bOut = D > 600 && std::fabs(Off) > BreathAngle / 2 + 3.5f;
+					const FPt E = B.End(When + Dt), F{ E.X - Here.X, E.Y - Here.Y }; const float L = std::hypot(F.X, F.Y);
+					if (When >= 0 && std::fabs(F.X * (Y - Here.Y) - F.Y * (X - Here.X)) / L > 220) ++Early;
+				}
+				Miss += bIn && When < 0; Out += bOut && When >= 0;
+			}
+		}
 	}
-	printf("jet : %d points de la zone oubliés, %d touchés dehors, %d touchés avant son passage\n", Miss, Out, Early);
-	return Bad || Miss || Out || Early;
+	printf("jet : %d souffles ; %d points de la zone oubliés, %d touchés dehors, %d touchés avant son passage ; %d fuites dans une autre salle, %d feux au sol trop près d'un mur ; bande du ciel la plus courte %.0f\n", Shots, Miss, Out, Early, Leak, Fires, Least);
+	Bad += Miss || Out || Early || Leak || Fires;
+
+	// La tête de Vorgath sous sa barre de vie, et aucun héros perdu, où qu'ils soient dans la salle.
+	for (float Aspect : { 16.f / 9.f, 1.6f })
+	{
+		using namespace ArcCouchFrame;
+		int Hid[2] = {}, Lost = 0, All = 0; float Back = 1, Mean = 0;
+		for (const auto& MP : Maps)
+		{
+			const FMap& M = *MP; const FRect R = M.Box[BossRoom]; const float Z = FMap::RoomZ(BossRoom); Rng = 5;
+			std::vector<FPoint> Pts; for (const FPt& P : M.Outline(BossRoom)) { Pts.push_back({ P.X, P.Y, Z }); if (P.X > R.X1 - 1) Pts.push_back({ P.X, P.Y, Z + WallShown }); }
+			const FFrame Whole = Fit(Pts.data(), int(Pts.size()), Aspect);
+			auto Pick = [&](float Rr) { FPt P; do P = { R.X0 + (R.X1 - R.X0) * Rnd(), R.Y0 + (R.Y1 - R.Y0) * Rnd() }; while (!M.Free(P.X, P.Y, Rr)); return P; };
+			for (int k = 0; k < 400; ++k)
+			{
+				const FPt D = Pick(Body); const float Yaw = Rnd() * 360; FPoint H[4]; const int N = 1 + k % 4;
+				for (int i = 0; i < N; ++i) { const FPt P = Pick(HeroR); H[i] = { P.X, P.Y, Z }; }
+				const FPoint Head{ D.X + std::cos(Yaw * ::Rad) * HeadAhead, D.Y + std::sin(Yaw * ::Rad) * HeadAhead, Z + HeadTop };
+				const FFrame F0 = Near(Whole, H, N, Aspect), F1 = ArcBossFrame::UnderBar(F0, Head, H, N, Aspect); float X, Y; ++All;
+				ToScreen(Head, F0, Aspect, X, Y); Hid[0] += Y > ArcBossFrame::BarLow + 0.01f && std::fabs(X) < 0.55f;
+				ToScreen(Head, F1, Aspect, X, Y); Hid[1] += Y > ArcBossFrame::BarLow + 0.01f && std::fabs(X) < 0.55f;
+				for (int i = 0; i < N; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ H[i].X, H[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || Y < -0.9f; }
+				Back = std::max(Back, F1.Dist / F0.Dist); Mean += F1.Dist / F0.Dist;
+			}
+		}
+		printf("caméra %.2f : tête sous la barre %.1f %% du temps avant, %.1f %% maintenant ; %d héros perdus ; recul %.0f %% en moyenne, %.0f %% au plus\n", Aspect, 100.f * Hid[0] / All, 100.f * Hid[1] / All, Lost, 100 * Mean / All - 100, 100 * Back - 100);
+		Bad += Lost > 0;
+	}
+	return Bad;
 }

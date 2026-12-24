@@ -392,6 +392,7 @@ void AArcBossDragon::StartBreath(const ArcVorgath::FBreath& B)
 	bBreathing = true;
 	BreathTime = -B.Warn();
 	BreathStep = 0;
+	ArcVorgath::Embers(B, AArcArena::Plan(), Fires);
 	Burnt.Reset();
 	WindupLeft = WindupTotal = B.Warn();
 
@@ -429,6 +430,7 @@ void AArcBossDragon::OnRep_Breath()
 	B.Side = BreathRep.Side;
 	B.From = B.A = { float(BreathRep.A.X), float(BreathRep.A.Y) };
 	B.B = { float(BreathRep.B.X), float(BreathRep.B.Y) };
+	ArcVorgath::Fence(B, AArcArena::Plan());
 	BreathFx = AArcDragonBreath::Start(this, B, BreathRep.FireAt);
 }
 
@@ -455,20 +457,16 @@ void AArcBossDragon::TickBreath(float Dt)
 	}
 
 	// le sol prend feu derrière le jet, là où il vient de passer
-	constexpr int32 Steps = 7;
-	while (BreathStep < Steps && BreathTime >= Breath.Sweep() * (BreathStep + 0.5f) / Steps)
+	for (; BreathStep < int32(Fires.size()) && BreathTime >= Fires[BreathStep].At; ++BreathStep)
 	{
-		const ArcVorgath::FPt E = Breath.End(Breath.Sweep() * (BreathStep + 0.5f) / Steps);
-		const FVector End(E.X, E.Y, Breath.Ground);
-		// au sol, une fois près du bout, une fois à mi-chemin
-		const FVector P = ArcRules::GroundPoint(W, Breath.bSky ? End : FMath::Lerp(Middle, End, BreathStep % 2 ? 0.6f : 0.88f));
-		++BreathStep;
+		const ArcVorgath::FEmber& E = Fires[BreathStep];
+		const FVector P = ArcRules::GroundPoint(W, FVector(E.P.X, E.P.Y, Breath.Ground));
 		FArcZoneSpec Z;
-		Z.Kind = EArcZoneKind::Fire; Z.Radius = 150.f; Z.Duration = 4.f; Z.Dps = 14.f * DamageMul; Z.Element = EArcElement::Fire;
+		Z.Kind = EArcZoneKind::Fire; Z.Radius = E.R; Z.Duration = 4.f; Z.Dps = 14.f * DamageMul; Z.Element = EArcElement::Fire;
 		ArcRules::SpawnZone(W, P, Z, this); // avant le reste, qui sécherait la flaque censée l'arrêter
-		ArcRules::ElementAt(W, P, 170.f, EArcElement::Fire, this, 24.f * DamageMul);
+		ArcRules::ElementAt(W, P, E.R, EArcElement::Fire, this, 24.f * DamageMul);
 	}
-	if (BreathTime >= Breath.Sweep()) bBreathing = false; // l'image finit toute seule
+	if (BreathTime >= Breath.Sweep() + 0.1f) bBreathing = false; // l'image finit toute seule
 }
 
 // ----- Au sol -----
@@ -490,7 +488,7 @@ void AArcBossDragon::Strike(ArcVorgath::EMove Move)
 	if (ArcVorgath::IsBreath(Move))
 	{
 		Anim->ServerPlay(Move == EMove::BalaieG ? EArcMonsterAct::DragonBalaieG : EArcMonsterAct::DragonBalaieD, Warn);
-		StartBreath(ArcVorgath::GroundBreath(At, Yaw, Move, Here.Z));
+		StartBreath(ArcVorgath::GroundBreath(AArcArena::Plan(), At, Yaw, Move, Here.Z));
 		return;
 	}
 

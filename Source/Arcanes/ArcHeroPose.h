@@ -14,7 +14,7 @@ namespace ArcHeroPose
 {
 	enum EJoint { Racine, Corps, Tete, Visage, BrasG, BrasD, Arme, Bouclier, JambeG, JambeD, NumJoints };
 	enum EFace { Neutre, Attaque, Touche, Mort, Content, Peur, NumFaces, FaceAuto = -1 };
-	enum EHero { Guerrier, Mage, Clerc, Archer, NumHeros };
+	enum EHero { Guerrier, Mage, Clerc, Archer, Necromancien, Musicien, NumHeros };
 	enum EEase { Lineaire, Accelere, Freine, Doux, Depasse };
 
 	struct FVec { float X = 0.f, Y = 0.f, Z = 0.f; };
@@ -62,6 +62,7 @@ namespace ArcHeroPose
 		bool bFrozen = false;
 		bool bFrenzy = false;
 		bool bGuard = false;      // bouclier levé (guerrier)
+		bool bRide = false;       // debout sur son livre volant (nécromancien)
 		bool bDead = false;
 	};
 
@@ -107,7 +108,7 @@ namespace ArcHeroPose
 
 		double Time = 0.0;
 		float Phase = 0.f, Move = 0.f, Stance = 0.f, StanceHold = 0.f, Idle = 0.f;
-		float DirF = 1.f, DirR = 0.f, Air = 0.f, Swim = 0.f, Stun = 0.f, Guard = 0.f, HurtT = 9.f, LandSpeed = 0.f;
+		float DirF = 1.f, DirR = 0.f, Air = 0.f, Swim = 0.f, Stun = 0.f, Guard = 0.f, Ride = 0.f, HurtT = 9.f, LandSpeed = 0.f;
 		bool bStep = false, bWasAir = false, bWasDead = false;
 		int StepSide = 0;
 		FSpring HeadP, HeadW, HeadR, Clay, Turn, Lean;

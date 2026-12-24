@@ -47,6 +47,7 @@ template <class T> struct TArray : std::vector<T>
 	void Remove(const T& X) { V::erase(std::remove(V::begin(), V::end(), X), V::end()); }
 	template <class P> void RemoveAll(P Pred) { V::erase(std::remove_if(V::begin(), V::end(), Pred), V::end()); }
 	template <class P> const T* FindByPredicate(P Pred) const { auto I = std::find_if(V::begin(), V::end(), Pred); return I == V::end() ? nullptr : &*I; }
+	template <class P> int32 IndexOfByPredicate(P Pred) const { auto I = std::find_if(V::begin(), V::end(), Pred); return I == V::end() ? INDEX_NONE : int32(I - V::begin()); }
 	template <class P> bool ContainsByPredicate(P Pred) const { return FindByPredicate(Pred) != nullptr; }
 };
 
@@ -57,6 +58,7 @@ struct FString
 	FString(const char* X) : S(X) {}
 	const char* operator*() const { return S.c_str(); }
 	bool IsEmpty() const { return S.empty(); }
+	void Reset() { S.clear(); }
 	template <class... A> static FString Printf(const char* F, A... Args) { char B[512]; std::snprintf(B, sizeof B, F, Args...); return B; }
 	FString Replace(const char* A, const char* B) const { std::string R = S; size_t P = R.find(A); if (P != std::string::npos) R.replace(P, std::string(A).size(), B); return R.c_str(); }
 	void ParseIntoArray(TArray<FString>& Out, const char* Sep) const
@@ -78,6 +80,8 @@ struct FName
 	bool operator==(const FName& O) const { return S == O.S; }
 	bool operator<(const FName& O) const { return S < O.S; }
 };
+
+inline const FName NAME_None;
 
 struct FColor { uint8 R, G, B; FColor(uint8 r, uint8 g, uint8 b) : R(r), G(g), B(b) {} };
 struct FLinearColor

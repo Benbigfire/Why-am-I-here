@@ -13,6 +13,7 @@ class AArcWater;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UArcModel;
+class AArcHero;
 
 USTRUCT()
 struct FArcTintPart
@@ -53,6 +54,9 @@ public:
 	bool IsEnemyOf(const AArcCharacterBase* Other) const;
 	/** Visée automatique : faux quand frapper ne sert presque à rien (boss sous l'eau ou dans le ciel). */
 	virtual bool IsWorthTargeting() const { return true; }
+	/** Serviteur du nécromancien : du camp des héros, mais ni un joueur ni une proie de choix. */
+	virtual bool IsServant() const { return false; }
+	virtual AArcHero* GetMaster() const { return nullptr; }
 	EArcTeam GetTeam() const { return Team; }
 	float GetHealth() const { return Health; }
 	float GetMaxHealth() const { return MaxHealth; }

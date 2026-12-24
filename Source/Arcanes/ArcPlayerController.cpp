@@ -1,5 +1,5 @@
 #include "ArcPlayerController.h"
-#include "ArcGuard.h"
+#include "ArcSkill.h"
 #include "ArcHero.h"
 #include "ArcRelics.h"
 #include "ArcHUD.h"
@@ -167,6 +167,8 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* P2 = MakeAction(TEXT("Choix2"));
 	UInputAction* P3 = MakeAction(TEXT("Choix3"));
 	UInputAction* P4 = MakeAction(TEXT("Choix4"));
+	UInputAction* P5 = MakeAction(TEXT("Choix5"));
+	UInputAction* P6 = MakeAction(TEXT("Choix6"));
 	UInputAction* StickMove = MakeAction(TEXT("StickDeplacer"), true);
 	UInputAction* StickAim = MakeAction(TEXT("StickViser"), true);
 	UInputAction* ZoomA = MakeAction(TEXT("Zoom"), false, true);
@@ -205,8 +207,10 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(PadR, EKeys::Gamepad_DPad_Right);
 	MapKey(PadU, EKeys::Gamepad_DPad_Up);
 	// le jeu est en pause pendant le choix d'une capacité
-	for (UInputAction* A : { P1, P2, P3, P4, Attack, PadAttack, Guard, PadGuard, PadL, PadR, Dodge, StickMove }) A->bTriggerWhenPaused = true;
+	for (UInputAction* A : { P1, P2, P3, P4, P5, P6, Attack, PadAttack, Guard, PadGuard, PadL, PadR, Dodge, StickMove }) A->bTriggerWhenPaused = true;
 	MapKey(P4, EKeys::Four);
+	MapKey(P5, EKeys::Five);
+	MapKey(P6, EKeys::Six);
 	MapKey(StickMove, EKeys::Gamepad_Left2D, true);
 	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
 	MapKey(ZoomA, EKeys::MouseWheelAxis);
@@ -264,6 +268,8 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(P2, ETriggerEvent::Started, this, &AArcPlayerController::OnPick2);
 	EIC->BindAction(P3, ETriggerEvent::Started, this, &AArcPlayerController::OnPick3);
 	EIC->BindAction(P4, ETriggerEvent::Started, this, &AArcPlayerController::OnPick4);
+	EIC->BindAction(P5, ETriggerEvent::Started, this, &AArcPlayerController::OnPick5);
+	EIC->BindAction(P6, ETriggerEvent::Started, this, &AArcPlayerController::OnPick6);
 	EIC->BindAction(StickMove, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickMove);
 	EIC->BindAction(StickMove, ETriggerEvent::Completed, this, &AArcPlayerController::OnStickMoveStop);
 	EIC->BindAction(StickAim, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickAim);
@@ -408,12 +414,12 @@ void AArcPlayerController::OnPadAttackStart(const FInputActionValue& V)
 void AArcPlayerController::OnGuardStart(const FInputActionValue& V)
 {
 	if (InIntro() || IsMyMenuOpen() || GetWorld()->IsPaused()) return;
-	if (AArcHero* H = GetHero()) H->GetGuard()->Press();
+	if (AArcHero* H = GetHero()) ArcSkill::Press(*H);
 }
 
 void AArcPlayerController::OnGuardStop(const FInputActionValue& V)
 {
-	if (AArcHero* H = GetHero()) H->GetGuard()->Release();
+	if (AArcHero* H = GetHero()) ArcSkill::Release(*H);
 }
 
 void AArcPlayerController::OnPadGuardStart(const FInputActionValue& V)
@@ -421,7 +427,7 @@ void AArcPlayerController::OnPadGuardStart(const FInputActionValue& V)
 	const AArcHero* H = GetHero();
 	if (!H || GetWorld()->IsPaused()) return;
 	NotePad();
-	if (H->GetGuard()->CanUse()) OnGuardStart(V);
+	if (ArcSkill::Has(*H)) OnGuardStart(V);
 	else OnRelic();
 }
 
@@ -554,7 +560,7 @@ void AArcPlayerController::ServerDebug_Implementation(const FString& Cmd, const 
 void AArcPlayerController::Arc_Aide()
 {
 	const TCHAR* Lines[] = {
-		TEXT("Arc_Heberger | Arc_Rejoindre <ip> | Arc_Classe guerrier/mage/clerc/archer"),
+		TEXT("Arc_Heberger | Arc_Rejoindre <ip> | Arc_Classe guerrier/mage/clerc/archer/necromancien/musicien"),
 		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/micacael/forge/conservateur/dragon"),
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),

@@ -36,7 +36,7 @@ AArcCharacterBase* AArcDemo::Nearest(const AArcHero* H) const
 	AArcCharacterBase* Best = nullptr;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (It->IsDead()) continue;
+		if (It->IsDead() || It->IsServant()) continue;
 		if (!Best || It->GetDistanceTo(H) < Best->GetDistanceTo(H)) Best = *It;
 	}
 	return Best;

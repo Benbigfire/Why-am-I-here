@@ -321,6 +321,7 @@ namespace ArcPerks
 				H.AddStatus(EArcStatus::Frenzy, FMath::Min(8.f, H.GetStatus()->Remaining(EArcStatus::Frenzy) + A.Perk.FrenzyKill));
 			}
 		}
+		if (Spell && Spell->Perk.KillLife > 0.f) H.Heal(H.GetMaxHealth() * Spell->Perk.KillLife);
 		if (!Spell || Spell->Perk.KillBlast <= 0.f || BlastDepth >= 2) return;
 		const FArcAbility A = *Spell;
 		const FVector At = Victim->GetActorLocation();

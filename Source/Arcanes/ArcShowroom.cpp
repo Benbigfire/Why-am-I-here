@@ -134,9 +134,9 @@ void AArcShowroom::Tick(float DeltaSeconds)
 	const int32 NewBeat = FMath::FloorToInt(Time / 0.4f);
 	if (Stage == 2 && NewBeat != Beat)
 	{
-		const TCHAR* Classes[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer") };
-		const int32 K = FMath::Clamp(FMath::FloorToInt((Time - 15.f) / 2.f), 0, 3);
-		if (NewBeat % 5 == 0) H->SetClass(Classes[K]);
+		const TArray<FArcClassDef>& Classes = ArcData::Classes();
+		const int32 K = FMath::Clamp(FMath::FloorToInt((Time - 15.f) * Classes.Num() / 8.f), 0, Classes.Num() - 1);
+		if (NewBeat % 5 == 0) H->SetClass(Classes[K].Id);
 		H->RequestCast(NewBeat % (1 + ArcData::MaxSpells));
 	}
 	Beat = NewBeat;

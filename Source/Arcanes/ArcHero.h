@@ -13,6 +13,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
 class UArcRelicBag;
+class UArcNecro;
 
 UCLASS()
 class ARCANES_API AArcHero : public AArcCharacterBase
@@ -22,6 +23,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 	friend class AArcEssaiAth; // propose les cartes de son choix
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
+	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
@@ -54,6 +56,9 @@ public:
 	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
 	FVector2D GetShakeOffset() const { return ShakeOffset; }
 	class UArcGuard* GetGuard() const { return Guard; }
+	UArcNecro* GetNecro() const { return Necro; }
+	/** Assez de ressource, et assez de vie pour les sorts qui en coûtent (jamais mortels). */
+	bool CanPay(const FArcAbility& A) const { return Resource >= A.Cost && (A.LifeCost <= 0.f || Health > A.LifeCost * MaxHealth + 1.f); }
 	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
@@ -118,7 +123,8 @@ public:
 	float ShownDamageScale() const { return DamageScale() * Kit.DamageMul; }
 	const TArray<FName>& GetEquipped() const { return Equipped; }
 	bool NeedsClassChoice() const { return !bClassChosen; }
-	FLinearColor GetPlayerColor() const;
+	FLinearColor GetPlayerColor() const { return SlotColor(PlayerSlot); }
+	static FLinearColor SlotColor(uint8 Slot);
 	FVector GetAimPoint() const { return AimPoint; }
 	int32 XPToNext() const { return 100; } // en pour cent de la salle
 
@@ -200,6 +206,7 @@ private:
 	void CancelCast();
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
+	void MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
 	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
 	void StartDash(const FVector& Dir, float Speed, float Duration);
@@ -218,6 +225,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UArcGuard> Guard;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcNecro> Necro;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcRelicBag> Relics;

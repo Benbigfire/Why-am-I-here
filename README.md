@@ -34,7 +34,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Mage** : Trait arcanique, Éclair en chaîne, Nuage d'orage, Boule de feu, Pas de foudre
   - **Clerc** : Masse bénie, Vague, Prière de soin, Marteau sacré, Sanctuaire
   - **Archer** : Tir, Flèche de givre, Flèche explosive, Flèche d'huile, Pluie de flèches
-- **Choix de capacité** à chaque niveau : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
+- **Choix de capacité** à chaque niveau, proposé à la fin de la manche : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
   En coop, le choix se fait tout seul après 45 secondes.
 - **Butin** : armes (changent l'élément de ton attaque), armures (changent tes règles : la cuirasse d'acier
   protège mais conduit la foudre et te fait couler), reliques (un sort de plus sur la touche D).

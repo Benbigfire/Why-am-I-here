@@ -56,6 +56,31 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Glas de givre | relique | Chilled | `sorts/T_Sort_glas.png` |
 | Orbe du tonnerre | relique | Shocked | `sorts/T_Sort_tonnerre.png` |
 
+## Améliorations et variantes
+
+Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/ameliorations.py echo_givre`.
+
+| Sort | Images |
+|---|---|
+| Charge | `ameliorations/T_Amel_belier.png`, `ameliorations/T_Amel_elan.png`, `ameliorations/T_Amel_charge_ardente.png` |
+| Tourbillon | `ameliorations/T_Amel_tempete_lames.png`, `ameliorations/T_Amel_lames_folles.png`, `ameliorations/T_Amel_cyclone.png` |
+| Marteau lancé | `ameliorations/T_Amel_ricochet.png`, `ameliorations/T_Amel_retour.png`, `ameliorations/T_Amel_marteau_foudre.png` |
+| Cri de guerre | `ameliorations/T_Amel_ralliement.png`, `ameliorations/T_Amel_soif_sang.png`, `ameliorations/T_Amel_cri_givre.png` |
+| Éclair en chaîne | `ameliorations/T_Amel_arc_fourchu.png`, `ameliorations/T_Amel_surcharge.png`, `ameliorations/T_Amel_arc_givre.png` |
+| Nuage d'orage | `ameliorations/T_Amel_deluge.png`, `ameliorations/T_Amel_nuage_chasseur.png`, `ameliorations/T_Amel_nuage_fidele.png` |
+| Boule de feu | `ameliorations/T_Amel_sol_ardent.png`, `ameliorations/T_Amel_eclats_feu.png`, `ameliorations/T_Amel_soleil_lent.png` |
+| Pas de foudre | `ameliorations/T_Amel_sillage.png`, `ameliorations/T_Amel_double_pas.png`, `ameliorations/T_Amel_pas_braise.png` |
+| Vague | `ameliorations/T_Amel_raz_maree.png`, `ameliorations/T_Amel_ressac.png`, `ameliorations/T_Amel_vague_lumiere.png` |
+| Prière de soin | `ameliorations/T_Amel_purification.png`, `ameliorations/T_Amel_armure_foi.png`, `ameliorations/T_Amel_resurrection.png`, `ameliorations/T_Amel_priere_vengeresse.png` |
+| Marteau sacré | `ameliorations/T_Amel_trio_sacre.png`, `ameliorations/T_Amel_jugement.png`, `ameliorations/T_Amel_orbite.png` |
+| Sanctuaire | `ameliorations/T_Amel_sanctuaire_errant.png`, `ameliorations/T_Amel_dernier_jugement.png`, `ameliorations/T_Amel_bastion.png` |
+| Flèche de givre | `ameliorations/T_Amel_salve_givre.png`, `ameliorations/T_Amel_echo_givre.png`, `ameliorations/T_Amel_trait_orage.png` |
+| Flèche explosive | `ameliorations/T_Amel_grappe.png`, `ameliorations/T_Amel_napalm.png`, `ameliorations/T_Amel_aspirante.png` |
+| Flèche d'huile | `ameliorations/T_Amel_trois_nappes.png`, `ameliorations/T_Amel_incendiaire.png`, `ameliorations/T_Amel_venin.png` |
+| Pluie de flèches | `ameliorations/T_Amel_averse_errante.png`, `ameliorations/T_Amel_pluie_chasse.png`, `ameliorations/T_Amel_pluie_feu.png` |
+| Glas de givre | `ameliorations/T_Amel_double_glas.png` |
+| Orbe du tonnerre | `ameliorations/T_Amel_double_tonnerre.png` |
+
 ## Bonus
 
 - Vigueur : `bonus/T_Bonus_vigueur.png` (`#F0484A`)

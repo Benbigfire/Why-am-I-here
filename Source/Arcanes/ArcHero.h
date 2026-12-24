@@ -19,6 +19,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 {
 	GENERATED_BODY()
 
+	friend class AArcEssaiAth; // propose les cartes de son choix
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade

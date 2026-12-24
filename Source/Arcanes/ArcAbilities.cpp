@@ -542,7 +542,7 @@ namespace ArcData
 				D->Apply(K);
 				const FArcAbility* After = K.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				Card.Kind = TEXT("Améliore ") + Before->Name;
-				Card.Icon = SpellIcon(D->For);
+				Card.Icon = FName(*(TEXT("T_Amel_") + D->Id.ToString())); // la sienne ; l'écran de choix montre celle du sort si elle manque
 				Card.Color = After->Color;
 				Card.Numbers = Numbers(*After, Scale);
 				Card.Before = Numbers(*Before, Scale);
@@ -553,7 +553,7 @@ namespace ArcData
 				}
 				Card.Type = D->bVariant ? EArcCardType::Variant : EArcCardType::Upgrade;
 				Card.About = Before->Name;
-				Card.AboutIcon = Card.Icon;
+				Card.AboutIcon = SpellIcon(D->For);
 				Card.Slot = Kit.Abilities.IndexOfByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				// seulement ce que l'amélioration ajoute, sinon les effets déjà connus
 				const TArray<FArcEffectInfo> Old = Effects(*Before);

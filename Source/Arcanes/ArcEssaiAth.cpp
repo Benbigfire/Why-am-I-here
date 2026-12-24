@@ -78,6 +78,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	if (Real < Until) return;
 	if (ClassName == TEXT("boss")) Bosses(PC, H);
 	else if (ClassName == TEXT("parade")) Parade(PC, H);
+	else if (ClassName == TEXT("icones")) Icons(PC, H);
 	else if (ClassName.StartsWith(TEXT("choix"))) Choices(PC, H);
 	else if (!bCoop) Solo(PC, H);
 	else if (HasAuthority() && GetNetMode() != NM_Client) Host(PC, H);

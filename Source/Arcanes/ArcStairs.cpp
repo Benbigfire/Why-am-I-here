@@ -7,7 +7,7 @@
 
 namespace
 {
-	constexpr float DoorX = 162.f; // du milieu du palier à la porte
+	constexpr float DoorX = 148.f; // du milieu du palier à la porte, devant sa poignée
 }
 
 AArcStairs::AArcStairs()

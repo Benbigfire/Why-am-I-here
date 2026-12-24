@@ -73,7 +73,7 @@ for x, y, z in J.get('windows', []): plight(P(x, y, z + 130), '#8fb4ff', 26, .3)
 for k, (x, y, z, yaw) in enumerate(J['gates']): pose('herse', x, y, z - (165 if k == J.get('ouverte', -1) else 0), yaw, 1, 1, 1, 4)
 if J.get('ouverte') == 'porte':
     # l'étage est gagné : la porte du grand escalier s'emplit de lumière (ArcStairs.cpp)
-    x, y, z = J['sortie']; box(P(x + 162, y, z + 112), (2.5, .06, 2.2), mat('#59d9ff', emit=1.), bevel=0); plight(P(x, y, z + 220), '#59d9ff', 260, .3)
+    x, y, z = J['sortie']; box(P(x + 148, y, z + 112), (2.5, .06, 2.2), mat('#59d9ff', emit=1.), bevel=0); plight(P(x, y, z + 220), '#59d9ff', 260, .3)
     for i in range(12): a = i * math.pi / 6; sph(P(x + 130 * math.cos(a), y + 420 * math.sin(a), z + 6), (.22, .12, .06), mat('#59d9ff', emit=1.2))
 huile = mat('#1c1009', .3, wear=0, bump=.1)
 for x, y, z in J['oil']:

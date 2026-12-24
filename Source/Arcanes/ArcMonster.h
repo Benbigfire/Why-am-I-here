@@ -60,7 +60,7 @@ public:
 	static const FArcMonsterDef& Def(EArcMonsterKind K);
 	static bool ParseKind(const FString& S, EArcMonsterKind& Out);
 	/** Serveur : fait apparaître un monstre, avec bonus de manche. */
-	static AArcMonster* SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float HealthMul = 1.f, float DamageMul = 1.f, ArcPack::EMood Mood = ArcPack::EMood::Chasse);
+	static AArcMonster* SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float HealthMul = 1.f, float DamageMul = 1.f, ArcPack::EMood Mood = ArcPack::EMood::Chasse, TSubclassOf<AArcMonster> Class = nullptr);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
@@ -71,7 +71,8 @@ public:
 	EArcMonsterKind Kind = EArcMonsterKind::Gobelin;
 
 	float HealthMul = 1.f;
-	int32 GetXP() const { return Def(Kind).XP; }
+	virtual int32 GetXP() const { return Def(Kind).XP; }
+	virtual float GetItemChance() const { return Kind == EArcMonsterKind::Ogre ? 0.35f : 0.02f; }
 
 	/** Un monstre caché ne se vise pas tout seul et n'est pas sur la carte : il faut le trouver. */
 	UPROPERTY(Replicated)
@@ -84,7 +85,7 @@ public:
 
 	/** Serveur : place dans la horde, tenue par UArcPack. */
 	ArcPack::FBody Pack;
-	bool FillPack();
+	virtual bool FillPack();
 	void ReadPack(AArcCharacterBase* Hero);
 
 protected:

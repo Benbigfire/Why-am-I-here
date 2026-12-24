@@ -101,12 +101,12 @@ AArcMonster::AArcMonster()
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 }
 
-AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float InHealthMul, float InDamageMul, ArcPack::EMood Mood)
+AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float InHealthMul, float InDamageMul, ArcPack::EMood Mood, TSubclassOf<AArcMonster> Class)
 {
 	if (!W) return nullptr;
 	const FArcMonsterDef& D = Def(K);
 	const FTransform T(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), At + FVector(0, 0, D.HalfHeight + 10.f));
-	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(Class ? Class.Get() : AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!M) return nullptr;
 	M->Kind = K;
 	M->HealthMul = InHealthMul;

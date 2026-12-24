@@ -42,6 +42,7 @@ public:
 	UFUNCTION(Exec) void Arc_Aide();
 	UFUNCTION(Exec) void Arc_Dieu();
 	UFUNCTION(Exec) void Arc_Monstre(const FString& Kind);
+	UFUNCTION(Exec) void Arc_Champion(const FString& Kind);
 	UFUNCTION(Exec) void Arc_Statut(const FString& Name);
 	UFUNCTION(Exec) void Arc_Element(const FString& Name);
 	UFUNCTION(Exec) void Arc_Niveau();

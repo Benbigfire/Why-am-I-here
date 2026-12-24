@@ -532,6 +532,7 @@ void AArcPlayerController::Arc_Aide()
 
 void AArcPlayerController::Arc_Dieu() { Debug(TEXT("dieu")); }
 void AArcPlayerController::Arc_Monstre(const FString& Kind) { Debug(TEXT("monstre"), Kind); }
+void AArcPlayerController::Arc_Champion(const FString& Kind) { Debug(TEXT("champion"), Kind); }
 void AArcPlayerController::Arc_Statut(const FString& Name) { Debug(TEXT("statut"), Name); }
 void AArcPlayerController::Arc_Element(const FString& Name) { Debug(TEXT("element"), Name); }
 void AArcPlayerController::Arc_Niveau() { Debug(TEXT("niveau")); }

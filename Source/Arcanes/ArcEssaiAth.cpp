@@ -10,6 +10,7 @@
 #include "ArcStatusComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "ArcCouch.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -76,6 +77,8 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 #endif
 	if (Real < Until) return;
 	if (ClassName == TEXT("boss")) Bosses(PC, H);
+	else if (ClassName == TEXT("parade")) Parade(PC, H);
+	else if (ClassName.StartsWith(TEXT("choix"))) Choices(PC, H);
 	else if (!bCoop) Solo(PC, H);
 	else if (HasAuthority() && GetNetMode() != NM_Client) Host(PC, H);
 	else Guest(PC, H);
@@ -241,6 +244,68 @@ void AArcEssaiAth::Solo(AArcPlayerController* PC, AArcHero* H)
 		Next(0.6);
 		break;
 	}
+	default: Finish(); break;
+	}
+}
+
+void AArcEssaiAth::Choices(AArcPlayerController* PC, AArcHero* H)
+{
+	UWorld* W = GetWorld();
+	AArcHUD* HUD = Cast<AArcHUD>(PC->GetHUD());
+	TArray<AArcHero*> All;
+	for (TActorIterator<AArcHero> It(W); It; ++It) All.Add(*It);
+	All.Sort([](const AArcHero& A, const AArcHero& B) { return A.PlayerSlot < B.PlayerSlot; });
+	const int32 Wanted = FCString::Atoi(*ClassName.RightChop(5));
+	if (UArcCouch* Couch = UArcCouch::Get(this)) Couch->bBotsChoose = false;
+	switch (Step)
+	{
+	case 0:
+		if (H->NeedsClassChoice()) H->ChooseClass(3);
+		if (Players < Wanted) { ++Players; PC->Arc_CouchTest(); Until = FPlatformTime::Seconds() + 0.6; return; }
+		Next(1.0);
+		break;
+	case 1:
+		for (int32 i = 0; i < All.Num(); ++i) { if (i > 0) All[i]->ChooseClass((i - 1) % 3); All[i]->bGodMode = true; }
+		Check(All.Num() == FMath::Max(1, Wanted), TEXT("tous les joueurs sont la"));
+		PC->Arc_Manche(2);
+		Next(5.0);
+		break;
+	case 2: Photo(TEXT("0_compteur")); Next(0.3); break;
+	case 3: // a deux : assez loin l'un de l'autre pour couper l'ecran avant le choix
+		if (Wanted == 2 && All.Num() == 2 && !bApart)
+		{
+			bApart = true;
+			All[1]->SetActorLocation(All[0]->GetActorLocation() + FVector(0, 3200, 0), false, nullptr, ETeleportType::TeleportPhysics);
+			Until = FPlatformTime::Seconds() + 2.5;
+			return;
+		}
+		if (bApart)
+		{
+			const UArcCouch* Couch = UArcCouch::Get(this);
+			Check(Couch && Couch->IsSplit(), TEXT("ecran coupe quand les joueurs s'eloignent"));
+			Photo(TEXT("0_coupe"));
+		}
+		Next(0.3);
+		break;
+	case 4:
+		for (AArcHero* A : All) A->ServerLevelUp();
+		HUD->ForcedCard = 0;
+		Step = 9;
+		Until = FPlatformTime::Seconds() + 1.2;
+		break;
+	case 8: // puis chacun son tour
+	{
+		AArcHero* Turn = nullptr;
+		for (AArcHero* A : All) if (!Turn && A->GetOffers().Num() > 0) Turn = A;
+		if (!Turn) { Check(!W->IsPaused(), TEXT("le jeu reprend quand tous ont choisi")); Step = 50; break; }
+		Check(All.Num() == 1 || HUD->MenuIsFor(Turn), FString::Printf(TEXT("les cartes sont celles du joueur %d"), Turn->PlayerSlot + 1));
+		Turn->ChooseOffer(0);
+		Next(0.9);
+		break;
+	}
+	case 9:
+		if (const UArcCouch* Couch = UArcCouch::Get(this)) Check(!Couch->IsSplit() || !W->IsPaused(), TEXT("les cartes prennent toute l'image"));
+		Photo(*FString::Printf(TEXT("tour%d"), ++Shot)); Step = 8; Until = FPlatformTime::Seconds() + 0.3; break;
 	default: Finish(); break;
 	}
 }

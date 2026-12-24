@@ -1,4 +1,5 @@
 #include "ArcPlayerController.h"
+#include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcRelics.h"
 #include "ArcHUD.h"
@@ -159,6 +160,8 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* S2 = MakeAction(TEXT("SortW"));
 	UInputAction* S3 = MakeAction(TEXT("SortE"));
 	UInputAction* S5 = MakeAction(TEXT("Relique"));
+	UInputAction* Guard = MakeAction(TEXT("Parade"));
+	UInputAction* PadGuard = MakeAction(TEXT("ParadeManette"));
 	UInputAction* Dodge = MakeAction(TEXT("Roulade"));
 	UInputAction* P1 = MakeAction(TEXT("Choix1"));
 	UInputAction* P2 = MakeAction(TEXT("Choix2"));
@@ -190,7 +193,9 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A); MapKey(S1, EKeys::Gamepad_FaceButton_Left);
 	MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z); MapKey(S2, EKeys::Gamepad_FaceButton_Top);
 	MapKey(S3, EKeys::E); MapKey(S3, EKeys::Gamepad_FaceButton_Right);
-	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder); MapKey(S5, EKeys::Gamepad_LeftTrigger);
+	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder);
+	MapKey(Guard, EKeys::S); MapKey(Guard, EKeys::MiddleMouseButton); MapKey(Guard, EKeys::ThumbMouseButton);
+	MapKey(PadGuard, EKeys::Gamepad_LeftTrigger);
 	MapKey(Dodge, EKeys::SpaceBar); MapKey(Dodge, EKeys::Gamepad_FaceButton_Bottom);
 	MapKey(P1, EKeys::One);
 	MapKey(P2, EKeys::Two);
@@ -200,7 +205,7 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(PadR, EKeys::Gamepad_DPad_Right);
 	MapKey(PadU, EKeys::Gamepad_DPad_Up);
 	// le jeu est en pause pendant le choix d'une capacité
-	for (UInputAction* A : { P1, P2, P3, P4, Attack, PadAttack, PadL, PadR, Dodge, StickMove }) A->bTriggerWhenPaused = true;
+	for (UInputAction* A : { P1, P2, P3, P4, Attack, PadAttack, Guard, PadGuard, PadL, PadR, Dodge, StickMove }) A->bTriggerWhenPaused = true;
 	MapKey(P4, EKeys::Four);
 	MapKey(StickMove, EKeys::Gamepad_Left2D, true);
 	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
@@ -246,6 +251,13 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(S2, ETriggerEvent::Started, this, &AArcPlayerController::OnW);
 	EIC->BindAction(S3, ETriggerEvent::Started, this, &AArcPlayerController::OnE);
 	EIC->BindAction(S5, ETriggerEvent::Started, this, &AArcPlayerController::OnRelic);
+	for (ETriggerEvent End : { ETriggerEvent::Completed, ETriggerEvent::Canceled })
+	{
+		EIC->BindAction(Guard, End, this, &AArcPlayerController::OnGuardStop);
+		EIC->BindAction(PadGuard, End, this, &AArcPlayerController::OnGuardStop);
+	}
+	EIC->BindAction(Guard, ETriggerEvent::Started, this, &AArcPlayerController::OnGuardStart);
+	EIC->BindAction(PadGuard, ETriggerEvent::Started, this, &AArcPlayerController::OnPadGuardStart);
 	EIC->BindAction(Dodge, ETriggerEvent::Started, this, &AArcPlayerController::OnDodge);
 	EIC->BindAction(Dodge, ETriggerEvent::Completed, this, &AArcPlayerController::OnDodgeStop);
 	EIC->BindAction(P1, ETriggerEvent::Started, this, &AArcPlayerController::OnPick1);
@@ -391,6 +403,26 @@ void AArcPlayerController::OnPadAttackStart(const FInputActionValue& V)
 {
 	if (InIntro() || IsMyMenuOpen()) return; // on attaquait encore quand les cartes sont arrivées : ça ne choisit rien
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
+}
+
+void AArcPlayerController::OnGuardStart(const FInputActionValue& V)
+{
+	if (InIntro() || IsMyMenuOpen() || GetWorld()->IsPaused()) return;
+	if (AArcHero* H = GetHero()) H->GetGuard()->Press();
+}
+
+void AArcPlayerController::OnGuardStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->GetGuard()->Release();
+}
+
+void AArcPlayerController::OnPadGuardStart(const FInputActionValue& V)
+{
+	const AArcHero* H = GetHero();
+	if (!H || GetWorld()->IsPaused()) return;
+	NotePad();
+	if (H->GetGuard()->CanUse()) OnGuardStart(V);
+	else OnRelic();
 }
 
 bool AArcPlayerController::IsMyMenuOpen() const
@@ -540,6 +572,7 @@ void AArcPlayerController::Arc_Aide()
 
 void AArcPlayerController::Arc_Dieu() { Debug(TEXT("dieu")); }
 void AArcPlayerController::Arc_Monstre(const FString& Kind) { Debug(TEXT("monstre"), Kind); }
+void AArcPlayerController::Arc_Champion(const FString& Kind) { Debug(TEXT("champion"), Kind); }
 void AArcPlayerController::Arc_Statut(const FString& Name) { Debug(TEXT("statut"), Name); }
 void AArcPlayerController::Arc_Element(const FString& Name) { Debug(TEXT("element"), Name); }
 void AArcPlayerController::Arc_Niveau() { Debug(TEXT("niveau")); }

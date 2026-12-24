@@ -92,13 +92,14 @@ void AArcBossOctopus::OnTentacleKilled()
 void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 {
 	UWorld* W = GetWorld();
-	// point d'eau le plus proche du héros visé (bassin ou canaux)
+	// point d'eau le plus proche du héros visé (dans son bassin)
 	FVector Best = GetActorLocation() + FVector(FMath::FRandRange(-600.f, 600.f), FMath::FRandRange(-600.f, 600.f), 0);
 	float BestD = TNumericLimits<float>::Max();
+	const AArcWater* Home = AArcWater::FindAt(W, GetActorLocation());
 	for (TActorIterator<AArcWater> It(W); It; ++It)
 	{
 		AArcWater* Wt = *It;
-		if (Wt->bMurky) continue;
+		if (Wt->bMurky || (Home && Wt->Group != Home->Group)) continue; // les mares des autres salles sont derrière les grilles
 		FVector P = Near ? Near->GetActorLocation() : Wt->RandomPoint();
 		P.X = FMath::Clamp(P.X, Wt->Min.X + 90.f, Wt->Max.X - 90.f);
 		P.Y = FMath::Clamp(P.Y, Wt->Min.Y + 90.f, Wt->Max.Y - 90.f);
@@ -216,11 +217,12 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	if (AddsCd <= 0.f)
 	{
 		AddsCd = 20.f;
+		const AArcWater* Home = AArcWater::FindAt(GetWorld(), GetActorLocation());
 		for (int32 i = 0; i < 2; ++i)
 		{
 			for (TActorIterator<AArcWater> It(GetWorld()); It; ++It)
 			{
-				if (FMath::FRand() < 0.3f && !It->IsDeep())
+				if (FMath::FRand() < 0.3f && !It->IsDeep() && (!Home || It->Group == Home->Group))
 				{
 					SpawnMonster(GetWorld(), FMath::RandBool() ? EArcMonsterKind::Mutant : EArcMonsterKind::Anguille, It->RandomPoint(), HealthMul * 0.12f, DamageMul);
 					break;
@@ -334,13 +336,13 @@ FVector AArcBossDragon::PickLanding() const
 	}
 	for (int32 Try = 0; Try < 12; ++Try)
 	{
-		FVector P = Heroes.Num() ? Heroes[FMath::RandRange(0, Heroes.Num() - 1)]->GetActorLocation() : FVector::ZeroVector;
+		FVector P = Heroes.Num() ? Heroes[FMath::RandRange(0, Heroes.Num() - 1)]->GetActorLocation() : AArcArena::BossSpot();
 		P += FVector(FMath::FRandRange(-600.f, 600.f), FMath::FRandRange(-600.f, 600.f), 0);
 		P = AArcArena::Safe(P, 230.f);
 		if (AArcWater::FindAt(GetWorld(), P)) continue;
 		return ArcRules::GroundPoint(GetWorld(), FVector(P.X, P.Y, 1200.f));
 	}
-	return AArcArena::StairsSpot(1); // toujours dégagé
+	return AArcArena::BossSpot(); // toujours dégagé
 }
 
 void AArcBossDragon::BreathLine()
@@ -467,7 +469,9 @@ void AArcBossDragon::ThinkAI(float Dt)
 	StateTime += Dt;
 	AddsCd -= Dt;
 	WindupLeft = FMath::Max(0.f, WindupLeft - Dt);
-	const float SkyZ = 1500.f;
+	// il tourne au-dessus de sa salle, pas de toute la tour
+	const FVector Nest = AArcArena::BossSpot();
+	const float SkyZ = Nest.Z + 1500.f;
 	const float Half = Def(Kind).HalfHeight;
 
 	if (AddsCd <= 0.f)
@@ -475,7 +479,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		AddsCd = 22.f;
 		for (int32 i = 0; i < 3; ++i)
 		{
-			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(FVector(FMath::FRandRange(-2000.f, 2000.f), FMath::FRandRange(-2000.f, 2000.f), 300.f), 40.f), 1.f, DamageMul);
+			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(Nest + FVector(FMath::FRandRange(-1100.f, 1100.f), FMath::FRandRange(-1100.f, 1100.f), 300.f), 40.f), 1.f, DamageMul);
 		}
 	}
 
@@ -483,8 +487,8 @@ void AArcBossDragon::ThinkAI(float Dt)
 	{
 	case EArcDragonState::Sky:
 	{
-		Orbit += Dt * 0.3f;
-		FlyTowards(FVector(FMath::Cos(Orbit) * 1600.f, FMath::Sin(Orbit) * 1600.f, SkyZ), 1300.f);
+		Orbit += Dt * 0.45f;
+		FlyTowards(FVector(Nest.X + FMath::Cos(Orbit) * 950.f, Nest.Y + FMath::Sin(Orbit) * 950.f, SkyZ), 1300.f);
 		BreathCd -= Dt;
 		if (BreathCd <= 0.f)
 		{
@@ -558,7 +562,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 			State = EArcDragonState::Sky;
 			StateTime = 0.f;
 			NextLand = FMath::FRandRange(7.f, 12.f);
-			Orbit = FMath::Atan2(GetActorLocation().Y, GetActorLocation().X);
+			Orbit = FMath::Atan2(GetActorLocation().Y - Nest.Y, GetActorLocation().X - Nest.X);
 		}
 		break;
 	}

@@ -1393,6 +1393,221 @@
    ]
   },
   {
+   "fichier": "personnages/armure_champion.glb",
+   "triangles_affiches": 7892,
+   "hauteur_totale_m": 3.18,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2437,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "pivot_monde_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "triangles": 1345,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "triangles": 1374,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "triangles": 1272,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "triangles": 2294,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "triangles": 2370,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "triangles": 1742,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0343,
+      -0.0343,
+      1.8678
+     ],
+     "triangles": 1474,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.9425,
+      -0.2742,
+      0.7197
+     ],
+     "pivot_monde_m": [
+      0.9425,
+      -0.2742,
+      0.7197
+     ],
+     "triangles": 246,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.9767,
+      -0.2742,
+      0.7197
+     ],
+     "pivot_monde_m": [
+      -0.9767,
+      -0.2742,
+      0.7197
+     ],
+     "triangles": 246,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "arme",
+     "parent": "bras_d",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.9767,
+      -0.2742,
+      0.7197
+     ],
+     "triangles": 634,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_g",
+     "parent": null,
+     "pivot_parent_m": [
+      0.257,
+      -0.0514,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.257,
+      -0.0514,
+      0.0
+     ],
+     "triangles": 307,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_d",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.257,
+      -0.0514,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.257,
+      -0.0514,
+      0.0
+     ],
+     "triangles": 307,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "personnages/clerc.glb",
    "triangles_affiches": 7892,
    "hauteur_totale_m": 2.09,
@@ -2296,6 +2511,237 @@
       0.0
      ],
      "triangles": 433,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "personnages/gobelin_champion.glb",
+   "triangles_affiches": 7894,
+   "hauteur_totale_m": 2.02,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1340,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      -0.0413,
+      0.9905
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0413,
+      0.9905
+     ],
+     "triangles": 1096,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0413,
+      0.9905
+     ],
+     "triangles": 1614,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0413,
+      0.9905
+     ],
+     "triangles": 1992,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0413,
+      0.9905
+     ],
+     "triangles": 2353,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0413,
+      0.9905
+     ],
+     "triangles": 2370,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0413,
+      0.9905
+     ],
+     "triangles": 2300,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0413,
+      0.9905
+     ],
+     "triangles": 1326,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "casserole",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0275,
+      0.0275,
+      0.2063
+     ],
+     "pivot_monde_m": [
+      -0.0275,
+      -0.0138,
+      1.1968
+     ],
+     "triangles": 1412,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.4952,
+      -0.1926,
+      0.4952
+     ],
+     "pivot_monde_m": [
+      0.4952,
+      -0.1926,
+      0.4952
+     ],
+     "triangles": 236,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.5228,
+      -0.2476,
+      0.5228
+     ],
+     "pivot_monde_m": [
+      -0.5228,
+      -0.2476,
+      0.5228
+     ],
+     "triangles": 236,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "arme",
+     "parent": "bras_d",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.5228,
+      -0.2476,
+      0.5228
+     ],
+     "triangles": 610,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_g",
+     "parent": null,
+     "pivot_parent_m": [
+      0.1788,
+      -0.0413,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.1788,
+      -0.0413,
+      0.0
+     ],
+     "triangles": 297,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_d",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.1788,
+      -0.0413,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.1788,
+      -0.0413,
+      0.0
+     ],
+     "triangles": 297,
      "visible_au_depart": true
     }
    ]
@@ -3312,6 +3758,221 @@
    ]
   },
   {
+   "fichier": "personnages/ogre_champion.glb",
+   "triangles_affiches": 14501,
+   "hauteur_totale_m": 4.43,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 6702,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      -0.3944,
+      2.9863
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.3944,
+      2.9863
+     ],
+     "triangles": 1986,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.3944,
+      2.9863
+     ],
+     "triangles": 2444,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.3944,
+      2.9863
+     ],
+     "triangles": 3400,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.3944,
+      2.9863
+     ],
+     "triangles": 4080,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.3944,
+      2.9863
+     ],
+     "triangles": 4212,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.3944,
+      2.9863
+     ],
+     "triangles": 3672,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.3944,
+      2.9863
+     ],
+     "triangles": 2622,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      1.1269,
+      0.0,
+      2.2538
+     ],
+     "pivot_monde_m": [
+      1.1269,
+      0.0,
+      2.2538
+     ],
+     "triangles": 400,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -1.1269,
+      0.0,
+      2.2538
+     ],
+     "pivot_monde_m": [
+      -1.1269,
+      0.0,
+      2.2538
+     ],
+     "triangles": 399,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "arme",
+     "parent": "bras_d",
+     "pivot_parent_m": [
+      -0.7888,
+      -0.4789,
+      -1.2396
+     ],
+     "pivot_monde_m": [
+      -1.9158,
+      -0.4789,
+      1.0142
+     ],
+     "triangles": 408,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_g",
+     "parent": null,
+     "pivot_parent_m": [
+      0.6761,
+      -0.0845,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.6761,
+      -0.0845,
+      0.0
+     ],
+     "triangles": 197,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_d",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.6761,
+      -0.0845,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6761,
+      -0.0845,
+      0.0
+     ],
+     "triangles": 197,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "personnages/pieuvre.glb",
    "triangles_affiches": 10756,
    "hauteur_totale_m": 3.6,
@@ -3673,6 +4334,237 @@
       0.0
      ],
      "triangles": 630,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "personnages/squelette_champion.glb",
+   "triangles_affiches": 7891,
+   "hauteur_totale_m": 2.49,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1554,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      -0.0321,
+      1.5751
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0321,
+      1.5751
+     ],
+     "triangles": 1444,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "machoire",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0529,
+      -0.0643,
+      -0.4307
+     ],
+     "pivot_monde_m": [
+      -0.0529,
+      -0.0964,
+      1.1444
+     ],
+     "triangles": 337,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0321,
+      1.5751
+     ],
+     "triangles": 1458,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0321,
+      1.5751
+     ],
+     "triangles": 1457,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0321,
+      1.5751
+     ],
+     "triangles": 1770,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0321,
+      1.5751
+     ],
+     "triangles": 2370,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0321,
+      1.5751
+     ],
+     "triangles": 2058,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0321,
+      1.5751
+     ],
+     "triangles": 1742,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.2572,
+      0.0,
+      0.9644
+     ],
+     "pivot_monde_m": [
+      0.2572,
+      0.0,
+      0.9644
+     ],
+     "triangles": 305,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.2572,
+      0.0,
+      0.9644
+     ],
+     "pivot_monde_m": [
+      -0.2572,
+      0.0,
+      0.9644
+     ],
+     "triangles": 305,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "arme",
+     "parent": "bras_d",
+     "pivot_parent_m": [
+      -0.3215,
+      -0.2893,
+      -0.225
+     ],
+     "pivot_monde_m": [
+      -0.5786,
+      -0.2893,
+      0.7393
+     ],
+     "triangles": 500,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_g",
+     "parent": null,
+     "pivot_parent_m": [
+      0.1768,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.1768,
+      0.0,
+      0.0
+     ],
+     "triangles": 538,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_d",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.1768,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.1768,
+      0.0,
+      0.0
+     ],
+     "triangles": 538,
      "visible_au_depart": true
     }
    ]
@@ -4236,6 +5128,466 @@
       0.0
      ],
      "triangles": 1499,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tuyau.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 1.76,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tonneaux.glb",
+   "triangles_affiches": 1699,
+   "hauteur_totale_m": 1.44,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1699,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/barque.glb",
+   "triangles_affiches": 1700,
+   "hauteur_totale_m": 1.37,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1700,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/cercueil.glb",
+   "triangles_affiches": 1700,
+   "hauteur_totale_m": 2.11,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1700,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/statue.glb",
+   "triangles_affiches": 1299,
+   "hauteur_totale_m": 1.91,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1299,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/chandelier.glb",
+   "triangles_affiches": 1499,
+   "hauteur_totale_m": 1.7,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1499,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/four.glb",
+   "triangles_affiches": 1800,
+   "hauteur_totale_m": 2.65,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1800,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/ratelier.glb",
+   "triangles_affiches": 1300,
+   "hauteur_totale_m": 1.87,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1300,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/wagonnet.glb",
+   "triangles_affiches": 1700,
+   "hauteur_totale_m": 1.12,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1700,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/bibliotheque.glb",
+   "triangles_affiches": 1899,
+   "hauteur_totale_m": 2.45,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1899,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/fauteuil.glb",
+   "triangles_affiches": 1698,
+   "hauteur_totale_m": 1.49,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1698,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/table.glb",
+   "triangles_affiches": 1800,
+   "hauteur_totale_m": 1.17,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1800,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/nid.glb",
+   "triangles_affiches": 2200,
+   "hauteur_totale_m": 0.94,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2200,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/baliste.glb",
+   "triangles_affiches": 1699,
+   "hauteur_totale_m": 0.89,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1699,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/cloche.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 1.33,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/chaines.glb",
+   "triangles_affiches": 1699,
+   "hauteur_totale_m": 2.09,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1699,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/trophee.glb",
+   "triangles_affiches": 1300,
+   "hauteur_totale_m": 2.05,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1300,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/horloge.glb",
+   "triangles_affiches": 1400,
+   "hauteur_totale_m": 2.28,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1400,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/marche.glb",
+   "triangles_affiches": 299,
+   "hauteur_totale_m": 0.02,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 299,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/herse.glb",
+   "triangles_affiches": 1799,
+   "hauteur_totale_m": 1.61,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1799,
      "visible_au_depart": true
     }
    ]

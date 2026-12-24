@@ -3,8 +3,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcPerks.h"
 #include "ArcCharacterBase.h"
 #include "ArcAbilities.h"
+#include "ArcBalanceCore.h"
 #include "ArcHero.generated.h"
 
 class USpringArmComponent;
@@ -18,6 +20,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 	GENERATED_BODY()
 
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
+	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
@@ -49,6 +52,8 @@ public:
 	void RequestCast(int32 Slot);
 	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
 	FVector2D GetShakeOffset() const { return ShakeOffset; }
+	class UArcGuard* GetGuard() const { return Guard; }
+	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
 	bool IsCasting() const { return CastLeft > 0.f; }
@@ -65,14 +70,26 @@ public:
 	void SetSplitView(int32 Players);
 
 	// ----- Serveur -----
-	void AddXP(int32 Amount);
 	void Equip(FName ItemId);
-	void ServerLevelUp() { AddXP(XPToNext()); }
+	/** Rend une part de la ressource (rage, mana, foi, concentration). */
+	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
+	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
+	void ServerLevelUp();
+	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
+	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }
+
+	// ----- Serveur : pouvoirs des améliorations (ArcPerks) -----
+	/** Relevé par un sort, à la moitié de sa vie. */
+	void ReviveWeak(const FVector& At) { Revive(At); Health = MaxHealth * 0.5f; }
+	/** Change le moment où un sort est prêt, chez le joueur aussi. */
+	void SetReady(int32 Slot, double At);
+	float GetDamageScale() const { return DamageScale(); }
+	FArcPerkState PerkState;
 
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
 	UFUNCTION(Client, Reliable)
@@ -100,7 +117,7 @@ public:
 	bool NeedsClassChoice() const { return !bClassChosen; }
 	FLinearColor GetPlayerColor() const;
 	FVector GetAimPoint() const { return AimPoint; }
-	int32 XPToNext() const { return 50 + 35 * (Level - 1); }
+	int32 XPToNext() const { return 100; } // en pour cent de la salle
 
 	/** Banc d'essai (ArcAimRange) : visée simulée et compteur de projectiles au but. */
 	bool bBotAim = false;
@@ -109,6 +126,8 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	uint8 PlayerSlot = 0;
+
+	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source) override;
 
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) override;
@@ -127,6 +146,9 @@ private:
 	/** Retour de coup, seulement chez le joueur qui a frappé. */
 	UFUNCTION(Client, Unreliable)
 	void ClientHitFeedback(bool bHeavy, bool bKilled);
+
+	UFUNCTION(Client, Reliable)
+	void ClientSetReady(int32 Slot, double At);
 
 	/** Visée assistée : corrige discrètement la visée et désigne l'ennemi aidé (peut être nul). */
 	AArcCharacterBase* AssistAim(const FArcAbility& A, FVector& InOutAim);
@@ -176,11 +198,12 @@ private:
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
-	void NovaHit(const FArcAbility& A, float DmgScale);
+	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
 	void StartDash(const FVector& Dir, float Speed, float Duration);
+	void OfferPending();
 	void RollOffers();
 	void OffersChanged();
-	float DamageScale() const { return 1.f + 0.05f * (Level - 1); }
+	float DamageScale() const { return ArcBalance::LevelDamage(Level); }
 	FVector ClampToRange(const FVector& Aim, float Range) const;
 	void FaceTowards(const FVector& Point);
 
@@ -189,6 +212,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UArcGuard> Guard;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcRelicBag> Relics;

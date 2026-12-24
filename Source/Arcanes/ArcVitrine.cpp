@@ -55,6 +55,30 @@ void AArcVitrine::Clean()
 	for (TActorIterator<AArcFx> It(GetWorld()); It; ++It) It->Destroy();
 }
 
+bool AArcVitrine::PlayUpgrade(AArcHero* H, FName Id, const FVector& Ground)
+{
+	for (const FArcClassDef& C : ArcData::Classes())
+	{
+		const FArcUpgradeDef* U = ArcData::FindUpgrade(C.Id, Id);
+		if (!U || U->For.IsNone()) continue;
+		TArray<FName> Spells, Upgrades;
+		Spells.Add(U->For);
+		if (!U->After.IsNone()) Upgrades.Add(U->After);
+		Upgrades.Add(Id);
+		FArcAbility A = ArcData::BuildKit(C.Id, Spells, Upgrades, {}).Abilities[1];
+		if (A.Perk.Echo > 0.f) A.Perk.Echo = 1.f; // dans la vitrine, la chance sourit toujours
+		// un groupe à portée, un autre plus loin ; ils ne font pas mal, et les plus faibles tombent au premier coup
+		const FVector Spots[] = { { 0, 0, 0 }, { 130, 120, 0 }, { 110, -150, 0 }, { 280, 30, 0 }, { -110, 210, 0 }, { 80, 900, 0 }, { 200, 1010, 0 } };
+		for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Spots)); ++i)
+		{
+			AArcMonster::SpawnMonster(GetWorld(), EArcMonsterKind::Gobelin, ArcRules::GroundPoint(GetWorld(), Ground + Spots[i] + FVector(0, 0, 100)), i % 2 ? 30.f : 0.3f, 0.f);
+		}
+		H->ExecuteAbility(A, Ground, nullptr);
+		return true;
+	}
+	return false;
+}
+
 void AArcVitrine::Play(const FString& Name)
 {
 	UWorld* W = GetWorld();
@@ -92,6 +116,7 @@ void AArcVitrine::Play(const FString& Name)
 		A.Id = TEXT("crachat"); A.Form = EArcForm::Projectile; A.Speed = 900; A.Size = 30; A.Element = EArcElement::Poison; A.Color = Arc::ElementColor(EArcElement::Poison); A.Life = 2;
 		AArcProjectile::Launch(W, A, Home + FVector(60, 0, 25), FVector(1, 0, 0), H);
 	}
+	else if (PlayUpgrade(H, FName(*Name), Ground)) {}
 	else
 	{
 		// une cible pour que l'impact se voie ; elle ne bouge pas et ne meurt pas

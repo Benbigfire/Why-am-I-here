@@ -34,7 +34,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Mage** : Trait arcanique, Éclair en chaîne, Nuage d'orage, Boule de feu, Pas de foudre
   - **Clerc** : Masse bénie, Vague, Prière de soin, Marteau sacré, Sanctuaire
   - **Archer** : Tir, Flèche de givre, Flèche explosive, Flèche d'huile, Pluie de flèches
-- **Choix de capacité** à chaque niveau : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
+- **51 améliorations et variantes**, environ 3 par sort. Une amélioration ajoute un pouvoir et se cumule (la salve se répète
+  ailleurs, le marteau revient, un ennemi tué explose) ; une variante change le sort (boule de feu : Soleil lent), une seule par sort.
+- **Choix de capacité** à chaque niveau, proposé à la fin de la manche : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
   En coop, le choix se fait tout seul après 45 secondes.
 - **Butin** : armes (changent l'élément de ton attaque), armures (changent tes règles : la cuirasse d'acier
   protège mais conduit la foudre et te fait couler), reliques (un sort de plus sur la touche D).
@@ -81,7 +83,8 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Bouger | Clic droit (maintenir pour suivre la souris) | Stick gauche |
 | Attaque de base | Clic gauche (maintenir) | RT ou RB (maintenir) |
 | Sorts | Q W E (A et Z marchent aussi sur un clavier AZERTY) | X Y B |
-| Relique | D (ou F) | LB ou LT |
+| Bouclier du guerrier (tenir : bloquer, juste avant le coup : parer) | S, clic molette ou bouton latéral de la souris | LT |
+| Relique | D (ou F) | LB (LT aussi, sauf pour le guerrier) |
 | Roulade | Espace | A |
 | Viser | Souris | Automatique, ou stick droit |
 | Sorts automatiques, oui ou non | | Croix vers le haut |
@@ -156,6 +159,8 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | Fichier | Rôle |
 |---|---|
 | `ArcAbilities` | **Données** : classes, sorts, améliorations, objets. Ajouter du contenu = ajouter une entrée ici. |
+| `ArcUpgrades` | **Données** : améliorations et variantes, et tirage des trois cartes. |
+| `ArcPerkData` / `ArcPerks` | Pouvoirs que les améliorations ajoutent aux sorts, et ce qu'ils font en combat. |
 | `ArcTypes` | Éléments, statuts, couleurs, outils d'affichage. |
 | `ArcCharacterBase` | Vie, statuts, **règles des éléments**, eau (nager / couler), escalade des rebords. |
 | `ArcHero` | Héros joué : caméra de haut, sorts (`ExecuteAbility`), niveaux, équipement. |
@@ -183,7 +188,7 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 (`Projectile`, `Melee`, `Cone`, `Nova`, `Dash`, `Chain`, `Zone`, `Heal`, `Leap`, `BackLeap`, `Blink`)
 et ses paramètres (élément, dégâts, zone laissée...). Une nouvelle forme = un `case` dans `AArcHero::ExecuteAbility`.
 
-**Ajouter une classe** : copie un bloc de classe dans `BuildClasses()` (attaque de base, sorts, deux sorts de départ et améliorations),
+**Ajouter une classe** : copie un bloc de classe dans `BuildClasses()` (attaque de base, sorts, deux sorts de départ) et ajoute ses améliorations dans `ArcUpgrades.cpp`,
 puis donne-lui une silhouette dans `AArcHero::BuildBody`.
 
 **Ajouter un objet** : une ligne `Item(...)` dans `BuildItems()` avec ce qu'il change sur le kit du héros.

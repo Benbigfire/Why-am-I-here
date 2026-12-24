@@ -3,6 +3,7 @@
 #include "ArcHUD.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
+#include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcAbilities.h"
 #include "ArcPlayerController.h"
@@ -60,6 +61,10 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 	const bool bPad = PC && PC->IsUsingGamepad();
 	const FArcClassDef* Def = H->GetClassDef();
+	// à quatre sur un petit écran, les panneaux rétrécissent au lieu de se chevaucher
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	const int32 Seats = Couch && !Couch->IsSplit() ? FMath::Max(1, Couch->Controllers().Num()) : 1;
+	const TGuardValue<float> KeepU(U, FMath::Min(U, Canvas->ClipX / Seats / 464.f));
 	const float X = Cx - 222.f * U, Y = Canvas->ClipY - 196.f * U;
 
 	// portrait sur fond blanc, niveau
@@ -109,9 +114,12 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	}
 
 	const FArcKit& K = H->GetKit();
+	// le bouclier du guerrier est à gauche de l'attaque, comme en solo ; le reste se décale d'une place
+	const float First = H->GetGuard()->CanUse() ? 98.f : 34.f;
+	DrawGuard(H, Bx + 34.f * U, Y + 122.f * U, 32.f * U, bPad, 42.f * U, 0.6f);
 	for (int32 i = 0; i < ArcData::NumSlots; ++i)
 	{
-		const float Sx = Bx + (34.f + i * 64.f) * U, Sy = Y + 122.f * U, R = 32.f * U;
+		const float Sx = Bx + (First + i * 64.f) * U, Sy = Y + 122.f * U, R = 32.f * U;
 		if (!K.Abilities.IsValidIndex(i) || !K.Abilities[i].IsValid())
 		{
 			if (i != ArcData::RelicSlot) Piece(TEXT("losange_verrouille"), Sx - R, Sy - R, 2 * R, 2 * R);

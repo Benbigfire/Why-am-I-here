@@ -1,4 +1,5 @@
 #include "ArcAbilities.h"
+#include "ArcUpgrades.h"
 
 namespace
 {
@@ -14,21 +15,6 @@ namespace
 		A.Damage = Dmg;
 		A.Desc = Desc;
 		return A;
-	}
-
-	FArcAbility* FindAb(FArcKit& K, const TCHAR* Id)
-	{
-		for (FArcAbility& A : K.Abilities)
-		{
-			if (A.Id == FName(Id)) return &A;
-		}
-		return nullptr;
-	}
-
-	FArcUpgradeDef UpFor(const TCHAR* Spell, FArcUpgradeDef U)
-	{
-		U.For = FName(Spell);
-		return U;
 	}
 
 	FArcUpgradeDef Up(const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, TFunction<void(FArcKit&)> Fn, bool bRepeat = false)
@@ -50,7 +36,7 @@ namespace
 		{
 			FArcClassDef C;
 			C.Id = TEXT("guerrier"); C.Name = TEXT("Guerrier"); C.ResourceName = TEXT("Rage");
-			C.Desc = TEXT("Encaisse, charge et étourdit.");
+			C.Desc = TEXT("Bloque et pare au bouclier, charge et étourdit.");
 			C.Health = 260; C.Resource = 100; C.Regen = 12; C.Speed = 560;
 			C.Color = FLinearColor(0.55f, 0.12f, 0.09f); C.Trim = FLinearColor(0.6f, 0.62f, 0.66f);
 
@@ -76,11 +62,7 @@ namespace
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
 			C.Start = { TEXT("charge"), TEXT("tourbillon") };
-			C.Upgrades = {
-				UpFor(TEXT("charge"), Up(TEXT("belier"), TEXT("Bélier"), TEXT("La charge va 50 % plus loin et projette."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("charge"))) { A->Range *= 1.5f; A->Push = 1400; } })),
-				UpFor(TEXT("tourbillon"), Up(TEXT("tempete_lames"), TEXT("Tempête de lames"), TEXT("Le tourbillon frappe 3 fois."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("tourbillon"))) { A->Hits = 3; } })),
-				UpFor(TEXT("marteau"), Up(TEXT("marteau_foudre"), TEXT("Marteau-foudre"), TEXT("Le marteau porte la foudre."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("marteau"))) { A->Element = EArcElement::Lightning; A->Color = Arc::ElementColor(EArcElement::Lightning); } })),
-			};
+			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
 
@@ -116,11 +98,7 @@ namespace
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
 			C.Start = { TEXT("chaine"), TEXT("boule_feu") };
-			C.Upgrades = {
-				UpFor(TEXT("chaine"), Up(TEXT("arc_continu"), TEXT("Arc continu"), TEXT("L'éclair rebondit 2 fois de plus."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("chaine"))) { A->Bounces += 2; } })),
-				UpFor(TEXT("orage"), Up(TEXT("deluge"), TEXT("Déluge"), TEXT("Le nuage d'orage laisse une grande flaque."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("orage"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Puddle; A->LeaveRadius = 600; A->LeaveDuration = 15; } })),
-				UpFor(TEXT("boule_feu"), Up(TEXT("sol_ardent"), TEXT("Sol ardent"), TEXT("La boule de feu laisse le sol en feu."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("boule_feu"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Fire; A->LeaveRadius = 300; A->LeaveDuration = 5; A->LeaveDps = 14; } })),
-			};
+			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
 
@@ -154,11 +132,7 @@ namespace
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
 			C.Start = { TEXT("vague"), TEXT("priere") };
-			C.Upgrades = {
-				UpFor(TEXT("vague"), Up(TEXT("raz_maree"), TEXT("Raz-de-marée"), TEXT("La vague est bien plus large et plus longue."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("vague"))) { A->AngleDeg = 130; A->Range = 1000; } })),
-				UpFor(TEXT("priere"), Up(TEXT("purification"), TEXT("Purification"), TEXT("La prière retire feu, poison, gel et étourdissement."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("priere"))) { A->bCleanse = true; } })),
-				UpFor(TEXT("marteau_sacre"), Up(TEXT("marteau_percant"), TEXT("Marteau perçant"), TEXT("Le marteau sacré traverse les ennemis."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("marteau_sacre"))) { A->bPierce = true; } })),
-			};
+			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
 
@@ -195,11 +169,7 @@ namespace
 
 			C.Abilities = { A0, A1, A2, A3, A4 };
 			C.Start = { TEXT("givre"), TEXT("explosive") };
-			C.Upgrades = {
-				UpFor(TEXT("givre"), Up(TEXT("salve_givre"), TEXT("Salve de givre"), TEXT("La flèche de givre part en éventail de 3."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("givre"))) { A->Count = 3; A->SpreadDeg = 9; } })),
-				UpFor(TEXT("explosive"), Up(TEXT("napalm"), TEXT("Napalm"), TEXT("La flèche explosive laisse le sol en feu."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("explosive"))) { A->bLeaveZone = true; A->LeaveKind = EArcZoneKind::Fire; A->LeaveRadius = 320; A->LeaveDuration = 5; A->LeaveDps = 14; } })),
-				UpFor(TEXT("huile"), Up(TEXT("incendiaire"), TEXT("Flèche incendiaire"), TEXT("Une flèche d'huile sur trois s'enflamme."), [](FArcKit& K) { if (FArcAbility* A = FindAb(K, TEXT("huile"))) { A->IgniteEvery = 3; } })),
-			};
+			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
 		return Out;
@@ -365,11 +335,13 @@ namespace ArcData
 			if (const FArcAbility* A = FindSpell(C->Id, Spells[i])) K.Abilities[1 + i] = *A;
 		}
 
-		for (const FName& U : Upgrades)
+		// les variantes d'abord : une amélioration donne le même résultat, prise avant ou après
+		for (const bool bVariant : { true, false })
 		{
-			if (const FArcUpgradeDef* D = FindUpgrade(C->Id, U))
+			for (const FName& U : Upgrades)
 			{
-				if (D->Apply) D->Apply(K);
+				const FArcUpgradeDef* D = FindUpgrade(C->Id, U);
+				if (D && D->bVariant == bVariant && D->Apply) D->Apply(K);
 			}
 		}
 		for (const FName& Id : ItemIds)
@@ -530,6 +502,14 @@ namespace ArcData
 			Card.Icon = SpellIcon(A->Id);
 			Card.Color = A->Color;
 			Card.Effects = Effects(*A);
+			Card.Type = Old ? EArcCardType::Swap : EArcCardType::Spell;
+			for (int32 i = 1; i <= MaxSpells && Card.Slot == INDEX_NONE; ++i)
+			{
+				const FName Id = Kit.Abilities.IsValidIndex(i) ? Kit.Abilities[i].Id : NAME_None;
+				if (Old ? Id == Old->Id : Id.IsNone()) Card.Slot = i;
+			}
+			Card.About = Old ? Old->Name : FString();
+			if (Old) Card.AboutIcon = SpellIcon(Old->Id);
 		}
 		else if (O.Type == EArcOffer::Element)
 		{
@@ -543,6 +523,10 @@ namespace ArcData
 			Card.Icon = SpellIcon(A.Id);
 			Card.Color = Arc::ElementColor(O.Element);
 			AddElement(Card.Effects, O.Element);
+			Card.Type = EArcCardType::Variant;
+			Card.About = A.Name;
+			Card.AboutIcon = Card.Icon;
+			Card.Slot = 0;
 		}
 		else if (const FArcUpgradeDef* D = FindUpgrade(ClassId, O.Id))
 		{
@@ -561,11 +545,20 @@ namespace ArcData
 				Card.Icon = SpellIcon(D->For);
 				Card.Color = After->Color;
 				Card.Numbers = Numbers(*After, Scale);
+				Card.Before = Numbers(*Before, Scale);
+				if (Card.Before == Card.Numbers)
+				{
+					Card.Before.Reset(); // aucun chiffre ne change : la description suffit, en grand
+					Card.Numbers.Reset();
+				}
+				Card.Type = D->bVariant ? EArcCardType::Variant : EArcCardType::Upgrade;
+				Card.About = Before->Name;
+				Card.AboutIcon = Card.Icon;
+				Card.Slot = Kit.Abilities.IndexOfByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				// seulement ce que l'amélioration ajoute, sinon les effets déjà connus
 				const TArray<FArcEffectInfo> Old = Effects(*Before);
 				Card.Effects = Effects(*After);
 				Card.Effects.RemoveAll([&Old](const FArcEffectInfo& E) { return Old.ContainsByPredicate([&E](const FArcEffectInfo& P) { return P.Icon == E.Icon; }); });
-				if (Card.Effects.Num() == 0) Card.Effects = Old;
 			}
 		}
 		return Card;

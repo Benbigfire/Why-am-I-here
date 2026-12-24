@@ -24,9 +24,9 @@ namespace ArcShop
 		}
 
 		/** Pavés, murs et tapis : on peut poser le magasin dessus ou devant. */
-		bool IsFlat(const char* N)
+		bool IsFlat(const char* Id)
 		{
-			return (N[0] == 'p' && N[1] == 'a' && N[2] == 'v') || (N[0] == 'm' && N[1] == 'u') || (N[0] == 't' && N[1] == 'a' && N[2] == 'p');
+			return (Id[0] == 'p' && Id[1] == 'a' && Id[2] == 'v') || (Id[0] == 'm' && Id[1] == 'u') || (Id[0] == 't' && Id[1] == 'a' && Id[2] == 'p');
 		}
 	}
 
@@ -124,30 +124,30 @@ namespace ArcShop
 
 	std::vector<int> PickStock(const std::vector<int>& Prices, const std::vector<bool>& Skip, unsigned Seed, int Floor)
 	{
-		const int N = int(Prices.size());
-		std::vector<int> Order(N), Out;
-		for (int i = 0; i < N; ++i) Order[i] = i;
+		const int Count = int(Prices.size());
+		std::vector<int> Order(Count), Out;
+		for (int i = 0; i < Count; ++i) Order[i] = i;
 		unsigned S = Seed * 2654435761u + 0x51ED270Bu;
 		if (!S) S = 1;
-		for (int i = N - 1; i > 0; --i)
+		for (int i = Count - 1; i > 0; --i)
 		{
 			S ^= S << 13; S ^= S >> 17; S ^= S << 5;
 			std::swap(Order[i], Order[S % unsigned(i + 1)]);
 		}
-		if (N == 0) return Out;
+		if (Count == 0) return Out;
 		// chaque étage continue le catalogue mélangé là où le précédent s'est arrêté
 		const int From = (std::max(1, Floor) - 1) * Stands;
-		for (int k = 0; k < N && int(Out.size()) < Stands; ++k)
+		for (int k = 0; k < Count && int(Out.size()) < Stands; ++k)
 		{
-			const int I = Order[(From + k) % N];
+			const int I = Order[(From + k) % Count];
 			if (!Skip[I]) Out.push_back(I);
 		}
 		// toujours au moins une petite relique, pour que personne ne reparte les mains vides
 		if (int(Out.size()) == Stands && std::none_of(Out.begin(), Out.end(), [&](int I) { return Prices[I] <= PriceSmall; }))
 		{
-			for (int k = 0; k < N; ++k)
+			for (int k = 0; k < Count; ++k)
 			{
-				const int I = Order[(From + k) % N];
+				const int I = Order[(From + k) % Count];
 				if (!Skip[I] && Prices[I] <= PriceSmall) { Out.back() = I; break; }
 			}
 		}

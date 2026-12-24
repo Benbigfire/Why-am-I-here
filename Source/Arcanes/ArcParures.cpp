@@ -7,6 +7,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
+static TAutoConsoleVariable<int32> CVarArcParures(TEXT("arc.Parures"), 0,
+	TEXT("Pièces des améliorations sur le héros : 0 = cachées tant que leur nouveau style n'est pas choisi (les armes élémentaires restent), 1 = visibles."));
 static TAutoConsoleVariable<float> CVarArcParuresLueur(TEXT("arc.ParuresLueur"), 6.f,
 	TEXT("Lueur des parures et des armes élémentaires (12 = comme les yeux)."));
 
@@ -132,7 +134,7 @@ UMaterialInstanceDynamic* UArcParures::Wear(UArcModel* Model, FName ClassId, con
 	for (const FName& Id : Upgrades)
 	{
 		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Id);
-		if (!U || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
+		if (CVarArcParures.GetValueOnGameThread() == 0 || !U || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
 		Worn.Add(Id);
 		Worn.Add(U->For);
 	}

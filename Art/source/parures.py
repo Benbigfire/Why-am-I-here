@@ -20,7 +20,7 @@ def flamme(p,loc,h,r,rot=(0,0,0),c=FEU,c2=JAUNE,s=1):
     tube([(0,-r*.35,-r*.3),(s*r*.1,-r*.5,h*.22),(-s*r*.15,-r*.3,h*.55)],[r*.5,r*.68,.004],lu(c2,.7),e,res=3); return e
 def eclair(p,loc,rot,l,w,m=None,n=3,th=None):
     """éclair de bande dessinée : des biais larges qui se rejoignent par un cran, une pointe au bout"""
-    G=[];Q=[]
+    G=[];Q=[]; n=max(2,min(n,int(l/(w*1.25))))  # crans trop serrés = on dirait une plume
     for i in range(n):
         z0,z1=l*i/n,l*(i+1)/n; k=w*(.62-.4*i/n); d=w*.42; f=i==n-1
         G+=[(-d-k*.5+w*.25*(i>0),z0)]; Q+=[(-d+k+w*.25*(i>0),z0)]
@@ -109,7 +109,7 @@ def guerrier(A):
     for q,z in((-1,.42),(1,.66),(-1,.88)): flamme(e,(q*.11,0,z),.26,.06,(0,q*34,0),s=q)
     e=A('arme_froid','weapon'); garde(e); cristal(e,(0,0,.2),(0,0,0),.17,1.2,lu(GLACE,.25))
     for q,z,l in((-1,.3,.42),(1,.46,.4),(-1,.72,.3),(1,.86,.26)): cristal(e,(q*.05,0,z),(0,q*36,0),.075,l,lu(GIVRE,.3))
-    e=A('arme_foudre','weapon'); garde(e); eclair(e,(0,0,.16),(0,0,0),1.2,.4,lu(ECLAIR,.55),4,.08); eclair(e,(.08,0,.5),(0,58,0),.36,.17,None,2); eclair(e,(-.06,0,.8),(0,-52,0),.32,.15,None,2)
+    e=A('arme_foudre','weapon'); garde(e); eclair(e,(0,0,.16),(0,0,0),1.2,.32,lu(ECLAIR,.55),3,.08); eclair(e,(.08,0,.5),(0,58,0),.36,.17,None,2); eclair(e,(-.06,0,.8),(0,-52,0),.32,.15,None,2)
     e=A('arme_eau','weapon'); garde(e); etend(e,[(0,0,.14),(-.05,0,.5),(.06,0,.88),(.0,0,1.2),(.2,0,1.36),(.34,0,1.2),(.24,0,1.1)],[.1,.14,.13,.12,.085,.05,.015],lu(EAU,.2),scale=(1,.6,1))
     for q,z in((-1,.42),(1,.78)): etend(e,[(q*.04,0,z),(q*.2,0,z+.16),(q*.3,0,z+.06)],[.08,.06,.01],mat(ECUME,.4),scale=(1,.6,1))
     for x,z,r in((.22,1.5,.05),(-.2,1.12,.045),(.26,.5,.04)): boule(e,(x,0,z),r,mat(ECUME,.3))

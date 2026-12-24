@@ -24,7 +24,7 @@ static const FKind Kinds[] = {   // mêmes valeurs que ArcMonster.cpp, et que la
 static const int BossXP[] = { 300, 200, 45, 45, 400 };
 
 // Réglé pour retrouver l'essai du 23 décembre en jeu (robot seul, manches 2, 3, 5, 6, 7 : 357 s, environ 3 500 points de vie perdus)
-static float HeroHit = 11.f, HeroBurst = 11.f, Dodge = 0.8f, CardPower = 0.06f;
+static float HeroHit = 11.f, HeroBurst = 11.f, Dodge = 0.8f, OldCard = 0.06f, NewCard = 0.12f; // force gagnée par carte : avant, et avec les vraies améliorations de sorts
 
 struct FRules
 {
@@ -33,7 +33,7 @@ struct FRules
 	int Count(int R, int H) const { return bOld ? std::min(8 + R * 4, 44) + 3 * (H - 1) : ArcBalance::FoeCount(R, H, T); }
 	float XP(int B, int R, int H) const { return bOld ? float(B) : std::round(ArcBalance::XPFor(B, R, H, T)); }
 	int Need(int L) const { return bOld ? 50 + 35 * (L - 1) : ArcBalance::XPToNext(L, T); }
-	float Damage(int L) const { return (bOld ? 1.f + .05f * (L - 1) : ArcBalance::LevelDamage(L, T)) * (1 + CardPower * (L - 1)); }
+	float Damage(int L) const { return bOld ? (1.f + .05f * (L - 1)) * (1 + OldCard * (L - 1)) : ArcBalance::LevelDamage(L, T) * std::pow(1 + NewCard, float(L - 1)); }
 };
 
 struct FRow { double Foes = 0, Time = 0, Peak = 0, Near = 0, Lost = 0, Levels = 0, Level = 0, Power = 0; };   // une manche, en moyenne
@@ -282,6 +282,21 @@ int main(int Argc, char** Argv)
 		{
 			const auto A = Tower(Old, H, 12, true), B = Tower(New, H, 12, true);
 			printf("\n=== %d heros, avant\n", H); Print(A); printf("=== %d heros, maintenant\n", H); Print(B); Judge(A, B, true, true);
+		}
+		return 0;
+	}
+	if (Mode == "niveaux")
+	{
+		// tout le reste fixé : quelle part de dégâts par niveau garde la force d'avant devant les boss ?
+		for (float L = .02f; L < .181f; L += .02f)
+		{
+			FRules New; New.T.LevelDamage = L; double S = 0; printf("%.2f :", L);
+			for (int H : { 1, 2, 4 })
+			{
+				const auto A = Tower(Old, H, 24, false), B = Tower(New, H, 24, false); S += Judge(A, B, false);
+				printf("  %d heros", H); for (int R = 4; R <= 20; R += 4) printf(" %.2f", B[R].Power / A[R].Power);
+			}
+			printf("  -> %.2f\n", S);
 		}
 		return 0;
 	}

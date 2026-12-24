@@ -12,5 +12,7 @@ seule leur expérience compte. C'est une approximation du jeu, pas le jeu.
 Ce que cherche le hill climb est écrit dans `Judge` : 20 à 30 % d'ennemis en moins aux deux premiers étages, montée sans grosse
 marche, jamais plus d'un niveau par manche, héros aussi forts qu'avant devant chaque boss, combats ni plus longs ni plus durs.
 
-Hypothèse : chaque carte rend un héros 6 % plus fort (`CardPower`). Si les améliorations deviennent plus fortes, la relever et relancer.
+Hypothèse : une carte rend un héros 12 % plus fort (`NewCard`, mesuré sur les améliorations de sorts en manches simulées), contre
+6 % avant (`OldCard`). `./equilibre niveaux` compare les dégâts par niveau : 5 % garde à peu près la force d'avant devant les boss.
+Le magasin n'est pas compté.
 Les valeurs des ennemis et la table des apparitions sont recopiées du jeu en haut du fichier : les tenir à jour.

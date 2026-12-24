@@ -22,7 +22,7 @@ namespace ArcBalance
 		float MateLast = 3.75f;     // et à la dernière
 		float XPFirst = 110.f;      // expérience du niveau 1 au niveau 2
 		float XPStep = 80.f;        // ce que chaque niveau demande de plus que le précédent
-		float LevelDamage = 0.175f; // dégâts gagnés par niveau
+		float LevelDamage = 0.05f;  // dégâts gagnés par niveau
 	};
 	inline constexpr FTuning Game{};
 

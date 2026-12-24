@@ -143,7 +143,7 @@ bool AArcCharacterBase::HasStatus(EArcStatus S) const
 
 bool AArcCharacterBase::CanAct() const
 {
-	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen);
+	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen) && !HasStatus(EArcStatus::Dancing);
 }
 
 bool AArcCharacterBase::IsConductive() const
@@ -181,8 +181,8 @@ void AArcCharacterBase::FloatText(const FString& Text, const FLinearColor& Color
 void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 {
 	if (!HasAuthority() || bDead || Duration <= 0.f) return;
-	if (bBoss && (S == EArcStatus::Stunned || S == EArcStatus::Frozen)) Duration *= 0.4f;
-	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed)) return;
+	if (bBoss && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing)) Duration *= 0.4f;
+	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed || S == EArcStatus::Dancing)) return;
 	if (S == EArcStatus::Wet && bFireCreature)
 	{
 		Douse();
@@ -191,7 +191,7 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 	if (S == EArcStatus::Burning && (bFireCreature || bFireImmune || HasStatus(EArcStatus::Shielded))) return;
 	if (S == EArcStatus::Frozen && bFireCreature) return;
 	if (S == EArcStatus::Poisoned && bBones) return;
-	if ((S == EArcStatus::Stunned || S == EArcStatus::Frozen) && !HasStatus(S))
+	if ((S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing) && !HasStatus(S))
 	{
 		FloatText(Arc::StatusName(S), Arc::StatusColor(S));
 	}
@@ -517,6 +517,7 @@ void AArcCharacterBase::UpdateMovementSpeed()
 	if (HasStatus(EArcStatus::Chilled)) K *= 0.6f;
 	if (HasStatus(EArcStatus::Slowed)) K *= 0.5f;
 	if (HasStatus(EArcStatus::Frenzy)) K *= 1.15f;
+	if (HasStatus(EArcStatus::Haste)) K *= 1.18f;
 	if (bInWater && !bDeep && !bAquatic) K *= 0.75f;
 	if (bSinking) K *= 0.35f;
 	if (!CanAct()) K = 0.f;

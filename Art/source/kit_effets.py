@@ -864,6 +864,74 @@ def pan_choc(e):
     petrir(e, .02, .028, 10, .1, .035, 3.2)
 
 
+# ---- musicien : notes, pinata et piste de danse ----
+@piece(420)
+def note(e):
+    """Croche, face a -X (la camera). Claire, le jeu la teinte."""
+    sph((0, -.12, -.33), (.13, .2, .15), P(), e, rot=(24, 0, 0), wob=.02, seg=16)
+    tube([(0, .05, -.3), (0, .055, .1), (0, .05, .46)], [.07, .065, .075], P(), e, res=3, wob=.01)
+    tube([(0, .05, .44), (0, .2, .3), (0, .33, .14), (0, .27, -.06)], [.075, .085, .06, .012], P(), e, res=4, wob=.01)
+
+
+@piece(620)
+def croches(e):
+    """Deux croches liees, face a -X."""
+    for y, z in ((-.33, -.36), (.2, -.28)):
+        sph((0, y, z), (.12, .17, .13), P(), e, rot=(24, 0, 0), wob=.02, seg=16)
+        tube([(0, y + .14, z + .03), (0, y + .145, z + .4), (0, y + .14, z + .72)], [.065, .06, .065], P(), e, res=3, wob=.01)
+    tube([(0, -.21, .35), (0, .07, .42), (0, .36, .44)], [.09, .085, .09], P(), e, res=4, wob=.01)
+
+
+@piece(3800)
+def pinata(e):
+    """Petit ane en papier frise, une bande de couleur par rang, pendu a sa ficelle. Deja colore."""
+    C = ['#e8345a', '#ffb02a', '#1fb09a', '#f06ab8', '#7cc23a', '#f4722a']
+    # corps : anneaux franges, du derriere vers le poitrail
+    for i in range(7):
+        x = -.36 + .115 * i; r = .2 + .05 * math.sin(math.pi * (i + .6) / 7.2)
+        lathe([(.0005, -.075), (r * .92, -.075), (r * 1.08, .03), (r * .9, .075), (.0005, .08)], T(C[i % 6]), e, seg=18, rot=(0, 90, 0), loc=(x, 0, 0), wob=.03)
+    for k, (x, y) in enumerate(((-.27, -.13), (-.27, .13), (.24, -.13), (.24, .13))):
+        for j in range(3):
+            lathe([(.0005, 0), (.1, 0), (.075, .13), (.0005, .13)], T(C[(j * 2 + k) % 6]), e, seg=12, loc=(x, y, -.5 + .11 * j), wob=.025)
+    # cou, tete, museau
+    for j in range(3):
+        sph((.36 + .065 * j, 0, .14 + .11 * j), (.15, .13, .1), T(C[(j + 2) % 6]), e, wob=.04, seg=16)
+    sph((.6, 0, .44), (.2, .155, .15), T('#1fb09a'), e, rot=(0, 18, 0), wob=.03, seg=18)
+    sph((.77, 0, .36), (.11, .125, .11), T('#ffe39a'), e, wob=.03, seg=16)
+    for q in (-1, 1):
+        sph((.68, q * .125, .5), (.045, .035, .055), T('#ffffff'), e, wob=0, seg=12)
+        sph((.71, q * .15, .5), (.022, .018, .032), T('#1c1420'), e, wob=0, seg=10)
+        sph((.86, q * .05, .39), (.02, .02, .024), T('#8a3a2a'), e, wob=0, seg=8)
+        tube([(.5, q * .09, .55), (.44, q * .15, .7), (.4, q * .19, .86)], [.05, .065, .012], T('#f06ab8'), e, res=4, wob=.02)
+    for j in range(5):
+        sph((.5 - .07 * j, 0, .62 - .1 * j), (.06, .045, .075), T(C[(j * 5) % 6]), e, wob=.05, seg=10)
+    tube([(-.44, 0, .05), (-.58, 0, .02), (-.62, 0, -.16)], [.04, .035, .07], T('#e8345a'), e, res=4, wob=.04)
+    tube([(0, 0, .2), (.02, 0, .8), (0, 0, 2.6)], [.022, .02, .02], T('#d8c090'), e, res=2, wob=.01)
+    for q in (-1, 1):
+        tube([(0, 0, .3), (.02, q * .13, .4), (0, q * .15, .25)], [.03, .05, .02], T('#ffb02a'), e, res=3, wob=.02)
+
+
+@piece(360)
+def bonbon(e):
+    """Bonbon dans son papier. Clair, le jeu le teinte."""
+    sph((0, 0, 0), (.24, .2, .2), P(), e, wob=.03, seg=14)
+    for q in (-1, 1):
+        lathe([(.03, 0), (.05, .06), (.19, .24), (.16, .25), (.0005, .12)], P(), e, seg=10, rot=(0, q * 90, 0), loc=(q * .19, 0, 0), wob=.05)
+
+
+@piece(1500)
+def piste(e):
+    """Piste de danse ronde, rayon 1 : dalles de pate de toutes les couleurs. Deja coloree, plate."""
+    C = ['#8f2f45', '#a8752a', '#1f6f66', '#98502a', '#8a4470', '#54782f']
+    lathe([(.0005, 0), (1., 0), (1.02, .02), (.98, .035), (.0005, .035)], T('#3a2028'), e, seg=40, wob=.004)
+    lathe([(.0005, .03), (.17, .03), (.16, .065), (.0005, .07)], T('#b89a58'), e, seg=16, wob=.005)
+    for a, b, n in ((.2, .44, 6), (.47, .7, 12), (.73, .95, 18)):
+        for i in range(n):
+            u, v = 2 * math.pi * (i + .06) / n, 2 * math.pi * (i + .94) / n
+            pts = [(r * math.cos(t), r * math.sin(t)) for r, t in ((a, u), (b, u), (b * 1.015, (u + v) / 2), (b, v), (a, v), (a, (u + v) / 2))]
+            poly(pts, .035, T(C[(i + int(a * 10)) % 6]), e, loc=(0, 0, .045), rot=(-90, 0, 0), bevel=.008)
+
+
 for n_, t_ in (('pan_feu', ((1.35, .62, .5), (.62, .4, .5))), ('pan_choc', ((.72, .66, .64), (1.2, 1.18, 1.15)))):
     RETOUCHE[n_] = marbrer(*t_, vert=.62 if n_ == 'pan_feu' else 9.)
 RETOUCHE['pan_eau'] = peindre_eau

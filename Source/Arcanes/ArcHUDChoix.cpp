@@ -253,8 +253,8 @@ void AArcHUD::DrawTallCard(const FArcCard& C, float X, float Y, float H, FName B
 	Piece(TEXT("choix"), X, Y, W, H * U);
 	DrawTypeTab(C.Type, X + 16 * U, Y + 14 * U, 288.f * U);
 	float Ty = Y + 66 * U;
-	Piece(TEXT("illustration"), Ix, Ty, In, 118.f * U, ChoixPlate(C.Color));
-	Icon(C.Icon, Mx, Ty + 59 * U, 122.f * U, C.Color);
+	Piece(TEXT("illustration"), Ix, Ty, In, 118.f * U, ChoixPlate(C.Color) * FLinearColor(0.45f, 0.45f, 0.45f, 1.f)); // foncé : les icônes dorées ressortent aussi
+	Icon(Tex(C.Icon) || C.AboutIcon.IsNone() ? C.Icon : C.AboutIcon, Mx, Ty + 59 * U, 122.f * U, C.Color);
 	if (!Badge.IsNone()) Icon(Badge, Mx + 58 * U, Ty + 90 * U, 56.f * U, C.Color);
 	Ty += 146 * U;
 	Say(C.Name, Mx, Ty, 32.f * U, ChoixBone, 0.5f, false, In);
@@ -272,8 +272,16 @@ void AArcHUD::DrawTallCard(const FArcCard& C, float X, float Y, float H, FName B
 	Ty += 54 * U;
 	if (!C.Before.IsEmpty())
 	{
-		Say(TEXT("Avant : ") + C.Before, Mx, Ty - 4 * U, 18.f * U, ChoixSoft * FLinearColor(0.6f, 0.6f, 0.6f, 1.f), 0.5f, false, In, true);
-		Say(TEXT("Après : ") + C.Numbers, Mx, Ty + 18 * U, 21.f * U, ChoixGold, 0.5f, false, In);
+		// la même durée des deux côtés n'apprend rien : sans elle, les chiffres restent grands
+		FString Was = C.Before, Now = C.Numbers;
+		const int32 WasAt = Was.Find(TEXT(" pendant ")), NowAt = Now.Find(TEXT(" pendant "));
+		if (WasAt != INDEX_NONE && NowAt != INDEX_NONE && Was.Mid(WasAt) == Now.Mid(NowAt))
+		{
+			Was.LeftInline(WasAt);
+			Now.LeftInline(NowAt);
+		}
+		Say(TEXT("Avant : ") + Was, Mx, Ty - 4 * U, 18.f * U, ChoixSoft * FLinearColor(0.6f, 0.6f, 0.6f, 1.f), 0.5f, false, In, true);
+		Say(TEXT("Après : ") + Now, Mx, Ty + 18 * U, 21.f * U, ChoixGold, 0.5f, false, In);
 	}
 	else Say(C.Numbers, Mx, Ty + 8 * U, 22.f * U, ChoixGold, 0.5f, false, In);
 	const int32 N = FMath::Min(2, C.Effects.Num());

@@ -410,10 +410,69 @@ def _():
 def _():
     M=clay('#f2e4cc','#dcc49c','#fff6e4',emit=.08)
     for x,s in((-.42,.8),(.34,1.)): puff([(x-.38*s,.86*s),(x+.02*s,.86*s),(x+.52*s,0),(x+.02*s,-.86*s),(x-.38*s,-.86*s),(x+.08*s,0)],.34,M,bevel=.12,wob=.02)
+# ================================================================ MUSICIEN
+def croche(m,x,z,s,rot=0,y=0.,double=False,t=1.):
+    """note de musique, simple ou double"""
+    g=grp(rot,(x,y,z),s=s)
+    def tete(u,v): h=sph((u,0,v),(.3,.2,.22),m,wob=.02); h.rotation_euler=(0,math.radians(-22),0); par(h,g)
+    if double:
+        for u,v in((-.5,-.62),(.36,-.46)): tete(u,v); par(bow([(u+.22,0,v+.02),(u+.22,0,v+1.16)],[.085*t,.085*t],m),g)
+        par(bow([(-.3,0,.5),(.14,0,.6),(.6,0,.68)],[.16,.16,.16],m),g)
+    else: tete(-.16,-.62); par(bow([(.06,0,-.6),(.06,0,.8)],[.09*t,.1*t],m),g); par(bow([(.06,0,.78),(.34,0,.46),(.56,0,.18),(.46,0,-.14)],[.14,.15,.1,.02],m),g)
+    return g
+def tige(m,x,z,s,rot,ruban):
+    """maraca"""
+    g=grp(rot,(x,0,z),s=s); par(bow([(0,0,-.95),(0,0,-.1)],[.09,.075],wood()),g); par(sph((0,0,-.97),(.13,.12,.1),ruban,wob=.02),g); par(sph((0,0,.35),(.44,.42,.54),m,wob=.03),g)
+    for z_,r in((.12,.4),(.55,.41)): par(torus((0,0,z_),r,.055,ruban),g)
+    for i in range(5): par(sph((-.3+.15*i,-.4+.05*abs(i-2),.34+.06*(i%2)),(.06,.04,.08),cream()),g)
+@ico('sorts','T_Sort_accord','#ffd060')
+def _():
+    from chars import guitare
+    for r,w in((.7,.05),(.92,.065)):
+        for a in(-28,152): arcband(r,a-26,a+26,w,clay('#ffd257','#ffb52e','#fff0b0',emit=.25),y=.4)
+    guitare(grp(-38,(.17,-.1,.13)),1.12)
+@ico('sorts','T_Sort_notes','#ff6060')
+def _():
+    M=clay('#e8302a','#ff6a3a','#b81a24',emit=.08); croche(M,.22,.06,1.,8,double=True,t=1.2)
+    for q in(.42,.02,-.4): trail([(-1.02,q-.34),(-.7,q-.2),(-.36,q-.05)],.09,clay('#ff9a4a','#ffd08a',emit=.2),y=.35)
+    star(.84,.66,.24,fireY(),y=-.5,n=6,k=.45,th=.1)
+@ico('sorts','T_Sort_danse','#ff80c0')
+def _():
+    tige(clay('#e8347a','#ff6aa8','#c01a5a'),.2,.02,.92,34,gold()); tige(clay('#1fae9a','#4fd8c0','#158a80'),-.2,.02,.92,-34,gold())
+    for s in(-1,1): arcband(.95,(-20 if s>0 else 160),(20 if s>0 else 200),.06,clay('#ffd257','#fff0b0',emit=.25),y=.2,c=(0,.2))
+@ico('sorts','T_Sort_pinata','#ffb060')
+def _():
+    sys.path.insert(0,os.path.join(RACINE,'..','source')); import kit_effets as K
+    e=empty('p',None,(-.16,0,-.2),(6,-8,-24),1.42); K.PIECES['pinata'][0](e)
+    for x,z,c in((-.86,-.72,'#ffb02a'),(.8,-.72,'#7cc23a'),(-.9,.62,'#f06ab8')): sph((x,-.3,z),(.09,.09,.09),clay(c),wob=.03)
+@ico('sorts','T_Sort_grito','#ffc040')
+def _():
+    P_=clay('#c98a4a','#e0a868','#a86a30'); N=clay('#3a0a12','#22060c',prints=0)
+    sph((0,.1,-.28),(.5,.3,.52),clay('#1f8f8a','#38b8ae','#156a68'),wob=.03); sph((0,-.12,-.32),(.37,.2,.4),N); sph((0,-.27,-.52),(.22,.1,.13),clay('#ff8a90','#e2606c'))
+    for i in(-1,0,1): par(box((i*.15,-.3,-.04),(.14,.08,.12),cream(),bevel=.03,sub=1),grp())
+    for s in(-1,1):
+        bow([(s*.02,-.42,.12),(s*.26,-.48,.22),(s*.56,-.4,.08),(s*.74,-.34,-.2),(s*.82,-.3,-.52)],[.13,.17,.13,.08,.012],P_,wob=.02)
+        for a,l in((62,.36),(35,.4),(8,.34)): t=math.radians(a); bow([(s*.78*math.cos(t),.1,.12+.62*math.sin(t)),(s*(.78+l)*math.cos(t),.1,.12+(.62+l)*math.sin(t))],[.03,.085],clay('#ffc02a','#ff930f','#ffe98a',emit=.3))
+@ico('sorts','T_Sort_fiesta','#ffb040')
+def _():
+    from chars import sombrero
+    g=empty('s',None,(0,0,-.34),(24,10,0),1.55); sombrero(g,.55,.13,.42)
+    croche(clay('#ff5f9a','#e8347a',emit=.08),-.66,.56,.36,-12,y=-.3); croche(clay('#35d0b8','#1fae9a',emit=.08),.66,.62,.36,12,y=-.3,double=True)
+    for i,c in enumerate(('#ffd257','#ff5f3a','#7cc23a','#4f9af0','#ffd257')): par(box((-.3+.16*i,-.3,.72+.13*(i%2)),(.1,.04,.1),clay(c),bevel=.02),grp(0))
+@E_('Haste','#ffd890')
+def _():
+    M=clay('#f6d880','#ffe9a8','#e0b850',emit=.12); croche(M,.3,.02,1.05,12,t=1.25)
+    for z,l in((.42,.5),(.0,.66),(-.42,.5)): bow([(-.24-.1*abs(z),0,z),(-.36-l,0,z)],[.12,.02],M)
+@E_('Dancing','#ff90e0')
+def _():
+    M=clay('#f070c8','#ff9ae0','#d048a8',emit=.10); croche(M,0,-.02,.82,-8,double=True,t=1.3)
+    for s in(-1,1): arcband(.9,(-24 if s>0 else 156),(24 if s>0 else 204),.08,M)
 # ================================================================
-if __name__=='__main__':
+def principal():
+    """dessine les icônes demandées en argument, ou toutes"""
     a=sys.argv[1:]; br='--brouillon' in a; a=[x for x in a if x[0]!='-']
     for n,(d,f,t,o,s,c) in ICO.items():
         if a and not any(n==x or n.split('_',2)[2]==x or d==x for x in a): continue
         reset_(); lights(t); f(); p=os.path.join('/home/user/out/br' if br else RACINE,d,n+'.png'); os.makedirs(os.path.dirname(p),exist_ok=True)
         shoot(p,256 if br else s,20 if br else (64 if s>=512 else 96),cam=c,outline=o); print('OK',n,flush=True)
+if __name__=='__main__': principal()

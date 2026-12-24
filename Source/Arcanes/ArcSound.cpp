@@ -337,6 +337,25 @@ namespace ArcSynth
 			AddNoise(B, 0.05f, 0.2f, 1500.f, 6000.f, [](float T) { return 0.35f * Env(T, 0.005f, 0.05f); });
 			return ToPCM(B, 0.85f);
 		}
+		// Accord de do gratté : une corde pincée est un bruit bref qui tourne en boucle et s'adoucit (Karplus et Strong).
+		case EArcSfx::Guitar:
+		{
+			FSynth B(1.1f, 32);
+			const float Strings[] = { 130.8f, 164.8f, 196.f, 261.6f, 329.6f };
+			for (int32 s = 0; s < 5; ++s)
+			{
+				TArray<float> Loop;
+				Loop.SetNumZeroed(FMath::RoundToInt32(SR / Strings[s]));
+				for (float& V : Loop) V = B.Noise();
+				const int32 Start = int32(s * 0.018f * SR); // le pouce passe d'une corde à l'autre
+				for (int32 i = Start, k = 0; i < B.Num(); ++i, k = (k + 1) % Loop.Num())
+				{
+					B.S[i] += Loop[k] * FMath::Exp(-(i - Start) / (0.45f * SR));
+					Loop[k] = 0.4985f * (Loop[k] + Loop[(k + 1) % Loop.Num()]);
+				}
+			}
+			return ToPCM(B, 0.6f);
+		}
 		default:
 			break;
 		}

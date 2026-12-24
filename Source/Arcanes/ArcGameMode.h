@@ -1,5 +1,5 @@
-// Boucle de jeu coop : manches de monstres de plus en plus nombreuses, boss toutes les 5 manches
-// (la Matriarche, puis Vorgath, puis les deux reviennent plus forts), butin entre les manches. Sans fin.
+// Boucle de jeu coop : une manche par salle. Salle nettoyée, un niveau, la grille s'ouvre et l'on monte à la suivante ;
+// le boss attend en haut de l'étage, puis l'escalier mène à l'étage du dessus. Sans fin.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -39,6 +39,10 @@ private:
 	/** Le maître de l'étage : la Matriarche au fond, Vorgath au sommet, un gardien entre les deux. */
 	void StartBoss();
 	void EndRound();
+	/** Grille ouverte : la manche suivante commence quand le groupe est dans la salle suivante. */
+	void UpdateClimb();
+	/** Place dans la salle en cours les héros vivants qui n'y sont pas. */
+	void GatherHeroes();
 	void Defeat();
 	void ResetRun();
 	void OpenStairs();
@@ -63,9 +67,11 @@ private:
 	TArray<EArcMonsterKind> Queue;
 	float SpawnCd = 0.f;
 	int32 ChampionsLeft = 0;  // champions encore à venir dans cette manche
+	int32 RoomFoes = 0; // ennemis de la salle en cours
 	bool bWantLurker = false; // très rare : un monstre de cette manche ira se cacher
 	float LurkerAlone = 0.f;
 	double NextPhase = 0.0;
+	double ClimbEnd = 0.0; // les retardataires sont amenés dans la salle suivante (0 : personne n'y est encore)
 	bool bWaitingNext = true;
 	bool bRestartAsked = false;
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;

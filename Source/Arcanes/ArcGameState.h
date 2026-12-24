@@ -65,6 +65,14 @@ public:
 	UPROPERTY(Replicated)
 	bool bStairsOpen = false;
 
+	/** Salle en cours (0 à 3 : combats, 4 : boss). */
+	UPROPERTY(Replicated)
+	int32 Room = 0;
+
+	/** Grille ouverte vers la salle suivante (-1 : tout est fermé, on se bat). */
+	UPROPERTY(Replicated)
+	int32 OpenGate = -1;
+
 	/** Héros réunis sur l'escalier / héros vivants (pour l'ATH). */
 	UPROPERTY(Replicated)
 	uint8 OnStairs = 0;

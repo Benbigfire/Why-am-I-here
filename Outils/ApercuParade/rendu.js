@@ -30,7 +30,7 @@ const arrow=new T.Group(); {const c=new T.Mesh(new T.CylinderGeometry(.035,.035,
 let fx={k:'',t:9,z:0};
 window.size=(w,h)=>r.setSize(w,h); window.count=()=>D[0].frames.length;
 async function show(d,i,n){ const f=d.frames[i]; for(const k in models)models[k].root.visible=false;
-  for(const x of f.a){const m=await model(x.m); m.root.visible=true; pose(m,x,x.m==='guerrier'?d.heros:d.noms);}
+  for(const x of f.a){const m=await model(x.m); m.root.visible=true; pose(m,x,x.p.length===d.heros.length?d.heros:d.noms);}
   if(f.fx)fx={k:f.fx,t:0,z:f.fx==='mort'?6.2:f.fx==='taille'?1.5:.95}; else fx.t+=1/30;
   const u=fx.t/(fx.k==='pare'?.38:.24), on=u<1&&f.s!==undefined; ring.visible=on&&fx.k==='pare'; ring.position.set(0,.06,0); ring.scale.setScalar(.4+2.1*Math.sqrt(u)); ring.material.opacity=1-u;
   bits.forEach((m,j)=>{ m.visible=on&&j<(fx.k==='pare'?16:7); m.material.color.set(fx.k==='bloque'?'#b8c4d8':'#ffd98a'); const q=(fx.k==='pare'?1.6:.7)*m.u*Math.sqrt(u); m.position.set(Math.cos(m.a)*q,1.05+Math.sin(m.a)*q*.7,fx.z+.2*q); m.scale.setScalar((1-u)*(fx.k==='pare'?1.6:1)); m.rotation.set(m.a,m.a,0); });

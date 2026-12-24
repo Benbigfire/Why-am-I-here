@@ -20,7 +20,8 @@ namespace ArcDemoScenes
 	enum EScene { Preparation, Guerrier, Mage, Clerc, Archer, EauFeu, Follet, Pieuvre, Dragon, Fin };
 	const TCHAR* const Names[] = { TEXT("preparation"), TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer"), TEXT("eaufeu"), TEXT("follet"), TEXT("pieuvre"), TEXT("dragon"), TEXT("fin") };
 	const float Lengths[] = { 1.5f, 5.f, 5.f, 5.f, 5.f, 6.f, 7.f, 16.f, 14.f, 999.f };
-	const FVector Stand(2000.f, 1700.f, 0.f);
+	/** Au sec, dans la salle du boss. */
+	FVector Stand() { return AArcArena::BossSpot() + FVector(-300.f, -900.f, 0.f); }
 }
 
 AArcDemo::AArcDemo()
@@ -58,7 +59,7 @@ void AArcDemo::Begin(AArcHero* H)
 	const TCHAR* Class = Scene == Mage || Scene == Dragon ? TEXT("mage") : Scene == Clerc || Scene == EauFeu || Scene == Follet ? TEXT("clerc") : Scene == Archer || Scene == Pieuvre ? TEXT("archer") : TEXT("guerrier");
 	H->SetClass(Class);
 
-	FVector At = Scene == Pieuvre ? FVector(-1250.f, -900.f, 0.f) : Stand;
+	FVector At = Scene == Pieuvre ? AArcArena::PoolCenter() + FVector(-850.f, 0.f, 100.f) : Stand();
 	At.Z = ArcRules::FloorZ(W, At) + H->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 5.f;
 	H->SetActorLocationAndRotation(At, FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
 	H->GetCharacterMovement()->StopMovementImmediately();
@@ -68,18 +69,18 @@ void AArcDemo::Begin(AArcHero* H)
 	{
 		const EArcMonsterKind Kinds[] = { EArcMonsterKind::Gobelin, EArcMonsterKind::Squelette, EArcMonsterKind::Armure, EArcMonsterKind::Ogre };
 		const FVector2D Spots[] = { { 430.f, -180.f }, { 850.f, 60.f }, { 520.f, 230.f }, { 700.f, -80.f } };
-		for (int32 i = 0; i < 4; ++i) AArcMonster::SpawnMonster(W, Kinds[i], Stand + FVector(Spots[i], 0.f), 2.f);
+		for (int32 i = 0; i < 4; ++i) AArcMonster::SpawnMonster(W, Kinds[i], Stand() + FVector(Spots[i], 0.f), 2.f);
 	}
 	else if (Scene == EauFeu)
 	{
 		FArcZoneSpec Fire;
 		Fire.Kind = EArcZoneKind::Fire; Fire.Radius = 190.f; Fire.Duration = 30.f; Fire.Element = EArcElement::Fire;
-		for (int32 i = -1; i <= 1; ++i) ArcRules::SpawnZone(W, Stand + FVector(480.f, i * 200.f, 0.f), Fire, nullptr);
+		for (int32 i = -1; i <= 1; ++i) ArcRules::SpawnZone(W, Stand() + FVector(480.f, i * 200.f, 0.f), Fire, nullptr);
 		NextCast = 2.2f;
 	}
 	else if (Scene == Follet)
 	{
-		AArcMonster::SpawnMonster(W, EArcMonsterKind::Follet, Stand + FVector(480.f, 0.f, 100.f));
+		AArcMonster::SpawnMonster(W, EArcMonsterKind::Follet, Stand() + FVector(480.f, 0.f, 100.f));
 		NextCast = 1.8f;
 	}
 	else if (Scene == Pieuvre) PC->Arc_Boss(TEXT("pieuvre"));

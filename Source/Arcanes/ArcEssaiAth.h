@@ -26,6 +26,8 @@ private:
 	void Solo(AArcPlayerController* PC, AArcHero* H);
 	/** Cartes de capacité et compteur : seul, puis à deux et à quatre sur le canapé. */
 	void Choices(AArcPlayerController* PC, AArcHero* H);
+	/** Toutes les améliorations, trois par trois (-ArcEssaiAth=icones), dans ArcEssaiIcones.cpp. */
+	void Icons(AArcPlayerController* PC, AArcHero* H);
 	void Bosses(AArcPlayerController* PC, AArcHero* H);
 	/** Le bouclier du guerrier (-ArcEssaiAth=parade), dans ArcEssaiParade.cpp. */
 	void Parade(AArcPlayerController* PC, AArcHero* H);
@@ -44,6 +46,7 @@ private:
 	int32 Players = 1;
 	int32 Shot = 0;
 	bool bApart = false;
+	int32 Trio = 0; // prochaine amélioration à montrer
 	bool bSawElement = false;
 	bool bSawSwap = false;
 	TWeakObjectPtr<class AArcMonster> Foe;

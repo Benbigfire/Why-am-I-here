@@ -188,11 +188,24 @@ def pot_chocolat():
     sph((0,-.25,-.04),(.075,.03,.08),mat('#c98a3c',.5),b,seg=14); sph((0,-.265,.025),(.05,.025,.025),mat('#7a4a1e',.6),b,seg=12)
     for a,l in((.6,.16),(2.4,.22),(4.4,.18)): tube([(.19*math.cos(a),.19*math.sin(a),.2),(.25*math.cos(a),.25*math.sin(a),.12),(.255*math.cos(a),.255*math.sin(a),.15-l)],[.045,.035,.045],ch,b)
     tube([(.05,.02,.2),(.12,.06,.36),(.16,.08,.46)],[.02,.018,.035],mat('#e8c25a',.3,.6),b); return r
+def marche():
+    """Une pierre de marche : 1 m de large, 0,8 m de profondeur, le dessus à z = 0. ArcMapCore l'étire jusqu'au sol"""
+    r=base('m'); R.seed(31); box((0,0,-.15),(.97,.78,.3),mat(SC[2],.9),r.body,bevel=.045,wob=.035,sub=1); return r
+def herse():
+    """Grille entre deux salles : des pieux de fer qui s'enfoncent dans le sol, et un cadenas qui n'a pas l'air rassuré"""
+    r=base('h'); b=r.body; R.seed(33); i_=diron()
+    for k in range(9):
+        x=(k-4)*.47; h=1.42+(.1 if k%2 else 0)+R.uniform(-.03,.03); tube([(x,0,-.1),(x+R.uniform(-.015,.015),0,h*.5),(x,0,h-.2)],.045,i_,b); lathe([(.075,0),(.085,.05),(.0005,.3)],i_,b,seg=8,loc=(x,0,h-.24),smooth=False)
+    for z in(.35,.98): box((0,0,z),(4.15,.09,.11),i_,b,bevel=.02,wob=.015)
+    g=mat(GOLD,.45); box((0,-.13,.68),(.42,.16,.36),g,b,bevel=.05); tube([(-.12,-.1,.84),(-.12,-.1,1.),(0,-.1,1.08),(.12,-.1,1.),(.12,-.1,.84)],.03,i_,b)
+    _y=mat('#f4efe0',.5)
+    for q in(-1,1): sph((q*.09,-.22,.73),(.055,.03,.06),_y,b,seg=12); sph((q*.09+.015,-.25,.72),(.022,.015,.026),void(),b,seg=8)
+    tube([(-.06,-.22,.6),(0,-.225,.625),(.06,-.22,.6)],.012,void(),b); return r
 DECOR={'dalle_1':lambda:dalle(0),'dalle_2':lambda:dalle(1),'dalle_3':lambda:dalle(2),'pilier':pilier,'pilier_casse':pilier_casse,'brasero':brasero,'crane':crane,'tas_de_cranes':tas_de_cranes,'os':os_,'champignons':champignons,'bougies':bougies,'caisse':caisse,'pot':pot,'mur':mur,'planche':planche,'banniere':banniere,
  'mur_fenetre':mur_fenetre,'porte':porte,'tableau_1':tableau_1,'tableau_2':tableau_2,'tableau_3':tableau_3,'arche':arche,'bouche':bouche,'fontaine':fontaine,'palissade':palissade,'tas_d_or':tas_d_or,'tombe':tombe,'enclume':enclume,'tapis':tapis,
- 'pave_1':lambda:pave(0),'pave_2':lambda:pave(1),'pave_3':lambda:pave(2),'pave_4':lambda:pave(3),'bombe_puante':bombe_puante,'pot_chocolat':pot_chocolat}
+ 'pave_1':lambda:pave(0),'pave_2':lambda:pave(1),'pave_3':lambda:pave(2),'pave_4':lambda:pave(3),'bombe_puante':bombe_puante,'pot_chocolat':pot_chocolat,'marche':marche,'herse':herse}
 BUDD={'dalle_1':300,'dalle_2':400,'dalle_3':400,'pilier':1500,'pilier_casse':1500,'brasero':1800,'crane':1200,'tas_de_cranes':3000,'os':250,'champignons':700,'bougies':900,'caisse':900,'pot':700,'mur':1500,'planche':200,'banniere':1400,
- 'mur_fenetre':1900,'porte':1800,'tableau_1':1300,'tableau_2':1000,'tableau_3':1500,'arche':2200,'bouche':1200,'fontaine':3200,'palissade':1300,'tas_d_or':2200,'tombe':1300,'enclume':1200,'tapis':900,'pave_1':420,'pave_2':420,'pave_3':420,'pave_4':420,'bombe_puante':1200,'pot_chocolat':1500}
+ 'mur_fenetre':1900,'porte':1800,'tableau_1':1300,'tableau_2':1000,'tableau_3':1500,'arche':2200,'bouche':1200,'fontaine':3200,'palissade':1300,'tas_d_or':2200,'tombe':1300,'enclume':1200,'tapis':900,'pave_1':420,'pave_2':420,'pave_3':420,'pave_4':420,'bombe_puante':1200,'pot_chocolat':1500,'marche':300,'herse':1800}
 from meubles import MEUBLES,BUDGETS
 DECOR.update(MEUBLES); BUDD.update(BUDGETS)
 if __name__=='__main__':

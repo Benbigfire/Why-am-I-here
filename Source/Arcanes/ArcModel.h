@@ -42,6 +42,8 @@ public:
 	/** Maillage importé, ou nullptr si Art/ n'a pas été importé. */
 	static UStaticMesh* Mesh(const FString& Model, const FString& Piece);
 	static UMaterialInterface* Clay();
+	/** Morceaux connus d'un modèle : nom, articulation qui le porte, pivot dans le repère de celle-ci. */
+	static void ForEachDef(const TCHAR* Model, TFunctionRef<void(const TCHAR* Piece, const TCHAR* Parent, const FVector& Pivot)> Fn);
 
 	/** Assemble un modèle sous Parent. Renvoie nullptr s'il n'existe pas : l'appelant garde alors son ancien corps. */
 	static UArcModel* Build(AActor* Owner, USceneComponent* Parent, const TCHAR* Model, float InScale = 1.f);

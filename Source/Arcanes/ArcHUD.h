@@ -70,12 +70,14 @@ private:
 	void DrawCouchPanel(AArcHero* H, float Cx);
 	void DrawCouchLobby(const class UArcCouch& Couch);
 	// magasin entre les étages, pièces et reliques : ArcHUDShop.cpp
-	struct FPurse { float Shown = -1.f; float Pop = 0.f; };
+	struct FPurse { float Shown = -1.f; float Pop = 0.f; float CardX = -1.f; float CardTo = -1.f; float CardFade = 1.f; }; // CardX < 0 : pas de fiche
 	TMap<TWeakObjectPtr<AArcHero>, FPurse> Purses;
 	/** Bourse et reliques de chaque héros de cette vue ; près du magasin, les prix et la fiche de ce qu'il regarde. */
 	void DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoosing, float Dt);
 	void DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt);
-	void DrawRelicCard(AArcHero* H, float Cx, float Y, const struct FArcRelicDef& D);
+	void DrawRelicCard(AArcHero* H, float Cx, float Y, const struct FArcRelicDef& D, float Fade);
+	/** Fait glisser la fiche de ce joueur à côté des héros qu'elle cacherait ; à défaut, son fond devient transparent. */
+	void MoveRelicCard(const AArcHero* H, float Home, float Y, float Dt);
 	// menu principal : ArcHUDMenu.cpp
 	void DrawMenu(class UArcMenu& Menu);
 	void DrawMenuScene(int32 Awake, float Dt);

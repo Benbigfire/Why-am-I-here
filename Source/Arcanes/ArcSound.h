@@ -33,6 +33,7 @@ enum class EArcSfx : uint8
 	Hit,       // coup qui touche (net et court)
 	HitHeavy,  // coup lourd qui touche
 	Kill,      // ennemi achevé
+	Guitar,    // accord de guitare
 	Count UMETA(Hidden)
 };
 

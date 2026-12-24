@@ -421,6 +421,7 @@ UInstancedStaticMeshComponent* AArcElements::Pieces(const TCHAR* Piece, const FL
 {
 	UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(this);
 	I->SetStaticMesh(ArcClay::Mesh(Piece));
+	UArcDeck::Simplify(I);
 	I->SetMobility(EComponentMobility::Movable);
 	I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	I->SetGenerateOverlapEvents(false);

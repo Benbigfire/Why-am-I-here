@@ -1,9 +1,9 @@
 """Tenues : le héros change d'allure à chaque amélioration (styles choisis par Benjamin le 2026-12-24).
-Guerrier = style C, une tenue complète par palier. Mage = style B, la magie passe dans ses vêtements.
+Style C, une tenue complète par palier : guerrier, archer, musicien. Style B, la magie passe dans les vêtements : mage, clerc, nécromancien.
 Un maillage remplace le morceau du corps du même nom : <morceau>_<sort>_<palier>, morceau = tete, corps ou bouclier.
 Le palier est le nombre d'améliorations (1 à 5) ; le sort donne la couleur. Voir UArcParures (ArcParures.cpp).
-Export : python3 tenues.py [guerrier,mage]"""
-import lib, chars
+Export : python3 tenues.py [guerrier,mage,...]"""
+import lib, chars, necro
 from lib import *
 from chars import iron,diron,gold,leath,wood,GOLD,IRON,WOOD
 from mathutils import Matrix
@@ -166,9 +166,134 @@ def mage(sort,k):
         for o in morceaux(b,'#c8772e'):
             q=.3+.7*t; peindre(o,lambda p:fondu([(0,S[1],.7*q),(q,S[2],.12),(1.01,S[2] if t>.4 else '#c8772e',.05)],(p.z-.2)/.45))
     return r
-HEROS={'guerrier':guerrier,'mage':mage}
+LUMIERE=('#fff8d8','#ffd85e','#e8962a','#8a4a1c'); AURORE=('#fff0f2','#ffa6b8','#e4506e','#6e2244'); JADE=('#f0ffe8','#8df0a0','#2aa06a','#17503c')
+VENIN=('#f4ffb8','#b8f23c','#5aa81e','#28501c'); SANG=('#ffd0b8','#ff5236','#c4121e','#4c0a1a'); SPECTRE=('#eafff4','#4dffaa','#12a878','#0e4a42'); OS=('#fffbea','#efdcae','#b08a54','#54402e'); FIESTA=('#fff0f8','#ff7ac8','#d8288e','#5e1650'); PIMENT=('#ffe08a','#ff7a2a','#d82a18','#6e1418')
+SORTS.update(clerc={'priere':LUMIERE,'vague':PLUIE,'marteau_sacre':AURORE,'sanctuaire':JADE},archer={'givre':GIVRE,'explosive':BRAISE,'huile':VENIN,'pluie':LUMIERE},
+ necromancien={'relever':SPECTRE,'lance_sang':SANG,'mare_sang':FIESTA,'sacrifice':OS,'morsure':VENIN,'vol_livre':ARCANE,'festin':BRAISE},musicien={'danse':FIESTA,'pinata':PIMENT,'grito':FOUDRE,'fiesta':VENT})
+MORCEAUX.update(clerc=('tete','corps'),necromancien=('tete','corps'),archer=('tete','corps'),musicien=('tete','corps','bouclier'))
+def monte(S,l,base,nuit=None): return [(0,S[0],1.),(.14*l,S[1],.75),(.32*l,S[2],.35),(.6*l,nuit or S[3],.05),(l,base,0)]
+def tous(e): return [o for o in e.children_recursive if o.type=='MESH' and not any(p.name.startswith('visage') for p in anc(o))]
+def anc(o):
+    while o.parent: o=o.parent; yield o
+def teint(o,art,fn,sub=0): M=dans(o,art); return peindre(o,lambda p:fn(M@p),sub)
+def degrade(S,l,base,z0,z1,nuit=None): G=monte(S,l,base,nuit); return lambda q:fondu(G,(q.z-z0)/(z1-z0)+.02*math.sin(8*math.atan2(q.y,q.x)))
+# ---------------------------------------------------------------- CLERC (B) : la lumière monte dans l'aube, l'auréole grandit
+def clerc(sort,k):
+    S=SORTS['clerc'][sort]; r=chars.clerc(); b,h=r.body,r.head; t=(k-1)/4; BL='#39506b'; WH='#cfc4a8'; fl=mat(S[1],emit=1.4)
+    f=degrade(S,.36+.95*t,WH,.07,.67); f2=degrade(S,.30+.95*t,BL,.07,.67)
+    for o in morceaux(b,WH): teint(o,b,f,1)
+    for o in morceaux(b,BL): teint(o,b,f2,1)
+    tissu(b,[(.395+.03*t,.04),(.37,.14),(.345,.22)],(0,360),langues(9,.06),lambda q:fondu(monte(S,.36+.95*t,WH),q*.25),64,5,plis=0)
+    halo=max((o for o in h.children if o.type=='MESH' and coul(o)=='#ffb52e'),key=lambda o:o.location.z); oter(halo)
+    capuche=morceaux(h,WH)[0]; e=.18+1.2*t; Po=[(0,S[0],1.),(.2*e,S[1],.7),(.5*e,S[2],.3),(.8*e,S[3],.05),(e+.02,WH,0)]; teint(capuche,h,lambda q:fondu(Po,(.345-q.z)/.6),1)
+    for o in morceaux(h,BL): teint(o,h,lambda q:fondu([(0,S[2],.25*t),(1,S[2] if k>2 else BL,.1*t)],(.2-q.z)/.4),1)
+    # l'auréole : plus épaisse, puis à rayons, puis double
+    a=empty('au',h,(.03,0,.52),(14,-13,0)); R0=.225+.02*k; w=.026+.005*k
+    peindre(torus((0,0,0),R0,w,fl,a),lambda p:(*lin(S[1]),1.))
+    if k>=2:
+        n=8 if k<4 else 12
+        for i in range(n):
+            q=2*math.pi*i/n; L=(.07+.02*k)*(1 if i%2==0 else .6); c=Vector((math.cos(q),math.sin(q),0)); meche(a,[c*(R0+w*.4),c*(R0+w+L*.5),c*(R0+w+L)],[.035,.026,.004],[(0,S[1],.9),(1,S[0],1.)],4,6)
+    if k>=4: peindre(torus((0,0,.09),R0*.55,w*.7,fl,a),lambda p:(*lin(S[0]),1.))
+    # cierges : de plus en plus nombreux, flammes de la couleur du sort
+    for o in [o for o in b.children if o.type=='MESH' and coul(o)=='#ff9a2a']: o.scale=(.03+.004*k,.03+.004*k,.06+.01*k); peindre(o,lambda p:fondu([(0,S[1],1.),(1,S[0],1.1)],(p.z+.5)/1.5))
+    for x,y,hh in((.17,.12,.16),(.31,.12,.09),(-.36,-.02,.13),(.36,-.02,.15))[:max(0,k-1)]:
+        z=.55; cyl((x,y,z),.045,.035,hh,mat('#efe3c0',.5),b,seg=12,bevel=0); peindre(lathe([(.0005,-.5),(.6,-.2),(.5,.2),(.0005,1)],fl,b,loc=(x,y,z+hh+.04),scale=(.03+.004*k,.03+.004*k,.06+.01*k),seg=10),lambda p:fondu([(0,S[1],1.),(1,S[0],1.1)],(p.z+.5)/1.5))
+    return r
+# ---------------------------------------------------------------- NÉCROMANCIEN (B) : les âmes montent dans la robe, puis dans le crâne
+def necromancien(sort,k):
+    S=SORTS['necromancien'][sort]; r=necro.necromancien(); b,h=r.body,r.head; t=(k-1)/4; N,N2='#191a24','#2b2c3a'
+    for o in [o for o in tous(b) if h not in anc(o) and not any(a in (r.handL,r.handR) for a in anc(o))]:
+        c=coul(o)
+        if c in(N,N2,'#a3182f'):
+            haut=milieu(o).z>.7
+            if haut: teint(o,b,lambda q,c=c:fondu([(0,S[0],1.),(.10+.25*t,S[1],.75),(.28+.4*t,S[2],.3),(.5+.6*t,S[3],.05),(.75+.6*t,c,0)],(1.09-q.z)/.5),1)
+            else: teint(o,b,degrade(S,.34+.95*t,c,.02,.67),1)
+        elif c=='#38ff9c': teint(o,b,lambda q:fondu([(0,S[2],.5),(.4,S[1],.9),(1,S[0],1.)],q.z/.6)); o.scale=tuple(1+.12*(k-1)*x for x in(.3,.3,1.6))
+        elif k>=3: teint(o,b,lambda q,c=c:fondu([(0,S[1],.5*t),(1,c,.1*t)],(q.z-.1)/.6))     # côtes
+    cr=next(e for e in h.children if e.name.startswith('crane'))
+    for o in [o for o in tous(cr)]:
+        c=coul(o)
+        if c=='#4a3d45': o_=milieu(o); teint(o,cr,lambda q:fondu([(0,c,0),(max(.05,.55-.6*t),S[3],.04),(max(.15,.75-.55*t),S[2],.35),(max(.3,.9-.4*t),S[1],.8),(1,S[0],1.)],(q.z-.18)/.44),1)
+        elif c=='#38ff9c': peindre(o,lambda p:(*lin(S[0]),1.))
+        elif c==chars.BONE and k>=2 and max(o.dimensions)>.3: teint(o,cr,lambda q:fondu([(0,S[1],.55*t),(.5*t+.02,S[2],.15*t),(.75*t+.05,chars.BONE,0)],(.36-q.z)/.5),1)
+    if k>=3:     # flammes d'âme entre les cornes
+        L=[(0,.0,.46,.075),(-.11,.04,.32,.06),(.11,.04,.36,.06),(-.05,.13,.40,.065),(.06,.14,.30,.06)][:2*k-4 if k<5 else 5]
+        for x,y,H,w in L: H*=.8+.6*t; meche(cr,[(x,y,.24),(x*1.35,y-.02,.30+H*.3),(x*1.0,y+.03,.30+H*.62),(x*1.7+.03,y+.10,.30+H)],[w,w*1.1,w*.55,.005],[(0,S[2],.35),(.5,S[1],.7),(1,S[0],1.)],9,8)
+    return r
+# ---------------------------------------------------------------- ARCHER (C) : le Cerf de la forêt
+def feuille(par,a,z0,r0,l,pente,w,stops):
+    c=Vector((math.cos(a),math.sin(a),0)); A=c*r0+Vector((0,0,z0)); B=c*(r0+l*math.cos(pente))+Vector((0,0,z0-l*math.sin(pente))); return meche(par,[A,A.lerp(B,.4)+Vector((0,0,.03)),A.lerp(B,.75)+Vector((0,0,.02)),B],[w*.6,w,w*.7,.005],stops,6,6,.5)
+def bois(h,s,stops,t,n):
+    """ramure : un merrain et n andouillers"""
+    P=[(s*.17,.02,.20),(s*.31,.05,.36),(s*.46*t,.09,.50),(s*.50*t,.08,.70*t)]; W=[.062,.056,.045,.008]; z=lambda p:(p.z-.2)/(.5*t); A,B=courbe(P,W,14); peindre(tuyau(A,B,mat('#b89a6a',.7),h,8),lambda p:fondu(stops,z(p)))
+    for (u,dx,dy,dz) in((5,.13,-.10,.13),(9,.17,-.05,.10),(3,-.02,-.16,.12),(11,-.08,-.06,.15))[:n]:
+        a=A[u]; Q=[a,a+Vector((s*dx*.55,dy*.6,dz*.4)),a+Vector((s*dx,dy,dz))*t]; C,D_=courbe(Q,[.042,.036,.006],7); peindre(tuyau(C,D_,mat('#b89a6a',.7),h,7),lambda p:fondu(stops,z(p)+.12))
+def archer(sort,k):
+    S=SORTS['archer'][sort]; r=chars.archer(); b,h=r.body,r.head; g=max(0,k-3)/2; feu=k>=3; V,V2='#3f6135','#27402a'; NU='#1d2822'
+    vieille=max(morceaux(b,V),key=lambda o:milieu(o).y); jupe=morceaux(b,V2)[0]; ech=morceaux(b,'#9c3b2c')[0]; L=.88+.06*min(k,4); oter(vieille)
+    oreilles=[o for o in morceaux(h,V) if o.data.vertices and abs(milieu(o).x)>.12]; oter(*oreilles)
+    bo=[(0,'#6e5236',0),(.5,'#a88a5c',0),(1,'#e6d4a6' if k==1 else S[1],.0 if k==1 else .25)]; ch=[(0,'#2c2620',0),(.45-.35*g,S[3],.03),(.7-.35*g,S[2],.4),(.95-.3*g,S[1],.8),(1.2,S[0],1.)]
+    for s in(-1,1):
+        bois(h,s,ch if feu else bo,.85+.07*k,min(4,1+(k+1)//2)); a=1 if s<0 else -1
+        meche(h,[(s*.27,.0,.06),(s*.40,.03,.09),(s*.50,.05,.03)],[.07,.075,.008],[(0,V if not feu else NU,0),(1,S[2] if k>1 else '#5a8048',.2 if feu else 0)],7,8,.6)   # vraies oreilles de cerf
+    for o in morceaux(h,V): teint(o,h,lambda q:fondu([(0,S[1],.7),(.2+.3*g,S[2],.3),(.45+.6*g,S[3],.04),(.8+.6*g,NU,0)],max(0,(.62-q.y)/.8)) if feu else fondu([(0,'#2f4c2a',0),(1,'#547a42',0)],(q.z+.25)/.55),1)
+    P=[(.62*L,.08),(.5,.24),(.38,.44),(.24,.62)]
+    if k==1: tissu(b,P,(-30,210),langues(9,.10),lambda q:fondu([(0,'#7a9a4a',0),(.25,V,0),(1,'#35552e',0)],q),54)
+    elif k==2: tissu(b,P,(-30,210),langues(9,.12),lambda q:(*lin('#d9a13a'),0) if q<.1 else fondu([(0,S[3],0),(.5,V,0),(1,V2,0)],q),54)
+    else: tissu(b,P,(-30,210),langues(9,.16),lambda q:fondu([(0,S[0],1.),(.14+.16*g,S[1],.7),(.34+.3*g,S[2],.25),(.58+.4*g,S[3],.03),(1.01,NU,0)],q),54)
+    # col de feuilles
+    n=11; C1=[(0,'#4c7038',0),(1,'#a8c25a',0)] if k==1 else [(0,V2,0),(.6,S[2],0),(1,S[1],.15)] if k==2 else [(0,NU,0),(.35-.2*g,S[3],.05),(.75-.2*g,S[2],.35),(1,S[1],.8+.2*g)]
+    oter(ech)
+    for j in range(2 if k<3 else 3):
+        for i in range(n): feuille(b,2*math.pi*(i+.5*j)/n,.60+.035*j,.13,.27-.045*j,math.radians(42-8*j),.062,C1)
+    if k>=2: torus((0,-.235,.55),.06,.018,orr(),b,rot=(80,0,0)); sph((0,-.25,.55),(.05,.03,.05),mat(S[1],.3,emit=.5 if not feu else 1.3),b,seg=12,sub=0)
+    if feu: teint(jupe,b,lambda q:fondu([(0,S[1],.7),(.3+.3*g,S[2],.2),(1,NU,0)],(q.z-.12)/.25),1)
+    return r
+# ---------------------------------------------------------------- MUSICIEN (C) : la grande tenue de fête
+def musicien(sort,k):
+    S=SORTS['musicien'][sort]; r=chars.musicien(); b,h,c=r.body,r.head,r.shield; g=max(0,k-3)/2; feu=k>=3; NU='#241a24'
+    P=[(.47+.02*k,.13),(.425,.24),(.36,.37),(.29,.50),(.17,.62),(.1,.65)]; bandes=[o for o in b.children if o.type=='MESH' and '#'+o.data.materials[0].name[2:8] in('#b8321f','#f2b632','#2f8f4e','#e07a26','#2a7fa8','#2aa79a') and milieu(o).z<.72]
+    if feu:     # poncho noir du soir : une bande sur deux s'allume, de bas en haut
+        Bz=sorted(bandes,key=lambda o:milieu(o).z); m=3+round(5*g)
+        for i,o in enumerate(Bz):
+            if i%2==0 and i<m+1: q=1-i/9; peindre(o,lambda p,q=q,i=i:(*lin(S[1] if i%4==0 else S[2]),.75*q))
+            else: peindre(o,lambda p,i=i:(*lin(S[3] if i<m and g>.6 else NU),.02))
+    elif k==2:
+        for i,o in enumerate(sorted(bandes,key=lambda o:milieu(o).z)): peindre(o,lambda p,i=i:(*lin((S[2],'#d9a13a',S[1],S[3])[i%4]),0))
+    # frange de pompons au bord du poncho
+    n=16
+    for i in range(n):
+        a=2*math.pi*i/n; co=['#f2b632','#2aa79a','#b8321f'][i%3] if k==1 else (S[1],'#e8b040')[i%2]; e=.0 if k<2 else .25 if k==2 else .8; o=sph((.47*math.cos(a),.47*math.sin(a),.125),(.05,.05,.055),mat(co,.9),b,seg=8,sub=0); peindre(o,lambda p,co=co,e=e,i=i:(*lin(co),e if i%2==0 or feu else 0))
+    if k>=2:     # noeud de fête sur le foulard, épaulettes à franges d'or
+        for s in(-1,1):
+            lathe([(1.,-.3),(1.03,-.05),(.75,.5),(.0005,.8)],orr() if not feu else mat('#33303c',.4,.5),b,loc=(s*.27,.0,.55),rot=(0,s*30,0),scale=(.15,.16,.12),seg=14,sub=0)
+            for i in range(5): a=math.radians((-90 if s>0 else 90)+(i-2)*34+(90 if s>0 else 90)); x=s*(.31+.10*abs(math.cos(a))); y=.15*math.sin(a); meche(b,[(x,y,.54),(x+s*.03,y*1.1,.47),(x+s*.03,y*1.1,.40)],[.028,.03,.02],[(0,'#d9a13a',0),(1,S[1] if feu else '#e8b040',.7 if feu else 0)],4,6)
+    # le chapeau : pompons, ruban, puis braise sur le bord
+    bord=[o for o in c.children if o.type=='MESH' and coul(o)=='#c99a4e']
+    if k>=2:
+        for o in bord:
+            if feu: teint(o,c,lambda q:fondu([(0,S[1],.8),(.25+.35*g,S[2],.35),(.55+.5*g,S[3],.04),(.9+.5*g,NU,0)],(.56-math.hypot(q.x,q.y))/.4 if math.hypot(q.x,q.y)>.265 or q.z<.05 else (.40-q.z)/.36),1)
+            else: teint(o,c,lambda q:(*lin('#e6c67a'),0) if math.hypot(q.x,q.y)<.27 else fondu([(0,'#d9a13a',0),(.3,S[2],0),(1,S[3],0)],(.56-math.hypot(q.x,q.y))/.3),1)
+        for o in c.children:
+            if o.type=='MESH' and coul(o) in('#b8321f','#f2b632','#2f8f4e','#2aa79a') and o not in bord: j=round(o.location.x*50+o.location.y*31); peindre(o,lambda p,j=j:(*lin((S[1],S[0],'#e8b040')[j%3]),.75 if feu else .1))
+    F=8 if k<4 else 11     # fleurs de papier autour de la calotte
+    for i in range(F if k>1 else 5):
+        a=2*math.pi*i/F-math.pi/2 if k>1 else math.radians(-90+(i-2)*36); R1=.30; fc=(S[1] if i%2==0 else S[2]) ; p=Vector((R1*math.cos(a),R1*math.sin(a),.105)); w=.062+.004*k
+        for j in range(5): q=2*math.pi*j/5; u=Vector((-math.sin(a),math.cos(a),0)); o=sph(tuple(p+u*w*.8*math.cos(q)+Vector((0,0,w*.8*math.sin(q)))),(w*.62,w*.62,w*.62),mat(fc,.8),c,seg=7,sub=0); peindre(o,lambda p,fc=fc:(*lin(fc),.15 if not feu else .6))
+        sph(tuple(p*1.13+Vector((0,0,-.012))),(w*.45,)*3,mat('#ffe08a',.6),c,seg=7,sub=0)
+    if k>=2:     # éventail de plumes planté dans le ruban, à l'arrière
+        n=(0,0,3,5,7,9)[k]
+        for i in range(n):
+            a=(i-(n-1)/2)*.27; H=.34+.045*k-.05*abs(i-(n-1)/2); d=Vector((math.sin(a),.28,math.cos(a))); p=Vector((.10*math.sin(a)*2,.20,.10)); st=[(0,S[3],0),(.5,S[2],.05),(1,S[1],.15)] if not feu else [(0,S[3],.1),(.35,S[2],.4),(.75,S[1],.8),(1,S[0],1.)]
+            meche(c,[p,p+d*H*.45,p+d*H*.85,p+d*H*1.12],[.028,.058,.06,.012],st,9,8,.55)
+    foul=morceaux(h,'#1f8f8a')+morceaux(h,'#2aa79a')
+    if k>=2:
+        for o in foul: teint(o,h,lambda q:fondu([(0,S[1] if feu else S[2],.5*g),(1,S[2] if feu else S[3],.1)],(q.z+.25)/.5),1)
+    return r
+HEROS={'guerrier':guerrier,'mage':mage,'clerc':clerc,'archer':archer,'necromancien':necromancien,'musicien':musicien}
 # ---------------------------------------------------------------- export
-TRIANGLES={'tete':2900,'corps':2700,'bouclier':1100}; TRIANGLES_DE={}   # TRIANGLES_DE : exceptions, (héros, morceau)
+TRIANGLES={'tete':2900,'corps':2700,'bouclier':1100}; TRIANGLES_DE={('musicien','bouclier'):3400,('musicien','tete'):1000,('musicien','corps'):2300}   # TRIANGLES_DE : exceptions, (héros, morceau)
 def assemble(X,objs,dg,piv,sc):
     """comme export_ue.gather, en gardant la peinture des sommets"""
     V=[];F=[];C=[]

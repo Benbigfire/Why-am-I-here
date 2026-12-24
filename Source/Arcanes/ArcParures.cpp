@@ -12,7 +12,7 @@ static TAutoConsoleVariable<int32> CVarArcParures(TEXT("arc.Parures"), 0,
 static TAutoConsoleVariable<float> CVarArcParuresLueur(TEXT("arc.ParuresLueur"), 6.f,
 	TEXT("Lueur des parures et des armes élémentaires (12 = comme les yeux)."));
 static TAutoConsoleVariable<float> CVarArcTenuesLueur(TEXT("arc.TenuesLueur"), 2.5f,
-	TEXT("Lueur des tenues (guerrier, mage) : braise des capes, des cornes et des chapeaux."));
+	TEXT("Lueur des tenues : braise des capes, des cornes et des chapeaux."));
 
 namespace
 {

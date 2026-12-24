@@ -21,6 +21,9 @@ struct FArcAbility
 	float AngleDeg = 90.f;   // ouverture (mêlée, cône)
 	float Radius = 0.f;      // rayon (nova, soin, zone)
 	int32 Hits = 1;          // nombre de frappes (tourbillon x3...)
+	float Crescendo = 0.f;   // boléro : force gagnée à chaque frappe ; la dernière est le grand coup
+	float FinalBlow = 1.f;   // boléro : le grand coup, en plus du crescendo
+	static constexpr float BeatTime = 0.5f; // un temps de la musique (Art/musique/source/musiques.py : à 120)
 
 	// Projectile
 	float Speed = 3000.f;
@@ -44,6 +47,8 @@ struct FArcAbility
 	float Push = 0.f;
 	float Mark = 0.f;
 	float Dance = 0.f;       // fait danser (nova)
+	float Sleep = 0.f;       // endort (nova) : pas les boss
+	float SleepBlow = 2.f;   // force du coup qui réveille
 	float Heal = 0.f;
 	bool bHealPct = false;   // Heal est en % de la vie maximale de chacun (piñata, fiesta)
 	float SelfHeal = 0.f;
@@ -75,6 +80,8 @@ struct FArcAbility
 	EArcTitan Titan = EArcTitan::Aucun;
 
 	bool bRare = false;        // proposé moins souvent
+	bool bCoop = false;        // proposé seulement à plusieurs
+	float EchoPower = 0.f;     // Écho : part de la force du sort rejoué (les cartes de dégâts s'y ajoutent)
 
 	FArcPerk Perk; // pouvoirs ajoutés par les améliorations et les variantes
 
@@ -85,6 +92,8 @@ struct FArcAbility
 	FLinearColor Color = FLinearColor::White;
 
 	bool IsValid() const { return !Id.IsNone(); }
+	/** La frappe I d'un crescendo : plus forte et plus large que la précédente ; seule la dernière repousse, étourdit et laisse une zone. */
+	FArcAbility Beat(int32 I) const;
 	/** La préparation raccourcit avec les recharges, pour ne jamais ralentir la cadence. */
 	float GetWindup() const { return FMath::Min(Windup, 0.5f * Cooldown); }
 };
@@ -211,7 +220,8 @@ namespace ArcData
 	/** Ce que le livre apprend en dévorant ce boss. */
 	FName TrophyFor(EArcTitan Titan);
 	/** Tous les sorts que cette classe peut apprendre. */
-	TArray<FName> LearnableSpells(FName ClassId);
+	/** bCoop faux = seul : sans les sorts qui demandent un allié. */
+	TArray<FName> LearnableSpells(FName ClassId, bool bCoop = true);
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& Items, EArcElement BaseElement = EArcElement::None);
 	/** Effets d'une capacité, déduits de ses vrais chiffres. */
 	TArray<FArcEffectInfo> Effects(const FArcAbility& A);

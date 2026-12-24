@@ -146,7 +146,7 @@ bool AArcCharacterBase::HasStatus(EArcStatus S) const
 
 bool AArcCharacterBase::CanAct() const
 {
-	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen) && !HasStatus(EArcStatus::Dancing);
+	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen) && !HasStatus(EArcStatus::Dancing) && !HasStatus(EArcStatus::Asleep);
 }
 
 bool AArcCharacterBase::IsConductive() const
@@ -184,7 +184,7 @@ void AArcCharacterBase::FloatText(const FString& Text, const FLinearColor& Color
 void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 {
 	if (!HasAuthority() || bDead || Duration <= 0.f) return;
-	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed || S == EArcStatus::Dancing)) return;
+	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed || S == EArcStatus::Dancing || S == EArcStatus::Asleep)) return;
 	if (S == EArcStatus::Wet && bFireCreature)
 	{
 		Douse();
@@ -215,6 +215,21 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 		FloatText(Arc::StatusName(S), Arc::StatusColor(S));
 	}
 	Status->Add(S, Duration);
+}
+
+void AArcCharacterBase::FallAsleep(float Duration, float Blow, float Blast, float BlastRadius, AArcCharacterBase* Singer)
+{
+	if (!HasAuthority() || bDead) return;
+	if (bBoss)
+	{
+		FloatText(TEXT("Ne dort pas"), FLinearColor(0.75f, 0.75f, 0.8f));
+		return;
+	}
+	SleepBlow = Blow;
+	SleepBlast = Blast;
+	SleepBlastRadius = BlastRadius;
+	SleepSinger = Singer;
+	AddStatus(EArcStatus::Asleep, Duration);
 }
 
 void AArcCharacterBase::Douse()
@@ -351,6 +366,14 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		FloatText(TEXT("Brisé"), Arc::StatusColor(EArcStatus::Frozen), true);
 		if (GS) GS->MulticastBurst(GetActorLocation(), 160.f, Arc::StatusColor(EArcStatus::Frozen));
 	}
+	// un poison ou une brûlure ne réveille pas : il faut un vrai coup
+	const bool bWoken = H.Damage > 0.f && !H.bDot && HasStatus(EArcStatus::Asleep);
+	if (bWoken)
+	{
+		M *= SleepBlow;
+		Status->Remove(EArcStatus::Asleep);
+		FloatText(TEXT("Debout !"), Arc::StatusColor(EArcStatus::Asleep), true);
+	}
 	if (H.Element == EArcElement::Lightning && IsConductive()) M *= 1.5f;
 	if (H.Element == EArcElement::Fire && (HasStatus(EArcStatus::Wet) || bInWater)) M *= 0.5f;
 	if (H.Element == EArcElement::Fire && (bFireCreature || bFireImmune)) M = 0.f;
@@ -419,6 +442,8 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	{
 		Kill(Source ? Source : LastHitBy.Get());
 	}
+	// il ne dort plus : la chaîne passe une seule fois par chacun
+	if (bWoken && SleepBlast > 0.f && SleepSinger.IsValid()) ArcRules::Explode(GetWorld(), ArcRules::GroundPoint(GetWorld(), GetActorLocation()), SleepBlastRadius, SleepBlast, EArcElement::None, SleepSinger.Get());
 	if (Source && Source != this && Amount > 0.f && !H.bDot)
 	{
 		Source->OnDealtHit(this, H, Amount, bDead);

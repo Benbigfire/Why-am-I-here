@@ -193,6 +193,7 @@ namespace ArcPerks
 			Hit.From = Center;
 			C->ReceiveHit(Hit, &H);
 			if (A.Dance > 0.f) C->AddStatus(EArcStatus::Dancing, A.Dance);
+			if (A.Sleep > 0.f) C->FallAsleep(A.Sleep, A.SleepBlow, A.Perk.EndBlast * DmgScale, A.Perk.EndBlastRadius, &H);
 			if (A.Perk.Pull > 0.f) PullTo(C, Center, A.Perk.Pull);
 		}
 		if (AArcGameState* GS = ArcRules::GS(&H))
@@ -254,6 +255,14 @@ namespace ArcPerks
 			FArcAbility Light = A;
 			Light.Radius = FMath::Min(A.Radius, 650.f);
 			NovaAt(H, Light, Me, H.GetDamageScale());
+		}
+
+		if (A.Form == EArcForm::Nova && A.Heal > 0.f) // berceuse : de doux rêves pour les alliés
+		{
+			for (AArcCharacterBase* C : ArcRules::CharactersIn(W, Me, FMath::Max(A.Radius, 900.f), 400.f))
+			{
+				if (!H.IsEnemyOf(C)) AArcPlayerState::CreditHeal(&H, C, C->Heal(A.bHealPct ? A.Heal * 0.01f * C->GetMaxHealth() : A.Heal));
+			}
 		}
 
 		if (P.bShareStatus || P.Shield > 0.f)

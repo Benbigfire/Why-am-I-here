@@ -38,6 +38,9 @@ int main()
 	Scenes.push_back({"maitre_forge", EKind::Forgeron, "maitre_forge", 15.f, {{0, "vitesse", 290}, {2.f, "vitesse", 0}, {2.2f, "balaieg", .85f}, {4.f, "balaied", .85f}, {5.8f, "marteau", 1.15f}, {8.3f, "piedface", 1.1f}, {10.6f, "enclume", 1.f}, {12.f, "coup", 1}, {12.6f, "mort", 0}}});
 	Scenes.push_back({"maitre_forge_feu", EKind::Forgeron, "maitre_forge_feu", 9.f, {{0, "colere", 0}, {0, "vitesse", 450}, {2.f, "vitesse", 0}, {2.2f, "balaieg", .62f}, {3.4f, "balaied", .62f}, {4.8f, "marteau", .85f}, {7.f, "ragelave", 1.6f}}});
 
+	for (const char* N : {"danseuse_morte", "danseur_mort"}) // serviteurs de la Danse macabre : vitesse et coup du gobelin
+		Scenes.push_back({N, EKind::Danseur, N, 9.f, {{0, "vitesse", 0}, {3.6f, "vitesse", 540}, {5.6f, "vitesse", 0}, {5.7f, "attaque", .4f}, {7.f, "coup", 1}, {7.6f, "mort", 0}}});
+
 	printf("{");
 	bool bFirst = true;
 	for (const FScene& S : Scenes)

@@ -629,6 +629,6 @@ void AArcMonster::OnDied(AArcCharacterBase* Killer)
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastBurst(GetActorLocation(), 90.f + Def(Kind).Radius, Def(Kind).Color);
-		if (const TCHAR* Cue = ArcVoix::DeathCue(Kind)) GS->MulticastCue(Cue, GetActorLocation());
+		if (const TCHAR* Cue = ArcVoix::DeathCue(IsDancer() ? EArcMonsterKind::Squelette : Kind)) GS->MulticastCue(Cue, GetActorLocation());
 	}
 }

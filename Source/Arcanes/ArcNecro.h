@@ -42,7 +42,7 @@ public:
 	// ----- Serveur : les sorts -----
 	void Drain(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
 	void Raise(const FArcAbility& A, const FVector& Dir);
-	/** Danse macabre : des squelettes sortent de terre autour de lui, dansent avec les ennemis, puis se battent. */
+	/** Danse macabre : de petits danseurs morts sortent de terre autour de lui et se battent en dansant. */
 	void RaiseDancers(const FArcAbility& A);
 	void Sacrifice(const FArcAbility& A);
 	void Fly(const FArcAbility& A);

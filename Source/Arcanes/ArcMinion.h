@@ -35,6 +35,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
 	virtual bool IsServant() const override { return true; }
+	virtual bool IsDancer() const override { return Look == TEXT("danseuse_morte") || Look == TEXT("danseur_mort"); } // Look est répliqué
 	virtual AArcHero* GetMaster() const override { return Master.Get(); }
 	virtual FString GetDisplayName() const override { return TEXT("Serviteur"); }
 	virtual int32 GetXP() const override { return 0; }

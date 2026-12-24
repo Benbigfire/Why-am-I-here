@@ -29,6 +29,7 @@ namespace Arc
 		case EArcStatus::Frenzy: return TEXT("Frénésie");
 		case EArcStatus::Haste: return TEXT("Rythme");
 		case EArcStatus::Dancing: return TEXT("Danse");
+		case EArcStatus::Asleep: return TEXT("Endormi");
 		default: return TEXT("?");
 		}
 	}
@@ -59,6 +60,7 @@ namespace Arc
 		case EArcStatus::Frenzy: return Hex(0xFF4C93);
 		case EArcStatus::Haste: return Hex(0xFFE9A8);
 		case EArcStatus::Dancing: return Hex(0xFF9AE0);
+		case EArcStatus::Asleep: return Hex(0xA8A8FF);
 		default: return FLinearColor::White;
 		}
 	}
@@ -83,6 +85,7 @@ namespace Arc
 		case EArcStatus::Frenzy: return FLinearColor(1.f, 0.25f, 0.2f);
 		case EArcStatus::Haste: return FLinearColor(1.f, 0.72f, 0.2f);
 		case EArcStatus::Dancing: return FLinearColor(1.f, 0.45f, 0.75f);
+		case EArcStatus::Asleep: return FLinearColor(0.45f, 0.45f, 1.f);
 		default: return FLinearColor::White;
 		}
 	}

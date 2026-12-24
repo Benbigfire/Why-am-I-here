@@ -43,6 +43,8 @@ public:
 	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source);
 	void ApplyElement(EArcElement El, AArcCharacterBase* Source);
 	void AddStatus(EArcStatus S, float Duration);
+	/** Endort (sauf un boss). Le premier coup direct réveille : multiplié par Blow, il fait aussi éclater le dormeur si Blast > 0. */
+	void FallAsleep(float Duration, float Blow, float Blast, float BlastRadius, AArcCharacterBase* Singer);
 	/** Rend la vie vraiment gagnée. */
 	float Heal(float Amount, bool bShowText = true);
 	void Kill(AArcCharacterBase* Killer);
@@ -56,6 +58,8 @@ public:
 	virtual bool IsWorthTargeting() const { return true; }
 	/** Serviteur du nécromancien : du camp des héros, mais ni un joueur ni une proie de choix. */
 	virtual bool IsServant() const { return false; }
+	/** Petit danseur mort de la Danse macabre : le corps d'un gobelin pour les règles, ses gestes et ses bruits à lui. */
+	virtual bool IsDancer() const { return false; }
 	virtual AArcHero* GetMaster() const { return nullptr; }
 	EArcTeam GetTeam() const { return Team; }
 	float GetHealth() const { return Health; }
@@ -213,4 +217,8 @@ private:
 	double NextDouse = 0.0;
 	double SteadyUntil = 0.0;    // boss : résiste aux étourdissements, gels et danses jusque-là
 	double NextSteadyText = 0.0;
+	float SleepBlow = 1.f;       // sommeil : voir FallAsleep
+	float SleepBlast = 0.f;
+	float SleepBlastRadius = 0.f;
+	TWeakObjectPtr<AArcCharacterBase> SleepSinger;
 };

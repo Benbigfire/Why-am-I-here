@@ -24,7 +24,7 @@ static float Dot(P2 A, P2 B) { return A.X * B.X + A.Y * B.Y; }
 struct FFoe
 {
 	P2 At; float Hp, Speed, Dmg, Cd, Range; bool bHeavy = false, bRanged = false;
-	float Next = 0, Stun = 0, Frozen = 0, Chill = 0, Burn = 0, Bleed = 0, Wet = 0, Oiled = 0, Poison = 0, Mark = 0;
+	float Next = 0, Stun = 0, Frozen = 0, Chill = 0, Burn = 0, Bleed = 0, Wet = 0, Oiled = 0, Poison = 0, Mark = 0, Sleep = 0, Blow = 1, Blast = 0, BlastR = 0;
 	bool Alive() const { return Hp > 0; }
 };
 struct FShot { FArcAbility A; P2 At, Dir; float Life, Deg = 0, Turn = 0, Pulse = 0; int Bounces, Aimed = -1; std::set<int> Hit; bool bBack = false, bIgnite = false, bDone = false; };
@@ -71,6 +71,7 @@ struct FFight
 		if (F.Mark > 0) M *= 1.3f;
 		if (bHeavy && F.Frozen > 0) { M *= 1.8f; F.Frozen = 0; }
 		if (E == EArcElement::Lightning && F.Wet > 0) M *= 1.5f;
+		if (F.Sleep > 0 && D > 0) { M *= F.Blow; F.Sleep = 0; if (F.Blast > 0) { const P2 At = F.At; const float B = F.Blast, BR = F.BlastR; Later.push_back({ T, [this, At, B, BR] { for (int j : Near(At, BR)) Raw(j, B, EArcElement::None); } }); } } // AArcCharacterBase::FallAsleep
 		F.Hp -= D * M;
 		if (Cur && Cur->Leech > 0) Heal(D * M * Cur->Leech);
 		if (Frenzy > 0) Heal(D * M * 0.2f);
@@ -93,7 +94,7 @@ struct FFight
 	}
 	void Push(int I, P2 From, float V) { Foes[I].At = Foes[I].At + (Foes[I].At - From).Unit() * (V * 0.4f * (Foes[I].bHeavy ? 0.7f : 1)); }
 	void Pull(int I, P2 To, float Part) { P2 D = To - Foes[I].At; float L = D.Len(); if (L > 90) Foes[I].At = Foes[I].At + D.Unit() * std::min(L * Part, L - 80); }
-	void Nova(const FArcAbility& A, P2 At) { const FArcAbility* Old = Cur; Cur = &A; for (int i : Near(At, A.Radius)) { Raw(i, A.Damage * Scale, A.Element, A.bHeavy, A.Stun, A.Bleed); if (A.Push > 0) Push(i, At, A.Push); if (A.Perk.Pull > 0) Pull(i, At, A.Perk.Pull); } Cur = Old; }
+	void Nova(const FArcAbility& A, P2 At) { const FArcAbility* Old = Cur; Cur = &A; for (int i : Near(At, A.Radius)) { Raw(i, A.Damage * Scale, A.Element, A.bHeavy, A.Stun, A.Bleed); if (A.Sleep > 0 && Foes[i].Alive()) { FFoe& F = Foes[i]; F.Sleep = A.Sleep; F.Blow = A.SleepBlow; F.Blast = A.Perk.EndBlast * Scale; F.BlastR = A.Perk.EndBlastRadius; } if (A.Push > 0) Push(i, At, A.Push); if (A.Perk.Pull > 0) Pull(i, At, A.Perk.Pull); } if (A.Heal > 0 && A.bHealPct) Heal(A.Heal * 1.8f); Cur = Old; }
 	void Explode(P2 At, float Rad, float D, EArcElement E, float Stun = 0) { for (int i : Near(At, Rad)) Raw(i, D * Scale, E, false, Stun); if (E == EArcElement::Fire) { bool B = false; for (auto& G : Ground) if (G.Kind == EArcZoneKind::Oil && (G.At - At).Len() < G.R + Rad) B = true; if (B) OilBlast(At); } }
 	void Put(EArcZoneKind K, P2 At, float Rad, float Dur, float Dps, EArcElement E) { FGround G; G.Kind = K; G.At = At; G.R = Rad; G.Left = Dur; G.Dps = Dps; G.Dmg = 0; G.Heal = 0; G.El = E; Ground.push_back(G); }
 	void Leave(const FArcAbility& A, P2 At) { if (A.bLeaveZone) Put(A.LeaveKind, At, A.LeaveRadius, A.LeaveDuration, A.LeaveDps, A.LeaveKind == EArcZoneKind::Fire ? EArcElement::Fire : EArcElement::None); }
@@ -218,7 +219,7 @@ struct FFight
 			if (A.Perk.bOrbit) for (int i = 0; i < A.Count; ++i) Shots[Shots.size() - 1 - i].Deg = 360.f * i / A.Count;
 			break;
 		}
-		case EArcForm::Nova: Nova(A, Me); for (int i = 1; i < A.Hits; ++i) Later.push_back({ T + 0.35f * i, [this, A] { Nova(A, Me); } }); break;
+		case EArcForm::Nova: if (A.Crescendo > 0) { for (int i = 0; i < A.Hits; ++i) Later.push_back({ T + A.BeatTime * i, [this, B = A.Beat(i)] { Nova(B, Me); if (B.bLeaveZone) Leave(B, Me); } }); break; } Nova(A, Me); for (int i = 1; i < A.Hits; ++i) Later.push_back({ T + 0.35f * i, [this, A] { Nova(A, Me); } }); break;
 		case EArcForm::Dash:
 		{
 			int N = 0; for (int i = 0; i < int(Foes.size()); ++i) { if (!Foes[i].Alive()) continue; P2 D = Foes[i].At - Me; float S = std::clamp(Dot(D, Dir), 0.f, A.Range); if ((D - Dir * S).Len() > A.Radius) continue; ++N; Raw(i, A.Damage * Scale, A.Element, true, A.Stun); Push(i, Me, 500); }
@@ -361,8 +362,8 @@ struct FFight
 			TickShots(Dt); TickGround(Dt); TickServants(Dt);
 			for (int i = 0; i < int(Foes.size()); ++i)
 			{
-				FFoe& F = Foes[i]; if (!F.Alive()) continue; bool bCan = F.Stun <= 0 && F.Frozen <= 0;
-				for (float* S : { &F.Stun, &F.Frozen, &F.Chill, &F.Burn, &F.Bleed, &F.Wet, &F.Oiled, &F.Poison, &F.Mark }) *S -= Dt;
+				FFoe& F = Foes[i]; if (!F.Alive()) continue; bool bCan = F.Stun <= 0 && F.Frozen <= 0 && F.Sleep <= 0;
+				for (float* S : { &F.Stun, &F.Frozen, &F.Chill, &F.Burn, &F.Bleed, &F.Wet, &F.Oiled, &F.Poison, &F.Mark, &F.Sleep }) *S -= Dt;
 				float Dot = (F.Burn > 0 ? 10 : 0) + (F.Bleed > 0 ? 6 : 0) + (F.Poison > 0 ? 6 : 0); F.Hp -= Dot * Dt; if (F.Hp <= 0) { Killed(i); continue; }
 				if (!bCan) continue; P2 To = Me - F.At; F.Next -= Dt; FServant* Prey = nullptr; // un serviteur sur le chemin prend le coup (FPrey.Shy)
 				for (FServant& S : Servants) if ((S.At - F.At).Len() + 180 < To.Len()) { To = S.At - F.At; Prey = &S; }
@@ -414,9 +415,12 @@ static void Table()
 		const FArcClassDef& C = ArcData::Classes()[g % ArcData::Classes().Num()]; TArray<FName> Spells = C.Start, Owned;
 		for (int L = 2; L < 22; ++L)
 		{
-			TArray<FName> New = ArcData::LearnableSpells(C.Id); New.RemoveAll([&](const FName& I) { return Spells.Contains(I); });
+			const bool bCoop = g / ArcData::Classes().Num() % 2 == 0; // une partie sur deux se joue seul : jamais de sort ni de carte qui demande un allié
+			TArray<FName> New = ArcData::LearnableSpells(C.Id, bCoop); New.RemoveAll([&](const FName& I) { return Spells.Contains(I); });
+			for (auto& I : New) Check(bCoop || !ArcData::FindSpell(C.Id, I)->bCoop, "proposé seul : " + I.S);
 			if (L == 5) { Spells.Add(New[FMath::RandRange(0, New.Num() - 1)]); continue; }
-			TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, EArcElement::None, New, g / ArcData::Classes().Num() % 2 == 0);
+			TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, EArcElement::None, New, bCoop);
+			for (auto& I : O) { const FArcOffer P = FArcOffer::Unpack(I); if (!bCoop && P.Type == EArcOffer::Spell) Check(!ArcData::FindSpell(C.Id, P.Id)->bCoop, "carte proposée seul : " + I.S); if (!bCoop && P.Type == EArcOffer::Upgrade) { auto* U = ArcData::FindUpgrade(C.Id, P.Id); Check(!U || !U->bCoop, "carte proposée seul : " + I.S); } }
 			Check(O.Num() == 3 && !(O[0] == O[1]) && !(O[1] == O[2]) && !(O[0] == O[2]), "trois cartes différentes");
 			// une carte qui change le jeu, puis des dégâts sur deux sorts différents (un bonus si rien d'autre à monter)
 			const FArcKit K = ArcData::BuildKit(C.Id, Spells, Owned, {});

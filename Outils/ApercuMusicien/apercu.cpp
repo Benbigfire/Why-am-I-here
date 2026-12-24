@@ -1,6 +1,6 @@
 // Le musicien en images, hors d'Unreal : vraies animations, scène écrite à la main.
 //   g++ -O1 -std=c++17 -I../../Source/Arcanes apercu.cpp ../../Source/Arcanes/ArcMonsterAnimCore.cpp ../../Source/Arcanes/ArcHeroPose.cpp -o apercu
-//   ./apercu poses N > p.json   (N = 0 à 4, quatre poses chacune)   ./apercu film > f.json      puis rendu.js
+//   ./apercu poses N > p.json   (N = 0 à 5, quatre poses chacune)   ./apercu film > f.json   ./apercu danseurs > d.json (3 images)   puis rendu.js
 #include "ArcHeroPose.h"
 #include "ArcMonsterAnimCore.h"
 #include <cmath>
@@ -22,12 +22,12 @@ static void PutHero(const char* Model, const H::FResult& R, float X, float Y, fl
 }
 struct FFoe
 {
-	M::FAnimator A; M::FInput In; float X, Y, Yaw;
-	FFoe(int Seed, float Px, float Py, float W) : X(Px), Y(Py), Yaw(W) { A.Init(M::EKind::Gobelin, Seed); In.Dt = 1 / 30.f; for (int i = 0; i < 40; ++i) A.Update(In); }
+	M::FAnimator A; M::FInput In; float X, Y, Yaw; const char* Model;
+	FFoe(int Seed, float Px, float Py, float W, const char* Name = "gobelin", M::EKind Kind = M::EKind::Gobelin, int Age = 40) : X(Px), Y(Py), Yaw(W), Model(Name) { A.Init(Kind, Seed); In.Dt = 1 / 30.f; for (int i = 0; i < Age; ++i) A.Update(In); }
 	void Put()
 	{
 		In.Dt = 1 / 30.f; A.Update(In); const M::FPose& P = A.GetPose();
-		printf(",{\"m\":\"gobelin\",\"x\":%.1f,\"y\":%.1f,\"w\":%.1f,\"f\":\"%s\",\"p\":[", X, Y, Yaw, M::FaceName(P.Face));
+		printf(",{\"m\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"w\":%.1f,\"f\":\"%s\",\"p\":[", Model, X, Y, Yaw, M::FaceName(P.Face));
 		for (int i = 0; i < M::NbPieces; ++i) { const M::FPieceDelta& D = P.Pieces[i]; Part(i, D.X, D.Y, D.Z, D.QX, D.QY, D.QZ, D.QW, D.SX, D.SY, D.SZ); }
 		printf("]}");
 	}
@@ -45,7 +45,10 @@ int main(int Argc, char** Argv)
 			{ "pinata", .22f, 0, 0 }, { "grito", .22f, 0, 0 }, { "fiesta", .24f, 0, 0 }, { "fiesta", .62f, 0, 0 },
 			{ "mode_attaque", .2f, 0, 0 }, { "victoire", .32f, 0, 0 }, { "victoire", .9f, 0, 0 }, { "mort", 2.f, 0, 0 },
 			{ "attente", .5f, 0, 0 }, { "attente", 1.0f, 1, 0 }, { "roulade", .16f, 0, 0 }, { "relique", .2f, 0, 0 },
-			{ "danse_macabre", .30f, 0, 0 }, { "danse_macabre", .44f, 0, 0 }, { "danse_macabre", .78f, 0, 0 }, { "danse_macabre", .92f, 0, 0 } };
+			{ "danse_macabre", .30f, 0, 0 }, { "danse_macabre", .44f, 0, 0 }, { "danse_macabre", .78f, 0, 0 }, { "danse_macabre", .92f, 0, 0 },
+			{ "echo", .22f, 0, 0 }, { "echo", .35f, 0, 0 }, { "echo", .62f, 0, 0 }, { "echo", .72f, 0, 0 },
+			{ "berceuse", .20f, 0, 0 }, { "berceuse", .46f, 0, 0 }, { "berceuse", 1.0f, 0, 0 }, { "berceuse", 1.2f, 0, 0 },
+			{ "bolero", .31f, 0, 0 }, { "bolero", 2.57f, 0, 0 }, { "bolero", 3.18f, 0, 0 }, { "bolero", 3.31f, 0, 0 } };
 		for (int k = 0; k < 4; ++k)
 		{
 			const FShot& S = All[atoi(Argv[2]) * 4 + k];
@@ -53,6 +56,36 @@ int main(int Argc, char** Argv)
 			for (int i = 0; i < 40; ++i) A.Update(1 / 30.f, In);
 			if (*S.Id) { for (int v = 0; v <= S.Variant; ++v) A.Play(S.Id); In.bDead = !strcmp(S.Id, "mort"); for (float T = 0; T < S.T; T += 1 / 120.f) A.Update(1 / 120.f, In); }
 			printf("%s{\"a\":[", k ? "," : ""); PutHero("musicien", A.Update(0.f, In), 0, 0, 0); printf("]}");
+		}
+		Names(); return 0;
+	}
+	if (Argc > 1 && !strcmp(Argv[1], "sommeil")) // la Berceuse : ils dorment debout, tassés, la tête qui tombe
+	{
+		H::FAnimator A; A.Reset(H::Musicien); H::FInput In; In.MaxSpeed = 590;
+		for (int i = 0; i < 40; ++i) A.Update(1 / 30.f, In);
+		A.Play("berceuse", .45f); for (int i = 0; i < 15; ++i) A.Update(1 / 30.f, In);
+		printf("{\"s\":9,\"t\":0,\"cam\":[0.8,2.75,12.5,2.6,0.5],\"a\":["); PutHero("musicien", A.Update(0.f, In), 0, 0, 0);
+		struct { const char* Model; M::EKind Kind; float X, Y; bool bSleep; } All[] = { { "gobelin", M::EKind::Gobelin, 260, -170, true }, { "gobelin", M::EKind::Gobelin, 330, 10, true }, { "squelette", M::EKind::Squelette, 250, 180, true }, { "gobelin", M::EKind::Gobelin, 480, -120, true }, { "squelette", M::EKind::Squelette, 520, 120, false } };
+		int i = 0; for (auto& E : All) { FFoe D(i, E.X, E.Y, 185, E.Model, E.Kind); D.In.bAsleep = E.bSleep; for (int j = 0; j < 40 + 9 * i; ++j) D.A.Update(D.In); D.Put(); ++i; }
+		printf("]}"); Names(); return 0;
+	}
+	if (Argc > 1 && !strcmp(Argv[1], "danseurs")) // les serviteurs de la Danse macabre : de près, en pleine pirouette, puis face aux ennemis
+	{
+		const char* Pair[] = { "danseuse_morte", "danseur_mort" };
+		H::FAnimator A; A.Reset(H::Musicien); H::FInput In; In.MaxSpeed = 590;
+		for (int i = 0; i < 40; ++i) A.Update(1 / 30.f, In);
+		for (int k = 0; k < 3; ++k)
+		{
+			printf("%s{\"s\":9,\"t\":0,\"cam\":%s,\"a\":[", k ? "," : "", k < 2 ? "[0.42,0,5.4,0,0.7]" : "[0.98,3.14159,17,2.6,0.6]");
+			if (k == 2) { A.Play("danse_macabre", .4f); for (int i = 0; i < 18; ++i) A.Update(1 / 30.f, In); }
+			PutHero("musicien", A.Update(0.f, In), k < 2 ? -900.f : 0.f, 0, 0);
+			if (k < 2) for (int i = 0; i < 2; ++i) { FFoe D(i, 0, i ? -72 : 72, i ? 14 : -14, Pair[i], M::EKind::Danseur, k ? 90 : 39); D.Put(); }
+			else
+			{
+				for (int i = 0; i < 3; ++i) { FFoe D(i, 170 + 90 * (i == 1), (i - 1) * 190, (i - 1) * 12, Pair[i % 2], M::EKind::Danseur, 32 + i); if (i == 1) { D.A.Play(M::EAct::Attaque, .4f); for (int j = 0; j < 13; ++j) D.A.Update(D.In); } D.Put(); }
+				FFoe(5, 470, 40, 185).Put(); FFoe(6, 640, -240, 160, "squelette", M::EKind::Squelette).Put(); FFoe(7, 660, 260, 200, "squelette", M::EKind::Squelette).Put();
+			}
+			printf("]}");
 		}
 		Names(); return 0;
 	}

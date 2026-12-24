@@ -82,6 +82,7 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 	In.bFrozen = M->HasStatus(EArcStatus::Frozen);
 	In.bStunned = M->HasStatus(EArcStatus::Stunned);
 	In.bDancing = M->HasStatus(EArcStatus::Dancing);
+	In.bAsleep = M->HasStatus(EArcStatus::Asleep);
 	In.bBurning = M->HasStatus(EArcStatus::Burning) && !M->bBoss;
 	In.bShocked = M->HasStatus(EArcStatus::Shocked);
 	In.HealthPct = M->GetHealthPct();
@@ -138,7 +139,7 @@ void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
 	{
 		// Attendu ici plutôt que dans BeginPlay : le type du monstre est alors arrivé chez tous les joueurs.
 		bReady = true;
-		Animator.Init(ArcMAnim::EKind(uint8(M->Kind)), M->GetUniqueID());
+		Animator.Init(M->IsDancer() ? ArcMAnim::EKind::Danseur : ArcMAnim::EKind(uint8(M->Kind)), M->GetUniqueID());
 		LastHealth = M->GetHealth();
 		LastYaw = M->GetActorRotation().Yaw;
 	}

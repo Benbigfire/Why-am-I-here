@@ -52,7 +52,7 @@ namespace ArcVoix
 		const bool bPainter = M.Kind == K::Peintre;
 		switch (Which)
 		{
-		case A::Attaque: return Attack(M.Kind);
+		case A::Attaque: return Attack(M.IsDancer() ? K::Squelette : M.Kind);
 		case A::Pouvoir: return { TEXT("anguille_attaque") };
 
 		case A::PieuvreInvoque: return { TEXT("pieuvre_appel") };

@@ -4,14 +4,13 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "ArcAbilities.h"
 #include "ArcMusic.generated.h"
 
 class AArcHero;
 class AArcCharacterBase;
 class AArcProjectile;
 class UAudioComponent;
-struct FArcAbility;
-struct FArcKit;
 
 UCLASS()
 class ARCANES_API UArcMusic : public UActorComponent
@@ -41,7 +40,15 @@ public:
 	/** Le rythme raccourcit l'attente entre deux attaques de base. */
 	static float Pace(const AArcCharacterBase& C, int32 Slot);
 
+	// ----- Écho -----
+	/** Ce héros (de toute classe) vient de lancer un sort : un musicien pourra le rejouer. Sur chaque machine. */
+	void Remember(int32 Slot, const FArcAbility& A);
+	/** Ce que l'Écho donnerait maintenant ; faux s'il n'y a rien à rejouer. */
+	bool Echoed(const FArcAbility& Spell, FArcAbility& Out) const;
+
 	// ----- Serveur -----
+	/** Rejoue le dernier sort d'un allié. Faux : rien à rejouer, le sort est remboursé. */
+	bool Echo(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* Target);
 	/** L'accord : du rythme pour tous les alliés autour. */
 	void Strum(const FArcAbility& A);
 	/** Il vient de jouer : une simple note pour l'attaque de base, un morceau pour un sort. Chez tous les joueurs. */
@@ -64,6 +71,8 @@ private:
 	void OnRep_Attack();
 
 	AArcHero* Hero() const;
+	/** L'allié debout qui a lancé un sort en dernier ; sans lui (parti, tombé, rien lancé), le musicien s'imite lui-même. */
+	AArcHero* EchoSource() const;
 	void SetAttack(bool bOn);
 
 	UPROPERTY(ReplicatedUsing = OnRep_Attack)
@@ -73,4 +82,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> Solo;
 	uint8 LastNote = 0; // serveur
+
+	FArcAbility LastSpell; // le dernier qui puisse être rejoué
+	double LastSpellAt = 0.0;
+	bool bEchoing = false; // un sort rejoué n'amène pas son propre morceau
 };

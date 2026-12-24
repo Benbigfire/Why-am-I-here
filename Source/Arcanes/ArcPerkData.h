@@ -28,7 +28,7 @@ struct FArcPerk
 	float FrenzyKill = 0.f;    // secondes de frénésie gagnées, quel que soit le sort qui tue
 
 	// Fin de la charge ou de la zone
-	float EndBlast = 0.f;
+	float EndBlast = 0.f;      // berceuse : éclat de chaque dormeur réveillé
 	float EndBlastRadius = 0.f;
 	float EndBlastStun = 0.f;
 	int32 RechargeHits = 0;    // charge : prête aussitôt si elle percute autant d'ennemis
@@ -44,6 +44,7 @@ struct FArcPerk
 	float Shield = 0.f;        // bouclier donné aux alliés (s)
 	bool bShareStatus = false; // les alliés reçoivent aussi l'effet que le lanceur se donne
 	bool bRevive = false;
+	bool bFromAlly = false;    // écho : c'est l'allié imité qui rejoue son sort, et il gagne du rythme
 	float Backwash = 0.f;      // force d'une seconde vague, qui ramène les ennemis
 	int32 Charges = 1;         // lancers de suite avant la recharge
 

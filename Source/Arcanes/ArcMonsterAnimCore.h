@@ -8,8 +8,8 @@
 
 namespace ArcMAnim
 {
-	/** Même ordre que EArcMonsterKind. */
-	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron };
+	/** Même ordre que EArcMonsterKind ; Danseur, à la fin, n'est pas une espèce : c'est le serviteur de la Danse macabre. */
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron, Danseur };
 
 	/** Même ordre que les objets visage_* des .glb. */
 	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
@@ -117,6 +117,7 @@ namespace ArcMAnim
 		bool bFrozen = false;
 		bool bStunned = false;
 		bool bDancing = false;
+		bool bAsleep = false;
 		bool bBurning = false;
 		bool bShocked = false;
 		bool bTargetInSight = true;  // faux : il s'ennuie et fait ses petites manies
@@ -191,6 +192,7 @@ namespace ArcMAnim
 		void Cri(const FInput& In);
 		void Peintre(const FInput& In);
 		void Forgeron(const FInput& In);
+		void Danseur(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;
 		FPose Pose;
@@ -208,7 +210,7 @@ namespace ArcMAnim
 		EAct Act = EAct::Aucun;
 		float ActAge = 0.f, ActWindup = 0.5f;
 		float HurtAge = 100.f, HurtPower = 0.f;
-		float StunAge = 0.f, StunW = 0.f, DanceAge = 0.f, DanceW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
+		float StunAge = 0.f, StunW = 0.f, DanceAge = 0.f, DanceW = 0.f, SleepW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
 		EBoss Boss = EBoss::Normal;
 		float BossAge = 0.f;
 		float Emerge = 0.f;    // pieuvre : 0 sous l'eau, 1 en surface

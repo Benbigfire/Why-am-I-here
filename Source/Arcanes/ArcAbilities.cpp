@@ -172,6 +172,41 @@ namespace
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
+		// ---------------- MUSICIEN ----------------
+		{
+			FArcClassDef C;
+			C.Id = TEXT("musicien"); C.Name = TEXT("Mariachi"); C.ResourceName = TEXT("Fougue");
+			C.Desc = TEXT("Sa guitare entraîne les alliés et fait danser les ennemis.");
+			C.Health = 180; C.Resource = 130; C.Regen = 15; C.Speed = 590;
+			C.Color = FLinearColor(0.75f, 0.3f, 0.06f); C.Trim = FLinearColor(0.05f, 0.55f, 0.5f);
+
+			// Deux modes, LT pour changer (ArcMusic) : l'accord n'utilise que le rayon et le rythme, les notes tout le reste.
+			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 6, TEXT("Donne du rythme à tous les alliés proches."));
+			A0.Windup = 0.15f;
+			A0.Radius = 900; A0.bHasSelfStatus = true; A0.SelfStatus = EArcStatus::Haste; A0.SelfStatusDur = 3.5f;
+			A0.Speed = 1250; A0.Size = 24; A0.Life = 1.8f; A0.Count = 2; A0.SpreadDeg = 50; A0.Homing = 420; A0.Color = FLinearColor(1.f, 0.5f, 0.06f);
+
+			FArcAbility A1 = Make(TEXT("danse"), TEXT("Danse endiablée"), EArcForm::Nova, 11, 30, 12, TEXT("Les ennemis autour de toi se mettent à danser et n'attaquent plus."));
+			A1.Windup = 0.30f;
+			A1.Radius = 520; A1.Dance = 2.2f; A1.Color = FLinearColor(1.f, 0.45f, 0.75f);
+
+			FArcAbility A2 = Make(TEXT("pinata"), TEXT("Piñata"), EArcForm::Decoy, 13, 35, 34, TEXT("Les monstres se jettent dessus. Elle éclate en bonbons qui soignent."));
+			A2.Windup = 0.32f;
+			A2.Range = 1200; A2.Radius = 480; A2.ZoneDuration = 5; A2.Heal = 15; A2.bHealPct = true; A2.Color = FLinearColor(0.95f, 0.12f, 0.3f);
+
+			FArcAbility A3 = Make(TEXT("grito"), TEXT("Grito"), EArcForm::Cone, 8, 22, 20, TEXT("Un grand cri qui repousse et marque les ennemis."));
+			A3.Windup = 0.36f;
+			A3.Range = 800; A3.AngleDeg = 85; A3.Push = 1200; A3.Mark = 6; A3.Color = FLinearColor(1.f, 0.8f, 0.25f);
+
+			FArcAbility A4 = Make(TEXT("fiesta"), TEXT("Fiesta"), EArcForm::Zone, 20, 50, 0, TEXT("Une piste de danse : les alliés y frappent plus fort et vont plus vite."));
+			A4.Windup = 0.45f;
+			A4.Range = 1000; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::Fiesta; A4.ZoneDuration = 6; A4.bHealPct = true; A4.Color = FLinearColor(1.f, 0.5f, 0.06f);
+
+			C.Abilities = { A0, A1, A2, A3, A4 };
+			C.Start = { TEXT("danse"), TEXT("pinata") };
+			C.Upgrades = ArcUpgrades::For(C.Id);
+			Out.Add(C);
+		}
 		return Out;
 	}
 
@@ -445,9 +480,17 @@ namespace ArcData
 		if (bZone && A.ZoneKind == EArcZoneKind::StormCloud) AddElement(Out, EArcElement::Water);
 		AddElement(Out, A.Element);
 		if (A.Stun > 0.f) AddEffect(Out, EArcStatus::Stunned, TEXT("Ne peut plus rien faire"), A.Stun);
+		if (A.Dance > 0.f) AddEffect(Out, EArcStatus::Dancing, TEXT("Danse au lieu d'attaquer"), A.Dance);
 		if (A.Bleed > 0.f) AddEffect(Out, EArcStatus::Bleeding, TEXT("6 dégâts par seconde"), A.Bleed);
 		if (A.Mark > 0.f) AddEffect(Out, EArcStatus::Marked, TEXT("Subit 30 % de dégâts en plus"), A.Mark);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Frenzy) AddEffect(Out, EArcStatus::Frenzy, TEXT("Tu frappes 35 % plus fort"), A.SelfStatusDur);
+		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Haste) AddEffect(Out, EArcStatus::Haste, TEXT("Avance et attaque plus vite"), A.SelfStatusDur);
+		if (bZone && A.ZoneKind == EArcZoneKind::Fiesta)
+		{
+			if (A.Perk.bDanceFloor) AddEffect(Out, EArcStatus::Dancing, TEXT("Les ennemis dansent par moments"), A.ZoneDuration);
+			else AddEffect(Out, EArcStatus::Frenzy, TEXT("Les alliés frappent 35 % plus fort"), A.ZoneDuration);
+			AddEffect(Out, EArcStatus::Haste, TEXT("Les alliés avancent plus vite"), A.ZoneDuration);
+		}
 		if (A.bLeaveZone && A.LeaveKind == EArcZoneKind::Fire)
 		{
 			AddEffect(Out, EArcStatus::Burning, FString::Printf(TEXT("Sol en feu : %.0f par seconde"), A.LeaveDps), A.LeaveDuration);
@@ -456,7 +499,7 @@ namespace ArcData
 		const FLinearColor Green = FLinearColor::FromSRGBColor(FColor(0x4F, 0xD9, 0x83));
 		if (A.Heal > 0.f)
 		{
-			Out.Insert({ TEXT("Heal"), TEXT("Soin"), bZone ? FString::Printf(TEXT("Rend %.0f vie par seconde"), A.Heal) : FString::Printf(TEXT("Rend %.0f points de vie"), A.Heal), Green, bZone ? A.ZoneDuration : 0.f }, 0);
+			Out.Insert({ TEXT("Heal"), TEXT("Soin"), A.bHealPct ? FString::Printf(TEXT("Rend %.0f %% de la vie%s"), A.Heal, bZone ? TEXT(" par seconde") : TEXT("")) : bZone ? FString::Printf(TEXT("Rend %.0f vie par seconde"), A.Heal) : FString::Printf(TEXT("Rend %.0f points de vie"), A.Heal), Green, bZone ? A.ZoneDuration : 0.f }, 0);
 		}
 		if (A.SelfHeal > 0.f) Out.Add({ TEXT("Heal"), TEXT("Soin"), FString::Printf(TEXT("Te rend %.0f points de vie"), A.SelfHeal), Green, 0.f });
 		if (A.Push > 0.f) Out.Add({ TEXT("Push"), TEXT("Recul"), TEXT("Repousse les ennemis"), FLinearColor::FromSRGBColor(FColor(0xF0, 0xDF, 0xC0)), 0.f });
@@ -471,7 +514,8 @@ namespace ArcData
 	FString Numbers(const FArcAbility& A, float Scale)
 	{
 		const float D = A.Damage * Scale;
-		if (D <= 0.f) return FString();
+		if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
+		if (A.Form == EArcForm::Decoy) return FString::Printf(TEXT("%.0f dégâts quand elle éclate"), D);
 		if (A.Form == EArcForm::Zone)
 		{
 			const TCHAR* Per = A.ZoneKind == EArcZoneKind::StormCloud ? TEXT("par éclair") : A.ZoneKind == EArcZoneKind::Tentacles ? TEXT("par coup") : TEXT("par seconde");

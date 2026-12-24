@@ -21,6 +21,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
+	friend class UArcMusic;   // la guitare change l'attaque de base
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
@@ -53,6 +54,7 @@ public:
 	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
 	FVector2D GetShakeOffset() const { return ShakeOffset; }
 	class UArcGuard* GetGuard() const { return Guard; }
+	class UArcMusic* GetMusic() const { return Music; }
 	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
@@ -212,6 +214,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UArcGuard> Guard;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UArcMusic> Music;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcRelicBag> Relics;

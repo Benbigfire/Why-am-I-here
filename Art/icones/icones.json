@@ -71,6 +71,16 @@
    "couleur": "#FF4C93",
    "fichier": "effets/T_Effet_Frenzy.png"
   },
+  "Haste": {
+   "nom": "Rythme",
+   "couleur": "#FFE9A8",
+   "fichier": "effets/T_Effet_Haste.png"
+  },
+  "Dancing": {
+   "nom": "Danse",
+   "couleur": "#FF9AE0",
+   "fichier": "effets/T_Effet_Dancing.png"
+  },
   "Heal": {
    "nom": "Soin",
    "couleur": "#4FD983",
@@ -268,6 +278,60 @@
    "emplacement": 4,
    "effets": [],
    "fichier": "sorts/T_Sort_pluie.png"
+  },
+  "accord": {
+   "nom": "Accord entraînant",
+   "classe": "musicien",
+   "emplacement": 0,
+   "effets": [
+    "Haste"
+   ],
+   "fichier": "sorts/T_Sort_accord.png"
+  },
+  "notes": {
+   "nom": "Notes piquantes",
+   "classe": "musicien",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_notes.png"
+  },
+  "danse": {
+   "nom": "Danse endiablée",
+   "classe": "musicien",
+   "emplacement": 1,
+   "effets": [
+    "Dancing"
+   ],
+   "fichier": "sorts/T_Sort_danse.png"
+  },
+  "pinata": {
+   "nom": "Piñata",
+   "classe": "musicien",
+   "emplacement": 2,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_pinata.png"
+  },
+  "grito": {
+   "nom": "Grito",
+   "classe": "musicien",
+   "emplacement": 3,
+   "effets": [
+    "Marked",
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_grito.png"
+  },
+  "fiesta": {
+   "nom": "Fiesta",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Frenzy",
+    "Haste"
+   ],
+   "fichier": "sorts/T_Sort_fiesta.png"
   },
   "tentacules": {
    "nom": "Appel des Profondeurs",
@@ -504,6 +568,54 @@
    "sort": "pluie",
    "fichier": "sorts/T_Sort_pluie.png"
   },
+  "bis": {
+   "sort": "danse",
+   "fichier": "sorts/T_Sort_danse.png"
+  },
+  "danse_errante": {
+   "sort": "danse",
+   "fichier": "sorts/T_Sort_danse.png"
+  },
+  "chenille": {
+   "sort": "danse",
+   "fichier": "sorts/T_Sort_danse.png"
+  },
+  "bonbons": {
+   "sort": "pinata",
+   "fichier": "sorts/T_Sort_pinata.png"
+  },
+  "deux_pinatas": {
+   "sort": "pinata",
+   "fichier": "sorts/T_Sort_pinata.png"
+  },
+  "pinata_piment": {
+   "sort": "pinata",
+   "fichier": "sorts/T_Sort_pinata.png"
+  },
+  "courage": {
+   "sort": "grito",
+   "fichier": "sorts/T_Sort_grito.png"
+  },
+  "echo_montagne": {
+   "sort": "grito",
+   "fichier": "sorts/T_Sort_grito.png"
+  },
+  "a_tue_tete": {
+   "sort": "grito",
+   "fichier": "sorts/T_Sort_grito.png"
+  },
+  "buffet": {
+   "sort": "fiesta",
+   "fichier": "sorts/T_Sort_fiesta.png"
+  },
+  "fanfare": {
+   "sort": "fiesta",
+   "fichier": "sorts/T_Sort_fiesta.png"
+  },
+  "piste_folle": {
+   "sort": "fiesta",
+   "fichier": "sorts/T_Sort_fiesta.png"
+  },
   "double_glas": {
    "sort": "glas",
    "fichier": "sorts/T_Sort_glas.png"
@@ -561,6 +673,13 @@
    "touche": "portraits/T_Portrait_archer_touche.png",
    "content": "portraits/T_Portrait_archer_content.png",
    "mort": "portraits/T_Portrait_archer_mort.png"
+  },
+  "musicien": {
+   "couleur": "#F0A030",
+   "neutre": "portraits/T_Portrait_musicien.png",
+   "touche": "portraits/T_Portrait_musicien_touche.png",
+   "content": "portraits/T_Portrait_musicien_content.png",
+   "mort": "portraits/T_Portrait_musicien_mort.png"
   }
  },
  "geometrie": {

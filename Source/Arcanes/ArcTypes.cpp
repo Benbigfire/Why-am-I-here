@@ -27,6 +27,8 @@ namespace Arc
 		case EArcStatus::Drowning: return TEXT("Coule");
 		case EArcStatus::Shielded: return TEXT("Bouclier");
 		case EArcStatus::Frenzy: return TEXT("Frénésie");
+		case EArcStatus::Haste: return TEXT("Rythme");
+		case EArcStatus::Dancing: return TEXT("Danse");
 		default: return TEXT("?");
 		}
 	}
@@ -55,6 +57,8 @@ namespace Arc
 		case EArcStatus::Drowning: return Hex(0x6F88FF);
 		case EArcStatus::Shielded: return Hex(0x35D0B8);
 		case EArcStatus::Frenzy: return Hex(0xFF4C93);
+		case EArcStatus::Haste: return Hex(0xFFE9A8);
+		case EArcStatus::Dancing: return Hex(0xFF9AE0);
 		default: return FLinearColor::White;
 		}
 	}
@@ -77,6 +81,8 @@ namespace Arc
 		case EArcStatus::Drowning: return FLinearColor(0.1f, 0.3f, 0.8f);
 		case EArcStatus::Shielded: return FLinearColor(0.5f, 0.85f, 1.f);
 		case EArcStatus::Frenzy: return FLinearColor(1.f, 0.25f, 0.2f);
+		case EArcStatus::Haste: return FLinearColor(1.f, 0.72f, 0.2f);
+		case EArcStatus::Dancing: return FLinearColor(1.f, 0.45f, 0.75f);
 		default: return FLinearColor::White;
 		}
 	}

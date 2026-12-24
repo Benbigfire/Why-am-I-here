@@ -2,6 +2,7 @@
 #include "ArcArena.h"
 #include "ArcMonster.h"
 #include "ArcPackCore.h"
+#include "ArcPinata.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 
@@ -26,7 +27,7 @@ void UArcPack::Tick(float DeltaTime)
 		if (C->GetTeam() == EArcTeam::Heroes)
 		{
 			const FVector L = C->GetActorLocation();
-			Preys.push_back({ int(C->GetUniqueID()), { float(L.X), float(L.Y) } });
+			Preys.push_back({ int(C->GetUniqueID()), { float(L.X), float(L.Y) }, C->IsA<AArcPinata>() ? AArcPinata::LureRange : 0.f });
 			Heroes.Add(C);
 		}
 		else if (AArcMonster* M = Cast<AArcMonster>(C))

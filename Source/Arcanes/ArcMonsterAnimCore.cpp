@@ -193,7 +193,7 @@ namespace ArcMAnim
 		{
 			ActAge += Dt;
 			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : 2.5f)) Act = EAct::Aucun;
-			if (In.bStunned && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
+			if ((In.bStunned || In.bDancing) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
 		}
 		const float K = Sat(Dt * 9.f);
 		Move += ((In.Speed > 25.f ? 1.f : 0.f) - Move) * K;
@@ -202,6 +202,8 @@ namespace ArcMAnim
 		ShockW += ((In.bShocked ? 1.f : 0.f) - ShockW) * Sat(Dt * 16.f);
 		Water += ((In.bInWater ? 1.f : 0.f) - Water) * Sat(Dt * 4.f);
 		StunAge = In.bStunned ? StunAge + Dt : 0.f;
+		DanceW += ((In.bDancing ? 1.f : 0.f) - DanceW) * K;
+		DanceAge = In.bDancing || DanceW > 0.01f ? DanceAge + Dt : 0.f;
 
 		if (In.Boss != Boss) { Boss = In.Boss; BossAge = 0.f; }
 		else BossAge += Dt;
@@ -245,6 +247,7 @@ namespace ArcMAnim
 		else if (HurtAge < 0.32f) Face = EFace::Touche;
 		else if (In.bFrozen) Face = EFace::Peur;
 		else if (In.bStunned) Face = EFace::Touche;
+		else if (In.bDancing) Face = EFace::Content; // il ne peut pas s'en empêcher
 		else if (bBusy) Face = EFace::Attaque;
 		else if (In.bBurning) Face = EFace::Peur;
 		else if (bGloat) Face = EFace::Content; // fier de son coup
@@ -281,6 +284,20 @@ namespace ArcMAnim
 				const float A = StunAge * 7.f;
 				L(EPiece::Tete).Rot(14.f * std::sin(A) * StunW, 0.f, 14.f * std::cos(A) * StunW);
 				L(EPiece::Corps).Rot(5.f * std::sin(A - 0.8f) * StunW, 0.f, 6.f * std::cos(A - 0.8f) * StunW);
+			}
+			// Danse : il saute en rythme, se déhanche et lève les bras l'un après l'autre.
+			if (DanceW > 0.01f)
+			{
+				const float Side = std::sin(DanceAge * Tau * 1.1f), Hop = std::fabs(std::cos(DanceAge * Tau * 1.1f));
+				L(EPiece::Racine).Move(0.f, 9.f * Side * DanceW, 16.f * Hop * DanceW);
+				L(EPiece::Racine).Rot(0.f, 32.f * std::sin(DanceAge * Tau * 0.55f) * DanceW, 0.f);
+				L(EPiece::Corps).Rot(0.f, 0.f, 13.f * Side * DanceW);
+				L(EPiece::Corps).Squash(1.f + (0.10f * Hop - 0.05f) * DanceW);
+				L(EPiece::Tete).Rot(0.f, 0.f, -20.f * Side * DanceW);
+				L(EPiece::BrasG).Move(0.f, 0.f, (14.f + 22.f * Side) * DanceW);
+				L(EPiece::BrasD).Move(0.f, 0.f, (14.f - 22.f * Side) * DanceW);
+				L(EPiece::JambeG).Move(0.f, 0.f, 10.f * Max0(Side) * DanceW);
+				L(EPiece::JambeD).Move(0.f, 0.f, 10.f * Max0(-Side) * DanceW);
 			}
 			// Électrifié : il vibre de partout, bras en l'air.
 			if (ShockW > 0.01f)

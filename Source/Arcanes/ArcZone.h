@@ -104,6 +104,7 @@ private:
 
 	float PulseAccum = 0.f;
 	float StrikeAccum = 0.f;
+	int32 Beats = 0;        // fiesta : battements depuis le début
 	float LookAge = 0.f;    // temps depuis que la zone est visible
 	EArcZoneKind BuiltKind = EArcZoneKind::Oil;
 	bool bBuilt = false;

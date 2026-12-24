@@ -38,6 +38,7 @@ struct FArcPerk
 	bool bFollow = false;      // suit le lanceur
 	bool bSeek = false;        // poursuit les ennemis
 	bool bBastion = false;     // protège les alliés à l'intérieur
+	bool bDanceFloor = false;  // fiesta : les ennemis dansent, les alliés ne frappent plus plus fort
 
 	// Soutien
 	float Shield = 0.f;        // bouclier donné aux alliés (s)

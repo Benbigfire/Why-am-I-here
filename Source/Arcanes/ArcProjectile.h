@@ -20,7 +20,8 @@ enum class EArcProjLook : uint8
 	Arrow,
 	Fireball,
 	Hammer,
-	Spit
+	Spit,
+	Note
 };
 
 /** Une pièce de pâte du projectile, animée par une formule du temps (rejouable par paliers). */
@@ -127,6 +128,7 @@ private:
 	void BuildHammer();
 	void BuildDrop(float K);
 	void BuildOrb(float K);
+	void BuildNote(float K);
 	void PoseLook();
 
 	UPROPERTY()

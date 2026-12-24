@@ -318,7 +318,7 @@ static void Table()
 	std::set<std::string> Seen; int Levels = 0, Bonus = 0, Same = 0, Variant = 0;
 	for (int g = 0; g < 4000; ++g)
 	{
-		const FArcClassDef& C = ArcData::Classes()[g % 4]; TArray<FName> Spells = C.Start, Owned;
+		const FArcClassDef& C = ArcData::Classes()[g % ArcData::Classes().Num()]; TArray<FName> Spells = C.Start, Owned;
 		for (int L = 2; L < 22; ++L)
 		{
 			TArray<FName> New = ArcData::LearnableSpells(C.Id); New.RemoveAll([&](const FName& I) { return Spells.Contains(I); });

@@ -1,6 +1,8 @@
 #include "ArcHero.h"
 #include "ArcCouchFrame.h"
 #include "ArcGuard.h"
+#include "ArcMusic.h"
+#include "ArcPinata.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -56,6 +58,7 @@ AArcHero::AArcHero()
 	Camera->bUsePawnControlRotation = false;
 
 	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
+	Music = CreateDefaultSubobject<UArcMusic>(TEXT("Music"));
 	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
 
 	UCharacterMovementComponent* M = GetCharacterMovement();
@@ -137,6 +140,7 @@ void AArcHero::RebuildKit()
 	if (!C) return;
 	Kit = ArcData::BuildKit(ClassId, Spells.Num() > 0 ? Spells : C->Start, Upgrades, Equipped, BaseElement);
 	Relics->ApplyTo(Kit);
+	Music->ApplyTo(Kit);
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
@@ -318,12 +322,12 @@ bool AArcHero::TryCast(int32 Slot)
 	const FArcAbility& A = Kit.Abilities[Slot];
 	if (GetCooldownLeft(Slot) > 0.f) return false;
 	if (Resource < A.Cost) return false;
-	LocalReady[Slot] = Arc::Now(this) + A.Cooldown;
+	LocalReady[Slot] = Arc::Now(this) + A.Cooldown * UArcMusic::Pace(*this, Slot);
 	if (bAutoAim) AutoAimFor(A);
 	FVector Aim = AimPoint;
 	AArcCharacterBase* AimTarget = AssistAim(A, Aim);
-	FaceTowards(Aim);
-	if (A.Form == EArcForm::Melee || A.Form == EArcForm::Dash || Slot == 0) bHasMoveTarget = false;
+	if (A.Form != EArcForm::Chord) FaceTowards(Aim);
+	if (A.Form == EArcForm::Melee || A.Form == EArcForm::Dash || (Slot == 0 && A.Form != EArcForm::Chord)) bHasMoveTarget = false;
 	if (!HasAuthority()) BeginCast(Slot, Aim, AimTarget);
 	ServerCast(Slot, Aim, AimTarget);
 	return true;
@@ -419,7 +423,8 @@ float AArcHero::AutoReach(const FArcAbility& A) const
 	case EArcForm::Projectile: return FMath::Min(OnScreen, A.Speed * A.Life);
 	case EArcForm::Nova: return A.Radius;
 	case EArcForm::BackLeap: return 500.f;
-	case EArcForm::Heal: return 0.f;
+	case EArcForm::Heal:
+	case EArcForm::Chord: return 0.f;
 	default: return FMath::Min(OnScreen, A.Range);
 	}
 }
@@ -459,7 +464,7 @@ AArcCharacterBase* AArcHero::FindHurtAlly(float Radius) const
 	float Low = 0.7f;
 	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Radius, 400.f))
 	{
-		if (C->IsDead() || IsEnemyOf(C) || C->GetHealthPct() >= Low) continue;
+		if (C->IsDead() || IsEnemyOf(C) || !C->IsWorthTargeting() || C->GetHealthPct() >= Low) continue;
 		Low = C->GetHealthPct();
 		Best = C;
 	}
@@ -586,6 +591,11 @@ void AArcHero::TickAutoCast()
 			NextAutoSpell = T + 0.7;
 			return;
 		}
+	}
+	if (Music->WantsChord())
+	{
+		TryCast(0);
+		return;
 	}
 	const AArcCharacterBase* C = AutoTarget.Get();
 	if (!C || C->IsDead()) return;
@@ -903,8 +913,8 @@ void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim, AArcCharacterB
 	if (Resource < A.Cost) return;
 	if (IsCasting()) ReleaseCast(); // message arrivé en avance : le geste précédent se termine d'abord
 	Resource -= A.Cost;
-	ReadyAt[Slot] = T + A.Cooldown;
-	FaceTowards(Aim);
+	ReadyAt[Slot] = T + A.Cooldown * UArcMusic::Pace(*this, Slot);
+	if (A.Form != EArcForm::Chord) FaceTowards(Aim);
 	CastSlot = uint8(Slot);
 	++CastCounter;
 	BeginCast(Slot, Aim, AimTarget);
@@ -935,7 +945,7 @@ void AArcHero::ReleaseCast()
 
 	if (HasAuthority())
 	{
-		FaceTowards(Aim);
+		if (A.Form != EArcForm::Chord) FaceTowards(Aim);
 		ExecuteAbility(A, Aim, Target);
 	}
 	else if (!IsLocallyControlled()) return; // héros d'un autre joueur : le serveur s'occupe du reste
@@ -966,7 +976,7 @@ void AArcHero::TickCast(float Dt)
 		CancelCast();
 		return;
 	}
-	if (DashLeft <= 0.f && (HasAuthority() || IsLocallyControlled())) FaceTowards(CastAim);
+	if (DashLeft <= 0.f && !Music->IsStrolling() && (HasAuthority() || IsLocallyControlled())) FaceTowards(CastAim);
 	CastLeft -= Dt;
 	if (CastLeft <= 0.f) ReleaseCast();
 }
@@ -975,13 +985,13 @@ void AArcHero::UpdateMovementSpeed()
 {
 	Super::UpdateMovementSpeed();
 	// On prend appui pour frapper : le héros avance encore, mais au ralenti.
-	if (IsCasting())
+	if (IsCasting() && !Music->IsStrolling())
 	{
 		GetCharacterMovement()->MaxWalkSpeed *= 0.4f;
 		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
 	}
 	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale();
-	GetCharacterMovement()->bOrientRotationToMovement = !IsCasting() && !Guard->IsUp();
+	GetCharacterMovement()->bOrientRotationToMovement = (!IsCasting() || Music->IsStrolling()) && !Guard->IsUp();
 }
 
 FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
@@ -1053,7 +1063,8 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		{
 			const float Off = (i - (A.Count - 1) * 0.5f) * A.SpreadDeg;
 			FVector D = Dir.RotateAngleAxis(Off, FVector::UpVector);
-			const bool bAided = AimTarget && FMath::IsNearlyZero(Off);
+			// une note au moins va vers l'ennemi visé ; les autres trouvent le leur (ArcMusic)
+			const bool bAided = AimTarget && (FMath::IsNearlyZero(Off) || (A.Homing > 0.f && i == 0));
 			if (AimTarget)
 			{
 				// ennemi plus haut ou plus bas (rempart, bassin) : le tir suit la pente
@@ -1208,6 +1219,12 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Copy, DS]() { if (!IsDead()) NovaHit(Copy, DS); }), Flight, false);
 		break;
 	}
+	case EArcForm::Chord:
+		Music->Strum(A);
+		break;
+	case EArcForm::Decoy:
+		AArcPinata::Hang(*this, A, ClampToRange(Aim, A.Range));
+		break;
 	case EArcForm::BackLeap:
 	{
 		LaunchCharacter(-Dir * 900.f + FVector(0, 0, 450.f), true, true);
@@ -1219,6 +1236,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	{
 		AddStatus(A.SelfStatus, A.SelfStatusDur);
 	}
+	Music->Accompany(A);
 	ArcPerks::AfterCast(*this, A, CastFrom, Aim, Dir);
 }
 

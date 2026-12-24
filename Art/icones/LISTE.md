@@ -22,6 +22,8 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Coule | `Drowning` | `#6F88FF` | `effets/T_Effet_Drowning.png` |
 | Bouclier | `Shielded` | `#35D0B8` | `effets/T_Effet_Shielded.png` |
 | Frénésie | `Frenzy` | `#FF4C93` | `effets/T_Effet_Frenzy.png` |
+| Rythme | `Haste` | `#FFE9A8` | `effets/T_Effet_Haste.png` |
+| Danse | `Dancing` | `#FF9AE0` | `effets/T_Effet_Dancing.png` |
 | Soin | `Heal` | `#4FD983` | `effets/T_Effet_Heal.png` |
 | Recul | `Push` | `#F0DFC0` | `effets/T_Effet_Push.png` |
 
@@ -51,6 +53,12 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Flèche explosive | archer | Burning | `sorts/T_Sort_explosive.png` |
 | Flèche d'huile | archer | Oiled | `sorts/T_Sort_huile.png` |
 | Pluie de flèches | archer | - | `sorts/T_Sort_pluie.png` |
+| Accord entraînant | musicien | Haste | `sorts/T_Sort_accord.png` |
+| Notes piquantes | musicien | - | `sorts/T_Sort_notes.png` |
+| Danse endiablée | musicien | Dancing | `sorts/T_Sort_danse.png` |
+| Piñata | musicien | Heal | `sorts/T_Sort_pinata.png` |
+| Grito | musicien | Marked, Push | `sorts/T_Sort_grito.png` |
+| Fiesta | musicien | Frenzy, Haste | `sorts/T_Sort_fiesta.png` |
 | Appel des Profondeurs | relique | Wet, Stunned | `sorts/T_Sort_tentacules.png` |
 | Souffle de Vorgath | relique | Burning | `sorts/T_Sort_souffle.png` |
 | Glas de givre | relique | Chilled | `sorts/T_Sort_glas.png` |

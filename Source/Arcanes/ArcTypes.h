@@ -44,6 +44,8 @@ enum class EArcStatus : uint8
 	Drowning,   // Coule
 	Shielded,   // Bouclier / bulle
 	Frenzy,     // Frénésie
+	Haste,      // Rythme : avance et attaque plus vite
+	Dancing,    // Danse : ne peut rien faire d'autre
 	MAX UMETA(Hidden)
 };
 
@@ -69,7 +71,9 @@ enum class EArcForm : uint8
 	Heal,        // soin de zone sur les alliés
 	Leap,        // bond vers le réticule
 	BackLeap,    // saut arrière
-	Blink        // téléportation au réticule
+	Blink,       // téléportation au réticule
+	Chord,       // accord de guitare : du rythme pour les alliés autour
+	Decoy        // piñata posée au réticule, qui attire les ennemis puis éclate
 };
 
 UENUM()
@@ -84,7 +88,8 @@ enum class EArcZoneKind : uint8
 	ArrowRain,  // pluie de flèches
 	Sanctuary,  // zone sacrée : soigne les alliés, brûle les ennemis
 	Tentacles,  // tentacules qui frappent
-	FireLine    // traînée de feu du dragon (télégraphiée)
+	FireLine,   // traînée de feu du dragon (télégraphiée)
+	Fiesta      // piste de danse : les alliés y frappent plus fort et vont plus vite
 };
 
 UENUM()

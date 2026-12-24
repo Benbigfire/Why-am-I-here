@@ -1,4 +1,5 @@
 #include "ArcProjectile.h"
+#include "ArcMusic.h"
 #include "ArcGuard.h"
 #include "ArcClay.h"
 #include "ArcAim.h"
@@ -73,13 +74,14 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	if (P->bOrbit) P->Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore); // il passe au-dessus du décor
 	P->Source = Src;
 	P->BendTarget = AimTarget;
-	P->BendRate = BendDegPerSec;
+	P->BendRate = FMath::Max(BendDegPerSec, Ab.Homing);
 	P->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
 	P->Color = bInIgnite ? Arc::ElementColor(EArcElement::Fire) : Ab.Color;
 	P->Size = Ab.Size;
 	P->Speed = Ab.Speed;
 	P->Element = Ab.Element;
-	if (Ab.bArrow) P->Look = EArcProjLook::Arrow;
+	if (Ab.Homing > 0.f) P->Look = EArcProjLook::Note;
+	else if (Ab.bArrow) P->Look = EArcProjLook::Arrow;
 	else if (Ab.Element == EArcElement::Fire && Ab.Size >= 40.f) P->Look = EArcProjLook::Fireball;
 	else if (Ab.bHeavy && Ab.Size >= 35.f) P->Look = EArcProjLook::Hammer;
 	else if (Ab.Element == EArcElement::Poison) P->Look = EArcProjLook::Spit;
@@ -374,6 +376,17 @@ void AArcProjectile::BuildOrb(float K)
 	AddLight(22.f, 500.f);
 }
 
+/** Note de musique : elle fait toujours face à la caméra et se dandine ; chacune sa couleur, sauf avec une guitare élémentaire. */
+void AArcProjectile::BuildNote(float K)
+{
+	const FLinearColor Party[] = { Color, FLinearColor(0.9f, 0.1f, 0.22f), FLinearColor(0.05f, 0.62f, 0.5f), FLinearColor(1.f, 0.78f, 0.12f) };
+	const int32 Pick = Element == EArcElement::None ? int32(FMath::RandRange(0, 3)) : 0;
+	const FLinearColor Tint = ArcProj::Franche(Party[Pick], 1.4f);
+	AddPiece(Pick % 2 ? TEXT("croches") : TEXT("note"), FVector::ZeroVector, FQuat::Identity, FVector(K), Tint, 0.7f).Pulse = 0.1f;
+	AddShed(TEXT("miette"), 3, 0.3f, K * 0.12f, Tint, 1.2f, FVector(0, 0, 60));
+	AddLight(8.f, 350.f);
+}
+
 void AArcProjectile::BuildLook()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
@@ -385,6 +398,7 @@ void AArcProjectile::BuildLook()
 	case EArcProjLook::Fireball: BuildFire(S * 1.35f, 6); break;
 	case EArcProjLook::Hammer: BuildHammer(); break;
 	case EArcProjLook::Spit: BuildDrop(S * 1.7f); break;
+	case EArcProjLook::Note: BuildNote(S * 1.7f); break;
 	default: BuildOrb(FMath::Max(0.45f, S * 1.25f)); break;
 	}
 	PoseLook();
@@ -395,7 +409,8 @@ void AArcProjectile::PoseLook()
 	const float T = ArcClay::Step(LookAge);
 	const FVector Vel = bOrbit ? GetActorForwardVector() * 1300.f : Move->Velocity;
 	const float Gone = FVector::Dist(GetActorLocation(), LaunchedFrom);
-	LookRoot->SetRelativeRotation(LookBase * (LookSpin * T).Quaternion());
+	if (Look == EArcProjLook::Note) LookRoot->SetWorldRotation(FRotator(-42.f, 0.f, 16.f * FMath::Sin(T * 11.f)));
+	else LookRoot->SetRelativeRotation(LookBase * (LookSpin * T).Quaternion());
 	for (FArcProjPart& P : Pieces)
 	{
 		if (!P.Comp) continue;
@@ -438,6 +453,8 @@ void AArcProjectile::Tick(float DeltaSeconds)
 	if (bOrbit) { TickOrbit(DeltaSeconds); return; }
 	if (bReturning) { TickReturn(); return; }
 	if (Ability.Perk.PulseRadius > 0.f) TickPulse(DeltaSeconds);
+	// une note sans auditeur en cherche un, dès le départ et si le sien meurt en route
+	if (Ability.Homing > 0.f && AlreadyHit.Num() == 0 && (!BendTarget.IsValid() || BendTarget->IsDead())) BendTarget = UArcMusic::Listener(*this, Source.Get());
 	if (AArcCharacterBase* T = BendRate > 0.f ? BendTarget.Get() : nullptr)
 	{
 		if (T->IsDead() || AlreadyHit.Num() > 0) BendTarget.Reset();

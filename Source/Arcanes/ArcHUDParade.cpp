@@ -1,10 +1,23 @@
-// Le bouclier du guerrier dans l'interface : un losange et sa touche, qui s'éclaire quand le bouclier est levé.
+// La compétence de classe dans l'interface, un losange et sa touche : le bouclier du guerrier, qui s'éclaire quand il est levé,
+// ou l'autre mode de la guitare du musicien.
 #include "ArcHUD.h"
 #include "ArcGuard.h"
 #include "ArcHero.h"
+#include "ArcMusic.h"
 
 void AArcHUD::DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPad, float KeyDy, float KeyScale)
 {
+	if (H->GetMusic()->CanUse())
+	{
+		// l'attaque de base montre le mode en cours ; ici, celui que la touche va donner
+		const FLinearColor Tone = H->GetMusic()->IsAttacking() ? FLinearColor(0.05f, 0.62f, 0.5f) : FLinearColor(0.9f, 0.1f, 0.22f);
+		FLinearColor Base = Tone * 0.4f;
+		Base.A = 1.f;
+		Piece(TEXT("losange"), Cx - R, Cy - R, 2 * R, 2 * R, Base);
+		Icon(FName(*(TEXT("T_Sort_") + H->GetMusic()->OtherMode().Id.ToString())), Cx, Cy, R * 1.3f, Tone);
+		Key(bPad ? TEXT("LT") : TEXT("S"), Cx, Cy + KeyDy, KeyScale);
+		return;
+	}
 	const UArcGuard* G = H->GetGuard();
 	if (!G->CanUse()) return;
 	const bool bUp = G->IsUp();

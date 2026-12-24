@@ -179,6 +179,37 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); }));
 	}
 
+	void AddMusician(TArray<FArcUpgradeDef>& O)
+	{
+		O.Add(Better(TEXT("danse"), TEXT("bis"), TEXT("Bis !"), TEXT("Le morceau est joué deux fois : la danse dure plus longtemps."),
+			[](FArcAbility& A) { A.Hits = 2; A.Dance += 0.8f; }));
+		O.Add(After(TEXT("bis"), Better(TEXT("danse"), TEXT("danse_errante"), TEXT("Air entêtant"), TEXT("40 % de chances que la danse reprenne ailleurs sur la carte."),
+			[](FArcAbility& A) { A.Perk.Echo = 0.4f; })));
+		O.Add(Variant(TEXT("danse"), TEXT("chenille"), TEXT("La chenille"), TEXT("Plus large, elle ramène les danseurs vers toi, mais dure moins."),
+			[](FArcAbility& A) { A.Radius = 720; A.Dance -= 0.8f; A.Perk.Pull = 0.7f; }));
+
+		O.Add(Better(TEXT("pinata"), TEXT("bonbons"), TEXT("Pleine de bonbons"), TEXT("Elle éclate plus loin, blesse et soigne deux fois plus."),
+			[](FArcAbility& A) { A.Radius *= 1.25f; A.Damage *= 2; A.Heal *= 2; }));
+		O.Add(After(TEXT("bonbons"), Better(TEXT("pinata"), TEXT("deux_pinatas"), TEXT("Deux piñatas"), TEXT("Une deuxième piñata pend à côté de la première."),
+			[](FArcAbility& A) { A.Count = 2; })));
+		O.Add(Variant(TEXT("pinata"), TEXT("pinata_piment"), TEXT("Piñata au piment"), TEXT("Du piment au lieu des bonbons : elle explose en feu, sans soigner."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Heal = 0; A.Damage += 16; LeaveFire(A, 340, 5, 14); }));
+
+		O.Add(Better(TEXT("grito"), TEXT("courage"), TEXT("Du courage !"), TEXT("Le cri donne aux alliés proches un bouclier de 4 secondes."),
+			[](FArcAbility& A) { A.Perk.Shield = 4; }));
+		O.Add(After(TEXT("courage"), Better(TEXT("grito"), TEXT("echo_montagne"), TEXT("Écho des montagnes"), TEXT("Le cri revient : il frappe encore et ramène les ennemis."),
+			[](FArcAbility& A) { A.Perk.Backwash = 0.8f; })));
+		O.Add(Variant(TEXT("grito"), TEXT("a_tue_tete"), TEXT("À tue-tête"), TEXT("Le cri part tout autour de toi et étourdit, mais ne marque plus."),
+			[](FArcAbility& A) { A.Range = 560; A.AngleDeg = 360; A.Mark = 0; A.Stun = 0.8f; }));
+
+		O.Add(Better(TEXT("fiesta"), TEXT("buffet"), TEXT("Buffet à volonté"), TEXT("La fiesta soigne aussi les alliés qui dansent dessus."),
+			[](FArcAbility& A) { A.Heal = 3; }));
+		O.Add(After(TEXT("buffet"), Better(TEXT("fiesta"), TEXT("fanfare"), TEXT("Fanfare"), TEXT("La fiesta te suit partout."),
+			[](FArcAbility& A) { A.Perk.bFollow = true; })));
+		O.Add(Variant(TEXT("fiesta"), TEXT("piste_folle"), TEXT("Piste folle"), TEXT("Les ennemis dansent dessus. Tes alliés n'y frappent plus plus fort."),
+			[](FArcAbility& A) { A.Perk.bDanceFloor = true; }));
+	}
+
 	void AddCommon(TArray<FArcUpgradeDef>& O)
 	{
 		O.Add(Better(TEXT("glas"), TEXT("double_glas"), TEXT("Double glas"), TEXT("L'onde part deux fois : la deuxième gèle."),
@@ -197,6 +228,7 @@ namespace ArcUpgrades
 		else if (ClassId == TEXT("mage")) ArcUpgradeTable::AddMage(O);
 		else if (ClassId == TEXT("clerc")) ArcUpgradeTable::AddCleric(O);
 		else if (ClassId == TEXT("archer")) ArcUpgradeTable::AddArcher(O);
+		else if (ClassId == TEXT("musicien")) ArcUpgradeTable::AddMusician(O);
 		ArcUpgradeTable::AddCommon(O);
 		return O;
 	}

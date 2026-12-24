@@ -6,6 +6,7 @@
 #include "ArcCouch.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
+#include "ArcGalerie.h"
 #include "ArcIntro.h"
 #include "ArcMenu.h"
 #include "ArcAimRange.h"
@@ -90,6 +91,7 @@ void AArcPlayerController::OnSkip()
 void AArcPlayerController::OnPause()
 {
 	if (AArcIntro::Get(GetWorld())) OnSkip();
+	else if (!UArcMenu::IsOpen(this) && CloseSheet()) return; // Échap ferme d'abord ce qu'on lit
 	else if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenPause();
 }
 
@@ -208,7 +210,7 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(PadR, EKeys::Gamepad_DPad_Right);
 	MapKey(PadU, EKeys::Gamepad_DPad_Up);
 	// le jeu est en pause pendant le choix d'une capacité
-	for (UInputAction* A : { P1, P2, P3, P4, P5, P6, Attack, PadAttack, Guard, PadGuard, PadL, PadR, Dodge, StickMove }) A->bTriggerWhenPaused = true;
+	for (UInputAction* A : { P1, P2, P3, P4, P5, P6, Attack, PadAttack, Guard, PadGuard, PadL, PadR, Dodge, StickMove, S3 }) A->bTriggerWhenPaused = true;
 	MapKey(P4, EKeys::Four);
 	MapKey(P5, EKeys::Five);
 	MapKey(P6, EKeys::Six);
@@ -315,6 +317,13 @@ bool AArcPlayerController::CursorGround(FVector& Out) const
 	if (T <= 0) return false;
 	Out = Origin + Dir * T;
 	return true;
+}
+
+void AArcPlayerController::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	// PlayerTick ne passe pas en pause, et le mode de jeu, qui bat quatre fois par seconde, s'arrête avec elle : la limite de 45 s ne finirait jamais
+	if (AArcGameMode* GM = IsLocalController() && GetWorld()->IsPaused() ? GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr) GM->UpdateChoicePause();
 }
 
 void AArcPlayerController::PlayerTick(float DeltaTime)
@@ -453,7 +462,41 @@ void AArcPlayerController::MovePadCard(int32 Step)
 void AArcPlayerController::TurnSheet(int32 Step)
 {
 	if (InIntro() || IsMyMenuOpen() || UArcMenu::IsOpen(this)) return;
+	// la fiche arrête le jeu : jamais là où elle ne serait pas dessinée
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (AArcPeintreCine::Get(GetWorld()) || (Couch && Couch->IsLobbyOpen())) return;
 	if (AArcHUD* HUD = GetSharedHUD()) HUD->TurnSheet(GetHero(), Step);
+}
+
+void AArcPlayerController::OnSheet()
+{
+	// ouverte au clavier : ses touches sont celles du clavier, et la pause fige ce choix
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (!Couch || !Couch->IsPadOnly(GetLocalPlayer()))
+	{
+		bGamepadAim = false;
+		LastMouse = FMath::Max(double(GetWorld()->GetTimeSeconds()), LastPad + 0.001);
+	}
+	TurnSheet(1);
+}
+
+bool AArcPlayerController::IsMySheetOpen() const
+{
+	const AArcHUD* HUD = GetSharedHUD();
+	return HUD && HUD->IsSheetOpen(GetHero());
+}
+
+bool AArcPlayerController::CloseSheet()
+{
+	if (!IsMySheetOpen()) return false;
+	GetSharedHUD()->CloseSheet(GetHero());
+	return true;
+}
+
+void AArcPlayerController::OnE()
+{
+	if (WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right) && CloseSheet()) return; // B : retour
+	if (!GetWorld()->IsPaused()) CastSlot(3);
 }
 
 void AArcPlayerController::OnPadUp()
@@ -521,8 +564,14 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		Pick(PadCard);
 		return;
 	}
-	if (GetWorld()->IsPaused()) return;
 	AArcHero* H = GetHero();
+	if (GetWorld()->IsPaused())
+	{
+		// en lisant sa fiche, on compare : on peut recycler ou acheter sans la refermer. Sur le canapé, elle cache la fiche de la relique : pas d'achat à l'aveugle
+		const UArcCouch* Couch = UArcCouch::Get(this);
+		if (H && IsMySheetOpen()) H->GetRelics()->PressBuy(!(Couch && Couch->IsActive()));
+		return;
+	}
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }
 

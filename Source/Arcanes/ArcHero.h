@@ -92,6 +92,8 @@ public:
 	void DebugKit(int32 NewLevel);
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
+	/** Même limite de temps, pour la fiche : elle se referme chez ce joueur. */
+	void StopReading();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }
 
 	// ----- Serveur : pouvoirs des améliorations (ArcPerks) -----
@@ -120,6 +122,10 @@ public:
 	const TArray<FName>& GetOffers() const { return Offers; }
 	/** Une carte de capacité est à choisir (connu de tous les joueurs). */
 	bool IsChoosing() const { return bChoosing && bClassChosen; }
+	/** Ce joueur lit sa fiche : le jeu attend, comme pour un choix (connu de tous les joueurs). */
+	bool IsReading() const { return bReading; }
+	UFUNCTION(Server, Reliable)
+	void ServerSetReading(bool bOn);
 	int32 NumSpells() const { return Spells.Num(); }
 	FArcCard DescribeOffer(int32 Index) const;
 	/** Dégâts affichés = dégâts réels du héros. */
@@ -270,6 +276,12 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bChoosing = false;
+
+	UPROPERTY(Replicated)
+	bool bReading = false;
+
+	UFUNCTION(Client, Reliable)
+	void ClientStopReading();
 
 	UPROPERTY(Replicated)
 	int32 Level = 1;

@@ -46,6 +46,7 @@ namespace ArcRelics
 UArcRelicBag::UArcRelicBag()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bTickEvenWhenPaused = true; // recycler en lisant sa fiche
 	SetIsReplicatedByDefault(true);
 }
 
@@ -127,10 +128,10 @@ void UArcRelicBag::CatchUp(const UWorld* W)
 	}
 }
 
-bool UArcRelicBag::PressBuy()
+bool UArcRelicBag::PressBuy(bool bShop)
 {
 	const AArcHero* H = Hero();
-	const AArcShop* Shop = AArcShop::Find(GetWorld());
+	const AArcShop* Shop = bShop ? AArcShop::Find(GetWorld()) : nullptr;
 	if (!H || H->IsDead() || H->IsChoosing()) return false;
 	const int32 I = Shop ? Shop->StandNear(*H) : INDEX_NONE;
 	const FArcRelicDef* D = Shop ? Shop->RelicAt(I) : nullptr;
@@ -198,7 +199,8 @@ void UArcRelicBag::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AArcHero* H = Hero();
-	if (!H) return;
+	const bool bPaused = GetWorld()->IsPaused();
+	if (!H || (bPaused && !H->IsReading())) return;
 
 	if (Holding != INDEX_NONE)
 	{
@@ -226,7 +228,7 @@ void UArcRelicBag::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		}
 	}
 
-	if (!H->HasAuthority()) return;
+	if (bPaused || !H->HasAuthority()) return;
 	// toute perte de vie compte comme un coup, brûlure et poison compris
 	const double Now = Arc::Now(this);
 	if (H->GetHealth() < LastHealth - 0.01f) LastHurt = Now;

@@ -1,10 +1,11 @@
 // La fiche du personnage : ce que font ses sorts, ses améliorations, ses reliques, ses stats. Croix droite à la manette,
-// C ou flèche droite au clavier. Seul à l'écran : tout d'un coup, à la place de la mini-carte. Sur le canapé : une petite
-// fiche par joueur au-dessus de son panneau, une page par sort ; le combat des autres reste visible.
+// C ou flèche droite au clavier. Le jeu est en pause tant qu'on lit, comme pour un choix de niveau. Seul à l'écran : tout d'un coup, à la place de la mini-carte. Sur le canapé : une petite
+// fiche par joueur au-dessus de son panneau, une page par sort ; le jeu reprend quand tout le monde a refermé la sienne.
 // Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
 #include "ArcAbilities.h"
 #include "ArcCouch.h"
+#include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcMusic.h"
 #include "ArcPlayerController.h"
@@ -107,22 +108,37 @@ bool AArcHUD::IsSheetOpen(const AArcHero* H) const
 	return S && S->Page != INDEX_NONE;
 }
 
+bool AArcHUD::AnySheetOpen() const
+{
+	for (const auto& Each : Sheets) if (Each.Value.Page != INDEX_NONE) return true;
+	return false;
+}
+
+void AArcHUD::SetSheetPage(AArcHero* H, int32 Page)
+{
+	if (!H) return;
+	FSheet& S = Sheets.FindOrAdd(H);
+	const bool bWas = S.Page != INDEX_NONE, bNow = Page != INDEX_NONE;
+	if (bNow && !bWas) S = FSheet();
+	S.Page = Page;
+	// à chaque changement, sans regarder ce que le serveur en sait : en ligne, sa réponse arrive plus tard
+	if (bWas != bNow) H->ServerSetReading(bNow);
+}
+
 void AArcHUD::TurnSheet(AArcHero* H, int32 Step)
 {
-	if (!H || H->NeedsClassChoice() || bBigMap) return;
+	if (!H || H->NeedsClassChoice() || bBigMap || ShouldShowScores()) return;
 	const UArcCouch* Couch = UArcCouch::Get(this);
 	const bool bPages = Couch && Couch->IsActive();
-	FSheet& S = Sheets.FindOrAdd(H);
-	if (S.Page == INDEX_NONE)
+	const FSheet* S = Sheets.Find(H);
+	if (!S || S->Page == INDEX_NONE)
 	{
-		if (Step < 0) return;
-		S = FSheet();
-		S.Page = 0;
+		if (Step > 0) SetSheetPage(H, 0);
 		return;
 	}
 	// seul : un appui ouvre, le suivant ferme. Canapé : un sort par page, les stats, puis la fiche se ferme
-	S.Page += bPages ? Step : -1000;
-	if (S.Page < 0 || S.Page > SheetLines(*H, false).Num()) S.Page = INDEX_NONE;
+	const int32 Page = S->Page + (bPages ? Step : -1000);
+	SetSheetPage(H, Page < 0 || Page > SheetLines(*H, false).Num() ? INDEX_NONE : Page);
 }
 
 float AArcHUD::DrawSheetLine(const FArcSheetLine& L, float X, float Y, float W, bool bBrief)
@@ -262,7 +278,10 @@ void AArcHUD::DrawBigSheet(AArcHero* H, FSheet& S)
 	const float Ix = X + 24.f * KeepMargin, Iw = W - 50.f * KeepMargin;
 	DrawFace(H, Ix + 32.f * U, Top + 56.f * U, 58.f * U, H->GetPlayerColor());
 	Say(H->GetClassDef()->Name, Ix + 78.f * U, Top + 42.f * U, 34.f * U, FicheBone, 0.f, true, Iw - 90.f * U);
-	Say(FString::Printf(TEXT("Niveau %d"), H->GetLevel()), Ix + 78.f * U, Top + 74.f * U, 20.f * U, FicheGold, 0.f, false, Iw - 90.f * U);
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	FString Level = FString::Printf(TEXT("Niveau %d"), H->GetLevel());
+	if (G && G->ChoiceSeconds > 0) Level += FString::Printf(TEXT("  ·  encore %d s"), G->ChoiceSeconds); // en ligne, les autres attendent
+	Say(Level, Ix + 78.f * U, Top + 74.f * U, 20.f * U, FicheGold, 0.f, false, Iw - 90.f * U);
 	Key(bPad ? TEXT(">") : TEXT("C"), X + W - 48.f * U, Top + 46.f * U, 0.75f);
 	Say(TEXT("fermer"), X + W - 48.f * U, Top + 74.f * U, 16.f * U, FicheSoft, 0.5f, false, 0.f, true);
 	float Y = DrawSheetStats(*H, Ix, Top + 104.f * U, Iw) + 14.f * U;
@@ -280,15 +299,7 @@ void AArcHUD::DrawSmallSheet(AArcHero* H, FSheet& S, float Cx, float SeatW)
 	const float W = FicheSmallW * U, X = Cx - W * 0.5f, Box = (S.Tall > 0.f ? S.Tall : 230.f) * U;
 	const float Top = Bottom - Box + (1.f - S.Slide) * 60.f * U;
 
-	// un personnage dessous : le fond s'efface, le texte reste
-	bool bHides = false;
-	for (TActorIterator<AArcHero> It(GetWorld()); It && !bHides; ++It)
-	{
-		const FVector P = Project(It->GetActorLocation());
-		bHides = !It->IsDead() && P.Z > 0 && P.X > X - 20.f * U && P.X < X + W + 20.f * U && P.Y > Top - 30.f * U && P.Y < Top + Box + 60.f * U;
-	}
-	S.Fade = FMath::FInterpTo(S.Fade, bHides ? 0.4f : 1.f, float(FApp::GetDeltaTime()), 10.f);
-	const float A = S.Fade * S.Slide;
+	const float A = S.Slide;
 	Piece(TEXT("fiche_bord"), X - 5.f * U, Top - 5.f * U, W + 10.f * U, Box + 10.f * U, H->GetPlayerColor().CopyWithNewOpacity(A));
 	Piece(TEXT("texte"), X, Top, W, Box, FLinearColor(1.f, 1.f, 1.f, A));
 
@@ -298,24 +309,36 @@ void AArcHUD::DrawSmallSheet(AArcHero* H, FSheet& S, float Cx, float SeatW)
 	Y = bStats ? DrawSheetStats(*H, Ix, Y, Iw) : DrawSheetLine(Lines[S.Page], Ix, Y, Iw, false);
 	Key(bPad ? TEXT(">") : TEXT("C"), Ix + Iw - 22.f * U, Y + 14.f * U, 0.6f);
 	Say(bStats ? TEXT("fermer") : TEXT("suite"), Ix + Iw - 42.f * U, Y + 14.f * U, 17.f * U, FicheSoft, 1.f, false, 0.f, true);
-	Say(FString::Printf(TEXT("%d / %d"), S.Page + 1, Lines.Num() + 1), Ix, Y + 14.f * U, 17.f * U, FicheSoft, 0.f, false, 0.f, true);
+	if (!bStats)
+	{
+		// tout le monde attend : pas besoin de tourner toutes les pages pour sortir
+		Key(bPad ? TEXT("B") : TEXT("Échap"), Ix + Iw * 0.42f, Y + 14.f * U, 0.6f);
+		Say(TEXT("fermer"), Ix + Iw * 0.42f + 32.f * U, Y + 14.f * U, 17.f * U, FicheSoft, 0.f, false, 0.f, true);
+	}
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	FString Count = FString::Printf(TEXT("%d / %d"), S.Page + 1, Lines.Num() + 1);
+	if (G && G->ChoiceSeconds > 0) Count += FString::Printf(TEXT(" · %d s"), G->ChoiceSeconds);
+	Say(Count, Ix, Y + 14.f * U, 17.f * U, FicheSoft, 0.f, false, 0.f, true);
 	S.Tall = (Y - Top) / U + 38.f;
 }
 
 void AArcHUD::DrawSheets(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoosing)
 {
-	if (bChoosing || bBigMap || ShouldShowScores())
+	// une fiche qu'on ne dessine pas ne doit pas retenir le jeu
+	const bool bAway = bChoosing || bBigMap || ShouldShowScores();
+	for (auto& Each : Sheets)
 	{
-		Sheets.Reset(); // on revient au jeu sans rien devant les yeux
-		return;
+		AArcHero* H = Each.Key.Get();
+		if (!H) Each.Value.Page = INDEX_NONE;
+		else if (Each.Value.Page != INDEX_NONE && (bAway || !Heroes.Contains(H))) CloseSheet(H);
 	}
+	if (bAway) return;
 	for (int32 i = 0; i < Heroes.Num(); ++i)
 	{
 		AArcHero* H = Heroes[i];
 		FSheet* S = H ? Sheets.Find(H) : nullptr;
 		if (!S || S->Page == INDEX_NONE || !H->GetClassDef()) continue;
-		if (const FPurse* P = Purses.Find(H); P && P->CardX >= 0.f && bCouch) continue; // au magasin, la fiche de la relique prend cette place
-		S->Slide = FMath::FInterpTo(S->Slide, 1.f, float(FApp::GetDeltaTime()), 16.f); // même quand le jeu attend un autre joueur
+		S->Slide = FMath::FInterpTo(S->Slide, 1.f, float(FApp::GetDeltaTime()), 16.f); // au temps réel : le jeu est en pause
 		const float Seat = Canvas->ClipX / Heroes.Num();
 		if (bCouch) DrawSmallSheet(H, *S, Seat * (i + 0.5f), Seat);
 		else DrawBigSheet(H, *S);

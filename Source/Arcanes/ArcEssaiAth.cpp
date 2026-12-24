@@ -371,6 +371,19 @@ void AArcEssaiAth::Host(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 4: Check(W->IsPaused(), TEXT("hote : pause pendant son propre choix")); H->ChooseOffer(0); Next(3.0); break;
 	case 5: Check(!W->IsPaused(), TEXT("hote : reprise")); Next(0.1); break;
+	// la fiche : l'invité la laisse ouverte jusqu'à la limite de temps, puis l'hôte ouvre la sienne et la referme
+	case 6: if (!Other || !Other->IsReading()) break; Next(1.0); break;
+	case 7: Check(W->IsPaused(), TEXT("hote : pause quand l'invite lit sa fiche")); Photo(TEXT("coop_hote_attend_fiche")); Next(0.1); break;
+	case 8:
+		if (Frozen == 0.0) Frozen = FPlatformTime::Seconds();
+		if (W->IsPaused()) break;
+		Check(FPlatformTime::Seconds() - Frozen > 35.0, TEXT("hote : pas avant la limite"));
+		Check(!Other->IsReading(), TEXT("hote : le temps ecoule referme la fiche de l'invite"));
+		Next(2.0);
+		break;
+	case 9: Cast<AArcHUD>(PC->GetHUD())->TurnSheet(H, 1); Next(4.0); break;
+	case 10: Check(W->IsPaused(), TEXT("hote : pause pendant sa fiche")); Cast<AArcHUD>(PC->GetHUD())->CloseSheet(H); Next(4.0); break;
+	case 11: Check(!W->IsPaused(), TEXT("hote : reprise apres sa fiche")); Next(0.1); break;
 	default: Finish(); break;
 	}
 }
@@ -378,8 +391,13 @@ void AArcEssaiAth::Host(AArcPlayerController* PC, AArcHero* H)
 void AArcEssaiAth::Guest(AArcPlayerController* PC, AArcHero* H)
 {
 	UWorld* W = GetWorld();
-	bool bOtherChoosing = false;
-	for (TActorIterator<AArcHero> It(W); It; ++It) if (*It != H && It->IsChoosing()) bOtherChoosing = true;
+	bool bOtherChoosing = false, bOtherReading = false;
+	for (TActorIterator<AArcHero> It(W); It; ++It)
+	{
+		if (*It == H) continue;
+		bOtherChoosing |= It->IsChoosing();
+		bOtherReading |= It->IsReading();
+	}
 	switch (Step)
 	{
 	case 0: H->ChooseClass(1); Next(0.5); break;
@@ -388,7 +406,17 @@ void AArcEssaiAth::Guest(AArcPlayerController* PC, AArcHero* H)
 	case 3: H->ChooseOffer(0); Next(0.1); break;
 	case 4: if (!bOtherChoosing) break; Next(1.5); break;
 	case 5: Check(W->IsPaused(), TEXT("invite : en pause pendant le choix de l'hote")); Photo(TEXT("coop_invite_attend")); Next(0.1); break;
-	case 6: if (W->IsPaused()) break; Check(!bOtherChoosing, TEXT("invite : reprise")); Next(0.5); break;
+	case 6: if (W->IsPaused()) break; Check(!bOtherChoosing, TEXT("invite : reprise")); Next(4.5); break;
+	case 7: Cast<AArcHUD>(PC->GetHUD())->TurnSheet(H, 1); Next(3.0); break;
+	case 8: Check(W->IsPaused() && H->IsReading(), TEXT("invite : en pause pendant sa fiche")); Photo(TEXT("coop_invite_fiche")); Next(0.1); break;
+	case 9:
+		if (Cast<AArcHUD>(PC->GetHUD())->IsSheetOpen(H)) break;
+		Next(1.0);
+		break;
+	case 10: Check(!W->IsPaused() && !H->IsReading(), TEXT("invite : sa fiche s'est refermee toute seule, le jeu reprend")); Next(0.1); break;
+	case 11: if (!bOtherReading) break; Next(1.0); break;
+	case 12: Check(W->IsPaused(), TEXT("invite : en pause pendant la fiche de l'hote")); Photo(TEXT("coop_invite_attend_fiche")); Next(0.1); break;
+	case 13: if (W->IsPaused()) break; Check(!bOtherReading, TEXT("invite : reprise apres la fiche de l'hote")); Next(0.2); break;
 	default: Finish(); break;
 	}
 }

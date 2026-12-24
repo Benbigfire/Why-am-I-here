@@ -19,11 +19,15 @@ class ARCANES_API AArcPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	/** Referme la fiche de ce joueur. Faux si elle ne l'était pas. */
+	bool CloseSheet();
+
 	AArcPlayerController();
 
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	AArcHero* GetHero() const;
 	bool IsUsingGamepad() const { return bGamepadAim; }
@@ -85,18 +89,20 @@ private:
 	void Pick(int32 Index);
 	void OnQ() { CastSlot(1); }
 	void OnW() { CastSlot(2); }
-	void OnE() { CastSlot(3); }
+	void OnE();
 	void OnRelic() { CastSlot(4); }
 	/** Bouclier du guerrier ; à la manette, LT reste la relique pour les autres classes. */
 	void OnGuardStart(const FInputActionValue& V);
 	void OnGuardStop(const FInputActionValue& V);
 	void OnPadGuardStart(const FInputActionValue& V);
 	void MovePadCard(int32 Step);
-	void OnPadLeft() { IsMyMenuOpen() ? MovePadCard(-1) : TurnSheet(-1); }
-	void OnPadRight() { IsMyMenuOpen() ? MovePadCard(1) : TurnSheet(1); }
+	void OnPadLeft() { IsMyMenuOpen() ? MovePadCard(-1) : TurnPadSheet(-1); }
+	void OnPadRight() { IsMyMenuOpen() ? MovePadCard(1) : TurnPadSheet(1); }
+	void TurnPadSheet(int32 Step) { NotePad(); TurnSheet(Step); } // en pause, les touches affichées ne changeraient pas toutes seules
 	/** Fiche du personnage : ouvrir, tourner la page, fermer. */
 	void TurnSheet(int32 Step);
-	void OnSheet() { TurnSheet(1); }
+	void OnSheet();
+	bool IsMySheetOpen() const;
 	void OnPadUp();
 	/** Les cartes affichées attendent le choix de ce joueur. */
 	bool IsMyMenuOpen() const;

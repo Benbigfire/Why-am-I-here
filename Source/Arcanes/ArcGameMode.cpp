@@ -650,7 +650,7 @@ void AArcGameMode::UpdateChoicePause()
 		for (AArcHero* H : Heroes())
 		{
 			// les cartes occupent toute l'image commune : le choix du héros arrête aussi le jeu
-			const bool bPicking = H->IsChoosing() || (bCouch && H->NeedsClassChoice());
+			const bool bPicking = H->IsChoosing() || H->IsReading() || (bCouch && H->NeedsClassChoice());
 			if (bPicking && !H->bBotAim && Cast<APlayerController>(H->GetController())) Choosing.Add(H);
 		}
 	}
@@ -677,7 +677,11 @@ void AArcGameMode::UpdateChoicePause()
 	if (bChoicePause && bCoop && Real >= ChoiceEnd)
 	{
 		ChoiceEnd = Real + CoopSeconds; // s'il reste des niveaux à choisir, on repart pour un tour
-		for (AArcHero* H : Choosing) H->ChooseForMe();
+		for (AArcHero* H : Choosing)
+		{
+			H->ChooseForMe();
+			H->StopReading();
+		}
 	}
 }
 

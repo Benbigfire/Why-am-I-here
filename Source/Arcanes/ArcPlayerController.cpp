@@ -559,6 +559,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
+		TEXT("Arc_Parure belier+elan+feu : porter des améliorations et un élément, pour voir le modèle"),
 		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène et se bat seul"),
 		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (croix vers le haut) | arc.AutoAim 0 : viser soi-même"),
 		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | Arc_Magasin : ouvrir le magasin, avec 1000 pièces | M ou Tab : grande carte"),
@@ -581,6 +582,7 @@ void AArcPlayerController::Arc_Tuer() { Debug(TEXT("tuer")); }
 void AArcPlayerController::Arc_Objet(const FString& Id) { Debug(TEXT("objet"), Id); }
 void AArcPlayerController::Arc_Boss(const FString& Which) { Debug(TEXT("boss"), Which); }
 void AArcPlayerController::Arc_Classe(const FString& Id) { Debug(TEXT("classe"), Id); }
+void AArcPlayerController::Arc_Parure(const FString& List) { Debug(TEXT("parure"), List); }
 
 void AArcPlayerController::Arc_Heberger()
 {

@@ -2,6 +2,7 @@ import json,glob,os
 O='/home/user/why-am-i-here/Art/'
 f=[json.load(open(p)) for p in sorted(glob.glob('/home/user/art/man_*.json')) ]
 f=[x for x in f if os.path.exists(O+x['fichier'])]
+f+=[x for x in json.load(open(O+'manifest.json',encoding='utf-8'))['fichiers'] if x['fichier'].startswith('parures/')]  # écrites par parures.py
 json.dump({'version':1,'unites':'mètres dans les .glb (glTF 2.0, Y vers le haut)','avant':'+Z dans le .glb (le visage regarde vers +Z) ; le perso a son arme dans sa main droite',
  'pivots':'repère des pivots ci-dessous : X = vers la droite du modèle vu de face, Y = vers l\'arrière (le visage regarde -Y), Z = haut, en mètres. pivot_parent_m est relatif au parent.',
  'couleurs':'COLOR_0, 16 bits, LINEAIRE : RGB = couleur (ombrage doux déjà cuit), A = lueur (0 à 1). Emissif = RGB * A * intensité',

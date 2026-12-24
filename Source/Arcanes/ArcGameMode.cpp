@@ -803,6 +803,10 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		GatherHeroes();
 		StartBoss();
 	}
+	else if (Cmd == TEXT("parure") && H)
+	{
+		H->DebugWear(Arg);
+	}
 	else if (Cmd == TEXT("classe") && H)
 	{
 		H->SetClass(FName(*Arg.ToLower()));

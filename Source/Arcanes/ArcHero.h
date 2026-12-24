@@ -80,6 +80,8 @@ public:
 	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
+	/** Essais : habille le héros d'améliorations et d'un élément, « belier+elan+feu » ; la classe suit. */
+	void DebugWear(const FString& List);
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }

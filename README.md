@@ -63,7 +63,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Vorgath, Fléau de Cendre** (étage 5, au sommet) : dragon qui tourne dans le ciel en crachant des traînées de feu,
     et qui se pose toutes les 5 à 30 secondes. C'est au sol qu'il est vulnérable ; le geler ou l'étourdir le retient.
   - Ensuite les manches continuent sans fin et les boss reviennent plus forts.
-- **Un magasin entre les étages** : le maître de l'étage battu, un marchand escargot s'installe près de l'escalier avec quatre
+- **Un magasin entre les étages** : le maître de l'étage battu, un marchand escargot s'installe dans sa salle avec quatre
   reliques. Elles n'ajoutent ni sort ni bouton : elles changent la façon de jouer (une roulade qui laisse des flaques, un
   couvercle qui bloque un coup, un cœur de rechange...). Tout le groupe gagne les mêmes pièces en se battant et chacun achète
   pour lui : on s'arrête devant une relique et on maintient A (ou Espace).

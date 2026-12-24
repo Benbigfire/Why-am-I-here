@@ -458,7 +458,9 @@ void AArcGameMode::GatherHeroes()
 	const AArcGameState* G = GS();
 	for (AArcHero* H : Heroes())
 	{
-		if (H->IsDead() || AArcArena::RoomAt(H->GetActorLocation()) == G->Room) continue;
+		const FVector L = H->GetActorLocation();
+		const bool bUnderGate = G->Room > 0 && FVector::Dist2D(L, AArcArena::GateSpot(G->Room - 1)) < 120.f; // elle se referme
+		if (H->IsDead() || (AArcArena::RoomAt(L) == G->Room && !bUnderGate)) continue;
 		H->TeleportTo(AArcArena::HeroSpawn(H->PlayerSlot, G->Room), H->GetActorRotation());
 		H->ClientResetMove();
 	}

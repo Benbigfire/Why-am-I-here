@@ -190,8 +190,7 @@ def pot_chocolat():
     tube([(.05,.02,.2),(.12,.06,.36),(.16,.08,.46)],[.02,.018,.035],mat('#e8c25a',.3,.6),b); return r
 def marche():
     """Une pierre de marche : 1 m de large, 0,8 m de profondeur, le dessus à z = 0. ArcMapCore l'étire jusqu'au sol"""
-    r=base('m'); R.seed(31); box((0,0,-.15),(.97,.78,.3),mat(SC[2],.9),r.body,bevel=.045,wob=.035,sub=1)
-    tube([(.12,-.36,.002),(.17,-.18,.006),(.09,-.02,.004)],.011,void(),r.body); return r
+    r=base('m'); R.seed(31); box((0,0,-.15),(.97,.78,.3),mat(SC[2],.9),r.body,bevel=.045,wob=.035,sub=1); return r
 def herse():
     """Grille entre deux salles : des pieux de fer qui s'enfoncent dans le sol, et un cadenas qui n'a pas l'air rassuré"""
     r=base('h'); b=r.body; R.seed(33); i_=diron()

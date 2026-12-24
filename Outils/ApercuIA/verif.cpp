@@ -28,13 +28,16 @@ static float Dist(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
 static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bool bForceHide)
 {
 	FMap M; Generate(M, Seed, Floor);
+	// une salle par manche, fermée comme dans le jeu
+	const int Room = M.Only = int(Seed / 5 % Fights);
+	std::vector<FPt> Doors; for (const FPt& P : M.Spawns) if (M.RoomAt(P.X, P.Y) == Room) Doors.push_back(P);
 	FNav Nav; Nav.Build(M);
 	std::mt19937 Rg(Seed * 13 + 5);
 	auto U = [&](float A, float B) { return A + (B - A) * (Rg() / 4294967296.f); };
 	std::mt19937 Rh(Seed * 31 + 9); // le héros fait le même trajet dans les deux façons
 	auto Uh = [&](float A, float B) { return A + (B - A) * (Rh() / 4294967296.f); };
 	std::vector<std::unique_ptr<FFoe>> Foes;
-	FPt Hero = M.Safe(M.Hero, 40), Way = Hero, HAim = Hero; float Rest = 1.f, HSteer = 0, Kill = 0;
+	FPt Hero = M.Safe(M.Enter[Room], 40), Way = Hero, HAim = Hero; float Rest = 1.f, HSteer = 0, Kill = 0;
 	int Queue = 24; float Spawn = 0.5f, T = 0, PlanCd = 0, Alone = 0; bool bHidden = !(bForceHide || U(0, 1) < .12f); // au plus un caché, dans une manche sur huit
 	constexpr float Dt = 1.f / 30;
 	if (bFilm) printf("{\"rad\":%.0f,\"noms\":[\"gobelin\",\"squelette\",\"armure\",\"follet\",\"ogre\"],\"f\":[", M.Rad);
@@ -42,7 +45,7 @@ static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bo
 	for (; T < 240 && (Queue || !Foes.empty()); T += Dt)
 	{
 		// héros : se déplace, s'arrête pour se battre, repart
-		if (Dist(Hero, Way) < 60 || Rest > 0) { Rest -= Dt; if (Rest <= 0) { Way = M.Safe({ Uh(-1500, 1500), Uh(-1500, 1500) }, 40); Rest = 0; } }
+		if (Dist(Hero, Way) < 60 || Rest > 0) { Rest -= Dt; if (Rest <= 0) { Way = M.Safe({ Uh(-Half, Half), Uh(-Half, Half) }, 40); Rest = 0; } }
 		else
 		{
 			HSteer -= Dt; if (HSteer <= 0) { HAim = Nav.Steer(Hero, Way, 34); HSteer = 0.1f; }
@@ -61,7 +64,7 @@ static void Round(unsigned Seed, int Floor, bool bNew, FStat& St, bool bFilm, bo
 			FPt Base{};
 			for (int i = 0, n = std::min(6, Queue); i < n; ++i, --Queue)
 			{
-				if (i == 0 || (bNew && i % 3 == 0)) { float Best = -1; for (int k = 0; k < 5; ++k) { const FPt P = M.Spawns[Rg() % M.Spawns.size()]; const float D = std::min(1100.f, Dist(P, Hero)); if (D > Best) { Best = D; Base = P; } } }
+				if (i == 0 || (bNew && i % 3 == 0)) { float Best = -1; for (int k = 0; k < 5; ++k) { const FPt P = Doors[Rg() % Doors.size()]; const float D = std::min(1100.f, Dist(P, Hero)); if (D > Best) { Best = D; Base = P; } } }
 				auto F = std::make_unique<FFoe>();
 				const float K = U(0, 1); F->Kind = Queue == 1 ? 4 : K < .5f ? 0 : K < .72f ? 1 : K < .85f ? 2 : 3;
 				const FKind& D = Kinds[F->Kind];

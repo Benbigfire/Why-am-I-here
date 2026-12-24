@@ -93,11 +93,12 @@ if vue == 'tour':
         c.location = (d * math.cos(p) * math.sin(u), -d * math.cos(p) * math.cos(u), d * math.sin(p)); c.rotation_euler = (Vector((0, 0, -1)) - c.location).to_track_quat('-Z', 'Y').to_euler()
         render('%s/%03d.png' % (out, k), w, w, spp, amb='#1c3345', ambs=.3, expo=.35)
     sys.exit()
-cx, cy, dist = [float(a) for a in sys.argv[7:10]] if len(sys.argv) > 9 else (0, 0, 6200)
+cx, cy, dist = [float(a) for a in sys.argv[7:10]] if len(sys.argv) > 9 else (0, 0, 9200)
+sol = max([r[4] for r in J['ground'] if vue == 'jeu' and r[0] <= cx <= r[1] and r[2] <= cy <= r[3]] or [0])
 if vue == 'plan':
     area((-14, 10, 30), (0, 0, 0), CIEL, 4600, 22); area((10, -24, 24), (0, 0, 0), '#ffb070', 5200, 16); fov = 45; pit = 68 if len(sys.argv) < 12 else float(sys.argv[11])
 else:
-    X, Y, _ = P(cx, cy); area((X - 5, Y + 4, 12), (X, Y, 0), CIEL, 480, 8); area((X + 5, Y - 8, 10), (X, Y, 0), '#ffc48c', 620, 7); fov = 55; pit = 56
-t = P(cx, cy, 60); d = dist / 100; p = math.radians(pit)
+    X, Y, Z = P(cx, cy, sol); area((X - 5, Y + 4, Z + 12), (X, Y, Z), CIEL, 480, 8); area((X + 5, Y - 8, Z + 10), (X, Y, Z), '#ffc48c', 620, 7); fov = 55; pit = 56
+t = P(cx, cy, sol + 60); d = dist / 100; p = math.radians(pit)
 camera((t[0], t[1] - d * math.cos(p), t[2] + d * math.sin(p)), t, fov=fov)
 render(out, w, w if vue == 'plan' and pit > 60 else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)

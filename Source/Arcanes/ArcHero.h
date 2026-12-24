@@ -79,6 +79,8 @@ public:
 	void OfferPending();
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
+	/** Essais : habille le héros d'améliorations et d'un élément, « belier+elan+feu » ; la classe suit. */
+	void DebugWear(const FString& List);
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }

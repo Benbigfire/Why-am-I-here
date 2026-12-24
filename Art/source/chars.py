@@ -145,13 +145,17 @@ def archer(loc=(0,0,0),yaw=0,scale=1.):
     torus((0,0,.1),.036,.014,gold(),w); torus((0,0,-.1),.036,.014,gold(),w)
     tube([(.19,0,.7),(.19,0,-.58)],.006,mat('#d8ff9a',emit=1.5),w)
     return r
+def contour_guitare(s=1.):
+    """silhouette en huit : grosse hanche à droite, petite à gauche"""
+    pts=[]
+    for i in range(40):
+        a=2*math.pi*i/40; c,q=math.cos(a),math.sin(a); r=.235*(1+.10*c)-.052*math.exp(-((abs(a-math.pi)-.98)/.34)**2)
+        pts.append((s*(.33*c+.02),s*r*q*(1.12 if c>0 else .92)))
+    return pts
 def guitare(g,s=1.):
     """guitare rouge peinte, face vers -Y, manche vers -X ; origine au milieu de la caisse"""
     rg=mat('#b8321f',.45); bd=mat('#5a2415',.55); cr=mat('#f0d9a0',.6); tq=mat('#2aa79a',.6); jn=mat('#f2b632',.55); ro=mat('#e0608a',.6)
-    N=40; pts=[]
-    for i in range(N):                                                             # silhouette en huit : grosse hanche à droite, petite à gauche
-        a=2*math.pi*i/N; c,q=math.cos(a),math.sin(a); r=.235*(1+.10*c)-.052*math.exp(-((abs(a-math.pi)-.98)/.34)**2)*1.
-        pts.append((s*(.33*c+.02),s*r*q*(1.12 if c>0 else .92)))
+    pts=contour_guitare(s)
     poly(pts,.13*s,bd,g,bevel=.02)
     poly([(x*.955+.001,z*.95) for x,z in pts],.03*s,rg,g,loc=(0,-.062*s,0),bevel=.008)
     torus((-.05*s,-.08*s,0),.083*s,.02*s,jn,g,rot=(90,0,0)); cyl((-.05*s,-.066*s,0),.074*s,.074*s,.014*s,void(),g,rot=(90,0,0),bevel=0)

@@ -4,6 +4,7 @@
 #include "ArcMusic.h"
 #include "ArcPinata.h"
 #include "ArcStatusComponent.h"
+#include "ArcParures.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
 #include "ArcPerks.h"
@@ -192,9 +193,12 @@ void AArcHero::BuildBody()
 
 	if (BuildModel(*ClassId.ToString())) // le modèle porte le nom de la classe
 	{
-		// L'arme prend la couleur de l'élément du premier sort.
+		// Chaque amélioration ajoute sa pièce, et l'arme prend la forme de son élément.
+		bool bElementWeapon = false;
+		if (UMaterialInstanceDynamic* Worn = UArcParures::Dress(this, Model, FName(ModelName), Kit, Upgrades, bElementWeapon)) RegisterTint(Worn, FLinearColor::White, 0.f);
+		// Pas encore importée ? L'arme ordinaire prend au moins la couleur.
 		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;
-		if (El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
+		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
 		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
 		return;
 	}
@@ -277,6 +281,46 @@ void AArcHero::SetClass(FName NewClass)
 	if (Level >= ArcData::ThirdSpellLevel) PendingLevels = FMath::Max(1, PendingLevels);
 	if (PendingLevels > 0) { --PendingLevels; RollOffers(); }
 	OffersChanged();
+}
+
+void AArcHero::DebugWear(const FString& List)
+{
+	TArray<FString> Ids;
+	List.ToLower().ParseIntoArray(Ids, TEXT("+"));
+	const auto Knows = [&Ids](const FArcClassDef& C, bool bAll)
+	{
+		int32 Found = 0;
+		for (const FString& Id : Ids)
+		{
+			const FArcUpgradeDef* U = ArcData::FindUpgrade(C.Id, FName(*Id));
+			if (FName(*Id) == C.Id || (U && !U->For.IsNone())) ++Found;
+			else if (bAll && Arc::ParseElement(Id) == EArcElement::None) return false;
+		}
+		return Found > 0;
+	};
+	// la classe actuelle si elle connaît tout, sinon la première qui convient
+	const FArcClassDef* Now = ArcData::FindClass(ClassId);
+	if (!Now || !Knows(*Now, true))
+	{
+		for (const FArcClassDef& C : ArcData::Classes())
+		{
+			if (Knows(C, true)) { SetClass(C.Id); break; }
+		}
+	}
+	TArray<FName> Hands;
+	Upgrades.Reset();
+	for (const FString& Id : Ids)
+	{
+		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, FName(*Id));
+		if (U && !U->For.IsNone())
+		{
+			Upgrades.AddUnique(U->Id);
+			if (Hands.Num() < ArcData::MaxSpells) Hands.AddUnique(U->For);
+		}
+		else if (Arc::ParseElement(Id) != EArcElement::None) BaseElement = Arc::ParseElement(Id);
+	}
+	if (Hands.Num() > 0) Spells = Hands;
+	RebuildKit();
 }
 
 // ------------------------------------------------------------------------------------------------

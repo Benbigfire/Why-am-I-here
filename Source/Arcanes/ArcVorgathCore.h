@@ -30,17 +30,18 @@ namespace ArcVorgath
 	constexpr float Close = 440.f;          // il s'arrête quand sa gueule touche sa proie
 
 	// ----- Attaques au contact -----
-	constexpr float BiteAhead = 420.f, BiteRadius = 300.f, BiteWarn = 0.8f, BiteRest = 0.6f;
-	constexpr float ClawRange = 640.f, ClawAngle = 110.f, ClawSide = 28.f, ClawWarn = 0.75f, ClawRest = 0.45f;
-	constexpr float TailRadius = 620.f, TailWarn = 0.9f, TailRest = 0.7f;
+	constexpr float BiteAhead = 420.f, BiteRadius = 390.f, BiteWarn = 0.8f, BiteRest = 0.6f;
+	constexpr float ClawRange = 832.f, ClawAngle = 110.f, ClawSide = 28.f, ClawWarn = 0.75f, ClawRest = 0.45f;
+	constexpr float TailRadius = 806.f, TailWarn = 1.1f, TailRest = 0.7f;
 
 	// ----- Souffles : un seul jet, qui parcourt toute la zone annoncée -----
 	constexpr float BreathWarn = 1.1f, BreathRest = 1.4f; // après, il reprend son souffle sans bouger : c'est le moment de frapper
-	constexpr float BreathRange = 1250.f, BreathNear = 150.f, BreathAngle = 100.f;
+	constexpr float BreathRange = 1625.f, BreathNear = 150.f, BreathAngle = 100.f;
 	constexpr float BreathRoom = 460.f;     // il ne crache pas le nez contre un mur
 	constexpr float BreathIdle = 1.2f;      // proie hors d'atteinte derrière un obstacle : il crache au lieu d'attendre
 	constexpr float BreathEvery = 7.f, BreathEveryHurt = 5.f;
-	constexpr float SkyWarn = 1.3f, SkyLength = 1400.f, SkyWidth = 340.f;
+	constexpr float SkyWarn = 1.3f, SkyLength = 1400.f, SkyWidth = 442.f;
+	constexpr float LandRadius = 780.f;     // la chute, quand il se pose
 
 	enum class EMove : unsigned char { Rien, Morsure, GriffeG, GriffeD, Queue, BalaieG, BalaieD };
 

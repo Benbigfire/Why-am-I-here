@@ -7,8 +7,34 @@
 #include "ArcForgeCore.h"
 #include "ArcForgeron.generated.h"
 
+class AArcFx;
 class AArcLave;
 class UPointLightComponent;
+
+/** Le coup qu'il arme, et où il vise en ce moment. */
+USTRUCT()
+struct FArcForgeAim
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	uint8 Move = 0; // ArcForge::EMove ; 0 : rien
+
+	UPROPERTY()
+	uint8 Serial = 0;
+
+	UPROPERTY()
+	FVector_NetQuantize At = FVector::ZeroVector; // lui (balayage), ou le point visé
+
+	UPROPERTY()
+	float Yaw = 0.f;
+
+	UPROPERTY()
+	float Warn = 0.f;
+
+	UPROPERTY()
+	double HitAt = 0.0; // heure du serveur
+};
 
 UCLASS()
 class ARCANES_API AArcBossForgeron : public AArcMonster
@@ -19,6 +45,7 @@ public:
 	AArcBossForgeron();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	/** Dernière phase : couvert de lave, marteau rouge. */
@@ -37,9 +64,9 @@ private:
 	UFUNCTION()
 	void OnRep_OnFire();
 
-	/** L'annonce au sol : la zone exacte que le coup InMove (ArcForge::EMove) touchera, arrêtée aux murs. Loc : lui, ou le point visé. */
-	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastWarn(FVector_NetQuantize Loc, float Yaw, uint8 InMove, float Seconds);
+	/** L'annonce au sol, sur chaque écran : elle suit la visée, et s'arrête aux murs. */
+	void ShowAim(float Dt);
+	void SetAim(ArcForge::EMove M, float Warn);
 
 	/** Tous ses bruits, sauf ceux de ses gestes (ArcVoix, par ServerPlay). */
 	void Cue(const TCHAR* Name, const FVector& At) const;
@@ -62,6 +89,17 @@ private:
 	/** Changements de phase déjà faits (0 à 3). */
 	UPROPERTY(Replicated)
 	uint8 Phase = 0;
+
+	UPROPERTY(Replicated)
+	FArcForgeAim Aim;
+
+	/** Local : l'annonce dessinée, et la visée qu'elle montre. */
+	UPROPERTY()
+	TObjectPtr<AArcFx> Warning;
+	uint8 ShownSerial = 0;
+	FVector ShownAt = FVector::ZeroVector, DrawnAt = FVector::ZeroVector;
+	float ShownYaw = 0.f, DrawnYaw = 0.f, RedrawIn = 0.f;
+	bool bCutAim = false;
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Heat;

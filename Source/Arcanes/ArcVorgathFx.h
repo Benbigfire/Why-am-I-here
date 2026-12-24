@@ -26,8 +26,8 @@ public:
 	/** Il a été interrompu : l'annonce et le feu disparaissent. */
 	void Stop();
 
-	/** Pose une annonce au sol, dans la couleur du danger. Late : retard du réseau, en secondes. */
-	static AArcFx* Show(UWorld* World, const FVector& Origin, const std::vector<ArcVorgath::FMark>& Marks, float Late = 0.f);
+	/** Pose une annonce au sol, dans la couleur du danger. Late : retard du réseau, en secondes. bSettled : elle en remplace une autre, sans réapparaître. */
+	static AArcFx* Show(UWorld* World, const FVector& Origin, const std::vector<ArcVorgath::FMark>& Marks, float Late = 0.f, bool bSettled = false);
 
 private:
 	UInstancedStaticMeshComponent* Pieces(const TCHAR* Piece, const FLinearColor& Color, float Glow);

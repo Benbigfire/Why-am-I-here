@@ -1,4 +1,5 @@
 ﻿#include "ArcMicacael.h"
+#include "ArcBalanceCore.h"
 #include "ArcMonsterAnim.h"
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
@@ -27,7 +28,8 @@ namespace Mica
 	constexpr float ScreamWarning = 1.7f;   // assez pour sortir du cercle en courant depuis son centre
 	constexpr float MoltTime = 2.2f;
 	constexpr float WhirlWarning = 1.f;
-	constexpr float WhirlRadius = 230.f;
+	constexpr float WhirlRadius = 230.f * ArcBalance::BossReach;
+	constexpr float MoltRadius = 420.f * ArcBalance::BossReach;
 	constexpr float WhirlEvery = 9.f;
 	constexpr float ThrowRange = 1100.f;    // au-delà, il serait hors de l'écran
 }
@@ -320,7 +322,7 @@ void AArcBossMicacael::StartPunch(AArcCharacterBase* Prey)
 	if (PunchIndex == 0) StartMove(EArcMicaMove::Poings);
 	const bool bSmash = PunchIndex == 2; // phase 2 : les deux poings pour finir
 	MoveLeft = bSmash ? 0.75f : PunchIndex == 0 ? 0.65f : 0.5f;
-	PunchRadius = bSmash ? 300.f : 190.f;
+	PunchRadius = (bSmash ? 300.f : 190.f) * ArcBalance::BossReach;
 	const FVector Dir = (Prey->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	SetActorRotation(FRotator(0, Dir.Rotation().Yaw, 0));
 	PunchAt = ArcRules::GroundPoint(GetWorld(), GetActorLocation() + Dir * (bSmash ? 170.f : 200.f));
@@ -357,7 +359,7 @@ void AArcBossMicacael::StartScream()
 	StartMove(EArcMicaMove::Cri);
 	MoveLeft = Mica::ScreamWarning;
 	ScreamCd = bFurious ? 9.f : 12.f;
-	ScreamRadius = bFurious ? 680.f : 600.f;
+	ScreamRadius = (bFurious ? 680.f : 600.f) * ArcBalance::BossReach;
 	Anim->ServerPlay(EArcMonsterAct::MicaCri, Mica::ScreamWarning);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(Feet(), ScreamRadius, Mica::ScreamWarning);
 }
@@ -393,7 +395,7 @@ void AArcBossMicacael::StartMolt()
 	Anim->ServerPlay(EArcMonsterAct::MicaMue, Mica::MoltTime);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		GS->MulticastTelegraph(Feet(), 420.f, Mica::MoltTime);
+		GS->MulticastTelegraph(Feet(), Mica::MoltRadius, Mica::MoltTime);
 		GS->MulticastAnnounce(TEXT("Micacaël se fâche !"), TEXT("Éloignez-vous, il va éclater"), FLinearColor(1.f, 0.45f, 0.1f));
 	}
 }
@@ -408,7 +410,7 @@ void AArcBossMicacael::FinishMolt()
 	ThrowCd = 3.f;
 	WhirlCd = 1.5f;
 	ScreamCd = FMath::Max(ScreamCd, 6.f);
-	for (AArcCharacterBase* C : ArcRules::CharactersIn(W, Here, 420.f))
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(W, Here, Mica::MoltRadius))
 	{
 		if (!IsEnemyOf(C)) continue;
 		FArcHit H;
@@ -420,8 +422,8 @@ void AArcBossMicacael::FinishMolt()
 	AArcGameState* GS = ArcRules::GS(this);
 	if (GS)
 	{
-		GS->MulticastBurst(Here + FVector(0, 0, 120), 420.f, Mica::Brown);
-		GS->MulticastRing(Here, 480.f, Mica::Brown);
+		GS->MulticastBurst(Here + FVector(0, 0, 120), Mica::MoltRadius, Mica::Brown);
+		GS->MulticastRing(Here, Mica::MoltRadius * 1.15f, Mica::Brown);
 	}
 	// il en met partout
 	for (int32 i = 0; i < 8; ++i)

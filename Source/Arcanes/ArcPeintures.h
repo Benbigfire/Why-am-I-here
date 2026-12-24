@@ -17,7 +17,7 @@ namespace ArcPeint
 	/** Les couleurs de sa palette. */
 	const TArray<FLinearColor>& Palette();
 	/** Zone d'alerte en part de tarte, aux bords nets : la zone exacte que l'attaque touchera. */
-	void Secteur(UWorld* W, const FVector& Loc, float Yaw, float Range, float AngleDeg, float Life, const FLinearColor& Color);
+	AArcFx* Secteur(UWorld* W, const FVector& Loc, float Yaw, float Range, float AngleDeg, float Life, const FLinearColor& Color);
 	/** Vagues qui partent en éventail, du personnage jusqu'au bord de la zone. */
 	void Ondes(UWorld* W, const FVector& Loc, float Yaw, float Range, float AngleDeg, const FLinearColor& A, const FLinearColor& B);
 	/** Jet de peinture en cloche de A à B : il touche B après Flight secondes. */

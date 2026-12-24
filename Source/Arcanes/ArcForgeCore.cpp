@@ -36,7 +36,7 @@ namespace ArcForge
 	float WarnOf(EMove M, bool bFire)
 	{
 		const float K = bFire ? FireHaste : 1.f;
-		return IsSweep(M) ? SweepWarn * K : M == EMove::Ecrase ? SlamWarn * K : M == EMove::Pied ? KickWarn : M == EMove::Enclume ? BlowWarn : M == EMove::Colere ? RageWarn : 0.f;
+		return IsSweep(M) ? SweepWarn * K : M == EMove::Ecrase ? SlamWarn * K : M == EMove::Pied ? KickWarn / (bFire ? FireRate : 1.f) : M == EMove::Enclume ? BlowWarn : M == EMove::Colere ? RageWarn : 0.f;
 	}
 
 	bool Reaches(const FStrike& S, FPt P, float R)
@@ -136,6 +136,27 @@ namespace ArcForge
 		Combo = 0;
 	}
 
+	void FBrain::Follow(float Dt, FPt Here, FPt Prey, const ArcMap::FMap& M)
+	{
+		if (Age >= Warn * (Move == EMove::Pied ? ArcMAnim::ForgeLeapFrom : FollowPart)) return;
+		const float Slide = FollowSlide * Dt;
+		if (Move == EMove::Pied)
+		{
+			// pas encore en l'air : il déplace son point de chute avec sa cible
+			const float D = Gap(Strike.At, Prey);
+			if (D < 1.f) return;
+			const float K = std::min(1.f, Slide / D), X = (Prey.X - Strike.At.X) * K, Y = (Prey.Y - Strike.At.Y) * K;
+			const FPt To{ LeapTo.X + X, LeapTo.Y + Y }, At{ Strike.At.X + X, Strike.At.Y + Y };
+			if (!M.Free(To.X, To.Y, Body) || M.RoomAt(To.X, To.Y) != M.RoomAt(Here.X, Here.Y) || M.WallGap(At.X, At.Y) < 45.f) return;
+			LeapTo = Strike.Here = To; Strike.At = At;
+			return;
+		}
+		Strike.Yaw += std::clamp(Turn(Strike.Yaw, Heading(Here, Prey)), -FollowTurn * Dt, FollowTurn * Dt);
+		if (Move != EMove::Ecrase) return;
+		const float L = Gap(Here, Strike.At), Want = std::clamp(Gap(Here, Prey), 220.f, SlamAhead);
+		Strike.At = Before(M, Here, Strike.Yaw, L + std::clamp(Want - L, -Slide, Slide));
+	}
+
 	void FBrain::Choose(float Dist, FPt Here, FPt Prey, const ArcMap::FMap& M, FOrder& O)
 	{
 		const bool bFire = OnFire();
@@ -150,16 +171,16 @@ namespace ArcForge
 				LeapFrom = Here; LeapTo = To;
 				Strike.M = EMove::Pied; Strike.Here = To; Strike.Yaw = Heading(To, Prey); Strike.At = Before(M, To, Strike.Yaw, 130.f);
 				Begin(EMove::Pied, WarnOf(EMove::Pied, bFire), O);
-				Rest = KickRest;
+				Rest = KickRest / (bFire ? FireRate : 1.f);
 				return;
 			}
 		}
 		if (SlamCd <= 0.f && Dist < SlamAhead + SlamRadius + 160.f)
 		{
-			SlamCd = SlamEvery * (bFire ? 0.8f : 1.f);
+			SlamCd = SlamEvery * (bFire ? 0.8f / FireRate : 1.f);
 			Strike.M = EMove::Ecrase; Strike.At = Before(M, Here, Aim, std::clamp(Dist, 220.f, SlamAhead));
 			Begin(EMove::Ecrase, WarnOf(EMove::Ecrase, bFire), O);
-			Rest = SlamRest * (bFire ? 0.8f : 1.f);
+			Rest = SlamRest * (bFire ? 0.8f / FireRate : 1.f);
 			return;
 		}
 		if (Dist < SweepRange - 30.f)
@@ -167,7 +188,7 @@ namespace ArcForge
 			// un côté, puis l'autre : le deuxième coup suit de près
 			Strike.M = bLastG ? EMove::BalaieD : EMove::BalaieG; bLastG = !bLastG;
 			Begin(Strike.M, WarnOf(Strike.M, bFire), O);
-			Rest = SweepRest * (bFire ? 0.6f : 1.f);
+			Rest = SweepRest * (bFire ? 0.6f / FireRate : 1.f);
 			Combo = Combo > 0 ? 0 : 1;
 		}
 	}
@@ -238,6 +259,8 @@ namespace ArcForge
 		}
 
 		// un coup : il arme, il frappe, il se remet
+		if (!bHit && bPrey) Follow(Dt, Here, Prey, M);
+		if (Move != EMove::Pied) O.Yaw = Strike.Yaw;
 		if (Move == EMove::Pied)
 		{
 			const float K = (Age / Warn - ArcMAnim::ForgeLeapFrom) / (ArcMAnim::ForgeLeapTo - ArcMAnim::ForgeLeapFrom), T = std::clamp(K, 0.f, 1.f);
@@ -245,11 +268,11 @@ namespace ArcForge
 			O.Yaw = T < 1.f ? Heading(LeapFrom, LeapTo) : Strike.Yaw;
 		}
 		if (!bHit && Age >= Warn) { bHit = true; O.bHit = true; }
-		if (Age >= Warn + Rest || (Combo == 1 && IsSweep(Move) && Age >= Warn + 0.35f))
+		if (Age >= Warn + Rest || (Combo == 1 && IsSweep(Move) && Age >= Warn + 0.35f / (bFire ? FireRate : 1.f)))
 		{
 			const bool bAgain = Combo == 1 && IsSweep(Move) && bPrey && Gap(Here, Prey) < SweepRange - 30.f;
 			Move = EMove::Marche;
-			Wait = bAgain ? 0.f : bFire ? FirePause : Pause;
+			Wait = bAgain ? 0.f : bFire ? FirePause / FireRate : Pause;
 			if (!bAgain) Combo = 0;
 		}
 		return O;

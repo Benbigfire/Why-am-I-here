@@ -134,7 +134,7 @@ int main(int Argc, char** Argv)
 					const float D = Gap(P, Here), Off = Turn(B.Yaw, std::atan2(Y - Here.Y, X - Here.X) / Rad);
 					bIn = D > BreathNear + 50 && std::fabs(Off) < BreathAngle / 2 - 0.5f && D < B.ReachAt(B.Yaw + Off) - 40; bOut = D > 600 && std::fabs(Off) > BreathAngle / 2 + 3.5f;
 					const FPt E = B.End(When + Dt), F{ E.X - Here.X, E.Y - Here.Y }; const float L = std::hypot(F.X, F.Y);
-					if (When >= 0 && std::fabs(F.X * (Y - Here.Y) - F.Y * (X - Here.X)) / L > 220) ++Early;
+					if (When >= 0 && std::fabs(F.X * (Y - Here.Y) - F.Y * (X - Here.X)) / L > 265) ++Early; // JetFar + 70
 				}
 				Miss += bIn && When < 0; Out += bOut && When >= 0;
 			}

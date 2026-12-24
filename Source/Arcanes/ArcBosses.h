@@ -44,6 +44,8 @@ private:
 	float SpitCd = 1.5f;
 	float AddsCd = 18.f;
 	int32 KilledThisDive = 0;
+	int32 Spits = 0;
+	TArray<FVector> Rising; // tentacules annoncés, pas encore sortis
 };
 
 UENUM()

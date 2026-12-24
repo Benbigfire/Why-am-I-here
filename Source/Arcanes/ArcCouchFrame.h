@@ -6,8 +6,8 @@
 
 namespace ArcCouchFrame
 {
-	constexpr float PitchDeg = 56.f;
-	constexpr float YawDeg = 0.f;
+	constexpr float PitchDeg = 42.f;
+	constexpr float YawDeg = 20.f;
 	constexpr float FovDeg = 55.f;        // horizontal
 	constexpr float MarginX = 0.97f;      // part de l'image où la salle tient, de -1 à 1
 	constexpr float MarginTop = 0.97f;

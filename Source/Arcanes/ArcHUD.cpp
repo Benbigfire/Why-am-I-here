@@ -238,6 +238,14 @@ void AArcHUD::DrawHUD()
 	if (bChoosing) LastChoosing = FPlatformTime::Seconds();
 
 	// textes flottants (dégâts, réactions) ; pendant un choix ils attendent, sinon « Niveau 7 » reste figé sous les cartes
+	// une réplique ne passe ni sur l'annonce centrale ni sur une autre réplique : elle descend juste en dessous
+	TArray<FBox2D> Taken;
+	const auto TextBox = [](float X, float Y, int32 Len, float Px) { const float Half = Len * Px * 0.28f; return FBox2D(FVector2D(X - Half, Y), FVector2D(X + Half, Y + Px * 1.3f)); };
+	if (AnnAge < 3.5f)
+	{
+		Taken.Add(TextBox(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f, AnnTitle.Len(), LargePx * 0.9f * U));
+		Taken.Add(TextBox(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f + 44 * U, AnnSub.Len(), MediumPx * 0.85f * U));
+	}
 	for (int32 i = Floats.Num() - 1; i >= 0; --i)
 	{
 		FFloat& F = Floats[i];
@@ -250,6 +258,19 @@ void AArcHUD::DrawHUD()
 		FLinearColor C = F.Color;
 		C.A = 1.f - FMath::Max(0.f, (F.Age - Life * 0.6f) / (Life * 0.4f));
 		const float Pop = F.Age < 0.1f ? 1.f + (0.1f - F.Age) * 4.f : 1.f;
+		if (F.bBig && !F.Text.IsNumeric())
+		{
+			const float Px = MediumPx * 1.2f * U;
+			// chaque case occupée ne peut le repousser qu'une fois : il ne fait que descendre
+			for (int32 Try = 0; Try < Taken.Num(); ++Try)
+			{
+				const FBox2D Mine = TextBox(S.X, S.Y, F.Text.Len(), Px);
+				const FBox2D* Hit = Taken.FindByPredicate([&Mine](const FBox2D& B) { return B.Intersect(Mine); });
+				if (!Hit) break;
+				S.Y = Hit->Max.Y + 4.f * U;
+			}
+			Taken.Add(TextBox(S.X, S.Y, F.Text.Len(), Px));
+		}
 		Txt(F.Text, S.X, S.Y, C, F.bBig ? MediumPx : SmallPx, (F.bBig ? 1.2f : 1.05f) * U * Pop, true);
 	}
 

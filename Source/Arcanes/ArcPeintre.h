@@ -1,6 +1,6 @@
 // Boss du quatrième étage : le peintre. Intouchable sur son balcon, il réveille ses toiles l'une après l'autre
 // d'un jet de peinture : le cavalier, le Cri, une foule d'ennemis en deux vagues, puis son propre portrait.
-// Quand il n'a plus rien à peindre, il saute dans la salle : un coup de pied, un petit coup de pinceau, 74 points de vie.
+// Quand il n'a plus rien à peindre, il saute dans la salle : un coup de pied, un petit coup de pinceau, 148 points de vie.
 // Ses peintures sont dans ArcPeintures.h, la salle et la caméra dans ArcGalerie.h.
 #pragma once
 
@@ -67,6 +67,7 @@ private:
 	void SpawnWave(int32 N);
 	void Pour(float Dt);         // les ennemis de la vague sortent un par un
 	bool WaveBeaten() const;
+	void HoldPerch();            // serveur : jusqu'à son saut, il reste debout sur son balcon
 	void Leap(float Dt);
 	void Brawl(float Dt);
 	void SetBoss(AArcMonster* M, const FString& Name) const;
@@ -94,6 +95,7 @@ private:
 	float NextWave = 0.f;        // > 0 : il prépare la deuxième vague
 	bool bThrown = false, bSprayed = false, bOut = false;
 
+	FVector Perch = FVector::ZeroVector; // sa place sur le balcon
 	FVector LeapFrom = FVector::ZeroVector, LeapTo = FVector::ZeroVector;
 	float StrikeLeft = 0.f;      // > 0 : il arme son coup
 	float StrikeYaw = 0.f;

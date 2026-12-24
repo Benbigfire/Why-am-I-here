@@ -19,7 +19,8 @@ namespace Peintre
 	// ----- Réglages demandés par Benjamin -----
 	constexpr float ThirdOfOctopus = 1.f / 3.f;  // le cavalier et le Cri : le tiers de la vie de la pieuvre
 	constexpr float CopyOfOctopus = 0.7f;        // sa copie : 70 %
-	constexpr float OwnLife = 74.f;              // lui : 74 points de vie, quel que soit le groupe
+	constexpr float LifeBoost = 2.f;             // après sa partie du 24 décembre : le double de vie pour tout le combat
+	constexpr float OwnLife = 74.f;              // lui : 74 points de vie (avant LifeBoost), quel que soit le groupe
 	constexpr int32 HitMin = 1, HitMax = 3;      // et des coups de 1 à 3
 
 	constexpr float HelloTime = 2.2f;
@@ -60,7 +61,7 @@ AArcPeintre* AArcPeintre::Open(UWorld* W, float InOctopusLife, float InBossDamag
 	const FTransform T(Balcony.GetRotation(), Balcony.GetLocation() + Room * 110.f + FVector(0, 0, 30.f + D.HalfHeight));
 	AArcPeintre* P = W->SpawnActorDeferred<AArcPeintre>(AArcPeintre::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!P) return nullptr;
-	P->HealthMul = Peintre::OwnLife / D.Health;
+	P->HealthMul = Peintre::OwnLife * Peintre::LifeBoost / D.Health;
 	P->DamageMul = 1.f;
 	P->bBoss = true;
 	P->OctopusLife = InOctopusLife;
@@ -76,11 +77,11 @@ AArcPeintre* AArcPeintre::Open(UWorld* W, float InOctopusLife, float InBossDamag
 void AArcPeintre::BeginPlay()
 {
 	Super::BeginPlay();
-	if (Step != EArcPeintreEtape::Final)
+	if (HasAuthority())
 	{
-		// sur son balcon, il ne tombe pas et rien ne le pousse
-		GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+		Perch = GetActorLocation();
 		bControlImmune = true;
+		HoldPerch();
 	}
 	if (GetNetMode() == NM_DedicatedServer) return;
 	if (const AArcGameState* GS = ArcRules::GS(this))
@@ -133,9 +134,19 @@ void AArcPeintre::SetBoss(AArcMonster* M, const FString& Name) const
 	}
 }
 
+void AArcPeintre::HoldPerch()
+{
+	if (Step == EArcPeintreEtape::Final) return;
+	// Le balcon n'arrête personne. MOVE_Flying ne suffit pas : UpdateWater fait retomber tout ce qui vole hors de l'eau.
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	if (M->MovementMode != MOVE_None) M->SetMovementMode(MOVE_None);
+	if (Step != EArcPeintreEtape::Saut && !GetActorLocation().Equals(Perch, 0.5f)) SetActorLocation(Perch, false, nullptr, ETeleportType::TeleportPhysics);
+}
+
 void AArcPeintre::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (HasAuthority() && !IsDead()) HoldPerch();
 	if (GetNetMode() == NM_DedicatedServer || Step != EArcPeintreEtape::Reveil || CineSeen == Since) return;
 	CineSeen = Since;
 	// quelqu'un qui arrive en cours de route ne voit pas la fin d'un film commencé sans lui
@@ -157,7 +168,6 @@ void AArcPeintre::ThinkAI(float Dt)
 	if (Step == EArcPeintreEtape::Reveil && Age < ArcPeintreTemps::Fin - 1.f) LookAt = CanvasCenter(Canvas) + AArcArena::BalconySpot().GetRotation().GetForwardVector() * 250.f;
 	else if (const AArcMonster* C = Creature.Get()) LookAt = C->GetActorLocation();
 	Face(LookAt, Dt, 5.f);
-	GetCharacterMovement()->StopMovementImmediately();
 
 	switch (Step)
 	{
@@ -239,7 +249,7 @@ void AArcPeintre::ThinkAI(float Dt)
 		}
 		// plus de toile : il descend régler ça lui-même
 		{
-			LeapFrom = GetActorLocation();
+			LeapFrom = Perch;
 			const FVector Room = AArcArena::BalconySpot().GetRotation().GetForwardVector();
 			const FVector To = AArcArena::Safe(LeapFrom + Room * 650.f, Def(Kind).Radius + 30.f);
 			LeapTo = FVector(To.X, To.Y, AArcArena::FloorHeight(To) + Def(Kind).HalfHeight + 3.f);
@@ -281,7 +291,7 @@ void AArcPeintre::Wake()
 	const FTransform T(C.GetRotation(), FVector(At.X, At.Y, C.GetLocation().Z + D.HalfHeight + 10.f));
 	AArcPeinture* M = W->SpawnActorDeferred<AArcPeinture>(Who.Class, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!M) return;
-	M->HealthMul = OctopusLife * Who.Part / D.Health;
+	M->HealthMul = OctopusLife * Who.Part * Peintre::LifeBoost / D.Health;
 	M->DamageMul = BossMul;
 	M->bBoss = true;
 	M->FinishSpawning(T);

@@ -53,22 +53,23 @@ static void Slide(const FMap& M, FPt& P, FPt D, float Step, float R)
 	}
 }
 
-/** Le torse d'un héros est-il caché à la caméra (inclinée à 56 degrés, au sud) par un mur ou un pilier ? */
+/** Le torse d'un héros est-il caché à la caméra du jeu (angle de ArcCouchFrame.h) par un mur ou un pilier ? */
 static bool Hidden(const FMap& M, FPt P)
 {
+	static const float Rise = std::tan(ArcCouchFrame::Rad(ArcCouchFrame::PitchDeg)), Cx = std::cos(ArcCouchFrame::Rad(ArcCouchFrame::YawDeg)), Cy = std::sin(ArcCouchFrame::Rad(ArcCouchFrame::YawDeg));
 	const float Foot = M.FloorAt(P.X, P.Y);
-	for (float T = 0; T < 200; T += 5)
+	for (float T = 0; T < 320; T += 5)
 	{
 		// hauteurs comptées depuis le sol de la salle traversée par le regard
-		const float X = P.X - T;
-		const float Z = Foot + 120 + T * 1.48f - M.RoomZ(M.RoomAt(X, P.Y));
-		for (const FPost& O : M.Posts) if (O.H > Z && std::hypot(O.X - X, O.Y - P.Y) < O.R) return true;
+		const float X = P.X - T * Cx, Y = P.Y - T * Cy;
+		const float Z = Foot + 120 + T * Rise - M.RoomZ(M.RoomAt(X, Y));
+		for (const FPost& O : M.Posts) if (O.H > Z && std::hypot(O.X - X, O.Y - Y) < O.R) return true;
 		for (const FWall& W : M.Inner)
 		{
-			const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, L = Dx * Dx + Dy * Dy, K = std::min(1.f, std::max(0.f, ((X - W.A.X) * Dx + (P.Y - W.A.Y) * Dy) / L));
-			if (W.Z + W.H > Foot + 120 + T * 1.48f && std::hypot(X - W.A.X - Dx * K, P.Y - W.A.Y - Dy * K) < W.T) return true;
+			const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, L = Dx * Dx + Dy * Dy, K = std::min(1.f, std::max(0.f, ((X - W.A.X) * Dx + (Y - W.A.Y) * Dy) / L));
+			if (W.Z + W.H > Foot + 120 + T * Rise && std::hypot(X - W.A.X - Dx * K, Y - W.A.Y - Dy * K) < W.T) return true;
 		}
-		for (const FRim& R : M.Rim) if (R.Z + R.H > Foot + 120 + T * 1.48f && std::hypot(R.C.X - X, R.C.Y - P.Y) < 60) return true;
+		for (const FRim& R : M.Rim) if (R.Z + R.H > Foot + 120 + T * Rise && std::hypot(R.C.X - X, R.C.Y - Y) < 60) return true;
 	}
 	return false;
 }

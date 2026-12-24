@@ -545,7 +545,7 @@ namespace ArcMap
 					P = Any(Room);
 					if ((t < 1200 && WaterDist(P) > 420.f) || (Pool <= 0 && t < 1200 && M.WallGap(P.X, P.Y) > 480.f) || !Post(P, 45.f, 170.f)) continue;
 					M.Metal.push_back(P); ++Got;
-					M.Items.push_back({ "pilier", P.X, P.Y, Zed(P), 0, 0.8f, 0.8f, 0.5f, ETint::Metal });
+					M.Items.push_back({ "relais", P.X, P.Y, Zed(P), 0, 1.f, 1.f, 1.f, ETint::Blanc });
 				}
 				// Braseros, espacés
 				int Fires = 0;

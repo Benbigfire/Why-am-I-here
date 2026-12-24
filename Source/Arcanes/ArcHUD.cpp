@@ -296,6 +296,7 @@ void AArcHUD::DrawHUD()
 	TArray<AArcHero*> Shoppers;
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
+	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);
 	DrawSheets(Shoppers, bCouch, bChoosing);
 
@@ -414,19 +415,6 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	}
 
 	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) DrawHiddenHero(*It);
-
-	// noms du butin au sol
-	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It)
-	{
-		if (It->Kind != EArcPickupKind::Item && It->Kind != EArcPickupKind::Chest) continue;
-		// son nom seulement quand un joueur de cet écran s'en approche
-		bool bNear = false;
-		for (TActorIterator<AArcHero> H(GetWorld()); H && !bNear; ++H) bNear = H->IsLocallyControlled() && FVector::Dist2D(H->GetActorLocation(), It->GetActorLocation()) < 550.f;
-		if (!bNear) continue;
-		FVector S;
-		if (!ToView(It->GetActorLocation() + FVector(0, 0, 120), S, 90.f * U)) continue;
-		Txt(It->GetLabel(), S.X, S.Y, It->GetColor(), SmallPx, 1.f * U, true);
-	}
 }
 
 FString AArcHUD::BossStateLine(const AArcCharacterBase& Boss)

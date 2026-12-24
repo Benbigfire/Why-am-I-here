@@ -373,6 +373,40 @@ namespace ArcSynth
 			AddTone(B, 0.f, 0.12f, [](float T) { return 70.f + 110.f * FMath::Exp(-T * 45.f); }, [](float T) { return 0.8f * Env(T, 0.001f, 0.03f); });
 			return ToPCM(B, 0.6f);
 		}
+		// Calé sur ArcCoffre : il se retient, le couvercle saute à 0,24 s et bute vers 0,4 s, les pièces tintent.
+		case EArcSfx::ChestOpen:
+		{
+			FSynth B(1.5f, 34);
+			AddNoise(B, 0.f, 0.03f, 900.f, 5000.f, [](float T) { return 0.9f * Env(T, 0.0005f, 0.006f); });
+			AddTone(B, 0.f, 0.06f, [](float T) { return 420.f - 1500.f * T; }, [](float T) { return 0.35f * Env(T, 0.001f, 0.014f); });
+			// le bois : de petits à-coups de plus en plus serrés
+			for (int32 k = 0; k < 9; ++k)
+			{
+				const float At = 0.05f + 0.3f * FMath::Sqrt(k / 9.f);
+				const float F0 = 230.f + 22.f * k + B.R.FRandRange(-12.f, 12.f);
+				AddTone(B, At, 0.05f, [F0](float T) { return F0 + 500.f * T; }, [](float T) { return 0.22f * Env(T, 0.002f, 0.012f); });
+				AddNoise(B, At, 0.03f, 500.f, 1800.f, [](float T) { return 0.35f * Env(T, 0.001f, 0.007f); });
+			}
+			AddTone(B, 0.4f, 0.3f, [](float T) { return 78.f + 70.f * FMath::Exp(-T * 40.f); }, [](float T) { return 0.9f * Env(T, 0.001f, 0.055f); });
+			AddNoise(B, 0.4f, 0.12f, 150.f, 1400.f, [](float T) { return 0.8f * Env(T, 0.001f, 0.022f); });
+			// deux notes rondes, puis les pièces
+			const float Notes[] = { 783.99f, 1174.66f };
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const float F = Notes[k];
+				AddTone(B, 0.42f + k * 0.11f, 0.9f, [F](float) { return F; }, [](float T) { return 0.32f * Env(T, 0.004f, 0.22f); });
+				AddTone(B, 0.42f + k * 0.11f, 0.5f, [F](float) { return F * 2.f; }, [](float T) { return 0.08f * Env(T, 0.004f, 0.1f); });
+			}
+			for (int32 k = 0; k < 7; ++k)
+			{
+				const float At = 0.5f + k * 0.085f + B.R.FRandRange(0.f, 0.05f);
+				const float F = B.R.FRandRange(2300.f, 3300.f), G = 0.17f * (1.f - k * 0.09f);
+				AddTone(B, At, 0.25f, [F](float) { return F; }, [G](float T) { return G * Env(T, 0.0008f, 0.045f); });
+				AddTone(B, At, 0.2f, [F](float) { return F * 1.53f; }, [G](float T) { return 0.6f * G * Env(T, 0.0008f, 0.03f); });
+			}
+			Echo(B, 0.35f);
+			return ToPCM(B, 0.6f);
+		}
 		default:
 			break;
 		}

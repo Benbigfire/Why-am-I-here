@@ -1,4 +1,5 @@
 #include "ArcArena.h"
+#include "ArcClay.h"
 #include "ArcGalerie.h"
 #include "ArcMapCore.h"
 #include "ArcTypes.h"
@@ -226,9 +227,10 @@ void AArcArena::BuildGeometry()
 	AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
 	if (GS) GS->MetalPoints.Reset();
 	const FLinearColor Spark(0.4f, 0.8f, 1.f);
+	const bool bCoil = bClay && UArcModel::Mesh(TEXT("relais"), TEXT("corps")); // posé avec le décor, sa boule comprise
 	for (const FPt& P : M.Metal)
 	{
-		Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 200), FVector(0.6f), FRotator::ZeroRotator, Spark, 2.f)->SetCastShadow(false);
+		if (!bCoil) Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 200), FVector(0.6f), FRotator::ZeroRotator, Spark, 2.f)->SetCastShadow(false);
 		Light(ToVector(P, 310), Spark, 26.f, 600.f, false, 0.f); // assez loin de la boule pour ne pas la brûler
 		if (GS) GS->MetalPoints.Add(ToVector(P));
 	}
@@ -296,8 +298,7 @@ void AArcArena::BuildThemeDecor()
 		const float X = Rng.FRandRange(-ArcMap::Half, ArcMap::Half), Y = Rng.FRandRange(-ArcMap::Half, ArcMap::Half);
 		if (M.At(X, Y) != ArcMap::ECell::Sol || !M.Free(X, Y, 30.f) || M.WallGap(X, Y) > 70.f) continue;
 		const float H = Rng.FRandRange(0.5f, 1.2f);
-		Arc::AddPart(this, RootComponent, TEXT("Cone"), FVector(X, Y, M.FloorAt(X, Y) + 50 * H), FVector(0.3f, 0.3f, H),
-			FRotator(Rng.FRandRange(-15, 15), 0, Rng.FRandRange(-15, 15)), FLinearColor(0.6f, 0.85f, 1.f), 2.5f)->SetCastShadow(false);
+		ArcClay::Add(this, RootComponent, TEXT("cristaux"), FVector(X, Y, M.FloorAt(X, Y)), FRotator(0, Rng.FRandRange(0, 360), 0), FVector(H), FLinearColor(0.4f, 0.68f, 0.9f), 0.25f)->SetCastShadow(false);
 		++Placed;
 	}
 }

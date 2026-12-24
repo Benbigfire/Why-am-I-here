@@ -54,6 +54,8 @@ public:
 	void Clear();
 
 	UStaticMeshComponent* Piece(const TCHAR* Name) const;
+	/** Tourne ou déplace un morceau autour de son articulation, dans le repère du personnage (+X avant). */
+	void Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offset = FVector::ZeroVector, const FVector& Scale = FVector::OneVector);
 
 	/** Matière commune à tout le corps, et matière de l'arme (teinte de l'élément). */
 	UPROPERTY()
@@ -65,7 +67,6 @@ public:
 private:
 	void SetFace(EArcFace F);
 	void PoseHero(float Dt);
-	void Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offset = FVector::ZeroVector, const FVector& Scale = FVector::OneVector);
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UStaticMeshComponent>> Pieces;

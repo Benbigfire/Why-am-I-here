@@ -198,7 +198,6 @@ float AArcHUD::DrawSheetStats(const AArcHero& H, float X, float Y, float W)
 
 	TArray<FString> Gifts;
 	if (K.bFireImmune) Gifts.Add(TEXT("Le feu ne te brûle pas"));
-	if (K.bSwimAlways) Gifts.Add(TEXT("Tu nages sans couler"));
 	if (K.bStormborn) Gifts.Add(TEXT("Ta foudre fait 30 % de plus"));
 	for (const FString& G : Gifts) { Say(G, X + 4.f * U, Y + 6.f * U, 18.f * U, FicheLime, 0.f, false, W); Y += 26.f * U; }
 	for (const FName& Id : H.GetUpgrades())

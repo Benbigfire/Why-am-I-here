@@ -103,7 +103,7 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 		UArcDeck::Simplify(I);
 		I->SetupAttachment(RootComponent);
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), I);
-		Arc::SetColor(MID, Tint, bCloud ? 0.2f : 0.f); // aucune lampe n'éclaire dehors : la brume luit un peu
+		Arc::SetColor(MID, Tint, bCloud ? 1.f : 0.f); // la brume luit autant que la lune l'éclaire : ni ombre dure ni grain, sinon on croit voir des rochers
 		I->SetMaterial(0, MID);
 		// les nuages et les grands murs qui ferment la vue n'ont pas à assombrir les salles
 		if (bCloud || !bShadow) I->SetCastShadow(false);
@@ -224,7 +224,7 @@ void AArcArena::BuildGeometry()
 	}
 
 	// ----- Décor -----
-	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f, Th.Fog * 2.6f };
+	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f, (Th.Fog * 1.6f).Desaturate(0.5f) };
 	for (const FItem& I : M.Items)
 	{
 		FLinearColor Tint = Tints[int32(I.Tint)];

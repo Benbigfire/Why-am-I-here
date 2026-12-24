@@ -520,7 +520,17 @@ namespace ArcMap
 			for (float Out = 500, Size = 7.f; Out < (bTop ? 13000.f : 2600.f); Out += Size * 120, Size *= 1.32f)
 			{
 				const float Ax = M.Hx + Out, Ay = M.Hy + Out, Gap = Size * 125;
-				auto Puff = [&](float X, float Y) { M.Items.push_back({ "nuage", X + R.R(-0.2f, 0.2f) * Gap, Y + R.R(-0.2f, 0.2f) * Gap, -600 - Size * 25 + R.R(-60, 60), R.R(0, 360), Size, Size, Size * 0.6f, ETint::Brume }); };
+				auto Puff = [&](float X, float Y)
+				{
+					const float Cx = X + R.R(-0.2f, 0.2f) * Gap, Cy = Y + R.R(-0.2f, 0.2f) * Gap, Cz = -600 - Size * 25 + R.R(-60, 60);
+					M.Items.push_back({ "nuage", Cx, Cy, Cz, R.R(0, 360), Size, Size, Size * 0.6f, ETint::Brume });
+					// de près, des bourrelets sur le dessus : un nuage, pas un galet
+					if (Size < 8) for (int i = 0; i < 3; ++i)
+					{
+						const float T = (R.R(0, 120) + i * 120) * Pi / 180, S = Size * R.R(0.4f, 0.6f);
+						M.Items.push_back({ "nuage", Cx + std::cos(T) * Size * 48, Cy + std::sin(T) * Size * 48, Cz + Size * 12, R.R(0, 360), S, S, S * 0.75f, ETint::Brume });
+					}
+				};
 				for (float Y = -Ay; Y < Ay + Gap / 2; Y += Gap) { if (Out < 2600) Puff(-Ax, Y); if (bTop) Puff(Ax, Y); }
 				for (float X = -Ax + Gap; X < (bTop ? Ax : 0.f); X += Gap) for (int s = -1; s <= 1; s += 2) Puff(X, s * Ay);
 			}

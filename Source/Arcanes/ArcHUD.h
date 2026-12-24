@@ -56,6 +56,8 @@ private:
 	void DrawAim(AArcHero* H, const FLinearColor& C);
 	void DrawHero(AArcHero* Me, float Dt);
 	void DrawSlots(AArcHero* Me, float Dt);
+	/** Bouclier du guerrier : losange à gauche des sorts, avec sa touche. Rien pour les autres classes. */
+	void DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPad, float KeyDy, float KeyScale);
 	void DrawMenus(AArcHero* Me);
 	/** Classement de fin de partie, centré sur Cx à partir de Y : ArcHUDScores.cpp. */
 	void DrawScores(float Cx, float Y, float MaxW);

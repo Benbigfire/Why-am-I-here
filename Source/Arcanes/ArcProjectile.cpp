@@ -1,4 +1,5 @@
 #include "ArcProjectile.h"
+#include "ArcGuard.h"
 #include "ArcClay.h"
 #include "ArcAim.h"
 #include "ArcCharacterBase.h"
@@ -474,8 +475,48 @@ void AArcProjectile::OnBlock(UPrimitiveComponent* HitComp, AActor* Other, UPrimi
 	Impact(Hit.ImpactPoint);
 }
 
+bool AArcProjectile::IsHostileTo(const AArcCharacterBase* C) const
+{
+	// le camp du tireur n'est connu que du serveur ; ailleurs, l'auteur du tir suffit
+	const AArcCharacterBase* Src = HasAuthority() ? Source.Get() : Cast<AArcCharacterBase>(GetOwner());
+	return Src && Src != C && Src->IsEnemyOf(C);
+}
+
+void AArcProjectile::SendBack(AArcCharacterBase* By, float Force)
+{
+	AArcCharacterBase* To = Source.Get();
+	if (To && To->IsDead()) To = nullptr;
+	const FVector Dir = To ? (To->GetActorLocation() - GetActorLocation()).GetSafeNormal() : -Move->Velocity.GetSafeNormal();
+	if (To) Sphere->IgnoreActorWhenMoving(To, false);
+	Sphere->IgnoreActorWhenMoving(By, true);
+	Source = By;
+	SetOwner(By);
+	SourceTeam = By->GetTeam();
+	AlreadyHit.Reset();
+	AlreadyHit.Add(By);
+	BouncesLeft = 0;
+	DamageScale *= Force;
+	Ability.bLeaveZone = false;
+	if (To && To->bFireCreature && Ability.Element == EArcElement::Fire) Ability.Element = EArcElement::None; // sinon le follet ne sentirait rien
+	BendTarget = To;
+	BendRate = To ? 200.f : 0.f;
+	Move->Velocity = Dir * Speed * 1.3f;
+	SetActorRotation(Dir.Rotation());
+	SetLifeSpan(3.f);
+	ForceNetUpdate();
+}
+
 void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 {
+	// Le côté du coup se compte depuis la cible : quand une image dure longtemps, le tir l'a déjà dépassée et semblerait venir de derrière.
+	const FVector From = C->GetActorLocation() - Move->Velocity.GetSafeNormal() * 200.f;
+	float Force = 1.f;
+	UArcGuard* Guard = UArcGuard::Of(C);
+	if (Guard && Guard->ReturnsShot(From, Force))
+	{
+		SendBack(C, Force);
+		return;
+	}
 	AlreadyHit.Add(C);
 	AArcCharacterBase* Src = Source.Get();
 
@@ -484,7 +525,7 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 		FArcHit H;
 		H.Damage = Ability.Damage * DamageScale;
 		H.bProjectile = true;
-		H.From = GetActorLocation();
+		H.From = From;
 		C->ReceiveHit(H, Src);
 		Impact(C->GetActorLocation());
 		return;
@@ -499,7 +540,7 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 	H.Bleed = Ability.Bleed;
 	H.Push = Ability.Push;
 	H.Mark = Ability.Mark;
-	H.From = GetActorLocation() - GetVelocity().GetSafeNormal() * 200.f;
+	H.From = From;
 	C->ReceiveHit(H, Src);
 	if (bIgnite) C->ApplyElement(EArcElement::Oil, Src);
 

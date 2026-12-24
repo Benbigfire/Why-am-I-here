@@ -50,7 +50,7 @@ namespace
 		{
 			FArcClassDef C;
 			C.Id = TEXT("guerrier"); C.Name = TEXT("Guerrier"); C.ResourceName = TEXT("Rage");
-			C.Desc = TEXT("Encaisse, charge et étourdit.");
+			C.Desc = TEXT("Bloque et pare au bouclier, charge et étourdit.");
 			C.Health = 260; C.Resource = 100; C.Regen = 12; C.Speed = 560;
 			C.Color = FLinearColor(0.55f, 0.12f, 0.09f); C.Trim = FLinearColor(0.6f, 0.62f, 0.66f);
 

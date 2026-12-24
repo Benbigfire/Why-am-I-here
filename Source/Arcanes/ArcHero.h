@@ -18,6 +18,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 	GENERATED_BODY()
 
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
+	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 
 public:
 	AArcHero();
@@ -48,6 +49,8 @@ public:
 	void RequestCast(int32 Slot);
 	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
 	FVector2D GetShakeOffset() const { return ShakeOffset; }
+	class UArcGuard* GetGuard() const { return Guard; }
+	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
 	bool IsCasting() const { return CastLeft > 0.f; }
@@ -108,6 +111,8 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	uint8 PlayerSlot = 0;
+
+	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source) override;
 
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) override;
@@ -184,6 +189,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UArcGuard> Guard;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BodyParts;

@@ -77,7 +77,8 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Bouger | Clic droit (maintenir pour suivre la souris) | Stick gauche |
 | Attaque de base | Clic gauche (maintenir) | RT ou RB (maintenir) |
 | Sorts | Q W E (A et Z marchent aussi sur un clavier AZERTY) | X Y B |
-| Relique | D (ou F) | LB ou LT |
+| Bouclier du guerrier (tenir : bloquer, juste avant le coup : parer) | S, clic molette ou bouton latéral de la souris | LT |
+| Relique | D (ou F) | LB (LT aussi, sauf pour le guerrier) |
 | Roulade | Espace | A |
 | Viser | Souris | Automatique, ou stick droit |
 | Sorts automatiques, oui ou non | | Croix vers le haut |

@@ -63,6 +63,8 @@ public:
 	static AArcProjectile* Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src,
 		float DamageScale = 1.f, bool bIgnite = false, AArcCharacterBase* AimTarget = nullptr, float BendDegPerSec = 0.f);
 
+	bool IsHostileTo(const AArcCharacterBase* C) const;
+
 	UPROPERTY(Replicated)
 	FLinearColor Color = FLinearColor::White;
 
@@ -86,6 +88,8 @@ private:
 	void OnBlock(UPrimitiveComponent* HitComp, AActor* Other, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 
 	void HitCharacter(AArcCharacterBase* C);
+	/** Serveur : paré par le bouclier du guerrier, le tir repart chez son tireur. */
+	void SendBack(AArcCharacterBase* By, float Force);
 	void Impact(const FVector& Loc);
 	void BuildLook();
 

@@ -156,6 +156,11 @@ void AArcGameState::MulticastTelegraph_Implementation(FVector Loc, float Radius,
 	AArcFx::Telegraph(GetWorld(), Loc, Radius, Life, Color);
 }
 
+void AArcGameState::MulticastEraseTelegraph_Implementation(FVector Loc)
+{
+	AArcFx::EraseTelegraph(GetWorld(), Loc);
+}
+
 void AArcGameState::MulticastTelegraphLine_Implementation(FVector A, FVector B, float Width, float Life)
 {
 	AArcFx::TelegraphLine(GetWorld(), A, B, Width, Life);

@@ -57,6 +57,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual bool IsArming() const override { return ArcForge::IsSweep(Brain.GetMove()) || Brain.GetMove() == ArcForge::EMove::Ecrase; }
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 
 private:

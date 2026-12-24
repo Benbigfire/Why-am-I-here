@@ -40,6 +40,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual bool IsArming() const override { return Current == EArcMicaMove::Lance || Current == EArcMicaMove::Poings; }
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 
 private:

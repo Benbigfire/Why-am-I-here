@@ -537,6 +537,8 @@ ArcMap::FNav& AArcArena::Nav()
 int32 AArcArena::RoomOf(int32 Round) { return (FMath::Max(1, Round) - 1) % (ArcMap::Fights + 1); }
 int32 AArcArena::RoomAt(const FVector& P) { return CurrentMap().RoomAt(P.X, P.Y); }
 void AArcArena::LockRoom(int32 Room) { CurrentMap(); GMap.Only = Room; }
+int32 AArcArena::LockedRoom() { return CurrentMap().Only; }
+bool AArcArena::Holds(int32 Room, const FVector& P, float Radius) { return CurrentMap().Holds(Room, P.X, P.Y, Radius); }
 float AArcArena::FloorHeight(const FVector& P) { return CurrentMap().FloorAt(P.X, P.Y); }
 TArray<FVector> AArcArena::MonsterSpawns(int32 Room) { return ToVectors(CurrentMap().Spawns, 0.f, Room); }
 TArray<FVector> AArcArena::WaterSpawns(int32 Room) { return ToVectors(CurrentMap().WaterSpawns, ArcMap::WaterZ, Room); }

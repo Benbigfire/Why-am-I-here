@@ -571,10 +571,13 @@ void AArcBossDragon::Strike(ArcVorgath::EMove Move)
 		Anim->ServerPlay(Move == EMove::GriffeG ? EArcMonsterAct::DragonGriffeG : EArcMonsterAct::DragonGriffeD, Warn);
 		break;
 	}
+	// coupée par un mur, l'annonce part de lui ; sinon celle de la morsure est posée devant sa gueule (MulticastWarn)
+	std::vector<ArcVorgath::FMark> Marks;
+	const bool bCut = ArcVorgath::StrikeMarks(AArcArena::Plan(), Move, At, Yaw, Marks);
+	Announced(Move == EMove::Morsure && !bCut ? Bite : Here, Warn);
 	MulticastWarn(Here, Yaw, uint8(Move));
 
-	FTimerHandle Handle;
-	W->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Move, At, Yaw, ClawYaw, Here, Bite]()
+	W->GetTimerManager().SetTimer(StrikeTimer, FTimerDelegate::CreateWeakLambda(this, [this, Move, At, Yaw, ClawYaw, Here, Bite]()
 	{
 		if (!CanAct()) return;
 		for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Here, ArcVorgath::BiteAhead + ArcVorgath::BiteRadius + 60.f))
@@ -643,7 +646,11 @@ void AArcBossDragon::ThinkAI(float Dt)
 	StateTime += Dt;
 	AddsCd -= Dt;
 	WindupLeft = FMath::Max(0.f, WindupLeft - Dt);
-	if (!CanAct()) StopBreath();
+	if (!CanAct())
+	{
+		StopBreath();
+		W->GetTimerManager().ClearTimer(StrikeTimer); // le coup est perdu, même si l'arrêt est plus court que l'annonce
+	}
 	TickBreath(Dt);
 	// il tourne au-dessus de sa salle, pas de toute la tour
 	const FVector Nest = AArcArena::BossSpot();

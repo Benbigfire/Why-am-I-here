@@ -150,7 +150,7 @@ void AArcChampion::ThinkAI(float Dt)
 	if (!CanAct())
 	{
 		bSpecial = false;
-		WindupLeft = 0.f;
+		if (WindupLeft > 0.f) OnStaggered();
 		return;
 	}
 	WindupLeft -= Dt;
@@ -181,6 +181,7 @@ void AArcChampion::StartSpecial(AArcCharacterBase* Prey)
 	AArcGameState* GS = ArcRules::GS(this);
 	if (!GS) return;
 	const FVector Ground = ArcRules::GroundPoint(GetWorld(), Here);
+	Announced(Ground, WindupTotal);
 	switch (Kind)
 	{
 	case EArcMonsterKind::Squelette:

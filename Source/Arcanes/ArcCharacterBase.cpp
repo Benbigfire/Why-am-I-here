@@ -66,6 +66,7 @@ void AArcCharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AArcCharacterBase, bSwimAlways);
 	DOREPLIFETIME(AArcCharacterBase, bStormborn);
 	DOREPLIFETIME(AArcCharacterBase, Armor);
+	DOREPLIFETIME(AArcCharacterBase, Shaken);
 }
 
 void AArcCharacterBase::BeginPlay()
@@ -146,7 +147,8 @@ bool AArcCharacterBase::HasStatus(EArcStatus S) const
 
 bool AArcCharacterBase::CanAct() const
 {
-	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen) && !HasStatus(EArcStatus::Dancing) && !HasStatus(EArcStatus::Asleep);
+	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen) && !HasStatus(EArcStatus::Dancing) && !HasStatus(EArcStatus::Asleep)
+		&& !HasStatus(EArcStatus::Staggered) && !HasStatus(EArcStatus::Flung);
 }
 
 bool AArcCharacterBase::IsConductive() const
@@ -437,6 +439,9 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		}
 	}
 
+	// Un vrai coup dérange le geste de la victime.
+	if (Amount > 0.f && !H.bDot && !H.bNoStagger && Source && Source->IsEnemyOf(this) && Health > 0.f) ShakePosture(Amount / FMath::Max(1.f, MaxHealth), H.bHeavy);
+
 	// La foudre saute d'un conducteur à l'autre, et son courant court dans l'eau où l'on se tient.
 	if (H.Element == EArcElement::Lightning && !H.bNoChain)
 	{
@@ -448,6 +453,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	{
 		Kill(Source ? Source : LastHitBy.Get());
 	}
+	if (H.Blast > 0.f) Fling(H.From, H.Blast); // après la mort éventuelle : le corps part aussi
 	// il ne dort plus : la chaîne passe une seule fois par chacun
 	if (bWoken && SleepBlast > 0.f && SleepSinger.IsValid()) ArcRules::Explode(GetWorld(), ArcRules::GroundPoint(GetWorld(), GetActorLocation()), SleepBlastRadius, SleepBlast, EArcElement::None, SleepSinger.Get());
 	if (Source && Source != this && Amount > 0.f && !H.bDot)
@@ -456,6 +462,145 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		if (!bDead) OnHurt(Source);
 	}
 	return Amount;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Équilibre et corps projetés (réglages : ArcChocCore.h)
+// ------------------------------------------------------------------------------------------------
+
+const ArcChoc::FRule& AArcCharacterBase::PostureRule() const
+{
+	if (bBoss) return ArcChoc::Boss;
+	if (Team == EArcTeam::Heroes) return ArcChoc::Hero;
+	return GetCapsuleComponent()->GetScaledCapsuleRadius() >= ArcChoc::BigRadius ? ArcChoc::Big : ArcChoc::Small;
+}
+
+void AArcCharacterBase::ShakePosture(float Share, bool bHeavy)
+{
+	if (!HasAuthority() || bDead || IsServant()) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	const ArcChoc::FRule& R = PostureRule();
+	const bool bFull = Posture.Hit(T, Share, bHeavy, IsArming(), R);
+	if (!bFull || T < SteadyUntil || HoldsFirm() || !CanAct()) return; // une jauge pleine attend le prochain coup
+	Posture.Empty();
+	SteadyUntil = T + R.Time + (bBoss ? ArcBalance::BossSteady : R.Steady);
+	Status->Add(EArcStatus::Staggered, R.Time);
+	OnStaggered();
+	if (bBoss)
+	{
+		NextSteadyText = T + R.Time;
+		FloatText(TEXT("Déséquilibré !"), FLinearColor(1.f, 0.85f, 0.4f), true);
+	}
+}
+
+void AArcCharacterBase::Fling(const FVector& From, float Speed)
+{
+	if (!HasAuthority() || Team != EArcTeam::Monsters || bBoss || bControlImmune || BaseSpeed <= 0.f || HasStatus(EArcStatus::Frozen)) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	if (!bDead && (bFlung || T < NextFling)) return;
+	FVector D = (GetActorLocation() - From).GetSafeNormal2D();
+	if (D.IsNearlyZero()) D = FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector();
+	Speed *= ArcChoc::Weight(GetCapsuleComponent()->GetScaledCapsuleRadius());
+
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	if (!bFlung)
+	{
+		FlungFriction = M->GroundFriction;
+		FlungBrake = M->BrakingDecelerationWalking;
+	}
+	M->GroundFriction = ArcChoc::SlideFriction;
+	M->BrakingDecelerationWalking = ArcChoc::SlideBrake;
+	bFlung = true;
+	bFlungDown = bFlungHit = false;
+	FlungAge = WallHit = 0.f;
+	FlungRoom = KeptRoom = AArcArena::RoomAt(GetActorLocation());
+	KeptAt = GetActorLocation();
+	Status->Add(EArcStatus::Flung, ArcChoc::FlingMax + ArcChoc::DownTime + ArcChoc::RiseTime);
+	LaunchCharacter(D * Speed + FVector(0, 0, ArcChoc::Lift(Speed)), true, true);
+	if (!bDead) OnStaggered();
+}
+
+void AArcCharacterBase::MoveBlockedBy(const FHitResult& Impact)
+{
+	Super::MoveBlockedBy(Impact);
+	if (!bFlung || bFlungDown || bFlungHit || FMath::Abs(Impact.ImpactNormal.Z) > 0.5f || Cast<APawn>(Impact.GetActor())) return;
+	// noté seulement : on est au milieu du calcul du déplacement, la suite se fait dans TickFling
+	const FVector N = FVector(Impact.ImpactNormal).GetSafeNormal2D(), V = GetCharacterMovement()->Velocity * FVector(1, 1, 0);
+	const float Into = -float(FVector::DotProduct(V, N));
+	if (Into < ArcChoc::WallSpeed) return;
+	bFlungHit = true;
+	WallHit = Into;
+	WallNormal = N;
+	WallAlong = V + N * Into;
+}
+
+void AArcCharacterBase::TickFling(float Dt)
+{
+	if (!bFlung) return;
+	FlungAge += Dt;
+	if (WallHit > 0.f)
+	{
+		const float Speed = WallHit;
+		WallHit = 0.f;
+		LaunchCharacter(WallNormal * Speed * ArcChoc::WallBounce + WallAlong * ArcChoc::WallSlide + FVector(0, 0, ArcChoc::WallHop), true, true);
+		if (!bDead)
+		{
+			FArcHit H;
+			H.Damage = MaxHealth * ArcChoc::WallShare(Speed);
+			H.bHeavy = true;
+			H.bNoStagger = true;
+			ReceiveHit(H, LastHitBy.Get());
+		}
+	}
+	else if (!bFlungDown && FlungAge > 0.1f && (!GetCharacterMovement()->IsFalling() || FlungAge > ArcChoc::FlingMax))
+	{
+		bFlungDown = true;
+		Status->Remove(EArcStatus::Flung);
+		Status->Add(EArcStatus::Flung, ArcChoc::DownTime + ArcChoc::RiseTime);
+	}
+	else if (bFlungDown && !bDead && !HasStatus(EArcStatus::Flung)) EndFling();
+}
+
+void AArcCharacterBase::KeepInRoom()
+{
+	// les boss et les tentacules ont leurs propres déplacements
+	if (Team != EArcTeam::Monsters || bBoss || BaseSpeed <= 0.f) return;
+	const int32 Room = bFlung ? FlungRoom : AArcArena::LockedRoom();
+	if (Room < 0) return;
+	const FVector L = GetActorLocation();
+	const float Low = AArcArena::FloorHeight(L) + GetSimpleCollisionHalfHeight();
+	if (AArcArena::Holds(Room, L, bFlung ? GetSimpleCollisionRadius() : 0.f) && L.Z > Low - 60.f) // l'eau est 32 cm plus bas
+	{
+		KeptRoom = Room;
+		KeptAt = L;
+		return;
+	}
+	if (KeptRoom != Room) return; // pas encore entré : il sort d'une toile, ou il vient d'une autre salle
+	const FVector V = GetCharacterMovement()->Velocity;
+	SetActorLocation(FVector(KeptAt.X, KeptAt.Y, FMath::Max(L.Z, AArcArena::FloorHeight(KeptAt) + GetSimpleCollisionHalfHeight() - 40.f)), false, nullptr, ETeleportType::TeleportPhysics);
+	GetCharacterMovement()->Velocity = FVector(0, 0, FMath::Max(0.0, V.Z));
+	const float Speed = float(V.Size2D());
+	if (bFlung && !bFlungDown && !bFlungHit && Speed >= ArcChoc::WallSpeed)
+	{
+		// le seuil se comporte comme un mur : TickFling le fait rebondir
+		bFlungHit = true;
+		WallHit = Speed;
+		WallNormal = -V.GetSafeNormal2D();
+		WallAlong = FVector::ZeroVector;
+	}
+}
+
+void AArcCharacterBase::EndFling()
+{
+	bFlung = false;
+	NextFling = GetWorld()->GetTimeSeconds() + ArcChoc::FlingSteady;
+	GetCharacterMovement()->GroundFriction = FlungFriction;
+	GetCharacterMovement()->BrakingDecelerationWalking = FlungBrake;
+	// retombé hors de la map ou dans un recoin : le point libre voisin, comme pour un monstre coincé
+	const FVector L = GetActorLocation();
+	if (AArcArena::IsInside(L)) return;
+	const FVector Out = AArcArena::Safe(L, GetSimpleCollisionRadius() + 15.f);
+	SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(L.Z, AArcArena::FloorHeight(Out) + GetSimpleCollisionHalfHeight() + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 float AArcCharacterBase::Heal(float Amount, bool bShowText)
@@ -550,6 +695,11 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateHurtPunch();
+	if (HasAuthority())
+	{
+		KeepInRoom();
+		TickFling(DeltaSeconds);
+	}
 
 	if (bDead)
 	{
@@ -584,6 +734,7 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 	if (HasAuthority())
 	{
 		ServerStatusTick(DeltaSeconds);
+		if (bBoss) Shaken = uint8(FMath::RoundToInt(255.f * FMath::Clamp(Posture.Pct(GetWorld()->GetTimeSeconds(), ArcChoc::Boss), 0.f, 1.f)));
 	}
 	UpdateTint(DeltaSeconds);
 }
@@ -645,7 +796,7 @@ void AArcCharacterBase::UpdateWater(float Dt)
 		{
 			M->SetMovementMode(MOVE_Falling); // étourdie au-dessus de l'eau : elle tombe dedans
 		}
-		else if (M->MovementMode == MOVE_Walking || (M->MovementMode == MOVE_Falling && CurrentWater && !bAboveWater))
+		else if ((M->MovementMode == MOVE_Walking && !HasStatus(EArcStatus::Flung)) || (M->MovementMode == MOVE_Falling && CurrentWater && !bAboveWater))
 		{
 			M->SetMovementMode(MOVE_Flying); // repoussée puis retombée : elle reprend son vol
 		}

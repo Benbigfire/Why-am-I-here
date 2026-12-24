@@ -28,6 +28,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual bool HoldsFirm() const override { return Super::HoldsFirm() || !bSurfaced; }
 
 private:
 	void SummonTentacle(AArcCharacterBase* Near);
@@ -110,6 +111,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual bool HoldsFirm() const override { return Super::HoldsFirm() || State != EArcDragonState::Ground; } // en vol, rien ne le fait tomber
 	virtual float FlyAmount() const override { return State == EArcDragonState::Ground ? 0.f : 1.f; }
 
 private:
@@ -120,6 +122,8 @@ private:
 	/** Serveur : au sol, il suit les ordres d'ArcVorgathCore. */
 	void Stalk(float Dt);
 	void Strike(ArcVorgath::EMove Move);
+	/** Le coup annoncé, prêt à tomber. */
+	FTimerHandle StrikeTimer;
 	void StartBreath(const ArcVorgath::FBreath& B);
 	/** Serveur : avance le jet et brûle ceux qu'il traverse. */
 	void TickBreath(float Dt);

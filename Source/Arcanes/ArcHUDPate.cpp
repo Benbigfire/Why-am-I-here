@@ -260,7 +260,7 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 		for (const FArcStatusEntry& E : St->GetAll())
 		{
 			const float Rem = St->Remaining(E.Type);
-			if (Rem <= 0.f || (E.Type == EArcStatus::Wet && Me->IsInWater())) continue;
+			if (Rem <= 0.f || !Arc::HasIcon(E.Type) || (E.Type == EArcStatus::Wet && Me->IsInWater())) continue;
 			const FLinearColor C = Arc::StatusUiColor(E.Type);
 			Icon(FName(*Arc::StatusIcon(E.Type)), Sx, Sy, 46.f * U, C);
 			Say(FString::FromInt(FMath::CeilToInt32(Rem)), Sx + 17 * U, Sy + 17 * U, 21.f * U, UiBone, 0.5f, true);

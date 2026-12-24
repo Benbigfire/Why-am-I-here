@@ -318,6 +318,7 @@ void AArcMonster::Face(const FVector& P, float Dt, float Rate)
 void AArcMonster::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (HasAuthority() && !CanAct()) DropWarning(); // étourdi, gelé, déséquilibré ou mort : tous les gestes sont perdus
 	if (IsDead()) return;
 	Life += DeltaSeconds;
 
@@ -379,7 +380,7 @@ void AArcMonster::ThinkAI(float Dt)
 
 	if (!CanAct())
 	{
-		WindupLeft = 0.f;
+		if (WindupLeft > 0.f) OnStaggered(); // étourdi ou gelé : son geste est perdu
 		return;
 	}
 
@@ -462,18 +463,21 @@ void AArcMonster::ThinkAI(float Dt)
 			if (D.AoE > 0.f)
 			{
 				LockedTarget = GetActorLocation() + ToT.GetSafeNormal2D() * FMath::Min(Dist, D.Range * 0.7f);
-				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), LockedTarget), D.AoE, D.Windup);
+				Announced(ArcRules::GroundPoint(GetWorld(), LockedTarget), D.Windup);
+				GS->MulticastTelegraph(WarnAt, D.AoE, D.Windup);
 			}
 			else if (Kind == EArcMonsterKind::Tentacule)
 			{
 				const FVector A = GetActorLocation();
 				const FVector B = A + ToT.GetSafeNormal2D() * D.Range;
 				LockedTarget = B;
-				GS->MulticastTelegraphLine(ArcRules::GroundPoint(GetWorld(), A), ArcRules::GroundPoint(GetWorld(), B), 220.f, D.Windup);
+				Announced(ArcRules::GroundPoint(GetWorld(), A), D.Windup);
+				GS->MulticastTelegraphLine(WarnAt, ArcRules::GroundPoint(GetWorld(), B), 220.f, D.Windup);
 			}
 			else if (!D.bRanged && D.Damage >= 15.f) // les petits coups se voient au geste : dix cercles à la fois ne disent plus rien
 			{
-				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), GetActorLocation() + ToT.GetSafeNormal2D() * D.Range * 0.55f), D.Range * 0.5f, D.Windup);
+				Announced(ArcRules::GroundPoint(GetWorld(), GetActorLocation() + ToT.GetSafeNormal2D() * D.Range * 0.55f), D.Windup);
+				GS->MulticastTelegraph(WarnAt, D.Range * 0.5f, D.Windup);
 			}
 		}
 	}
@@ -627,6 +631,26 @@ void AArcMonster::PerformAttack()
 		C->ReceiveHit(H, this);
 	}
 	if (GS) GS->MulticastBurst(GetActorLocation() + Fwd * D.Range * 0.6f, 60.f, ArcLisible::Danger);
+}
+
+void AArcMonster::OnStaggered()
+{
+	if (bBoss) return; // chaque boss abandonne lui-même son geste, dans ThinkAI
+	WindupLeft = 0.f;
+	AttackCd = FMath::Max(AttackCd, 0.3f);
+}
+
+void AArcMonster::Announced(const FVector& At, float Seconds)
+{
+	WarnAt = At;
+	WarnUntil = GetWorld()->GetTimeSeconds() + Seconds;
+}
+
+void AArcMonster::DropWarning()
+{
+	if (GetWorld()->GetTimeSeconds() >= WarnUntil) return;
+	WarnUntil = 0.0;
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastEraseTelegraph(WarnAt);
 }
 
 void AArcMonster::OnDied(AArcCharacterBase* Killer)

@@ -44,6 +44,7 @@ AArcFx* AArcDragonBreath::Show(UWorld* World, const FVector& Origin, const std::
 	for (const ArcVorgath::FMark& K : Marks) Longest = FMath::Max(Longest, K.Delay + K.Life);
 	AArcFx* Fx = Longest > Late ? AArcFx::Spawn(World, Origin, Longest - Late) : nullptr;
 	if (!Fx) return nullptr;
+	Fx->MarkTelegraph();
 	const FLinearColor Color = ArcLisible::Danger, Dark(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);
 	for (const ArcVorgath::FMark& K : Marks)
 	{

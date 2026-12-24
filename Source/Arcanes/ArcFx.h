@@ -56,6 +56,8 @@ public:
 	static void Beam(UWorld* W, const FVector& A, const FVector& B, const FLinearColor& Color, float Life = 0.25f, bool bZigzag = true, float Thickness = 12.f);
 	/** Rend l'effet posé : l'attaquant qui suit sa cible peut le déplacer. */
 	static AArcFx* Telegraph(UWorld* W, const FVector& Loc, float Radius, float Life, const FLinearColor& Color = ArcLisible::Danger);
+	/** Efface les annonces posées à cet endroit : l'attaque a été interrompue. */
+	static void EraseTelegraph(UWorld* W, const FVector& Loc);
 	static void TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float Life, const FLinearColor& Color = ArcLisible::Danger);
 	static void Splash(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color);
 	static void Pillar(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 1.2f);
@@ -76,6 +78,8 @@ public:
 	static AArcFx* Spawn(UWorld* W, const FVector& Loc, float Life);
 	/** Ajoute une pièce ; règle ensuite les champs du résultat (référence valable jusqu'au prochain Add). */
 	FArcFxPart& Add(const TCHAR* Piece, const FVector& Pos, const FVector& Scale, const FLinearColor& Color, float Glow, float PartLife, float Delay = 0.f);
+	/** C'est l'annonce d'une attaque : EraseTelegraph peut l'effacer. */
+	void MarkTelegraph() { bTelegraph = true; }
 	void AddLight(const FLinearColor& Color, float Radius, float Intensity, const FVector& Pos = FVector::ZeroVector);
 	/** Vague en rond, d'un seul tenant : part du centre, roule et retombe exactement à Radius. Renvoie sa durée. */
 	float AddWave(const TCHAR* Piece, float Radius, float Height, const FLinearColor& A, const FLinearColor& B, float Glow, float Rugosite = 1.f, bool bEau = false);
@@ -105,6 +109,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root = nullptr;
 
+	bool bTelegraph = false;
 	float Life = 0.5f;
 	float Age = 0.f;
 	float LightPeak = 0.f;

@@ -123,6 +123,7 @@ namespace ArcPeint
 	{
 		AArcFx* F = AArcFx::Spawn(W, Loc + FVector(0, 0, 4), Life);
 		if (!F) return nullptr;
+		F->MarkTelegraph();
 		F->SetActorRotation(FRotator(0, Yaw, 0));
 		const FLinearColor Dark(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);
 		const float Half = AngleDeg * 0.5f;
@@ -211,6 +212,7 @@ namespace ArcPeint
 	{
 		AArcFx* F = AArcFx::Spawn(W, A, Flight + 0.5f);
 		if (!F) return;
+		F->MarkTelegraph();
 		const FLinearColor Light = FMath::Lerp(Color, FLinearColor::White, 0.35f);
 		constexpr int32 N = 20;
 		auto Leg = [&](const FVector& From, const FVector& To, float Start, float Time)
@@ -307,6 +309,7 @@ namespace ArcPeint
 	{
 		AArcFx* F = AArcFx::Spawn(W, Loc, Delay + 0.5f);
 		if (!F) return;
+		F->MarkTelegraph();
 		// deux rangées de dents se dressent au bord pendant l'alerte, puis se referment sur le centre
 		const float S = Radius / 180.f;
 		constexpr int32 N = 7;
@@ -548,6 +551,7 @@ void AArcCavalier::Fight(float Dt)
 	if (!bOnFoot && GetHealthPct() <= Toile::FootAt)
 	{
 		GetStatus()->Clear();
+		DropWarning(); // la chute coupe son coup de lance
 		StartMove(EArcCavMove::Chute, Toile::FallTime);
 		Anim->ServerPlay(EArcMonsterAct::CavChute, Toile::FallTime);
 		return;
@@ -671,7 +675,8 @@ void AArcCavalier::StartCone()
 	StartMove(EArcCavMove::Cone, Warning);
 	if (bOnFoot) SetActorRotation(FRotator(0, ConeYaw, 0));
 	Anim->ServerPlay(Act, Warning);
-	MulticastSecteur(Feet(), ConeYaw, bOnFoot ? Toile::FootConeRange : Toile::ConeRange, Toile::ConeAngle, Warning);
+	Announced(Feet(), Warning);
+	MulticastSecteur(WarnAt, ConeYaw, bOnFoot ? Toile::FootConeRange : Toile::ConeRange, Toile::ConeAngle, Warning);
 }
 
 void AArcCavalier::LandCone()
@@ -795,7 +800,8 @@ void AArcCri::Fight(float Dt)
 		Anim->ServerPlay(EArcMonsterAct::CriHurle, Toile::GreatWarning);
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{
-			GS->MulticastTelegraph(Feet(), Toile::GreatNear, Toile::GreatWarning);
+			Announced(Feet(), Toile::GreatWarning);
+			GS->MulticastTelegraph(WarnAt, Toile::GreatNear, Toile::GreatWarning);
 			if (!bToldGreat) GS->MulticastAnnounce(TEXT("Le grand cri !"), TEXT("Toute la salle l'entend : sortez du cercle pour avoir moins mal"), Toile::Orange);
 		}
 		bToldGreat = true;
@@ -810,7 +816,8 @@ void AArcCri::Fight(float Dt)
 		MoveLeft = Toile::ScreamWarning;
 		ScreamCd = Toile::ScreamEvery;
 		Anim->ServerPlay(EArcMonsterAct::CriHurle, Toile::ScreamWarning);
-		MulticastSecteur(Feet(), ScreamYaw, Toile::ScreamRange, Toile::ScreamAngle, Toile::ScreamWarning);
+		Announced(Feet(), Toile::ScreamWarning);
+		MulticastSecteur(WarnAt, ScreamYaw, Toile::ScreamRange, Toile::ScreamAngle, Toile::ScreamWarning);
 		return;
 	}
 	// il court n'importe où, mais finit toujours par passer près de quelqu'un
@@ -965,6 +972,7 @@ void AArcCopie::Fight(float Dt)
 			JawAt = ArcRules::GroundPoint(GetWorld(), At);
 			StartMove(EArcCopieMove::Machoires, Toile::JawWarning);
 			Anim->ServerPlay(EArcMonsterAct::PeintreMachoire, Toile::JawWarning);
+			Announced(JawAt, Toile::JawWarning);
 			if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(JawAt, Toile::JawRadius, Toile::JawWarning);
 			MulticastMachoires(JawAt, Toile::JawRadius, Toile::JawWarning, Arc::ElementColor(Brush));
 		}
@@ -975,7 +983,8 @@ void AArcCopie::Fight(float Dt)
 			SetActorRotation(FRotator(0, StrikeYaw, 0));
 			StartMove(EArcCopieMove::Pinceau, Toile::BrushWarning);
 			Anim->ServerPlay(EArcMonsterAct::PeintrePinceau, Toile::BrushWarning);
-			MulticastSecteur(Feet(), StrikeYaw, Toile::BrushRange, Toile::BrushAngle, Toile::BrushWarning);
+			Announced(Feet(), Toile::BrushWarning);
+			MulticastSecteur(WarnAt, StrikeYaw, Toile::BrushRange, Toile::BrushAngle, Toile::BrushWarning);
 		}
 		break;
 
@@ -1054,6 +1063,7 @@ void AArcCopie::AimJet()
 	JetAt = JawAt; // elle vient d'être ramenée au centre : il peint là, et on peut encore s'écarter
 	StartMove(EArcCopieMove::Jet, Toile::JetWarning);
 	Anim->ServerPlay(EArcMonsterAct::PeintreJet, Toile::JetWarning);
+	Announced(JetAt, Toile::JetWarning);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(JetAt, Toile::JetRadius, Toile::JetWarning);
 	MulticastJet(JetAt + FVector(0, 0, 950), JetAt, Toile::JetWarning, 0.24f * Toile::Bigger, Arc::ElementColor(Brush));
 }
@@ -1088,6 +1098,7 @@ void AArcCopie::AimWave(const FVector& At)
 	while (WaveLength < Toile::WaveMax && AArcArena::IsInside(Here + WaveDir * (WaveLength + 60.f))) WaveLength += 60.f;
 	StartMove(EArcCopieMove::Vague, Toile::WaveWarning);
 	Anim->ServerPlay(EArcMonsterAct::PeintreJet, Toile::WaveWarning);
+	Announced(WaveFrom, Toile::WaveWarning); // une fois partie, la vague continue sans elle
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraphLine(WaveFrom, WaveFrom + WaveDir * WaveLength, Toile::WaveWidth, Toile::WaveWarning + WaveLength / Toile::WaveSpeed);
 }
 
@@ -1160,6 +1171,7 @@ void AArcCopie::StartBlink()
 	GetCharacterMovement()->StopMovementImmediately();
 	StartMove(EArcCopieMove::Disparait, Toile::BlinkWarning);
 	Anim->ServerPlay(EArcMonsterAct::PeintreProtege, Toile::BlinkWarning);
+	Announced(BlinkAt, Toile::BlinkWarning);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(BlinkAt, Toile::BlinkRadius, Toile::BlinkWarning);
 }
 

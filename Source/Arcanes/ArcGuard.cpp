@@ -228,6 +228,7 @@ bool UArcGuard::Stop(FArcHit& Hit, AArcCharacterBase* Source)
 	Hit.Stun = Hit.Bleed = Hit.Mark = 0.f;
 	Hit.Push = 0.f;
 	Hit.bHeavy = false;
+	Hit.bNoStagger = true; // derrière son bouclier, il tient bon
 	if (R == ArcGuard::EResult::Brise)
 	{
 		bHeld = false;
@@ -243,6 +244,7 @@ void UArcGuard::Counter(AArcCharacterBase* Source)
 	if (Source->IsDead()) return;
 	Source->LastHitBy = Hero();
 	Source->AddStatus(EArcStatus::Marked, 3.f);
+	Source->ShakePosture(ArcChoc::ParryShare, false); // un boss : le quart de sa jauge d'équilibre
 	if (!Source->bBoss) Source->AddStatus(EArcStatus::Stunned, Tuning.Stun); // un boss garde son enchaînement, sinon il ne bougerait plus
 }
 

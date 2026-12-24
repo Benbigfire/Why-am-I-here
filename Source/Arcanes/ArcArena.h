@@ -60,6 +60,9 @@ public:
 	static int32 RoomAt(const FVector& P);
 	/** Salle fermée : Safe n'en sort plus. -1 : l'étage est ouvert. */
 	static void LockRoom(int32 Room);
+	/** Salle fermée en ce moment, -1 si une grille est ouverte. */
+	static int32 LockedRoom();
+	static bool Holds(int32 Room, const FVector& P, float Radius);
 	/** Hauteur du sol sec sous ce point, marches comprises. */
 	static float FloorHeight(const FVector& P);
 	/** Point de la map le plus proche où un corps de ce rayon tient debout (garde Z). */

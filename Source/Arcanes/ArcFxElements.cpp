@@ -1,5 +1,6 @@
 // Foudre, glace, eau, poison, arcane, lumière sacrée, et alertes au sol, en pâte à modeler.
 #include "ArcFx.h"
+#include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -405,6 +406,7 @@ AArcFx* AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InL
 	// bord net posé tout de suite : il montre la zone exacte
 	FArcFxPart& Rim = F->Add(TEXT("jonc"), FVector(0, 0, 3), FVector(S, S, 2.4f), Color, 1.5f, InLife);
 	Rim.From = 0.9f; Rim.Grow = 0.08f; Rim.To = 1.f; Rim.GlowEnd = 2.5f;
+	F->bTelegraph = true;
 	// le remplissage part du centre et touche le bord au moment du coup (To compte à partir d'une pièce minuscule)
 	constexpr float Mini = 0.04f;
 	FArcFxPart& Fill = F->Add(TEXT("mare"), FVector::ZeroVector, FVector(S, S, 0.6f) * Mini, FLinearColor(Color.R * 0.85f, Color.G * 0.5f, Color.B * 0.85f), 0.5f, InLife);
@@ -423,12 +425,22 @@ AArcFx* AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InL
 	return F;
 }
 
+void AArcFx::EraseTelegraph(UWorld* W, const FVector& Loc)
+{
+	if (!W) return;
+	for (TActorIterator<AArcFx> It(W); It; ++It)
+	{
+		if (It->bTelegraph && FVector::DistSquared2D(It->GetActorLocation(), Loc) < 4.f) It->Destroy();
+	}
+}
+
 void AArcFx::TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float InLife, const FLinearColor& Color)
 {
 	const FVector D = B - A;
 	const float Len = FMath::Max(50.f, D.Size2D());
 	AArcFx* F = Spawn(W, A + FVector(0, 0, 4), InLife);
 	if (!F) return;
+	F->bTelegraph = true;
 	F->SetActorRotation(FRotator(0, D.Rotation().Yaw, 0));
 	const FRotator Couche = FRotationMatrix::MakeFromZX(FVector::ForwardVector, FVector::UpVector).Rotator(); // la longueur suit X
 	const FLinearColor Sombre(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);

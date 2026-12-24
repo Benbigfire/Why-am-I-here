@@ -125,6 +125,10 @@ namespace ArcMAnim
 		EBoss Boss = EBoss::Normal;
 		float GroundDist = 0.f;      // hauteur des pieds au-dessus du sol (chute du dragon à sa mort)
 		float WaterLevel = 0.f;      // surface de l'eau par rapport au bas de la capsule (pieuvre)
+		bool bFlung = false;         // projeté par une explosion : il culbute, retombe, puis se relève
+		bool bAirborne = false;
+		float FlungLeft = 0.f;       // secondes avant qu'il soit de nouveau debout
+		float FlyX = 0.f, FlyY = 0.f; // vitesse dans son propre repère (avant, droite), cm/s
 		float DeathTime = 2.5f;      // durée avant la disparition du corps
 	};
 
@@ -176,6 +180,8 @@ namespace ArcMAnim
 		void HurtLayer(float W, float Power);
 		void Melt(const FInput& In, float Length);
 		void Breathe(float Amount, float Speed, float W);
+		void SimulateFling(const FInput& In);
+		void FlingLayer();
 
 		void Gobelin(const FInput& In);
 		void Squelette(const FInput& In);
@@ -217,5 +223,12 @@ namespace ArcMAnim
 		float AirW = 1.f;      // dragon : 1 en vol, 0 posé
 		float FlapPhase = 0.f;
 		FSpring Hat, HatTilt, HeadLag, Jelly;
+
+		// Corps projeté
+		bool bFling = false, bFlingAir = false, bFlingRoll = false; // bFlingRoll : il tourne sur le côté au lieu de basculer
+		float FlingAge = 0.f, FlingGround = 0.f; // depuis le départ, depuis la retombée
+		float FlingW = 0.f;      // 1 pendant la culbute, revient à 0 quand il se relève
+		float FlingRate = 0.f;   // degrés/s, le signe suit la direction du vol
+		FSpring FlingTurn;       // angle de la culbute
 	};
 }

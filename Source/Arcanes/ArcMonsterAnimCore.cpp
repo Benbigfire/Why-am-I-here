@@ -187,6 +187,7 @@ namespace ArcMAnim
 		HurtAge += Dt;
 		if (In.bFrozen && Dead < 0.f) return; // statue : seul le coup reçu continue de vibrer
 
+		SimulateFling(In);
 		Time += Dt;
 		Life += Dt;
 		if (Act != EAct::Aucun)
@@ -194,7 +195,7 @@ namespace ArcMAnim
 			ActAge += Dt;
 			const bool bBreath = Act == EAct::DragonBalaieG || Act == EAct::DragonBalaieD;
 			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : bBreath ? BreathTime + 1.6f : 2.5f)) Act = EAct::Aucun;
-			if ((In.bStunned || In.bDancing || In.bAsleep) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
+			if ((In.bStunned || In.bDancing || In.bAsleep || In.bFlung) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
 		}
 		const float K = Sat(Dt * 9.f);
 		Move += ((In.Speed > 25.f ? 1.f : 0.f) - Move) * K;
@@ -258,7 +259,7 @@ namespace ArcMAnim
 		if (Dead >= 0.f) Face = Dead < 0.12f ? EFace::Touche : EFace::Mort;
 		else if (HurtAge < 0.32f) Face = EFace::Touche;
 		else if (In.bFrozen) Face = EFace::Peur;
-		else if (In.bStunned) Face = EFace::Touche;
+		else if (In.bStunned || bFling) Face = EFace::Touche;
 		else if (In.bDancing) Face = EFace::Content; // il ne peut pas s'en empêcher
 		else if (In.bAsleep) Face = EFace::Content; // les yeux fermés, il sourit
 		else if (bBusy) Face = EFace::Attaque;
@@ -348,7 +349,85 @@ namespace ArcMAnim
 				L(EPiece::Racine).Squash(1.f - 0.55f * std::cos(Life * 21.f) * std::exp(-Life * 5.5f));
 			}
 		}
+		FlingLayer(); // en dernier : la culbute commande, même sur les gestes de la mort
 		Finish();
+	}
+
+	/** Un corps mou lancé en l'air : il tourne sur lui-même, s'écrase à plat, puis se redresse. Un mort reste où il tombe. */
+	void FAnimator::SimulateFling(const FInput& In)
+	{
+		const float Dt = In.Dt;
+		const bool bDead = Dead >= 0.f;
+		if (In.bFlung && (!bFling || (In.bAirborne && !bFlingAir && FlingGround > 0.05f)))
+		{
+			if (!bFling) FlingTurn = FSpring();
+			bFling = bFlingAir = true;
+			FlingAge = FlingGround = 0.f;
+			bFlingRoll = std::fabs(In.FlyY) > std::fabs(In.FlyX) * 1.3f;
+			// vers l'arrière, il bascule sur le dos ; vers l'avant, tête la première
+			const float Way = bFlingRoll ? In.FlyY : In.FlyX;
+			FlingRate = (Way < 0.f ? -1.f : 1.f) * (430.f + 220.f * SeedA);
+		}
+		if (!bFling) return;
+		if (!In.bFlung && !bDead)
+		{
+			bFling = false;
+			FlingW = 0.f;
+			return;
+		}
+		FlingAge += Dt;
+		// le mode de déplacement arrive parfois une image après le statut
+		if (bFlingAir && !In.bAirborne && FlingAge > 0.12f)
+		{
+			bFlingAir = false;
+			Jelly.V -= 9.f; // il s'écrase
+			Hat.V += 260.f;
+		}
+		if (bFlingAir)
+		{
+			FlingTurn.V = FlingRate;
+			FlingTurn.X += FlingRate * Dt;
+			FlingW += (1.f - FlingW) * Sat(Dt * 18.f);
+			return;
+		}
+		FlingGround += Dt;
+		// à plat : le quart de tour le plus proche dans le sens de la culbute, sans repasser debout
+		const float Lying = 180.f * std::floor(FlingTurn.X / 180.f) + 90.f;
+		FlingTurn.Step(Lying, 190.f, 15.f, Dt);
+		if (!bDead && In.FlungLeft < 0.35f) FlingW = Sat(In.FlungLeft / 0.35f);
+		else FlingW = 1.f;
+	}
+
+	void FAnimator::FlingLayer()
+	{
+		if (!bFling || FlingW <= 0.001f) return;
+		// hauteur du milieu du corps, et demi-épaisseur une fois couché ; même ordre que EKind
+		static const float Middle[] = { 48.f, 80.f, 88.f, 42.f, 62.f, 78.f, 130.f };
+		static const float Flat[] = { 24.f, 18.f, 34.f, 36.f, 40.f, 26.f, 66.f };
+		const bool bKnown = int(Kind) < 7;
+		const float Mid = bKnown ? Middle[int(Kind)] : 70.f, Thick = bKnown ? Flat[int(Kind)] : 28.f;
+		const float W = Ramp(FlingW, 0.f, 1.f);
+		// il se relève par le plus court chemin
+		const float Turn = FlingTurn.X;
+		const float Near = Turn - 360.f * std::floor((Turn + 180.f) / 360.f);
+		const float Angle = bFlingAir ? Turn : Near * W;
+		const float Down = bFlingAir ? 0.f : Ramp(FlingGround, 0.f, 0.08f) * W;
+
+		FLayer& R = L(EPiece::Racine);
+		R.X = R.Y = R.Yaw = 0.f;
+		R.PivotZ = Mid;
+		R.Pitch = bFlingRoll ? 0.f : Angle;
+		R.Roll = bFlingRoll ? Angle : 0.f;
+		R.Z = (Thick - Mid) * std::fabs(std::sin(Angle / 360.f * Tau)) * Down;
+		// bras et jambes ballants : vifs en l'air, un dernier sursaut au sol
+		const float Limp = W * (bFlingAir ? 1.f : std::exp(-FlingGround * 5.f));
+		const float A = FlingAge * 15.f + SeedB * 6.f;
+		L(EPiece::BrasG).Rot(38.f * std::sin(A) * Limp, 0.f, 62.f * W);
+		L(EPiece::BrasD).Rot(38.f * std::sin(A + 1.9f) * Limp, 0.f, -62.f * W);
+		L(EPiece::JambeG).Rot(42.f * std::sin(A * 0.8f + 0.6f) * Limp, 0.f, 12.f * W);
+		L(EPiece::JambeD).Rot(42.f * std::sin(A * 0.8f + 3.4f) * Limp, 0.f, -12.f * W);
+		L(EPiece::Tete).Rot(20.f * std::sin(A * 0.9f + 1.f) * Limp, 0.f, 16.f * std::sin(A * 0.7f) * Limp);
+		if (!bFlingAir) L(EPiece::Corps).Squash(1.f - 0.32f * Wobble(FlingGround, 24.f, 7.f) * W);
 	}
 
 	void FAnimator::Finish()

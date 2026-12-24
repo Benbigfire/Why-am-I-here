@@ -5,8 +5,10 @@
 #include "ArcPeintures.h"
 #include "ArcMonster.h"
 #include "ArcRules.h"
+#include "ArcStatusComponent.h"
 #include "ArcWater.h"
 #include "Components/SceneComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 
 static_assert(uint8(EArcMonsterAct::ForgeColere) == uint8(ArcMAnim::EAct::ForgeColere), "EArcMonsterAct doit suivre ArcMAnim::EAct");
@@ -80,7 +82,13 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 	In.bInWater = M->IsInWater();
 	In.bDead = M->IsDead();
 	In.bFrozen = M->HasStatus(EArcStatus::Frozen);
-	In.bStunned = M->HasStatus(EArcStatus::Stunned);
+	In.bStunned = M->HasStatus(EArcStatus::Stunned) || M->HasStatus(EArcStatus::Staggered);
+	In.bFlung = M->HasStatus(EArcStatus::Flung);
+	In.bAirborne = M->GetCharacterMovement()->IsFalling();
+	In.FlungLeft = M->GetStatus()->Remaining(EArcStatus::Flung);
+	const FVector Fly = M->GetActorRotation().UnrotateVector(M->GetVelocity());
+	In.FlyX = float(Fly.X);
+	In.FlyY = float(Fly.Y);
 	In.bDancing = M->HasStatus(EArcStatus::Dancing);
 	In.bAsleep = M->HasStatus(EArcStatus::Asleep);
 	In.bBurning = M->HasStatus(EArcStatus::Burning) && !M->bBoss;

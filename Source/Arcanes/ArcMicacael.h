@@ -52,6 +52,7 @@ private:
 	void Approach(const FVector& Goal, float Dt, float Strength);
 	void Say(const FString& Words, const FLinearColor& Color) const;
 	void StartThrow();
+	void Answer();
 	void Throw();
 	void StartPunch(AArcCharacterBase* Prey);
 	void LandPunch();
@@ -75,6 +76,7 @@ private:
 	float ScreamCd = 7.f;
 	float WhirlCd = 2.f;
 	bool bNutella = false;
+	bool bAsking = false; // il a posé sa question et n'a pas encore choisi
 	int32 PunchIndex = 0;
 	FVector PunchAt = FVector::ZeroVector;
 	float PunchRadius = 200.f;

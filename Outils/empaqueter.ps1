@@ -30,6 +30,9 @@ foreach ($f in Get-ChildItem "$Dll\Win64\x64\Microsoft.VC.CRT" -Filter *.dll) {
     if (-not (Test-Path "$Bin\$($f.Name)")) { Copy-Item $f.FullName $Bin }
 }
 
+# La licence de certains sons demande de la joindre au jeu
+Copy-Item "$Racine\Art\sons\LICENCES.md" "$Sortie\Windows\LICENCES-SONS.md" -Force
+
 # Saved contient les reglages de ce PC (taille d'ecran, qualite) : jamais dans le zip
 $Zip = "$Sortie\WhyAmIHere.zip"
 if (Test-Path $Zip) { Remove-Item $Zip }

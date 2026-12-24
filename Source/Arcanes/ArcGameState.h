@@ -154,4 +154,8 @@ public:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastSound(EArcSfx Sfx, FVector Loc, float Volume, bool b2D);
+
+	/** Un son enregistré, par son nom (Art/sons, ArcSonsTable.inl). Un nom inconnu ne fait rien. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastCue(FName Name, FVector Loc, float Volume = 1.f);
 };

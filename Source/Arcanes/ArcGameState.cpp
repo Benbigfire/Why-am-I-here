@@ -1,4 +1,5 @@
 #include "ArcGameState.h"
+#include "ArcVoix.h"
 #include "ArcFx.h"
 #include "ArcVitrine.h"
 #include "ArcEssaiAth.h"
@@ -180,6 +181,7 @@ void AArcGameState::MulticastText_Implementation(FVector Loc, const FString& Tex
 void AArcGameState::MulticastDamage_Implementation(AArcCharacterBase* Victim, FVector Loc, float Amount, FLinearColor Color, AArcCharacterBase* By, bool bDot)
 {
 	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.AddDamage(Victim, Loc, Amount, Color, By, bDot); });
+	if (!bDot) ArcVoix::Hurt(Victim, Loc, Amount);
 }
 
 void AArcGameState::MulticastAnnounce_Implementation(const FString& Title, const FString& Sub, FLinearColor Color)
@@ -197,4 +199,9 @@ void AArcGameState::MulticastSound_Implementation(EArcSfx Sfx, FVector Loc, floa
 {
 	if (b2D) ArcSound::Play2D(this, Sfx, Volume);
 	else ArcSound::Play(this, Sfx, Loc, Volume);
+}
+
+void AArcGameState::MulticastCue_Implementation(FName Name, FVector Loc, float Volume)
+{
+	ArcSound::Cue(this, *Name.ToString(), Loc, Volume);
 }

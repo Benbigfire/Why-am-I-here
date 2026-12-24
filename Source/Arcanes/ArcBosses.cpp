@@ -533,7 +533,6 @@ void AArcBossDragon::Strike(ArcVorgath::EMove Move)
 		else
 		{
 			G->MulticastSlash(Here + FVector(0, 0, 80), FRotator(0, ClawYaw, 0).Vector(), ArcVorgath::ClawRange, ArcVorgath::ClawAngle, ArcLisible::Danger);
-			G->MulticastSound(EArcSfx::Whoosh, Bite, 0.9f, false);
 		}
 	}), Warn, false);
 }

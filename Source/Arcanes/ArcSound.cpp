@@ -2,7 +2,6 @@
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Sound/SoundAttenuation.h"
-#include "Sound/ReverbEffect.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -490,9 +489,11 @@ namespace ArcSound
 		Master = FMath::Clamp(Volume, 0.f, 1.f);
 	}
 
+	float GetMaster() { return Master; }
+
 	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume, float Pitch)
 	{
-		if (Master <= 0.f) return;
+		if (Master <= 0.f || Recorded(WorldContext, Sfx, &At, Volume, Pitch)) return;
 		Volume *= Master;
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
@@ -504,7 +505,7 @@ namespace ArcSound
 
 	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume, float Pitch)
 	{
-		if (Master <= 0.f) return;
+		if (Master <= 0.f || Recorded(WorldContext, Sfx, nullptr, Volume, Pitch)) return;
 		Volume *= Master;
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
@@ -519,43 +520,7 @@ namespace ArcSound
 		if (!W || W->GetNetMode() == NM_DedicatedServer) return nullptr;
 		USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Arc/Musique/MUS_%s.MUS_%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!S) return nullptr;
+		Duck(FMath::Min(S->GetDuration(), 60.f)); // deux musiques à la fois : du bruit
 		return UGameplayStatics::SpawnSoundAttached(S, At, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, Volume * Master, 1.f, 0.f, ArcSynth::MusicAttenuation());
 	}
-}
-
-// ------------------------------------------------------------------------------------------------
-// Ambiance
-// ------------------------------------------------------------------------------------------------
-
-AArcAmbience::AArcAmbience()
-{
-	// Volontairement aucun son qui revient tout seul (nappe, gouttes, grondements, vent, enclume) : c'était pénible en jeu.
-	PrimaryActorTick.bCanEverTick = false;
-	bReplicates = false;
-	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-}
-
-void AArcAmbience::BeginPlay()
-{
-	Super::BeginPlay();
-	// Réverbération de grande salle de pierre : longue queue, aigus absorbés.
-	Reverb = NewObject<UReverbEffect>(this);
-	Reverb->Density = 1.f;
-	Reverb->Diffusion = 1.f;
-	Reverb->Gain = 0.5f;
-	Reverb->GainHF = 0.5f;
-	Reverb->DecayTime = 3.4f;
-	Reverb->DecayHFRatio = 0.55f;
-	Reverb->ReflectionsGain = 1.2f;
-	Reverb->ReflectionsDelay = 0.04f;
-	Reverb->LateGain = 1.6f;
-	Reverb->LateDelay = 0.06f;
-	Reverb->AirAbsorptionGainHF = 0.994f;
-	UGameplayStatics::ActivateReverbEffect(this, Reverb, TEXT("ArcDonjon"), 10.f, 0.7f, 1.5f);
-}
-
-void AArcAmbience::EndPlay(const EEndPlayReason::Type Reason)
-{
-	UGameplayStatics::DeactivateReverbEffect(this, TEXT("ArcDonjon"));
-	Super::EndPlay(Reason);
 }

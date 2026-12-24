@@ -9,7 +9,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 
 ## Ce qu'il y a dans le jeu
 
-- **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, image par image, graphismes,
+- **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, musique, bruits de pas, image par image, graphismes,
   plein écran) et quitter, à la souris, au clavier ou à la manette. Les héros autour du feu s'éveillent selon le nombre
   de joueurs. Lancer avec `-ArcSansMenu` pour aller droit au jeu.
 - **Menu pause** (Start ou Échap) : reprendre, options ou retour au menu principal. Quand tout le groupe est tombé, l'écran
@@ -24,9 +24,11 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Carte au trésor** (en haut à droite, M ou Tab pour l'agrandir) : un parchemin aux bords brûlés qui se dessine
   à mesure que le groupe explore, avec un **X rouge** sur le coffre, un chemin en pointillés jusqu'à lui,
   puis jusqu'à l'escalier une fois le boss vaincu.
-- **Ambiance sonore avec écho** : tous les sons sont fabriqués par le code (gouttes, pas, éclairs, explosions,
-  rugissements au loin, nappe grave, vent glacé dans la crypte, enclumes dans la forge), avec un écho de pierre
-  intégré et une réverbération de grande salle.
+- **Ambiance sonore** : une musique par étage et une autre pour son boss, un son pour chaque attaque (héros, ennemis, boss),
+  des voix (le peintre baragouine, Micacaël demande « Merde ou Nutella ? »), des bruits lointains et rares, propres à l'étage.
+  Chaque son a plusieurs prises, tirées comme des cartes : jamais la même deux fois de suite. Quatre styles de bruits de pas au
+  choix dans les options. Sources et licences : `Art/sons/LICENCES.md`. À importer une fois dans Unreal avec
+  `Art/importer_sons.py` et `Art/importer_musique.py` ; sans import, le jeu garde ses sons fabriqués par le code.
 
 - **4 classes**, chacune avec une attaque de base (clic gauche) et **3 sorts au plus** (Q W E) :
   2 au départ, le 3e au niveau 5. L'attaque de base garde sa forme, seul son élément peut changer. Sorts possibles :
@@ -182,7 +184,9 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcArena` | Pose dans le monde le plan de `ArcMapCore` : collisions, décor, eau, lumière ; ambiance de chaque étage. |
 | `ArcMapCore` | Génération des maps et chemins des monstres, sans Unreal (vérifiable avec `Outils/ApercuMap`). |
 | `ArcIntro` | Cinématique d'ouverture (plans de caméra, sous-titres, réveil des héros). |
-| `ArcSound` | Synthèse des sons avec écho, ambiance du donjon et réverbération. |
+| `ArcSound` / `ArcSons` | Jouer un son par son nom (table `ArcSonsTable.inl`), bruits de pas ; sons fabriqués par le code en secours. |
+| `ArcVoix` | Qui fait quel bruit : attaques des héros, des monstres et des boss, pas lourds, voix, morts. |
+| `ArcAmbiance` | Musique de l'étage et du boss, bruits lointains, réverbération. |
 | `ArcStairs` | Escalier vers l'étage suivant. |
 | `ArcShop` / `ArcHUDShop` | Le marchand et son étal entre deux étages ; les prix, les fiches et la bourse à l'écran. |
 | `ArcShopCore` | Place du magasin, stock, prix et pièces gagnées, sans Unreal (vérifiable avec `Outils/ApercuMagasin`). |

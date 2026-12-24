@@ -21,8 +21,11 @@ namespace ArcBalance
 		float MateLast = 3.75f;     // et à la dernière
 		float RoomShare = 0.75f;    // part d'une ancienne manche dans une salle : quatre salles en valent trois
 		float LevelDamage = 0.01f;  // dégâts gagnés par niveau, en plus de la carte
+		float LevelLife = 16.f;     // points de vie gagnés par niveau, les mêmes pour toutes les classes : les plus fragiles y gagnent le plus
 		float LateHealth = 1.08f;   // vie en plus, par cran de profondeur au-delà de LateFrom : les héros ont alors beaucoup de cartes
 		float LateFrom = 10.f;
+		float AliveFirst = 14.f;    // ennemis debout en même temps, pour un héros seul, à la première salle
+		float AliveLast = 18.f;     // et à la dernière
 	};
 	inline constexpr FTuning Game{};
 
@@ -54,7 +57,11 @@ namespace ArcBalance
 	}
 
 	/** Ennemis debout en même temps, au plus : une salle fait environ 450 m2, contre 1 150 pour l'ancien étage (qui en tenait 40). */
-	inline int MaxAlive(int Round, int Heroes) { return std::min(20, int(std::lround(14.f + 4.f * Climb(Depth(Round)))) + 2 * std::max(0, Heroes - 1)); }
+	inline int MaxAlive(int Round, int Heroes, const FTuning& T = Game)
+	{
+		const float Alone = T.AliveFirst + (T.AliveLast - T.AliveFirst) * Climb(Depth(Round));
+		return std::min(20, int(std::lround(Alone)) + 2 * std::max(0, Heroes - 1)); // au-delà de 20, une salle est pleine
+	}
 
 	/** Ennemis qui arrivent d'un coup, toutes les 3 secondes. */
 	inline int Burst(int Heroes) { return std::min(6, 4 + Heroes); }
@@ -72,6 +79,9 @@ namespace ArcBalance
 	}
 	inline float FoeDamage(int Round) { return 1.f + 0.06f * (Depth(Round) - 1.f); }
 	inline float BossDamage(int Round) { return 1.f + 0.03f * (Depth(Round) - 1.f); }
+
+	/** Vie max d'un héros, avant les améliorations. Base : la vie de sa classe au niveau 1. */
+	inline float HeroLife(float Base, int Level, const FTuning& T = Game) { return Base + T.LevelLife * (Level - 1); }
 
 	inline float LevelDamage(int Level, const FTuning& T = Game) { return 1.f + T.LevelDamage * (Level - 1); }
 }

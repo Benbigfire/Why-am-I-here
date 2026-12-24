@@ -56,7 +56,8 @@ AArcPeintre* AArcPeintre::Open(UWorld* W, float InOctopusLife, float InBossDamag
 	const FArcMonsterDef& D = Def(EArcMonsterKind::Peintre);
 	const FTransform Balcony = AArcArena::BalconySpot();
 	const FVector Room = Balcony.GetRotation().GetForwardVector();
-	const FTransform T(Balcony.GetRotation(), Balcony.GetLocation() + Room * 110.f + FVector(0, 0, D.HalfHeight));
+	// sur son estrade de 30 cm, pour dépasser de la rambarde
+	const FTransform T(Balcony.GetRotation(), Balcony.GetLocation() + Room * 110.f + FVector(0, 0, 30.f + D.HalfHeight));
 	AArcPeintre* P = W->SpawnActorDeferred<AArcPeintre>(AArcPeintre::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!P) return nullptr;
 	P->HealthMul = Peintre::OwnLife / D.Health;

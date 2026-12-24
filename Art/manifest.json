@@ -38,8 +38,8 @@
   },
   {
    "fichier": "decor/balcon.glb",
-   "triangles_affiches": 7999,
-   "hauteur_totale_m": 1.14,
+   "triangles_affiches": 8000,
+   "hauteur_totale_m": 0.94,
    "objets": [
     {
      "nom": "corps",
@@ -54,7 +54,7 @@
       0.0,
       0.0
      ],
-     "triangles": 7999,
+     "triangles": 8000,
      "visible_au_depart": true
     }
    ]

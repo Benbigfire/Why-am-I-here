@@ -21,7 +21,7 @@ def larmes(r,S,dx,z,noms=('neutre','attaque','peur','content','touche')):
             line(S,[(s*dx,z),(s*dx*1.12,z-.07),(s*dx*1.25,z-.15)],.026,eau,p,off=.012)
             sph((s*dx*1.27,surf(S,s*dx*1.27,z-.17,.03),z-.18),(.034,.03,.044),eau,p,seg=12)
 # ------------------------------------------------------------------ le chevalier
-def heaume_(h,plume='#c2261f'):
+def heaume_(h,plume='#2f6ad0'):
     """grand heaume ouvert : la nuit dedans, deux yeux qui brillent"""
     i=iron(); d=diron(); g=OR_()
     lathe([(.0005,-.86),(.62,-.84),(.96,-.5),(1.,0),(.93,.45),(.62,.84),(.0005,1.)],i,h,scale=(.36,.35,.36),wob=.012)
@@ -29,7 +29,7 @@ def heaume_(h,plume='#c2261f'):
     torus((0,-.315,-.02),.215,.035,g,h,rot=(96,0,0),scale=(1.15,1,1))
     poly([(-.3,.02),(.3,.02),(.36,.17),(.2,.27),(-.2,.27),(-.36,.17)],.05,d,h,loc=(0,-.27,.17),rot=(-52,0,0),bevel=.015)   # visière relevée
     for s in(-1,1): sph((s*.345,-.03,.05),(.05,.06,.06),g,h,seg=14)
-    tube([(0,-.05,.34),(0,.04,.55),(0,.24,.68),(0,.44,.6),(0,.52,.42)],[.045,.085,.1,.085,.02],mat(plume,.95),h,wob=.05); tube([(0,.0,.34),(.05,.1,.5),(.07,.28,.55),(.08,.42,.42)],[.03,.06,.07,.01],mat('#8e1a18',.95),h,wob=.04)
+    tube([(0,-.05,.34),(0,.04,.55),(0,.24,.68),(0,.44,.6),(0,.52,.42)],[.045,.085,.1,.085,.02],mat(plume,.95),h,wob=.05); tube([(0,.0,.34),(.05,.1,.5),(.07,.28,.55),(.08,.42,.42)],[.03,.06,.07,.01],mat('#1d3f8a',.95),h,wob=.04)
 def tete_chevalier(r,parent,loc,pleure):
     h=empty('head',parent,loc); r['head']=h; heaume_(h)
     G=mat('#8fdcff' if pleure else '#ffd27a',emit=2.4); S=(0,-.12,-.02,.275,.25,.235)
@@ -38,22 +38,22 @@ def tete_chevalier(r,parent,loc,pleure):
     return h
 def lance(h,L=1.9):
     """lance de tournoi à rayures, avec un bouchon de liège au bout : sécurité avant tout"""
-    w=empty('weapon',h,(0,0,0),(6,0,0)); A,B_=mat('#e8dcc0',.8),mat('#b3261f',.8)
+    w=empty('weapon',h,(0,0,0),(6,0,0)); A,B_=mat('#e8dcc0',.8),mat('#2450a8',.8)
     n=9; z0=-.55; dz=(L+.35)/n
     for i in range(n):
         a=z0+i*dz; k=lambda z:.052*(1-.55*max(0,(z-z0)/(L-z0)))
         cyl((0,0,a),k(a),k(a+dz),dz*1.02,B_ if i%2 else A,w,seg=14,bevel=0)
     lathe([(.045,.0),(.17,-.08),(.19,-.14),(.05,.2),(.045,.24)],iron(),w,loc=(0,0,.16),seg=20); torus((0,0,.04),.17,.018,OR_(),w)
     cyl((0,0,L-.2),.055,.065,.16,mat('#b98a52',.95),w,seg=14,wob=.01)
-    poly([(0,0),(.34,.05),(.25,-.06),(.36,-.17),(0,-.2)],.02,mat('#2f4f9a',.95),w,loc=(.03,0,L-.32),bevel=.004)
+    poly([(0,0),(.34,.05),(.25,-.06),(.36,-.17),(0,-.2)],.02,OR_(),w,loc=(.03,0,L-.32),bevel=.004)
     return w
 def buste(p,z,cape):
     """torse d'acier rond et tabard à la croix"""
     lathe([(.0005,-.02),(.27,-.02),(.33,.1),(.36,.3),(.29,.5),(.13,.6),(.0005,.62)],iron(),p,loc=(0,0,z),wob=.015)
-    shell([(.36,.02),(.38,.16),(.385,.32),(.3,.5)],mat('#b3261f',.95),p,th=.025,arc=(-140,-40),seg=16,loc=(0,0,z),wob=.015)
+    shell([(.36,.02),(.38,.16),(.385,.32),(.3,.5)],mat('#2450a8',.95),p,th=.025,arc=(-140,-40),seg=16,loc=(0,0,z),wob=.015)
     box((0,-.385,z+.27),(.055,.03,.26),OR_(),p,bevel=.01); box((0,-.388,z+.31),(.18,.03,.055),OR_(),p,bevel=.01)
     torus((0,0,z+.05),.33,.03,leath(),p); torus((0,0,z+.53),.17,.045,diron(),p)
-    if cape: shell([(.52,-.12),(.44,.2),(.34,.42),(.17,.56)],mat('#8e1a18',.95),p,th=.03,arc=(25,155),seg=18,jag=.1,loc=(0,.02,z),wob=.05)
+    if cape: shell([(.52,-.12),(.44,.2),(.34,.42),(.17,.56)],mat('#1d3f8a',.95),p,th=.03,arc=(25,155),seg=18,jag=.1,loc=(0,.02,z),wob=.05)
 def bras_acier(r,side,parent,sx,z,main_p):
     i=iron(); s=1 if sx>0 else -1; x,y,zz=main_p
     e=bras(r,side,parent,(sx,0,z),[sph((sx,0,z),(.17,.17,.155),i,parent,seg=22),torus((sx,0,z-.05),.14,.022,OR_(),parent),
@@ -70,7 +70,7 @@ def chevalier():
     return r
 def cavalier():
     r=rig('cavalier',(0,0,0),0); b=r.body; b.location=(0,0,1.32)
-    robe=mat('#2b2a38',.55,scale=2.2); robe2=mat('#1d1c27',.6,scale=2.2); crin=mat('#e6dcc4',.95); drap=mat('#b3261f',.95,scale=3); g=OR_()
+    robe=mat('#2b2a38',.55,scale=2.2); robe2=mat('#1d1c27',.6,scale=2.2); crin=mat('#e6dcc4',.95); drap=mat('#2450a8',.95,scale=3); g=OR_()
     # l'étalon : large poitrail, croupe ronde
     sph((0,-.42,.02),(.5,.58,.56),robe,b,wob=.04); sph((0,.5,.04),(.52,.62,.55),robe,b,wob=.04); sph((0,.05,-.04),(.47,.75,.48),robe,b,wob=.03)
     # caparaçon bordé d'or
@@ -229,7 +229,7 @@ def t_cheval(p,m,m2,y,s=1.):
     tube([(.72,0,-.5),(1.02,0,-.35),(1.05,0,-.85)],[.07,.13,.02],mat('#e6dcc4',.9),a,scale=K)
     for i in range(4): tube([(-.22-.07*i,-.05,.68+.09*i),(-.02-.08*i,-.08,.8+.08*i),(.08-.08*i,-.05,.62+.08*i)],[.07,.07,.01],mat('#e6dcc4',.9),a,scale=K)
     sph((-.72,-.09,1.0),(.05,.04,.06),mat('#fbf6e4',.4),a,seg=12); sph((-.74,-.13,1.0),(.02,.02,.025),void(),a,seg=8); return a
-def ombre(pts): return lambda b,m:poly([(x,z+CZ) for x,z in pts],.02,m,b,loc=(0,-.055,0),bevel=0)
+def ombre(pts): return lambda b,m:poly([(x,z+CZ) for x,z in pts],.02,m,b,loc=(0,-.078,0),bevel=0)
 def toile_cavalier():
     r,p=toile('toile_cavalier',ombre([(-1.0,.1),(-.85,.45),(-.55,.4),(-.4,.95),(.0,1.),(.15,.4),(1.0,-.35),(.6,-1.15),(.1,-1.15),(-.1,-.3),(-.7,-.1)]))
     fond(p,('#3d5a78','#5f86a0','#2c4460','#e0a050','#7fa0b0'),lambda u,k:.1*sin(u*5+k*1.3),t=.17)
@@ -237,8 +237,8 @@ def toile_cavalier():
     for x,z,k in((1.25,.75,.3),(1.32,.75,.19)): sph((x,-.03,z),(k,.05,k),mat('#e8b23a' if k>.2 else '#f6dc8a',.7),p,seg=20)
     for x,k in((-1.45,.3),(-1.2,.2),(1.45,.24)): tube([(x,-.08,-.85),(x,-.1,-.85+k*2)],[k*.55,.02],mat('#2f5a3a',.9),p,res=3,scale=(1,.5,1))
     a=t_cheval(p,mat('#2b2a38',.5),mat('#1d1c27',.6),-.12,.84); a.location.z=-.12; i=iron()
-    tube([(.12,-.1,.42),(.02,-.12,.92)],[.23,.2],i,a,scale=(1,.5,1)); sph((.0,-.08,1.22),(.2,.12,.21),i,a); box((-.09,-.2,1.22),(.17,.04,.06),void(),a,bevel=.01); tube([(.05,-.08,1.42),(.25,-.08,1.55),(.42,-.08,1.35)],[.04,.08,.02],mat('#c2261f',.9),a)
-    tube([(.75,-.2,.45),(-.3,-.2,1.05),(-1.02,-.18,1.45)],[.05,.04,.015],mat('#b3261f',.8),a); tube([(.1,-.12,.35),(-.12,-.2,.0),(-.2,-.2,-.25)],[.13,.1,.08],i,a,scale=(1,.7,1)); return r
+    tube([(.12,-.1,.42),(.02,-.12,.92)],[.23,.2],i,a,scale=(1,.5,1)); sph((.0,-.08,1.22),(.2,.12,.21),i,a); box((-.09,-.2,1.22),(.17,.04,.06),void(),a,bevel=.01); tube([(.05,-.08,1.42),(.25,-.08,1.55),(.42,-.08,1.35)],[.04,.08,.02],mat('#2f6ad0',.9),a)
+    tube([(.75,-.2,.45),(-.3,-.2,1.05),(-1.02,-.18,1.45)],[.05,.04,.015],mat('#2450a8',.8),a); tube([(.1,-.12,.35),(-.12,-.2,.0),(-.2,-.2,-.25)],[.13,.1,.08],i,a,scale=(1,.7,1)); return r
 def toile_cri():
     r,p=toile('toile_cri',ombre([(-.42,-1.12),(-.32,-.4),(-.4,.0),(-.3,.5),(0,.66),(.3,.5),(.4,.0),(.32,-.4),(.48,-1.12)]))
     c=('#d9481c','#f08a24','#e8b23a','#c9341a'); X=W_/2-.06; box((0,0,0),(W_,.05,H_T),mat('#1f3560',.9),p,bevel=0)
@@ -254,7 +254,7 @@ def toile_cri():
     for q in(-1,1): sph((q*.1,-.36,.04),(.06,.03,.075),mat('#f8f2dc',.4),q0,seg=12); sph((q*.1,-.39,.04),(.02,.015,.025),void(),q0,seg=8); tube([(q*.2,-.2,-.68),(q*.43,-.24,-.5),(q*.27,-.28,-.12)],[.1,.08,.055],n,q0,res=4); tube([(q*.27,-.29,-.2),(q*.24,-.3,.06)],[.06,.035],s,q0,res=4)
     return r
 def toile_foule():
-    r,p=toile('toile_foule',lambda b,m:[sph((x,-.05,CZ+z),(.22,.02,.26),m,b,seg=16) for x,z in((-1.4,-.75),(-.8,-.6),(-.2,-.8),(.4,-.65),(1.0,-.75),(1.45,-.5),(-1.1,.1),(-.4,.15),(.3,.1),(.95,.2),(-.7,.75),(.1,.8),(.8,.75))])
+    r,p=toile('toile_foule',lambda b,m:[sph((x,-.06,CZ+z),(.22,.02,.26),m,b,seg=16) for x,z in((-1.4,-.75),(-.8,-.6),(-.2,-.8),(.4,-.65),(1.0,-.75),(1.45,-.5),(-1.1,.1),(-.4,.15),(.3,.1),(.95,.2),(-.7,.75),(.1,.8),(.8,.75))])
     fond(p,('#5a2a4a','#7a3a3a','#40284a','#a8542e'),lambda u,k:.07*sin(u*7+k),t=.17); q=random.Random(12)
     yeux=mat('#ffe27a',emit=.8)
     for l,(z,n,s,y) in enumerate(((.8,7,.18,-.05),(.36,6,.23,-.1),(-.18,6,.28,-.16),(-.78,5,.36,-.24))):
@@ -299,21 +299,22 @@ def balcon():
         x=(i-4)*.5; d=P_*.9*math.sqrt(max(0,1-(abs(x)/2.42)**2)); d>.25 and box((x,-d/2-.02,.012),(.47,d,.03),mat(('#8a6440','#7a5636')[i%2],.85),b,bevel=.012)
     for x in(-2.05,2.05):   # consoles sur les côtés seulement : le Cri est accroché dessous
         tube([(x,-.05,-1.15),(x,-.35,-1.),(x*.98,-.62,-.7),(x*.94,-.8,-.4)],[.17,.19,.18,.15],p1,b,scale=(.8,1,1),wob=.03); sph((x*.95,-.8,-.52),(.15,.17,.15),g,b)
-    tube([at(pi*i/18,.96,.82) for i in range(19)],.075,g,b,res=3,wob=.01)
+    tube([at(pi*i/18,.96,.62) for i in range(19)],.075,g,b,res=3,wob=.01)
     for i in range(23):
-        t=pi*(i+.5)/23; lathe([(.0005,0),(.09,0),(.09,.06),(.045,.12),(.085,.32),(.045,.54),(.08,.66),(.08,.76),(.0005,.77)],p1,b,loc=at(t,.96),seg=12)
-    for t in(.06,pi/2-.55,pi/2+.55,pi-.06): box(at(t,.96,.44),(.24,.24,.88),p2,b,rot=(0,0,-math.degrees(t)),bevel=.04); sph(at(t,.96,.98),(.16,.16,.16),g,b)
+        t=pi*(i+.5)/23; lathe([(.0005,0),(.09,0),(.09,.06),(.045,.12),(.085,.26),(.045,.4),(.08,.48),(.08,.56),(.0005,.57)],p1,b,loc=at(t,.96),seg=12)
+    for t in(.06,pi/2-.55,pi/2+.55,pi-.06): box(at(t,.96,.34),(.24,.24,.68),p2,b,rot=(0,0,-math.degrees(t)),bevel=.04); sph(at(t,.96,.78),(.16,.16,.16),g,b)
     for t in(pi/2-1.02,pi/2,pi/2+1.02):   # tentures sur la rambarde
         v=[];f=[]; n=9; w=.3 if t!=pi/2 else .34
-        for j,z in enumerate((.9,.35,-.1,-.4)):
+        for j,z in enumerate((.7,.25,-.12,-.4)):
             for i in range(n): u=i/(n-1)*2-1; v.append(at(t+u*w*(1-.04*j),1.045+.012*sin(i*2.6)*(j>0),z-(.24*(1-abs(u)) if j==3 else 0)))
         for j in range(3):
             for i in range(n-1): a=j*n+i; f.append((a,a+n,a+n+1,a+1))
         o=mesh(v,f); s=o.modifiers.new('t','SOLIDIFY'); s.thickness=.04; link(o,dr,b,sub=1,wob=.02)
-        e=empty('ecu',b,at(t,1.075,.2),(0,0,90-math.degrees(t))); poly([(-.12,-.1),(.12,-.1),(.16,.05),(0,.17),(-.16,.05)],.04,g,e,bevel=.015)
+        e=empty('ecu',b,at(t,1.075,.12),(0,0,90-math.degrees(t))); poly([(-.12,-.1),(.12,-.1),(.16,.05),(0,.17),(-.16,.05)],.04,g,e,bevel=.015)
     for i,(x,y) in enumerate(((-1.75,-.35),(-1.45,-.28),(1.75,-.38),(1.45,-.3),(-1.6,-.7))):   # pots de couleur
         cyl((x,y,.02),.12,.14,.22,iron(),b,seg=18); c=mat(TACHES[i],.3); sph((x,y,.24),(.125,.125,.04),c,b,seg=16); tube([(x+.1,y-.08,.24),(x+.11,y-.11,.12),(x+.11,y-.12,.05)],[.03,.03,.035],c,b,res=3)
     for i in range(8): q=random.Random(i); sph((q.uniform(-1.5,1.5),q.uniform(-1.4,-.4),.028),(q.uniform(.08,.18),q.uniform(.07,.15),.012),mat(TACHES[i%6],.3),b,seg=14)
+    cyl((0,-1.1,.0),.62,.56,.3,mat('#7a5636',.85),b,seg=28,bevel=.03); torus((0,-1.1,.27),.57,.03,g,b)   # l'estrade du peintre
     return r
 PERSOS={'cavalier':(cavalier,14500),'chevalier':(chevalier,8500),'cri':(cri,8500),'peintre':(peintre,9500),'peintre_copie':(peintre_copie,12500)}
 SALLE={'toile_cavalier':(toile_cavalier,5200),'toile_cri':(toile_cri,5600),'toile_foule':(toile_foule,6500),'toile_portrait':(toile_portrait,6000),'balcon':(balcon,8000)}

@@ -90,7 +90,7 @@ public:
 
 	/** Menu pause. Hors réseau, le jeu s'arrête ; en ligne, il continue pour les autres. */
 	void OpenPause();
-	/** Menu debug (F2). Rien pour un invité en ligne : c'est l'hôte qui décide. */
+	/** Ouvre ou referme le menu debug (F2, Arc_Debug). Rien pour un invité en ligne : c'est l'hôte qui décide. */
 	void OpenDebug();
 	/** Appelé par l'ATH à chaque image de jeu : ouvre l'écran de défaite, et le ferme quand une nouvelle partie commence. */
 	void WatchDefeat();

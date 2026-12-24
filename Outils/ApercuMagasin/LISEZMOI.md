@@ -12,4 +12,5 @@ d'`ArcRelics.cpp`.
 
 - Modèles : `python3 Art/source/magasin.py` refait le marchand et l'étal ; `python3 Art/source/magasin.py image.png` en fait une image.
 - Icônes : `python3 Art/icones/source/reliques.py Canard` refait une relique (`--brouillon` : plus vite, vers /home/user/out/br).
+- `fiches.cpp` : la fiche d'une relique cache-t-elle un héros, à 2, 3 et 4 joueurs ? (commande en tête du fichier)
 - En jeu : `Arc_Magasin` dans la console donne 1000 pièces et ouvre le magasin.

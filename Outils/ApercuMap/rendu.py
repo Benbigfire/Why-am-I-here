@@ -39,7 +39,7 @@ def pose(nom, x, y, z, yaw, sx, sy, sz, t):
 for i in J['items']: pose(*i)
 def pave(r, z0, z1, m): box(((r[2] + r[3]) / 200, (r[0] + r[1]) / 200, (z0 + z1) / 200), ((r[3] - r[2]) / 100, (r[1] - r[0]) / 100, (z1 - z0) / 100), m, bevel=0)
 noir = mat('#0a0b0e', .95, wear=0, bump=0)
-box((0, 0, -1.2 if th != 4 else -70), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
+box((0, 0, (-16 if vue == 'salle' else -1.2) if th != 4 else -70), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
 if th != 4:
     pass
 else:

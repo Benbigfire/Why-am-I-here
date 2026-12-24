@@ -107,6 +107,12 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 			In.WaterLevel = (W->SurfaceZ - M->GetFeetZ()) * K;
 		}
 	}
+	else if (M->Kind == EArcMonsterKind::Dragon) In.Boss = ArcMAnim::EBoss::Sol; // serviteur : il reste posé
+	else if (M->Kind == EArcMonsterKind::Pieuvre)
+	{
+		In.Boss = ArcMAnim::EBoss::Surface; // sortie du sol jusqu'à la taille
+		In.WaterLevel = 20.f;
+	}
 }
 
 void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
@@ -149,7 +155,7 @@ void UArcMonsterAnim::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	if (!bReady || !RootComp || !M) return;
 	const ArcMAnim::FPieceDelta& R = Animator.GetPose().Pieces[0];
 	RootComp->SetRelativeLocationAndRotation(
-		FVector(0.f, 0.f, -AArcMonster::Def(M->Kind).HalfHeight) + FVector(R.X, R.Y, R.Z) * ModelScale,
+		FVector(0.f, 0.f, -AArcMonster::Def(M->Kind).HalfHeight * M->GetBodySize()) + FVector(R.X, R.Y, R.Z) * ModelScale,
 		FQuat(R.QX, R.QY, R.QZ, R.QW));
 	RootComp->SetRelativeScale3D(FVector(R.SX, R.SY, R.SZ));
 }

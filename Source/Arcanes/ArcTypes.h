@@ -69,7 +69,12 @@ enum class EArcForm : uint8
 	Heal,        // soin de zone sur les alliés
 	Leap,        // bond vers le réticule
 	BackLeap,    // saut arrière
-	Blink        // téléportation au réticule
+	Blink,       // téléportation au réticule
+	Drain,       // rayon qui prend la vie d'un ennemi (nécromancien)
+	Raise,       // relève des serviteurs
+	Sacrifice,   // fait éclater ses serviteurs
+	Fly,         // vol sur le livre, au-dessus des ennemis et de l'eau
+	Devour       // le livre dévore un ennemi affaibli, même un boss
 };
 
 UENUM()
@@ -84,7 +89,29 @@ enum class EArcZoneKind : uint8
 	ArrowRain,  // pluie de flèches
 	Sanctuary,  // zone sacrée : soigne les alliés, brûle les ennemis
 	Tentacles,  // tentacules qui frappent
-	FireLine    // traînée de feu du dragon (télégraphiée)
+	FireLine,   // traînée de feu du dragon (télégraphiée)
+	Blood       // mare de sang : blesse les ennemis, rend la vie à celui qui l'a versée
+};
+
+/** Qui répond à l'appel du nécromancien. */
+UENUM()
+enum class EArcServant : uint8
+{
+	Corps,    // les ennemis tombés tout près, sinon des morts sortis de terre
+	Archers,  // seulement des squelettes archers
+	Titan     // un boss dévoré
+};
+
+/** Boss déjà dévoré par le livre : le Festin fait revenir le dernier. */
+UENUM()
+enum class EArcTitan : uint8
+{
+	Aucun,
+	Matriarche,
+	Micacael,
+	Forge,
+	Conservateur,
+	Vorgath
 };
 
 UENUM()

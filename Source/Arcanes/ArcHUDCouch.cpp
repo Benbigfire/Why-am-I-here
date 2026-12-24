@@ -127,7 +127,7 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 		}
 		const FArcAbility& A = K.Abilities[i];
 		const float Cd = H->GetCooldownLeft(i);
-		const bool bNoRes = H->GetResource() < A.Cost;
+		const bool bNoRes = !H->CanPay(A);
 		FLinearColor Back = A.Color * 0.3f;
 		Back.A = 1.f;
 		Piece(i == 0 ? TEXT("pentagone") : TEXT("losange"), Sx - R, Sy - R, 2 * R, 2 * R, Back);

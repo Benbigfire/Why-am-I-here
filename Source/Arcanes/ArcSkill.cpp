@@ -1,6 +1,7 @@
 #include "ArcSkill.h"
 #include "ArcGuard.h"
 #include "ArcHero.h"
+#include "ArcNecro.h"
 
 namespace ArcSkillTable
 {
@@ -14,6 +15,7 @@ namespace ArcSkillTable
 	const FSkill All[] =
 	{
 		{ TEXT("guerrier"), [](AArcHero& H) { H.GetGuard()->Press(); }, [](AArcHero& H) { H.GetGuard()->Release(); } },
+		{ TEXT("necromancien"), [](AArcHero& H) { H.GetNecro()->PressCommand(); }, nullptr },
 	};
 
 	const FSkill* Of(const AArcHero& H)

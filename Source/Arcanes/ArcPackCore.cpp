@@ -89,7 +89,7 @@ namespace ArcPack
 					float BestS = 1e18f;
 					for (size_t i = 0; i < Preys.size(); ++i)
 					{
-						const float S = Gap(Preys[i].Pos, B->Pos) + 45.f * (Load[i] - (int(i) == Now ? 1.f : 0.f)) - (int(i) == Now ? 250.f : 0.f);
+						const float S = Gap(Preys[i].Pos, B->Pos) + Preys[i].Shy + 45.f * (Load[i] - (int(i) == Now ? 1.f : 0.f)) - (int(i) == Now ? 250.f : 0.f);
 						if (S < BestS) { BestS = S; Best = int(i); }
 					}
 				}

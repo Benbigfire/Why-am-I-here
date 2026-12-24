@@ -152,7 +152,7 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	TArray<AArcCharacterBase*> Heroes;
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes) Heroes.Add(*It);
+		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) Heroes.Add(*It);
 	}
 	if (Heroes.Num() == 0) return;
 	const float Rage = 1.f + (1.f - GetHealthPct()) * 0.8f;
@@ -160,7 +160,7 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	int32 Alive = 0;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->Kind == EArcMonsterKind::Tentacule) ++Alive;
+		if (!It->IsDead() && !It->IsServant() && It->Kind == EArcMonsterKind::Tentacule) ++Alive;
 	}
 
 	if (TentacleCd <= 0.f)
@@ -330,7 +330,7 @@ FVector AArcBossDragon::PickLanding() const
 	TArray<AArcCharacterBase*> Heroes;
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes) Heroes.Add(*It);
+		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) Heroes.Add(*It);
 	}
 	for (int32 Try = 0; Try < 12; ++Try)
 	{
@@ -348,7 +348,7 @@ void AArcBossDragon::BreathLine()
 	TArray<AArcCharacterBase*> Heroes;
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes) Heroes.Add(*It);
+		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) Heroes.Add(*It);
 	}
 	if (Heroes.Num() == 0) return;
 	AArcCharacterBase* T = Heroes[FMath::RandRange(0, Heroes.Num() - 1)];

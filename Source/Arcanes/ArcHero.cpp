@@ -14,6 +14,7 @@
 #include "ArcIntro.h"
 #include "ArcAim.h"
 #include "ArcModel.h"
+#include "ArcNecro.h"
 #include "ArcRelics.h"
 #include "ArcWater.h"
 #include "HAL/IConsoleManager.h"
@@ -56,6 +57,7 @@ AArcHero::AArcHero()
 	Camera->bUsePawnControlRotation = false;
 
 	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
+	Necro = CreateDefaultSubobject<UArcNecro>(TEXT("Necro"));
 	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
 
 	UCharacterMovementComponent* M = GetCharacterMovement();
@@ -114,12 +116,12 @@ FString AArcHero::GetDisplayName() const
 	return TEXT("Héros");
 }
 
-FLinearColor AArcHero::GetPlayerColor() const
+FLinearColor AArcHero::SlotColor(uint8 Slot)
 {
 	static const FLinearColor Cols[] = {
 		FLinearColor(0.25f, 0.65f, 1.f), FLinearColor(1.f, 0.35f, 0.3f), FLinearColor(0.45f, 1.f, 0.5f), FLinearColor(1.f, 0.85f, 0.3f)
 	};
-	return Cols[PlayerSlot % 4];
+	return Cols[Slot % 4];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -317,7 +319,7 @@ bool AArcHero::TryCast(int32 Slot)
 	if (!CanAct() || NeedsClassChoice() || IsCasting()) return false;
 	const FArcAbility& A = Kit.Abilities[Slot];
 	if (GetCooldownLeft(Slot) > 0.f) return false;
-	if (Resource < A.Cost) return false;
+	if (!CanPay(A)) return false;
 	LocalReady[Slot] = Arc::Now(this) + A.Cooldown;
 	if (bAutoAim) AutoAimFor(A);
 	FVector Aim = AimPoint;
@@ -345,7 +347,7 @@ AArcCharacterBase* AArcHero::AssistAim(const FArcAbility& A, FVector& InOutAim)
 {
 	LastCorrectionDeg = 0.f;
 	const bool bMelee = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone;
-	if (!ArcAim::Enabled() || !(bMelee || A.Form == EArcForm::Projectile || A.Form == EArcForm::Chain)) return nullptr;
+	if (!ArcAim::Enabled() || !(bMelee || A.Form == EArcForm::Projectile || A.Form == EArcForm::Chain || A.Form == EArcForm::Drain)) return nullptr;
 
 	FArcAimQuery Q;
 	Q.Origin = GetActorLocation() + FVector(0, 0, 25.f);
@@ -418,6 +420,8 @@ float AArcHero::AutoReach(const FArcAbility& A) const
 	case EArcForm::Melee: return A.Range + 160.f; // le petit pas vers la cible compte dans l'allonge
 	case EArcForm::Projectile: return FMath::Min(OnScreen, A.Speed * A.Life);
 	case EArcForm::Nova: return A.Radius;
+	case EArcForm::Raise: case EArcForm::Sacrifice: return 1100.f;
+	case EArcForm::Fly: return 500.f;
 	case EArcForm::BackLeap: return 500.f;
 	case EArcForm::Heal: return 0.f;
 	default: return FMath::Min(OnScreen, A.Range);
@@ -459,7 +463,7 @@ AArcCharacterBase* AArcHero::FindHurtAlly(float Radius) const
 	float Low = 0.7f;
 	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Radius, 400.f))
 	{
-		if (C->IsDead() || IsEnemyOf(C) || C->GetHealthPct() >= Low) continue;
+		if (C->IsDead() || C->IsServant() || IsEnemyOf(C) || C->GetHealthPct() >= Low) continue;
 		Low = C->GetHealthPct();
 		Best = C;
 	}
@@ -537,8 +541,13 @@ bool AArcHero::IsSafeMove(const FVector& To) const
 bool AArcHero::WantsCast(const FArcAbility& A)
 {
 	const FVector Loc = GetActorLocation();
+	if (A.LifeCost > 0.f && GetHealthPct() < 0.35f + A.LifeCost) return false; // il garde de quoi survivre
 	switch (A.Form)
 	{
+	case EArcForm::Raise: case EArcForm::Sacrifice: case EArcForm::Fly: case EArcForm::Devour:
+		if (!Necro->Wants(A)) return false;
+		AutoAimFor(A);
+		return true;
 	case EArcForm::Heal:
 		return FindHurtAlly(A.Radius) != nullptr;
 	case EArcForm::Zone:
@@ -581,7 +590,7 @@ void AArcHero::TickAutoCast()
 			const int32 Slot = 1 + (LastAutoSlot + k) % NumSpellSlots;
 			if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) continue;
 			const FArcAbility& A = Kit.Abilities[Slot];
-			if (GetCooldownLeft(Slot) > 0.f || Resource < A.Cost || !WantsCast(A) || !TryCast(Slot)) continue;
+			if (GetCooldownLeft(Slot) > 0.f || !CanPay(A) || !WantsCast(A) || !TryCast(Slot)) continue;
 			LastAutoSlot = Slot;
 			NextAutoSpell = T + 0.7;
 			return;
@@ -612,6 +621,7 @@ void AArcHero::OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float A
 {
 	if (Hit.bProjectile || (bBotAim && Hit.bHeavy)) ++ShotsLanded;
 	ClientHitFeedback(Hit.bHeavy, bKilled);
+	if (const FArcAbility* A = ArcPerks::Current(); A && A->Leech > 0.f) Heal(Amount * A->Leech, false);
 	ArcPerks::OnHit(*this, Victim, bKilled);
 	Relics->OnDealtHit(Victim, Hit, Amount, bKilled);
 }
@@ -807,6 +817,11 @@ void AArcHero::RollOffers()
 	TArray<FName> New = ArcData::LearnableSpells(ClassId);
 	const FName Relic = Kit.Abilities.IsValidIndex(ArcData::RelicSlot) ? Kit.Abilities[ArcData::RelicSlot].Id : FName();
 	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Id == Relic; });
+	if (New.Num() > NumCards && FMath::FRand() < 0.7f)
+	{
+		// un sort rare n'est dans le chapeau que trois fois sur dix
+		New.RemoveAll([this](const FName& Id) { const FArcAbility* A = ArcData::FindSpell(ClassId, Id); return A && A->bRare; });
+	}
 
 	// niveau 5 : le 3e emplacement s'ouvre, les trois cartes sont des sorts (d'abord ceux de la classe)
 	if (Level >= ArcData::ThirdSpellLevel && Spells.Num() < ArcData::MaxSpells)
@@ -900,9 +915,15 @@ void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim, AArcCharacterB
 	const FArcAbility& A = Kit.Abilities[Slot];
 	const double T = Arc::Now(this);
 	if (ReadyAt[Slot] > T + 0.1) return; // petite tolérance réseau
-	if (Resource < A.Cost) return;
+	if (!CanPay(A)) return;
 	if (IsCasting()) ReleaseCast(); // message arrivé en avance : le geste précédent se termine d'abord
 	Resource -= A.Cost;
+	if (A.LifeCost > 0.f) // un prix, pas une blessure : ni sursaut ni bouclier
+	{
+		const float Price = FMath::RoundToFloat(A.LifeCost * MaxHealth);
+		Health = FMath::Max(1.f, Health - Price);
+		FloatText(FString::Printf(TEXT("-%d"), int32(Price)), FLinearColor(0.75f, 0.05f, 0.08f));
+	}
 	ReadyAt[Slot] = T + A.Cooldown;
 	FaceTowards(Aim);
 	CastSlot = uint8(Slot);
@@ -955,6 +976,7 @@ void AArcHero::CancelCast()
 	{
 		if (ReadyAt.IsValidIndex(PreparedSlot)) ReadyAt[PreparedSlot] = 0.0;
 		Resource = FMath::Min(MaxResource, Resource + CastAbility.Cost);
+		if (!IsDead()) Health = FMath::Min(MaxHealth, Health + FMath::RoundToFloat(CastAbility.LifeCost * MaxHealth));
 	}
 }
 
@@ -981,6 +1003,7 @@ void AArcHero::UpdateMovementSpeed()
 		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
 	}
 	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale();
+	GetCharacterMovement()->MaxFlySpeed *= Necro->FlySpeed();
 	GetCharacterMovement()->bOrientRotationToMovement = !IsCasting() && !Guard->IsUp();
 }
 
@@ -990,6 +1013,15 @@ FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
 	D.Z = 0;
 	if (D.Size() > Range) D = D.GetSafeNormal() * Range;
 	return ArcRules::GroundPoint(GetWorld(), GetActorLocation() + D + FVector(0, 0, 200));
+}
+
+void AArcHero::MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget)
+{
+	const ArcPerks::FScope Scope(&A);
+	MeleeHit(A, Dir, A.Range + (AimTarget ? 80.f : 0.f), A.AngleDeg); // le petit pas vers la cible compte dans l'allonge
+	if (A.Id == TEXT("morsure")) Necro->MulticastBite(GetActorLocation() + Dir * A.Range * 0.65f, float(Dir.Rotation().Yaw), 2.4f);
+	else if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSlash(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
+	if (A.Element != EArcElement::None) ArcRules::ElementAt(GetWorld(), GetActorLocation() + Dir * A.Range * 0.6f, A.Range * 0.4f, A.Element, this, A.Damage);
 }
 
 void AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg)
@@ -1033,12 +1065,12 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	{
 	case EArcForm::Melee:
 	{
-		MeleeHit(A, Dir, A.Range + (AimTarget ? 80.f : 0.f), A.AngleDeg); // le petit pas vers la cible compte dans l'allonge
-		if (GS)
+		MeleeStrike(A, Dir, AimTarget);
+		for (int32 i = 1; i < A.Hits; ++i)
 		{
-			GS->MulticastSlash(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
+			FTimerHandle H;
+			W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, A]() { if (CanAct()) MeleeStrike(A, GetActorForwardVector(), nullptr); }), 0.22f * i, false);
 		}
-		if (A.Element != EArcElement::None) ArcRules::ElementAt(W, GetActorLocation() + Dir * A.Range * 0.6f, A.Range * 0.4f, A.Element, this, A.Damage);
 		break;
 	}
 	case EArcForm::Projectile:
@@ -1155,7 +1187,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		Z.Duration = A.ZoneDuration;
 		Z.Damage = A.Damage * DS;
 		Z.Dps = A.ZoneDps * DS;
-		Z.Heal = A.Heal;
+		Z.Heal = A.Heal + A.LifeGain * MaxHealth;
 		Z.Stun = A.Stun;
 		Z.Element = A.Element;
 		ArcRules::SpawnZone(W, At, Z, this);
@@ -1213,6 +1245,11 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		LaunchCharacter(-Dir * 900.f + FVector(0, 0, 450.f), true, true);
 		break;
 	}
+	case EArcForm::Drain: Necro->Drain(A, Dir, AimTarget); break;
+	case EArcForm::Raise: Necro->Raise(A, Dir); break;
+	case EArcForm::Sacrifice: Necro->Sacrifice(A); break;
+	case EArcForm::Fly: Necro->Fly(A); break;
+	case EArcForm::Devour: Necro->Devour(A, Dir); break;
 	}
 
 	if (A.bHasSelfStatus)

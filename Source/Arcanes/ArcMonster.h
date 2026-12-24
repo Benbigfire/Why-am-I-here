@@ -71,6 +71,8 @@ public:
 	EArcMonsterKind Kind = EArcMonsterKind::Gobelin;
 
 	float HealthMul = 1.f;
+	/** Taille du corps par rapport à son espèce (serviteurs). */
+	virtual float GetBodySize() const { return 1.f; }
 	/** Temps avant que le coup armé ne parte, 0 si rien ne se prépare (serveur). */
 	float GetWindupLeft() const { return WindupLeft; }
 	virtual int32 GetXP() const { return Def(Kind).XP; }

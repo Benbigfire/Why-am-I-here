@@ -13,7 +13,7 @@ void AArcPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 AArcPlayerState* AArcPlayerState::Of(const AArcCharacterBase* C)
 {
-	const AArcHero* H = Cast<AArcHero>(C);
+	const AArcHero* H = C && C->IsServant() ? C->GetMaster() : Cast<AArcHero>(C); // ce que fait un serviteur revient à son maître
 	return H ? H->GetPlayerState<AArcPlayerState>() : nullptr;
 }
 
@@ -25,7 +25,7 @@ void AArcPlayerState::CreditDamage(const AArcCharacterBase* Source, const AArcCh
 
 void AArcPlayerState::CreditHeal(const AArcCharacterBase* Source, const AArcCharacterBase* Target, float Amount)
 {
-	if (Amount <= 0.f || Source == Target || !Of(Target)) return;
+	if (Amount <= 0.f || Source == Target || !Target || Target->IsServant() || !Of(Target)) return;
 	if (AArcPlayerState* S = Of(Source)) S->Healing += Amount;
 }
 

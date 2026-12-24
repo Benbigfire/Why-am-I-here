@@ -3,6 +3,7 @@
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
+#include "ArcNecro.h"
 #include "ArcHUD.h"
 #include "ArcMenu.h"
 #include "ArcCouch.h"
@@ -309,7 +310,7 @@ void AArcGameMode::SpawnFromQueue()
 	int32 Alive = 0;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead()) ++Alive;
+		if (!It->IsDead() && !It->IsServant()) ++Alive;
 	}
 	const int32 Burst = FMath::Min3(5 + NumHeroes(false), Queue.Num(), FMath::Max(0, 40 - Alive));
 	const TArray<FVector> Land = AArcArena::MonsterSpawns();
@@ -368,7 +369,7 @@ void AArcGameMode::HurryLurker(float DeltaSeconds)
 	AArcMonster* Lurker = nullptr;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (It->IsDead()) continue;
+		if (It->IsDead() || It->IsServant()) continue;
 		if (!It->IsHiding()) return; // il reste du monde à battre
 		Lurker = *It;
 	}
@@ -526,7 +527,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	int32 Alive = 0;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->Kind != EArcMonsterKind::Tentacule) ++Alive;
+		if (!It->IsDead() && !It->IsServant() && It->Kind != EArcMonsterKind::Tentacule) ++Alive;
 	}
 	G->EnemiesLeft = Alive + Queue.Num();
 	if (G->Phase == EArcPhase::Fight) HurryLurker(DeltaSeconds);
@@ -609,6 +610,7 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 {
 	AArcGameState* G = GS();
 	UWorld* W = GetWorld();
+	if (Victim && Victim->IsServant()) return; // ni expérience, ni pièces, ni chute au score
 	AArcMonster* M = Cast<AArcMonster>(Victim);
 	if (!M)
 	{
@@ -616,6 +618,7 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		return; // les héros reviennent via Tick
 	}
 	if (AArcPlayerState* S = AArcPlayerState::Of(Killer)) S->AddKill();
+	UArcNecro::Corpse(*M);
 
 	// expérience partagée : la coop ne se dispute pas les éliminations
 	const int32 XP = FMath::RoundToInt32(ArcBalance::XPFor(M->GetXP(), G ? G->Round : 1, NumHeroes(false)));
@@ -646,7 +649,7 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		}
 		for (TActorIterator<AArcMonster> It(W); It; ++It)
 		{
-			if (It->Kind == EArcMonsterKind::Tentacule && !It->IsDead()) It->Kill(nullptr);
+			if (It->Kind == EArcMonsterKind::Tentacule && !It->IsDead() && !It->IsServant()) It->Kill(nullptr);
 		}
 		const FVector LootAt = bDragon ? ArcRules::GroundPoint(W, At) : AArcArena::LootCenter();
 		const FName Weapon = bDragon ? FName(TEXT("croc_vorgath")) : FName(TEXT("trident"));
@@ -726,7 +729,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		for (TActorIterator<AArcMonster> It(W); It; ++It)
 		{
-			if (!It->IsDead()) It->Kill(H);
+			if (!It->IsDead() && !It->IsServant()) It->Kill(H);
 		}
 	}
 	else if (Cmd == TEXT("objet") && H)
@@ -796,7 +799,7 @@ void AArcGameMode::OpenStairs()
 	TArray<AArcMonster*> Left;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead()) Left.Add(*It);
+		if (!It->IsDead() && !It->IsServant()) Left.Add(*It);
 	}
 	for (AArcMonster* M : Left) M->Kill(nullptr);
 	Queue.Reset();

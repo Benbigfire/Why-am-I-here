@@ -281,13 +281,14 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	{
 		AArcCharacterBase* C = *It;
 		if (C->IsDead() || C->bBoss) continue;
-		const bool bHero = C->GetTeam() == EArcTeam::Heroes;
+		const bool bServant = C->IsServant();
+		const bool bHero = C->GetTeam() == EArcTeam::Heroes && !bServant;
 		if (!bHero && C->GetHealthPct() >= 0.999f) continue;
 		FVector S;
 		if (!ToView(C->GetActorLocation() + FVector(0, 0, C->GetVisualHeight() * 0.55f + 20.f), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
 		const float W = (bHero ? 70.f : 46.f) * U;
 		const float H = (bHero ? 6.f : 4.f) * U;
-		FLinearColor Col = bHero ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);
+		FLinearColor Col = bHero || bServant ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);
 		Bar(S.X - W * 0.5f, S.Y, W, H, C->GetHealthPct(), Col);
 		if (bHero)
 		{
@@ -607,7 +608,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 		{
-			if (It->IsDead() || It->bLurking) continue;
+			if (It->IsDead() || It->bLurking || It->IsServant()) continue;
 			const FVector L = It->GetActorLocation();
 			if (!It->bBoss && FVector::Dist2D(L, Me->GetActorLocation()) > 1800.f) continue;
 			const FVector2D P = ToMap(L);

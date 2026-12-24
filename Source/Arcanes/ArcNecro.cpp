@@ -82,7 +82,7 @@ bool UArcNecro::HasTroop() const
 	const AArcHero* H = Hero();
 	// un danseur déjà levé reste jusqu'au bout de son temps, même si le sort a été remplacé entre-temps
 	if (Servants.ContainsByPredicate([](const TWeakObjectPtr<AArcMinion>& M) { return M.IsValid() && !M->IsDead() && M->IsDancer(); })) return true;
-	return IsNecro() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Nova && A.ServantLife > 0.f; }));
+	return IsNecro() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Echo || (A.Form == EArcForm::Nova && A.ServantLife > 0.f); })); // un écho peut lever les siens
 }
 
 bool UArcNecro::IsFlying() const

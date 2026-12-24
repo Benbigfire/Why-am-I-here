@@ -79,7 +79,8 @@ enum class EArcForm : uint8
 	Fly,         // vol sur le livre, au-dessus des ennemis et de l'eau
 	Devour,      // le livre dévore un ennemi affaibli, même un boss
 	Chord,       // accord de guitare : du rythme pour les alliés autour
-	Decoy        // piñata posée au réticule, qui attire les ennemis puis éclate
+	Decoy,       // piñata posée au réticule, qui attire les ennemis puis éclate
+	Echo         // rejoue le dernier sort d'un allié, en plus faible
 };
 
 UENUM()

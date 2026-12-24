@@ -45,7 +45,8 @@ int main(int Argc, char** Argv)
 			{ "pinata", .22f, 0, 0 }, { "grito", .22f, 0, 0 }, { "fiesta", .24f, 0, 0 }, { "fiesta", .62f, 0, 0 },
 			{ "mode_attaque", .2f, 0, 0 }, { "victoire", .32f, 0, 0 }, { "victoire", .9f, 0, 0 }, { "mort", 2.f, 0, 0 },
 			{ "attente", .5f, 0, 0 }, { "attente", 1.0f, 1, 0 }, { "roulade", .16f, 0, 0 }, { "relique", .2f, 0, 0 },
-			{ "danse_macabre", .30f, 0, 0 }, { "danse_macabre", .44f, 0, 0 }, { "danse_macabre", .78f, 0, 0 }, { "danse_macabre", .92f, 0, 0 } };
+			{ "danse_macabre", .30f, 0, 0 }, { "danse_macabre", .44f, 0, 0 }, { "danse_macabre", .78f, 0, 0 }, { "danse_macabre", .92f, 0, 0 },
+			{ "echo", .22f, 0, 0 }, { "echo", .35f, 0, 0 }, { "echo", .62f, 0, 0 }, { "echo", .72f, 0, 0 } };
 		for (int k = 0; k < 4; ++k)
 		{
 			const FShot& S = All[atoi(Argv[2]) * 4 + k];

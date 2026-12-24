@@ -75,6 +75,8 @@ struct FArcAbility
 	EArcTitan Titan = EArcTitan::Aucun;
 
 	bool bRare = false;        // proposé moins souvent
+	bool bCoop = false;        // proposé seulement à plusieurs
+	float EchoPower = 0.f;     // Écho : part de la force du sort rejoué (les cartes de dégâts s'y ajoutent)
 
 	FArcPerk Perk; // pouvoirs ajoutés par les améliorations et les variantes
 
@@ -211,7 +213,8 @@ namespace ArcData
 	/** Ce que le livre apprend en dévorant ce boss. */
 	FName TrophyFor(EArcTitan Titan);
 	/** Tous les sorts que cette classe peut apprendre. */
-	TArray<FName> LearnableSpells(FName ClassId);
+	/** bCoop faux = seul : sans les sorts qui demandent un allié. */
+	TArray<FName> LearnableSpells(FName ClassId, bool bCoop = true);
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& Items, EArcElement BaseElement = EArcElement::None);
 	/** Effets d'une capacité, déduits de ses vrais chiffres. */
 	TArray<FArcEffectInfo> Effects(const FArcAbility& A);

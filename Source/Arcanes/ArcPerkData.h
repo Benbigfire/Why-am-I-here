@@ -44,6 +44,7 @@ struct FArcPerk
 	float Shield = 0.f;        // bouclier donné aux alliés (s)
 	bool bShareStatus = false; // les alliés reçoivent aussi l'effet que le lanceur se donne
 	bool bRevive = false;
+	bool bFromAlly = false;    // écho : c'est l'allié imité qui rejoue son sort, et il gagne du rythme
 	float Backwash = 0.f;      // force d'une seconde vague, qui ramène les ennemis
 	int32 Charges = 1;         // lancers de suite avant la recharge
 

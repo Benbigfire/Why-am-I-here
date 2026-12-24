@@ -759,6 +759,17 @@ namespace ArcHeroPose
 					.At(0.92f, Accelere).Rot(Corps, 4, -18, -8).Pos(BrasD, 4, 2, 22).Rot(Tete, 4, 14, 12).Sq(Corps, 0.06f)
 					.Rest(1.20f, Depasse).C
 			};
+			// Écho : la main à l'oreille, il écoute l'allié, puis lui répond d'un grand coup de guitare.
+			B["echo"] = {
+				FMaker().At(0.12f, Freine).Face(Neutre).Rot(Corps, -4, 16, 12).Sq(Corps, -0.08f).Rot(Tete, 0, -30, 20).Pos(BrasD, -20, 24, 62).Pos(Bouclier, 0, 0, 6)
+					.At(0.24f).Rot(Tete, 0, -32, 26).Pos(BrasD, -20, 24, 66)
+					.At(0.33f, Accelere).Hit().Face(Content).Pos(Racine, 8, 0, 14).Rot(Corps, 8, -18, -8).Sq(Corps, 0.16f).Pos(BrasD, 8, 2, -22).Rot(Arme, 8, 0, 14).Rot(Tete, -12, -10, -10).Pos(Bouclier, 0, 0, 14)
+					.At(0.48f, Freine).Pos(Racine, 6, 0, 0).Sq(Corps, -0.12f).Pos(Bouclier, 0, 0, 0)
+					// la réponse, plus petite
+					.At(0.62f).Pos(BrasD, 4, 2, 16).Rot(Corps, -2, 6, 6).Rot(Tete, 0, 8, 10).Sq(Corps, 0.02f)
+					.At(0.70f, Accelere).Pos(BrasD, 6, 2, -12).Rot(Corps, 4, -6, -4).Sq(Corps, -0.05f)
+					.Rest(0.98f, Depasse).C
+			};
 			// Changer de mode : la guitare fait un tour, il la rattrape de l'autre humeur.
 			const auto Flip = [](EFace F, float Turn) {
 				return FMaker().At(0.06f, Freine).Sq(Corps, -0.12f).Pos(BrasD, 4, 8, -10).Pos(BrasG, 6, -8, -8)

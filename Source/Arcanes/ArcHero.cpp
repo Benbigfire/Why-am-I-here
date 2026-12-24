@@ -448,6 +448,7 @@ void AArcHero::RequestCast(int32 Slot)
 AArcCharacterBase* AArcHero::AssistAim(const FArcAbility& A, FVector& InOutAim)
 {
 	LastCorrectionDeg = 0.f;
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) ? AssistAim(E, InOutAim) : nullptr;
 	const bool bMelee = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone;
 	if (!ArcAim::Enabled() || !(bMelee || A.Form == EArcForm::Projectile || A.Form == EArcForm::Chain || A.Form == EArcForm::Drain)) return nullptr;
 
@@ -514,6 +515,7 @@ FVector AArcHero::StickOrForward() const
 
 float AArcHero::AutoReach(const FArcAbility& A) const
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) ? AutoReach(E) : 0.f;
 	constexpr float OnScreen = 1400.f; // plus loin, on tirerait sur des ennemis qu'on ne voit pas
 	if (A.Perk.bOrbit) return 420.f;       // ces deux-là restent autour du héros
 	if (A.Perk.bFollow) return A.Radius;
@@ -533,6 +535,7 @@ float AArcHero::AutoReach(const FArcAbility& A) const
 
 AArcCharacterBase* AArcHero::FindAutoTarget(const FArcAbility& A) const
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) ? FindAutoTarget(E) : nullptr;
 	const float Reach = AutoReach(A);
 	if (Reach <= 0.f) return nullptr;
 	const bool bClose = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone || A.Form == EArcForm::Nova || A.Form == EArcForm::Dash;
@@ -575,6 +578,7 @@ AArcCharacterBase* AArcHero::FindHurtAlly(float Radius) const
 
 AArcCharacterBase* AArcHero::AutoAimFor(const FArcAbility& A)
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo && Music->Echoed(A, E)) return AutoAimFor(E);
 	const FVector Loc = GetActorLocation();
 	const FVector Dir = StickOrForward();
 	const bool bPushed = StickMove.Size() > 0.2f;
@@ -643,6 +647,7 @@ bool AArcHero::IsSafeMove(const FVector& To) const
 
 bool AArcHero::WantsCast(const FArcAbility& A)
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) && WantsCast(E);
 	const FVector Loc = GetActorLocation();
 	if (A.LifeCost > 0.f && GetHealthPct() < 0.35f + A.LifeCost) return false; // il garde de quoi survivre
 	switch (A.Form)
@@ -922,7 +927,9 @@ void AArcHero::RollOffers()
 		return Out;
 	};
 
-	TArray<FName> New = ArcData::LearnableSpells(ClassId);
+	const AGameStateBase* GS = GetWorld()->GetGameState();
+	const bool bCoop = GS && GS->PlayerArray.Num() > 1;
+	TArray<FName> New = ArcData::LearnableSpells(ClassId, bCoop); // seul, jamais l'Écho
 	const FName Relic = Kit.Abilities.IsValidIndex(ArcData::RelicSlot) ? Kit.Abilities[ArcData::RelicSlot].Id : FName();
 	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Id == Relic; });
 	if (New.Num() > NumCards && FMath::FRand() < 0.7f)
@@ -950,8 +957,7 @@ void AArcHero::RollOffers()
 		return;
 	}
 
-	const AGameStateBase* GS = GetWorld()->GetGameState();
-	Offers = ArcUpgrades::Roll(*C, Spells, Upgrades, BaseElement, New, GS && GS->PlayerArray.Num() > 1, NumCards);
+	Offers = ArcUpgrades::Roll(*C, Spells, Upgrades, BaseElement, New, bCoop, NumCards);
 }
 
 void AArcHero::Equip(FName ItemId)
@@ -1059,6 +1065,7 @@ void AArcHero::ReleaseCast()
 	AArcCharacterBase* Target = CastTarget.Get();
 	if (Target && (Target->IsDead() || !IsEnemyOf(Target))) Target = nullptr;
 	ArcVoix::Release(*this, A);
+	Music->Remember(PreparedSlot, A);
 	// La cible visée a bougé pendant le geste : la visée la suit, sinon la préparation ferait rater des coups bien visés.
 	FVector Aim = CastAim;
 	if (Target) Aim += (Target->GetActorLocation() - CastTargetFrom).GetClampedToMaxSize(400.f);
@@ -1354,6 +1361,9 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		break;
 	case EArcForm::Decoy:
 		AArcPinata::Hang(*this, A, ClampToRange(Aim, A.Range));
+		break;
+	case EArcForm::Echo:
+		if (!Music->Echo(A, Aim, AimTarget)) return; // rien à rejouer : tout lui est rendu
 		break;
 	case EArcForm::BackLeap:
 	{

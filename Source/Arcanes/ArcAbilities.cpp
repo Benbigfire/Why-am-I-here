@@ -256,7 +256,12 @@ namespace
 			A5.Windup = 0.40f;
 			A5.Radius = 520; A5.Dance = 1.6f; A5.Count = 3; A5.ServantLife = 18; A5.Color = FLinearColor(0.2f, 1.f, 0.42f);
 
-			C.Abilities = { A0, A1, A2, A3, A4, A5 };
+			// Seulement à plusieurs. Le sort rejoué est choisi dans ArcMusic (EchoSource) ; Range n'est qu'une portée d'affichage.
+			FArcAbility A6 = Make(TEXT("echo"), TEXT("Écho"), EArcForm::Echo, 10, 35, 0, TEXT("Ta guitare rejoue le dernier sort d'un allié, en plus faible."));
+			A6.Windup = 0.30f;
+			A6.Range = 1400; A6.Radius = 420; A6.EchoPower = 0.6f; A6.bCoop = true; A6.Color = FLinearColor(0.35f, 0.75f, 1.f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6 };
 			C.Start = { TEXT("danse"), TEXT("pinata") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -531,12 +536,12 @@ namespace ArcData
 		}
 	}
 
-	TArray<FName> LearnableSpells(FName ClassId)
+	TArray<FName> LearnableSpells(FName ClassId, bool bCoop)
 	{
 		TArray<FName> Out;
 		if (const FArcClassDef* C = FindClass(ClassId))
 		{
-			for (int32 i = 1; i < C->Abilities.Num(); ++i) Out.Add(C->Abilities[i].Id);
+			for (int32 i = 1; i < C->Abilities.Num(); ++i) if (bCoop || !C->Abilities[i].bCoop) Out.Add(C->Abilities[i].Id);
 		}
 		for (const FArcAbility& A : CommonSpells()) Out.Add(A.Id);
 		return Out;
@@ -597,6 +602,7 @@ namespace ArcData
 		if (A.LifeGain > 0.f) Out.Add({ TEXT("Heal"), TEXT("Vie reprise"), bZone ? FString::Printf(TEXT("%.1f %% de ta vie par seconde et par ennemi"), A.LifeGain * 100.f) : FString::Printf(TEXT("%.0f %% de ta vie par serviteur"), A.LifeGain * 100.f), Green, bZone ? A.ZoneDuration : 0.f });
 		if (A.LifeCost > 0.f) Out.Add({ TEXT("Bleeding"), TEXT("Prix du sang"), FString::Printf(TEXT("Coûte %.0f %% de ta vie"), A.LifeCost * 100.f), Arc::StatusUiColor(EArcStatus::Bleeding), 0.f });
 		if (A.SelfHeal > 0.f) Out.Add({ TEXT("Heal"), TEXT("Soin"), FString::Printf(TEXT("Te rend %.0f points de vie"), A.SelfHeal), Green, 0.f });
+		if (A.Perk.bFromAlly) AddEffect(Out, EArcStatus::Haste, TEXT("Ton allié avance et attaque plus vite"), 4.f);
 		if (A.Push > 0.f) Out.Add({ TEXT("Push"), TEXT("Recul"), TEXT("Repousse les ennemis"), FLinearColor::FromSRGBColor(FColor(0xF0, 0xDF, 0xC0)), 0.f });
 		return Out;
 	}
@@ -611,7 +617,13 @@ namespace ArcData
 		const float D = A.Damage * Scale;
 		if (A.Form == EArcForm::Raise) return FString::Printf(TEXT("%d serviteurs pendant %s"), A.Count, *Secs(A.ServantLife));
 		if (A.Form == EArcForm::Sacrifice && A.Perk.bDevour) return FString(TEXT("Tes serviteurs deviennent ta vie"));
-				if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
+		if (A.Form == EArcForm::Echo)
+		{
+			const float Part = A.EchoPower * A.Boost * 100.f;
+			if (A.Hits > 1) return FString::Printf(TEXT("%d fois %.0f %% de la force du sort"), A.Hits, Part);
+			return FString::Printf(TEXT("%.0f %% de la force du sort"), Part);
+		}
+		if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
 		if (A.Form == EArcForm::Decoy) return FString::Printf(TEXT("%.0f dégâts quand elle éclate"), D);
 		if (A.Form == EArcForm::Drain) return FString::Printf(TEXT("%.0f dégâts par seconde"), D / FMath::Max(0.1f, A.Cooldown));
 		if (A.Form == EArcForm::Sacrifice) return FString::Printf(TEXT("%.0f dégâts par serviteur"), D);

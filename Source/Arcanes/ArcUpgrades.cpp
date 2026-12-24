@@ -277,6 +277,13 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.ServantLife *= 2; })));
 		O.Add(Variant(TEXT("danse_macabre"), TEXT("bal_vampires"), TEXT("Bal des vampires"), TEXT("Un seul danseur mort, mais la danse vole la vie des ennemis pour toi."),
 			[](FArcAbility& A) { A.Count = 1; A.Damage *= 1.3f; A.Leech = 0.35f; }));
+
+		O.Add(CoopOnly(Better(TEXT("echo"), TEXT("oreille_fine"), TEXT("L'oreille fine"), TEXT("L'Écho imite mieux : le sort rejoué perd moins de force."),
+			[](FArcAbility& A) { A.EchoPower += 0.2f; })));
+		O.Add(CoopOnly(After(TEXT("oreille_fine"), Better(TEXT("echo"), TEXT("double_reponse"), TEXT("Double réponse"), TEXT("La guitare rejoue le sort une deuxième fois, juste après."),
+			[](FArcAbility& A) { A.Hits = 2; }))));
+		O.Add(CoopOnly(Variant(TEXT("echo"), TEXT("a_toi"), TEXT("À toi de jouer !"), TEXT("Ton allié rejoue lui-même son sort, et gagne du rythme."),
+			[](FArcAbility& A) { A.Perk.bFromAlly = true; })));
 	}
 
 	void AddCommon(TArray<FArcUpgradeDef>& O)
@@ -326,12 +333,12 @@ namespace ArcUpgrades
 			{
 				// un sort qui ne blesse ni ne soigne n'a rien à monter ; le festin se joue sur la vie du boss
 				if (!A || Known.Contains(A->Id) || A->Form == EArcForm::Devour) return;
-				const bool bHeal = A->Form == EArcForm::Heal, bServants = A->Form == EArcForm::Raise;
-				if (A->Damage <= 0.f && !bHeal && !bServants) return;
+				const bool bHeal = A->Form == EArcForm::Heal, bServants = A->Form == EArcForm::Raise, bEcho = A->Form == EArcForm::Echo;
+				if (A->Damage <= 0.f && !bHeal && !bServants && !bEcho) return;
 				Known.Add(A->Id);
 				FArcUpgradeDef U = ArcUpgradeTable::Better(*A->Id.ToString(), *(TEXT("degats.") + A->Id.ToString()),
 					bHeal ? TEXT("+10 % de soin") : TEXT("+10 % de dégâts"),
-					bHeal ? TEXT("Ce sort soigne plus.") : bServants ? TEXT("Tes serviteurs frappent plus fort.") : TEXT("Ce sort frappe plus fort."),
+					bHeal ? TEXT("Ce sort soigne plus.") : bServants ? TEXT("Tes serviteurs frappent plus fort.") : bEcho ? TEXT("L'Écho rejoue le sort plus fort.") : TEXT("Ce sort frappe plus fort."),
 					[](FArcAbility& It) { It.SetBoost(It.Boost + DamageStep); });
 				U.bDamage = U.bRepeatable = true;
 				Out.Add(U);

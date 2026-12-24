@@ -60,6 +60,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Grito | musicien | Marked, Push | `sorts/T_Sort_grito.png` |
 | Fiesta | musicien | Frenzy, Haste | `sorts/T_Sort_fiesta.png` |
 | Danse macabre | musicien | Dancing | `sorts/T_Sort_danse_macabre.png` |
+| Écho | musicien | - | `sorts/T_Sort_echo.png` |
 | Rayon de vie | necromancien | Heal | `sorts/T_Sort_drain.png` |
 | Levée des morts | necromancien | - | `sorts/T_Sort_relever.png` |
 | Lance de sang | necromancien | Bleeding, Heal | `sorts/T_Sort_lance_sang.png` |
@@ -101,6 +102,7 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Grito | `ameliorations/T_Amel_courage.png`, `ameliorations/T_Amel_echo_montagne.png`, `ameliorations/T_Amel_a_tue_tete.png` |
 | Fiesta | `ameliorations/T_Amel_buffet.png`, `ameliorations/T_Amel_fanfare.png`, `ameliorations/T_Amel_piste_folle.png` |
 | Danse macabre | `ameliorations/T_Amel_cortege.png`, `ameliorations/T_Amel_chant_coq.png`, `ameliorations/T_Amel_bal_vampires.png` |
+| Écho | `ameliorations/T_Amel_oreille_fine.png`, `ameliorations/T_Amel_double_reponse.png`, `ameliorations/T_Amel_a_toi.png` |
 | Levée des morts | `ameliorations/T_Amel_legion.png`, `ameliorations/T_Amel_heros_dechu.png`, `ameliorations/T_Amel_archers_os.png` |
 | Lance de sang | `ameliorations/T_Amel_trident_sang.png`, `ameliorations/T_Amel_soif_sans_fin.png`, `ameliorations/T_Amel_lance_os.png` |
 | Mare de sang | `ameliorations/T_Amel_mare_fidele.png`, `ameliorations/T_Amel_geyser_sang.png`, `ameliorations/T_Amel_mare_peste.png` |

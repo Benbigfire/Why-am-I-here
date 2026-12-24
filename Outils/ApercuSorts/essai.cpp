@@ -414,9 +414,12 @@ static void Table()
 		const FArcClassDef& C = ArcData::Classes()[g % ArcData::Classes().Num()]; TArray<FName> Spells = C.Start, Owned;
 		for (int L = 2; L < 22; ++L)
 		{
-			TArray<FName> New = ArcData::LearnableSpells(C.Id); New.RemoveAll([&](const FName& I) { return Spells.Contains(I); });
+			const bool bCoop = g / ArcData::Classes().Num() % 2 == 0; // une partie sur deux se joue seul : jamais de sort ni de carte qui demande un allié
+			TArray<FName> New = ArcData::LearnableSpells(C.Id, bCoop); New.RemoveAll([&](const FName& I) { return Spells.Contains(I); });
+			for (auto& I : New) Check(bCoop || !ArcData::FindSpell(C.Id, I)->bCoop, "proposé seul : " + I.S);
 			if (L == 5) { Spells.Add(New[FMath::RandRange(0, New.Num() - 1)]); continue; }
-			TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, EArcElement::None, New, g / ArcData::Classes().Num() % 2 == 0);
+			TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, EArcElement::None, New, bCoop);
+			for (auto& I : O) { const FArcOffer P = FArcOffer::Unpack(I); if (!bCoop && P.Type == EArcOffer::Spell) Check(!ArcData::FindSpell(C.Id, P.Id)->bCoop, "carte proposée seul : " + I.S); if (!bCoop && P.Type == EArcOffer::Upgrade) { auto* U = ArcData::FindUpgrade(C.Id, P.Id); Check(!U || !U->bCoop, "carte proposée seul : " + I.S); } }
 			Check(O.Num() == 3 && !(O[0] == O[1]) && !(O[1] == O[2]) && !(O[0] == O[2]), "trois cartes différentes");
 			// une carte qui change le jeu, puis des dégâts sur deux sorts différents (un bonus si rien d'autre à monter)
 			const FArcKit K = ArcData::BuildKit(C.Id, Spells, Owned, {});

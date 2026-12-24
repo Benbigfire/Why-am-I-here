@@ -181,6 +181,60 @@ def macabre():
     p.rendu('macabre', queue=1.4)
 
 
-TOUT = dict(macabre=macabre, jarabe=jarabe, joie=joie, destin=destin, toccata=toccata, cancan=cancan)
+BOITE = 10
+
+
+def canon():
+    """Écho. Pachelbel, le Canon en ré : une voix joue, l'autre la répète ; c'est un écho écrit vers 1700."""
+    p = Partition(134, 11); RE = {2, 4, 6, 7, 9, 11, 1}      # un accord tous les deux temps
+    M = 'A5:2 F#5:1 G5:1 A5:2 F#5:1 G5:1 A5:1 A4:1 B4:1 C#5:1 D5:1 E5:1 F#5:1 G5:1 F#5:2 D5:1 E5:1 F#5:2 F#4:1 G4:1 A4:1 B4:1 A4:1 G4:1 A4:1 F#4:1 G4:1 A4:1'
+    L = 'F#5:2 E5:2 D5:2 C#5:2'
+    p.chant(TROMPETTE, M, 0, .25, v=100, pan=24, vol=92, lie=.8); p.chant(VIOLONS, L, 0, 1, v=78, pan=36, vol=74)       # l'allié, à gauche
+    p.chant(GUITARE, M, 8, .25, v=112, pan=100, vol=122, lie=.95); p.chant(HARPE, M, 8, .25, v=74, pan=106, vol=88); p.chant(VIOLONS, L, 8, 1, v=84, pan=88, vol=86, tierce=RE)   # la guitare répond, à droite
+    V = dict(D='F#3 A3 D4', A='E3 A3 C#4', B='F#3 B3 D4', F='F#3 A3 C#4', G='G3 B3 D4'); B = dict(D='D2', A='A1', B='B1', F='F#2', G='G2')
+    for t in range(18):
+        k = 'DDAABBFFDDAABBFFGA'[t]; p.chant(CONTREBASSE, f'{B[k]}:1', t, 1, v=100, vol=112, lie=.9); p.accord(GUITARE, V[k], t + .5, .4, 70, 58, 122, .01); p.frappe(MARACAS, t, 50); p.frappe(MARACAS, t + .5, 72)
+        if t % 2: p.frappe(MAINS, t, 58)
+    p.chant(VIOLONS, 'B4:1 C#5:1', 16, 1, v=88, pan=88, vol=86, tierce=RE); p.chant(GUITARE, 'G5:1 D5:1 B4:1 G4:1 A4:1 C#5:1 E5:1 G5:1', 16, .25, v=108, pan=100, vol=122)
+    p.accord(GUITARE, 'D3 A3 D4 F#4 A4', 18, 2, 100, 100, 122, .016); p.accord(TROMPETTE, 'F#5 A5', 18, 1.2, 88, 24, 92); p.accord(VIOLONS, 'D5 F#5 A5', 18, 2, 84, 88, 86); p.chant(CONTREBASSE, 'D2:2', 18, 1, v=106, vol=112)
+    p.rendu('canon', queue=1.6)
+
+
+def berceuse():
+    """Berceuse. Brahms, opus 49 no 4 (1868) : la guitare, une boîte à musique, et tout le monde dort."""
+    p = Partition(118, 12)
+    M = 'E5:1 E5:1 G5:3 E5:1 E5:2 G5:4 E5:1 G5:1 C6:2 B5:3 A5:1 A5:2 G5:2 D5:1 E5:1 F5:2 D5:2 D5:1 E5:1 F5:4 D5:1 F5:1 B5:1 A5:1 G5:2 B5:2 C6:6'
+    p.chant(GUITARE, M, 0, .5, oct=-1, v=96, pan=54, vol=122, lie=1.1, tierce=DO); p.chant(BOITE, M, 0, .5, v=82, pan=84, vol=104); p.chant(VIOLONS, M, 0, .5, v=58, pan=40, vol=74, lie=1.)
+    H = ['C', 'C', 'C', 'C', 'G', 'G', 'G', 'C']; V = dict(C=('C3', 'G3', 'E4'), G=('G2', 'F3', 'D4'))
+    for i, k in enumerate(H):
+        t = 1 + 3 * i
+        for q, n in enumerate(V[k]): p.chant(HARPE, f'{n}:1', t + q, 1, v=74 - 6 * q, pan=70, vol=100, lie=1.6)
+        p.chant(CONTREBASSE, f'{V[k][0]}:3', t, 1, oct=-1, v=70, vol=96); p.accord(CHOEUR, 'E4 G4 C5' if k == 'C' else 'D4 G4 B4', t, 2.9, 52, 100, 70)
+    p.chant(BOITE, 'C6:1 E6:1 G6:1 C7:3', 23, .5, v=70, pan=84, vol=104); p.rendu('berceuse', queue=2.)
+
+
+def bolero(temps=6, nom='bolero'):
+    """Boléro. Grieg, Dans l'antre du roi de la montagne (1875), sur un rythme de boléro espagnol : ça enfle à chaque temps, puis tout éclate.
+    Le Boléro de Ravel n'est pas utilisé : ses droits sont encore devant la cour d'appel de Versailles (audience de novembre 2026).
+    À 120, un temps = une demi-seconde = un coup du sort (AArcHero::Crescendo). Le grand coup tombe au temps « temps »."""
+    p = Partition(120, 13)
+    A = 'A3 B3 C4 D4 E4 C4 E4:2 D#4 B3 D#4:2 D4 Bb3 D4:2'; Z = 'A3 B3 C4 D4 E4 C4 E4 A4 G4 E4 C4 E4 G4:4'; E_ = 'E4 F#4 G#4 A4 B4 G#4 B4:2 C5 G#4 C5:2 B4 G#4 B4:2'
+    F = [A, Z, E_] if temps == 6 else [A, Z, E_, 'A4 B4 C5 D5 E5 C5 E5:2 D#5 B4 D#5:2 D5 G#4 B4:2']
+    for i, m in enumerate(F):
+        m = ' '.join(x if ':' in x else x + ':1' for x in m.split()); u = 1 / 8; t = 2 * i; k = i / (len(F) - 1); f = lambda a, b: a + (b - a) * k   # tout enfle
+        p.chant(PIZZ, m, t, u, v=f(92, 120), pan=70, vol=118, lie=.6); p.chant(GUITARE, m, t, u, oct=0, v=f(100, 124), pan=48, vol=124, lie=.7); p.chant(CONTREBASSE, m, t, u, oct=-1, v=f(80, 118), vol=112, lie=.6)
+        if i: p.chant(TROMBONE, m, t, u, v=f(70, 122), pan=82, vol=100, lie=.7); p.chant(VIOLON, m, t, u, oct=1, v=f(80, 122), pan=36, vol=104, lie=.7)
+        if i > 1: p.chant(TROMPETTE, m, t, u, oct=1, v=f(80, 122), pan=52, vol=96, lie=.7); p.chant(PICCOLO, m, t, u, oct=2, v=100, pan=94, vol=70, lie=.6); p.chant(XYLO, m, t, u, oct=1, v=112, pan=84, vol=104, lie=.5)
+    for b in range(temps):
+        k = b / (temps - 1); v = 58 + 62 * k; p.frappe(GROSSE, b, v); p.chant(TIMBALES, 'A2:1', b, .5, v=v, vol=112)
+        for q in (0, 1 / 4, 1 / 3, 5 / 12, 1 / 2, 3 / 4, 5 / 6, 11 / 12): p.frappe(CAISSE, b + q, v - (6 if q in (0, .5) else 26))   # croche, triolet : le tambour du boléro
+        for q in (0, .5, .75): p.frappe(CASTAGNETTES, b + q, v - 8)
+        p.accord(GUITARE, 'A3 C4 E4' if b < temps - 2 else 'G#3 B3 E4', b + .5, .3, v, 58, 124, .008)
+    p.chant(TREMOLO, 'E5:1 F5:1 F#5:1 G#5:1', temps - 2, .5, v=118, pan=96, vol=104)
+    t = temps; p.accord(TROMPETTE, 'A4 C5 E5 A5', t, 1.6, 124, 52, 100); p.accord(TROMBONE, 'A2 E3 A3', t, 1.6, 122, 78, 104); p.accord(TREMOLO, 'A5 C6 E6', t, 1.8, 120, 96, 104); p.accord(GUITARE, 'A2 E3 A3 C4 E4 A4', t, 2, 124, 58, 124, .01); p.chant(TUTTI, 'A3:1.5', t, 1, v=126, vol=100); p.chant(TIMBALES, 'A2:.5 ' * 5, t, .5, v=122, vol=112); p.frappe(CYMBALE, t, 124); p.frappe(GROSSE, t, 126)
+    p.rendu(nom, queue=1.6)
+
+
+TOUT = dict(canon=canon, berceuse=berceuse, bolero=bolero, bolero_long=lambda: bolero(8, 'bolero_long'), macabre=macabre, jarabe=jarabe, joie=joie, destin=destin, toccata=toccata, cancan=cancan)
 if __name__ == '__main__':
     for n in sys.argv[1:] or TOUT: TOUT[n]()

@@ -342,6 +342,13 @@
    ],
    "fichier": "sorts/T_Sort_danse_macabre.png"
   },
+  "echo": {
+   "nom": "Écho",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_echo.png"
+  },
   "drain": {
    "nom": "Rayon de vie",
    "classe": "necromancien",
@@ -712,6 +719,18 @@
   "bal_vampires": {
    "sort": "danse_macabre",
    "fichier": "ameliorations/T_Amel_bal_vampires.png"
+  },
+  "oreille_fine": {
+   "sort": "echo",
+   "fichier": "ameliorations/T_Amel_oreille_fine.png"
+  },
+  "double_reponse": {
+   "sort": "echo",
+   "fichier": "ameliorations/T_Amel_double_reponse.png"
+  },
+  "a_toi": {
+   "sort": "echo",
+   "fichier": "ameliorations/T_Amel_a_toi.png"
   },
   "legion": {
    "sort": "relever",

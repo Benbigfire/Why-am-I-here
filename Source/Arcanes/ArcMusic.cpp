@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
 
 namespace ArcMusicData
 {
@@ -26,7 +27,20 @@ namespace ArcMusicData
 		{ TEXT("grito"), TEXT("toccata") },          // Bach, Toccata en ré mineur
 		{ TEXT("fiesta"), TEXT("cancan") },          // Offenbach, le Galop infernal
 		{ TEXT("danse_macabre"), TEXT("macabre") },  // Saint-Saëns, Danse macabre
+		{ TEXT("echo"), TEXT("canon") },             // Pachelbel, le Canon en ré : une voix répond à l'autre
 	};
+	/** Un écho ne rejoue ni un déplacement (il jetterait le musicien au contact), ni les pouvoirs du livre, ni un autre écho. */
+	bool CanEcho(const FArcAbility& A)
+	{
+		switch (A.Form)
+		{
+		case EArcForm::Melee: case EArcForm::Projectile: case EArcForm::Cone: case EArcForm::Nova: case EArcForm::Chain:
+		case EArcForm::Zone: case EArcForm::Heal: case EArcForm::Decoy: case EArcForm::Raise:
+			return true;
+		default:
+			return false;
+		}
+	}
 	constexpr float SoloLevel = 0.85f;
 	/** Demi-tons au-dessus de la note enregistrée. Soutien : do majeur sans note qui frotte. Attaque : la mineur, avec le triton. */
 	const int32 Sweet[] = { 0, 4, 7, 9, 12 }, Sour[] = { 0, 3, 6, 7, 12 };
@@ -153,7 +167,7 @@ void UArcMusic::Strum(const FArcAbility& A)
 void UArcMusic::Accompany(const FArcAbility& A)
 {
 	AArcHero* H = Hero();
-	if (!H || !CanUse()) return;
+	if (!H || !CanUse() || bEchoing) return;
 	const float Radius = A.Form == EArcForm::Projectile ? 0.f : A.Form == EArcForm::Cone ? A.Range * 0.6f : A.Radius;
 	if (A.Form == EArcForm::Chord || A.Form == EArcForm::Projectile)
 	{
@@ -170,6 +184,89 @@ void UArcMusic::Accompany(const FArcAbility& A)
 	{
 		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastText(H->GetActorLocation() + FVector(0, 0, 200.f), TEXT("¡Ay ay ay!"), A.Color, true);
 	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// Écho
+// ------------------------------------------------------------------------------------------------
+
+void UArcMusic::Remember(int32 Slot, const FArcAbility& A)
+{
+	if (Slot <= 0 || !ArcMusicData::CanEcho(A)) return;
+	LastSpell = A;
+	LastSpellAt = Arc::Now(this);
+}
+
+AArcHero* UArcMusic::EchoSource() const
+{
+	AArcHero* Me = Hero();
+	AArcHero* Best = nullptr;
+	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
+	{
+		const UArcMusic* M = It->GetMusic();
+		if (*It == Me || It->IsDead() || !M->LastSpell.IsValid()) continue;
+		if (!Best || M->LastSpellAt > Best->GetMusic()->LastSpellAt) Best = *It;
+	}
+	return Best ? Best : Me && LastSpell.IsValid() ? Me : nullptr;
+}
+
+bool UArcMusic::Echoed(const FArcAbility& Spell, FArcAbility& Out) const
+{
+	const AArcHero* From = EchoSource();
+	if (!From) return false;
+	Out = From->GetMusic()->LastSpell;
+	const float Power = Spell.EchoPower * Spell.Boost;
+	Out.SetBoost(Out.Boost * Power); // les dégâts, et les soins d'un sort de soin
+	if (Out.Form != EArcForm::Heal) Out.Heal *= Power;
+	for (float* V : { &Out.SelfHeal, &Out.LifeGain, &Out.Leech, &Out.SelfStatusDur, &Out.ServantLife }) *V *= Power;
+	Out.LifeCost = 0.f;
+	Out.Perk.Echo = 0.f;
+	Out.Perk.Charges = 1;
+	Out.Perk.bRevive = false; // une seule résurrection à la fois
+	if (Out.Form == EArcForm::Raise)
+	{
+		// sans le livre, pas de zombies : ce sont des danseurs qui se lèvent
+		Out.Form = EArcForm::Nova;
+		Out.Radius = 500.f;
+	}
+	if (Out.ServantLife > 0.f) Out.Count = FMath::Max(1, Out.Count / 2);
+	return true;
+}
+
+bool UArcMusic::Echo(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* Target)
+{
+	AArcHero* H = Hero();
+	AArcHero* From = H ? EchoSource() : nullptr;
+	FArcAbility E;
+	AArcGameState* GS = ArcRules::GS(this);
+	if (!From || !Echoed(A, E))
+	{
+		if (!H) return false;
+		H->SetReady(H->GetKit().Abilities.IndexOfByPredicate([&A](const FArcAbility& It) { return It.Id == A.Id; }), Arc::Now(this));
+		H->Resource = FMath::Min(H->MaxResource, H->Resource + A.Cost);
+		if (GS) GS->MulticastText(H->GetActorLocation() + FVector(0, 0, 200.f), TEXT("Aucun sort à rejouer"), A.Color, false);
+		return false;
+	}
+	if (GS) GS->MulticastText(H->GetActorLocation() + FVector(0, 0, 200.f), FString::Printf(TEXT("Écho : %s"), *E.Name), A.Color, true);
+
+	const TWeakObjectPtr<AArcHero> Caster(A.Perk.bFromAlly ? From : H);
+	if (A.Perk.bFromAlly) From->AddStatus(EArcStatus::Haste, 4.f);
+	const TWeakObjectPtr<AArcCharacterBase> Mark(Target);
+	auto Replay = [Caster, Mark, E, Aim]()
+	{
+		AArcHero* C = Caster.Get();
+		if (!C || C->IsDead()) return; // l'allié est parti ou tombé entre les deux
+		AArcCharacterBase* T = Mark.IsValid() && !Mark->IsDead() ? Mark.Get() : nullptr;
+		TGuardValue<bool> Quiet(C->GetMusic()->bEchoing, true);
+		C->ExecuteAbility(E, T ? T->GetActorLocation() : Aim, T);
+	};
+	Replay();
+	for (int32 i = 1; i < A.Hits; ++i)
+	{
+		FTimerHandle Timer;
+		H->GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(H, [Replay]() { Replay(); }), 0.9f * i, false);
+	}
+	return true;
 }
 
 void UArcMusic::MulticastNote_Implementation(float Radius, uint8 Note, bool bBite)

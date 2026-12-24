@@ -88,7 +88,7 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 	// Rien de visible ne reçoit l'ombre du sol ni celle de la façade : les dessiner pour la lune doublait leur coût.
 	const int32 Room = RoomAt(At);
 	const FString Piece(Name);
-	const bool bShadow = !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && At.Z > ArcMap::FMap::RoomZ(Room) - 200.f;
+	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && At.Z > ArcMap::FMap::RoomZ(Room) - 200.f;
 	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : celles qu'on ne voit pas ne sont pas dessinées
 	if (!I)
 	{

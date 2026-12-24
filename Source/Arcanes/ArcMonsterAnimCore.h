@@ -9,7 +9,7 @@
 namespace ArcMAnim
 {
 	/** Même ordre que EArcMonsterKind. */
-	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon };
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael };
 
 	/** Même ordre que les objets visage_* des .glb. */
 	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
@@ -25,11 +25,22 @@ namespace ArcMAnim
 		DragonSouffleCiel, // souffle depuis le ciel
 		DragonMorsure,
 		DragonQueue,       // tour complet, queue tendue
-		DragonSouffleSol   // souffle en cône au sol
+		DragonSouffleSol,  // souffle en cône au sol
+		MicaMerde,         // Micacaël lance ses bombes puantes
+		MicaNutella,       // ... ou ses pots de chocolat, tout content
+		MicaPoingG,
+		MicaPoingD,
+		MicaEcrase,        // les deux poings en même temps
+		MicaCri,           // il se remplit d'air puis hurle
+		MicaMue,           // il gonfle jusqu'à éclater : passage en phase 2 à l'impact
+		MicaTourbillon     // après l'armement, il tourne pendant WhirlTime secondes
 	};
 
 	/** Situation des boss (Normal pour tous les autres). */
-	enum class EBoss : unsigned char { Normal, Immergee, Surface, Ciel, Plonge, Sol, Monte };
+	enum class EBoss : unsigned char { Normal, Immergee, Surface, Ciel, Plonge, Sol, Monte, Colere };
+
+	/** Durée des tourbillons de Micacaël, la même pour les dégâts et pour l'image. */
+	constexpr float WhirlTime = 3.2f;
 
 	enum class EPiece : unsigned char
 	{
@@ -38,6 +49,7 @@ namespace ArcMAnim
 		Cou, JambeAvG, JambeAvD, JambeArG, JambeArD, Queue1, Queue2, Queue3,
 		AileG, AileGBout, AileD, AileDBout,
 		Milieu, Bout,
+		Lunette, Mouches,
 		Nombre
 	};
 
@@ -139,6 +151,7 @@ namespace ArcMAnim
 		void Tentacule(const FInput& In);
 		void Pieuvre(const FInput& In);
 		void Dragon(const FInput& In);
+		void Micacael(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;
 		FPose Pose;

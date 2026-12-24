@@ -9,13 +9,15 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 
 ## Ce qu'il y a dans le jeu
 
-- **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, image par image,
+- **Menu principal** : solo, même écran, en ligne (héberger ou rejoindre avec une adresse), options (son, image par image, graphismes,
   plein écran) et quitter, à la souris, au clavier ou à la manette. Les héros autour du feu s'éveillent selon le nombre
   de joueurs. Lancer avec `-ArcSansMenu` pour aller droit au jeu.
+- **Menu pause** (Start ou Échap) : reprendre, options ou retour au menu principal. Quand tout le groupe est tombé, l'écran
+  « Tu as échoué » propose de recommencer ou de revenir au menu. En ligne, la pause n'arrête pas la partie des autres.
 - **Cinématique d'ouverture** : gros plans sur les crânes de ceux venus avant vous, le bassin noir, un grand zoom
   arrière sur le donjon, puis la caméra redescend sur vos héros étendus au sol qui se relèvent. Espace, Échap ou A
   pour la passer ; `Arc_Intro` dans la console pour la revoir.
-- **Une tour de cinq étages** : on se réveille au fond et on monte. Égouts engloutis (la pieuvre), Crypte gelée,
+- **Une tour de cinq étages** : on se réveille au fond et on monte. Égouts engloutis (la pieuvre), Crypte gelée (Micacaël),
   Forge noyée, Galerie des portraits (un gardien chacun), puis le Sommet à ciel ouvert, où attend le dragon. Un étage dure
   3 manches plus son boss. Le boss vaincu, un **escalier** s'ouvre : tout le groupe doit s'y tenir pour monter.
   Chaque étage a sa forme, son décor, ses monstres favoris, et cache un **coffre au trésor**.
@@ -53,6 +55,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **La Matriarche des égouts** (étage 1) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules
     dans l'eau près de vous, empoisonne les égouts et ne remonte à la surface que par moments.
     Tuer ses tentacules la blesse et la force à remonter. La foudre dans l'eau la frappe aussi.
+  - **Micacaël** (étage 2) : mi-homme, mi-merde. « Merde ! » lance des bombes puantes (80 %), « Nutella ! » des pots de
+    chocolat qui soignent (20 %). Il cogne, et son cri étourdit ceux qui restent dans le cercle. À la moitié de sa vie, il
+    devient un caca ailé et furieux : tout va plus vite, et il tourbillonne. Après, la tête lui tourne : c'est le moment de frapper.
   - **Vorgath, Fléau de Cendre** (étage 5, au sommet) : dragon qui tourne dans le ciel en crachant des traînées de feu,
     et qui se pose toutes les 5 à 30 secondes. C'est au sol qu'il est vulnérable ; le geler ou l'étourdir le retient.
   - Ensuite les manches continuent sans fin et les boss reviennent plus forts.
@@ -78,14 +83,15 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Sorts automatiques, oui ou non | | Croix vers le haut |
 | Choisir un héros ou une carte | Clic, ou 1 2 3 4 | Stick gauche ou croix, puis A |
 | Zoom | Molette | |
-| Carte (grande / petite) | M ou Tab | Bouton Menu |
-| Passer la cinématique | Espace, Échap ou Entrée | A |
+| Pause (reprendre, options, menu principal) | Échap | Start (bouton Menu) |
+| Carte (grande / petite) | M ou Tab | Croix vers le bas |
+| Passer la cinématique | Espace, Échap ou Entrée | A ou Start |
 | Couch coop : qui joue ? | J | Bouton Vue |
 | Rejoindre une partie en cours | | Start, sur une manette libre |
 | Menu debug | F2 | |
 
 Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
-F8 boss Matriarche, F9 boss Vorgath, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
+F8 boss Matriarche, F9 boss Vorgath, F12 boss Micacaël, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
 pour voir l'écran se couper et se recoller. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
 
 ## Installer et lancer (Windows)
@@ -149,8 +155,10 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcTypes` | Éléments, statuts, couleurs, outils d'affichage. |
 | `ArcCharacterBase` | Vie, statuts, **règles des éléments**, eau (nager / couler), escalade des rebords. |
 | `ArcHero` | Héros joué : caméra de haut, sorts (`ExecuteAbility`), niveaux, équipement. |
-| `ArcMonster` | Table des monstres et leur IA (alerte au sol puis frappe). |
+| `ArcMonster` | Table des monstres et leurs coups (alerte au sol puis frappe). |
+| `ArcPackCore` / `ArcPack` | Comportement de groupe : rangs autour des héros, contournement, distraits, monstre caché, caractère de chacun. Sans Unreal, mesuré par `Outils/ApercuIA`. |
 | `ArcBosses` | La Matriarche et Vorgath. |
+| `ArcMicacael` | Micacaël, ses deux phases, ses bombes puantes et ses pots de chocolat. |
 | `ArcProjectile` | Flèches, boules de feu, marteaux, crachats. |
 | `ArcZone` | Zones au sol : huile, feu, flaque, glace, poison, orage, pluie de flèches, sanctuaire, tentacules. |
 | `ArcWater` | Plans d'eau reliés : électrifiés ou empoisonnés ensemble. |

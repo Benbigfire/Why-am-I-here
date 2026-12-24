@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "ArcAbilities.h"
+#include "ArcBossBarCore.h"
 #include "ArcHUD.generated.h"
 
 class AArcHero;
@@ -56,6 +57,12 @@ private:
 	void DrawHero(AArcHero* Me, float Dt);
 	void DrawSlots(AArcHero* Me, float Dt);
 	void DrawMenus(AArcHero* Me);
+	/** Classement de fin de partie, centré sur Cx à partir de Y : ArcHUDScores.cpp. */
+	void DrawScores(float Cx, float Y, float MaxW);
+	/** Place que prendra DrawScores, pour poser des boutons dessous. */
+	float ScoresHeight(float MaxW) const;
+	/** Groupe tombé, ou tour vaincue (quelques secondes). */
+	bool ShouldShowScores() const;
 	// couch coop : ArcHUDCouch.cpp
 	void DrawHiddenHero(AArcHero* H);
 	void DrawCouchPanel(AArcHero* H, float Cx);
@@ -63,7 +70,10 @@ private:
 	// menu principal : ArcHUDMenu.cpp
 	void DrawMenu(class UArcMenu& Menu);
 	void DrawMenuScene(int32 Awake, float Dt);
+	/** Pause et défaite : le jeu assombri et le titre. Rend la hauteur où commencent les boutons. */
+	float DrawMenuOverlay(const class UArcMenu& Menu);
 	void DrawMenuSeats(const class UArcCouch& Couch);
+	void DrawFps();
 	void MenuPlaque(float X, float Y, float W, float H, bool bOn);
 	class AArcPlayerController* MenuController() const;
 	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
@@ -80,7 +90,12 @@ private:
 	void Icon(FName Name, float Cx, float Cy, float Size, const FLinearColor& Fallback, float Alpha = 1.f);
 	void Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FLinearColor& C);
 	void Key(const FString& S, float Cx, float Cy, float Scale = 1.f);
-	void DrawTop();
+	void DrawTop(float Dt);
+	/** Barre de vie à l'image du boss : ArcHUDBoss.cpp. Faux si elle n'a rien dessiné. */
+	bool DrawBossBar(const class AArcGameState& G, float Cx, float Room, float Dt);
+	/** Ligne sous la barre : ce que fait le boss. */
+	static FString BossStateLine(const class AArcCharacterBase& Boss);
+	void LoadBossImages(ArcBossBar::ETheme Theme);
 	void DrawDebug();
 	void DrawIntro(class AArcIntro* Intro);
 	void DrawMap(AArcHero* Me);
@@ -103,18 +118,25 @@ private:
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UTexture2D>> Textures;
 
+	// boss
+	ArcBossBar::FBar BossBar;
+	FString BossBarName;
+	int32 BossBarFloor = -1;
+
 	// héros
 	float ShownHealth = 1.f;
 	float LastHealth = 1.f;
 	float HurtFlash = 0.f;
 	float HappyLeft = 0.f;
 	int32 LastLevel = 0;
+	FName PortraitsOf; // classe dont les visages sont déjà chargés
 	float FeedY = 0.f;
 	TArray<float> ReadyPop;
 	TArray<bool> WasReady;
 
 	// menu principal : héros éveillés à l'image, fondu en cours
 	int32 MenuAwake = 0;
+	float ShownFps = 0.f;
 	int32 MenuAwakeOld = 0;
 	float MenuBlend = 1.f;
 	bool bMenuFont = false; // gros textes dans la police du menu (Content/Arc/Police/Menu.ttf)
@@ -125,6 +147,7 @@ private:
 	bool bMenuClass = false;
 	TWeakObjectPtr<AArcHero> MenuOwner;
 	double MenuSince = 0.0;
+	double LastChoosing = 0.0;
 	double MenuLast = 0.0;
 	float MenuDt = 0.f;
 	int32 HoverCard = INDEX_NONE;

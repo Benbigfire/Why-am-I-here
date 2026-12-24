@@ -53,6 +53,7 @@ void AArcWater::BeginPlay()
 	Glow->SetIntensityUnits(ELightUnits::Candelas);
 	Glow->SetAttenuationRadius(FMath::Max(S.X, S.Y) * 0.8f);
 	Glow->SetCastShadows(false);
+	Arc::SoftLight(Glow);
 	Glow->SetIntensity(0.f);
 	Glow->RegisterComponent();
 	Glow->SetWorldLocation(FVector(C.X, C.Y, SurfaceZ + 120.f));
@@ -165,9 +166,9 @@ void AArcWater::RefreshLook()
 	if (bLookShock)
 	{
 		Col = FLinearColor(0.6f, 0.6f, 0.2f);
-		GlowAmt = 6.f;
+		GlowAmt = 3.f;
 		LightCol = Arc::ElementColor(EArcElement::Lightning);
-		LightI = 120.f;
+		LightI = 60.f;
 	}
 	Arc::SetColor(SurfaceMID, Col, GlowAmt);
 	if (Glow)
@@ -196,6 +197,6 @@ void AArcWater::Tick(float DeltaSeconds)
 	}
 	if (bShock && Glow)
 	{
-		Glow->SetIntensity(FMath::FRandRange(40.f, 160.f));
+		Glow->SetIntensity(60.f + 15.f * FMath::Sin(Phase * 12.f)); // au hasard, toute la salle clignotait
 	}
 }

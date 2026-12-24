@@ -28,6 +28,10 @@ public:
 	void NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Killer);
 	/** Le jeu s'arrête pour tout le groupe tant qu'un joueur choisit sa capacité. */
 	void UpdateChoicePause();
+	/** « Recommencer » sur l'écran de défaite. */
+	void AskRestart() { bRestartAsked = true; }
+	/** Pas de cinématique : la première manche n'attend pas sa durée. */
+	void SkipIntroWait();
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
 private:
@@ -43,6 +47,8 @@ private:
 	void SpawnTreasure();
 	void ClearFloor();
 	void SpawnFromQueue();
+	/** Quand il ne reste que le monstre caché : un indice sur la carte, puis il vient. La manche ne reste jamais bloquée. */
+	void HurryLurker(float DeltaSeconds);
 	void RefreshOil();
 	float HealthScale() const;
 	float DamageScale() const;
@@ -56,8 +62,12 @@ private:
 
 	TArray<EArcMonsterKind> Queue;
 	float SpawnCd = 0.f;
+	int32 ChampionsLeft = 0;  // champions encore à venir dans cette manche
+	bool bWantLurker = false; // très rare : un monstre de cette manche ira se cacher
+	float LurkerAlone = 0.f;
 	double NextPhase = 0.0;
 	bool bWaitingNext = true;
+	bool bRestartAsked = false;
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;
 	int32 BossesBeaten = 0;
 	float DescendHold = 0.f;

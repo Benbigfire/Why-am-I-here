@@ -1,8 +1,12 @@
 #include "ArcMenu.h"
 #include "ArcCouch.h"
+#include "ArcDeck.h"
+#include "ArcGameMode.h"
+#include "ArcGameState.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
 #include "ArcSound.h"
+#include "ArcTypes.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -12,6 +16,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -71,9 +76,17 @@ bool UArcMenu::IsOpen(const UObject* Context)
 	return M && M->bOpen;
 }
 
+bool UArcMenu::IsTestRun()
+{
+	// espace ajoutée devant : Unreal retire le nom du projet, le paramètre peut donc venir en premier
+	return (FString(TEXT(" ")) + FCommandLine::Get()).Contains(TEXT(" -Arc"));
+}
+
 void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	Collection.InitializeDependency(UArcDeck::StaticClass()); // les choix du joueur passent après les réglages de la console
+	Graphics.Load();
 	if (GConfig)
 	{
 		GConfig->GetString(MenuSection, TEXT("Adresse"), Address, GGameUserSettingsIni);
@@ -111,9 +124,11 @@ bool UArcMenu::OpenAtStart(AArcPlayerController* PC)
 {
 	const UWorld* W = PC ? PC->GetWorld() : nullptr;
 	const bool bLocal = W && W->GetNetMode() == NM_Standalone;
-	// espace ajoutée devant : Unreal retire le nom du projet, le paramètre peut donc venir en premier
-	const bool bTest = (FString(TEXT(" ")) + FCommandLine::Get()).Contains(TEXT(" -Arc"));
-	if (!bLocal || bTest)
+	const bool bAsked = bToFront;
+	bToFront = false;
+	bRestarting = false;
+	Home = EArcMenuPage::Root;
+	if (!bLocal || (IsTestRun() && !bAsked))
 	{
 		// partie en ligne en route : on ne revient au menu que si elle s'arrête
 		bOpen = false;
@@ -141,7 +156,9 @@ void UArcMenu::Refresh()
 	if (!bOpen || !PC) return;
 	UArcCouch* Couch = UArcCouch::Get(PC);
 	if (Couch) Couch->SetMenuOpen(true);
-	if (!UGameplayStatics::IsGamePaused(PC)) UGameplayStatics::SetGamePaused(PC, true);
+	// en ligne, la partie continue pour les autres
+	const bool bAlone = PC->GetNetMode() == NM_Standalone;
+	if (bAlone && !UGameplayStatics::IsGamePaused(PC)) UGameplayStatics::SetGamePaused(PC, true);
 
 	if (Page == EArcMenuPage::Couch)
 	{
@@ -155,10 +172,93 @@ void UArcMenu::Play()
 {
 	AArcPlayerController* PC = Controller();
 	if (!bOpen || !PC) return;
+	Close();
+	if (AArcIntro::Start(PC, false)) return;
+	// cinématique déjà vue : pas la peine d'attendre sa durée avant la première manche
+	if (AArcGameMode* GM = PC->GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->SkipIntroWait();
+}
+
+void UArcMenu::Close()
+{
+	AArcPlayerController* PC = Controller();
 	bOpen = false;
+	bConfirm = false;
+	if (!PC) return;
 	if (UArcCouch* Couch = UArcCouch::Get(PC)) Couch->SetMenuOpen(false);
-	UGameplayStatics::SetGamePaused(PC, false);
-	AArcIntro::Start(PC, false);
+	if (PC->GetNetMode() == NM_Standalone) UGameplayStatics::SetGamePaused(PC, false);
+}
+
+// ------------------------------------------------------------------------------------------------
+// En partie : pause et défaite
+// ------------------------------------------------------------------------------------------------
+
+void UArcMenu::Open(EArcMenuPage NewHome)
+{
+	bOpen = true;
+	Home = NewHome;
+	OpenedAt = FPlatformTime::Seconds();
+	Notice.Reset();
+	Show(Home);
+	Refresh();
+}
+
+void UArcMenu::OpenPause()
+{
+	const AArcPlayerController* PC = Controller();
+	const UArcCouch* Couch = UArcCouch::Get(PC);
+	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return;
+	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
+	if (G && G->Phase == EArcPhase::Defeat) return; // l'écran de défaite arrive
+	Open(EArcMenuPage::Pause);
+}
+
+void UArcMenu::WatchDefeat()
+{
+	const AArcPlayerController* PC = Controller();
+	const AArcGameState* G = PC ? PC->GetWorld()->GetGameState<AArcGameState>() : nullptr;
+	if (!G || bToFront) return;
+	if (G->Phase != EArcPhase::Defeat)
+	{
+		bRestarting = false;
+		if (bOpen && Home == EArcMenuPage::Defeat) Close(); // l'hôte a relancé la partie
+		return;
+	}
+	if (bRestarting || IsTestRun() || (bOpen && Home != EArcMenuPage::Pause)) return;
+	const UArcCouch* Couch = UArcCouch::Get(PC);
+	if (Couch && Couch->IsLobbyOpen()) return;
+	// PhaseEnd : le temps de voir le héros tomber
+	if (Arc::Now(PC) >= G->PhaseEnd) Open(EArcMenuPage::Defeat);
+}
+
+void UArcMenu::Restart()
+{
+	AArcPlayerController* PC = Controller();
+	AArcGameMode* GM = PC ? PC->GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr;
+	if (!GM) return;
+	bRestarting = true;
+	Close();
+	GM->AskRestart();
+}
+
+void UArcMenu::ToFront()
+{
+	AArcPlayerController* PC = Controller();
+	if (!PC) return;
+	SaveOptions();
+	bToFront = true;
+	Home = EArcMenuPage::Root;
+	Show(EArcMenuPage::Root);
+	// une seule place : le menu principal redemande qui joue
+	if (UArcCouch* Couch = UArcCouch::Get(PC)) Couch->Reset();
+	// recharge la carte en local ; en ligne, cela quitte aussi la partie
+	const FString Map = UWorld::RemovePIEPrefix(PC->GetWorld()->GetOutermost()->GetName());
+	PC->ClientTravel(Map, TRAVEL_Absolute);
+}
+
+bool UArcMenu::IsFresh() const
+{
+	// on tapait encore sur les boutons quand le groupe est tombé : ça ne choisit rien
+	return Home == EArcMenuPage::Defeat && FPlatformTime::Seconds() - OpenedAt < 0.8;
 }
 
 void UArcMenu::Join()
@@ -206,8 +306,35 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Volume, TEXT("Son"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(Volume * 100.f)) });
 		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::Graphics, TEXT("Graphismes") });
+		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
+		break;
+	}
+	case EArcMenuPage::Graphics:
+	{
+		const FArcGraphics& G = Graphics;
+		Items.Add({ A::Quality, TEXT("Qualité"), FArcGraphics::QualityName(G.Quality) });
+		Items.Add({ A::Resolution, TEXT("Résolution"), G.Resolution > 0 ? FString::Printf(TEXT("%d %%"), G.Resolution) : FString(TEXT("Automatique")) });
+		Items.Add({ A::Shadows, TEXT("Ombres"), FArcGraphics::ShadowName(G.Shadows) });
+		Items.Add({ A::Light, TEXT("Lumière"), G.bRichLight ? TEXT("Réaliste") : TEXT("Simple") });
+		Items.Add({ A::MaxFps, TEXT("Limite d'images"), G.MaxFps > 0 ? FString::Printf(TEXT("%d / s"), G.MaxFps) : FString(TEXT("Aucune")) });
+		Items.Add({ A::VSync, TEXT("Synchro verticale"), G.bVSync ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::ShowFps, TEXT("Compteur d'images"), G.bShowFps ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Fullscreen, TEXT("Plein écran"), IsFullscreen() ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
+		break;
+	}
+	case EArcMenuPage::Pause:
+		Items.Add({ A::Resume, TEXT("Reprendre") });
+		Items.Add({ A::Options, TEXT("Options") });
+		Items.Add({ A::ToFront, bConfirm ? TEXT("Oui, quitter") : TEXT("Menu principal") });
+		break;
+	case EArcMenuPage::Defeat:
+	{
+		// en ligne, seul l'hôte peut relancer la partie
+		const AArcPlayerController* PC = Controller();
+		if (PC && PC->GetNetMode() != NM_Client) Items.Add({ A::Restart, TEXT("Recommencer") });
+		Items.Add({ A::ToFront, TEXT("Menu principal") });
 		break;
 	}
 	case EArcMenuPage::Couch:
@@ -219,6 +346,7 @@ void UArcMenu::Rebuild()
 void UArcMenu::Show(EArcMenuPage NewPage)
 {
 	Page = NewPage;
+	bConfirm = false;
 	Selected = 0;
 	Hovered = INDEX_NONE;
 	Rebuild();
@@ -228,6 +356,11 @@ void UArcMenu::Show(EArcMenuPage NewPage)
 void UArcMenu::Select(int32 Index)
 {
 	if (!Items.IsValidIndex(Index)) return;
+	if (bConfirm && Index != Selected)
+	{
+		bConfirm = false;
+		Rebuild();
+	}
 	Selected = Index;
 	if (Items[Index].Awake > 0) Awake = Items[Index].Awake;
 }
@@ -245,10 +378,11 @@ bool UArcMenu::IsTyping() const
 
 void UArcMenu::Back()
 {
-	if (Page == EArcMenuPage::Root) return;
+	if (Page == EArcMenuPage::Pause) Close();
+	if (Page == Home) return;
 	SaveOptions();
 	Notice.Reset();
-	Show(EArcMenuPage::Root);
+	Show(Page == EArcMenuPage::Graphics ? EArcMenuPage::Options : Home);
 }
 
 void UArcMenu::Activate(int32 Direction)
@@ -308,6 +442,18 @@ void UArcMenu::Activate(int32 Direction)
 		if (IConsoleVariable* V = StopMotionVar()) V->Set(V->GetInt() == 0 ? 1 : 0, ECVF_SetByConsole);
 		Rebuild();
 		break;
+	case EArcMenuAction::Graphics:
+		Show(EArcMenuPage::Graphics);
+		break;
+	case EArcMenuAction::Quality:
+	case EArcMenuAction::Resolution:
+	case EArcMenuAction::Shadows:
+	case EArcMenuAction::Light:
+	case EArcMenuAction::MaxFps:
+	case EArcMenuAction::VSync:
+	case EArcMenuAction::ShowFps:
+		ChangeGraphics(Items[Selected].Action, Direction);
+		break;
 	case EArcMenuAction::Fullscreen:
 		// dans l'éditeur, la fenêtre de jeu appartient à Unreal : le réglage ne vaut que pour le jeu lancé seul
 		if (UGameUserSettings* S = GEngine && !GIsEditor ? GEngine->GetGameUserSettings() : nullptr)
@@ -320,7 +466,51 @@ void UArcMenu::Activate(int32 Direction)
 	case EArcMenuAction::Back:
 		Back();
 		break;
+	case EArcMenuAction::Resume:
+		Close();
+		break;
+	case EArcMenuAction::Restart:
+		Restart();
+		break;
+	case EArcMenuAction::ToFront:
+		if (Page == EArcMenuPage::Pause && !bConfirm)
+		{
+			bConfirm = true; // la partie sera perdue : on demande une fois
+			Rebuild();
+		}
+		else ToFront();
+		break;
 	}
+}
+
+void UArcMenu::ChangeGraphics(EArcMenuAction Action, int32 Direction)
+{
+	// gauche et droite s'arrêtent au bout de la liste ; un clic ou A repart au début
+	auto Step = [Direction](int32 At, int32 Num)
+	{
+		return Direction == 0 ? (At + 1) % Num : FMath::Clamp(At + Direction, 0, Num - 1);
+	};
+	auto Next = [&Step](const TArray<int32>& Choices, int32 Now)
+	{
+		return Choices[Step(FMath::Max(0, Choices.Find(Now)), Choices.Num())];
+	};
+	switch (Action)
+	{
+	case EArcMenuAction::Quality: Graphics.SetQuality(Step(Graphics.Quality, 4)); break;
+	case EArcMenuAction::Resolution: Graphics.Resolution = Next({ 0, 50, 60, 70, 80, 90, 100 }, Graphics.Resolution); break;
+	case EArcMenuAction::Shadows: Graphics.Shadows = Step(Graphics.Shadows, 4); break;
+	case EArcMenuAction::Light: Graphics.bRichLight = !Graphics.bRichLight; break;
+	case EArcMenuAction::MaxFps: Graphics.MaxFps = Next({ 0, 30, 40, 60, 90, 120 }, Graphics.MaxFps); break;
+	case EArcMenuAction::VSync: Graphics.bVSync = !Graphics.bVSync; break;
+	case EArcMenuAction::ShowFps:
+		// le compteur seul ne remplace pas les réglages automatiques
+		Graphics.bShowFps = !Graphics.bShowFps;
+		Rebuild();
+		return;
+	default: return;
+	}
+	Graphics.Commit();
+	Rebuild();
 }
 
 void UArcMenu::SaveOptions() const
@@ -330,6 +520,7 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetString(MenuSection, TEXT("Adresse"), *Address, GGameUserSettingsIni);
 	GConfig->SetFloat(MenuSection, TEXT("Son"), Volume, GGameUserSettingsIni);
 	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
+	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
@@ -347,6 +538,7 @@ bool UArcMenu::HasFocus() const
 bool UArcMenu::HandleClick()
 {
 	if (!bOpen || Page == EArcMenuPage::Couch || !HasFocus() || !Items.IsValidIndex(Hovered)) return false;
+	if (IsFresh()) return true;
 	Select(Hovered);
 	if (!IsTyping()) Activate(0);
 	return true;
@@ -363,6 +555,11 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	const bool bAccept = K == EKeys::Enter || (K == EKeys::SpaceBar && !IsTyping()) || K == EKeys::Gamepad_FaceButton_Bottom || K == EKeys::Gamepad_Special_Right;
 	const bool bBack = K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right;
 
+	if (Page == EArcMenuPage::Pause && K == EKeys::Gamepad_Special_Right)
+	{
+		if (!E.IsRepeat()) Close(); // Start ouvre et referme
+		return true;
+	}
 	if (bUp || bDown)
 	{
 		if (Items.Num() > 0) Select((Selected + (bDown ? 1 : Items.Num() - 1)) % Items.Num());
@@ -370,14 +567,16 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	}
 	if (bLeft || bRight)
 	{
-		if (Page == EArcMenuPage::Options && Items.IsValidIndex(Selected) && Items[Selected].Action != EArcMenuAction::Back) Activate(bLeft ? -1 : 1);
+		// seules les lignes qui affichent un réglage se changent à gauche et à droite
+		const bool bSetting = Items.IsValidIndex(Selected) && !Items[Selected].Value.IsEmpty();
+		if (bSetting) Activate(bLeft ? -1 : 1);
 		// Options et Quitter sont côte à côte
 		else if (Page == EArcMenuPage::Root && Items[Selected].bSmall) Select(bLeft ? 3 : 4);
 		return true;
 	}
 	if (bAccept)
 	{
-		if (!E.IsRepeat()) Activate(0);
+		if (!E.IsRepeat() && !IsFresh()) Activate(0);
 		return true;
 	}
 	if (bBack)

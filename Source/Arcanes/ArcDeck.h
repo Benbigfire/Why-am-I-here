@@ -14,5 +14,10 @@ class ARCANES_API UArcDeck : public UGameInstanceSubsystem
 public:
 	static bool IsDeck();
 
+	/** Éclairage allégé : braseros sans ombres, moins de petites lumières. Vrai sur Deck ; le menu le change avec la
+	 *  qualité « Légère ». Les lumières de la salle suivent au prochain étage. */
+	static bool IsFast();
+	static void SetFast(bool bFast);
+
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 };

@@ -1,5 +1,6 @@
 ﻿// Moteur des effets : crée les pièces, les anime, et aiguille chaque appel vers la bonne famille.
 #include "ArcFx.h"
+#include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"
@@ -50,6 +51,7 @@ void AArcFx::AddLight(const FLinearColor& Color, float Radius, float Intensity, 
 	Light->SetAttenuationRadius(Radius);
 	Light->SetLightColor(Color);
 	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
 	Light->RegisterComponent();
 	LightPeak = Intensity;
 }

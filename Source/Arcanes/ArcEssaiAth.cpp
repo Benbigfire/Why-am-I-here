@@ -5,6 +5,7 @@
 #include "ArcHUD.h"
 #include "ArcIntro.h"
 #include "ArcMonster.h"
+#include "ArcPlayerState.h"
 #include "ArcPlayerController.h"
 #include "ArcStatusComponent.h"
 #include "Engine/World.h"
@@ -74,7 +75,8 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) return;
 #endif
 	if (Real < Until) return;
-	if (!bCoop) Solo(PC, H);
+	if (ClassName == TEXT("boss")) Bosses(PC, H);
+	else if (!bCoop) Solo(PC, H);
 	else if (HasAuthority() && GetNetMode() != NM_Client) Host(PC, H);
 	else Guest(PC, H);
 }
@@ -212,7 +214,64 @@ void AArcEssaiAth::Solo(AArcPlayerController* PC, AArcHero* H)
 	}
 	case 15: H->Equip(TEXT("relique_tonnerre")); H->Equip(TEXT("trident")); Next(0.8); break;
 	case 16: Check(K.Abilities[ArcData::RelicSlot].IsValid(), TEXT("relique sur D")); Photo(TEXT("8_relique")); Next(0.6); break;
+	case 17: // score : la vie vraiment perdue + le bonus d'élimination, puis une chute à la défaite
+	{
+		PC->Arc_Manche(1);
+		const AArcPlayerState* S = AArcPlayerState::Of(H);
+		Check(S != nullptr, TEXT("le joueur a un score"));
+		AArcMonster* M = AArcMonster::SpawnMonster(W, EArcMonsterKind::Gobelin, H->GetActorLocation() + FVector(300, 0, 0));
+		if (S && M)
+		{
+			const int32 Before = S->GetPoints(), Want = FMath::RoundToInt32(M->GetHealth()) + AArcPlayerState::KillPoints;
+			FArcHit Hit;
+			Hit.Damage = 100000.f;
+			M->ReceiveHit(Hit, H);
+			Check(M->IsDead() && FMath::Abs(S->GetPoints() - Before - Want) <= 1, FString::Printf(TEXT("score : +%d pour un gobelin (attendu %d)"), S->GetPoints() - Before, Want));
+		}
+		H->Kill(nullptr);
+		Next(1.5);
+		break;
+	}
+	case 18:
+	{
+		const AArcGameState* G = W->GetGameState<AArcGameState>();
+		const AArcPlayerState* S = AArcPlayerState::Of(H);
+		Check(G && G->Phase == EArcPhase::Defeat && S && S->GetFalls() == 1, TEXT("defaite : une chute comptee, classement affiche"));
+		Photo(TEXT("9_score"));
+		Next(0.6);
+		break;
+	}
 	default: Finish(); break;
+	}
+}
+
+// Les barres de vie des boss (-ArcEssaiAth=boss) : pour chacun, une photo à l'arrivée, blessé, presque mort, vaincu.
+void AArcEssaiAth::Bosses(AArcPlayerController* PC, AArcHero* H)
+{
+	static const TCHAR* Names[] = { TEXT("pieuvre"), TEXT("micacael"), TEXT("forge"), TEXT("conservateur"), TEXT("dragon") };
+	if (H->NeedsClassChoice()) { H->ChooseClass(1); H->bGodMode = true; Next(1.0); Step = 0; return; }
+	if (H->GetOffers().Num() > 0) { H->ChooseOffer(0); return; } // les niveaux gagnés mettent le jeu en pause
+	const int32 Which = Step / 5;
+	if (Which >= int32(UE_ARRAY_COUNT(Names))) { Finish(); return; }
+	const FString Name = Names[Which];
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	AArcCharacterBase* Boss = G ? G->Boss.Get() : nullptr;
+	const auto WoundTo = [&](float Pct)
+	{
+		for (int32 i = 0; i < 200 && Boss && !Boss->IsDead() && Boss->GetHealthPct() > Pct; ++i)
+		{
+			FArcHit Hit;
+			Hit.Damage = Boss->GetMaxHealth() * 0.03f;
+			Boss->ReceiveHit(Hit, H);
+		}
+	};
+	switch (Step % 5)
+	{
+	case 0: PC->Arc_Boss(Name); Next(6.0); break;
+	case 1: Check(Boss != nullptr, Name + TEXT(" : le boss est la")); Photo(*(Name + TEXT("_1"))); Next(0.3); break;
+	case 2: WoundTo(0.45f); Next(3.0); break;
+	case 3: Photo(*(Name + TEXT("_2"))); WoundTo(0.12f); Next(0.9); break;
+	default: if (Boss) Boss->Kill(H); Photo(*(Name + TEXT("_3"))); Next(3.0); break;
 	}
 }
 

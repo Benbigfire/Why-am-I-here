@@ -1,6 +1,7 @@
 #include "ArcCouch.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
+#include "ArcMenu.h"
 #include "ArcPlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
@@ -296,6 +297,15 @@ void UArcCouch::ConfirmLobby()
 	ApplySeats(New);
 }
 
+void UArcCouch::Reset()
+{
+	CloseLobby();
+	FArcSeat Me;
+	Me.bKeyboard = true; // une place au clavier seule : partie solo, Unreal gère tout
+	ApplySeats({ Me });
+	SoloPad = INPUTDEVICEID_NONE;
+}
+
 void UArcCouch::SetMenuOpen(bool bOpen)
 {
 	if (bOpen && !bMenuOpen) ReleaseInputs();
@@ -517,8 +527,8 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 		ColumnOf.Add(Column);
 	}
 	const bool bChoice = All.ContainsByPredicate([](const AArcHero* H) { return H->NeedsClassChoice() || H->GetOffers().Num() > 0; });
-	// les cartes et « Qui joue ? » prennent toute l'image
-	Couch->ApplyScreen(bSplitNow && !bChoice && !Couch->IsLobbyOpen(), ColumnOf);
+	// les cartes, « Qui joue ? », la pause et la défaite prennent toute l'image
+	Couch->ApplyScreen(bSplitNow && !bChoice && !Couch->IsLobbyOpen() && !UArcMenu::IsOpen(this), ColumnOf);
 
 	if (bSplitNow)
 	{

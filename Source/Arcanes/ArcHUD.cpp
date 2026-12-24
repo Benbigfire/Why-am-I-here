@@ -4,6 +4,7 @@
 #include "ArcMenu.h"
 #include "ArcMonster.h"
 #include "ArcBosses.h"
+#include "ArcMicacael.h"
 #include "ArcGameState.h"
 #include "ArcPickup.h"
 #include "ArcStatusComponent.h"
@@ -15,6 +16,8 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
@@ -108,6 +111,11 @@ void AArcHUD::DrawHUD()
 		bMenuOpen = false;
 		return;
 	}
+	ON_SCOPE_EXIT { if (bPrimary) DrawFps(); }; // par-dessus tout, menus compris
+	if (bPrimary)
+	{
+		if (UArcMenu* Watch = UArcMenu::Get(this)) Watch->WatchDefeat();
+	}
 	if (UArcMenu* Menu = UArcMenu::IsOpen(this) ? UArcMenu::Get(this) : nullptr)
 	{
 		if (bPrimary) DrawMenu(*Menu);
@@ -128,13 +136,19 @@ void AArcHUD::DrawHUD()
 
 	DrawWorldBars(bShared ? nullptr : Me); // image commune : le nom de chacun est affiché
 
-	// textes flottants (dégâts, réactions)
+	// des cartes à choisir dans cette vue : vrai dès leur première image, alors que bMenuOpen ne change qu'en les dessinant
+	const auto HasCards = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const bool bChoosing = bMenuOpen || (bShared ? CouchPCs.ContainsByPredicate([&HasCards](const AArcPlayerController* P) { return HasCards(P->GetHero()); }) : HasCards(Me));
+	if (bChoosing) LastChoosing = FPlatformTime::Seconds();
+
+	// textes flottants (dégâts, réactions) ; pendant un choix ils attendent, sinon « Niveau 7 » reste figé sous les cartes
 	for (int32 i = Floats.Num() - 1; i >= 0; --i)
 	{
 		FFloat& F = Floats[i];
 		F.Age += Dt;
 		const float Life = F.bBig ? 1.4f : 0.9f;
 		if (F.Age > Life) { Floats.RemoveAt(i); continue; }
+		if (bChoosing) continue;
 		FVector S;
 		if (!ToView(F.Loc + FVector(0, 0, F.Age * 120.f), S, 60.f * U)) continue;
 		FLinearColor C = F.Color;
@@ -143,7 +157,10 @@ void AArcHUD::DrawHUD()
 		Txt(F.Text, S.X, S.Y, C, F.bBig ? MediumPx : SmallPx, (F.bBig ? 1.2f : 1.05f) * U * Pop, true);
 	}
 
-	if (!bMenuOpen) DrawTop(); // le titre du menu prend sa place
+	// le titre du menu prend la place du haut, dès l'image où il s'ouvre (bMenuOpen ne change qu'à la fin de celle-ci)
+	const auto MustChoose = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const bool bMenuNow = bShared ? CouchPCs.ContainsByPredicate([&](const AArcPlayerController* P) { return MustChoose(P->GetHero()); }) : MustChoose(Me);
+	if (!bMenuOpen && !bMenuNow) DrawTop(Dt);
 	DrawMap(Me);
 
 	// à qui le tour de choisir : sur l'image commune, un joueur à la fois
@@ -172,7 +189,8 @@ void AArcHUD::DrawHUD()
 			DrawHero(Me, Dt);
 			DrawSlots(Me, Dt);
 		}
-		if (Me->IsDead())
+		const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+		if (Me->IsDead() && !(G && G->Phase == EArcPhase::Defeat))
 		{
 			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
@@ -185,7 +203,7 @@ void AArcHUD::DrawHUD()
 		Feed[i].Age += Dt;
 		if (Feed[i].Age > 7.f) { Feed.RemoveAt(i); continue; }
 	}
-	for (int32 i = 0; i < Feed.Num() && !bMenuOpen; ++i)
+	for (int32 i = 0; i < Feed.Num() && !bChoosing; ++i)
 	{
 		FLinearColor C = Feed[i].Color;
 		C.A = FMath::Clamp(7.f - Feed[i].Age, 0.f, 1.f);
@@ -194,7 +212,7 @@ void AArcHUD::DrawHUD()
 
 	// annonce centrale
 	AnnAge += Dt;
-	if (AnnAge < 4.f && !bMenuOpen)
+	if (AnnAge < 4.f && !bChoosing)
 	{
 		const float A = FMath::Clamp(FMath::Min(AnnAge * 4.f, (4.f - AnnAge) * 1.5f), 0.f, 1.f);
 		FLinearColor C = AnnColor; C.A = A;
@@ -203,12 +221,16 @@ void AArcHUD::DrawHUD()
 		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.2f + 52 * U, S, MediumPx, 0.9f * U, true);
 	}
 
+	// le classement attend la fin des choix, sans clignoter entre deux niveaux gagnés d'un coup ; sa durée ne passe pas pendant la pause
+	const bool bChoiceOver = FPlatformTime::Seconds() - LastChoosing > 0.4 && !GetWorld()->IsPaused();
+	if (bChoiceOver && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
+
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
 	if (HelpAge < 14.f && Me && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
-		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix haut : sorts automatiques")
-			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte"),
+		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix haut : sorts automatiques · Start : pause")
+			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · M : carte · Échap : pause"),
 			Canvas->ClipX * 0.5f, Canvas->ClipY - 252 * U, C, SmallPx, 1.f * U, true);
 	}
 
@@ -294,7 +316,15 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	}
 }
 
-void AArcHUD::DrawTop()
+FString AArcHUD::BossStateLine(const AArcCharacterBase& Boss)
+{
+	if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(&Boss)) return O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
+	if (const AArcBossDragon* D = Cast<AArcBossDragon>(&Boss)) return D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
+	if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(&Boss)) return Mi->GetStateLine();
+	return FString();
+}
+
+void AArcHUD::DrawTop(float Dt)
 {
 	AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	if (!G) return;
@@ -327,6 +357,7 @@ void AArcHUD::DrawTop()
 	Line = FString::Printf(TEXT("Étage %d  ·  "), G->Floor) + Line;
 	Txt(Line, Cx, 18 * U, Parchment, SmallPx, 1.15f * U, true);
 
+	if (DrawBossBar(*G, Cx, bNarrowView ? Room : Canvas->ClipX, Dt)) return;
 	if (G->Boss && !G->Boss->IsDead())
 	{
 		const float W = bNarrowView ? FMath::Min(660.f * U, Room - 24.f * U) : 660.f * U;
@@ -334,10 +365,7 @@ void AArcHUD::DrawTop()
 		Txt(G->BossName, Cx, Y, FLinearColor(1.f, 0.75f, 0.45f), MediumPx, 0.85f * U, true);
 		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y + 30 * U, W, 36 * U);
 		Fill(Cx - W * 0.5f + 7 * U, Y + 36 * U, W - 14 * U, 24 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
-		FString State;
-		if (AArcBossOctopus* O = Cast<AArcBossOctopus>(G->Boss)) State = O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
-		if (AArcBossDragon* D = Cast<AArcBossDragon>(G->Boss)) State = D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
-		Txt(State, Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
+		Txt(BossStateLine(*G->Boss), Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
 	}
 }
 
@@ -346,7 +374,7 @@ void AArcHUD::DrawDebug()
 	const TCHAR* Lines[] = {
 		TEXT("DEBUG  (F2 pour fermer)"),
 		TEXT("F3 mode dieu · F4 monstre au curseur · F5 niveau +1 · F6 manche suivante"),
-		TEXT("F7 objet au hasard · F8 boss Matriarche · F9 boss Vorgath · F10 étage suivant"),
+		TEXT("F7 objet au hasard · F8 boss Matriarche · F9 boss Vorgath · F12 boss Micacaël · F10 étage suivant"),
 		TEXT("Console (touche ²) : Arc_Aide pour toutes les commandes"),
 		TEXT("Arc_Monstre <type> · Arc_Statut <statut> · Arc_Element <élément> · Arc_Classe <classe>"),
 		TEXT("Arc_Objet <id> · Arc_Manche <n> · Arc_Tuer · Arc_Heberger · Arc_Rejoindre <ip>"),
@@ -564,7 +592,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 		{
-			if (It->IsDead()) continue;
+			if (It->IsDead() || It->bLurking) continue;
 			const FVector L = It->GetActorLocation();
 			if (!It->bBoss && FVector::Dist2D(L, Me->GetActorLocation()) > 1800.f) continue;
 			const FVector2D P = ToMap(L);

@@ -131,8 +131,8 @@ void UArcModel::Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offs
 	if (!C) return;
 	// Rot et Offset sont donnés dans le repère du personnage (+X avant, +Y droite), puis ramenés dans celui du maillage.
 	const FQuat& Q = MeshToActor();
-	C->SetRelativeRotation(Q.Inverse() * Rot.Quaternion() * Q);
-	C->SetRelativeLocation(Pivots.FindRef(FName(Name)) + Q.UnrotateVector(Offset));
+	// en un seul appel : chaque déplacement recalcule aussi toutes les pièces attachées dessous
+	C->SetRelativeLocationAndRotation(Pivots.FindRef(FName(Name)) + Q.UnrotateVector(Offset), Q.Inverse() * Rot.Quaternion() * Q);
 	C->SetRelativeScale3D(Scale);
 }
 

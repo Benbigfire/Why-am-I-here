@@ -5,6 +5,7 @@
 #include "ArcRules.h"
 #include "ArcZone.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcGameMode.h"
 #include "ArcSound.h"
 #include "ArcIntro.h"
@@ -1191,7 +1192,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		for (AArcCharacterBase* C : ArcRules::CharactersIn(W, GetActorLocation(), A.Radius, 400.f))
 		{
 			if (IsEnemyOf(C)) continue;
-			C->Heal(A.Heal);
+			AArcPlayerState::CreditHeal(this, C, C->Heal(A.Heal));
 			if (A.bCleanse)
 			{
 				for (EArcStatus S : { EArcStatus::Burning, EArcStatus::Poisoned, EArcStatus::Frozen, EArcStatus::Stunned, EArcStatus::Chilled, EArcStatus::Bleeding })

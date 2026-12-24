@@ -4,8 +4,10 @@
 #include "ArcWater.h"
 #include "ArcRules.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
+#include "ArcDeck.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -71,6 +73,7 @@ void AArcCharacterBase::BeginPlay()
 	StatusLight->SetIntensityUnits(ELightUnits::Candelas);
 	StatusLight->SetAttenuationRadius(500.f);
 	StatusLight->SetCastShadows(false);
+	Arc::SoftLight(StatusLight);
 	StatusLight->SetIntensity(0.f);
 	StatusLight->RegisterComponent();
 }
@@ -203,6 +206,7 @@ void AArcCharacterBase::Douse()
 	NextDouse = T + 1.0;
 
 	const float Amount = FMath::RoundToFloat(bBoss ? MaxHealth * 0.15f : FMath::Max(40.f, MaxHealth * 0.8f));
+	AArcPlayerState::CreditDamage(LastHitBy.Get(), this, FMath::Min(Health, Amount));
 	if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
 	++HurtCounter;
 	OnRep_Hurt();
@@ -326,6 +330,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	const float Amount = FMath::RoundToFloat(H.Damage * M);
 	if (Amount > 0.f)
 	{
+		AArcPlayerState::CreditDamage(Source, this, FMath::Min(Health, Amount));
 		if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
 		if (Source) LastHitBy = Source;
 		if (!H.bDot)
@@ -389,15 +394,16 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	return Amount;
 }
 
-void AArcCharacterBase::Heal(float Amount, bool bShowText)
+float AArcCharacterBase::Heal(float Amount, bool bShowText)
 {
-	if (!HasAuthority() || bDead || Amount <= 0.f) return;
+	if (!HasAuthority() || bDead || Amount <= 0.f) return 0.f;
 	const float Before = Health;
 	Health = FMath::Min(MaxHealth, Health + Amount);
 	if (bShowText && Health - Before >= 1.f)
 	{
 		FloatText(FString::Printf(TEXT("+%d"), int32(Health - Before)), FLinearColor(0.45f, 1.f, 0.45f));
 	}
+	return Health - Before;
 }
 
 void AArcCharacterBase::Kill(AArcCharacterBase* Killer)
@@ -658,6 +664,7 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 		(void)El;
 		AArcCharacterBase* Src = LastHitBy.Get();
 		// le dégât sur la durée ignore l'armure et les multiplicateurs du lanceur
+		AArcPlayerState::CreditDamage(Src, this, FMath::Min(Health, H.Damage));
 		if (!bGodMode) Health = FMath::Max(0.f, Health - H.Damage);
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{
@@ -676,11 +683,11 @@ void AArcCharacterBase::UpdateTint(float Dt)
 	float Glow = 0.f;
 	FLinearColor LightCol = FLinearColor::Black;
 	float LightI = 0.f;
-	const float Flick = 0.6f + 0.4f * FMath::Sin(TintPhase * 22.f);
+	const float Flick = 0.85f + 0.15f * FMath::Sin(TintPhase * 8.f); // plus vite et plus fort, un groupe en feu devenait un stroboscope
 
 	if (HasStatus(EArcStatus::Frozen)) { Over = FLinearColor(0.75f, 0.95f, 1.f, 0.85f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
-	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 4.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 60.f * Flick; }
-	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 6.f * Flick; LightCol = Over; LightI = 70.f * Flick; }
+	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 2.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 35.f * Flick; }
+	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 2.5f * Flick; LightCol = Over; LightI = 35.f * Flick; }
 	else if (HasStatus(EArcStatus::Poisoned)) { Over = FLinearColor(0.4f, 1.f, 0.2f, 0.4f); Glow = 1.f; LightCol = Over; LightI = 8.f; }
 	else if (HasStatus(EArcStatus::Oiled)) { Over = FLinearColor(0.25f, 0.16f, 0.05f, 0.55f); }
 	else if (HasStatus(EArcStatus::Frenzy)) { Over = FLinearColor(1.f, 0.1f, 0.05f, 0.35f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
@@ -688,7 +695,9 @@ void AArcCharacterBase::UpdateTint(float Dt)
 
 	const bool bWet = HasStatus(EArcStatus::Wet);
 	const double Now = GetWorld()->GetTimeSeconds();
-	const float HurtK = FMath::Clamp(1.f - float(Now - LastHurtLocal) / 0.12f, 0.f, 1.f);
+	// Éclat d'un coup reçu : bref, et pas plus de trois par seconde. Sous des coups répétés, un ogre restait blanc, sans relief.
+	if (Now - LastHurtLocal < 0.06 && Now - FlashAt > 0.33) FlashAt = Now;
+	const float HurtK = FMath::Clamp(1.f - float(Now - FlashAt) / 0.12f, 0.f, 1.f);
 
 	for (FArcTintPart& P : Tints)
 	{
@@ -696,12 +705,12 @@ void AArcCharacterBase::UpdateTint(float Dt)
 		FLinearColor C = P.Base;
 		if (bWet) C *= 0.6f;
 		C = FMath::Lerp(C, FLinearColor(Over.R, Over.G, Over.B), Over.A);
-		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.8f);
-		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 5.f);
+		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.5f);
+		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 1.2f);
 	}
 	if (StatusLight)
 	{
 		StatusLight->SetLightColor(LightCol);
-		StatusLight->SetIntensity(LightI);
+		StatusLight->SetIntensity(UArcDeck::IsFast() ? 0.f : LightI); // éclairage allégé : la teinte du corps suffit
 	}
 }

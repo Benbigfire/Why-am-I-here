@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "ArcArena.generated.h"
 
+namespace ArcMap { struct FMap; class FNav; }
 class UInstancedStaticMeshComponent;
 class UArcModel;
 class UPointLightComponent;
@@ -57,6 +58,10 @@ public:
 	/** Où marcher tout de suite pour aller de From à To en contournant murs et piliers. */
 	static FVector Steer(const FVector& From, const FVector& To, float Radius);
 
+	/** Plan et chemins de l'étage, pour les calculs de groupe (ArcPackCore). */
+	static const ArcMap::FMap& Plan();
+	static ArcMap::FNav& Nav();
+
 	static TArray<FVector> MonsterSpawns();
 	static TArray<FVector> WaterSpawns();
 	static TArray<FVector> OilSpots();
@@ -82,7 +87,7 @@ private:
 	void Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, float Y0, float Y1, float Z0, float Z1);
 	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White);
 	void Fire(const FVector& At, bool bShadow);
-	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow);
+	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker);
 	void BuildGeometry();
 	void BuildThemeDecor();
 	void BuildLighting();
@@ -123,5 +128,7 @@ private:
 	FRandomStream Rng;
 
 	TArray<float> FlameBase;
+	TArray<float> FlameFlicker;
+	float PoseWait = 0.f;
 	float Time = 0.f;
 };

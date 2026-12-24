@@ -1,18 +1,19 @@
 """Exporte les personnages en .glb pour Unreal : objets nommés, pivot à l'articulation, couleur+lueur par sommet, UV en projection cubique."""
 import sys; sys.path.insert(0,'/home/user/art')
-import struct,json,numpy as np
+import os,struct,json,numpy as np
 from chars import *
 import faces as FX
 from mathutils import noise
 from mathutils.bvhtree import BVHTree
-OUT='/home/user/why-am-i-here/Art/'
+OUT=os.environ.get('ARC_ART','/home/user/why-am-i-here/Art/')
 TACHE=5.5; GRAINE=0.  # taille et tirage des taches de couleur (decor.py les change pour les pavés)
 NOM={'root':'racine','body':'corps','head':'tete','handL':'bras_d','handR':'bras_d','footL':'jambe_g','footR':'jambe_d','weapon':'arme','shield':'bouclier','pot':'casserole','jaw':'machoire','crown':'couronne','mid':'milieu','tip':'bout'}
 # l'export est en miroir (x -> -x) : handR (à droite de l'image) devient la vraie main droite du personnage
 NOM.update(handL='bras_g',handR='bras_d')
-H={'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None}
+H={'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None,'micacael':None,'micacael_volant':None}
 HEAD={'guerrier':1.37,'mage':1.4,'clerc':1.37,'archer':1.37}  # héros : même échelle, chapeaux et plumet en plus
-BUD={'ogre':14500,'pieuvre':14500,'dragon':14900}
+BUD={'ogre':14500,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500,'ogre_champion':14500}
+TAILLE=1.2  # un champion, par rapport à son modèle d'origine
 def props(m):
     b=m.node_tree.nodes['Principled BSDF']; e=b.inputs['Emission Strength'].default_value
     if e: return (*b.inputs['Emission Color'].default_value[:3],min(1,e/1.25))
@@ -113,9 +114,14 @@ def export(name,fn,height,budget,sub):
     pts=[o.matrix_world@v.co for o in allm for v in o.evaluated_get(dg).data.vertices]; zmin=min(p.z for p in pts) if name=='follet' else 0.; zmax=max(p.z for p in pts)
     top=HEAD.get(name) or zmax
     if name in('armure','ogre','gobelin'): top=max((o.matrix_world@v.co).z for k in('corps','tete','casserole') if k in G for o in G[k] for v in o.evaluated_get(dg).data.vertices)
-    sc=height/(top-zmin) if height else 1.; off=Vector((0,0,zmin)) if sub=='personnages' and name not in('tentacule','pieuvre') else Vector()
+    sc=height/(top-zmin) if height else 1.
+    if name.endswith('_champion'):  # même échelle que l'original, à la hauteur du cou près
+        o=next(o for f in json.load(open(OUT+'manifest.json'))['fichiers'] if f['fichier']==f'personnages/{name[:-9]}.glb' for o in f['objets'] if o['nom']=='tete')
+        sc=TAILLE*o['pivot_monde_m'][2]/r['head'].matrix_world.translation.z
+    off=Vector((0,0,zmin)) if sub=='personnages' and name not in('tentacule','pieuvre') else Vector()
     bv,bp=[],[]
     for o in allm:
+        if name.startswith('micacael') and owner(o) not in('corps','milieu','tete'): continue  # ses grands gestes découvrent le tas : pas d'ombre de bras cuite dessus
         ev=o.evaluated_get(dg); me=ev.data; n=len(bv); 
         for v in me.vertices: p=(o.matrix_world@v.co-off)*sc; bv.append(Vector((-p.x,p.y,p.z)))
         bp+=[[n+i for i in f.vertices] for f in me.polygons]
@@ -144,6 +150,6 @@ def export(name,fn,height,budget,sub):
     import os; os.makedirs(OUT+sub,exist_ok=True); glb(f'{OUT}{sub}/{name}.glb',nodes)
     return {'fichier':f'{sub}/{name}.glb','triangles_affiches':vis+mx,'hauteur_totale_m':round((zmax-zmin)*sc,2),'objets':man}
 if __name__=='__main__':
-    import chars
+    import chars,champions
     for n in sys.argv[1].split(','):
-        e=export(n,getattr(chars,n),H[n],BUD.get(n,7900),'personnages'); json.dump(e,open(f'/home/user/art/man_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],[(o['nom'],o['parent'],o['triangles']) for o in e['objets']])
+        e=export(n,getattr(champions if n.endswith('_champion') else chars,n),H.get(n),BUD.get(n,7900),'personnages'); json.dump(e,open(f'/home/user/art/man_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],[(o['nom'],o['parent'],o['triangles']) for o in e['objets']])

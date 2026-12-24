@@ -42,6 +42,7 @@ public:
 	UFUNCTION(Exec) void Arc_Aide();
 	UFUNCTION(Exec) void Arc_Dieu();
 	UFUNCTION(Exec) void Arc_Monstre(const FString& Kind);
+	UFUNCTION(Exec) void Arc_Champion(const FString& Kind);
 	UFUNCTION(Exec) void Arc_Statut(const FString& Name);
 	UFUNCTION(Exec) void Arc_Element(const FString& Name);
 	UFUNCTION(Exec) void Arc_Niveau();
@@ -97,11 +98,14 @@ private:
 	void OnDbgRound() { Debug(TEXT("manche")); }
 	void OnDbgItem() { Debug(TEXT("objet")); }
 	void OnDbgOcto() { Debug(TEXT("boss"), TEXT("pieuvre")); }
+	void OnDbgMica() { Debug(TEXT("boss"), TEXT("micacael")); }
 	void OnDbgDragon() { Debug(TEXT("boss"), TEXT("dragon")); }
 	void ToggleDebug();
 	void ToggleMap();
 	void ToggleStopMotion();
 	void OnSkip();
+	/** Start ou Échap : passe la cinématique, sinon menu pause. */
+	void OnPause();
 	void OnCouch() { if (!InIntro()) Arc_Couch(); }
 	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
 	class AArcHUD* GetSharedHUD() const;

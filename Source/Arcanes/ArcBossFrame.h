@@ -46,6 +46,8 @@ namespace ArcBossFrame
 		using namespace ArcCouchFrame;
 		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = std::tan(Rad(FovDeg) * 0.5f) / Aspect;
 		ArcCouchFrame::FFrame F = From; // Unreal a aussi un FFrame
+		float Bad = 0.f, Good = 0.f; // recul par pas, puis au plus juste : par pas seulement, la caméra avance par à-coups quand le boss marche
+		int Fine = 0;
 		for (;;)
 		{
 			// place de la caméra, vers le fond : assez loin pour sa tête, pas trop pour les pieds des héros
@@ -69,8 +71,14 @@ namespace ArcBossFrame
 				ToScreen({ Heroes[i].X, Heroes[i].Y, Heroes[i].Z + k * HeroHead }, F, Aspect, SX, SY, View);
 				bWide &= std::fabs(SX) < MarginX;
 			}
-			if ((Lo <= std::fmax(X, Hi) && bWide) || F.Dist >= From.Dist * MaxBack) return F;
-			F.Dist *= 1.02f;
+			if ((Lo <= std::fmax(X, Hi) && bWide) || F.Dist >= From.Dist * MaxBack)
+			{
+				if (F.Dist <= From.Dist || Fine >= 10) return F;
+				Good = F.Dist;
+			}
+			else Bad = F.Dist;
+			if (Good <= 0.f) F.Dist *= 1.02f;
+			else F.Dist = ++Fine >= 10 ? Good : (Bad + Good) * 0.5f;
 		}
 	}
 }

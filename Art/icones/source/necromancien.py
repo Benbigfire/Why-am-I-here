@@ -242,9 +242,10 @@ def t_vor():
     for s in(-1,1): bow([(s*.28,.0,.5),(s*.56,.05,.72),(s*.6,.05,1.02)],[.13,.1,.01],os_()); sph((s*.22,-.32,.26),(.12,.09,.1),ameC() if s<0 else dark()); bow([(s*.08,-.42,.3),(s*.36,-.36,.46)],[.06,.05],P)
     dents([(q,-.32,180) for q in(-.2,-.07,.07,.2)],.15,os_(),None,-.55); flammes(-.3,.3,-.98,.5,3,y=-.3); [sph((x,-.4,z),(.05,.04,.05),os_()) for x,z in((-.3,.0),(.32,.05))]
 for n,f in(('matriarche',t_mat),('micacael',t_mic),('forge',t_forge),('conservateur',t_cons),('vorgath',t_vor)): titan('titan_'+n,f)
-if __name__=='__main__':
+def rendre():
     a=sys.argv[1:]; br='--brouillon' in a; a=[x for x in a if x[0]!='-']
     for n,(d,f,t,o,s,c) in list(ICO.items()):
         if a and not any(n==x or n.split('_',2)[2]==x for x in a): continue
         reset_(); lights(t); f(); p=os.path.join('/home/user/out/br' if br else RACINE,d,n+'.png'); os.makedirs(os.path.dirname(p),exist_ok=True)
         shoot(p,256 if br else s,20 if br else 64,cam=c,outline=o); print('OK',n,flush=True)
+if __name__=='__main__': rendre()

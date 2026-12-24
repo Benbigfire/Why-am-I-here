@@ -7,8 +7,13 @@ import unreal
 
 ART = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Art")
 RACINE = "/Game/Arc/Musique"
-BOUCLES = ("MUS_cucaracha", "MUS_roi_montagne")
 EAL = unreal.EditorAssetLibrary
+
+# un morceau retiré du dossier ne doit pas rester dans le jeu
+for chemin in EAL.list_assets(RACINE):
+    nom = chemin.split(".")[-1]
+    if nom.startswith("MUS_") and not os.path.exists(os.path.join(ART, "musique", nom + ".wav")):
+        EAL.delete_asset(chemin)
 
 total = 0
 for f in sorted(glob.glob(os.path.join(ART, "musique", "MUS_*.wav"))):
@@ -25,7 +30,6 @@ for f in sorted(glob.glob(os.path.join(ART, "musique", "MUS_*.wav"))):
     if not son:
         unreal.log_error("ARCMUS musique refusee : " + f)
         continue
-    son.set_editor_property("looping", nom in BOUCLES)
     EAL.save_loaded_asset(son)
     total += 1
 unreal.log("ARCMUS %d musiques importees" % total)

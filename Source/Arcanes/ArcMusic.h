@@ -20,7 +20,6 @@ class ARCANES_API UArcMusic : public UActorComponent
 
 public:
 	UArcMusic();
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -45,7 +44,7 @@ public:
 	// ----- Serveur -----
 	/** L'accord : du rythme pour tous les alliés autour. */
 	void Strum(const FArcAbility& A);
-	/** Un sort du musicien vient de partir : sa musique, chez tous les joueurs. */
+	/** Il vient de jouer : une simple note pour l'attaque de base, un morceau pour un sort. Chez tous les joueurs. */
 	void Accompany(const FArcAbility& A);
 	/** L'ennemi qu'une note va chercher : proche et visible, avec un peu de hasard pour que deux notes se partagent. */
 	static AArcCharacterBase* Listener(const AArcProjectile& Note, const AArcCharacterBase* Src);
@@ -57,25 +56,21 @@ private:
 	UFUNCTION(Server, Reliable)
 	void ServerSetAttack(bool bOn);
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastPlay(float Radius, uint8 Num, FName Tune, float Seconds);
+	void MulticastPlay(float Radius, uint8 Num, FName Tune);
+	/** Note : sa place dans la gamme du mode. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastNote(float Radius, uint8 Note, bool bBite);
 	UFUNCTION()
 	void OnRep_Attack();
 
 	AArcHero* Hero() const;
 	void SetAttack(bool bOn);
-	void StopMusic(float Fade);
 
 	UPROPERTY(ReplicatedUsing = OnRep_Attack)
 	bool bAttack = false;
 
-	// ----- La musique, chez chaque joueur -----
-	// Tant qu'il gratte, son morceau continue ; un sort le fait taire le temps de jouer le sien.
-	UPROPERTY(Transient)
-	TObjectPtr<UAudioComponent> Loop;
+	/** Le morceau du dernier sort, chez chaque joueur : le suivant le remplace. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> Solo;
-	FName LoopTune;
-	double LastStrum = -10.0;
-	double SoloUntil = -10.0;
-	float LoopVolume = 0.f;
+	uint8 LastNote = 0; // serveur
 };

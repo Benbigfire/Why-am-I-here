@@ -16,27 +16,27 @@
 namespace ArcMusicData
 {
 	const FLinearColor Colors[] = { FLinearColor(1.f, 0.5f, 0.06f), FLinearColor(0.9f, 0.1f, 0.22f), FLinearColor(0.05f, 0.62f, 0.5f), FLinearColor(1.f, 0.78f, 0.12f) };
-	/** Le morceau de chaque sort (Art/musique/source/musiques.py) et le temps où il fait taire le morceau de la guitare. */
-	struct FTune { const TCHAR* Spell; const TCHAR* Name; float Seconds; };
+	/** Le morceau de chaque sort (Art/musique/source/musiques.py). L'attaque de base n'en a pas : une note par coup. */
+	struct FTune { const TCHAR* Spell; const TCHAR* Name; };
 	const FTune Tunes[] =
 	{
-		{ TEXT("accord"), TEXT("cucaracha"), 0.f },    // La Cucaracha : la fête, en boucle
-		{ TEXT("notes"), TEXT("roi_montagne"), 0.f },  // Grieg, Dans l'antre du roi de la montagne, en boucle
-		{ TEXT("danse"), TEXT("jarabe"), 9.3f },       // Jarabe tapatío
-		{ TEXT("pinata"), TEXT("joie"), 6.f },         // Beethoven, l'Ode à la joie
-		{ TEXT("piment"), TEXT("destin"), 4.8f },      // Beethoven, la Cinquième
-		{ TEXT("grito"), TEXT("toccata"), 5.4f },      // Bach, Toccata en ré mineur
-		{ TEXT("fiesta"), TEXT("cancan"), 7.3f },      // Offenbach, le Galop infernal
+		{ TEXT("danse"), TEXT("jarabe") },           // Jarabe tapatío
+		{ TEXT("pinata"), TEXT("joie") },            // Beethoven, l'Ode à la joie
+		{ TEXT("piment"), TEXT("destin") },          // Beethoven, la Cinquième
+		{ TEXT("grito"), TEXT("toccata") },          // Bach, Toccata en ré mineur
+		{ TEXT("fiesta"), TEXT("cancan") },          // Offenbach, le Galop infernal
+		{ TEXT("danse_macabre"), TEXT("macabre") },  // Saint-Saëns, Danse macabre
 	};
-	constexpr float LoopLevel = 0.5f, SoloLevel = 0.85f;
-	constexpr float Hold = 1.4f; // un peu plus que deux coups de guitare
+	constexpr float SoloLevel = 0.85f;
+	/** Demi-tons au-dessus de la note enregistrée. Soutien : do majeur sans note qui frotte. Attaque : la mineur, avec le triton. */
+	const int32 Sweet[] = { 0, 4, 7, 9, 12 }, Sour[] = { 0, 3, 6, 7, 12 };
+	constexpr int32 NumNotes = 5;
 	constexpr float NoteReach = 1200.f;
 }
 
 UArcMusic::UArcMusic()
 {
-	PrimaryComponentTick.bCanEverTick = true;
-	PrimaryComponentTick.bStartWithTickEnabled = false; // seulement pendant qu'il y a de la musique
+	PrimaryComponentTick.bCanEverTick = false;
 	SetIsReplicatedByDefault(true);
 }
 
@@ -88,7 +88,7 @@ void UArcMusic::SetAttack(bool bOn)
 	if (!H || !CanUse()) return;
 	ApplyTo(H->Kit);
 	if (UArcHeroAnim* Anim = H->FindComponentByClass<UArcHeroAnim>()) Anim->Play(bAttack ? TEXT("mode_attaque") : TEXT("mode_soutien"));
-	ArcSound::Play(this, EArcSfx::Guitar, H->GetActorLocation(), 0.5f, bAttack ? 0.75f : 1.5f);
+	ArcSound::Play(this, bAttack ? EArcSfx::GuitarBite : EArcSfx::Guitar, H->GetActorLocation(), 0.5f, bAttack ? 0.75f : 1.5f);
 	if (H->IsLocallyControlled()) Notes(GetWorld(), H->GetActorLocation(), 110.f, 5);
 }
 
@@ -155,11 +155,16 @@ void UArcMusic::Accompany(const FArcAbility& A)
 	AArcHero* H = Hero();
 	if (!H || !CanUse()) return;
 	const float Radius = A.Form == EArcForm::Projectile ? 0.f : A.Form == EArcForm::Cone ? A.Range * 0.6f : A.Radius;
-	const int32 Num = Radius <= 0.f ? 0 : A.Form == EArcForm::Chord ? 7 : 14;
+	if (A.Form == EArcForm::Chord || A.Form == EArcForm::Projectile)
+	{
+		LastNote = (LastNote + FMath::RandRange(1, ArcMusicData::NumNotes - 1)) % ArcMusicData::NumNotes; // jamais deux fois la même
+		MulticastNote(Radius, LastNote, A.Form == EArcForm::Projectile);
+		return;
+	}
 	const FName Song = A.Form == EArcForm::Decoy && A.Element == EArcElement::Fire ? FName(TEXT("piment")) : A.Id;
 	for (const ArcMusicData::FTune& T : ArcMusicData::Tunes)
 	{
-		if (Song == T.Spell) MulticastPlay(Radius, uint8(Num), T.Name, T.Seconds);
+		if (Song == T.Spell) MulticastPlay(Radius, 14, T.Name);
 	}
 	if (A.Id == TEXT("grito"))
 	{
@@ -167,82 +172,28 @@ void UArcMusic::Accompany(const FArcAbility& A)
 	}
 }
 
-void UArcMusic::MulticastPlay_Implementation(float Radius, uint8 Num, FName Tune, float Seconds)
+void UArcMusic::MulticastNote_Implementation(float Radius, uint8 Note, bool bBite)
 {
 	const AArcHero* H = Hero();
 	if (!H || GetNetMode() == NM_DedicatedServer) return;
-	if (Num > 0) Notes(GetWorld(), H->GetActorLocation(), Radius, Num);
-
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (Seconds > 0.f)
-	{
-		if (IsValid(Solo)) Solo->FadeOut(0.12f, 0.f);
-		Solo = ArcSound::Music(*Tune.ToString(), H->GetRootComponent(), ArcMusicData::SoloLevel);
-		if (Solo) SoloUntil = Now + Seconds;
-	}
-	else
-	{
-		LastStrum = Now;
-		if (LoopTune != Tune || !Loop)
-		{
-			if (Loop)
-			{
-				Loop->bAutoDestroy = true;
-				Loop->FadeOut(0.2f, 0.f);
-			}
-			LoopTune = Tune;
-			LoopVolume = 0.1f; // un son lancé à zéro peut être abandonné par le moteur
-			Loop = ArcSound::Music(*Tune.ToString(), H->GetRootComponent(), LoopVolume * ArcMusicData::LoopLevel);
-			if (Loop) Loop->bAutoDestroy = false; // on la met en pause et on la reprend
-		}
-		if (Loop && !Loop->IsPlaying()) Loop->Play();
-		// morceau pas encore importé : au moins le bruit de la guitare
-		if (!Loop) ArcSound::Play(this, EArcSfx::Guitar, H->GetActorLocation(), 0.3f);
-	}
-	SetComponentTickEnabled(true);
+	if (Radius > 0.f) Notes(GetWorld(), H->GetActorLocation(), Radius, 7);
+	const int32 Step = (bBite ? ArcMusicData::Sour : ArcMusicData::Sweet)[Note % ArcMusicData::NumNotes];
+	ArcSound::Play(this, bBite ? EArcSfx::GuitarBite : EArcSfx::Guitar, H->GetActorLocation(), 0.35f, FMath::Pow(2.f, Step / 12.f));
 }
 
-void UArcMusic::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+void UArcMusic::MulticastPlay_Implementation(float Radius, uint8 Num, FName Tune)
 {
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	const AArcHero* H = Hero();
-	if (!H || H->IsDead() || !CanUse())
-	{
-		StopMusic(0.6f);
-		return;
-	}
-	const double Now = GetWorld()->GetTimeSeconds();
-	const bool bPlaying = Now - LastStrum < ArcMusicData::Hold;
-	const float Target = bPlaying && Now >= SoloUntil ? 1.f : 0.f;
-	LoopVolume = FMath::FInterpConstantTo(LoopVolume, Target, DeltaTime, Target > LoopVolume ? 5.f : 3.f);
-	if (Loop)
-	{
-		const bool bSilent = LoopVolume <= 0.f;
-		Loop->SetPaused(bSilent); // il reprend l'air où il l'a laissé
-		if (!bSilent) Loop->SetVolumeMultiplier(LoopVolume * ArcMusicData::LoopLevel * ArcSound::GetMaster());
-	}
-	if (!bPlaying && LoopVolume <= 0.f && Now >= SoloUntil) SetComponentTickEnabled(false);
-}
-
-void UArcMusic::StopMusic(float Fade)
-{
-	for (UAudioComponent* C : { Loop.Get(), Solo.Get() })
-	{
-		if (!IsValid(C)) continue;
-		C->SetPaused(false);
-		C->bAutoDestroy = true;
-		C->FadeOut(Fade, 0.f);
-	}
-	Loop = Solo = nullptr;
-	LoopTune = NAME_None;
-	LoopVolume = 0.f;
-	SoloUntil = LastStrum = -10.0;
-	SetComponentTickEnabled(false);
+	if (!H || GetNetMode() == NM_DedicatedServer) return;
+	Notes(GetWorld(), H->GetActorLocation(), Radius, Num);
+	if (IsValid(Solo)) Solo->FadeOut(0.12f, 0.f);
+	Solo = ArcSound::Music(*Tune.ToString(), H->GetRootComponent(), ArcMusicData::SoloLevel);
+	if (!Solo) ArcSound::Play(this, EArcSfx::Guitar, H->GetActorLocation(), 0.7f); // morceau pas encore importé
 }
 
 void UArcMusic::EndPlay(const EEndPlayReason::Type Reason)
 {
-	StopMusic(0.05f);
+	if (IsValid(Solo)) Solo->FadeOut(0.05f, 0.f);
 	Super::EndPlay(Reason);
 }
 

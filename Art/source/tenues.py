@@ -169,7 +169,7 @@ def mage(sort,k):
 LUMIERE=('#fff8d8','#ffd85e','#e8962a','#8a4a1c'); AURORE=('#fff0f2','#ffa6b8','#e4506e','#6e2244'); JADE=('#f0ffe8','#8df0a0','#2aa06a','#17503c')
 VENIN=('#f4ffb8','#b8f23c','#5aa81e','#28501c'); SANG=('#ffd0b8','#ff5236','#c4121e','#4c0a1a'); SPECTRE=('#eafff4','#4dffaa','#12a878','#0e4a42'); OS=('#fffbea','#efdcae','#b08a54','#54402e'); FIESTA=('#fff0f8','#ff7ac8','#d8288e','#5e1650'); PIMENT=('#ffe08a','#ff7a2a','#d82a18','#6e1418')
 SORTS.update(clerc={'priere':LUMIERE,'vague':PLUIE,'marteau_sacre':AURORE,'sanctuaire':JADE},archer={'givre':GIVRE,'explosive':BRAISE,'huile':VENIN,'pluie':LUMIERE},
- necromancien={'relever':SPECTRE,'lance_sang':SANG,'mare_sang':FIESTA,'sacrifice':OS,'morsure':VENIN,'vol_livre':ARCANE,'festin':BRAISE},musicien={'danse':FIESTA,'pinata':PIMENT,'grito':FOUDRE,'fiesta':VENT})
+ necromancien={'relever':SPECTRE,'lance_sang':SANG,'mare_sang':FIESTA,'sacrifice':OS,'morsure':VENIN,'vol_livre':ARCANE,'festin':BRAISE},musicien={'danse':FIESTA,'pinata':PIMENT,'grito':FOUDRE,'fiesta':VENT,'danse_macabre':SPECTRE})
 MORCEAUX.update(clerc=('tete','corps'),necromancien=('tete','corps'),archer=('tete','corps'),musicien=('tete','corps','bouclier'))
 def monte(S,l,base,nuit=None): return [(0,S[0],1.),(.14*l,S[1],.75),(.32*l,S[2],.35),(.6*l,nuit or S[3],.05),(l,base,0)]
 def tous(e): return [o for o in e.children_recursive if o.type=='MESH' and not any(p.name.startswith('visage') for p in anc(o))]

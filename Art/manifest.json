@@ -7362,6 +7362,246 @@
      ],
      "triangles": 3400,
      "visible_au_depart": false
+    },
+    {
+     "nom": "tete_danse_macabre_1",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 998,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_danse_macabre_1",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2300,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_danse_macabre_1",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0675,
+      1.3909
+     ],
+     "triangles": 3400,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_danse_macabre_2",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 998,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_danse_macabre_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2300,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_danse_macabre_2",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0675,
+      1.3909
+     ],
+     "triangles": 3400,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_danse_macabre_3",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 998,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_danse_macabre_3",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2300,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_danse_macabre_3",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0675,
+      1.3909
+     ],
+     "triangles": 3400,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_danse_macabre_4",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 998,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_danse_macabre_4",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2300,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_danse_macabre_4",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0675,
+      1.3909
+     ],
+     "triangles": 3400,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_danse_macabre_5",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 998,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_danse_macabre_5",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2300,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_danse_macabre_5",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0675,
+      1.3909
+     ],
+     "triangles": 3400,
+     "visible_au_depart": false
     }
    ]
   },

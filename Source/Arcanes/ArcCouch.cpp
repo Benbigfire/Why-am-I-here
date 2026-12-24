@@ -1,6 +1,7 @@
 #include "ArcCouch.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
+#include "ArcGalerie.h"
 #include "ArcMenu.h"
 #include "ArcPlayerController.h"
 #include "Camera/CameraComponent.h"
@@ -475,7 +476,7 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 		Destroy();
 		return;
 	}
-	if (AArcIntro::IsPlaying(GetWorld()))
+	if (AArcIntro::IsPlaying(GetWorld()) || AArcPeintreCine::IsPlaying(GetWorld()))
 	{
 		Couch->ApplyScreen(false);
 		return;

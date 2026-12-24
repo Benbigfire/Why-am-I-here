@@ -1,14 +1,15 @@
 #include "ArcMonsterAnim.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcPeintures.h"
 #include "ArcMonster.h"
 #include "ArcRules.h"
 #include "ArcWater.h"
 #include "Components/SceneComponent.h"
 #include "Net/UnrealNetwork.h"
 
-static_assert(uint8(EArcMonsterAct::MicaTourbillon) == uint8(ArcMAnim::EAct::MicaTourbillon), "EArcMonsterAct doit suivre ArcMAnim::EAct");
-static_assert(uint8(EArcMonsterKind::Micacael) == uint8(ArcMAnim::EKind::Micacael), "EArcMonsterKind doit suivre ArcMAnim::EKind");
+static_assert(uint8(EArcMonsterAct::PeintrePied) == uint8(ArcMAnim::EAct::PeintrePied), "EArcMonsterAct doit suivre ArcMAnim::EAct");
+static_assert(uint8(EArcMonsterKind::Peintre) == uint8(ArcMAnim::EKind::Peintre), "EArcMonsterKind doit suivre ArcMAnim::EKind");
 
 UArcMonsterAnim::UArcMonsterAnim()
 {
@@ -99,6 +100,11 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 	{
 		In.Boss = Mi->IsFurious() ? ArcMAnim::EBoss::Colere : ArcMAnim::EBoss::Normal;
 		In.bStunned |= Mi->GetMove() == EArcMicaMove::Sonne; // la tête lui tourne après ses tourbillons
+	}
+	else if (const AArcCavalier* Ca = Cast<AArcCavalier>(M))
+	{
+		In.Boss = Ca->IsOnFoot() ? ArcMAnim::EBoss::APied : Ca->GetMove() == EArcCavMove::Fatigue ? ArcMAnim::EBoss::Fatigue : ArcMAnim::EBoss::Normal;
+		In.bStunned |= Ca->GetMove() == EArcCavMove::Etourdi; // il s'est assommé avec sa lance
 	}
 	else if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(M))
 	{

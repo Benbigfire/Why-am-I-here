@@ -21,7 +21,11 @@ enum class EArcMonsterKind : uint8
 	Tentacule,  // membre de la Matriarche
 	Pieuvre,    // boss
 	Dragon,     // boss
-	Micacael    // boss
+	Micacael,   // boss
+	Cavalier,   // peintures du peintre (ArcPeintures.h)
+	Cri,
+	Copie,
+	Peintre     // boss
 };
 
 struct FArcMonsterDef
@@ -82,6 +86,8 @@ public:
 	UPROPERTY(Replicated)
 	bool bLurking = false;
 	virtual bool IsWorthTargeting() const override { return !bLurking; }
+	/** Sa mort termine le combat de boss (faux pour les toiles du peintre : il en réveille une autre). */
+	virtual bool EndsFight() const { return bBoss; }
 	/** Serveur : reste dans son coin, trouvé ou non sur la carte. */
 	bool IsHiding() const { return Pack.T.Mood == ArcPack::EMood::Cache; }
 	/** Serveur : il sort de sa cachette et rejoint le combat. */

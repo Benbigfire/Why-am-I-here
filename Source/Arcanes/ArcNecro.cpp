@@ -431,7 +431,7 @@ void UArcNecro::Devour(const FArcAbility& A, const FVector& Dir)
 		Hit.From = Me;
 		H->Heal(H->GetMaxHealth() * (Boss ? 1.f : 0.25f));
 		const EArcTitan Was = A.Titan;
-		if (Boss) LearnTitan(*Boss); // avant sa mort : elle peut ouvrir l'étage suivant
+		if (Boss && Boss->EndsFight()) LearnTitan(*Boss); // avant sa mort : elle peut ouvrir l'étage suivant
 		{
 			const ArcPerks::FScope Scope(nullptr); // le repas a déjà été compté
 			Meal->ReceiveHit(Hit, H);

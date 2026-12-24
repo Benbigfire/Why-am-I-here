@@ -32,7 +32,20 @@ enum class EArcMonsterAct : uint8
 	MicaEcrase,
 	MicaCri,
 	MicaMue,
-	MicaTourbillon
+	MicaTourbillon,
+	CavCharge,
+	CavConeG,
+	CavConeD,
+	CavChute,
+	CriHurle,
+	PeintrePinceau,
+	PeintreMachoire,
+	PeintreJet,
+	PeintreProtege,
+	PeintreAnime,
+	PeintreColere,
+	PeintreSaut,
+	PeintrePied
 };
 
 USTRUCT()

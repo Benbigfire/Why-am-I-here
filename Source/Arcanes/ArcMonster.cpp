@@ -20,7 +20,7 @@ namespace
 	TArray<FArcMonsterDef> BuildDefs()
 	{
 		TArray<FArcMonsterDef> D;
-		D.SetNum(int32(EArcMonsterKind::Micacael) + 1);
+		D.SetNum(int32(EArcMonsterKind::Peintre) + 1);
 		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
 		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
 		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.3f, 0.45f, 0.15f);
@@ -66,6 +66,23 @@ namespace
 		auto& Mi = D[int32(EArcMonsterKind::Micacael)];
 		Mi.Name = TEXT("Micacaël"); Mi.Health = 4500; Mi.Speed = 300; Mi.Damage = 22; Mi.Cooldown = 1.6f; Mi.Range = 330;
 		Mi.Radius = 75; Mi.HalfHeight = 140; Mi.XP = 200; Mi.Color = FLinearColor(0.32f, 0.17f, 0.07f);
+
+		// Le peintre et ses toiles : à eux quatre, l'expérience d'un seul boss. Leur vie est réglée dans ArcPeintre.cpp.
+		auto& Ca = D[int32(EArcMonsterKind::Cavalier)];
+		Ca.Name = TEXT("Le Cavalier"); Ca.Health = 1400; Ca.Speed = 330; Ca.Damage = 20; Ca.Cooldown = 1.6f; Ca.Range = 440;
+		Ca.bMetal = true; Ca.Radius = 95; Ca.HalfHeight = 150; Ca.XP = 50; Ca.Color = FLinearColor(0.55f, 0.58f, 0.65f);
+
+		auto& Cr = D[int32(EArcMonsterKind::Cri)];
+		Cr.Name = TEXT("Le Cri"); Cr.Health = 1400; Cr.Speed = 560; Cr.Damage = 18; Cr.Cooldown = 2.8f; Cr.Range = 620;
+		Cr.Radius = 48; Cr.HalfHeight = 112; Cr.XP = 50; Cr.Color = FLinearColor(0.95f, 0.38f, 0.08f);
+
+		auto& Co = D[int32(EArcMonsterKind::Copie)];
+		Co.Name = TEXT("Autoportrait du peintre"); Co.Health = 2940; Co.Speed = 380; Co.Damage = 18; Co.Cooldown = 1.2f; Co.Range = 270;
+		Co.Radius = 65; Co.HalfHeight = 130; Co.XP = 70; Co.Color = FLinearColor(0.25f, 0.4f, 0.65f);
+
+		auto& Pe = D[int32(EArcMonsterKind::Peintre)];
+		Pe.Name = TEXT("Le Peintre"); Pe.Health = 74; Pe.Speed = 430; Pe.Damage = 3; Pe.Cooldown = 1.f; Pe.Range = 170;
+		Pe.Radius = 38; Pe.HalfHeight = 92; Pe.XP = 30; Pe.Color = FLinearColor(1.f, 0.72f, 0.3f);
 		return D;
 	}
 }

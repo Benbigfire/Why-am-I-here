@@ -1,4 +1,5 @@
 #include "ArcClay.h"
+#include "ArcDeck.h"
 #include "ArcLisible.h"
 #include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
@@ -50,6 +51,7 @@ namespace ArcClay
 	{
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
 		C->SetStaticMesh(Mesh(Piece));
+		UArcDeck::Simplify(C);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);

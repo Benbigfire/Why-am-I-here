@@ -1,4 +1,6 @@
 #include "ArcModel.h"
+#include "ArcDeck.h"
+#include "ArcHero.h"
 #include "ArcHeroAnim.h"
 #include "ArcMonsterAnim.h"
 #include "Components/StaticMeshComponent.h"
@@ -86,6 +88,7 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
 		C->SetStaticMesh(SM);
+		if (!bFace && !Owner->IsA<AArcHero>()) UArcDeck::Simplify(C); // les héros et les visages gardent leur finesse
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);

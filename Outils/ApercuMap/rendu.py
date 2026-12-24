@@ -99,7 +99,8 @@ sol = max([r[4] for r in J['ground'] if vue != 'plan' and r[0] <= cx <= r[1] and
 if vue == 'plan':
     area((-14, 10, 30), (0, 0, 0), CIEL, 4600, 22); area((10, -24, 24), (0, 0, 0), '#ffb070', 5200, 16); fov = 45; pit = 68 if len(sys.argv) < 12 else float(sys.argv[11])
 else:
-    X, Y, Z = P(cx, cy, sol); g = dist / 2000; area((X - 5 * g, Y + 4 * g, Z + 12 * g), (X, Y, Z), CIEL, 480 * g * g, 8 * g); area((X + 5 * g, Y - 8 * g, Z + 10 * g), (X, Y, Z), '#ffc48c', 620 * g * g, 7 * g); fov = 55; pit = 56
+    X, Y, Z = P(cx, cy, sol); g = dist / 2000; area((X - 5 * g, Y + 4 * g, Z + 12 * g), (X, Y, Z), CIEL, 480 * g * g, 8 * g); area((X + 5 * g, Y - 8 * g, Z + 10 * g), (X, Y, Z), '#ffc48c', 620 * g * g, 7 * g); fov = 55; pit = J['angle'][0] if cadre else 56
 t = P(cx, cy, sol + (0 if cadre else 60)); d = dist / 100; p = math.radians(pit)
-camera((t[0], t[1] - d * math.cos(p), t[2] + d * math.sin(p)), t, fov=fov)
+a = math.radians(J['angle'][1]) if cadre else 0
+camera((t[0] - d * math.cos(p) * math.sin(a), t[1] - d * math.cos(p) * math.cos(a), t[2] + d * math.sin(p)), t, fov=fov)
 render(out, w, w if vue == 'plan' and pit > 60 else w * 10 // 16 if cadre else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)

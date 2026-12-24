@@ -1,7 +1,7 @@
 // Vérifie la génération des étages et la marche des monstres sans Unreal, et écrit une map en JSON pour l'aperçu.
 //   g++ -O2 -std=c++17 -I../../Source/Arcanes verif.cpp ../../Source/Arcanes/ArcMapCore.cpp -o verif
 //   ./verif 3000 0          vérifie 3000 maps à partir de la graine 0 (plusieurs en parallèle : changer la graine)
-//   ./verif json 12 1       écrit la map de graine 12, étage 1
+//   ./verif json 12 1       écrit la map de graine 12, étage 1 (puis, pour essayer un autre angle de caméra : 46 0)
 #include "ArcMapCore.h"
 #include "ArcCouchFrame.h"
 #include <cmath>
@@ -14,7 +14,7 @@ using namespace ArcMap;
 static void Pts(const FMap& M, const char* K, const std::vector<FPt>& V) { printf("\"%s\":[", K); for (size_t i = 0; i < V.size(); ++i) printf("%s[%.1f,%.1f,%.1f]", i ? "," : "", V[i].X, V[i].Y, M.FloorAt(V[i].X, V[i].Y)); printf("],\n"); }
 static void Recs(const char* K, const std::vector<FRect>& V) { printf("\"%s\":[", K); for (size_t i = 0; i < V.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", V[i].X0, V[i].X1, V[i].Y0, V[i].Y1, V[i].Z); printf("],\n"); }
 
-static void Json(const FMap& M)
+static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 {
 	printf("{\"items\":[");
 	for (size_t i = 0; i < M.Items.size(); ++i) { const FItem& I = M.Items[i]; printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%d]", i ? ",\n" : "", I.Name, I.X, I.Y, I.Z, I.Yaw, I.SX, I.SY, I.SZ, int(I.Tint)); }
@@ -34,10 +34,11 @@ static void Json(const FMap& M)
 	{
 		std::vector<ArcCouchFrame::FPoint> P;
 		for (const FPt& C : M.Outline(k)) { P.push_back({ C.X, C.Y, M.RoomZ(k) }); if (C.X > M.Box[k].X1 - 1) P.push_back({ C.X, C.Y, M.RoomZ(k) + ArcCouchFrame::WallShown }); }
-		const ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(P.data(), int(P.size()), 1.6f);
+		const ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(P.data(), int(P.size()), 1.6f, View);
 		printf("%s[%.0f,%.0f,%.0f,%.0f]", k ? "," : "", F.Center.X, F.Center.Y, F.Center.Z, F.Dist);
 	}
 	printf("],\n");
+	printf("\"angle\":[%.0f,%.0f],\n", View.Pitch, View.Yaw);
 	printf("\"hx\":%.0f,\"hy\":%.0f,\"kind\":%d}\n", M.Hx, M.Hy, int(M.Kind));
 }
 
@@ -74,7 +75,7 @@ static bool Hidden(const FMap& M, FPt P)
 
 int main(int Argc, char** Argv)
 {
-	if (Argc > 3 && !strcmp(Argv[1], "json")) { FMap M; Generate(M, atoi(Argv[2]), atoi(Argv[3])); Json(M); return 0; }
+	if (Argc > 3 && !strcmp(Argv[1], "json")) { FMap M; Generate(M, atoi(Argv[2]), atoi(Argv[3])); ArcCouchFrame::FAngle V; if (Argc > 5) { V.Pitch = float(atof(Argv[4])); V.Yaw = float(atof(Argv[5])); } Json(M, V); return 0; }
 	const int Count = Argc > 1 ? atoi(Argv[1]) : 500;
 	const int First = Argc > 2 ? atoi(Argv[2]) : 0;
 	std::mt19937 Rg(First + 1);

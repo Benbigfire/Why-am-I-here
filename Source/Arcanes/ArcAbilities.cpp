@@ -387,6 +387,11 @@ namespace ArcData
 		{
 			if (U.Id == UpgradeId) return &U;
 		}
+		if (const FArcUpgradeDef* U = ArcUpgrades::FindDamage(UpgradeId))
+		{
+			const FArcClassDef* C = FindClass(ClassId);
+			if (C && (C->Abilities[0].Id == U->For || FindSpell(ClassId, U->For))) return U;
+		}
 		return nullptr;
 	}
 
@@ -423,8 +428,14 @@ namespace ArcData
 			for (const FName& U : Upgrades)
 			{
 				const FArcUpgradeDef* D = FindUpgrade(C->Id, U);
-				if (D && D->bVariant == bVariant && D->Apply) D->Apply(K);
+				if (D && !D->bDamage && D->bVariant == bVariant && D->Apply) D->Apply(K);
 			}
+		}
+		// puis les cartes de dégâts, qui multiplient tout ce que le sort est devenu
+		for (const FName& U : Upgrades)
+		{
+			const FArcUpgradeDef* D = FindUpgrade(C->Id, U);
+			if (D && D->bDamage) D->Apply(K);
 		}
 		for (const FName& Id : ItemIds)
 		{
@@ -649,11 +660,41 @@ namespace ArcData
 			Card.Kind = TEXT("Bonus permanent");
 			Card.Icon = FName(*(TEXT("T_Bonus_") + D->Id.ToString()));
 			Card.Color = FLinearColor(0.85f, 0.55f, 0.12f);
+			if (D->bDamage)
+			{
+				// le chiffre, et rien d'autre à lire
+				const FArcClassDef* C = FindClass(ClassId);
+				int32 At = Kit.Abilities.IndexOfByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
+				if (At == INDEX_NONE && C && C->Abilities[0].Id == D->For) At = 0; // l'attaque du musicien change de nom avec son mode
+				if (!Kit.Abilities.IsValidIndex(At)) return Card;
+				const FArcAbility& Was = Kit.Abilities[At];
+				FArcAbility Now = Was;
+				Now.SetBoost(Was.Boost + ArcUpgrades::DamageStep);
+				const bool bHeal = Was.Form == EArcForm::Heal && Was.Damage <= 0.f;
+				Card.Type = EArcCardType::Damage;
+				Card.Kind = TEXT("Améliore ") + Was.Name;
+				Card.Icon = SpellIcon(Was.Id);
+				Card.Color = Was.Color;
+				Card.Before = bHeal ? FString::Printf(TEXT("%.0f points de vie"), Was.Heal) : Numbers(Was, Scale);
+				Card.Numbers = bHeal ? FString::Printf(TEXT("%.0f points de vie"), Now.Heal) : Numbers(Now, Scale);
+				if (Card.Before == Card.Numbers) // serviteurs, accord : pas de chiffre à comparer
+				{
+					Card.Before.Reset();
+					Card.Numbers.Reset();
+				}
+				Card.About = Was.Name;
+				Card.AboutIcon = Card.Icon;
+				Card.Slot = At;
+				return Card;
+			}
 			const FArcAbility* Before = D->For.IsNone() ? nullptr : Kit.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 			if (Before)
 			{
 				FArcKit K = Kit;
+				// une amélioration écrit ses propres chiffres : la force gagnée se remet par-dessus, comme dans BuildKit
+				for (FArcAbility& A : K.Abilities) A.SetBoost(1.f);
 				D->Apply(K);
+				for (int32 i = 0; i < K.Abilities.Num(); ++i) K.Abilities[i].SetBoost(Kit.Abilities[i].Boost);
 				const FArcAbility* After = K.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				Card.Kind = TEXT("Améliore ") + Before->Name;
 				Card.Icon = FName(*(TEXT("T_Amel_") + D->Id.ToString())); // la sienne ; l'écran de choix montre celle du sort si elle manque
@@ -677,6 +718,14 @@ namespace ArcData
 		}
 		return Card;
 	}
+}
+
+void FArcAbility::SetBoost(float NewBoost)
+{
+	const float K = NewBoost / Boost;
+	Boost = NewBoost;
+	for (float* D : { &Damage, &ExplodeDamage, &LeaveDps, &ZoneDps, &Perk.PulseDamage, &Perk.StrikeDamage, &Perk.KillBlast, &Perk.EndBlast }) *D *= K;
+	if (Form == EArcForm::Heal) Heal *= K;
 }
 
 FName FArcOffer::Pack() const

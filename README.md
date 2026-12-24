@@ -37,6 +37,8 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **51 améliorations et variantes**, environ 3 par sort. Une amélioration ajoute un pouvoir et se cumule (la salve se répète
   ailleurs, le marteau revient, un ennemi tué explose) ; une variante change le sort (boule de feu : Soleil lent), une seule par sort.
 - **Choix de capacité** à chaque niveau, proposé à la fin de la manche : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.
+  Une carte change la façon de jouer (variante, amélioration, sort à échanger, élément) ; les deux autres ajoutent 10 % de dégâts
+  à un seul sort, autant de fois qu'on veut (`ArcUpgrades::DamageStep`).
   En coop, le choix se fait tout seul après 45 secondes.
 - **Butin** : armes (changent l'élément de ton attaque), armures (changent tes règles : la cuirasse d'acier
   protège mais conduit la foudre et te fait couler), reliques (un sort de plus sur la touche D).

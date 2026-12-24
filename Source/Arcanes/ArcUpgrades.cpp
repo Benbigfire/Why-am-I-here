@@ -309,34 +309,89 @@ namespace ArcUpgrades
 		return true;
 	}
 
+	const FArcUpgradeDef* FindDamage(FName Id)
+	{
+		static const TArray<FArcUpgradeDef> All = []
+		{
+			TArray<FArcUpgradeDef> Out;
+			TArray<FName> Known;
+			auto Add = [&](const FArcAbility* A)
+			{
+				// un sort qui ne blesse ni ne soigne n'a rien à monter ; le festin se joue sur la vie du boss
+				if (!A || Known.Contains(A->Id) || A->Form == EArcForm::Devour) return;
+				const bool bHeal = A->Form == EArcForm::Heal, bServants = A->Form == EArcForm::Raise;
+				if (A->Damage <= 0.f && !bHeal && !bServants) return;
+				Known.Add(A->Id);
+				FArcUpgradeDef U = ArcUpgradeTable::Better(*A->Id.ToString(), *(TEXT("degats.") + A->Id.ToString()),
+					bHeal ? TEXT("+10 % de soin") : TEXT("+10 % de dégâts"),
+					bHeal ? TEXT("Ce sort soigne plus.") : bServants ? TEXT("Tes serviteurs frappent plus fort.") : TEXT("Ce sort frappe plus fort."),
+					[](FArcAbility& It) { It.SetBoost(It.Boost + DamageStep); });
+				U.bDamage = U.bRepeatable = true;
+				Out.Add(U);
+			};
+			for (const FArcClassDef& C : ArcData::Classes())
+			{
+				Add(&C.Abilities[0]);
+				for (const FName& Spell : ArcData::LearnableSpells(C.Id)) Add(ArcData::FindSpell(C.Id, Spell));
+			}
+			return Out;
+		}();
+		return All.FindByPredicate([Id](const FArcUpgradeDef& U) { return U.Id == Id; });
+	}
+
+	TArray<FName> DamageCards(const FArcClassDef& C, const TArray<FName>& Spells)
+	{
+		TArray<FName> Hands = Spells, Out;
+		Hands.Add(C.Abilities[0].Id);
+		for (const FName& Id : Hands)
+		{
+			if (const FArcUpgradeDef* U = FindDamage(FName(*(TEXT("degats.") + Id.ToString())))) Out.Add(U->Id);
+		}
+		return Out;
+	}
+
 	TArray<FName> Roll(const FArcClassDef& C, const TArray<FName>& Spells, const TArray<FName>& Owned, EArcElement BaseElement, TArray<FName> New, bool bCoop, int32 NumCards)
 	{
-		TArray<const FArcUpgradeDef*> Same, Other;
-		for (const FArcUpgradeDef& U : C.Upgrades)
+		TArray<FName> Out;
+		auto Take = [](TArray<FName>& From)
 		{
-			if (CanOffer(U, C.Upgrades, Spells, Owned, bCoop)) (U.bVariant ? Other : Same).Add(&U);
-		}
-
-		TArray<FName> Out, Shown; // Shown : sorts déjà sur une carte, pour varier
-		auto TakeFrom = [&](TArray<const FArcUpgradeDef*>& From)
-		{
-			if (From.Num() == 0) return false;
-			TArray<int32> Fresh;
-			for (int32 i = 0; i < From.Num(); ++i) if (!Shown.Contains(From[i]->For)) Fresh.Add(i);
-			const int32 I = Fresh.Num() > 0 ? Fresh[FMath::RandRange(0, Fresh.Num() - 1)] : FMath::RandRange(0, From.Num() - 1);
-			Out.Add(From[I]->Id);
-			Shown.Add(From[I]->For);
+			const int32 I = FMath::RandRange(0, From.Num() - 1);
+			const FName Id = From[I];
 			From.RemoveAt(I);
-			return true;
+			return Id;
 		};
 
-		// 1. toujours de quoi améliorer un de ses sorts
-		if (!TakeFrom(Same)) TakeFrom(Other);
-
-		// 2. une carte qui change les habitudes : une variante, un élément pour l'attaque, ou un sort à échanger
+		// 1. une seule carte qui change la façon de jouer : variante, sort à échanger, amélioration ou élément
+		TArray<FName> Better, Variants;
+		for (const FArcUpgradeDef& U : C.Upgrades)
+		{
+			if (CanOffer(U, C.Upgrades, Spells, Owned, bCoop)) (U.bVariant ? Variants : Better).Add(U.Id);
+		}
 		const float Dice = FMath::FRand();
-		if (Dice < 0.5f && Other.Num() > 0) TakeFrom(Other);
-		else if (Dice < 0.75f || New.Num() == 0 || Spells.Num() == 0)
+		if (Dice < 0.35f && Variants.Num() > 0) Out.Add(Take(Variants));
+		else if (Dice < 0.6f && New.Num() > 0 && Spells.Num() > 0)
+		{
+			// on propose d'échanger le sort le moins amélioré, cartes de dégâts comprises
+			auto Invested = [&](const FName& Spell)
+			{
+				int32 N = 0;
+				for (const FName& Id : Owned)
+				{
+					const FArcUpgradeDef* U = ArcData::FindUpgrade(C.Id, Id);
+					if (U && U->For == Spell) ++N;
+				}
+				return N;
+			};
+			FName Worst = Spells[0];
+			for (const FName& Id : Spells) if (Invested(Id) < Invested(Worst)) Worst = Id;
+			FArcOffer O;
+			O.Type = EArcOffer::Spell;
+			O.Id = Take(New);
+			O.Replaces = Worst;
+			Out.Add(O.Pack());
+		}
+		else if (Dice < 0.9f && Better.Num() > 0) Out.Add(Take(Better));
+		else
 		{
 			TArray<EArcElement> E = { EArcElement::Fire, EArcElement::Cold, EArcElement::Lightning, EArcElement::Water, EArcElement::Poison };
 			E.Remove(BaseElement);
@@ -345,34 +400,15 @@ namespace ArcUpgrades
 			O.Element = E[FMath::RandRange(0, E.Num() - 1)];
 			Out.Add(O.Pack());
 		}
-		else
-		{
-			// on propose d'échanger le sort le moins amélioré
-			auto Invested = [&](const FName& Id)
-			{
-				int32 N = 0;
-				for (const FArcUpgradeDef& U : C.Upgrades) if (U.For == Id && Owned.Contains(U.Id)) ++N;
-				return N;
-			};
-			FName Worst = Spells[0];
-			for (const FName& Id : Spells) if (Invested(Id) < Invested(Worst)) Worst = Id;
-			FArcOffer O;
-			O.Type = EArcOffer::Spell;
-			O.Id = New[FMath::RandRange(0, New.Num() - 1)];
-			O.Replaces = Worst;
-			Out.Add(O.Pack());
-		}
 
-		// 3. surtout des pouvoirs, parfois un simple bonus ; les bonus comblent quand tout est pris
-		if (Out.Num() < NumCards && FMath::FRand() < 0.7f) { if (!TakeFrom(Same)) TakeFrom(Other); }
+		// 2. les autres cartes : plus de dégâts sur deux sorts différents, simple à choisir et à suivre
+		TArray<FName> Damage = DamageCards(C, Spells);
+		while (Out.Num() < NumCards && Damage.Num() > 0) Out.Add(Take(Damage));
+
+		// 3. un bonus général, seulement s'il reste une place
 		TArray<FName> Bonus;
 		for (const FArcUpgradeDef& U : ArcData::GenericUpgrades()) Bonus.Add(U.Id);
-		while (Out.Num() < NumCards && Bonus.Num() > 0)
-		{
-			const int32 I = FMath::RandRange(0, Bonus.Num() - 1);
-			Out.Add(Bonus[I]);
-			Bonus.RemoveAt(I);
-		}
+		while (Out.Num() < NumCards && Bonus.Num() > 0) Out.Add(Take(Bonus));
 		return Out;
 	}
 }

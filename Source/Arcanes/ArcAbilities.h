@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "ArcTypes.h"
+#include "ArcPerkData.h"
 
 struct FArcAbility
 {
@@ -61,6 +62,8 @@ struct FArcAbility
 	float ZoneDuration = 0.f;
 	float ZoneDps = 0.f;
 
+	FArcPerk Perk; // pouvoirs ajoutés par les améliorations et les variantes
+
 	FLinearColor Color = FLinearColor::White;
 
 	bool IsValid() const { return !Id.IsNone(); }
@@ -89,7 +92,11 @@ struct FArcUpgradeDef
 	FString Name;
 	FString Desc;
 	bool bRepeatable = false;
-	FName For; // le sort amélioré ; vide = bonus général
+	bool bVariant = false; // faux = le même sort en mieux, vrai = le sort marche autrement
+	bool bCoop = false;    // proposée seulement à plusieurs
+	FName For;     // le sort amélioré ; vide = bonus général
+	FName After;   // à prendre d'abord
+	FName Without; // incompatible avec
 	TFunction<void(FArcKit&)> Apply;
 };
 

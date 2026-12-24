@@ -4,6 +4,8 @@
 #include "ArcAim.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
+#include "ArcPerks.h"
+#include "ArcHero.h"
 #include "ArcWater.h"
 #include "ArcGameState.h"
 #include "EngineUtils.h"
@@ -51,9 +53,11 @@ void AArcProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AArcProjectile, Speed);
 	DOREPLIFETIME(AArcProjectile, Look);
 	DOREPLIFETIME(AArcProjectile, Element);
+	DOREPLIFETIME(AArcProjectile, bOrbit);
 }
 
-AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src, float InDamageScale, bool bInIgnite, AArcCharacterBase* AimTarget, float BendDegPerSec)
+AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src, float InDamageScale, bool bInIgnite, AArcCharacterBase* AimTarget, float BendDegPerSec,
+	const TSet<TWeakObjectPtr<AArcCharacterBase>>* Skip)
 {
 	if (!W) return nullptr;
 	const FTransform T(Dir.Rotation(), From);
@@ -63,6 +67,10 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	P->DamageScale = InDamageScale;
 	P->bIgnite = bInIgnite;
 	P->BouncesLeft = Ab.Bounces;
+	if (Skip) P->AlreadyHit = *Skip;
+	P->bOrbit = Ab.Perk.bOrbit;
+	P->OrbitDeg = Dir.Rotation().Yaw;
+	if (P->bOrbit) P->Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore); // il passe au-dessus du décor
 	P->Source = Src;
 	P->BendTarget = AimTarget;
 	P->BendRate = BendDegPerSec;
@@ -97,6 +105,7 @@ void AArcProjectile::BeginPlay()
 	{
 		Move->Velocity = GetActorForwardVector() * Speed;
 	}
+	if (bOrbit) Move->Deactivate();
 	BuildLook();
 	// Pas de son au départ : répété à chaque sort, il devenait pénible. Seul l'impact s'entend.
 }
@@ -384,6 +393,7 @@ void AArcProjectile::BuildLook()
 void AArcProjectile::PoseLook()
 {
 	const float T = ArcClay::Step(LookAge);
+	const FVector Vel = bOrbit ? GetActorForwardVector() * 1300.f : Move->Velocity;
 	const float Gone = FVector::Dist(GetActorLocation(), LaunchedFrom);
 	LookRoot->SetRelativeRotation(LookBase * (LookSpin * T).Quaternion());
 	for (FArcProjPart& P : Pieces)
@@ -399,7 +409,7 @@ void AArcProjectile::PoseLook()
 			if (!bOn) continue;
 			const float A = FMath::Clamp(ArcClay::Step(LookAge - Born), 0.f, P.Shed);
 			const float K = A / P.Shed;
-			const FVector At = GetActorLocation() - Move->Velocity * (LookAge - Born) + P.Pos + P.Drift * A;
+			const FVector At = GetActorLocation() - Vel * (LookAge - Born) + P.Pos + P.Drift * A;
 			const float Seed = Turn * 137.f + P.Phase * 360.f;
 			P.Comp->SetWorldLocationAndRotation(At, FRotator(Seed + 300.f * A, Seed * 1.7f, Seed * 0.6f));
 			P.Comp->SetWorldScale3D(P.Scale * FMath::Max(0.01f, FMath::Min(1.f, 0.45f + K * 4.f) * (1.f - K * K)));
@@ -425,6 +435,9 @@ void AArcProjectile::Tick(float DeltaSeconds)
 	}
 
 	if (!HasAuthority() || bDone) return;
+	if (bOrbit) { TickOrbit(DeltaSeconds); return; }
+	if (bReturning) { TickReturn(); return; }
+	if (Ability.Perk.PulseRadius > 0.f) TickPulse(DeltaSeconds);
 	if (AArcCharacterBase* T = BendRate > 0.f ? BendTarget.Get() : nullptr)
 	{
 		if (T->IsDead() || AlreadyHit.Num() > 0) BendTarget.Reset();
@@ -451,7 +464,8 @@ void AArcProjectile::Tick(float DeltaSeconds)
 
 void AArcProjectile::LifeSpanExpired()
 {
-	if (HasAuthority() && !bDone && (Ability.ExplodeRadius > 0.f || Ability.bLeaveZone))
+	if (HasAuthority() && !bDone && TurnBack()) return;
+	if (HasAuthority() && !bDone && (Ability.ExplodeRadius > 0.f || Ability.bLeaveZone || Ability.Perk.Split > 0))
 	{
 		Impact(ArcRules::GroundPoint(GetWorld(), GetActorLocation()));
 		return;
@@ -471,7 +485,7 @@ void AArcProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Othe
 
 void AArcProjectile::OnBlock(UPrimitiveComponent* HitComp, AActor* Other, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
 {
-	if (bDone) return;
+	if (bDone || bReturning || TurnBack()) return;
 	Impact(Hit.ImpactPoint);
 }
 
@@ -519,6 +533,7 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 	}
 	AlreadyHit.Add(C);
 	AArcCharacterBase* Src = Source.Get();
+	const ArcPerks::FScope Scope(&Ability);
 
 	if (Ability.ExplodeRadius > 0.f)
 	{
@@ -549,6 +564,14 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 		GS->MulticastBurst(GetActorLocation(), FMath::Max(60.f, Size * 2.5f), Color);
 	}
 
+	if (Ability.Perk.StrikeDamage > 0.f)
+	{
+		const FVector Ground = ArcRules::GroundPoint(GetWorld(), C->GetActorLocation());
+		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBeam(Ground + FVector(0, 0, 650), Ground, Color, true);
+		ArcRules::Explode(GetWorld(), Ground, 230.f, Ability.Perk.StrikeDamage * DamageScale, Ability.Element, Src);
+	}
+	if (bReturning || bOrbit) return;
+
 	if (BouncesLeft > 0)
 	{
 		// rebondit vers l'ennemi le plus proche pas encore touché
@@ -571,7 +594,7 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 			return;
 		}
 	}
-	if (!Ability.bPierce)
+	if (!Ability.bPierce && !TurnBack())
 	{
 		Impact(GetActorLocation());
 	}
@@ -582,6 +605,7 @@ void AArcProjectile::Impact(const FVector& Loc)
 	if (bDone) return;
 	bDone = true;
 	UWorld* W = GetWorld();
+	const ArcPerks::FScope Scope(&Ability);
 	AArcCharacterBase* Src = Source.Get();
 	const EArcElement El = bIgnite ? EArcElement::Fire : Ability.Element;
 
@@ -596,7 +620,11 @@ void AArcProjectile::Impact(const FVector& Loc)
 		Z.Element = Ability.LeaveKind == EArcZoneKind::Fire ? EArcElement::Fire : EArcElement::None;
 		ArcRules::SpawnZone(W, Loc, Z, Src);
 	}
-	if (Ability.ExplodeRadius > 0.f)
+	if (Ability.Perk.bImplode && Src)
+	{
+		ArcPerks::Implode(Src, Ability, Loc, DamageScale); // il lance aussi les éclats, après l'explosion
+	}
+	else if (Ability.ExplodeRadius > 0.f)
 	{
 		ArcRules::Explode(W, Loc, Ability.ExplodeRadius, Ability.ExplodeDamage * DamageScale, El, Src, Ability.Stun);
 	}
@@ -612,5 +640,75 @@ void AArcProjectile::Impact(const FVector& Loc)
 	{
 		ArcRules::ElementAt(W, Loc, 200.f, EArcElement::Fire, Src, Ability.Damage);
 	}
+	if (Ability.Perk.Split > 0 && !Ability.Perk.bImplode) ArcPerks::Split(Src, Ability, Loc, DamageScale, AlreadyHit);
 	Destroy();
+}
+
+void AArcProjectile::PostNetReceiveVelocity(const FVector& NewVelocity)
+{
+	// rebond ou retour : chez les invités aussi, il repart dans la bonne direction
+	if (!bOrbit) Move->Velocity = NewVelocity;
+}
+
+bool AArcProjectile::TurnBack()
+{
+	const AArcCharacterBase* Src = Source.Get();
+	if (!Ability.Perk.bReturn || bReturning || !Src || Src->IsDead()) return false;
+	bReturning = true;
+	BendTarget.Reset();
+	AlreadyHit.Reset();
+	Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore); // il ne se perd pas derrière un mur
+	SetLifeSpan(2.5f);
+	return true;
+}
+
+void AArcProjectile::TickReturn()
+{
+	AArcCharacterBase* Src = Source.Get();
+	if (!Src || Src->IsDead()) { Destroy(); return; }
+	if (!Move->UpdatedComponent) Move->SetUpdatedComponent(Sphere); // un mur l'avait arrêté net
+	const FVector To = Src->GetActorLocation() - GetActorLocation();
+	if (To.Size() < 130.f)
+	{
+		bDone = true;
+		if (AArcHero* H = Cast<AArcHero>(Src)) ArcPerks::Caught(*H, Ability);
+		Destroy();
+		return;
+	}
+	Move->Velocity = To.GetSafeNormal() * Speed;
+}
+
+void AArcProjectile::TickOrbit(float Dt)
+{
+	const AArcCharacterBase* Src = Source.Get();
+	if (!Src || Src->IsDead()) { Destroy(); return; }
+	constexpr float Turn = 230.f, Reach = 330.f; // degrés par seconde, rayon
+	OrbitDeg += Turn * Dt;
+	OrbitTurn += Turn * Dt;
+	if (OrbitTurn >= 360.f) // un même ennemi peut être touché une fois par tour
+	{
+		OrbitTurn -= 360.f;
+		AlreadyHit.Reset();
+	}
+	const float R = FMath::Min(Reach, 90.f + 700.f * GetGameTimeSinceCreation());
+	SetActorLocationAndRotation(Src->GetActorLocation() + FRotator(0, OrbitDeg, 0).Vector() * R, FRotator(0, OrbitDeg + 90.f, 0));
+}
+
+void AArcProjectile::TickPulse(float Dt)
+{
+	PulseLeft -= Dt;
+	if (PulseLeft > 0.f) return;
+	PulseLeft = 0.4f;
+	// sans effet ni son à chaque battement : la boule et les ennemis en feu suffisent
+	const ArcPerks::FScope Scope(&Ability);
+	AArcCharacterBase* Src = Source.Get();
+	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Ability.Perk.PulseRadius))
+	{
+		if (!ArcRules::IsHostile(Src, C)) continue;
+		FArcHit H;
+		H.Damage = Ability.Perk.PulseDamage * DamageScale;
+		H.Element = Ability.Element;
+		H.bProjectile = true;
+		C->ReceiveHit(H, Src);
+	}
 }

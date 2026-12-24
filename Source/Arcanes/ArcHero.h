@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcPerks.h"
 #include "ArcCharacterBase.h"
 #include "ArcAbilities.h"
 #include "ArcBalanceCore.h"
@@ -78,6 +79,14 @@ public:
 	void ChooseForMe();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }
 
+	// ----- Serveur : pouvoirs des améliorations (ArcPerks) -----
+	/** Relevé par un sort, à la moitié de sa vie. */
+	void ReviveWeak(const FVector& At) { Revive(At); Health = MaxHealth * 0.5f; }
+	/** Change le moment où un sort est prêt, chez le joueur aussi. */
+	void SetReady(int32 Slot, double At);
+	float GetDamageScale() const { return DamageScale(); }
+	FArcPerkState PerkState;
+
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
 	UFUNCTION(Client, Reliable)
 	void ClientResetMove();
@@ -128,6 +137,9 @@ private:
 	UFUNCTION(Client, Unreliable)
 	void ClientHitFeedback(bool bHeavy, bool bKilled);
 
+	UFUNCTION(Client, Reliable)
+	void ClientSetReady(int32 Slot, double At);
+
 	/** Visée assistée : corrige discrètement la visée et désigne l'ennemi aidé (peut être nul). */
 	AArcCharacterBase* AssistAim(const FArcAbility& A, FVector& InOutAim);
 	// ----- Visée et sorts automatiques (manette) -----
@@ -176,7 +188,7 @@ private:
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
-	void NovaHit(const FArcAbility& A, float DmgScale);
+	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
 	void StartDash(const FVector& Dir, float Speed, float Duration);
 	void RollOffers();
 	void OffersChanged();

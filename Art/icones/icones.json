@@ -312,15 +312,59 @@
    "sort": "charge",
    "fichier": "sorts/T_Sort_charge.png"
   },
+  "elan": {
+   "sort": "charge",
+   "fichier": "sorts/T_Sort_charge.png"
+  },
+  "charge_ardente": {
+   "sort": "charge",
+   "fichier": "sorts/T_Sort_charge.png"
+  },
   "tempete_lames": {
    "sort": "tourbillon",
    "fichier": "sorts/T_Sort_tourbillon.png"
+  },
+  "lames_folles": {
+   "sort": "tourbillon",
+   "fichier": "sorts/T_Sort_tourbillon.png"
+  },
+  "cyclone": {
+   "sort": "tourbillon",
+   "fichier": "sorts/T_Sort_tourbillon.png"
+  },
+  "ricochet": {
+   "sort": "marteau",
+   "fichier": "sorts/T_Sort_marteau.png"
+  },
+  "retour": {
+   "sort": "marteau",
+   "fichier": "sorts/T_Sort_marteau.png"
   },
   "marteau_foudre": {
    "sort": "marteau",
    "fichier": "sorts/T_Sort_marteau.png"
   },
-  "arc_continu": {
+  "ralliement": {
+   "sort": "cri",
+   "fichier": "sorts/T_Sort_cri.png"
+  },
+  "soif_sang": {
+   "sort": "cri",
+   "fichier": "sorts/T_Sort_cri.png"
+  },
+  "cri_givre": {
+   "sort": "cri",
+   "fichier": "sorts/T_Sort_cri.png"
+  },
+  "arc_fourchu": {
+   "sort": "chaine",
+   "fichier": "sorts/T_Sort_chaine.png"
+  },
+  "surcharge": {
+   "sort": "chaine",
+   "fichier": "sorts/T_Sort_chaine.png"
+  },
+  "arc_givre": {
    "sort": "chaine",
    "fichier": "sorts/T_Sort_chaine.png"
   },
@@ -328,11 +372,47 @@
    "sort": "orage",
    "fichier": "sorts/T_Sort_orage.png"
   },
+  "nuage_chasseur": {
+   "sort": "orage",
+   "fichier": "sorts/T_Sort_orage.png"
+  },
+  "nuage_fidele": {
+   "sort": "orage",
+   "fichier": "sorts/T_Sort_orage.png"
+  },
   "sol_ardent": {
    "sort": "boule_feu",
    "fichier": "sorts/T_Sort_boule_feu.png"
   },
+  "eclats_feu": {
+   "sort": "boule_feu",
+   "fichier": "sorts/T_Sort_boule_feu.png"
+  },
+  "soleil_lent": {
+   "sort": "boule_feu",
+   "fichier": "sorts/T_Sort_boule_feu.png"
+  },
+  "sillage": {
+   "sort": "pas_foudre",
+   "fichier": "sorts/T_Sort_pas_foudre.png"
+  },
+  "double_pas": {
+   "sort": "pas_foudre",
+   "fichier": "sorts/T_Sort_pas_foudre.png"
+  },
+  "pas_braise": {
+   "sort": "pas_foudre",
+   "fichier": "sorts/T_Sort_pas_foudre.png"
+  },
   "raz_maree": {
+   "sort": "vague",
+   "fichier": "sorts/T_Sort_vague.png"
+  },
+  "ressac": {
+   "sort": "vague",
+   "fichier": "sorts/T_Sort_vague.png"
+  },
+  "vague_lumiere": {
    "sort": "vague",
    "fichier": "sorts/T_Sort_vague.png"
   },
@@ -340,21 +420,97 @@
    "sort": "priere",
    "fichier": "sorts/T_Sort_priere.png"
   },
-  "marteau_percant": {
+  "armure_foi": {
+   "sort": "priere",
+   "fichier": "sorts/T_Sort_priere.png"
+  },
+  "resurrection": {
+   "sort": "priere",
+   "fichier": "sorts/T_Sort_priere.png"
+  },
+  "priere_vengeresse": {
+   "sort": "priere",
+   "fichier": "sorts/T_Sort_priere.png"
+  },
+  "trio_sacre": {
    "sort": "marteau_sacre",
    "fichier": "sorts/T_Sort_marteau_sacre.png"
+  },
+  "jugement": {
+   "sort": "marteau_sacre",
+   "fichier": "sorts/T_Sort_marteau_sacre.png"
+  },
+  "orbite": {
+   "sort": "marteau_sacre",
+   "fichier": "sorts/T_Sort_marteau_sacre.png"
+  },
+  "sanctuaire_errant": {
+   "sort": "sanctuaire",
+   "fichier": "sorts/T_Sort_sanctuaire.png"
+  },
+  "dernier_jugement": {
+   "sort": "sanctuaire",
+   "fichier": "sorts/T_Sort_sanctuaire.png"
+  },
+  "bastion": {
+   "sort": "sanctuaire",
+   "fichier": "sorts/T_Sort_sanctuaire.png"
   },
   "salve_givre": {
    "sort": "givre",
    "fichier": "sorts/T_Sort_givre.png"
   },
+  "echo_givre": {
+   "sort": "givre",
+   "fichier": "sorts/T_Sort_givre.png"
+  },
+  "trait_orage": {
+   "sort": "givre",
+   "fichier": "sorts/T_Sort_givre.png"
+  },
+  "grappe": {
+   "sort": "explosive",
+   "fichier": "sorts/T_Sort_explosive.png"
+  },
   "napalm": {
    "sort": "explosive",
    "fichier": "sorts/T_Sort_explosive.png"
   },
+  "aspirante": {
+   "sort": "explosive",
+   "fichier": "sorts/T_Sort_explosive.png"
+  },
+  "trois_nappes": {
+   "sort": "huile",
+   "fichier": "sorts/T_Sort_huile.png"
+  },
   "incendiaire": {
    "sort": "huile",
    "fichier": "sorts/T_Sort_huile.png"
+  },
+  "venin": {
+   "sort": "huile",
+   "fichier": "sorts/T_Sort_huile.png"
+  },
+  "averse_errante": {
+   "sort": "pluie",
+   "fichier": "sorts/T_Sort_pluie.png"
+  },
+  "pluie_chasse": {
+   "sort": "pluie",
+   "fichier": "sorts/T_Sort_pluie.png"
+  },
+  "pluie_feu": {
+   "sort": "pluie",
+   "fichier": "sorts/T_Sort_pluie.png"
+  },
+  "double_glas": {
+   "sort": "glas",
+   "fichier": "sorts/T_Sort_glas.png"
+  },
+  "double_tonnerre": {
+   "sort": "tonnerre",
+   "fichier": "sorts/T_Sort_tonnerre.png"
   },
   "vigueur": {
    "nom": "Vigueur",

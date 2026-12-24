@@ -1,6 +1,7 @@
 #include "ArcZone.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
+#include "ArcPerks.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcFx.h"
@@ -293,7 +294,7 @@ void AArcZone::BuildLook()
 		const int32 N = FMath::Clamp(int32(Radius / 14.f), 18, 34);
 		for (int32 i = 0; i < N; ++i)
 		{
-			FMouv& M = AddClay(TEXT("fleche"), EMouv::Fleche, FVector::ZeroVector, FVector(FMath::FRandRange(1.2f, 1.45f)), Teinte, 0.35f);
+			FMouv& M = AddClay(TEXT("fleche"), EMouv::Fleche, FVector::ZeroVector, FVector(FMath::FRandRange(1.2f, 1.45f)), Element == EArcElement::Fire ? FLinearColor(1.f, 0.4f, 0.08f) : Teinte, Element == EArcElement::Fire ? 1.4f : 0.35f);
 			M.Phase = float(i) / N; M.Rythme = 0.95f;
 		}
 		break;
@@ -468,6 +469,12 @@ void AArcZone::Animate()
 	}
 }
 
+void AArcZone::LifeSpanExpired()
+{
+	if (HasAuthority()) ArcPerks::EndZone(*this);
+	Super::LifeSpanExpired();
+}
+
 void AArcZone::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -484,6 +491,7 @@ void AArcZone::Tick(float DeltaSeconds)
 		}
 	}
 	if (!HasAuthority() || !IsActive()) return;
+	ArcPerks::TickZone(*this, DeltaSeconds);
 
 	PulseAccum += DeltaSeconds;
 	const float Period = (Kind == EArcZoneKind::ArrowRain) ? 0.25f : 0.5f;
@@ -604,8 +612,10 @@ void AArcZone::ServerPulse()
 			FArcHit H;
 			H.Damage = Damage * 0.25f;
 			H.bDot = true;
+			H.Element = Element;
 			C->ReceiveHit(H, Src);
 		}
+		ArcRules::ElementAt(W, L, Radius * 0.8f, Element, Src, 0.f); // des flèches en feu allument l'huile
 		break;
 
 	case EArcZoneKind::Sanctuary:
@@ -621,6 +631,7 @@ void AArcZone::ServerPulse()
 			else
 			{
 				AArcPlayerState::CreditHeal(Src, C, C->Heal(HealPerSec * 0.5f, false));
+				if (Perk.bBastion) C->AddStatus(EArcStatus::Shielded, 0.8f); // un peu plus que le temps entre deux passages
 			}
 		}
 		break;

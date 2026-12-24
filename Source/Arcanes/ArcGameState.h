@@ -133,6 +133,10 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastTelegraphLine(FVector A, FVector B, float Width, float Life);
 
+	/** Attaque interrompue : son annonce s'efface. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastEraseTelegraph(FVector Loc);
+
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastSplash(FVector Loc, float Radius);
 

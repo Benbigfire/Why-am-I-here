@@ -106,6 +106,8 @@ protected:
 	virtual void PerformAttack();
 	virtual float FlyAmount() const { return 0.f; }
 	virtual void OnDied(AArcCharacterBase* Killer) override;
+	virtual bool IsArming() const override { return WindupLeft > 0.f; }
+	virtual void OnStaggered() override;
 	AArcCharacterBase* FindTarget(float MaxDist = 6000.f) const;
 	/** Hauteur de vol des petits ennemis volants : à portée d'épée au-dessus du sol, plus haut au-dessus de l'eau. */
 	float HoverZ() const;
@@ -131,6 +133,8 @@ protected:
 	float StrikeAge = 10.f;  // temps depuis la dernière frappe (animation)
 	bool bWasWinding = false;
 	FVector LockedTarget = FVector::ZeroVector;
+	/** Où est posée l'annonce du coup en cours, pour l'effacer s'il est interrompu. */
+	FVector WarnAt = FVector::ZeroVector;
 	float SpecialCd = 4.f;
 	float BobPhase = 0.f;
 	float Life = 0.f;

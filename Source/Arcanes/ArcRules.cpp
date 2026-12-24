@@ -1,5 +1,6 @@
 ﻿#include "ArcRules.h"
 #include "ArcCharacterBase.h"
+#include "ArcChocCore.h"
 #include "ArcStatusComponent.h"
 #include "ArcZone.h"
 #include "ArcLisible.h"
@@ -159,6 +160,7 @@ namespace ArcRules
 			H.Element = EArcElement::Fire;
 			H.Push = 600.f;
 			H.From = Loc;
+			H.Blast = ArcChoc::BlastSpeed(400.f, FVector::Dist2D(C->GetActorLocation(), Loc));
 			C->ReceiveHit(H, Src);
 		}
 		for (TActorIterator<AArcZone> It(W); It; ++It)
@@ -301,6 +303,7 @@ namespace ArcRules
 			H.Element = El;
 			H.Stun = Stun;
 			H.From = Loc;
+			H.Blast = ArcChoc::BlastSpeed(Radius, FVector::Dist2D(C->GetActorLocation(), Loc));
 			C->ReceiveHit(H, Src);
 		}
 		ElementAt(W, Loc, Radius, El, Src, Damage);

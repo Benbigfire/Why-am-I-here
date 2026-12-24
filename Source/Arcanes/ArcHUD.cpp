@@ -424,7 +424,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 			AArcHero* Hh = Cast<AArcHero>(C);
 			if (Hh && Hh != Me)
 			{
-				Txt(Hh->GetDisplayName(), S.X, S.Y - (Hh->GetStatus() && Hh->GetStatus()->GetAll().Num() > 0 ? 46 : 22) * U, Hh->GetPlayerColor(), SmallPx, 0.9f * U, true);
+				Txt(Hh->GetDisplayName(), S.X, S.Y - (Hh->GetStatus() && Hh->GetStatus()->GetAll().ContainsByPredicate([](const FArcStatusEntry& E) { return Arc::HasIcon(E.Type); }) ? 46 : 22) * U, Hh->GetPlayerColor(), SmallPx, 0.9f * U, true);
 			}
 		}
 		// pastilles de statut au-dessus
@@ -435,7 +435,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 			float X = S.X - W * 0.5f;
 			for (const FArcStatusEntry& E : St->GetAll())
 			{
-				if (E.Type == EArcStatus::Wet && C->IsInWater()) continue;
+				if (!Arc::HasIcon(E.Type) || (E.Type == EArcStatus::Wet && C->IsInWater())) continue;
 				if (Pills-- <= 0) break;
 				Icon(FName(*Arc::StatusIcon(E.Type)), X + 11 * U, S.Y - 14 * U, 24.f * U, Arc::StatusUiColor(E.Type));
 				X += 25 * U;
@@ -448,6 +448,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 
 FString AArcHUD::BossStateLine(const AArcCharacterBase& Boss)
 {
+	if (Boss.HasStatus(EArcStatus::Staggered)) return TEXT("Déséquilibré : frappez !");
 	if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(&Boss)) return O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
 	if (const AArcBossDragon* D = Cast<AArcBossDragon>(&Boss)) return D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
 	if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(&Boss)) return Mi->GetStateLine();

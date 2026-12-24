@@ -63,6 +63,13 @@ void AArcHUD::DrawBossName(const FString& Name, const AArcCharacterBase* Boss, f
 	const float W = FMath::Min(Canvas->ClipX - 12.f * U, Line.Len() * Px * 0.56f + 56.f * U);
 	Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y - 15.f * U, W, 30.f * U, FLinearColor(1.f, 1.f, 1.f, Alpha));
 	Say(Line, Cx, Y, Px, FLinearColor(1.f, 0.8f, 0.52f, Alpha), 0.5f, true, W - 24.f * U);
+
+	// son équilibre : un filet sous la plaque, qui se remplit du milieu vers les bords (ArcChocCore)
+	const float Shaken = Boss && !Boss->IsDead() ? Boss->GetShaken() : 0.f;
+	if (Shaken <= 0.01f) return;
+	const float Full = FMath::Min(W, 420.f * U), Part = Full * Shaken, Ly = Y + 16.f * U;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f * Alpha), Cx - Full * 0.5f - U, Ly - U, Full + 2.f * U, 6.f * U);
+	DrawRect(Shaken > 0.75f ? FLinearColor(1.f, 0.95f, 0.75f, Alpha) : FLinearColor(0.95f, 0.65f, 0.2f, Alpha), Cx - Part * 0.5f, Ly, Part, 4.f * U);
 }
 
 bool AArcHUD::DrawBossBar(const AArcGameState& G, float Dt)

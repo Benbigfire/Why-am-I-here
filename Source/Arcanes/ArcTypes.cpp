@@ -30,6 +30,8 @@ namespace Arc
 		case EArcStatus::Haste: return TEXT("Rythme");
 		case EArcStatus::Dancing: return TEXT("Danse");
 		case EArcStatus::Asleep: return TEXT("Endormi");
+		case EArcStatus::Staggered: return TEXT("Déséquilibré");
+		case EArcStatus::Flung: return TEXT("Projeté");
 		default: return TEXT("?");
 		}
 	}

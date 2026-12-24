@@ -373,7 +373,7 @@ void AArcMonster::ThinkAI(float Dt)
 
 	if (!CanAct())
 	{
-		WindupLeft = 0.f;
+		if (WindupLeft > 0.f) OnStaggered(); // étourdi ou gelé : l'annonce de son coup s'efface aussi
 		return;
 	}
 
@@ -450,24 +450,28 @@ void AArcMonster::ThinkAI(float Dt)
 		WindupLeft = WindupTotal = D.Windup;
 		Anim->ServerPlay(EArcMonsterAct::Attaque, D.Windup);
 		LockedTarget = T->GetActorLocation();
+		WarnAt = FVector::ZeroVector;
 		AArcGameState* GS = ArcRules::GS(this);
 		if (GS)
 		{
 			if (D.AoE > 0.f)
 			{
 				LockedTarget = GetActorLocation() + ToT.GetSafeNormal2D() * FMath::Min(Dist, D.Range * 0.7f);
-				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), LockedTarget), D.AoE, D.Windup);
+				WarnAt = ArcRules::GroundPoint(GetWorld(), LockedTarget);
+				GS->MulticastTelegraph(WarnAt, D.AoE, D.Windup);
 			}
 			else if (Kind == EArcMonsterKind::Tentacule)
 			{
 				const FVector A = GetActorLocation();
 				const FVector B = A + ToT.GetSafeNormal2D() * D.Range;
 				LockedTarget = B;
-				GS->MulticastTelegraphLine(ArcRules::GroundPoint(GetWorld(), A), ArcRules::GroundPoint(GetWorld(), B), 220.f, D.Windup);
+				WarnAt = ArcRules::GroundPoint(GetWorld(), A);
+				GS->MulticastTelegraphLine(WarnAt, ArcRules::GroundPoint(GetWorld(), B), 220.f, D.Windup);
 			}
 			else if (!D.bRanged && D.Damage >= 15.f) // les petits coups se voient au geste : dix cercles à la fois ne disent plus rien
 			{
-				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), GetActorLocation() + ToT.GetSafeNormal2D() * D.Range * 0.55f), D.Range * 0.5f, D.Windup);
+				WarnAt = ArcRules::GroundPoint(GetWorld(), GetActorLocation() + ToT.GetSafeNormal2D() * D.Range * 0.55f);
+				GS->MulticastTelegraph(WarnAt, D.Range * 0.5f, D.Windup);
 			}
 		}
 	}
@@ -621,6 +625,18 @@ void AArcMonster::PerformAttack()
 		C->ReceiveHit(H, this);
 	}
 	if (GS) GS->MulticastBurst(GetActorLocation() + Fwd * D.Range * 0.6f, 60.f, ArcLisible::Danger);
+}
+
+void AArcMonster::OnStaggered()
+{
+	if (bBoss) return; // chaque boss abandonne lui-même son geste, dans ThinkAI
+	if (WindupLeft > 0.f && !WarnAt.IsZero())
+	{
+		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastEraseTelegraph(WarnAt);
+	}
+	WindupLeft = 0.f;
+	WarnAt = FVector::ZeroVector;
+	AttackCd = FMath::Max(AttackCd, 0.3f);
 }
 
 void AArcMonster::OnDied(AArcCharacterBase* Killer)

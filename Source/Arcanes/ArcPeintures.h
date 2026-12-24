@@ -206,6 +206,7 @@ public:
 protected:
 	virtual void BuildBody() override;
 	virtual void Fight(float Dt) override;
+	virtual bool IsArming() const override { return Current == EArcCopieMove::Pinceau || Current == EArcCopieMove::Machoires || Current == EArcCopieMove::Jet; }
 
 private:
 	void StartMove(EArcCopieMove M, float Seconds = 0.f);

@@ -156,6 +156,7 @@ protected:
 	virtual void OnHurt(AArcCharacterBase* Source) override;
 	virtual bool CheatDeath() override;
 	virtual void UpdateMovementSpeed() override;
+	virtual bool HoldsFirm() const override; // en pleine charge ou en vol sur le livre
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) override;
 
 private:

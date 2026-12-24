@@ -28,6 +28,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual bool HoldsFirm() const override { return Super::HoldsFirm() || !bSurfaced; }
 
 private:
 	void SummonTentacle(AArcCharacterBase* Near);
@@ -108,6 +109,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual bool HoldsFirm() const override { return Super::HoldsFirm() || State != EArcDragonState::Ground; } // en vol, rien ne le fait tomber
 	virtual float FlyAmount() const override { return State == EArcDragonState::Ground ? 0.f : 1.f; }
 
 private:

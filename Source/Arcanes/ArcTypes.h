@@ -48,6 +48,8 @@ enum class EArcStatus : uint8
 	Haste,      // Rythme : avance et attaque plus vite
 	Dancing,    // Danse : ne peut rien faire d'autre
 	Asleep,     // Endormi : ne fait rien ; le premier coup le réveille et fait bien plus mal
+	Staggered,  // Déséquilibré : un coup vient d'arrêter son geste, un instant (ArcChocCore)
+	Flung,      // Projeté par une explosion : il vole, retombe, puis se relève
 	MAX UMETA(Hidden)
 };
 
@@ -142,6 +144,8 @@ struct FArcHit
 	bool bProjectile = false;
 	bool bDot = false;         // dégât sur la durée (pas de recul, pas de gros chiffre)
 	bool bNoChain = false;     // la foudre ne rebondit plus
+	bool bNoStagger = false;   // n'arrête pas le geste de la victime
+	float Blast = 0.f;         // souffle d'une explosion : vitesse à laquelle un ennemi est projeté
 	float Stun = 0.f;
 	float Bleed = 0.f;
 	float Push = 0.f;
@@ -161,6 +165,8 @@ namespace Arc
 	FString ElementName(EArcElement E);
 	EArcElement ParseElement(const FString& S);
 	bool ParseStatus(const FString& S, EArcStatus& Out);
+	/** Trop bref pour un logo : cela se lit sur le corps. */
+	inline bool HasIcon(EArcStatus S) { return S != EArcStatus::Staggered && S != EArcStatus::Flung; }
 
 	/** Charge une forme de base du moteur : Cube, Sphere, Cylinder, Cone, Plane. */
 	UStaticMesh* Shape(const TCHAR* Name);

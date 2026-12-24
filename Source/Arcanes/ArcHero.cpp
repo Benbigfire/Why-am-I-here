@@ -827,6 +827,11 @@ float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 	return Super::ReceiveHit(H, Source);
 }
 
+bool AArcHero::HoldsFirm() const
+{
+	return Super::HoldsFirm() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
+}
+
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 {
 	return Arc::Now(this) < InvulnUntil ? 0.f : Relics->IncomingMul(Hit);

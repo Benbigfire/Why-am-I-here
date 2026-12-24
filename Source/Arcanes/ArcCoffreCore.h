@@ -53,7 +53,7 @@ namespace ArcCoffre
 			return P;
 		}
 		const float A = T - Pop;
-		const float Spring = std::exp(-A * 7.f) * std::cos(A * 22.f); // il dépasse, revient, se pose
+		const float Spring = std::exp(-A * 10.f) * std::cos(A * 22.f); // il dépasse, revient, se pose
 		P.Lid = 108.f * (1.f - Spring);
 		P.High = 1.f - 0.2f * Spring;
 		P.Wide = 1.f + 0.1f * Spring;

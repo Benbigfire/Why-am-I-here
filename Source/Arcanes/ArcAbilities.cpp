@@ -309,17 +309,17 @@ namespace
 
 		// --- Armures : changent les règles du héros ---
 		I.Add(Item(TEXT("cuirasse"), TEXT("Armure d'acier"), EArcItemSlot::Armor, FLinearColor(0.7f, 0.74f, 0.8f), false,
-			TEXT("-35 % de dégâts subis. La foudre te fait 50 % plus mal."), [](FArcKit& K) { K.Armor += 0.35f; K.bMetal = true; }));
+			TEXT("-35 % de dégâts subis, +50 % par la foudre."), [](FArcKit& K) { K.Armor += 0.35f; K.bMetal = true; }));
 		I.Add(Item(TEXT("ecailles"), TEXT("Armure de dragon"), EArcItemSlot::Armor, FLinearColor(0.9f, 0.3f, 0.1f), false,
 			TEXT("Le feu ne te blesse plus."), [](FArcKit& K) { K.bFireImmune = true; }));
 		I.Add(Item(TEXT("noye"), TEXT("Bottes rapides"), EArcItemSlot::Armor, FLinearColor(0.2f, 0.4f, 0.7f), false,
 			TEXT("+10 % de vitesse."), [](FArcKit& K) { K.bSwimAlways = true; K.SpeedMul *= 1.1f; }));
 		I.Add(Item(TEXT("robe_orage"), TEXT("Armure d'orage"), EArcItemSlot::Armor, FLinearColor(0.95f, 0.9f, 0.4f), false,
-			TEXT("+30 % de dégâts de foudre. Elle ne t'étourdit plus."), [](FArcKit& K) { K.bStormborn = true; }));
+			TEXT("Ta foudre : +30 %. Elle ne t'étourdit plus."), [](FArcKit& K) { K.bStormborn = true; }));
 
 		// --- Reliques : capacité bonus sur la touche D ---
 		{
-			FArcAbility A = Make(TEXT("tentacules"), TEXT("Appel des Profondeurs"), EArcForm::Zone, 14, 30, 34, TEXT("Un tentacule jaillit à côté de chaque ennemi et le frappe."));
+			FArcAbility A = Make(TEXT("tentacules"), TEXT("Tentacules"), EArcForm::Zone, 14, 30, 34, TEXT("Un tentacule jaillit à côté de chaque ennemi et le frappe."));
 			A.Windup = 0.40f;
 			A.Range = 1800; A.Radius = 380; A.ZoneKind = EArcZoneKind::Tentacles; A.ZoneDuration = 4.5f; A.Element = EArcElement::Water; A.Stun = 0.8f;
 			A.Color = FLinearColor(0.45f, 0.2f, 0.55f);
@@ -327,7 +327,7 @@ namespace
 				TEXT("Un tentacule frappe chaque ennemi."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		{
-			FArcAbility A = Make(TEXT("souffle"), TEXT("Souffle de Vorgath"), EArcForm::Cone, 12, 35, 48, TEXT("Un souffle de dragon."));
+			FArcAbility A = Make(TEXT("souffle"), TEXT("Souffle de feu"), EArcForm::Cone, 12, 35, 48, TEXT("Un souffle de dragon."));
 			A.Windup = 0.45f;
 			A.Range = 1000; A.AngleDeg = 55; A.Element = EArcElement::Fire; A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Fire;
 			A.LeaveRadius = 260; A.LeaveDuration = 4; A.LeaveDps = 12; A.Color = Arc::ElementColor(EArcElement::Fire);
@@ -335,14 +335,14 @@ namespace
 				TEXT("Brûle tout devant toi."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		{
-			FArcAbility A = Make(TEXT("glas"), TEXT("Glas de givre"), EArcForm::Nova, 15, 35, 26, TEXT("Onde de froid autour de toi."));
+			FArcAbility A = Make(TEXT("glas"), TEXT("Onde de glace"), EArcForm::Nova, 15, 35, 26, TEXT("Onde de froid autour de toi."));
 			A.Windup = 0.35f;
 			A.Radius = 650; A.Element = EArcElement::Cold; A.Color = Arc::ElementColor(EArcElement::Cold);
 			I.Add(Item(TEXT("relique_glas"), TEXT("Pouvoir : onde de glace"), EArcItemSlot::Relic, A.Color, false,
-				TEXT("Gèle autour de toi."), [A](FArcKit& K) { SetRelic(K, A); }));
+				TEXT("Ralentit les ennemis autour de toi."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		{
-			FArcAbility A = Make(TEXT("tonnerre"), TEXT("Orbe du tonnerre"), EArcForm::Chain, 10, 30, 30, TEXT("Éclair qui rebondit 6 fois."));
+			FArcAbility A = Make(TEXT("tonnerre"), TEXT("Éclair"), EArcForm::Chain, 10, 30, 30, TEXT("Éclair qui rebondit 6 fois."));
 			A.Windup = 0.35f;
 			A.Range = 2200; A.Bounces = 6; A.Element = EArcElement::Lightning; A.Color = Arc::ElementColor(EArcElement::Lightning);
 			I.Add(Item(TEXT("relique_tonnerre"), TEXT("Pouvoir : éclair"), EArcItemSlot::Relic, A.Color, false,

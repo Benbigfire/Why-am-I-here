@@ -313,7 +313,7 @@ void AArcPickup::SpillChest()
 		First = Pool[FMath::RandRange(0, Pool.Num() - 1)];
 		Toss(W, At, Spot(i ? 48.f : -48.f, 250.f), EArcPickupKind::Item, First);
 	}
-	for (int32 i = 0; i < 4; ++i) Toss(W, At, Spot(-100.f + i * 66.f, 170.f), EArcPickupKind::EssenceOrb);
+	for (int32 i = 0; i < 4; ++i) Toss(W, At, Spot((i < 2 ? -1.f : 1.f) * (i % 2 ? 88.f : 122.f), 200.f), EArcPickupKind::EssenceOrb);
 	Toss(W, At, Spot(0.f, 190.f), EArcPickupKind::HealthOrb);
 	UArcRelicBag::PayAll(W, ArcShop::CoinChest);
 }

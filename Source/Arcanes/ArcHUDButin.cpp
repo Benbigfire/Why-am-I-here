@@ -39,7 +39,7 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 		Told.Add(Near);
 
 		FVector S;
-		if (!ToView(Near->GetActorLocation() + FVector(0, 0, 105), S, 90.f * U)) continue;
+		if (!ToView(Near->GetActorLocation() + FVector(0, 0, Def->bBossOnly ? 180.f : 145.f), S, 90.f * U)) continue;
 
 		// dernière ligne : sa touche et son chiffre pour un pouvoir, puis ce qu'on perdrait
 		FString Last;
@@ -60,13 +60,13 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 			}
 		}
 
-		const float W = 400.f * U, Hh = (Last.IsEmpty() ? 78.f : 106.f) * U;
+		const float W = 440.f * U, Hh = (Last.IsEmpty() ? 86.f : 114.f) * U;
 		const float X = FMath::Clamp(float(S.X) - W * 0.5f, 10.f * U, FMath::Max(10.f * U, Canvas->ClipX - W - 10.f * U));
 		const float Y = FMath::Max(10.f * U, float(S.Y) - Hh);
-		const float Cx = X + W * 0.5f, Fit = W - 32.f * U;
+		const float Cx = X + W * 0.5f, Fit = W - 48.f * U;
 		Piece(TEXT("fiche"), X, Y, W, Hh, FLinearColor(1, 1, 1, 0.94f));
-		Say(Def->Name, Cx, Y + 26.f * U, 31.f * U, LootTitle(Def->Color), 0.5f, false, Fit);
+		Say(Def->Name, Cx, Y + 29.f * U, 31.f * U, LootTitle(Def->Color), 0.5f, false, Fit);
 		Say(Def->Desc, Cx, Y + 56.f * U, 22.f * U, LootBone, 0.5f, false, Fit, true);
-		Say(Last, Cx, Y + 84.f * U, 18.f * U, LootSoft, 0.5f, false, Fit, true);
+		Say(Last, Cx, Y + 85.f * U, 18.f * U, LootSoft, 0.5f, false, Fit, true);
 	}
 }

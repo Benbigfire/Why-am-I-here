@@ -5,6 +5,7 @@
 //   zone<n>      : la zone EArcZoneKind n      | burst<n> / ring<n> / beam<n> : effet pour l'élément EArcElement n
 //   <amélioration> : le sort avec cette amélioration, sur deux groupes d'ennemis (noms : ArcUpgrades.cpp, ex. echo_givre)
 //   tenue-<amélioration>+<amélioration>+<élément> : le héros habillé, sans attaque (ex. tenue-belier+elan+feu)
+//   coffre : il s'ouvre   | butin<n> : l'objet n de la table (ArcAbilities.cpp, BuildItems)
 //   souffle, alerte, alerteligne, pilier, plouf, crachat, fumee
 #pragma once
 

@@ -6,6 +6,7 @@
 #include "ArcHero.h"
 #include "ArcIntro.h"
 #include "ArcMonster.h"
+#include "ArcPickup.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
 #include "ArcZone.h"
@@ -56,6 +57,7 @@ void AArcVitrine::Clean()
 	for (TActorIterator<AArcProjectile> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
 	if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
+	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcFx> It(GetWorld()); It; ++It) It->Destroy();
 }
 
@@ -119,6 +121,12 @@ void AArcVitrine::Play(const FString& Name)
 			if (Kind == TEXT("courant")) El->Shock(Ground - FVector(0, 220, 0), 120.f, 1.f, nullptr);
 			if (Kind == TEXT("vent")) El->Wind(Ground - FVector(0, 500, 0), FVector(0, 1, 0), 1100.f, 35.f);
 		}), 1.f, false);
+	}
+	else if (Kind == TEXT("coffre")) AArcPickup::SpawnChest(W, Home); // sous le héros : il s'ouvre tout de suite
+	else if (Kind == TEXT("butin"))
+	{
+		const TArray<FArcItemDef>& All = ArcData::Items();
+		AArcPickup::Toss(W, Home + Aim * 0.4f, Ground, EArcPickupKind::Item, All[FMath::Clamp(N, 0, All.Num() - 1)].Id);
 	}
 	else if (Kind == TEXT("burst")) AArcFx::Burst(W, Mid, 200.f, Col);
 	else if (Kind == TEXT("ring")) AArcFx::Ring(W, Ground, 320.f, Col);

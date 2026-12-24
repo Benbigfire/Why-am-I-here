@@ -1,6 +1,6 @@
 // Vorgath filmé hors d'Unreal : vraie salle du sommet, vrai cerveau du dragon, vrai jet de feu, vraies animations, vraie caméra.
 // Les trois héros sont joués par joueurs.h.   ./film > film.json   puis rendu.js
-#include "ArcCouchFrame.h"
+#include "ArcBossFrame.h"
 #include "ArcElementsCore.h"
 #include "ArcHeroPose.h"
 #include "joueurs.h"
@@ -43,7 +43,7 @@ struct FHeroSim
 
 int main(int Argc, char** Argv)
 {
-	const unsigned Seed = Argc > 1 ? atoi(Argv[1]) : 104, Luck = Argc > 2 ? atoi(Argv[2]) : 1;
+	const unsigned Seed = Argc > 1 ? atoi(Argv[1]) : 104, Luck = Argc > 2 ? atoi(Argv[2]) : 1; const bool bOldCam = Argc > 3; // un mot de plus : sans lever la caméra pour lui
 	Rng = Luck * 2654435761u + 1;
 	auto Map = std::make_unique<FMap>(); FMap& M = *Map; Generate(M, Seed, 5); M.Only = BossRoom;
 	auto Fire = std::make_unique<ArcElem::FField>(); Fire->Build(M);
@@ -59,8 +59,8 @@ int main(int Argc, char** Argv)
 
 	A::FAnimator Dr; Dr.Init(A::EKind::Dragon, 7); A::FInput In; In.Dt = Dt; In.Boss = A::EBoss::Ciel;
 	FBrain Brain; FPt Here{ C.X + 250, C.Y - 150 }; float Yaw = -90, Lift = 470, LastYaw = Yaw; // plus bas qu'en jeu (1500), pour rester à l'image
-	FPt Landing = Here; int Prey = 0; bool bFound = false; /* il va d'abord chercher le mage dans son coin */ FThreat Th; float FireStep = 0; const float Sky = 5.6f, Down = 6.4f, End = 28.f;
-	std::vector<ArcElem::FFlame> Flames; std::vector<FPuff> Puffs; std::vector<FMark> Marks; std::string Log;
+	FPt Landing = Here; int Prey = 0; bool bFound = false; /* il va d'abord chercher le mage dans son coin */ FThreat Th; int FireStep = 0; const float Sky = 5.6f, Down = 6.4f, End = 28.f;
+	std::vector<ArcElem::FFlame> Flames; std::vector<FPuff> Puffs; std::vector<FMark> Marks; std::vector<FEmber> Embers; std::string Log;
 
 	printf("{\"items\":["); bool bFirst = true;
 	for (const FItem& I : M.Items)
@@ -76,7 +76,7 @@ int main(int Argc, char** Argv)
 	for (int f = 0; f < int(End / Dt); ++f)
 	{
 		const float T = f * Dt; EMove Start = EMove::Rien; const char* Fx = ""; float FxAt[4] = {}; float Speed = 0;
-		auto NewThreat = [&](EMove Mv, const FBreath& B) { Th = {}; Th.M = Mv; Th.B = B; Th.At = Here; Th.Yaw = Yaw; FireStep = 0; for (FHeroSim& X : Heroes) { X.React = 0.3f + 0.25f * Rnd(); X.Dir = -1; } if (Th.IsJet()) ArcVorgath::Marks(B, Marks); };
+		auto NewThreat = [&](EMove Mv, const FBreath& B) { Th = {}; Th.M = Mv; Th.B = B; Th.At = Here; Th.Yaw = Yaw; FireStep = 0; for (FHeroSim& X : Heroes) { X.React = 0.3f + 0.25f * Rnd(); X.Dir = -1; } if (Th.IsJet()) { ArcVorgath::Marks(B, Marks); ArcVorgath::Embers(B, M, Embers); } };
 		if (T < Sky)
 		{
 			if (Now(T, 1.f)) { Dr.Play(A::EAct::DragonSouffleCiel, SkyWarn); NewThreat(EMove::Rien, SkyBreath(M, Here, Yaw, Heroes[2].P, Floor)); }
@@ -100,7 +100,7 @@ int main(int Argc, char** Argv)
 			if (Start != EMove::Rien)
 			{
 				Dr.Play(Start == EMove::Morsure ? A::EAct::DragonMorsure : Start == EMove::Queue ? A::EAct::DragonQueue : Start == EMove::GriffeG ? A::EAct::DragonGriffeG : Start == EMove::GriffeD ? A::EAct::DragonGriffeD : Start == EMove::BalaieG ? A::EAct::DragonBalaieG : A::EAct::DragonBalaieD, WarnOf(Start));
-				NewThreat(Start, GroundBreath(Here, Yaw, Start, Floor));
+				NewThreat(Start, GroundBreath(M, Here, Yaw, Start, Floor));
 				char Buf[64]; snprintf(Buf, sizeof Buf, "%.1f %d>%d  ", T, int(Start), Prey); Log += Buf;
 				bFound |= IsBreath(Start);
 				Prey = !bFound ? 0 : Rnd() < 0.4f ? int(Rnd() * 2.99f) : int(std::min_element(All.begin(), All.end(), [&](FPt a, FPt b) { return Gap(a, Here) < Gap(b, Here); }) - All.begin());
@@ -119,7 +119,7 @@ int main(int Argc, char** Argv)
 				if (bHit) { X.Hurt = 0; X.An.Hurt(0.8f); Log += std::string("(") + X.Name + " touché) "; if (!Th.IsJet()) { const float D = std::max(1.f, Gap(X.P, Here)); X.V = { (X.P.X - Here.X) / D * 700, (X.P.Y - Here.Y) / D * 700 }; } }
 			}
 			if (!Th.IsJet() && A0 < W && B0 >= W) { bBite = true; Fx = Th.M == EMove::Morsure ? "morsure" : Th.M == EMove::Queue ? "queue" : "griffe"; const FPt Bp{ Th.At.X + std::cos(Th.Yaw * Rad) * BiteAhead, Th.At.Y + std::sin(Th.Yaw * Rad) * BiteAhead }; const bool bM = Th.M == EMove::Morsure; FxAt[0] = bM ? Bp.X : Th.At.X; FxAt[1] = bM ? Bp.Y : Th.At.Y; FxAt[2] = Th.Yaw + (Th.M == EMove::GriffeD ? ClawSide : -ClawSide); }
-			while (Jt >= 0 && FireStep < 7 && Jt >= Th.B.Sweep() * (FireStep + 0.5f) / 7) { const FPt E = Th.B.End(Th.B.Sweep() * (FireStep + 0.5f) / 7); const float K = Th.B.bSky ? 1.f : int(FireStep) % 2 ? 0.6f : 0.88f; Fire->Ignite(Th.B.From.X * !Th.B.bSky + (E.X - Th.B.From.X * !Th.B.bSky) * K, Th.B.From.Y * !Th.B.bSky + (E.Y - Th.B.From.Y * !Th.B.bSky) * K, 150, 1); ++FireStep; }
+			for (; Jt >= 0 && FireStep < int(Embers.size()) && Jt >= Embers[FireStep].At; ++FireStep) Fire->Ignite(Embers[FireStep].P.X, Embers[FireStep].P.Y, Embers[FireStep].R, 1);
 			if (B0 > W + (Th.IsJet() ? Th.B.Sweep() + JetFly + JetFade : 0.02f)) Th = {};
 		}
 		(void)bBite; Fire->Advance(Dt);
@@ -142,7 +142,9 @@ int main(int Argc, char** Argv)
 		}
 		// caméra du jeu : elle suit le groupe à moitié
 		ArcCouchFrame::FPoint G[3]; for (int i = 0; i < 3; ++i) G[i] = { Heroes[i].P.X, Heroes[i].P.Y, Floor };
-		const ArcCouchFrame::FFrame Want = ArcCouchFrame::Near(Whole, G, 3, 16.f / 9.f); const float K = bCam ? 1 - std::exp(-2.5f * Dt) : 1.f; bCam = true;
+		ArcCouchFrame::FFrame Want = ArcCouchFrame::Near(Whole, G, 3, 16.f / 9.f);
+		if (T > Down && !bOldCam) Want = ArcBossFrame::UnderBar(Want, { Here.X + std::cos(Yaw * Rad) * HeadAhead, Here.Y + std::sin(Yaw * Rad) * HeadAhead, Floor + HeadTop }, G, 3, 16.f / 9.f);
+		 const float K = bCam ? 1 - std::exp(-2.5f * Dt) : 1.f; bCam = true;
 		Cam.Center.X += (Want.Center.X - Cam.Center.X) * K; Cam.Center.Y += (Want.Center.Y - Cam.Center.Y) * K; Cam.Center.Z = Want.Center.Z; Cam.Dist += (Want.Dist - Cam.Dist) * K;
 
 		const FV Mo = Mouth(Dr.GetPose(), Here, Yaw, Floor + Lift);

@@ -140,6 +140,7 @@ private:
 	bool bBreathing = false;
 	float BreathTime = 0.f;     // < 0 : annonce, >= 0 : le feu est parti
 	int32 BreathStep = 0;
+	std::vector<ArcVorgath::FEmber> Fires; // feux que ce souffle laisse au sol
 	TArray<TWeakObjectPtr<AArcCharacterBase>> Burnt; // une seule brûlure par souffle
 
 	FVector PickLanding() const;

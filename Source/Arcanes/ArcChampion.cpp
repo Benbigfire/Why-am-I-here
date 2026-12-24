@@ -20,6 +20,8 @@ namespace
 	constexpr float StompRadius = 430.f;
 	constexpr float CleaveLength = 620.f;
 	constexpr float CleaveWidth = 200.f;
+	constexpr float VolleyKeep = 750.f;    // le roi squelette se tient plus près qu'un archer : on le voit en entier à l'écran
+	constexpr float VolleyLength = 1150.f; // l'alerte au sol et les flèches s'arrêtent au même endroit
 
 	/** Vrai pour les espèces qui ont un modèle de champion. */
 	bool BreedOf(EArcMonsterKind K, ArcChampion::EBreed& Out)
@@ -42,7 +44,7 @@ namespace
 	{
 		switch (K)
 		{
-		case EArcMonsterKind::Squelette: return 1300.f;
+		case EArcMonsterKind::Squelette: return VolleyLength * 0.85f;
 		case EArcMonsterKind::Armure: return CleaveLength * 0.85f;
 		case EArcMonsterKind::Ogre: return StompRadius * 0.85f;
 		default: return WhirlRadius * 0.85f;
@@ -95,6 +97,7 @@ bool AArcChampion::FillPack()
 {
 	if (!Super::FillPack()) return false;
 	Pack.R = BodyRadius();
+	if (Kind == EArcMonsterKind::Squelette) Pack.Keep = VolleyKeep;
 	return true;
 }
 
@@ -116,7 +119,7 @@ int32 AArcChampion::GetXP() const
 
 float AArcChampion::GetVisualHeight() const
 {
-	return Super::GetVisualHeight() * ChampBigger + 40.f; // la barre passe au-dessus du cimier
+	return Super::GetVisualHeight() * ChampBigger + (Kind == EArcMonsterKind::Ogre ? 190.f : 110.f); // la barre passe au-dessus du cimier et des bras levés
 }
 
 void AArcChampion::BuildBody()
@@ -181,7 +184,7 @@ void AArcChampion::StartSpecial(AArcCharacterBase* Prey)
 	switch (Kind)
 	{
 	case EArcMonsterKind::Squelette:
-		for (int32 i = -2; i <= 2; ++i) GS->MulticastTelegraphLine(Ground, ArcRules::GroundPoint(GetWorld(), Here + Aim.RotateAngleAxis(i * 13.f, FVector::UpVector) * 700.f), 30.f, WindupTotal);
+		for (int32 i = -2; i <= 2; ++i) GS->MulticastTelegraphLine(Ground, ArcRules::GroundPoint(GetWorld(), Here + Aim.RotateAngleAxis(i * 13.f, FVector::UpVector) * VolleyLength), 30.f, WindupTotal);
 		break;
 	case EArcMonsterKind::Armure:
 		GS->MulticastTelegraphLine(Ground, ArcRules::GroundPoint(GetWorld(), Here + Aim * CleaveLength), CleaveWidth, WindupTotal);
@@ -234,7 +237,7 @@ void AArcChampion::Volley()
 	A.Damage = Def(Kind).Damage * ArcChampion::Game.SpecialDamage;
 	A.Speed = Def(Kind).ProjSpeed * 0.8f; // un peu plus lente que sa flèche ordinaire : on passe entre les traits
 	A.Size = Def(Kind).ProjSize;
-	A.Life = 2.f;
+	A.Life = (VolleyLength - 70.f) / A.Speed;
 	A.bArrow = true;
 	A.Color = ChampGold;
 	for (int32 i = -2; i <= 2; ++i)

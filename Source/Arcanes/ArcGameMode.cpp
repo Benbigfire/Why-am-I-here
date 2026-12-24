@@ -12,6 +12,7 @@
 #include "ArcArena.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcChampion.h"
 #include "ArcPickup.h"
 #include "ArcRules.h"
 #include "ArcShop.h"
@@ -225,6 +226,9 @@ void AArcGameMode::StartRound(int32 N)
 	SpawnCd = 0.5f;
 	bWantLurker = N > 1 && FMath::FRand() < 0.12f;
 	LurkerAlone = 0.f;
+	// chaque champion prend la place de deux ennemis : la manche ne grossit pas
+	ChampionsLeft = FMath::Min(AArcChampion::RollCount(N), Queue.Num() / 4);
+	Queue.RemoveAt(0, ChampionsLeft);
 	G->MulticastAnnounce(FString::Printf(TEXT("Manche %d"), N), FString::Printf(TEXT("%d ennemis approchent"), Queue.Num()), FLinearColor(0.9f, 0.85f, 0.75f));
 }
 
@@ -347,6 +351,13 @@ void AArcGameMode::SpawnFromQueue()
 			P = FVector(Spot.X, Spot.Y, 0.f);
 		}
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
+		// répartis sur toute la manche ; un ennemi sur deux environ est d'une espèce qui a son champion
+		if (bFight && ChampionsLeft > 0 && Mood != ArcPack::EMood::Cache && AArcChampion::CanBe(K, GS()->Round) && FMath::FRand() * FMath::Max(1.f, 0.45f * (Queue.Num() + 1)) < ChampionsLeft)
+		{
+			--ChampionsLeft;
+			AArcChampion::Spawn(GetWorld(), K, P, HealthScale(), DamageScale());
+			continue;
+		}
 		AArcMonster::SpawnMonster(GetWorld(), K, P, HealthScale(), DamageScale(), Mood);
 		if (GS() && Mood != ArcPack::EMood::Cache) GS()->MulticastPillar(P, 50.f, FLinearColor(0.6f, 0.2f, 0.9f));
 	}
@@ -656,8 +667,7 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 	const float R = FMath::FRand();
 	if (R < 0.2f) AArcPickup::Drop(W, At, EArcPickupKind::HealthOrb);
 	else if (R < 0.42f) AArcPickup::Drop(W, At, EArcPickupKind::EssenceOrb);
-	const float ItemChance = M->Kind == EArcMonsterKind::Ogre ? 0.35f : 0.02f;
-	if (FMath::FRand() < ItemChance) DropRandomItem(At, false);
+	if (FMath::FRand() < M->GetItemChance()) DropRandomItem(At, false);
 }
 
 void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim)
@@ -683,6 +693,12 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		FVector P = AArcArena::Safe(Aim, AArcMonster::Def(K).Radius + 5.f);
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		AArcMonster::SpawnMonster(W, K, P, HealthScale(), DamageScale());
+	}
+	else if (Cmd == TEXT("champion"))
+	{
+		EArcMonsterKind K = EArcMonsterKind::Gobelin;
+		AArcMonster::ParseKind(Arg, K);
+		AArcChampion::Spawn(W, K, AArcArena::Safe(Aim, AArcMonster::Def(K).Radius + 5.f), HealthScale(), DamageScale());
 	}
 	else if (Cmd == TEXT("statut") && H)
 	{

@@ -3,6 +3,7 @@
 #include "ArcHUD.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
+#include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcAbilities.h"
 #include "ArcPlayerController.h"

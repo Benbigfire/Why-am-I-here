@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "ArcTypes.h"
+#include "ArcPerkData.h"
 #include "ArcZone.generated.h"
 
 class UStaticMeshComponent;
@@ -22,6 +23,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void LifeSpanExpired() override;
 
 	// --- réglés avant FinishSpawning ---
 	UPROPERTY(ReplicatedUsing = OnRep_Kind)
@@ -47,6 +49,8 @@ public:
 	bool bHasSource = false;
 	EArcTeam SourceTeam = EArcTeam::Neutral;
 	TWeakObjectPtr<AArcCharacterBase> Source;
+	/** Pouvoirs donnés par les améliorations du sort (serveur). */
+	FArcPerk Perk;
 
 	/** Serveur : l'huile prend feu. */
 	void Ignite(AArcCharacterBase* By);

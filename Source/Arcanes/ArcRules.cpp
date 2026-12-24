@@ -2,6 +2,7 @@
 #include "ArcCharacterBase.h"
 #include "ArcStatusComponent.h"
 #include "ArcZone.h"
+#include "ArcPerks.h"
 #include "ArcWater.h"
 #include "ArcGameState.h"
 #include "EngineUtils.h"
@@ -350,6 +351,7 @@ namespace ArcRules
 		Z->Source = Src;
 		Z->bHasSource = Src != nullptr;
 		Z->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
+		ArcPerks::TagZone(*Z);
 		Z->FinishSpawning(FTransform(P));
 		if (Spec.Kind == EArcZoneKind::Puddle) ElementAt(W, P, Spec.Radius * 0.8f, EArcElement::Water, Src, 0.f);
 		return Z;

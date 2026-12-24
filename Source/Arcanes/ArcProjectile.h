@@ -58,10 +58,12 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void LifeSpanExpired() override;
+	virtual void PostNetReceiveVelocity(const FVector& NewVelocity) override;
 
 	/** Serveur : tire un projectile décrit par une capacité. */
 	static AArcProjectile* Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src,
-		float DamageScale = 1.f, bool bIgnite = false, AArcCharacterBase* AimTarget = nullptr, float BendDegPerSec = 0.f);
+		float DamageScale = 1.f, bool bIgnite = false, AArcCharacterBase* AimTarget = nullptr, float BendDegPerSec = 0.f,
+		const TSet<TWeakObjectPtr<AArcCharacterBase>>* Skip = nullptr);
 
 	UPROPERTY(Replicated)
 	FLinearColor Color = FLinearColor::White;
@@ -78,6 +80,10 @@ public:
 	UPROPERTY(Replicated)
 	EArcElement Element = EArcElement::None;
 
+	/** Tourne autour du lanceur : le serveur le place, il ne vole pas. */
+	UPROPERTY(Replicated)
+	bool bOrbit = false;
+
 private:
 	UFUNCTION()
 	void OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
@@ -87,6 +93,11 @@ private:
 
 	void HitCharacter(AArcCharacterBase* C);
 	void Impact(const FVector& Loc);
+	/** Fin du vol d'un projectile qui revient. Rend faux s'il ne revient pas. */
+	bool TurnBack();
+	void TickReturn();
+	void TickOrbit(float Dt);
+	void TickPulse(float Dt);
 	void BuildLook();
 
 	UPROPERTY(VisibleAnywhere)
@@ -132,6 +143,10 @@ private:
 	TWeakObjectPtr<AArcCharacterBase> BendTarget;
 	float BendRate = 0.f;
 	bool bDone = false;
+	bool bReturning = false;
+	float OrbitDeg = 0.f;
+	float OrbitTurn = 0.f;
+	float PulseLeft = 0.f;
 	EArcTeam SourceTeam = EArcTeam::Neutral;
 	TWeakObjectPtr<AArcCharacterBase> Source;
 	TSet<TWeakObjectPtr<AArcCharacterBase>> AlreadyHit;

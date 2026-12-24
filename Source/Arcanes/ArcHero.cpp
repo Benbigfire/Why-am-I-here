@@ -916,7 +916,6 @@ void AArcHero::Equip(FName ItemId)
 	{
 		GS->MulticastPillar(GetActorLocation(), 60.f, D->Color);
 		GS->MulticastText(GetActorLocation() + FVector(0, 0, 240), D->Name, D->Color, true);
-		GS->MulticastFeed(FString::Printf(TEXT("%s obtient %s (%s)"), *GetDisplayName(), *D->Name, *ArcData::SlotName(D->Slot)), D->Color);
 	}
 }
 

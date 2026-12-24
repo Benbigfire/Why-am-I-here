@@ -7,6 +7,7 @@
 #include "ArcStairs.generated.h"
 
 class UPointLightComponent;
+class UStaticMeshComponent;
 
 UCLASS()
 class ARCANES_API AArcStairs : public AActor
@@ -21,6 +22,9 @@ public:
 private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Spin = nullptr;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Sparks; // elles montent : c'est par là
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light = nullptr;

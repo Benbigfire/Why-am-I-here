@@ -101,6 +101,8 @@ private:
 	TMap<TWeakObjectPtr<AArcHero>, FPurse> Purses;
 	/** Bourse et reliques de chaque héros de cette vue ; près du magasin, les prix et la fiche de ce qu'il regarde. */
 	void DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoosing, float Dt);
+	/** Butin au sol : ce que c'est et ce que ça change, seulement pour l'objet le plus proche de chaque héros. ArcHUDButin.cpp. */
+	void DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch);
 	void DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt);
 	void DrawRelicCard(AArcHero* H, float Cx, float Y, const struct FArcRelicDef& D, float Fade);
 	/** Fait glisser la fiche de ce joueur à côté des héros qu'elle cacherait ; à défaut, son fond devient transparent. */

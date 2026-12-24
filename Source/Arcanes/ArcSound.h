@@ -37,6 +37,7 @@ enum class EArcSfx : uint8
 	Kill,      // ennemi achevé
 	Guitar,    // une note de guitare, ronde et douce (do)
 	GuitarBite, // une note de guitare qui mord (la grave)
+	ChestOpen,  // le coffre : loquet, bois qui grince, couvercle, pièces
 	Count UMETA(Hidden)
 };
 

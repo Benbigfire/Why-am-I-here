@@ -7,6 +7,7 @@
 #include "ArcWater.generated.h"
 
 class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class AArcCharacterBase;
@@ -49,6 +50,12 @@ public:
 	static AArcWater* FindAt(const UWorld* W, const FVector& P, float Margin = 0.f);
 
 private:
+	/** Vagues en pâte à modeler, par carreaux de 1 m. Faux si Art/ n'a pas été importé. */
+	bool BuildClay();
+
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> Foam = nullptr;
+
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Surface = nullptr;
 

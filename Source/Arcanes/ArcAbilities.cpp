@@ -289,32 +289,33 @@ namespace
 
 	TArray<FArcItemDef> BuildItems()
 	{
+		// Nom : ce que c'est. Texte : ce que ça change, en une ligne, avec le chiffre (il s'affiche au-dessus de l'objet au sol).
 		TArray<FArcItemDef> I;
 		// --- Armes : changent l'attaque de base ---
-		I.Add(Item(TEXT("lame_orage"), TEXT("Lame d'orage"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Lightning), false,
-			TEXT("Attaque de base : foudre."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Lightning; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Lightning); }));
-		I.Add(Item(TEXT("eclat_nord"), TEXT("Éclat du Nord"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Cold), false,
-			TEXT("Attaque de base : froid."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Cold; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Cold); }));
-		I.Add(Item(TEXT("lame_venin"), TEXT("Lame venimeuse"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Poison), false,
-			TEXT("Attaque de base : poison."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Poison; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Poison); }));
-		I.Add(Item(TEXT("eventail_cimes"), TEXT("Éventail des cimes"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Wind), false,
-			TEXT("Attaque de base : vent."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Wind; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Wind); }));
-		I.Add(Item(TEXT("trident"), TEXT("Trident des Profondeurs"), EArcItemSlot::Weapon, FLinearColor(0.1f, 0.8f, 0.75f), true,
-			TEXT("Butin de la Matriarche. Attaque de base : eau, +25 % de dégâts."), [](FArcKit& K) {
+		I.Add(Item(TEXT("lame_orage"), TEXT("Arme de foudre"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Lightning), false,
+			TEXT("Étourdit les ennemis mouillés."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Lightning; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Lightning); }));
+		I.Add(Item(TEXT("eclat_nord"), TEXT("Arme de glace"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Cold), false,
+			TEXT("Ralentit, puis gèle au 2e coup."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Cold; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Cold); }));
+		I.Add(Item(TEXT("lame_venin"), TEXT("Arme de poison"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Poison), false,
+			TEXT("6 dégâts par seconde pendant 5 s."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Poison; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Poison); }));
+		I.Add(Item(TEXT("eventail_cimes"), TEXT("Arme de vent"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Wind), false,
+			TEXT("Repousse les ennemis volants."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Wind; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Wind); }));
+		I.Add(Item(TEXT("trident"), TEXT("Arme d'eau"), EArcItemSlot::Weapon, FLinearColor(0.1f, 0.8f, 0.75f), true,
+			TEXT("+25 % de dégâts. Mouille les ennemis."), [](FArcKit& K) {
 				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Water; A.Damage *= 1.25f; A.Color = FLinearColor(0.1f, 0.8f, 0.75f); }));
-		I.Add(Item(TEXT("croc_vorgath"), TEXT("Croc de Vorgath"), EArcItemSlot::Weapon, FLinearColor(1.f, 0.35f, 0.05f), true,
-			TEXT("Butin du dragon. Attaque de base : feu, +25 % de dégâts."), [](FArcKit& K) {
+		I.Add(Item(TEXT("croc_vorgath"), TEXT("Arme de feu"), EArcItemSlot::Weapon, FLinearColor(1.f, 0.35f, 0.05f), true,
+			TEXT("+25 % de dégâts. Brûle pendant 4 s."), [](FArcKit& K) {
 				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Fire; A.Damage *= 1.25f; A.Color = FLinearColor(1.f, 0.35f, 0.05f); }));
 
 		// --- Armures : changent les règles du héros ---
-		I.Add(Item(TEXT("cuirasse"), TEXT("Cuirasse d'acier"), EArcItemSlot::Armor, FLinearColor(0.7f, 0.74f, 0.8f), false,
-			TEXT("-35 % de dégâts subis. Métal : conduit la foudre et coule dans l'eau profonde."), [](FArcKit& K) { K.Armor += 0.35f; K.bMetal = true; }));
-		I.Add(Item(TEXT("ecailles"), TEXT("Mante d'écailles"), EArcItemSlot::Armor, FLinearColor(0.9f, 0.3f, 0.1f), false,
-			TEXT("Immunisé au feu."), [](FArcKit& K) { K.bFireImmune = true; }));
-		I.Add(Item(TEXT("noye"), TEXT("Bottes du noyé"), EArcItemSlot::Armor, FLinearColor(0.2f, 0.4f, 0.7f), false,
-			TEXT("Nage toujours, même étourdi ou gelé. +10 % de vitesse."), [](FArcKit& K) { K.bSwimAlways = true; K.SpeedMul *= 1.1f; }));
-		I.Add(Item(TEXT("robe_orage"), TEXT("Robe d'orage"), EArcItemSlot::Armor, FLinearColor(0.95f, 0.9f, 0.4f), false,
-			TEXT("La foudre ne t'étourdit plus et tes dégâts de foudre font +30 %."), [](FArcKit& K) { K.bStormborn = true; }));
+		I.Add(Item(TEXT("cuirasse"), TEXT("Armure d'acier"), EArcItemSlot::Armor, FLinearColor(0.7f, 0.74f, 0.8f), false,
+			TEXT("-35 % de dégâts subis. La foudre te fait 50 % plus mal."), [](FArcKit& K) { K.Armor += 0.35f; K.bMetal = true; }));
+		I.Add(Item(TEXT("ecailles"), TEXT("Armure de dragon"), EArcItemSlot::Armor, FLinearColor(0.9f, 0.3f, 0.1f), false,
+			TEXT("Le feu ne te blesse plus."), [](FArcKit& K) { K.bFireImmune = true; }));
+		I.Add(Item(TEXT("noye"), TEXT("Bottes rapides"), EArcItemSlot::Armor, FLinearColor(0.2f, 0.4f, 0.7f), false,
+			TEXT("+10 % de vitesse."), [](FArcKit& K) { K.bSwimAlways = true; K.SpeedMul *= 1.1f; }));
+		I.Add(Item(TEXT("robe_orage"), TEXT("Armure d'orage"), EArcItemSlot::Armor, FLinearColor(0.95f, 0.9f, 0.4f), false,
+			TEXT("+30 % de dégâts de foudre. Elle ne t'étourdit plus."), [](FArcKit& K) { K.bStormborn = true; }));
 
 		// --- Reliques : capacité bonus sur la touche D ---
 		{
@@ -322,30 +323,30 @@ namespace
 			A.Windup = 0.40f;
 			A.Range = 1800; A.Radius = 380; A.ZoneKind = EArcZoneKind::Tentacles; A.ZoneDuration = 4.5f; A.Element = EArcElement::Water; A.Stun = 0.8f;
 			A.Color = FLinearColor(0.45f, 0.2f, 0.55f);
-			I.Add(Item(TEXT("relique_tentacules"), TEXT("Appel des Profondeurs"), EArcItemSlot::Relic, A.Color, true,
-				TEXT("Butin de la Matriarche. Touche D : tentacules."), [A](FArcKit& K) { SetRelic(K, A); }));
+			I.Add(Item(TEXT("relique_tentacules"), TEXT("Pouvoir : tentacules"), EArcItemSlot::Relic, A.Color, true,
+				TEXT("Un tentacule frappe chaque ennemi."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		{
 			FArcAbility A = Make(TEXT("souffle"), TEXT("Souffle de Vorgath"), EArcForm::Cone, 12, 35, 48, TEXT("Un souffle de dragon."));
 			A.Windup = 0.45f;
 			A.Range = 1000; A.AngleDeg = 55; A.Element = EArcElement::Fire; A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Fire;
 			A.LeaveRadius = 260; A.LeaveDuration = 4; A.LeaveDps = 12; A.Color = Arc::ElementColor(EArcElement::Fire);
-			I.Add(Item(TEXT("relique_souffle"), TEXT("Souffle de Vorgath"), EArcItemSlot::Relic, A.Color, true,
-				TEXT("Butin du dragon. Touche D : souffle de feu."), [A](FArcKit& K) { SetRelic(K, A); }));
+			I.Add(Item(TEXT("relique_souffle"), TEXT("Pouvoir : souffle de feu"), EArcItemSlot::Relic, A.Color, true,
+				TEXT("Brûle tout devant toi."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		{
 			FArcAbility A = Make(TEXT("glas"), TEXT("Glas de givre"), EArcForm::Nova, 15, 35, 26, TEXT("Onde de froid autour de toi."));
 			A.Windup = 0.35f;
 			A.Radius = 650; A.Element = EArcElement::Cold; A.Color = Arc::ElementColor(EArcElement::Cold);
-			I.Add(Item(TEXT("relique_glas"), TEXT("Glas de givre"), EArcItemSlot::Relic, A.Color, false,
-				TEXT("Touche D : onde de froid."), [A](FArcKit& K) { SetRelic(K, A); }));
+			I.Add(Item(TEXT("relique_glas"), TEXT("Pouvoir : onde de glace"), EArcItemSlot::Relic, A.Color, false,
+				TEXT("Gèle autour de toi."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		{
 			FArcAbility A = Make(TEXT("tonnerre"), TEXT("Orbe du tonnerre"), EArcForm::Chain, 10, 30, 30, TEXT("Éclair qui rebondit 6 fois."));
 			A.Windup = 0.35f;
 			A.Range = 2200; A.Bounces = 6; A.Element = EArcElement::Lightning; A.Color = Arc::ElementColor(EArcElement::Lightning);
-			I.Add(Item(TEXT("relique_tonnerre"), TEXT("Orbe du tonnerre"), EArcItemSlot::Relic, A.Color, false,
-				TEXT("Touche D : éclair en chaîne."), [A](FArcKit& K) { SetRelic(K, A); }));
+			I.Add(Item(TEXT("relique_tonnerre"), TEXT("Pouvoir : éclair"), EArcItemSlot::Relic, A.Color, false,
+				TEXT("Rebondit d'ennemi en ennemi."), [A](FArcKit& K) { SetRelic(K, A); }));
 		}
 		// l'élément des armes se lit dans leur effet : une seule source
 		for (FArcItemDef& D : I)

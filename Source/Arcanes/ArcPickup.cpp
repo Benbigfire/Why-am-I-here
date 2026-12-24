@@ -6,10 +6,22 @@
 #include "ArcShopCore.h"
 #include "ArcGameState.h"
 #include "ArcSound.h"
+#include "ArcArena.h"
+#include "ArcCoffreCore.h"
+#include "ArcCouchFrame.h"
+#include "ArcFx.h"
+#include "ArcModel.h"
 #include "Components/SphereComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+
+namespace
+{
+	/** Face à la caméra du jeu : une épée ou un éventail vus par la tranche ne se reconnaissent pas. */
+	constexpr float ToCamera = 180.f + ArcCouchFrame::YawDeg;
+}
 
 AArcPickup::AArcPickup()
 {
@@ -42,10 +54,17 @@ AArcPickup* AArcPickup::Drop(UWorld* W, const FVector& At, EArcPickupKind InKind
 	return P;
 }
 
+AArcPickup* AArcPickup::Toss(UWorld* W, const FVector& From, const FVector& To, EArcPickupKind InKind, FName InItem)
+{
+	AArcPickup* P = Drop(W, From, InKind, InItem);
+	if (P) P->Velocity = FVector((To.X - From.X) / ArcCoffre::Flight, (To.Y - From.Y) / ArcCoffre::Flight, ArcCoffre::Jump);
+	return P;
+}
+
 AArcPickup* AArcPickup::SpawnChest(UWorld* W, const FVector& Ground)
 {
 	if (!W) return nullptr;
-	const FTransform T(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), Ground + FVector(0, 0, 60));
+	const FTransform T(FRotator(0, ToCamera + FMath::FRandRange(-25.f, 25.f), 0), Ground + FVector(0, 0, 60));
 	AArcPickup* P = W->SpawnActorDeferred<AArcPickup>(AArcPickup::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!P) return nullptr;
 	P->Kind = EArcPickupKind::Chest;
@@ -60,16 +79,15 @@ void AArcPickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AArcPickup, Kind);
 	DOREPLIFETIME(AArcPickup, ItemId);
+	DOREPLIFETIME(AArcPickup, bOpen);
 }
 
-FString AArcPickup::GetLabel() const
+bool AArcPickup::IsOwnedBy(const AArcHero& H) const
 {
-	if (Kind == EArcPickupKind::Item)
-	{
-		if (const FArcItemDef* D = ArcData::FindItem(ItemId)) return FString::Printf(TEXT("%s (%s)"), *D->Name, *ArcData::SlotName(D->Slot));
-	}
-	if (Kind == EArcPickupKind::Chest) return TEXT("Coffre au trésor");
-	return FString();
+	if (Kind != EArcPickupKind::Item || !H.GetEquipped().Contains(ItemId)) return false;
+	// une carte a pu changer l'élément de l'attaque depuis : l'arme le remet
+	const FArcItemDef* D = ArcData::FindItem(ItemId);
+	return D && (D->BaseElement == EArcElement::None || (H.GetKit().Abilities.IsValidIndex(0) && H.GetKit().Abilities[0].Element == D->BaseElement));
 }
 
 FLinearColor AArcPickup::GetColor() const
@@ -94,6 +112,42 @@ void AArcPickup::BeginPlay()
 	}
 	if (GetNetMode() == NM_DedicatedServer) return;
 	const FLinearColor C = GetColor();
+	BuildBody();
+	Light = NewObject<UPointLightComponent>(this);
+	Light->SetupAttachment(Gem);
+	Light->SetIntensityUnits(ELightUnits::Candelas);
+	const bool bBig = Kind == EArcPickupKind::Item || Kind == EArcPickupKind::Chest;
+	if (bBig) Light->SetRelativeLocation(FVector(0, 0, 130)); // au ras du sol, elle peignait un disque jaune plat
+	Light->SetIntensity(bBig ? 50.f : 15.f);
+	Light->SetAttenuationRadius(bBig ? 900.f : 300.f);
+	Light->SetLightColor(C);
+	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
+	Light->RegisterComponent();
+}
+
+void AArcPickup::BuildBody()
+{
+	const FLinearColor C = GetColor();
+	const FArcItemDef* D = Kind == EArcPickupKind::Item ? ArcData::FindItem(ItemId) : nullptr;
+	const FString Model = Kind == EArcPickupKind::Chest ? FString(TEXT("coffre"))
+		: Kind == EArcPickupKind::HealthOrb ? FString(TEXT("butin_vie"))
+		: Kind == EArcPickupKind::EssenceOrb ? FString(TEXT("butin_essence")) : TEXT("butin_") + ItemId.ToString();
+	const float Size = Kind == EArcPickupKind::Item ? (D && D->bBossOnly ? 1.45f : 1.2f) : 1.f;
+	Body = UArcModel::Build(this, Gem, *Model, Size);
+	if (Body)
+	{
+		// le modèle est posé sur son origine ; l'acteur est 60 cm au-dessus du sol
+		Body->SetRelativeLocation(FVector(0, 0, Kind == EArcPickupKind::Chest ? -60.f : Kind == EArcPickupKind::Item ? -28.f : -10.f));
+		Arc::SetColor(Body->BodyMID, FLinearColor::White, 0.f);
+		if (Kind == EArcPickupKind::Item) Base = UArcModel::Build(this, Sphere, TEXT("butin_socle"));
+		if (Base)
+		{
+			Base->SetRelativeLocation(FVector(0, 0, -57));
+			Arc::SetColor(Base->BodyMID, C, 0.5f);
+		}
+		return;
+	}
 	if (Kind == EArcPickupKind::Chest)
 	{
 		// coffre : caisse de bois cerclée d'or, couvercle bombé, lueur dorée qui s'échappe
@@ -109,7 +163,6 @@ void AArcPickup::BeginPlay()
 	}
 	else if (Kind == EArcPickupKind::Item)
 	{
-		const FArcItemDef* D = ArcData::FindItem(ItemId);
 		const bool bBoss = D && D->bBossOnly;
 		const float S = bBoss ? 0.8f : 0.55f;
 		Arc::AddPart(this, Gem, TEXT("Cube"), FVector::ZeroVector, FVector(S), FRotator(45, 0, 45), C, 8.f);
@@ -120,27 +173,19 @@ void AArcPickup::BeginPlay()
 	{
 		Arc::AddPart(this, Gem, TEXT("Sphere"), FVector::ZeroVector, FVector(0.35f), FRotator::ZeroRotator, C, 10.f);
 	}
-	Light = NewObject<UPointLightComponent>(this);
-	Light->SetupAttachment(Gem);
-	Light->SetIntensityUnits(ELightUnits::Candelas);
-	const bool bBig = Kind == EArcPickupKind::Item || Kind == EArcPickupKind::Chest;
-	if (bBig) Light->SetRelativeLocation(FVector(0, 0, 130)); // au ras du sol, elle peignait un disque jaune plat
-	Light->SetIntensity(bBig ? 50.f : 15.f);
-	Light->SetAttenuationRadius(bBig ? 900.f : 300.f);
-	Light->SetLightColor(C);
-	Light->SetCastShadows(false);
-	Arc::SoftLight(Light);
-	Light->RegisterComponent();
 }
 
 void AArcPickup::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
-	if (Gem && Kind != EArcPickupKind::Chest)
+	if (Kind == EArcPickupKind::Chest) TickChest(DeltaSeconds);
+	else
 	{
-		Gem->SetRelativeRotation(FRotator(0, Age * 90.f, 0));
-		Gem->SetRelativeLocation(FVector(0, 0, FMath::Sin(Age * 3.f) * 12.f));
+		// il se balance sans jamais montrer son dos
+		Gem->SetRelativeRotation(FRotator(0, ToCamera + 32.f * FMath::Sin(Age * 1.6f), 0));
+		Gem->SetRelativeLocation(FVector(0, 0, FMath::Sin(Age * 3.f) * 8.f));
+		if (Base) Base->SetRelativeRotation(FRotator(0, Age * 24.f, 0));
 	}
 	if (HasAuthority() && !bLanded)
 	{
@@ -185,38 +230,90 @@ void AArcPickup::TryGive(AArcHero* H)
 		H->Refill(0.25f); // les niveaux viennent des salles : l'essence rend de quoi lancer des sorts
 		break;
 	case EArcPickupKind::Item:
+		if (IsOwnedBy(*H)) return;
 		H->Equip(ItemId);
 		break;
 	case EArcPickupKind::Chest:
-		OpenChest(H);
-		break;
+		OpenChest();
+		return; // il reste là, ouvert, puis s'efface
 	}
 	Destroy();
 }
 
-void AArcPickup::OpenChest(AArcHero* H)
+void AArcPickup::OpenChest()
+{
+	if (bOpen) return;
+	bOpen = true;
+	Sphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (AArcGameState* G = ArcRules::GS(this)) G->bTreasureFound = true;
+	OnRep_Open();
+}
+
+void AArcPickup::OnRep_Open()
+{
+	if (bOpen) ArcSound::Play(this, EArcSfx::ChestOpen, GetActorLocation(), 0.8f);
+}
+
+void AArcPickup::TickChest(float DeltaSeconds)
+{
+	const float Was = OpenAge;
+	if (bOpen) OpenAge += DeltaSeconds;
+	const ArcCoffre::FPose P = bOpen ? ArcCoffre::Opening(OpenAge) : ArcCoffre::Closed(Age);
+	// le modèle s'écrase vers le sol, pas vers le milieu de l'acteur
+	Gem->SetRelativeLocation(FVector(0, 0, P.Hop - 60.f * (1.f - P.High)));
+	Gem->SetRelativeRotation(FRotator(0, 0, P.Roll));
+	Gem->SetRelativeScale3D(FVector(P.Wide, P.Wide, FMath::Max(P.High, 0.01f)));
+	if (Body)
+	{
+		Body->Pose(TEXT("couvercle"), FRotator(P.Lid, 0, 0));
+		Arc::SetColor(Body->BodyMID, FLinearColor::White, 0.12f * P.Glow);
+	}
+	if (Light) Light->SetIntensity(20.f + 130.f * P.Glow);
+	if (bOpen && Was < ArcCoffre::Pop && OpenAge >= ArcCoffre::Pop && GetNetMode() != NM_DedicatedServer)
+	{
+		// une gerbe de pièces
+		if (AArcFx* F = AArcFx::Spawn(GetWorld(), GetActorLocation() - FVector(0, 0, 58), 1.1f))
+		{
+			for (int32 i = 0; i < 16; ++i)
+			{
+				const FVector Dir = FRotator(0, i * 137.5f, 0).Vector();
+				FArcFxPart& C = F->Add(TEXT("boule"), FVector(0, 0, 70) + Dir * 20.f, FVector(0.17f, 0.17f, 0.05f), FLinearColor(1.f, 0.62f, 0.1f), 0.35f, FMath::FRandRange(0.75f, 1.05f));
+				C.Velocity = Dir * FMath::FRandRange(70.f, 230.f) + FVector(0, 0, FMath::FRandRange(430.f, 720.f));
+				C.Gravity = 1500.f; C.FloorZ = 4.f; C.From = 0.6f; C.Grow = 0.1f; C.To = 0.6f;
+				C.Spin = FRotator(FMath::FRandRange(300.f, 700.f), 0, FMath::FRandRange(-300.f, 300.f));
+			}
+		}
+	}
+	if (!HasAuthority()) return;
+	if (!bSpilled && OpenAge >= ArcCoffre::Loot)
+	{
+		bSpilled = true;
+		SpillChest();
+	}
+	if (OpenAge >= ArcCoffre::Gone) Destroy();
+}
+
+void AArcPickup::SpillChest()
 {
 	UWorld* W = GetWorld();
 	const FVector At = GetActorLocation() - FVector(0, 0, 60);
-	// deux objets (parfois une pièce de boss), de l'essence et de la vie
+	// deux objets (parfois une pièce de boss), chacun à sa place devant le coffre, puis de l'essence et de la vie autour
+	const auto Spot = [&](float Yaw, float Far) { return AArcArena::Safe(At + FRotator(0, GetActorRotation().Yaw + Yaw, 0).Vector() * Far, 50.f); };
 	TArray<FName> Common, Rare;
 	for (const FArcItemDef& D : ArcData::Items())
 	{
 		(D.bBossOnly ? Rare : Common).Add(D.Id);
 	}
+	FName First;
 	for (int32 i = 0; i < 2; ++i)
 	{
 		TArray<FName>& Pool = (i == 1 && Rare.Num() > 0 && FMath::FRand() < 0.3f) ? Rare : Common;
-		if (Pool.Num() > 0) Drop(W, At, EArcPickupKind::Item, Pool[FMath::RandRange(0, Pool.Num() - 1)]);
+		Pool.Remove(First); // jamais deux fois le même
+		if (Pool.Num() == 0) continue;
+		First = Pool[FMath::RandRange(0, Pool.Num() - 1)];
+		Toss(W, At, Spot(i ? 48.f : -48.f, 250.f), EArcPickupKind::Item, First);
 	}
-	for (int32 i = 0; i < 4; ++i) Drop(W, At, EArcPickupKind::EssenceOrb);
-	Drop(W, At, EArcPickupKind::HealthOrb);
+	for (int32 i = 0; i < 4; ++i) Toss(W, At, Spot(-100.f + i * 66.f, 170.f), EArcPickupKind::EssenceOrb);
+	Toss(W, At, Spot(0.f, 190.f), EArcPickupKind::HealthOrb);
 	UArcRelicBag::PayAll(W, ArcShop::CoinChest);
-	if (AArcGameState* G = ArcRules::GS(this))
-	{
-		G->bTreasureFound = true;
-		G->MulticastSound(EArcSfx::Chest, At, 1.f, false);
-		G->MulticastPillar(At, 90.f, GetColor());
-		G->MulticastAnnounce(TEXT("Trésor trouvé !"), FString::Printf(TEXT("%s a ouvert le coffre marqué d'un X"), H ? *H->GetDisplayName() : TEXT("Quelqu'un")), GetColor());
-	}
 }

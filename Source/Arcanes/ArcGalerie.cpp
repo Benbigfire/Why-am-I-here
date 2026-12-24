@@ -45,9 +45,10 @@ UArcGalerie* UArcGalerie::Build(AActor* Arena)
 	{
 		const FTransform At = AArcArena::CanvasSpot(i);
 		UArcModel* M = Place(Names[i], At);
-		if (!M) Arc::AddPart(Arena, G, TEXT("Cube"), At.GetLocation() + At.GetRotation().GetForwardVector() * 10.f + FVector(0, 0, 220), FVector(0.15f, 3.f, 4.f), At.Rotator(), FLinearColor(0.6f, 0.45f, 0.2f));
+		if (!M && i != 2) Arc::AddPart(Arena, G, TEXT("Cube"), At.GetLocation() + At.GetRotation().GetForwardVector() * 10.f + FVector(0, 0, 220), FVector(0.15f, 3.f, 4.f), At.Rotator(), FLinearColor(0.6f, 0.45f, 0.2f));
 		G->Canvases.Add(M);
 	}
+	if (G->Canvases[2]) G->Canvases[2]->SetHiddenInGame(true, true);
 	return G;
 }
 
@@ -58,6 +59,13 @@ void UArcGalerie::TickComponent(float DeltaTime, ELevelTick TickType, FActorComp
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	Time += DeltaTime;
 	const AArcPeintre* P = Painter.Get();
+	if (Canvases.IsValidIndex(2) && Canvases[2])
+	{
+		// la Foule est sur le mur de devant, dos à la caméra : elle cacherait les héros. On ne la voit que pendant son film.
+		const bool bHide = !P || P->GetCanvas() != 2 || !AArcPeintreCine::IsPlaying(GetWorld());
+		if (bHide != bCrowdHidden) Canvases[2]->SetHiddenInGame(bHide, true);
+		bCrowdHidden = bHide;
+	}
 	if (!P) return; // combat fini : les toiles restent comme il les a laissées
 	const EArcPeintreEtape Step = P->GetStep();
 	const float Age = P->GetStepAge();

@@ -32,6 +32,7 @@ private:
 
 	TWeakObjectPtr<AArcPeintre> Painter;
 	float Time = 0.f;
+	bool bCrowdHidden = true;
 };
 
 /** Cinématique d'un réveil : le peintre, son jet, la toile, puis l'ennemi qui en sort. Le jeu reprend tout seul. */

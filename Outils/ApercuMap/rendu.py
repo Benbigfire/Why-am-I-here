@@ -8,7 +8,8 @@ js, out, w, spp, vue, th = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.a
 J = json.load(open(js.split(',')[0])); reset(); R.seed(4)
 FEU = ['#ff8430', '#ff9a4c', '#ff6a26', '#ffa040', '#ff7a30'][th]
 CIEL = ['#6a9bd0', '#9cc4ff', '#a07c8c', '#a090c8', '#8fb0ff'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (1.05, .82, .74), (1.1, .92, .95), (.9, .97, 1.15)][th]
-BRUME = tuple(2.6 * c for c in [(.08, .11, .16), (.25, .32, .45), (.25, .09, .04), (.12, .09, .16), (.12, .17, .3)][th])  # Th.Fog dans ArcArena.cpp
+FOG = [(.08, .11, .16), (.25, .32, .45), (.25, .09, .04), (.12, .09, .16), (.12, .17, .3)][th]  # Th.Fog dans ArcArena.cpp
+BRUME = tuple(.8 * (c + .3 * FOG[0] + .59 * FOG[1] + .11 * FOG[2]) for c in FOG)
 TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1), (1, 1, 1), (1, 1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG), 6: BRUME}
 P = lambda x, y, z=0: (y / 100, x / 100, z / 100)
 
@@ -21,7 +22,7 @@ def argile(t):
     L.new(c.outputs[1], z.inputs[0]); L.new(k.outputs[0], z.inputs[6]); L.new(z.outputs[2], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .75
     L.new(c.outputs[0], b.inputs['Emission Color']); q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = .75
     L.new(c.outputs[1], q.inputs[0]); L.new(q.outputs[0], b.inputs['Emission Strength'])
-    if t == 6: L.new(k.outputs[0], b.inputs['Emission Color']); L.new(k.outputs[0], b.inputs['Base Color']); b.inputs['Emission Strength'].default_value = .1; [L.remove(l) for l in list(b.inputs['Emission Strength'].links)]
+    if t == 6: L.new(k.outputs[0], b.inputs['Emission Color']); L.new(k.outputs[0], b.inputs['Base Color']); b.inputs['Emission Strength'].default_value = .25; [L.remove(l) for l in list(b.inputs['Emission Strength'].links)]
     n = N.new('ShaderNodeTexImage'); n.image = D.images.load(os.path.join(ART, 'argile_normal.png'), check_existing=True); n.image.colorspace_settings.name = 'Non-Color'
     nm = N.new('ShaderNodeNormalMap'); nm.inputs[0].default_value = .8; L.new(n.outputs[0], nm.inputs[1]); L.new(nm.outputs[0], b.inputs['Normal'])
     return m

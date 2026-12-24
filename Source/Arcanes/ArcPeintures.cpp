@@ -268,30 +268,36 @@ namespace ArcPeint
 	void Vague(UWorld* W, const FVector& Loc, float Yaw, float Length, float Width, float Speed, const FLinearColor& Color)
 	{
 		const float Run = Length / Speed;
-		AArcFx* F = AArcFx::Spawn(W, Loc, Run + 0.9f);
+		AArcFx* F = AArcFx::Spawn(W, Loc, Run + 1.1f);
 		if (!F) return;
 		F->SetActorRotation(FRotator(0, Yaw, 0));
 		const FLinearColor Light = FMath::Lerp(Color, FLinearColor::White, 0.45f), Deep(Color.R * 0.6f, Color.G * 0.6f, Color.B * 0.6f);
-		constexpr int32 N = 7;
+		auto Roll = [&](const TCHAR* Piece, const FVector& Size, const FVector& At, const FLinearColor& C) -> FArcFxPart&
+		{
+			FArcFxPart& P = F->Add(Piece, At, Size, C, 0.3f, Run);
+			P.Velocity = FVector(Speed, 0, 0); P.From = 0.35f; P.Grow = 0.2f; P.To = 0.9f;
+			return P;
+		};
+		// un gros boudin de pâte : des bosses qui se fondent l'une dans l'autre, plus basses sur les bords
+		constexpr int32 N = 6;
 		for (int32 i = 0; i < N; ++i)
 		{
-			const float Y = Width * ((i + 0.5f) / N - 0.5f);
-			const float Tall = 1.f + 0.25f * FMath::Sin(i * 2.1f);
-			// le rouleau, sa base plus sombre derrière, et la crête claire qui retombe devant
-			for (int32 k = 0; k < 3; ++k)
-			{
-				const FVector At = k == 0 ? FVector(-20.f, Y, 55.f * Tall) : k == 1 ? FVector(-75.f, Y, 25.f) : FVector(15.f, Y, 105.f * Tall);
-				const FVector Size = k == 0 ? FVector(0.9f, 0.8f, 1.2f * Tall) : k == 1 ? FVector(1.2f, 0.85f, 0.6f) : FVector(0.5f, 0.6f, 0.35f);
-				FArcFxPart& P = F->Add(TEXT("boule"), At, Size, k == 0 ? Color : k == 1 ? Deep : Light, 0.3f, Run);
-				P.Velocity = FVector(Speed, 0, 0); P.From = 0.4f; P.Grow = 0.15f; P.To = 0.85f;
-			}
+			const float U = float(i) / (N - 1), Y = (Width - 110.f) * (U - 0.5f);
+			const float Edge = 1.f - 0.3f * FMath::Square(2.f * U - 1.f), Bump = Edge * (1.f + 0.1f * FMath::Sin(i * 2.3f)), Sway = FMath::Sin(i * 1.9f);
+			Roll(TEXT("boule"), FVector(2.6f, 1.5f, Edge), FVector(-105.f, Y, 18.f), Deep);                                     // le dos en pente
+			Roll(TEXT("boule"), FVector(1.25f, 1.35f, 1.75f * Bump), FVector(-25.f + 10.f * Sway, Y, 62.f * Edge), Color);      // le rouleau
+			Roll(TEXT("boule"), FVector(1.f, 1.2f, 0.5f), FVector(28.f + 8.f * Sway, Y, 128.f * Bump), Color);                  // la crête qui déborde
+			Roll(TEXT("boule"), FVector(0.62f, 0.85f, 0.26f), FVector(52.f + 8.f * Sway, Y + 12.f * FMath::Sin(i * 3.1f), 136.f * Bump), Light);
+			FArcFxPart& Drop = Roll(TEXT("goutte"), FVector(0.3f, 0.3f, 0.42f), FVector(78.f + 16.f * FMath::Sin(i * 2.6f), (Width - 60.f) * ((i + 0.5f) / N - 0.5f), 92.f + 26.f * Sway), i % 2 ? Color : Light);
+			Drop.Grow = 0.3f; Drop.To = 0.5f;
 		}
-		// la traînée de peinture au sol, qui apparaît derrière elle
+		// toutes les couleurs de la palette restent au sol derrière elle
+		const TArray<FLinearColor>& Colors = Palette();
 		const int32 Stains = FMath::Clamp(FMath::CeilToInt(Length / 150.f), 3, 12);
 		for (int32 i = 0; i < Stains; ++i)
 		{
-			const float K = (i + 0.5f) / Stains, T = Width / 200.f * FMath::FRandRange(0.55f, 0.85f);
-			FArcFxPart& P = F->Add(TEXT("mare"), FVector(Length * K, Width * FMath::FRandRange(-0.2f, 0.2f), 3.f + i * 0.5f), FVector(T, T, 0.5f), i % 2 ? Color : Deep, 0.15f, 0.9f, Run * K);
+			const float K = (i + 0.5f) / Stains, T = Width / 200.f * FMath::FRandRange(0.75f, 1.f);
+			FArcFxPart& P = F->Add(TEXT("mare"), FVector(Length * K, Width * FMath::FRandRange(-0.2f, 0.2f), 3.f + i * 0.5f), FVector(T, T, 0.5f), i % 2 ? Color : Colors[(i / 2) % Colors.Num()], 0.15f, 0.9f, Run * K + 0.16f);
 			P.Grow = 0.15f; P.To = 0.f;
 		}
 	}

@@ -26,11 +26,13 @@ namespace ArcShop
 	bool KeepsOpen(const ArcMap::FMap& M, ArcMap::FPt P);
 
 	// ----- Les pièces : chaque héros reçoit la même somme, personne ne se dispute le butin -----
-	constexpr int CoinKill = 1;    // un monstre, quel que soit celui qui l'a battu
-	constexpr int CoinBig = 5;     // un ogre
-	constexpr int CoinRound = 20;  // une manche terminée
-	constexpr int CoinBoss = 40;   // le maître de l'étage
-	constexpr int CoinChest = 15;  // le coffre marqué d'un X
+	// Chaque étage rapporte la même chose, quel que soit le nombre d'ennemis ou de joueurs : 140, plus le coffre.
+	// Payer chaque monstre faisait presque doubler la bourse en haut de la tour (7 ou 8 reliques au lieu de 5).
+	constexpr int CoinKill = 0;    // un monstre, quel que soit celui qui l'a battu
+	constexpr int CoinBig = 0;     // un ogre
+	constexpr int CoinRound = 30;  // une manche terminée
+	constexpr int CoinBoss = 50;   // le maître de l'étage
+	constexpr int CoinChest = 10;  // le coffre marqué d'un X
 
 	constexpr int PriceSmall = 140; // une par étage environ : la première est à la portée de tous dès le premier magasin
 	constexpr int PriceMid = 200;

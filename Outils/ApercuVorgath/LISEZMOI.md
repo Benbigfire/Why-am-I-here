@@ -15,7 +15,7 @@ dépendance au moteur. Les joueurs sont simulés (`joueurs.h`) : c'est une appro
 Le rendu demande three (`npm i three`), playwright avec Chromium, et ffmpeg.
 
 `verif` échoue si le jet oublie un point de la zone annoncée, touche dehors ou avant de passer, si l'annonce ou le feu passe
-dans la salle voisine, ou si la caméra perd un héros en montrant la tête du dragon (`Source/Arcanes/ArcBossFrame.h`).
+dans la salle voisine, si Vorgath reste planté plus de 3 secondes au sol, ou si la caméra perd un héros en montrant la tête du dragon (`Source/Arcanes/ArcBossFrame.h`).
 Un mot de plus à `film` garde l'ancienne caméra, pour comparer.
 
 Réglages : en haut de `ArcVorgathCore.h` (temps au sol, vitesses, portées, alertes). Les dégâts sont dans `ArcBosses.cpp`

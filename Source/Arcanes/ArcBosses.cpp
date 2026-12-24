@@ -350,7 +350,9 @@ FVector AArcBossDragon::PickLanding() const
 	{
 		FVector P = Heroes.Num() ? Heroes[FMath::RandRange(0, Heroes.Num() - 1)]->GetActorLocation() : AArcArena::BossSpot();
 		P += FVector(FMath::FRandRange(-600.f, 600.f), FMath::FRandRange(-600.f, 600.f), 0);
-		P = AArcArena::Safe(P, 230.f);
+		// jamais dans un recoin d'où il ne pourrait pas sortir en marchant
+		const ArcVorgath::FPt L = ArcVorgath::Landing(AArcArena::Plan(), { float(P.X), float(P.Y) });
+		P.X = L.X; P.Y = L.Y;
 		if (AArcWater::FindAt(GetWorld(), P)) continue;
 		return ArcRules::GroundPoint(GetWorld(), FVector(P.X, P.Y, 1200.f));
 	}

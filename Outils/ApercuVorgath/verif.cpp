@@ -174,6 +174,29 @@ int main(int Argc, char** Argv)
 	printf("coups au contact : %d annonces, dont %d coupées par un mur ; %d morceaux dans une autre salle, %d points touchés hors de l'annonce\n", Hits, Walls, Past, Hole);
 	Bad += Past || Hole;
 
+	// Il ne reste jamais planté : héros immobile n'importe où, dragon posé n'importe où, tout le temps d'un passage au sol.
+	int Tries = 0; float Idle = 0;
+	for (const auto& MP : Maps)
+	{
+		FMap& M = *MP; const FRect R = M.Box[BossRoom]; Rng = 13;
+		auto Pick = [&](float Rr) { FPt P; do P = { R.X0 + (R.X1 - R.X0) * Rnd(), R.Y0 + (R.Y1 - R.Y0) * Rnd() }; while (!M.Free(P.X, P.Y, Rr)); return P; };
+		for (int k = 0; k < 60; ++k, ++Tries)
+		{
+			const FPt Hero = Pick(HeroR); FPt Here = Landing(M, Pick(HeroR)); float Yaw = Rnd() * 360, Still = 0; FBrain Brain; Brain.Land(Next());
+			for (float T = 0; T < GroundTime; T += Dt)
+			{
+				const bool bBusy = Brain.IsBusy(); const FPt Was = Here; const float Old = Yaw;
+				const FOrder O = Brain.Step(Dt, Here, Yaw, Hero, { Hero }, 1.f, 1.f, M); Yaw = O.Yaw;
+				const FPt Q{ Here.X + O.Dir.X * O.Speed * Dt, Here.Y + O.Dir.Y * O.Speed * Dt };
+				for (const FPt& X : { Q, FPt{ Q.X, Here.Y }, FPt{ Here.X, Q.Y } }) if (M.Free(X.X, X.Y, Body - 12.f)) { Here = X; break; }
+				Still = bBusy || O.Start != EMove::Rien || Gap(Was, Here) > 20 * Dt || std::fabs(Turn(Old, Yaw)) > 8 * Dt ? 0 : Still + Dt;
+				Idle = std::max(Idle, Still);
+			}
+		}
+	}
+	printf("immobile sans raison : %.1f s au pire, sur %d passages au sol\n", Idle, Tries);
+	Bad += Idle > 3.f;
+
 	// Boules de feu contre un mur : jusqu'où elles montent.
 	float Top = 0;
 	for (const auto& MP : Maps)

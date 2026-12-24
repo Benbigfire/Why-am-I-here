@@ -1,6 +1,7 @@
 #include "ArcVorgathCore.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace ArcVorgath
 {
@@ -421,11 +422,11 @@ namespace ArcVorgath
 	{
 		Rng = Seed * 2654435761u + 7u;
 		Last = EMove::Rien;
-		Busy = 0.f; Pace = 0.f; GoalCd = 0.f;
+		Busy = 0.f; Pace = 0.f; GoalCd = 0.f; Idle = 0.f;
 		Wait = LandPause;
 		BreathCd = LandPause + 2.5f; // d'abord il marche
 		bWalking = true;
-		Spots.clear();
+		Ground.Spots.clear();
 	}
 
 	void FBrain::Cancel()
@@ -442,7 +443,8 @@ namespace ArcVorgath
 		{
 			for (const FPt& H : Heroes) if (Dist(Here, H) < TailRadius - 40.f && std::fabs(Turn(Yaw, YawTo(Here, H))) > 95.f) return EMove::Queue;
 		}
-		if (BreathCd <= 0.f && D > 340.f && D < BreathRange - 80.f && std::fabs(Off) < 40.f && ToWall(Map, Map.RoomAt(Here.X, Here.Y), Here, Yaw, BreathRoom) >= BreathRoom) return Random() < 0.5f ? EMove::BalaieG : EMove::BalaieD;
+		const bool bStuck = Idle > BreathIdle;
+		if ((BreathCd <= 0.f || bStuck) && D > 340.f && D < BreathRange - 80.f && std::fabs(Off) < 40.f && (bStuck || ToWall(Map, Map.RoomAt(Here.X, Here.Y), Here, Yaw, BreathRoom) >= BreathRoom)) return Random() < 0.5f ? EMove::BalaieG : EMove::BalaieD;
 		const bool bClaw = D < ClawRange - 40.f && std::fabs(Off) < ClawSide + ClawAngle * 0.5f - 12.f;
 		if (D < BiteAhead + BiteRadius - 60.f && std::fabs(Off) < 30.f && (Last != EMove::Morsure || !bClaw)) return EMove::Morsure;
 		if (bClaw)
@@ -452,6 +454,80 @@ namespace ArcVorgath
 			return Off > 0.f ? EMove::GriffeD : EMove::GriffeG;
 		}
 		return EMove::Rien;
+	}
+
+	namespace
+	{
+		constexpr float SpotCell = 60.f;
+		constexpr int SpotSide = int(2.f * ArcMap::Half / SpotCell) + 1;
+	}
+
+	void FGround::Build(const ArcMap::FMap& Map, int Room)
+	{
+		Spots.clear();
+		Grid.assign(SpotSide * SpotSide, -1);
+		for (int i = 0; i < SpotSide; ++i) for (int j = 0; j < SpotSide; ++j)
+		{
+			const FPt P{ i * SpotCell - ArcMap::Half, j * SpotCell - ArcMap::Half };
+			if (Map.RoomAt(P.X, P.Y) != Room || !Map.Free(P.X, P.Y, Body + 12.f)) continue;
+			Grid[i * SpotSide + j] = int(Spots.size());
+			Spots.push_back(P);
+		}
+	}
+
+	void FGround::Spread(FPt P)
+	{
+		From.assign(Spots.size(), -1);
+		Queue.clear();
+		if (Spots.empty()) return;
+		int First = 0;
+		for (int i = 1; i < int(Spots.size()); ++i) if (Dist(Spots[i], P) < Dist(Spots[First], P)) First = i;
+		From[First] = First;
+		Queue.push_back(First);
+		for (size_t n = 0; n < Queue.size(); ++n)
+		{
+			const int At = Queue[n];
+			const int I = int(std::lround((Spots[At].X + ArcMap::Half) / SpotCell)), J = int(std::lround((Spots[At].Y + ArcMap::Half) / SpotCell));
+			for (const auto& Way : { std::pair<int, int>{ 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } })
+			{
+				const int X = I + Way.first, Y = J + Way.second;
+				if (X < 0 || Y < 0 || X >= SpotSide || Y >= SpotSide) continue;
+				const int To = Grid[X * SpotSide + Y];
+				if (To < 0 || From[To] >= 0) continue;
+				From[To] = At;
+				Queue.push_back(To);
+			}
+		}
+	}
+
+	FPt Landing(const ArcMap::FMap& Map, FPt P)
+	{
+		FGround G;
+		G.Build(Map, ArcMap::BossRoom);
+		G.Spread(Map.Boss);
+		FPt Best = Map.Boss;
+		float BestD = 1e9f;
+		for (const int i : G.Queue)
+		{
+			const float D = Dist(G.Spots[i], P);
+			if (D < BestD && Map.Free(G.Spots[i].X, G.Spots[i].Y, Body + 30.f)) { BestD = D; Best = G.Spots[i]; }
+		}
+		return Best;
+	}
+
+	FPt FBrain::Route(FPt Here, FPt Prey, const ArcMap::FMap& Map)
+	{
+		if (Ground.Spots.empty()) Ground.Build(Map, Map.RoomAt(Here.X, Here.Y));
+		Ground.Spread(Here);
+		if (Ground.Queue.empty()) return Here;
+		const std::vector<FPt>& Spots = Ground.Spots;
+		const int First = Ground.Queue[0];
+		int Best = First;
+		for (const int i : Ground.Queue) if (Dist(Spots[i], Prey) < Dist(Spots[Best], Prey)) Best = i;
+		if (Dist(Spots[Best], Prey) > Dist(Here, Prey) - 30.f) return Here;
+		// le point le plus loin de ce chemin où il va tout droit
+		for (int At = Best; At != First; At = Ground.From[At]) if (Map.LineFree(Here, Spots[At], Body - 5.f)) return Spots[At];
+		return Spots[First];
 	}
 
 	FOrder FBrain::Step(float Dt, FPt Here, float Yaw, FPt Prey, const std::vector<FPt>& Heroes, float Health, float SpeedMul, const ArcMap::FMap& Map)
@@ -490,22 +566,7 @@ namespace ArcVorgath
 		if (GoalCd <= 0.f)
 		{
 			GoalCd = 0.2f;
-			// La salle est vide au milieu : l'endroit le plus proche de sa proie où il va tout droit suffit, et il ne se coince jamais.
-			if (Spots.empty())
-			{
-				const int Room = Map.RoomAt(Here.X, Here.Y);
-				for (float X = -ArcMap::Half; X < ArcMap::Half; X += 60.f) for (float Y = -ArcMap::Half; Y < ArcMap::Half; Y += 60.f)
-				{
-					if (Map.RoomAt(X, Y) == Room && Map.Free(X, Y, Body + 12.f)) Spots.push_back({ X, Y });
-				}
-			}
-			float Best = Dist(Here, Prey) - 30.f;
-			Goal = Here;
-			for (const FPt& S : Spots)
-			{
-				const float D2 = Dist(S, Prey);
-				if (D2 < Best && Map.LineFree(Here, S, Body - 5.f)) { Best = D2; Goal = S; }
-			}
+			Goal = Route(Here, Prey, Map);
 		}
 		const bool bGo = bWalking && Dist(Here, Goal) > 25.f;
 		const float Heading = bGo ? YawTo(Here, Goal) : YawTo(Here, Prey);
@@ -514,6 +575,8 @@ namespace ArcVorgath
 		// il avance dans le sens où il regarde ; de travers, il pivote d'abord
 		const float Straight = std::max(0.f, std::cos(Turn(O.Yaw, Heading) * Deg));
 		const float Want = bGo ? (D > TrotFrom ? TrotSpeed : WalkSpeed) * Straight * Straight : 0.f;
+		// arrivé au plus près sans rien pouvoir frapper
+		Idle = !bGo && Wait <= 0.f && std::fabs(Err) < 10.f ? Idle + Dt : 0.f;
 		Pace += Clamp(Want - Pace, -1400.f * Dt, 600.f * Dt); // lourd à lancer, vite arrêté
 		O.Speed = Pace * SpeedMul;
 		if (O.Speed > 5.f && bGo) O.Dir = Ahead({ 0.f, 0.f }, Heading, 1.f);

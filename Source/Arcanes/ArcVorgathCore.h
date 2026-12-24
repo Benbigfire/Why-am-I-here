@@ -38,6 +38,7 @@ namespace ArcVorgath
 	constexpr float BreathWarn = 1.1f, BreathRest = 1.4f; // après, il reprend son souffle sans bouger : c'est le moment de frapper
 	constexpr float BreathRange = 1250.f, BreathNear = 150.f, BreathAngle = 100.f;
 	constexpr float BreathRoom = 460.f;     // il ne crache pas le nez contre un mur
+	constexpr float BreathIdle = 1.2f;      // proie hors d'atteinte derrière un obstacle : il crache au lieu d'attendre
 	constexpr float BreathEvery = 7.f, BreathEveryHurt = 5.f;
 	constexpr float SkyWarn = 1.3f, SkyLength = 1400.f, SkyWidth = 340.f;
 
@@ -116,6 +117,22 @@ namespace ArcVorgath
 		EMove Start = EMove::Rien;
 	};
 
+	/** Là où son gros corps tient dans une salle, et d'où l'on va où. */
+	struct FGround
+	{
+		std::vector<FPt> Spots;
+		std::vector<int> Grid;  // numéro de l'endroit dans chaque case, -1 s'il n'y tient pas
+		std::vector<int> From;  // après Spread : d'où l'on arrive à cet endroit, -1 s'il est hors d'atteinte
+		std::vector<int> Queue; // après Spread : les endroits atteints, du plus proche au plus loin
+
+		void Build(const ArcMap::FMap& Map, int Room);
+		/** De proche en proche depuis l'endroit le plus près de P. */
+		void Spread(FPt P);
+	};
+
+	/** Où se poser près de P : jamais dans un recoin d'où il ne pourrait pas sortir en marchant. */
+	FPt Landing(const ArcMap::FMap& Map, FPt P);
+
 	/** Le dragon au sol : il se tourne, marche vers sa proie et attaque dès qu'elle est à portée. */
 	class FBrain
 	{
@@ -132,11 +149,14 @@ namespace ArcVorgath
 	private:
 		EMove Choose(FPt Here, float Yaw, FPt Prey, const std::vector<FPt>& Heroes, const ArcMap::FMap& Map);
 		float Random();
+		/** Prochain point à rejoindre pour s'approcher au mieux de sa proie, en contournant les obstacles. */
+		FPt Route(FPt Here, FPt Prey, const ArcMap::FMap& Map);
 
 		EMove Last = EMove::Rien;
 		float Busy = 0.f, Wait = 0.f, BreathCd = 0.f, Pace = 0.f, GoalCd = 0.f;
+		float Idle = 0.f;       // depuis combien de temps il ne peut ni avancer ni frapper
 		FPt Goal;
-		std::vector<FPt> Spots; // où son gros corps tient dans la salle
+		FGround Ground;
 		bool bWalking = true;
 		unsigned Rng = 1;
 	};

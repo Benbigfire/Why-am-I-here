@@ -8,7 +8,7 @@ namespace ArcBossFrame
 {
 	constexpr float BarLow = 0.56f;   // bas de la barre, de son nom et de la ligne d'état (ArcHUDBoss.cpp), de -1 à 1
 	constexpr float FeetLow = 0.8f;   // les héros restent au-dessus des sorts et des panneaux
-	constexpr float MaxBack = 1.3f;   // recul au plus
+	constexpr float MaxBack = 1.32f;  // recul au plus
 
 	constexpr float RiseTime = 1.2f;  // la caméra se lève quand il se pose
 	constexpr float FallTime = 2.2f;  // et revient quand il s'envole, sans à-coup

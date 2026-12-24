@@ -1,6 +1,7 @@
 #include "ArcPlayerController.h"
 #include "ArcGuard.h"
 #include "ArcHero.h"
+#include "ArcRelics.h"
 #include "ArcHUD.h"
 #include "ArcCouch.h"
 #include "ArcGameMode.h"
@@ -258,6 +259,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(Guard, ETriggerEvent::Started, this, &AArcPlayerController::OnGuardStart);
 	EIC->BindAction(PadGuard, ETriggerEvent::Started, this, &AArcPlayerController::OnPadGuardStart);
 	EIC->BindAction(Dodge, ETriggerEvent::Started, this, &AArcPlayerController::OnDodge);
+	EIC->BindAction(Dodge, ETriggerEvent::Completed, this, &AArcPlayerController::OnDodgeStop);
 	EIC->BindAction(P1, ETriggerEvent::Started, this, &AArcPlayerController::OnPick1);
 	EIC->BindAction(P2, ETriggerEvent::Started, this, &AArcPlayerController::OnPick2);
 	EIC->BindAction(P3, ETriggerEvent::Started, this, &AArcPlayerController::OnPick3);
@@ -503,7 +505,13 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		return;
 	}
 	if (GetWorld()->IsPaused()) return;
-	if (AArcHero* H = GetHero()) H->TryDodge();
+	AArcHero* H = GetHero();
+	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
+}
+
+void AArcPlayerController::OnDodgeStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->GetRelics()->ReleaseBuy();
 }
 
 void AArcPlayerController::CastSlot(int32 Slot)
@@ -553,7 +561,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
 		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène et se bat seul"),
 		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (croix vers le haut) | arc.AutoAim 0 : viser soi-même"),
-		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | M ou Tab : grande carte"),
+		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | Arc_Magasin : ouvrir le magasin, avec 1000 pièces | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)
 	{
@@ -591,6 +599,7 @@ void AArcPlayerController::Arc_Intro()
 }
 
 void AArcPlayerController::Arc_Etage() { Debug(TEXT("etage")); }
+void AArcPlayerController::Arc_Magasin() { Debug(TEXT("magasin")); }
 
 void AArcPlayerController::Arc_Couch()
 {

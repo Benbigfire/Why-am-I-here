@@ -12,6 +12,7 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UArcRelicBag;
 
 UCLASS()
 class ARCANES_API AArcHero : public AArcCharacterBase
@@ -20,6 +21,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
+	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
 	AArcHero();
@@ -93,6 +95,8 @@ public:
 
 	// ----- Lecture (ATH) -----
 	const FArcKit& GetKit() const { return Kit; }
+	/** Pièces et reliques du marchand. */
+	UArcRelicBag* GetRelics() const { return Relics; }
 	const FArcClassDef* GetClassDef() const { return ArcData::FindClass(ClassId); }
 	float GetCooldownLeft(int32 Slot) const;
 	float GetResource() const { return Resource; }
@@ -126,6 +130,10 @@ public:
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	// reliques du marchand : ArcRelics.cpp
+	virtual float OutgoingDamageMul(EArcElement El) const override;
+	virtual void OnHurt(AArcCharacterBase* Source) override;
+	virtual bool CheatDeath() override;
 	virtual void UpdateMovementSpeed() override;
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) override;
 
@@ -204,6 +212,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UArcGuard> Guard;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcRelicBag> Relics;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BodyParts;

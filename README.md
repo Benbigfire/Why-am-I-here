@@ -63,6 +63,10 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Vorgath, Fléau de Cendre** (étage 5, au sommet) : dragon qui tourne dans le ciel en crachant des traînées de feu,
     et qui se pose toutes les 5 à 30 secondes. C'est au sol qu'il est vulnérable ; le geler ou l'étourdir le retient.
   - Ensuite les manches continuent sans fin et les boss reviennent plus forts.
+- **Un magasin entre les étages** : le maître de l'étage battu, un marchand escargot s'installe près de l'escalier avec quatre
+  reliques. Elles n'ajoutent ni sort ni bouton : elles changent la façon de jouer (une roulade qui laisse des flaques, un
+  couvercle qui bloque un coup, un cœur de rechange...). Tout le groupe gagne les mêmes pièces en se battant et chacun achète
+  pour lui : on s'arrête devant une relique et on maintient A (ou Espace).
 - **Couch coop** jusqu'à 4 joueurs sur le même PC, une manette chacun (un seul peut prendre le clavier et la souris).
   Tout le monde partage la même image, la caméra recule pour garder le groupe ; quand il se sépare trop, l'écran se coupe,
   puis se recolle dès qu'on se rejoint.
@@ -94,7 +98,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Menu debug | F2 | |
 
 Debug : F3 mode dieu, F4 monstre au curseur, F5 niveau +1, F6 manche suivante, F7 objet au hasard,
-F8 boss Matriarche, F9 boss Vorgath, F12 boss Micacaël, F10 étage suivant. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
+F8 boss Matriarche, F9 boss Vorgath, F12 boss Micacaël, F10 étage suivant. `Arc_Magasin` dans la console ouvre le magasin, avec 1000 pièces. Sans deuxième manette, `Arc_CouchTest` ajoute un joueur qui se promène et se bat seul,
 pour voir l'écran se couper et se recoller. Dans la console (touche ² ou `), tape `Arc_Aide` pour toutes les commandes.
 
 ## Installer et lancer (Windows)
@@ -173,6 +177,9 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcIntro` | Cinématique d'ouverture (plans de caméra, sous-titres, réveil des héros). |
 | `ArcSound` | Synthèse des sons avec écho, ambiance du donjon et réverbération. |
 | `ArcStairs` | Escalier vers l'étage suivant. |
+| `ArcShop` / `ArcHUDShop` | Le marchand et son étal entre deux étages ; les prix, les fiches et la bourse à l'écran. |
+| `ArcShopCore` | Place du magasin, stock, prix et pièces gagnées, sans Unreal (vérifiable avec `Outils/ApercuMagasin`). |
+| `ArcRelics` | **Données** : les reliques du marchand et leurs effets. |
 | `ArcGameMode` / `ArcGameState` | Manches, boss, étages, trésor, butin, défaite, réseau des effets et des sons. |
 | `ArcCouch` / `ArcCouchFrame` / `ArcHUDCouch` | Couch coop : qui joue avec quelle manette, caméra de groupe et écran coupé, panneaux des joueurs. Cadrage vérifié sans Unreal : `Outils/VerifCouch`. |
 | `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface (dont la carte au trésor). |

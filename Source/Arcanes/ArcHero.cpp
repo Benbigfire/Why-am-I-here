@@ -14,6 +14,7 @@
 #include "ArcIntro.h"
 #include "ArcAim.h"
 #include "ArcModel.h"
+#include "ArcRelics.h"
 #include "ArcWater.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
@@ -55,6 +56,7 @@ AArcHero::AArcHero()
 	Camera->bUsePawnControlRotation = false;
 
 	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
+	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
 
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->bOrientRotationToMovement = true;
@@ -134,6 +136,7 @@ void AArcHero::RebuildKit()
 	const FArcClassDef* C = ArcData::FindClass(ClassId);
 	if (!C) return;
 	Kit = ArcData::BuildKit(ClassId, Spells.Num() > 0 ? Spells : C->Start, Upgrades, Equipped, BaseElement);
+	Relics->ApplyTo(Kit);
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
@@ -611,6 +614,7 @@ void AArcHero::OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float A
 	if (Hit.bProjectile || (bBotAim && Hit.bHeavy)) ++ShotsLanded;
 	ClientHitFeedback(Hit.bHeavy, bKilled);
 	ArcPerks::OnHit(*this, Victim, bKilled);
+	Relics->OnDealtHit(Victim, Hit, Amount, bKilled);
 }
 
 void AArcHero::ClientHitFeedback_Implementation(bool bHeavy, bool bKilled)
@@ -641,7 +645,7 @@ void AArcHero::TryDodge()
 	if (!CanAct()) return;
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < DodgeReady) return;
-	DodgeReady = T + 1.1;
+	DodgeReady = T + 1.1 * Relics->DodgeDelayMul();
 	CancelCast();
 	FVector D = GetLastMovementInputVector();
 	D.Z = 0;
@@ -688,6 +692,7 @@ void AArcHero::ServerDodge_Implementation(FVector Dir)
 	CancelCast();
 	StartDash(Dir.GetSafeNormal2D(), 1700.f, 0.22f);
 	InvulnUntil = Arc::Now(this) + 0.3;
+	Relics->OnDodge(Dir);
 }
 
 float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
@@ -699,7 +704,7 @@ float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 {
-	return Arc::Now(this) < InvulnUntil ? 0.f : 1.f;
+	return Arc::Now(this) < InvulnUntil ? 0.f : Relics->IncomingMul(Hit);
 }
 
 void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)

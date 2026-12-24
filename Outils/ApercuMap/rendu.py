@@ -3,7 +3,7 @@ python3 rendu.py map.json sortie.png largeur qualité vue thème(0 à 4) [cx cy 
 import sys, json, os
 ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art')
 sys.path.insert(0, os.path.join(ART, 'source')); sys.path.insert(0, '/home/user/art')
-from chars import *
+from chars import *; from magasin import marchand, etal
 js, out, w, spp, vue, th = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
 J = json.load(open(js)); reset(); R.seed(4)
 FEU = ['#ff8430', '#ff9a4c', '#ff6a26', '#ffa040', '#ff7a30'][th]; EAU = '#0a3f48'; EAUL = '#0fa89a'

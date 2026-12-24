@@ -25,7 +25,7 @@ namespace ArcChampion
 	constexpr int OgreFromRound = 9; // un ogre est déjà gros : son champion attend le troisième étage
 	constexpr int Worth = 2;         // un champion prend la place de deux ennemis, et rapporte autant d'expérience
 
-	/** Champions de la manche. Luck : hasard de 0 à 1. Jamais à la première manche. */
+	/** Round : l'avancée dans la tour, quatre par étage (ArcBalance::Depth). Champions de la manche. Luck : hasard de 0 à 1. Jamais à la première manche. */
 	inline int Count(int Round, float Luck, const FTuning& T = Game)
 	{
 		if (Round < 2) return 0;

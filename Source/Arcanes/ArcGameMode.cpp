@@ -233,7 +233,7 @@ void AArcGameMode::StartRound(int32 N)
 	bWantLurker = N > 1 && FMath::FRand() < 0.12f;
 	LurkerAlone = 0.f;
 	// chaque champion prend la place de deux ennemis : la manche ne grossit pas
-	ChampionsLeft = FMath::Min(AArcChampion::RollCount(N), Queue.Num() / 4);
+	ChampionsLeft = FMath::Min(AArcChampion::RollCount(FMath::RoundToInt32(ArcBalance::Depth(N))), Queue.Num() / 4);
 	Queue.RemoveAt(0, ChampionsLeft);
 	G->MulticastAnnounce(FString::Printf(TEXT("Salle %d"), G->Room + 1), FString::Printf(TEXT("%d ennemis approchent"), RoomFoes), FLinearColor(0.9f, 0.85f, 0.75f));
 }
@@ -359,7 +359,7 @@ void AArcGameMode::SpawnFromQueue()
 		}
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		// répartis sur toute la manche ; un ennemi sur deux environ est d'une espèce qui a son champion
-		if (bFight && ChampionsLeft > 0 && Mood != ArcPack::EMood::Cache && AArcChampion::CanBe(K, GS()->Round) && FMath::FRand() * FMath::Max(1.f, 0.45f * (Queue.Num() + 1)) < ChampionsLeft)
+		if (bFight && ChampionsLeft > 0 && Mood != ArcPack::EMood::Cache && AArcChampion::CanBe(K, FMath::RoundToInt32(ArcBalance::Depth(GS()->Round))) && FMath::FRand() * FMath::Max(1.f, 0.45f * (Queue.Num() + 1)) < ChampionsLeft)
 		{
 			--ChampionsLeft;
 			AArcChampion::Spawn(GetWorld(), K, P, HealthScale(), DamageScale());

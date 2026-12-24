@@ -113,9 +113,9 @@ float AArcMinion::Endure(float Amount)
 	const double Now = GetWorld()->GetTimeSeconds();
 	LossLeft = FMath::Min(ArcMinionTuning::DancerBurst, LossLeft + float(Now - LossAt) * ArcMinionTuning::DancerLoss);
 	LossAt = Now;
-	const float Lost = FMath::Min(Amount, LossLeft * MaxHealth);
-	LossLeft -= Lost / MaxHealth;
-	return Lost;
+	const float Taken = FMath::Min(Amount, LossLeft * MaxHealth);
+	LossLeft -= Taken / MaxHealth;
+	return Taken;
 }
 
 float AArcMinion::Reach() const

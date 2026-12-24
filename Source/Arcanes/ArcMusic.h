@@ -47,6 +47,8 @@ public:
 	bool Echoed(const FArcAbility& Spell, FArcAbility& Out) const;
 
 	// ----- Serveur -----
+	/** Ce héros rejoue un sort en ce moment, sans s'être tourné vers sa cible. */
+	bool IsEchoing() const { return bEchoing; }
 	/** Rejoue le dernier sort d'un allié. Faux : rien à rejouer, le sort est remboursé. */
 	bool Echo(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* Target);
 	/** L'accord : du rythme pour tous les alliés autour. */
@@ -73,8 +75,6 @@ private:
 	AArcHero* Hero() const;
 	/** L'allié debout qui a lancé un sort en dernier ; sans lui (parti, tombé, rien lancé), le musicien s'imite lui-même. */
 	AArcHero* EchoSource() const;
-	/** Serveur : ce héros rejoue un sort en ce moment, sans s'être tourné vers sa cible. */
-	bool IsEchoing() const { return bEchoing; }
 	/** Serveur : l'Écho vise tout seul, depuis celui qui le lance. OutAim ne change pas s'il n'y a personne à portée. */
 	static AArcCharacterBase* PickEchoTarget(const AArcHero& Caster, const FArcAbility& E, AArcCharacterBase* Aimed, FVector& OutAim);
 	void SetAttack(bool bOn);

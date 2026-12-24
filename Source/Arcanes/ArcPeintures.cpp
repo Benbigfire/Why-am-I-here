@@ -1128,9 +1128,9 @@ void AArcCopie::RollWave(float Dt)
 void AArcCopie::CountLosses()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	const float Life = GetHealth();
-	if (LastLife > Life) Losses.Add(FVector2D(Now, LastLife - Life));
-	LastLife = Life;
+	const float Left = GetHealth();
+	if (LastLife > Left) Losses.Add(FVector2D(Now, LastLife - Left));
+	LastLife = Left;
 	double Lost = 0.0;
 	for (int32 i = Losses.Num() - 1; i >= 0; --i)
 	{

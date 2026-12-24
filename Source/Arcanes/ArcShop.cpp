@@ -95,6 +95,7 @@ AArcShop* AArcShop::Open(UWorld* W)
 	int32 Heroes = 0;
 	for (TActorIterator<AArcHero> It(W); It; ++It) ++Heroes;
 	const TArray<FArcRelicDef>& All = ArcRelics::All();
+	const bool bBankLate = AArcArena::Theme(G->Floor).Kind + 1 >= ArcShop::BankFloors;
 	std::vector<int> Prices;
 	std::vector<bool> Skip;
 	for (const FArcRelicDef& D : All)
@@ -102,7 +103,7 @@ AArcShop* AArcShop::Open(UWorld* W)
 		bool bEveryone = Heroes > 0;
 		for (TActorIterator<AArcHero> It(W); It; ++It) bEveryone &= It->GetRelics()->Has(D.Id);
 		Prices.push_back(D.Price);
-		Skip.push_back(bEveryone || (D.bCoopOnly && Heroes < 2));
+		Skip.push_back(bEveryone || (D.bCoopOnly && Heroes < 2) || (bBankLate && D.Price == ArcShop::PriceBank));
 	}
 
 	const ArcMap::FPt P = ArcShop::FindPlace(AArcArena::Plan());

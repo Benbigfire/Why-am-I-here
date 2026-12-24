@@ -32,11 +32,13 @@ namespace ArcShop
 	constexpr int CoinBoss = 40;   // le maître de l'étage
 	constexpr int CoinChest = 15;  // le coffre marqué d'un X
 
-	constexpr int PriceSmall = 80;
-	constexpr int PriceMid = 120;
-	constexpr int PriceBig = 170;
+	constexpr int PriceSmall = 140; // une par étage environ : la première est à la portée de tous dès le premier magasin
+	constexpr int PriceMid = 200;
+	constexpr int PriceBig = 280;
+	constexpr int PriceBank = 60;  // la tirelire : 15 % de pièces en plus, elle doit pouvoir se rembourser
+	constexpr int BankFloors = 4;  // à partir de cet étage de la tour, elle ne se rembourse plus : on ne la propose plus
 
 	/** Ce que le marchand propose à cet étage : des numéros dans le catalogue, sans répétition d'un étage à l'autre
 	    tant qu'il reste du neuf. Skip[i] : relique inutile (déjà chez tout le monde, ou à plusieurs seulement). */
-	std::vector<int> PickStock(const std::vector<int>& Prices, const std::vector<bool>& Skip, unsigned Seed, int Floor);
+	std::vector<int> PickStock(const std::vector<int>& Prices, const std::vector<bool>& Skip, unsigned Seed, int Floor, int Small = PriceSmall);
 }

@@ -122,7 +122,7 @@ namespace ArcShop
 		return Tries.empty() ? M.Safe(M.Loot, 200.f) : Tries[0].P;
 	}
 
-	std::vector<int> PickStock(const std::vector<int>& Prices, const std::vector<bool>& Skip, unsigned Seed, int Floor)
+	std::vector<int> PickStock(const std::vector<int>& Prices, const std::vector<bool>& Skip, unsigned Seed, int Floor, int Small)
 	{
 		const int Count = int(Prices.size());
 		std::vector<int> Order(Count), Out;
@@ -143,12 +143,12 @@ namespace ArcShop
 			if (!Skip[I]) Out.push_back(I);
 		}
 		// toujours au moins une petite relique, pour que personne ne reparte les mains vides
-		if (int(Out.size()) == Stands && std::none_of(Out.begin(), Out.end(), [&](int I) { return Prices[I] <= PriceSmall; }))
+		if (int(Out.size()) == Stands && std::none_of(Out.begin(), Out.end(), [&](int I) { return Prices[I] == Small; }))
 		{
 			for (int k = 0; k < Count; ++k)
 			{
 				const int I = Order[(From + k) % Count];
-				if (!Skip[I] && Prices[I] <= PriceSmall) { Out.back() = I; break; }
+				if (!Skip[I] && Prices[I] == Small) { Out.back() = I; break; }
 			}
 		}
 		std::sort(Out.begin(), Out.end(), [&](int A, int B) { return Prices[A] != Prices[B] ? Prices[A] < Prices[B] : A < B; });

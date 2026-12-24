@@ -55,32 +55,35 @@ int main(int Argc, char** Argv)
 	const int T = Count * Floors;
 	printf("%d etages : sans place %d, passage coupe %d, inaccessible %d ; distance a l'escalier %.1f m en moyenne, %.1f m au pire, %d a plus de 14 m\n", T, NoRoom, Cut, Blocked, Sum / std::max(1, T - NoRoom) / 100, Worst / 100, Far);
 
-	// ----- Stock et bourse : un héros qui achète dès qu'il peut, dans la relique la plus chère qu'il peut s'offrir -----
-	const std::vector<int> Prices = { 80, 80, 80, 80, 80, 80, 80, 120, 120, 120, 120, 120, 170, 170, 80 }; // même répartition que ArcRelics.cpp
-	const float Fewer[] = { 0.7f, 0.75f, 0.85f, 1.f, 1.f }; // vagues allégées en bas de la tour
-	for (float K : { 1.f, 0.f })
+	// ----- Stock et bourse : un héros seul qui achète tout ce qu'il peut, la relique la plus chère d'abord -----
+	// ./verif 1 0 petit moyen grand tirelire : essayer d'autres prix que ceux du jeu
+	const int Small = Argc > 6 ? atoi(Argv[3]) : PriceSmall, Mid = Argc > 6 ? atoi(Argv[4]) : PriceMid, Big = Argc > 6 ? atoi(Argv[5]) : PriceBig, Bank = Argc > 6 ? atoi(Argv[6]) : PriceBank;
+	const std::vector<int> Prices = { Small, Small, Small, Small, Small, Small, Bank, Small, Mid, Mid, Mid, Mid, Mid, Big, Big }; // même ordre que ArcRelics.cpp
+	const int Coins[2][Floors] = { { 143, 170, 202, 223, 241 }, { 160, 192, 227, 251, 273 } }; // sans le coffre, avec les vagues d'ArcBalanceCore (6170bdb)
+	for (int Four = 0; Four < 2; ++Four)
 	{
-		double Bought[Floors] = {}, Left[Floors] = {}, Earned[Floors] = {}; int Again = 0, None = 0;
+		double Bought[Floors] = {}, Left[Floors] = {}; int None[Floors] = {}, Most = 0, Least = 99;
 		for (int s = 0; s < 2000; ++s)
 		{
-			std::vector<bool> Own(Prices.size(), false); Own.back() = true; // seul : pas de relique de groupe
-			int Gold = 0; std::vector<int> Old;
+			std::vector<bool> Own(Prices.size(), false);
+			float Gold = 0; int All = 0;
 			for (int f = 1; f <= Floors; ++f)
 			{
-				int G = CoinBoss + (s % 2 ? CoinChest : 0);
-				for (int r = 1; r <= 3; ++r) { const int R = (f - 1) * 4 + r, C = int(std::min(8 + R * 4, 44) * (K > 0 ? Fewer[f - 1] : 1.f)); G += CoinRound + C * CoinKill + (r == 3 || R >= 7 ? CoinBig : 0); }
-				Gold += G; Earned[f - 1] += G;
-				std::vector<int> St = PickStock(Prices, Own, s, f);
-				for (int I : St) Again += std::count(Old.begin(), Old.end(), I);
-				Old = St; int N = 0;
+				Gold += (Coins[Four][f - 1] + (s % 2 ? CoinChest : 0)) * (Own[6] ? 1.15f : 1.f);
+				std::vector<bool> Skip = Own;
+				if (!Four) Skip[7] = true;    // ficelle : à plusieurs seulement
+				if (f >= BankFloors) Skip[6] = true;
+				const std::vector<int> St = PickStock(Prices, Skip, unsigned(s), f, Small);
+				int N = 0;
 				for (int k = int(St.size()) - 1; k >= 0; --k) if (Prices[St[k]] <= Gold) { Gold -= Prices[St[k]]; Own[St[k]] = true; ++N; }
-				Bought[f - 1] += N; Left[f - 1] += Gold; None += N == 0;
+				Bought[f - 1] += N; Left[f - 1] += Gold; None[f - 1] += N == 0; All += N;
 			}
+			Most = std::max(Most, All); Least = std::min(Least, All);
 		}
-		printf("%s\n", K > 0 ? "vagues allegees :" : "vagues d'avant :");
 		double Tot = 0;
-		for (int f = 0; f < Floors; ++f) { Tot += Bought[f] / 2000; printf("  etage %d : %.0f pieces gagnees, %.1f reliques achetees, %.0f en reste\n", f + 1, Earned[f] / 2000, Bought[f] / 2000, Left[f] / 2000); }
-		printf("  %.1f reliques en une tour ; %d visites sans achat, %d reliques revues d'un etage a l'autre\n", Tot, None, Again);
+		printf("%s :", Four ? "a quatre" : "seul");
+		for (int f = 0; f < Floors; ++f) { Tot += Bought[f] / 2000; printf("  etage %d %.1f (%d %% sans achat)", f + 1, Bought[f] / 2000, None[f] / 20); }
+		printf("\n  %.1f reliques par tour, de %d a %d ; %.0f pieces en reste\n", Tot, Least, Most, Left[Floors - 1] / 2000);
 	}
 	return NoRoom || Cut || Blocked;
 }

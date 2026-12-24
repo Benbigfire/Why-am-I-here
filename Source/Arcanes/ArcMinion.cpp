@@ -48,6 +48,11 @@ AArcMinion* AArcMinion::Raise(AArcHero& Hero, const FArcMinionSpec& S, const FVe
 	M->DamageMul = S.Power * Hero.ShownDamageScale();
 	M->Place = T.GetLocation();
 	M->FinishSpawning(T);
+	if (M->IsDancer())
+	{
+		M->bBones = true;      // que des os : le poison ne lui fait rien
+		M->RiseLeft = 0.75f;   // le temps de sa vrille hors de terre (ArcMonsterAnimCore, Danseur)
+	}
 	if (AArcGameState* GS = ArcRules::GS(W)) GS->MulticastPillar(FVector(Spot.X, Spot.Y, Floor), 45.f * S.Size + 20.f, ArcMinionTuning::Soul);
 	return M;
 }

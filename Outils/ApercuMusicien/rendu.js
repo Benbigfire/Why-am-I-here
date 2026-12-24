@@ -46,8 +46,8 @@ async function show(d,i){ const f=d.frames[i],t=f.t,T0=t+.45; for(const k in mod
   if(f.s===4&&t>=0&&t<.7)for(let k=0;k<12;k++){const a=(-.72+1.44*k/11),R=80+650*(1-Math.exp(-4*t));note(k,Math.cos(a)*R,Math.sin(a)*R,110,.75*Math.min(1,(.7-t)/.3),.3*(k%2?1:-1));}
   if(f.s===5&&t>=0){const g=Math.min(1,t/.2);put('piste',0,0,2,4.2*g,null,t*.2);for(let k=0;k<10;k++){const a=k*.6283+t*.6;note(k,Math.cos(a)*400*g,Math.sin(a)*400*g,k%2?95:60,.75,0);}}
   return f; }
-function draw(x,y,w,h,el,az,dist,z){ cam.position.set(Math.sin(az)*Math.cos(el)*dist,.9+Math.sin(el)*dist,z+Math.cos(az)*Math.cos(el)*dist); cam.lookAt(0,.9,z); cam.aspect=w/h; cam.updateProjectionMatrix(); const H=r.domElement.height; r.setViewport(x,H-y-h,w,h); r.setScissor(x,H-y-h,w,h); r.setScissorTest(true); r.render(S,cam); }
-window.film=async i=>{ const f=await show(D[0],i); draw(0,0,1280,720,.86,AZ,f.s===3||f.s===4?11.5:f.s===1?11:10,f.s===1||f.s===3||f.s===4?2.2:0); return f; };
+function draw(x,y,w,h,el,az,dist,z,up=.9){ cam.position.set(Math.sin(az)*Math.cos(el)*dist,up+Math.sin(el)*dist,z+Math.cos(az)*Math.cos(el)*dist); cam.lookAt(0,up,z); cam.aspect=w/h; cam.updateProjectionMatrix(); const H=r.domElement.height; r.setViewport(x,H-y-h,w,h); r.setScissor(x,H-y-h,w,h); r.setScissorTest(true); r.render(S,cam); }
+window.film=async i=>{ const f=await show(D[0],i); if(f.cam)draw(0,0,1280,720,...f.cam); else draw(0,0,1280,720,.86,AZ,f.s===3||f.s===4?11.5:f.s===1?11:10,f.s===1||f.s===3||f.s===4?2.2:0); return f; };
 window.grab=q=>r.domElement.toDataURL('image/jpeg',q); window.ready=1;
 </script></body>`;
 const srv = http.createServer((q, s) => {

@@ -271,12 +271,12 @@ namespace ArcUpgradeTable
 		O.Add(Variant(TEXT("fiesta"), TEXT("piste_folle"), TEXT("Piste folle"), TEXT("Les ennemis proches dansent. Tes alliés ne frappent plus plus fort."),
 			[](FArcAbility& A) { A.Perk.bDanceFloor = true; }));
 
-		O.Add(Better(TEXT("danse_macabre"), TEXT("cortege"), TEXT("Le cortège"), TEXT("Deux squelettes de plus sortent de terre."),
+		O.Add(Better(TEXT("danse_macabre"), TEXT("cortege"), TEXT("Le cortège"), TEXT("Deux danseurs morts de plus sortent de terre."),
 			[](FArcAbility& A) { A.Count += 2; }));
-		O.Add(After(TEXT("cortege"), Better(TEXT("danse_macabre"), TEXT("chant_coq"), TEXT("Jusqu'au chant du coq"), TEXT("Les squelettes restent deux fois plus longtemps."),
+		O.Add(After(TEXT("cortege"), Better(TEXT("danse_macabre"), TEXT("chant_coq"), TEXT("Jusqu'au chant du coq"), TEXT("Les danseurs morts restent deux fois plus longtemps."),
 			[](FArcAbility& A) { A.ServantLife *= 2; })));
-		O.Add(Variant(TEXT("danse_macabre"), TEXT("bal_vampires"), TEXT("Bal des vampires"), TEXT("Aucun squelette : la danse vole la vie des ennemis pour toi."),
-			[](FArcAbility& A) { A.Count = 1; A.ServantLife = 0; A.Damage *= 1.5f; A.Leech = 0.35f; }));
+		O.Add(Variant(TEXT("danse_macabre"), TEXT("bal_vampires"), TEXT("Bal des vampires"), TEXT("Un seul danseur mort, mais la danse vole la vie des ennemis pour toi."),
+			[](FArcAbility& A) { A.Count = 1; A.Damage *= 1.3f; A.Leech = 0.35f; }));
 	}
 
 	void AddCommon(TArray<FArcUpgradeDef>& O)

@@ -8,8 +8,8 @@
 
 namespace ArcMAnim
 {
-	/** Même ordre que EArcMonsterKind. */
-	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron };
+	/** Même ordre que EArcMonsterKind ; Danseur, à la fin, n'est pas une espèce : c'est le serviteur de la Danse macabre. */
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron, Danseur };
 
 	/** Même ordre que les objets visage_* des .glb. */
 	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
@@ -191,6 +191,7 @@ namespace ArcMAnim
 		void Cri(const FInput& In);
 		void Peintre(const FInput& In);
 		void Forgeron(const FInput& In);
+		void Danseur(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;
 		FPose Pose;

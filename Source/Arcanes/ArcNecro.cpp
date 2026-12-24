@@ -80,6 +80,8 @@ bool UArcNecro::IsNecro() const
 bool UArcNecro::HasTroop() const
 {
 	const AArcHero* H = Hero();
+	// un danseur déjà levé reste jusqu'au bout de son temps, même si le sort a été remplacé entre-temps
+	if (Servants.ContainsByPredicate([](const TWeakObjectPtr<AArcMinion>& M) { return M.IsValid() && !M->IsDead() && M->IsDancer(); })) return true;
 	return IsNecro() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Nova && A.ServantLife > 0.f; }));
 }
 
@@ -316,17 +318,27 @@ void UArcNecro::RaiseDancers(const FArcAbility& A)
 	AArcHero* H = Hero();
 	const int32 Count = FMath::Min(A.Count, MaxServants());
 	MakeRoom(Count);
+	int32 Up = 0;
 	for (int32 i = 0; i < Count; ++i)
 	{
+		// Ils vont au contact et tiennent un peu plus qu'un gobelin. Une danseuse, un danseur, une danseuse...
 		FArcMinionSpec S;
-		S.Kind = EArcMonsterKind::Squelette;
-		S.Look = TEXT("zombie_squelette");
+		S.Kind = EArcMonsterKind::Gobelin;
+		S.Look = i % 2 ? TEXT("danseur_mort") : TEXT("danseuse_morte");
 		S.Seconds = A.ServantLife;
-		S.Power = A.Boost; // cartes de dégâts
-		AArcMinion* M = AArcMinion::Raise(*H, S, H->GetActorLocation() + FRotator(0, 360.f * i / Count, 0).Vector() * 260.f);
-		if (!M) continue;
-		M->AddStatus(EArcStatus::Dancing, A.Dance);
-		Servants.Add(M);
+		S.Life = 1.6f;
+		S.Power = 0.8f * A.Boost; // cartes de dégâts
+		const float Turn = H->GetActorRotation().Yaw + 360.f * i / Count;
+		if (AArcMinion* M = AArcMinion::Raise(*H, S, H->GetActorLocation() + FRotator(0, Turn, 0).Vector() * 230.f))
+		{
+			Servants.Add(M);
+			++Up;
+		}
+	}
+	if (AArcGameState* GS = ArcRules::GS(H); GS && Up > 0)
+	{
+		const FString Text = Up > 1 ? FString::Printf(TEXT("%d danseurs morts se lèvent !"), Up) : FString(TEXT("Un danseur mort se lève !"));
+		GS->MulticastText(H->GetActorLocation() + FVector(0, 0, H->GetVisualHeight()), Text, Soul, true);
 	}
 	NextLead = 0.0;
 }

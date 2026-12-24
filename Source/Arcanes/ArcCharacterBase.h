@@ -56,6 +56,8 @@ public:
 	virtual bool IsWorthTargeting() const { return true; }
 	/** Serviteur du nécromancien : du camp des héros, mais ni un joueur ni une proie de choix. */
 	virtual bool IsServant() const { return false; }
+	/** Petit danseur mort de la Danse macabre : le corps d'un gobelin pour les règles, ses gestes et ses bruits à lui. */
+	virtual bool IsDancer() const { return false; }
 	virtual AArcHero* GetMaster() const { return nullptr; }
 	EArcTeam GetTeam() const { return Team; }
 	float GetHealth() const { return Health; }

@@ -10,7 +10,7 @@ TACHE=5.5; GRAINE=0.  # taille et tirage des taches de couleur (decor.py les cha
 NOM={'root':'racine','body':'corps','head':'tete','handL':'bras_d','handR':'bras_d','footL':'jambe_g','footR':'jambe_d','weapon':'arme','shield':'bouclier','pot':'casserole','jaw':'machoire','crown':'couronne','mid':'milieu','tip':'bout'}
 # l'export est en miroir (x -> -x) : handR (à droite de l'image) devient la vraie main droite du personnage
 NOM.update(handL='bras_g',handR='bras_d')
-H={'necromancien':1.85,'musicien':1.85,'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None,'micacael':None,'micacael_volant':None}
+H={'danseuse_morte':1.2,'danseur_mort':1.35,'necromancien':1.85,'musicien':1.85,'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None,'micacael':None,'micacael_volant':None}
 HEAD={'necromancien':1.37,'musicien':1.37,'guerrier':1.37,'mage':1.4,'clerc':1.37,'archer':1.37}  # héros : même échelle, chapeaux et plumet en plus
 BUD={'ogre':14500,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500,'ogre_champion':14500}
 BUDZ={'ogre':9000,'ogre_champion':9000,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500}  # un serviteur est plus léger que l'original : il y en a plusieurs à l'écran
@@ -157,7 +157,8 @@ def export(name,fn,height,budget,sub):
     return {'fichier':f'{sub}/{entier}.glb','triangles_affiches':vis+mx,'hauteur_totale_m':round((zmax-zmin)*sc,2),'objets':man}
 def fabrique(n):
     import chars,champions,necro
+    if n.startswith('danse'): import danseurs; return getattr(danseurs,n)
     return getattr(necro if n.startswith(('zombie_','necro')) else champions if n.endswith('_champion') else chars if hasattr(chars,n) else __import__(n),n)
 if __name__=='__main__':
     for n in sys.argv[1].split(','):
-        z=n.removeprefix('zombie_'); e=export(n,fabrique(n),H.get(z),BUDZ.get(z,4500) if z!=n else BUD.get(n,7900),'personnages'); json.dump(e,open(f'/home/user/art/man_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],[(o['nom'],o['parent'],o['triangles']) for o in e['objets']])
+        z=n.removeprefix('zombie_'); e=export(n,fabrique(n),H.get(z),BUDZ.get(z,4500) if z!=n else BUD.get(n,6500 if n.startswith('danse') else 7900),'personnages'); json.dump(e,open(f'/home/user/art/man_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],[(o['nom'],o['parent'],o['triangles']) for o in e['objets']])

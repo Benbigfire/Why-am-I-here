@@ -228,6 +228,7 @@ namespace ArcMAnim
 		case EKind::Copie: StrideLen = 235.f; MaxC = 1.9f; break;
 		case EKind::Peintre: StrideLen = 150.f; MaxC = 3.f; break;
 		case EKind::Forgeron: StrideLen = 260.f; MaxC = 1.9f; break;
+		case EKind::Danseur: StrideLen = 150.f; MaxC = 3.2f; break;
 		default: break;
 		}
 		float Steps = In.Speed / StrideLen;
@@ -281,12 +282,13 @@ namespace ArcMAnim
 		case EKind::Cri: Cri(In); break;
 		case EKind::Copie: case EKind::Peintre: Peintre(In); break;
 		case EKind::Forgeron: Forgeron(In); break;
+		case EKind::Danseur: Danseur(In); break;
 		}
 
 		if (Dead < 0.f)
 		{
 			// La caméra est haute : tout le monde lève un peu le menton pour montrer son visage.
-			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f, -16.f, -10.f, -14.f, -14.f, -14.f, -15.f };
+			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f, -16.f, -10.f, -14.f, -14.f, -14.f, -15.f, -24.f };
 			L(EPiece::Tete).Pitch += LookUp[int(Kind)];
 			if (Kind == EKind::Follet) L(EPiece::Corps).Pitch -= 24.f;
 			if (Kind == EKind::Mutant) L(EPiece::Corps).Pitch -= 13.f;
@@ -325,7 +327,7 @@ namespace ArcMAnim
 			// Gelé et frappé : la statue grelotte.
 			if (In.bFrozen) L(EPiece::Racine).Move(0.f, 4.f * Wobble(HurtAge, 90.f, 9.f), 0.f);
 			// Naissance : une boule de pâte qui se déplie d'un coup.
-			const bool bPops = Kind != EKind::Tentacule && Kind != EKind::Pieuvre && Kind != EKind::Dragon;
+			const bool bPops = Kind != EKind::Tentacule && Kind != EKind::Pieuvre && Kind != EKind::Dragon && Kind != EKind::Danseur;
 			if (bPops && Life < 0.9f)
 			{
 				const float G = Ramp(Life, 0.f, 0.16f);
@@ -490,6 +492,85 @@ namespace ArcMAnim
 		HurtLayer(1.f, 1.15f);
 		Pot.Move(0.f, 0.f, MinOf(Hat.X, 42.f));
 		Pot.Rot(HatTilt.X * 0.5f, 0.f, HatTilt.X);
+	}
+
+	/**
+	 * Danseur mort : il danse sans arrêt, en marchant comme au repos, et frappe d'une pirouette.
+	 * La mesure part de sa sortie de terre : ceux qui se lèvent ensemble dansent ensemble.
+	 */
+	void FAnimator::Danseur(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& Skirt = L(EPiece::Milieu);
+		FLayer& Jaw = L(EPiece::Machoire); FLayer& TopHat = L(EPiece::Couronne);
+		if (Dead >= 0.f)
+		{
+			// Une dernière révérence, puis les os lâchent et la jupe retombe dessus.
+			const float T = Dead;
+			const float Bow = Bump(T, 0.f, 0.9f), Down = Ramp(T, 0.6f, 0.95f);
+			B.Rot(48.f * Bow + 12.f * Down, 0.f, 0.f);
+			B.Move(0.f, 0.f, -30.f * Down);
+			AG.Rot(0.f, 0.f, 70.f * Bow); AD.Rot(-60.f * Bow, 0.f, 0.f);
+			AG.Move(0.f, -16.f * Down, -14.f * Down); AD.Move(0.f, 16.f * Down, -14.f * Down);
+			H.Move(14.f * Down, 0.f, 26.f * Bump(T, 0.6f, 1.f) - 22.f * Down);
+			H.Rot(0.f, 0.f, 150.f * Ramp(T, 0.65f, 1.2f));
+			Jaw.Rot(26.f * Down, 0.f, 0.f);
+			TopHat.Move(18.f * Bow, 0.f, 40.f * Bump(T, 0.5f, 1.1f));
+			Skirt.SX *= 1.f + 0.3f * Down; Skirt.SY *= 1.f + 0.3f * Down; Skirt.SZ *= 1.f - 0.4f * Down;
+			L(EPiece::JambeG).Rot(0.f, 0.f, -80.f * Down); L(EPiece::JambeD).Rot(0.f, 0.f, 80.f * Down);
+			Melt(In, 0.6f);
+			return;
+		}
+		if (Face == EFace::Neutre) Face = EFace::Content; // c'est la fête
+
+		const FStrike S = Strike(EAct::Attaque, 0.1f, 0.28f);
+		const float W = 1.f - MinOf(1.f, S.Arm + S.Hit) * 0.85f; // la danse s'efface pendant le coup
+		const float Beat = Life * Tau * 1.15f;
+		const float Side = std::sin(Beat), Hop = std::fabs(std::cos(Beat));
+		Biped({15.f, 16.f, 6.f, 4.f, 6.f, 8.f}, Move);
+
+		// Pas de base : il saute d'un pied sur l'autre et se déhanche, les bras l'un après l'autre.
+		R.Move(0.f, 7.f * Side * W, 13.f * Hop * W);
+		B.Rot(0.f, 0.f, 12.f * Side * W);
+		B.Squash(1.f + (0.09f * Hop - 0.05f) * W);
+		H.Rot(0.f, 0.f, -19.f * Side * W);
+		L(EPiece::JambeG).Move(0.f, 0.f, 13.f * Max0(Side) * W);
+		L(EPiece::JambeD).Move(0.f, 0.f, 13.f * Max0(-Side) * W);
+		AG.Rot(0.f, 0.f, (26.f + 30.f * Side) * W);
+		AD.Rot(0.f, 0.f, -(26.f - 30.f * Side) * W);
+		Skirt.Rot(0.f, 0.f, -10.f * Side * W);
+		Jaw.Rot(9.f * Hop * W, 0.f, 0.f);
+
+		// Toutes les quatre mesures, un tour complet : la jupe s'ouvre, les bras montent.
+		const float Bar = Fract(Life * 1.15f / 4.f + 0.25f);
+		const float Twirl = Move < 0.5f || Bar < 0.3f ? Ramp(Bar, 0.f, 0.3f) : 0.f;
+		const float Open = Bump(Bar, 0.f, 0.36f) * W;
+		if (Bar < 0.3f) R.Rot(0.f, 360.f * Twirl * (W > 0.6f ? 1.f : 0.f), 0.f);
+		AG.Rot(0.f, 0.f, 45.f * Open); AD.Rot(0.f, 0.f, -45.f * Open);
+
+		// Coup : il se ramasse et se tord, puis part en pirouette, jupe et maracas à l'horizontale.
+		R.Rot(0.f, -70.f * S.Arm, 0.f);
+		if (S.After >= 0.f) R.Rot(0.f, 360.f * Ramp(S.After, 0.f, 0.34f), 0.f);
+		R.Move(-12.f * S.Arm + 34.f * S.Hit, 0.f, 16.f * S.Hit);
+		B.Squash(1.f - 0.18f * S.Arm + 0.08f * S.Hit);
+		AG.Rot(0.f, 0.f, -10.f * S.Arm + 40.f * S.Hit);
+		AD.Rot(-60.f * S.Arm, 0.f, 10.f * S.Arm - 40.f * S.Hit);
+		H.Rot(-8.f * S.Hit, 40.f * S.Arm, 0.f);
+
+		const float Flare = Open > S.Hit ? Open : S.Hit;
+		Skirt.SX *= 1.f + 0.3f * Flare; Skirt.SY *= 1.f + 0.3f * Flare; Skirt.SZ *= 1.f - 0.28f * Flare;
+		TopHat.Move(0.f, 0.f, 9.f * Max0(-std::cos(Beat * 2.f)) * W + 14.f * Flare);
+		TopHat.Rot(0.f, 0.f, 8.f * Side * W);
+
+		// Naissance : il sort de terre en vrille et retombe sur ses pieds.
+		if (Life < 0.75f)
+		{
+			const float G = Ramp(Life, 0.05f, 0.42f);
+			R.Move(0.f, 0.f, -135.f * (1.f - G) + 34.f * Bump(Life, 0.34f, 0.72f));
+			R.Rot(0.f, -540.f * (1.f - Ramp(Life, 0.05f, 0.6f)), 0.f);
+			AG.Rot(0.f, 0.f, 60.f * (1.f - Ramp(Life, 0.4f, 0.75f))); AD.Rot(0.f, 0.f, -60.f * (1.f - Ramp(Life, 0.4f, 0.75f)));
+		}
+		HurtLayer(1.f, 1.1f);
 	}
 
 	/** Squelette : pantin raide ; sa tête tourne toute seule, il lance son os. */

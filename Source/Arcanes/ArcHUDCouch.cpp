@@ -109,6 +109,8 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	}
 
 	const FArcKit& K = H->GetKit();
+	const bool bRelic = K.Abilities.IsValidIndex(ArcData::RelicSlot) && K.Abilities[ArcData::RelicSlot].IsValid();
+	DrawGuard(H, Bx + (bRelic ? 354.f : 290.f) * U, Y + 122.f * U, 32.f * U, bPad, 42.f * U, 0.6f);
 	for (int32 i = 0; i < ArcData::NumSlots; ++i)
 	{
 		const float Sx = Bx + (34.f + i * 64.f) * U, Sy = Y + 122.f * U, R = 32.f * U;

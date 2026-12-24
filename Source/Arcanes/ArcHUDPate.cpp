@@ -1,6 +1,7 @@
 // ATH en pâte à modeler : héros, sorts, cartes de choix. Images : Art/ath et Art/icones (Outils/ath.ps1).
 // Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
 #include "ArcHUD.h"
+#include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
 #include "ArcAbilities.h"
@@ -296,10 +297,13 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 
 	if (bPad)
 	{
-		Key(TEXT("A"), Mx - 338 * U, Cy + 72.f * U);
-		Say(TEXT("Roulade"), Mx - 338 * U, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
+		const float Rx = Mx - (Me->GetGuard()->CanUse() ? 488.f : 338.f) * U; // le bouclier du guerrier prend la place voisine
+		Key(TEXT("A"), Rx, Cy + 72.f * U);
+		Say(TEXT("Roulade"), Rx, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
 		if (Me->IsAutoCasting()) Say(TEXT("Sorts automatiques"), Mx, Cy - 116 * U, 23.f * U, UiGold, 0.5f, true);
 	}
+
+	DrawGuard(Me, Mx - 363 * U, Cy, 74.f * U, bPad, 72.f * U, 1.f);
 
 	ReadyPop.SetNumZeroed(ArcData::NumSlots);
 	WasReady.SetNumZeroed(ArcData::NumSlots);

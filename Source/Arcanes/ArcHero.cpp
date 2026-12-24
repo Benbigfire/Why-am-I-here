@@ -1,5 +1,6 @@
 #include "ArcHero.h"
 #include "ArcCouchFrame.h"
+#include "ArcGuard.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -50,6 +51,8 @@ AArcHero::AArcHero()
 	Camera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
 	Camera->SetFieldOfView(55.f);
 	Camera->bUsePawnControlRotation = false;
+
+	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
 
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->bOrientRotationToMovement = true;
@@ -559,7 +562,7 @@ bool AArcHero::WantsCast(const FArcAbility& A)
 
 void AArcHero::TickAutoCast()
 {
-	if (!bAutoCast || IsCasting() || DashLeft > 0.f || BufferedSlot != INDEX_NONE || !CanAct() || NeedsClassChoice()) return;
+	if (!bAutoCast || Guard->IsWanted() || IsCasting() || DashLeft > 0.f || BufferedSlot != INDEX_NONE || !CanAct() || NeedsClassChoice()) return;
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < NextAutoThink) return;
 	NextAutoThink = T + 0.1;
@@ -680,6 +683,13 @@ void AArcHero::ServerDodge_Implementation(FVector Dir)
 	CancelCast();
 	StartDash(Dir.GetSafeNormal2D(), 1700.f, 0.22f);
 	InvulnUntil = Arc::Now(this) + 0.3;
+}
+
+float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
+{
+	FArcHit H = Hit;
+	if (HasAuthority() && !IsDead() && Guard->Stop(H, Source)) return 0.f; // paré
+	return Super::ReceiveHit(H, Source);
 }
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
@@ -972,7 +982,8 @@ void AArcHero::UpdateMovementSpeed()
 		GetCharacterMovement()->MaxWalkSpeed *= 0.4f;
 		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
 	}
-	GetCharacterMovement()->bOrientRotationToMovement = !IsCasting();
+	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale();
+	GetCharacterMovement()->bOrientRotationToMovement = !IsCasting() && !Guard->IsUp();
 }
 
 FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
@@ -1342,7 +1353,7 @@ void AArcHero::Tick(float DeltaSeconds)
 		{
 			if (GetWorld()->GetTimeSeconds() > BufferedUntil || TryCast(BufferedSlot)) BufferedSlot = INDEX_NONE;
 		}
-		if (bAttackHeld)
+		if (bAttackHeld && !Guard->IsWanted())
 		{
 			TryCast(0);
 		}

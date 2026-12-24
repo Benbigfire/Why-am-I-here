@@ -25,6 +25,8 @@ private:
 	void Next(double Wait);
 	void Solo(AArcPlayerController* PC, AArcHero* H);
 	void Bosses(AArcPlayerController* PC, AArcHero* H);
+	/** Le bouclier du guerrier (-ArcEssaiAth=parade), dans ArcEssaiParade.cpp. */
+	void Parade(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();
@@ -39,4 +41,6 @@ private:
 	int32 Failures = 0;
 	bool bSawElement = false;
 	bool bSawSwap = false;
+	TWeakObjectPtr<class AArcMonster> Foe;
+	float FoeLife = 0.f;
 };

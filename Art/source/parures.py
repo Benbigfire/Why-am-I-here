@@ -268,10 +268,29 @@ def archer(A):
     for x,z,a in HB: pic(e,(x,0,z),(0,a,0),.07,.27,lu(VENIN,.4),8)
     for x,z in((-.06,.12),(-.08,-.16),(.16,-.66)): goutte(e,(x,0,z-.06),.05,lu(VENIN,.5))
     communs(A,.9,.66)
-HEROS={'guerrier':guerrier,'mage':mage,'clerc':clerc,'archer':archer}
+# ---------------------------------------------------------------- NÉCROMANCIEN
+def page(e,m):
+    """la moitié du livre qu'il tient, repeinte ; e est au dos du livre, comme l'arme d'origine"""
+    import necro; h=empty('livre',e); necro.livre_vivant(h,1.05,encre=m)[1].name='de_trop'
+    for o in [o for o in h.children if o.name.startswith('de_trop')]:
+        for c in o.children_recursive+[o]: D.objects.remove(c)
+def necromancien(A):
+    """les armes seulement : les pièces d'améliorations seront dessinées avec Benjamin"""
+    # l'arme est la moitié gauche du livre : mêmes pages, une reliure et des crocs par élément
+    B=1.05; bord=[(-.43*B,y*B) for y in(-.24,-.08,.08,.24)]+[(-.31*B,-.31*B),(-.13*B,-.31*B)]
+    e=A('arme_feu','weapon'); page(e,'#5a1a12'); [flamme(e,(x,y,.06),.36 if i%2 else .28,.095,(0,-26,0),s=1 if i%2 else -1) for i,(x,y) in enumerate(bord)]
+    e=A('arme_froid','weapon'); page(e,'#2a4a6a'); [cristal(e,(x,y,.04),(0,-34 if i%2 else -14,0),.085,.36 if i%2 else .27,lu(GIVRE if i%2 else GLACE,.28)) for i,(x,y) in enumerate(bord)]
+    e=A('arme_foudre','weapon'); page(e,'#4a4a78'); [eclair(e,(x,y,.04),(0,a,0),.42,.22,None,2) for (x,y),a in zip(bord,(-50,-15,-50,-15,-24,8))]
+    e=A('arme_eau','weapon'); page(e,'#184a86')
+    for i,(x,y) in enumerate(bord): g=empty('v',e,(x,y,.02),(0,-20,0)); etend(g,[(0,0,0),(-.02,0,.18),(-.13,0,.25),(-.2,0,.15)],[.085,.07,.045,.01],lu(EAU,.2)); boule(g,(-.19,0,.14),.045,mat(ECUME,.3),seg=8)
+    e=A('arme_poison','weapon'); page(e,VENIN2); [pic(e,(x,y,.03),(0,-30,0),.065,.26,lu(VENIN,.4),8) for x,y in bord]; [boule(e,(x,y,.16),r,lu(VENIN,.5),seg=8) for x,y,r in((-.12,-.2,.05),(-.3,-.12,.04),(-.1,.22,.045))]
+HEROS={'guerrier':guerrier,'mage':mage,'clerc':clerc,'archer':archer,'necromancien':necromancien}
+def modele(nom):
+    if nom=='necromancien': import necro; return necro.necromancien()
+    return getattr(chars,nom)()
 def habille(nom,t=1.):
     """le héros et toutes ses parures d'un coup : renvoie (héros, {pièce: (objet, articulation)})"""
-    lib.R.seed(7); r=getattr(chars,nom)(); A=Atelier(r,t); HEROS[nom](A); return r,A.pieces
+    lib.R.seed(7); r=modele(nom); A=Atelier(r,t); HEROS[nom](A); return r,A.pieces
 # ---------------------------------------------------------------- export
 # des petites formes nettes que la réduction de triangles effacerait
 BUDGET={'salve_givre':700,'grappe':700,'averse_errante':600}
@@ -290,5 +309,5 @@ def exporter(nom,sortie=None,t=1.,budget=420,arme=900):
 if __name__=='__main__':
     import sys,json,os; f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','manifest.json'); M=json.load(open(f,encoding='utf-8'))
     for n in (sys.argv[1] if len(sys.argv)>1 else ','.join(HEROS)).split(','):
-        e=exporter(n); M['fichiers']=[x for x in M['fichiers'] if x['fichier']!=e['fichier']]+[e]; print('OK',n,[(o['nom'],o['triangles']) for o in e['objets']])
+        e=exporter(n,arme=1500 if n=='necromancien' else 900); M['fichiers']=[x for x in M['fichiers'] if x['fichier']!=e['fichier']]+[e]; print('OK',n,[(o['nom'],o['triangles']) for o in e['objets']])
     json.dump(M,open(f,'w',encoding='utf-8'),ensure_ascii=False,indent=1)

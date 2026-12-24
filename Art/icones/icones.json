@@ -333,6 +333,82 @@
    ],
    "fichier": "sorts/T_Sort_fiesta.png"
   },
+  "drain": {
+   "nom": "Rayon de vie",
+   "classe": "necromancien",
+   "emplacement": 0,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_drain.png"
+  },
+  "relever": {
+   "nom": "Levée des morts",
+   "classe": "necromancien",
+   "emplacement": 1,
+   "effets": [],
+   "fichier": "sorts/T_Sort_relever.png"
+  },
+  "lance_sang": {
+   "nom": "Lance de sang",
+   "classe": "necromancien",
+   "emplacement": 2,
+   "effets": [
+    "Bleeding",
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_lance_sang.png"
+  },
+  "mare_sang": {
+   "nom": "Mare de sang",
+   "classe": "necromancien",
+   "emplacement": 3,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_mare_sang.png"
+  },
+  "sacrifice": {
+   "nom": "Sacrifice",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_sacrifice.png"
+  },
+  "morsure": {
+   "nom": "Le livre croque",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_morsure.png"
+  },
+  "vol_livre": {
+   "nom": "Vol sur le livre",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_vol_livre.png"
+  },
+  "festin": {
+   "nom": "Festin des titans",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_festin.png"
+  },
+  "commander": {
+   "nom": "Ordre aux serviteurs (LT)",
+   "classe": "necromancien",
+   "emplacement": -1,
+   "effets": [],
+   "fichier": "sorts/T_Sort_commander.png"
+  },
   "tentacules": {
    "nom": "Appel des Profondeurs",
    "classe": "relique",
@@ -570,51 +646,151 @@
   },
   "bis": {
    "sort": "danse",
-   "fichier": "sorts/T_Sort_danse.png"
+   "fichier": "ameliorations/T_Amel_bis.png"
   },
   "danse_errante": {
    "sort": "danse",
-   "fichier": "sorts/T_Sort_danse.png"
+   "fichier": "ameliorations/T_Amel_danse_errante.png"
   },
   "chenille": {
    "sort": "danse",
-   "fichier": "sorts/T_Sort_danse.png"
+   "fichier": "ameliorations/T_Amel_chenille.png"
   },
   "bonbons": {
    "sort": "pinata",
-   "fichier": "sorts/T_Sort_pinata.png"
+   "fichier": "ameliorations/T_Amel_bonbons.png"
   },
   "deux_pinatas": {
    "sort": "pinata",
-   "fichier": "sorts/T_Sort_pinata.png"
+   "fichier": "ameliorations/T_Amel_deux_pinatas.png"
   },
   "pinata_piment": {
    "sort": "pinata",
-   "fichier": "sorts/T_Sort_pinata.png"
+   "fichier": "ameliorations/T_Amel_pinata_piment.png"
   },
   "courage": {
    "sort": "grito",
-   "fichier": "sorts/T_Sort_grito.png"
+   "fichier": "ameliorations/T_Amel_courage.png"
   },
   "echo_montagne": {
    "sort": "grito",
-   "fichier": "sorts/T_Sort_grito.png"
+   "fichier": "ameliorations/T_Amel_echo_montagne.png"
   },
   "a_tue_tete": {
    "sort": "grito",
-   "fichier": "sorts/T_Sort_grito.png"
+   "fichier": "ameliorations/T_Amel_a_tue_tete.png"
   },
   "buffet": {
    "sort": "fiesta",
-   "fichier": "sorts/T_Sort_fiesta.png"
+   "fichier": "ameliorations/T_Amel_buffet.png"
   },
   "fanfare": {
    "sort": "fiesta",
-   "fichier": "sorts/T_Sort_fiesta.png"
+   "fichier": "ameliorations/T_Amel_fanfare.png"
   },
   "piste_folle": {
    "sort": "fiesta",
-   "fichier": "sorts/T_Sort_fiesta.png"
+   "fichier": "ameliorations/T_Amel_piste_folle.png"
+  },
+  "legion": {
+   "sort": "relever",
+   "fichier": "ameliorations/T_Amel_legion.png"
+  },
+  "heros_dechu": {
+   "sort": "relever",
+   "fichier": "ameliorations/T_Amel_heros_dechu.png"
+  },
+  "archers_os": {
+   "sort": "relever",
+   "fichier": "ameliorations/T_Amel_archers_os.png"
+  },
+  "trident_sang": {
+   "sort": "lance_sang",
+   "fichier": "ameliorations/T_Amel_trident_sang.png"
+  },
+  "soif_sans_fin": {
+   "sort": "lance_sang",
+   "fichier": "ameliorations/T_Amel_soif_sans_fin.png"
+  },
+  "lance_os": {
+   "sort": "lance_sang",
+   "fichier": "ameliorations/T_Amel_lance_os.png"
+  },
+  "mare_fidele": {
+   "sort": "mare_sang",
+   "fichier": "ameliorations/T_Amel_mare_fidele.png"
+  },
+  "geyser_sang": {
+   "sort": "mare_sang",
+   "fichier": "ameliorations/T_Amel_geyser_sang.png"
+  },
+  "mare_peste": {
+   "sort": "mare_sang",
+   "fichier": "ameliorations/T_Amel_mare_peste.png"
+  },
+  "eclats_os": {
+   "sort": "sacrifice",
+   "fichier": "ameliorations/T_Amel_eclats_os.png"
+  },
+  "retour_tombe": {
+   "sort": "sacrifice",
+   "fichier": "ameliorations/T_Amel_retour_tombe.png"
+  },
+  "offrande": {
+   "sort": "sacrifice",
+   "fichier": "ameliorations/T_Amel_offrande.png"
+  },
+  "triple_croc": {
+   "sort": "morsure",
+   "fichier": "ameliorations/T_Amel_triple_croc.png"
+  },
+  "glouton": {
+   "sort": "morsure",
+   "fichier": "ameliorations/T_Amel_glouton.png"
+  },
+  "livre_fugueur": {
+   "sort": "morsure",
+   "fichier": "ameliorations/T_Amel_livre_fugueur.png"
+  },
+  "vol_long": {
+   "sort": "vol_livre",
+   "fichier": "ameliorations/T_Amel_vol_long.png"
+  },
+  "pique": {
+   "sort": "vol_livre",
+   "fichier": "ameliorations/T_Amel_pique.png"
+  },
+  "vol_peste": {
+   "sort": "vol_livre",
+   "fichier": "ameliorations/T_Amel_vol_peste.png"
+  },
+  "grand_appetit": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_grand_appetit.png"
+  },
+  "longue_digestion": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_longue_digestion.png"
+  },
+  "titan_matriarche": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_matriarche.png"
+  },
+  "titan_micacael": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_micacael.png"
+  },
+  "titan_forge": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_forge.png"
+  },
+  "titan_conservateur": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_conservateur.png"
+  },
+  "titan_vorgath": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_vorgath.png"
   },
   "double_glas": {
    "sort": "glas",
@@ -673,6 +849,13 @@
    "touche": "portraits/T_Portrait_archer_touche.png",
    "content": "portraits/T_Portrait_archer_content.png",
    "mort": "portraits/T_Portrait_archer_mort.png"
+  },
+  "necromancien": {
+   "couleur": "#38C878",
+   "neutre": "portraits/T_Portrait_necromancien.png",
+   "touche": "portraits/T_Portrait_necromancien_touche.png",
+   "content": "portraits/T_Portrait_necromancien_content.png",
+   "mort": "portraits/T_Portrait_necromancien_mort.png"
   },
   "musicien": {
    "couleur": "#F0A030",

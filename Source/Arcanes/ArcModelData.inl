@@ -479,3 +479,8 @@
 { TEXT("parures_archer"), TEXT("double_tonnerre"), TEXT("corps"), FVector(91.82, -2.70, 162.04) },
 { TEXT("parures_archer"), TEXT("double_glas_2"), TEXT("corps"), FVector(-89.12, -16.20, 121.53) },
 { TEXT("parures_archer"), TEXT("double_tonnerre_2"), TEXT("corps"), FVector(-91.82, -2.70, 162.04) },
+{ TEXT("parures_necromancien"), TEXT("arme_feu"), TEXT("arme"), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("parures_necromancien"), TEXT("arme_froid"), TEXT("arme"), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("parures_necromancien"), TEXT("arme_foudre"), TEXT("arme"), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("parures_necromancien"), TEXT("arme_eau"), TEXT("arme"), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("parures_necromancien"), TEXT("arme_poison"), TEXT("arme"), FVector(-0.00, -0.00, 0.00) },

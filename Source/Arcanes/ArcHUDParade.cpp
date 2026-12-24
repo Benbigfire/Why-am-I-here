@@ -4,9 +4,22 @@
 #include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcMusic.h"
+#include "ArcNecro.h"
 
 void AArcHUD::DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPad, float KeyDy, float KeyScale)
 {
+	if (const UArcNecro* N = H->GetNecro(); N->IsNecro())
+	{
+		// nécromancien : l'ordre donné aux serviteurs, allumé tant qu'ils ont une proie
+		const FLinearColor Soul(0.2f, 1.f, 0.42f);
+		FLinearColor Dark = Soul * (N->HasOrder() ? 0.45f : 0.1f);
+		Dark.A = 1.f;
+		const float Big = N->HasOrder() ? R * 1.08f : R;
+		Piece(TEXT("losange"), Cx - Big, Cy - Big, 2 * Big, 2 * Big, Dark);
+		Icon(TEXT("T_Sort_commander"), Cx, Cy, Big * 1.35f, Soul, H->GetResource() > 0.f ? 1.f : 0.45f);
+		Key(bPad ? TEXT("LT") : TEXT("S"), Cx, Cy + KeyDy, KeyScale);
+		return;
+	}
 	if (H->GetMusic()->CanUse())
 	{
 		// l'attaque de base montre le mode en cours ; ici, celui que la touche va donner

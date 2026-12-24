@@ -47,6 +47,9 @@ struct FArcAbility
 	float Heal = 0.f;
 	bool bHealPct = false;   // Heal est en % de la vie maximale de chacun (piñata, fiesta)
 	float SelfHeal = 0.f;
+	float Leech = 0.f;       // part des dégâts rendue en vie au lanceur
+	float LifeCost = 0.f;    // prix en vie, en part de la vie maximale (jamais mortel)
+	float LifeGain = 0.f;    // vie rendue au lanceur, en part de sa vie maximale (par seconde et par ennemi, ou par serviteur)
 	bool bHeavy = false;
 	bool bCleanse = false;
 	bool bHasSelfStatus = false;
@@ -64,6 +67,14 @@ struct FArcAbility
 	EArcZoneKind ZoneKind = EArcZoneKind::ArrowRain;
 	float ZoneDuration = 0.f;
 	float ZoneDps = 0.f;
+
+	// Serviteurs (formes Raise et Devour)
+	EArcServant Servant = EArcServant::Corps;
+	float ServantLife = 0.f;   // secondes avant qu'ils retombent en poussière
+	float DevourBoss = 0.f;    // un boss sous cette part de vie est dévoré
+	EArcTitan Titan = EArcTitan::Aucun;
+
+	bool bRare = false;        // proposé moins souvent
 
 	FArcPerk Perk; // pouvoirs ajoutés par les améliorations et les variantes
 
@@ -97,6 +108,7 @@ struct FArcUpgradeDef
 	bool bRepeatable = false;
 	bool bVariant = false; // faux = le même sort en mieux, vrai = le sort marche autrement
 	bool bCoop = false;    // proposée seulement à plusieurs
+	bool bTrophy = false;  // jamais sur une carte : gagnée en dévorant un boss
 	FName For;     // le sort amélioré ; vide = bonus général
 	FName After;   // à prendre d'abord
 	FName Without; // incompatible avec
@@ -191,6 +203,8 @@ namespace ArcData
 	const FArcItemDef* FindItem(FName Id);
 	/** Un sort de la classe, ou un sort commun à tous. */
 	const FArcAbility* FindSpell(FName ClassId, FName SpellId);
+	/** Ce que le livre apprend en dévorant ce boss. */
+	FName TrophyFor(EArcTitan Titan);
 	/** Tous les sorts que cette classe peut apprendre. */
 	TArray<FName> LearnableSpells(FName ClassId);
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& Items, EArcElement BaseElement = EArcElement::None);

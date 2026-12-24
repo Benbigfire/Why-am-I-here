@@ -1,4 +1,5 @@
 #include "ArcProjectile.h"
+#include "ArcModel.h"
 #include "ArcMusic.h"
 #include "ArcGuard.h"
 #include "ArcClay.h"
@@ -80,7 +81,9 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	P->Size = Ab.Size;
 	P->Speed = Ab.Speed;
 	P->Element = Ab.Element;
-	if (Ab.Homing > 0.f) P->Look = EArcProjLook::Note;
+	if (Ab.Id == TEXT("morsure")) P->Look = EArcProjLook::Book;
+	else if (Ab.Id == TEXT("lance_sang")) P->Look = EArcProjLook::Lance;
+	else if (Ab.Homing > 0.f) P->Look = EArcProjLook::Note;
 	else if (Ab.bArrow) P->Look = EArcProjLook::Arrow;
 	else if (Ab.Element == EArcElement::Fire && Ab.Size >= 40.f) P->Look = EArcProjLook::Fireball;
 	else if (Ab.bHeavy && Ab.Size >= 35.f) P->Look = EArcProjLook::Hammer;
@@ -328,6 +331,44 @@ void AArcProjectile::BuildDrop(float K)
 	AddLight(12.f, 420.f);
 }
 
+/** Lance : une longue pointe tordue, des échardes autour, des gouttes derrière. */
+void AArcProjectile::BuildLance(float K)
+{
+	const bool bBone = Color.G > 0.4f;
+	const FLinearColor Vif = bBone ? FLinearColor(0.85f, 0.78f, 0.6f) : FLinearColor(0.75f, 0.02f, 0.03f), Sombre = bBone ? FLinearColor(0.5f, 0.42f, 0.3f) : FLinearColor(0.22f, 0.f, 0.02f);
+	const FQuat Pointe = ArcProj::Vers(FVector(1, 0, 0));
+	AddPiece(TEXT("eclat_double"), FVector(55.f * K, 0, 0), Pointe, FVector(1.1f, 1.1f, 2.6f) * K, Vif, bBone ? 0.3f : 0.7f);
+	AddPiece(TEXT("eclat_double"), FVector(-35.f * K, 0, 0), Pointe, FVector(0.8f, 0.8f, 2.2f) * K, Sombre, 0.2f);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FVector Cote = ArcProj::Autour(90.f * i);
+		AddPiece(TEXT("eclat"), FVector((10.f - 22.f * i) * K, 0, 0) + Cote * 8.f * K, ArcProj::Vers(FVector(-1, 0, 0) + Cote * 0.75f), FVector(0.55f, 0.55f, 0.6f) * K, i % 2 ? Vif : Sombre, 0.4f);
+	}
+	LookSpin = FRotator(0, 0, 620);
+	AddShed(bBone ? TEXT("eclat") : TEXT("goutte"), 5, 0.26f, K * 0.4f, Vif, 0.5f, FVector(0, 0, -160));
+	AddTail(60.f * K, 2.4f * K, 0.5f * K, Sombre, 0.4f);
+	AddLight(12.f, 420.f);
+}
+
+/** Le livre vivant en vol : ses deux moitiés claquent, comme des mâchoires, et il laisse des pages d'âme derrière lui. */
+void AArcProjectile::BuildBook()
+{
+	for (int32 i = 0; i < 2; ++i)
+	{
+		UStaticMesh* Half = UArcModel::Mesh(TEXT("necromancien"), i ? TEXT("bouclier") : TEXT("arme"));
+		// dos vers l'avant du vol, pages vers le haut : à plat, il bat des couvertures
+		FArcProjPart& P = AddPiece(TEXT("boule"), FVector::ZeroVector, FRotator(-20.f, 0.f, 0.f).Quaternion() * FRotator(0.f, -90.f, 0.f).Quaternion(), FVector(Half ? 1.4f : 0.8f), FLinearColor::White, 0.f, false);
+		P.Sway = FRotator(i ? 32.f : -32.f, 0.f, 0.f);
+		P.Phase = 0.f; // les deux moitiés ensemble
+		P.Freq = 16.f;
+		if (!Half) continue;
+		P.Comp->SetStaticMesh(Half);
+		if (UMaterialInterface* Mat = UArcModel::Clay()) P.Comp->SetMaterial(0, Mat);
+	}
+	AddShed(TEXT("goutte"), 5, 0.3f, 0.3f, FLinearColor(0.2f, 1.f, 0.42f), 1.2f, FVector(0, 0, 60));
+	AddLight(16.f, 480.f);
+}
+
 /** Trait magique : le caractère vient de l'élément. */
 void AArcProjectile::BuildOrb(float K)
 {
@@ -398,6 +439,8 @@ void AArcProjectile::BuildLook()
 	case EArcProjLook::Fireball: BuildFire(S * 1.35f, 6); break;
 	case EArcProjLook::Hammer: BuildHammer(); break;
 	case EArcProjLook::Spit: BuildDrop(S * 1.7f); break;
+	case EArcProjLook::Lance: BuildLance(S * 1.5f); break;
+	case EArcProjLook::Book: BuildBook(); break;
 	case EArcProjLook::Note: BuildNote(S * 1.7f); break;
 	default: BuildOrb(FMath::Max(0.45f, S * 1.25f)); break;
 	}

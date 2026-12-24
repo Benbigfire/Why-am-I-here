@@ -1,7 +1,8 @@
 // L'étage de la tour, construit en code au lancement (aucune carte à créer).
-// Le plan vient de ArcMapCore (génération sans Unreal, vérifiable avec Outils/ApercuMap) : cinq étages ronds d'une
-// quarantaine de mètres, du bassin de la pieuvre au fond jusqu'au sommet à ciel ouvert où attend le dragon.
-// Chaque étage est plat ; l'eau n'est qu'une marche de 32 cm où tout le monde a pied et peut se battre.
+// Le plan vient de ArcMapCore (génération sans Unreal, vérifiable avec Outils/ApercuMap) : cinq étages, du bassin
+// de la pieuvre au fond jusqu'au sommet à ciel ouvert où attend le dragon. Chaque étage est un anneau de salles plates,
+// chacune quelques marches plus haut que la précédente, le boss dans la dernière ; une grille s'ouvre quand la salle est
+// nettoyée. L'eau n'est qu'une marche de 32 cm où tout le monde a pied et peut se battre.
 // Chaque partie tire sa graine : l'étage change à chaque fois, mais il est identique chez tous les joueurs.
 #pragma once
 
@@ -53,6 +54,14 @@ public:
 	/** Demi-côté du carré qui contient la map. */
 	static float MapExtent();
 	static bool IsInside(const FVector& P);
+	/** Salle où se joue une manche (0 à 3 : combats, 4 : boss). */
+	static int32 RoomOf(int32 Round);
+	/** Salle de ce point (0 à 4, ou 5 : la cage du grand escalier). */
+	static int32 RoomAt(const FVector& P);
+	/** Salle fermée : Safe n'en sort plus. -1 : l'étage est ouvert. */
+	static void LockRoom(int32 Room);
+	/** Hauteur du sol sec sous ce point, marches comprises. */
+	static float FloorHeight(const FVector& P);
 	/** Point de la map le plus proche où un corps de ce rayon tient debout (garde Z). */
 	static FVector Safe(const FVector& P, float Radius);
 	/** Où marcher tout de suite pour aller de From à To en contournant murs et piliers. */
@@ -62,12 +71,17 @@ public:
 	static const ArcMap::FMap& Plan();
 	static ArcMap::FNav& Nav();
 
-	static TArray<FVector> MonsterSpawns();
-	static TArray<FVector> WaterSpawns();
+	static TArray<FVector> MonsterSpawns(int32 Room);
+	static TArray<FVector> WaterSpawns(int32 Room);
 	static TArray<FVector> OilSpots();
-	static FVector HeroSpawn(int32 Index);
+	/** Arrivée d'un héros dans une salle. */
+	static FVector HeroSpawn(int32 Index, int32 Room = 0);
 	static FVector PoolCenter();
-	static FVector LootCenter();
+	/** Où tombe le butin d'une salle, près de sa sortie. */
+	static FVector LootCenter(int32 Room);
+	static FVector BossSpot();
+	/** Grille entre une salle et la suivante, au niveau du haut des marches. */
+	static FVector GateSpot(int32 Gate);
 	static FVector TreasureSpot(int32 Floor);
 	static FVector StairsSpot(int32 Floor);
 	/** Tas de crânes (la cinématique d'ouverture filme les trois premiers). */
@@ -89,6 +103,8 @@ private:
 	void Fire(const FVector& At, bool bShadow);
 	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker);
 	void BuildGeometry();
+	void BuildGates();
+	void MoveGates(float DeltaSeconds);
 	void BuildThemeDecor();
 	void BuildLighting();
 	void SpawnWaters();
@@ -119,6 +135,14 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UArcModel>> Braziers;
 
+	/** Grilles : un obstacle et des barreaux qui s'enfoncent dans le sol quand la salle est nettoyée. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> GateStops;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> GateBars;
+
+	TArray<float> GateUp; // 1 : fermée
 	bool bClay = false;
 
 	UPROPERTY()

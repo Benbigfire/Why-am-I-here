@@ -9,9 +9,8 @@
 
 namespace ArcBalance
 {
-	/** Trois manches, puis le maître de l'étage. */
-	constexpr int RoundsPerFloor = 4;
-	constexpr int FightsPerTower = 15;
+	/** Quatre salles qui montent, puis le maître de l'étage dans la cinquième. Une manche = une salle. */
+	constexpr int RoundsPerFloor = 5;
 
 	struct FTuning
 	{
@@ -20,42 +19,69 @@ namespace ArcBalance
 		float FoesCurve = 0.8f;     // 1 : montée régulière ; plus haut : débuts plus calmes, montée plus tardive
 		float MateFirst = 1.75f;    // ennemis de plus par coéquipier, à la première manche
 		float MateLast = 3.75f;     // et à la dernière
-		float XPFirst = 110.f;      // expérience du niveau 1 au niveau 2
-		float XPStep = 80.f;        // ce que chaque niveau demande de plus que le précédent
-		float LevelDamage = 0.05f;  // dégâts gagnés par niveau
+		float RoomShare = 0.75f;    // part d'une ancienne manche dans une salle : quatre salles en valent trois
+		float LevelDamage = 0.01f;  // dégâts gagnés par niveau, en plus de la carte
+		float LevelLife = 16.f;     // points de vie gagnés par niveau, les mêmes pour toutes les classes : les plus fragiles y gagnent le plus
+		float LateHealth = 1.08f;   // vie en plus, par cran de profondeur au-delà de LateFrom : les héros ont alors beaucoup de cartes
+		float LateFrom = 10.f;
+		float AliveFirst = 14.f;    // ennemis debout en même temps, pour un héros seul, à la première salle
+		float AliveLast = 18.f;     // et à la dernière
 	};
 	inline constexpr FTuning Game{};
 
-	/** Rang de la manche parmi les combats (les boss ne comptent pas), de 0 à 1 au sommet ; reste à 1 dans les tours suivantes. */
-	inline float Climb(int Round)
+	/**
+	 * Profondeur dans la tour, sur l'échelle de réglage de toutes les courbes : l'étage F va de 4F-3 (première salle)
+	 * à 4F-1 (dernière salle), et 4F est son boss. Elle ne dépend pas du nombre de salles.
+	 */
+	inline float Depth(int Round, int PerFloor = RoundsPerFloor)
 	{
-		const int Fight = Round - 1 - (Round - 1) / RoundsPerFloor;
-		return std::clamp(float(Fight) / (FightsPerTower - 1), 0.f, 1.f);
+		const int Floor = (Round - 1) / PerFloor, Room = (Round - 1) % PerFloor, Rooms = PerFloor - 1;
+		if (Room == Rooms) return 4.f * Floor + 4.f;
+		return 4.f * Floor + 1.f + 2.f * Room / std::max(1, Rooms - 1);
 	}
 
-	inline float FoesAlone(int Round, const FTuning& T = Game)
+	/** 0 à la première salle, 1 à la dernière avant le dragon ; reste à 1 dans les tours suivantes. Les boss ne comptent pas. */
+	inline float Climb(float D)
 	{
-		return T.FoesFirst + (T.FoesLast - T.FoesFirst) * std::pow(Climb(Round), T.FoesCurve);
+		const float Floor = std::floor((D - 1.f) / 4.f);
+		return std::clamp((D - 1.f - Floor) / 14.f, 0.f, 1.f);
 	}
 
-	/** Ennemis de la manche, sans l'ogre qui ferme certaines manches. */
+	inline float FoesAlone(float D, const FTuning& T = Game) { return T.FoesFirst + (T.FoesLast - T.FoesFirst) * std::pow(Climb(D), T.FoesCurve); }
+
+	/** Ennemis de la salle, sans l'ogre qui ferme certaines salles. */
 	inline int FoeCount(int Round, int Heroes, const FTuning& T = Game)
 	{
-		const float Mate = T.MateFirst + (T.MateLast - T.MateFirst) * Climb(Round);
-		return int(std::lround(FoesAlone(Round, T) + Mate * std::max(0, Heroes - 1)));
+		const float D = Depth(Round), Mate = T.MateFirst + (T.MateLast - T.MateFirst) * Climb(D);
+		return int(std::lround(T.RoomShare * (FoesAlone(D, T) + Mate * std::max(0, Heroes - 1))));
 	}
 
-	/** Un ogre ferme la dernière manche de chaque étage, et toutes les manches à partir de la septième. */
-	inline bool HasOgre(int Round) { return Round % RoundsPerFloor == RoundsPerFloor - 1 || Round >= 7; }
-
-	/** Expérience donnée à chaque héros : les ennemis ajoutés pour les coéquipiers ne font pas monter plus vite. */
-	inline float XPFor(int BaseXP, int Round, int Heroes, const FTuning& T = Game)
+	/** Ennemis debout en même temps, au plus : une salle fait environ 450 m2, contre 1 150 pour l'ancien étage (qui en tenait 40). */
+	inline int MaxAlive(int Round, int Heroes, const FTuning& T = Game)
 	{
-		return BaseXP * FoesAlone(Round, T) / std::max(1, FoeCount(Round, Heroes, T));
+		const float Alone = T.AliveFirst + (T.AliveLast - T.AliveFirst) * Climb(Depth(Round));
+		return std::min(20, int(std::lround(Alone)) + 2 * std::max(0, Heroes - 1)); // au-delà de 20, une salle est pleine
 	}
 
-	/** Expérience pour passer de ce niveau au suivant. */
-	inline int XPToNext(int Level, const FTuning& T = Game) { return int(std::lround(T.XPFirst + T.XPStep * (Level - 1))); }
+	/** Ennemis qui arrivent d'un coup, toutes les 3 secondes. */
+	inline int Burst(int Heroes) { return std::min(6, 4 + Heroes); }
+
+	/** Un ogre ferme la dernière salle de chaque étage, et toutes les salles à partir du troisième étage. */
+	inline bool HasOgre(int Round) { return Round % RoundsPerFloor == RoundsPerFloor - 1 || Round > 2 * RoundsPerFloor; }
+
+	/** Vie en plus vers le haut de la tour ; vaut aussi pour les boss. */
+	inline float LateHealth(int Round, const FTuning& T = Game) { return std::pow(T.LateHealth, std::max(0.f, Depth(Round) - T.LateFrom)); }
+
+	/** Vie et dégâts des ennemis ordinaires. */
+	inline float FoeHealth(int Round, int Heroes, const FTuning& T = Game)
+	{
+		return (1.f + 0.16f * (Depth(Round) - 1.f)) * (1.f + 0.3f * std::max(0, Heroes - 1)) * LateHealth(Round, T);
+	}
+	inline float FoeDamage(int Round) { return 1.f + 0.06f * (Depth(Round) - 1.f); }
+	inline float BossDamage(int Round) { return 1.f + 0.03f * (Depth(Round) - 1.f); }
+
+	/** Vie max d'un héros, avant les améliorations. Base : la vie de sa classe au niveau 1. */
+	inline float HeroLife(float Base, int Level, const FTuning& T = Game) { return Base + T.LevelLife * (Level - 1); }
 
 	inline float LevelDamage(int Level, const FTuning& T = Game) { return 1.f + T.LevelDamage * (Level - 1); }
 }

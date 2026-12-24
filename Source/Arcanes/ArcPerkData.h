@@ -46,4 +46,10 @@ struct FArcPerk
 	bool bRevive = false;
 	float Backwash = 0.f;      // force d'une seconde vague, qui ramène les ennemis
 	int32 Charges = 1;         // lancers de suite avant la recharge
+
+	// Nécromancien
+	float KillLife = 0.f;      // part de sa vie rendue au lanceur par ennemi tué
+	bool bHeroes = false;      // un héros tombé avant nous se lève avec les serviteurs
+	float RiseAgain = 0.f;     // chance qu'un serviteur sacrifié se relève
+	bool bDevour = false;      // le sacrifice rend de la vie au lieu d'exploser
 };

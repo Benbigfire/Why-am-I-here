@@ -1,5 +1,6 @@
 #include "ArcHeroAnim.h"
 #include "ArcGuard.h"
+#include "ArcNecro.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
 #include "ArcModel.h"
@@ -74,7 +75,8 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 
 	// Coup reçu : la vie baisse d'un coup (les brûlures lentes ne font pas sursauter).
 	const float Health = Hero->GetHealthPct();
-	if (LastHealth >= 0.f && LastHealth - Health > 0.02f && !Hero->IsDead())
+	const bool bPaid = Hero->IsCasting() && Hero->GetCastAbility().LifeCost > 0.f; // la vie donnée pour un sort n'est pas un coup reçu
+	if (LastHealth >= 0.f && LastHealth - Health > 0.02f && !Hero->IsDead() && !bPaid)
 	{
 		Animator.Hurt(float(LastHealth - Health) * 4.f);
 		bCue = true;
@@ -105,6 +107,7 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	const bool bGuard = Hero->GetGuard()->IsUp();
 	if (Hero->IsDead() != Input.bDead || bGuard != Input.bGuard) bCue = true;
 	Input.bGuard = bGuard;
+	Input.bRide = Hero->GetNecro()->IsFlying();
 	Input.VelForward = float(Local.X);
 	Input.VelRight = float(Local.Y);
 	Input.VelUp = float(Vel.Z);

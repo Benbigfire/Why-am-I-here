@@ -90,7 +90,7 @@ namespace ArcPack
 					for (size_t i = 0; i < Preys.size(); ++i)
 					{
 						const float D = Gap(Preys[i].Pos, B->Pos);
-						const float S = D - (D < Preys[i].Lure ? 1e5f : 0.f) + 45.f * (Load[i] - (int(i) == Now ? 1.f : 0.f)) - (int(i) == Now ? 250.f : 0.f);
+						const float S = D + Preys[i].Shy - (D < Preys[i].Lure ? 1e5f : 0.f) + 45.f * (Load[i] - (int(i) == Now ? 1.f : 0.f)) - (int(i) == Now ? 250.f : 0.f);
 						if (S < BestS) { BestS = S; Best = int(i); }
 					}
 				}
@@ -321,12 +321,14 @@ namespace ArcPack
 	FPt HideSpot(const FMap& Map, const std::vector<FPrey>& Preys, float R, unsigned Seed)
 	{
 		unsigned S = Mix(Seed);
-		FPt Best = Map.Safe({ -Map.Hero.X, -Map.Hero.Y }, R + 10.f);
+		// la salle est fermée : il se cache là où l'on se bat, loin de l'arrivée
+		const int Room = Preys.empty() ? -1 : Map.RoomAt(Preys[0].Pos.X, Preys[0].Pos.Y);
+		FPt Best = Map.Safe(Room >= 0 ? Map.Prize[Room] : Map.Loot, R + 10.f);
 		float BestS = -1e18f;
-		for (int k = 0; k < 80; ++k)
+		for (int k = 0; k < 400; ++k)
 		{
 			const FPt P = Around({ 0, 0 }, Turn * Draw(S), Map.Rad * std::sqrt(Draw(S)));
-			if (Map.At(P.X, P.Y) != ArcMap::ECell::Sol || !Map.Free(P.X, P.Y, R + 10.f)) continue;
+			if ((Room >= 0 && Map.RoomAt(P.X, P.Y) != Room) || Map.At(P.X, P.Y) != ArcMap::ECell::Sol || !Map.Free(P.X, P.Y, R + 10.f)) continue;
 			float Near = 1500.f;
 			bool bSeen = false;
 			for (const FPrey& H : Preys) { Near = std::min(Near, Gap(H.Pos, P)); bSeen |= Clear(Map, H.Pos, P); }

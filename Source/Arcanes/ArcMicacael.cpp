@@ -99,7 +99,7 @@ TArray<AArcCharacterBase*> AArcBossMicacael::LivingHeroes() const
 	TArray<AArcCharacterBase*> Out;
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes) Out.Add(*It);
+		if (!It->IsDead() && It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) Out.Add(*It);
 	}
 	return Out;
 }
@@ -586,7 +586,7 @@ void AArcBombe::TryHeal()
 {
 	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), End, 100.f))
 	{
-		if (C->GetTeam() != EArcTeam::Heroes) continue;
+		if (C->GetTeam() != EArcTeam::Heroes || C->IsServant()) continue;
 		C->Heal(C->GetMaxHealth() * Mica::NutellaHeal);
 		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(End + FVector(0, 0, 50), 90.f, Mica::Gold);
 		Destroy();

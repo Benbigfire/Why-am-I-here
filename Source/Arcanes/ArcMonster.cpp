@@ -128,8 +128,9 @@ void AArcMonster::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 void AArcMonster::BeginPlay()
 {
 	const FArcMonsterDef& D = Def(Kind);
-	GetCapsuleComponent()->SetCapsuleSize(D.Radius, D.HalfHeight);
-	Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight));
+	const float Half = D.HalfHeight * GetBodySize();
+	GetCapsuleComponent()->SetCapsuleSize(D.Radius * GetBodySize(), Half);
+	Visual->SetRelativeLocation(FVector(0, 0, -Half));
 	BaseSpeed = D.Speed * Pack.T.Speed; // jamais deux tout à fait à la même allure
 	bHovering = D.bHover;
 	if (HasAuthority())
@@ -305,7 +306,7 @@ void AArcMonster::Tick(float DeltaSeconds)
 		// Le modèle marche et arme ses coups lui-même : la racine ne fait plus que flotter ou sortir de l'eau.
 		const float Rise = Kind == EArcMonsterKind::Tentacule ? -400.f * (1.f - FMath::Clamp(Life / 0.5f, 0.f, 1.f)) : 0.f;
 		const float Float = bHovering && Kind != EArcMonsterKind::Tentacule ? FMath::Sin(BobPhase * 0.8f) * 15.f * (Kind == EArcMonsterKind::Dragon ? FlyAmount() : 1.f) : 0.f;
-		if (Visual) Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight + Rise + Float));
+		if (Visual) Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight * GetBodySize() + Rise + Float));
 	}
 	else if (Visual && Kind != EArcMonsterKind::Tentacule)
 	{

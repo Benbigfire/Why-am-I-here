@@ -62,6 +62,7 @@ namespace ArcHeroPose
 		bool bFrozen = false;
 		bool bFrenzy = false;
 		bool bGuard = false;      // bouclier levé (guerrier)
+		bool bRide = false;       // debout sur son livre volant (nécromancien)
 		bool bDead = false;
 	};
 
@@ -107,7 +108,7 @@ namespace ArcHeroPose
 
 		double Time = 0.0;
 		float Phase = 0.f, Move = 0.f, Stance = 0.f, StanceHold = 0.f, Idle = 0.f;
-		float DirF = 1.f, DirR = 0.f, Air = 0.f, Swim = 0.f, Stun = 0.f, Guard = 0.f, HurtT = 9.f, LandSpeed = 0.f;
+		float DirF = 1.f, DirR = 0.f, Air = 0.f, Swim = 0.f, Stun = 0.f, Guard = 0.f, Ride = 0.f, HurtT = 9.f, LandSpeed = 0.f;
 		bool bStep = false, bWasAir = false, bWasDead = false;
 		int StepSide = 0;
 		FSpring HeadP, HeadW, HeadR, Clay, Turn, Lean;

@@ -261,6 +261,18 @@ void AArcZone::BuildLook()
 		LightCol = Arc::ElementColor(EArcElement::Poison); LightI = 9.f;
 		break;
 	}
+	case EArcZoneKind::Blood:
+	{
+		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S, S, 1.f), FLinearColor(0.42f, 0.01f, 0.02f), 0.2f, 0.25f).Rot = Lacet;
+		AddClay(TEXT("couronne_bulles"), EMouv::Fixe, FVector(0, 0, 2), FVector(S, S, 1.8f), FLinearColor(0.7f, 0.03f, 0.04f), 0.3f, 0.35f).Rot = Lacet;
+		for (int32 i = 0; i < 10; ++i)
+		{
+			FMouv& M = AddClay(TEXT("bulle"), EMouv::Bulle, FVector(0, 0, 5), FVector(FMath::FRandRange(0.25f, 0.6f)), i % 3 ? FLinearColor(0.6f, 0.02f, 0.03f) : FLinearColor(0.12f, 0.9f, 0.3f), i % 3 ? 0.2f : 0.8f, 0.3f);
+			M.Phase = i / 10.f; M.Rythme = FMath::FRandRange(0.4f, 0.8f);
+		}
+		LightCol = FLinearColor(1.f, 0.12f, 0.1f); LightI = 9.f;
+		break;
+	}
 	case EArcZoneKind::StormCloud:
 	{
 		// un seul sol mouillé, laissé par la vague : son bord montre la limite, sans cercle ni flaques en plus
@@ -607,6 +619,22 @@ void AArcZone::ServerPulse()
 			if (!C->bHovering && Hostile(C)) C->AddStatus(EArcStatus::Poisoned, 2.f);
 		}
 		break;
+
+	case EArcZoneKind::Blood:
+	{
+		int32 Drunk = 0;
+		for (AArcCharacterBase* C : In)
+		{
+			if (!Hostile(C)) continue;
+			FArcHit H;
+			H.Damage = Damage * 0.5f;
+			H.bDot = true;
+			C->ReceiveHit(H, Src);
+			++Drunk;
+		}
+		if (Src && Drunk > 0) Src->Heal(HealPerSec * 0.5f * FMath::Min(Drunk, 6), false); // au-delà de six, elle déborde
+		break;
+	}
 
 	case EArcZoneKind::StormCloud:
 		// la pluie mouille tout le monde, amis compris

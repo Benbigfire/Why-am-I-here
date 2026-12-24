@@ -6,8 +6,10 @@
 #include "ArcPlayerController.h"
 #include "ArcRelics.h"
 #include "ArcShop.h"
+#include "ArcShopCard.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 
 namespace
 {
@@ -17,7 +19,7 @@ namespace
 	const FLinearColor ShopGold = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
 	const FLinearColor ShopRed = FLinearColor::FromSRGBColor(FColor(0xB3, 0x24, 0x1C));
 	const FLinearColor ShopLime = FLinearColor::FromSRGBColor(FColor(0xC3, 0xD6, 0x2F));
-	constexpr float CardW = 440.f, CardH = 156.f;
+	constexpr float CardW = ArcShopCard::W, CardH = ArcShopCard::H;
 
 	FName RelicIcon(FName Id) { return FName(*(TEXT("T_Relique_") + Id.ToString())); }
 }
@@ -50,15 +52,41 @@ void AArcHUD::DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt)
 	}
 }
 
-void AArcHUD::DrawRelicCard(AArcHero* H, float Cx, float Y, const FArcRelicDef& D)
+void AArcHUD::MoveRelicCard(const AArcHero* H, float Home, float Y, float Dt)
+{
+	std::vector<ArcShopCard::FSpan> Bodies, Cards;
+	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead()) continue;
+		// des pieds au chapeau
+		const FVector At = It->GetActorLocation();
+		const FVector Feet = Project(At - FVector(0, 0, 95.f)), Hat = Project(At + FVector(0, 0, 105.f)), Side = Project(At + FVector(0, 55.f, 0));
+		if (Feet.Z <= 0 || Hat.Z <= 0 || Feet.Y < Y + 12.f * U || Hat.Y > Y + CardH * U) continue;
+		const float Mid = float(Feet.X), Wide = FMath::Abs(float(Side.X) - Mid);
+		Bodies.push_back({ Mid - Wide, Mid + Wide });
+	}
+	const float Half = CardW * 0.5f * U;
+	for (const auto& Other : Purses)
+	{
+		if (Other.Key.Get() != H && Other.Value.CardX >= 0.f) Cards.push_back({ Other.Value.CardTo - Half, Other.Value.CardTo + Half });
+	}
+	FPurse& P = Purses.FindOrAdd(const_cast<AArcHero*>(H));
+	const bool bNew = P.CardX < 0.f;
+	P.CardTo = ArcShopCard::Place(Home, bNew ? Home : P.CardTo, Canvas->ClipX, U, Bodies, Cards);
+	P.CardX = bNew ? P.CardTo : FMath::FInterpTo(P.CardX, P.CardTo, Dt, 9.f);
+	const float Fade = ArcShopCard::Hidden(P.CardX, Half, Bodies) > 25.f * U ? ArcShopCard::Clear : 1.f;
+	P.CardFade = bNew ? Fade : FMath::FInterpTo(P.CardFade, Fade, Dt, 10.f);
+}
+
+void AArcHUD::DrawRelicCard(AArcHero* H, float Cx, float Y, const FArcRelicDef& D, float Fade)
 {
 	const UArcRelicBag* Bag = H->GetRelics();
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 	const bool bPad = PC && PC->IsUsingGamepad();
 	const float W = CardW * U, Ht = CardH * U, X = Cx - W * 0.5f, B = 6.f * U;
-	Piece(TEXT("fiche_bord"), X - B, Y - B, W + 2 * B, Ht + 2 * B, H->GetPlayerColor());
-	Piece(TEXT("fiche"), X, Y, W, Ht);
-	Icon(RelicIcon(D.Id), X + 64.f * U, Y + 62.f * U, 112.f * U, D.Color);
+	Piece(TEXT("fiche_bord"), X - B, Y - B, W + 2 * B, Ht + 2 * B, H->GetPlayerColor().CopyWithNewOpacity(Fade));
+	Piece(TEXT("fiche"), X, Y, W, Ht, FLinearColor(1.f, 1.f, 1.f, Fade));
+	Icon(RelicIcon(D.Id), X + 64.f * U, Y + 62.f * U, 112.f * U, D.Color, FMath::Max(Fade, 0.6f));
 
 	const float Tx = X + 128.f * U, Tw = W - 146.f * U;
 	Say(D.Name, Tx, Y + 25.f * U, 27.f * U, ShopBone, 0.f, true, Tw);
@@ -92,7 +120,14 @@ void AArcHUD::DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoos
 
 	// les cartes de niveau et le classement d'abord : jamais deux choix à l'écran
 	const AArcShop* Shop = AArcShop::Find(GetWorld());
-	if (!Shop || bChoosing || bBigMap || ShouldShowScores()) return;
+	const bool bShow = Shop && !bChoosing && !bBigMap && !ShouldShowScores();
+	for (auto& Each : Purses)
+	{
+		// la prochaine fiche apparaîtra directement à sa place
+		const AArcHero* H = Each.Key.Get();
+		if (!bShow || !H || H->IsDead() || !Shop->RelicAt(Shop->StandNear(*H))) Each.Value.CardX = -1.f;
+	}
+	if (!bShow) return;
 
 	for (int32 s = 0; s < Shop->NumStands(); ++s)
 	{
@@ -149,6 +184,12 @@ void AArcHUD::DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoos
 	{
 		AArcHero* H = Heroes[i];
 		if (!H || H->IsDead()) continue;
-		if (const FArcRelicDef* D = Shop->RelicAt(Shop->StandNear(*H))) DrawRelicCard(H, CenterOf(i), Canvas->ClipY - (bCouch ? 404.f : 412.f) * U, *D);
+		if (const FArcRelicDef* D = Shop->RelicAt(Shop->StandNear(*H)))
+		{
+			const float Y = Canvas->ClipY - (bCouch ? 404.f : 412.f) * U;
+			MoveRelicCard(H, CenterOf(i), Y, Dt);
+			const FPurse Card = Purses.FindRef(H);
+			DrawRelicCard(H, Card.CardX, Y, *D, Card.CardFade);
+		}
 	}
 }

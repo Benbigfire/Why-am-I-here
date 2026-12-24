@@ -29,17 +29,20 @@ struct FFoe
 struct FShot { FArcAbility A; P2 At, Dir; float Life, Deg = 0, Turn = 0, Pulse = 0; int Bounces; std::set<int> Hit; bool bBack = false, bIgnite = false, bDone = false; };
 struct FGround { EArcZoneKind Kind; FArcPerk Perk; P2 At; float R, Left, Dps, Dmg, Heal, Pulse = 0, Strike = 0; EArcElement El; };
 struct FLater { float At; std::function<void()> Do; };
+/** Serviteur du nécromancien (ArcMinion) : les coups de son espèce, dans notre camp. */
+struct FServant { P2 At; float Hp, Speed, Dmg, Cd, Range, Left, Next = 0; bool Titan = false; float Area = 0; };
 struct FResult { double Time = 0, Hurt = 0; };
 
 struct FFight
 {
 	std::mt19937 Rng; FArcKit Kit; float Scale;
+	std::vector<FServant> Servants; std::vector<FFoe> Dead; float Life = 0, Gone = 0, Fly = 0, FlyPulse = 0; FArcAbility FlyA; int Raised = 0; // Life : vie du nécromancien, 0 pour les autres ; Gone : ce qui lui en manque (un joueur évite deux coups sur trois, ce que « Hurt » ne voit pas)
 	std::vector<FFoe> Foes; std::vector<FShot> Shots; std::vector<FGround> Ground; std::vector<FLater> Later;
 	P2 Me; float T = 0, Hurt = 0, Frenzy = 0, Shield = 0, Res = 120, Busy = 0, Ready[5] = {}, Extra[5] = {}; int Miss[5] = {}, Oil = 0, Depth = 0;
 	const FArcAbility* Cur = nullptr;
 
 	float R(float A, float B) { return std::uniform_real_distribution<float>(A, B)(Rng); }
-	void Heal(float X) { Hurt = std::max(0.f, Hurt - X); }
+	void Heal(float X) { Hurt = std::max(0.f, Hurt - X); Gone = std::max(0.f, Gone - X); }
 
 	void Element(FFoe& F, EArcElement E)
 	{
@@ -68,6 +71,7 @@ struct FFight
 		if (bHeavy && F.Frozen > 0) { M *= 1.8f; F.Frozen = 0; }
 		if (E == EArcElement::Lightning && F.Wet > 0) M *= 1.5f;
 		F.Hp -= D * M;
+		if (Cur && Cur->Leech > 0) Heal(D * M * Cur->Leech);
 		if (Frenzy > 0) Heal(D * M * 0.2f);
 		Element(F, E);
 		if (Stun > 0) F.Stun = std::max(F.Stun, Stun);
@@ -78,6 +82,8 @@ struct FFight
 	}
 	void Killed(int I)
 	{
+		if (Life > 0 && Dead.size() < 16) Dead.push_back(Foes[I]);
+		if (Cur && Cur->Perk.KillLife > 0) Heal(Cur->Perk.KillLife * Life);
 		if (Frenzy > 0) for (auto& A : Kit.Abilities) if (A.Perk.FrenzyKill > 0) Frenzy = std::min(8.f, Frenzy + A.Perk.FrenzyKill);
 		if (!Cur || Cur->Perk.KillBlast <= 0 || Depth >= 2) return;
 		const FArcAbility* C = Cur; ++Depth;
@@ -122,14 +128,77 @@ struct FFight
 		float Cos = std::cos(A.AngleDeg * 0.5f * PI / 180);
 		for (int i : Near(Me, Reach)) { if (A.AngleDeg < 359 && Dot((Foes[i].At - Me).Unit(), Dir) < Cos && (Foes[i].At - Me).Len() > 60) continue; Raw(i, A.Damage * Scale * Mul, A.Element, A.bHeavy, A.Stun, A.Bleed, A.Mark); if (bPull) Pull(i, Me, 0.65f); else if (A.Push > 0) Push(i, Me, A.Push); }
 	}
-	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal; G.El = A.Element; Ground.push_back(G); }
+	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal + A.LifeGain * Life; G.El = A.Element; Ground.push_back(G); }
+
+	bool Wants(const FArcAbility& A)
+	{
+		if (A.LifeCost > 0 && Gone > Life * (0.65f - A.LifeCost)) return false; // il garde de quoi survivre
+		const int N = int(Servants.size());
+		switch (A.Form)
+		{
+		case EArcForm::Raise: return N <= 8 - std::min(2, A.Count);
+		case EArcForm::Sacrifice: return A.Perk.bDevour ? N >= 2 && Gone > Life * 0.45f : N >= 3;
+		case EArcForm::Fly: return Near(Me, 420).size() >= 3;
+		default: return true;
+		}
+	}
+	void Raise(const FArcAbility& A)
+	{
+		while (int(Servants.size()) + A.Count > 8) Servants.erase(Servants.begin());
+		for (int i = 0; i < A.Count; ++i)
+		{
+			const bool bBow = A.Servant == EArcServant::Archers || Raised % 2 == 1; ++Raised;
+			FServant S = bBow ? FServant{ {}, 50, 380, 12, 2.2f, 1000, 0 } : FServant{ {}, 60, 470, 10, 1.1f, 170, 0 };
+			S.At = Me + Turned({ 210, 0 }, 120.f * i); S.Left = A.ServantLife;
+			if (i == 0 && A.Perk.bHeroes) { S = FServant{ S.At, 255, 380, 25, 1.6f, 220, S.Left }; }
+			else if (A.Servant != EArcServant::Archers && !Dead.empty())
+			{
+				const FFoe D = Dead.back(); Dead.pop_back(); const float K = D.Dmg > 30 ? 0.6f : 1; // un ogre se relève diminué
+				S = FServant{ D.At, D.Bleed * 0 + (D.Dmg > 30 ? 360.f : D.bHeavy ? 170.f : D.bRanged ? 50.f : 60.f) * K, D.Speed * 1.15f, D.Dmg * K, D.Cd, D.Range, S.Left };
+			}
+			S.Dmg *= Scale; S.Next = 0.6f; Servants.push_back(S);
+		}
+	}
+	void TickServants(float Dt)
+	{
+		if (Fly > 0) { Fly -= Dt; FlyPulse -= Dt; if (FlyPulse <= 0) { FlyPulse = 0.3f; Cur = &FlyA; for (int i : Near(Me, FlyA.Radius)) if (FlyA.Damage > 0) Raw(i, FlyA.Damage * Scale, FlyA.Element); Cur = nullptr; if (FlyA.bLeaveZone) Put(FlyA.LeaveKind, Me, FlyA.LeaveRadius, FlyA.LeaveDuration, 0, FlyA.Element); }
+			if (Fly <= 0 && FlyA.Perk.EndBlast > 0) { FArcAbility B = FlyA; B.Damage = B.Perk.EndBlast; B.Radius = B.Perk.EndBlastRadius; B.Push = 900; B.bHeavy = true; Nova(B, Me); } }
+		for (FServant& S : Servants)
+		{
+			S.Left -= Dt; S.Next -= Dt; auto N = Near(S.At, 1500); if (N.empty()) continue;
+			P2 D = Foes[N[0]].At - S.At; if (D.Len() > S.Range * 0.85f) S.At = S.At + D.Unit() * (S.Speed * Dt); else if (S.Next <= 0) { S.Next = S.Cd + 0.3f; if (S.Range < 900 || R(0, 1) < 0.75f) { if (S.Area > 0) for (int i : Near(Foes[N[0]].At, S.Area)) Raw(i, S.Dmg, EArcElement::None); else Raw(N[0], S.Dmg, EArcElement::None); } }
+		}
+		Servants.erase(std::remove_if(Servants.begin(), Servants.end(), [](const FServant& S) { return S.Left <= 0 || S.Hp <= 0; }), Servants.end());
+	}
 
 	void Cast(int Slot, int Target)
 	{
 		const FArcAbility A = Kit.Abilities[Slot]; Cur = &A; const P2 At = Foes[Target].At, Dir = (At - Me).Unit(), From = Me;
 		switch (A.Form)
 		{
-		case EArcForm::Melee: Cone(A, Dir, A.Range + 80, 1, false); Heal(A.SelfHeal); break;
+		case EArcForm::Melee: Cone(A, Dir, A.Range + 80, 1, false); Heal(A.SelfHeal); for (int i = 1; i < A.Hits; ++i) Later.push_back({ T + 0.22f * i, [this, A, Dir] { Cur = &A; Cone(A, Dir, A.Range, 1, false); Cur = nullptr; } }); break;
+		case EArcForm::Drain: Raw(Target, A.Damage * Scale, A.Element); break;
+		case EArcForm::Raise: Raise(A); break;
+		case EArcForm::Fly: Fly = A.ZoneDuration; FlyPulse = 0; FlyA = A; break;
+		case EArcForm::Sacrifice:
+		{
+			std::vector<FServant> Stay; for (const FServant& S : std::vector<FServant>(Servants))
+			{
+				if (S.Titan) { Stay.push_back(S); continue; }
+				if (A.Perk.bDevour) { Heal(A.LifeGain * Life); continue; }
+				for (int i : Near(S.At, A.Radius)) Raw(i, A.Damage * Scale, A.Element, true);
+				if (A.Perk.Split) SplitAt(A, S.At, {});
+				if (R(0, 1) < A.Perk.RiseAgain) Stay.push_back(S);
+			}
+			Servants = Stay; break;
+		}
+		case EArcForm::Devour:
+		{
+			int Weak = -1; for (int i : Near(Me, A.Range)) if (Foes[i].Hp < 0.3f * 1.7f * (Foes[i].Dmg > 30 ? 360 : Foes[i].bHeavy ? 170 : Foes[i].bRanged ? 50 : 60)) { Weak = i; break; }
+			if (Weak >= 0) { Heal(Life * 0.25f); Raw(Weak, 1e5f, EArcElement::None); } else Raw(Target, A.Damage * Scale, EArcElement::None, true);
+			if (A.Titan != EArcTitan::Aucun) { FServant S{ Me + Dir * 420, 700, 300, 34 * 1.5f * Scale, 2.6f, 300, A.ServantLife }; S.Titan = true; S.Area = 300; Servants.push_back(S); }
+			break;
+		}
 		case EArcForm::Cone: Cone(A, Dir, A.Range, 1, false); Leave(A, Me + Dir * (A.Range * 0.55f)); Heal(A.Heal); if (A.Perk.Backwash > 0) Later.push_back({ T + 0.6f, [this, A, Dir] { Cone(A, Dir, A.Range * 1.4f, A.Perk.Backwash, true); } }); break;
 		case EArcForm::Projectile:
 		{
@@ -223,10 +292,12 @@ struct FFight
 				case EArcZoneKind::Fire: Raw(i, G.Dps * 0.5f, EArcElement::Fire); break;
 				case EArcZoneKind::Puddle: case EArcZoneKind::StormCloud: Element(Foes[i], EArcElement::Water); break;
 				case EArcZoneKind::Toxic: Foes[i].Poison = 2; break;
+				case EArcZoneKind::Blood: Raw(i, G.Dmg * 0.5f, G.El); break;
 				case EArcZoneKind::ArrowRain: Raw(i, G.Dmg * 0.5f, G.El); break;
 				case EArcZoneKind::Sanctuary: Raw(i, G.Dmg * 0.5f, EArcElement::None); break;
 				default: break;
 				}
+				if (G.Kind == EArcZoneKind::Blood) Heal(G.Heal * 0.5f * std::min<int>(6, int(In.size())));
 				if (G.Kind == EArcZoneKind::Sanctuary && bIn) { Heal(G.Heal * 0.5f); if (G.Perk.bBastion) Shield = std::max(Shield, 0.8f); }
 			}
 			if (G.Kind == EArcZoneKind::StormCloud && G.Strike >= 0.9f) { G.Strike = 0; auto In = Near(G.At, G.R); if (!In.empty()) { P2 At = Foes[In[size_t(R(0, float(In.size()) - 0.01f))]].At; for (int i : Near(At, 170)) Raw(i, G.Dmg, EArcElement::Lightning); for (auto& W : Ground) if (W.Kind == EArcZoneKind::Puddle && (W.At - At).Len() < W.R + 170) for (int i : Near(W.At, W.R)) Raw(i, G.Dmg * 0.6f, EArcElement::None); } }
@@ -236,7 +307,7 @@ struct FFight
 		Ground.erase(std::remove_if(Ground.begin(), Ground.end(), [](const FGround& G) { return G.Left <= 0; }), Ground.end());
 	}
 
-	FResult Play(float Regen, bool bMelee, int NumFoes, float HpMul)
+	FResult Play(const FArcClassDef& C, float Regen, bool bMelee, int NumFoes, float HpMul)
 	{
 		for (int i = 0; i < NumFoes; ++i)
 		{
@@ -247,34 +318,37 @@ struct FFight
 			else { F.Hp = 360; F.Speed = 330; F.Dmg = 34; F.Cd = 2.6f; F.Range = 300; F.bHeavy = true; }
 			F.Hp *= HpMul; F.Next = R(0, 1); Foes.push_back(F);
 		}
+		if (C.Id.S == "necromancien") Life = C.Health * 1.3f;
 		const float Dt = 1 / 30.f;
 		for (; T < 180; T += Dt)
 		{
 			bool bAny = false; for (auto& F : Foes) bAny |= F.Alive(); if (!bAny) break;
 			for (size_t i = 0; i < Later.size(); ++i) if (Later[i].At <= T) { auto Do = Later[i].Do; Later.erase(Later.begin() + i); --i; Do(); }
 			Frenzy -= Dt; Shield -= Dt; Busy -= Dt; Res = std::min(120.f, Res + Regen * Dt);
-			auto By = Near(Me, 1e6f); if (By.empty()) break; int C = By[0]; P2 D = Foes[C].At - Me; float L = D.Len();
+			auto By = Near(Me, 1e6f); if (By.empty()) break; int Close = By[0]; P2 D = Foes[Close].At - Me; float L = D.Len();
 			// le héros de mêlée va au contact, les autres gardent leurs distances en tournant
 			if (bMelee ? L > 200 : L > 900) Me = Me + D.Unit() * ((Busy > 0 ? 0.4f : 1) * 580 * Dt); else if (!bMelee && L < 500) Me = Me + Turned(D.Unit() * -1, 50) * ((Busy > 0 ? 0.4f : 1) * 580 * Dt);
 			if (Busy <= 0) for (int k : { 1, 2, 3, 0 })
 			{
-				const FArcAbility& A = Kit.Abilities[k]; if (!A.IsValid() || Ready[k] > T || Res < A.Cost) continue;
-				float Reach = A.Form == EArcForm::Nova ? A.Radius * 0.8f : A.Form == EArcForm::Projectile ? (A.Perk.bOrbit ? 420 : std::min(1400.f, A.Speed * A.Life)) : A.Form == EArcForm::Blink ? 350 : A.Form == EArcForm::Heal ? (A.Damage > 0 ? 500 : 1e6f) : std::min(1400.f, A.Range);
+				const FArcAbility& A = Kit.Abilities[k]; if (!A.IsValid() || Ready[k] > T || (Life > 0 ? !Wants(A) : Res < A.Cost)) continue;
+				float Reach = A.Form == EArcForm::Nova ? A.Radius * 0.8f : A.Form == EArcForm::Projectile ? (A.Perk.bOrbit ? 420 : std::min(1400.f, A.Speed * A.Life)) : A.Form == EArcForm::Blink ? 350 : A.Form == EArcForm::Raise || A.Form == EArcForm::Sacrifice ? 1100 : A.Form == EArcForm::Fly ? 500 : A.Form == EArcForm::Heal ? (A.Damage > 0 ? 500 : 1e6f) : std::min(1400.f, A.Range);
 				if (A.Perk.bFollow) Reach = A.Radius; if (L > Reach) continue; if (A.Form == EArcForm::Heal && A.Damage <= 0 && Hurt < 40) continue;
-				Res -= A.Cost; Ready[k] = T + A.Cooldown; Busy = A.GetWindup() + 0.08f; int Target = C;
+				if (Life > 0) { Hurt += A.LifeCost * Life; Gone += A.LifeCost * Life; } else Res -= A.Cost;
+				Ready[k] = T + A.Cooldown; Busy = A.GetWindup() + 0.08f; int Target = Close;
 				// les sorts visent là où il y a du monde
-				if (k > 0 && A.Form != EArcForm::Nova && A.Form != EArcForm::Heal) { size_t Best = 0; for (int i : Near(Me, Reach)) { size_t N = Near(Foes[i].At, 350).size(); if (N > Best) { Best = N; Target = i; } } }
+				if (k > 0 && A.Form != EArcForm::Nova && A.Form != EArcForm::Heal && Reach < 1e5f) { size_t Best = 0; for (int i : Near(Me, Reach)) { size_t N = Near(Foes[i].At, 350).size(); if (N > Best) { Best = N; Target = i; } } }
 				Later.push_back({ T + A.GetWindup(), [this, k, Target] { int X = Target; if (!Foes[X].Alive()) { auto N = Near(Me, 1e6f); if (N.empty()) return; X = N[0]; } Cast(k, X); } }); break;
 			}
-			TickShots(Dt); TickGround(Dt);
+			TickShots(Dt); TickGround(Dt); TickServants(Dt);
 			for (int i = 0; i < int(Foes.size()); ++i)
 			{
 				FFoe& F = Foes[i]; if (!F.Alive()) continue; bool bCan = F.Stun <= 0 && F.Frozen <= 0;
 				for (float* S : { &F.Stun, &F.Frozen, &F.Chill, &F.Burn, &F.Bleed, &F.Wet, &F.Oiled, &F.Poison, &F.Mark }) *S -= Dt;
 				float Dot = (F.Burn > 0 ? 10 : 0) + (F.Bleed > 0 ? 6 : 0) + (F.Poison > 0 ? 6 : 0); F.Hp -= Dot * Dt; if (F.Hp <= 0) { Killed(i); continue; }
-				if (!bCan) continue; P2 To = Me - F.At; F.Next -= Dt;
+				if (!bCan) continue; P2 To = Me - F.At; F.Next -= Dt; FServant* Prey = nullptr; // un serviteur sur le chemin prend le coup (FPrey.Shy)
+				for (FServant& S : Servants) if ((S.At - F.At).Len() + 180 < To.Len()) { To = S.At - F.At; Prey = &S; }
 				if (To.Len() > F.Range * 0.85f) F.At = F.At + To.Unit() * (F.Speed * (F.Chill > 0 ? 0.6f : 1) * Dt);
-				else if (F.Next <= 0) { F.Next = F.Cd; if (!F.bRanged || R(0, 1) < 0.45f) Hurt += F.Dmg * (Shield > 0 ? 0.5f : 1); }
+				else if (F.Next <= 0) { F.Next = F.Cd; if (!F.bRanged || R(0, 1) < 0.45f) { if (Prey) Prey->Hp -= F.Dmg; else if (Fly <= 0 || F.bRanged) { const float D = F.Dmg * (Shield > 0 ? 0.5f : 1); Hurt += D; Gone = std::min(Gone + D * 0.33f, Life); } } }
 			}
 			// ils ne se marchent pas dessus
 			for (size_t i = 0; i < Foes.size(); ++i) for (size_t j = i + 1; j < Foes.size(); ++j) if (Foes[i].Alive() && Foes[j].Alive()) { P2 X = Foes[i].At - Foes[j].At; float G = X.Len(); if (G < 75) { P2 U = X.Unit() * ((75 - G) * 0.3f); Foes[i].At = Foes[i].At + U; Foes[j].At = Foes[j].At - U; } }
@@ -290,7 +364,7 @@ static FResult Average(const FArcClassDef& C, const TArray<FName>& Spells, const
 	for (int g = 0; g < Games; ++g)
 	{
 		FFight F; F.Rng.seed(1000 + g); F.Kit = ArcData::BuildKit(C.Id, Spells, Ups, {}); if (Tweak) Tweak(F.Kit); F.Scale = 1.5f;
-		FResult R = F.Play(C.Regen, C.Abilities[0].Form == EArcForm::Melee, 20, 1.7f); Sum.Time += R.Time / Games; Sum.Hurt += R.Hurt / Games;
+		FResult R = F.Play(C, C.Regen, C.Abilities[0].Form == EArcForm::Melee, 20, 1.7f); Sum.Time += R.Time / Games; Sum.Hurt += R.Hurt / Games;
 	}
 	return Sum;
 }
@@ -306,7 +380,7 @@ static void Table()
 		Check(ArcData::FindSpell(C.Id, U.For) != nullptr, N + " : sort inconnu");
 		if (!U.After.IsNone()) { auto* A = ArcData::FindUpgrade(C.Id, U.After); Check(A && A->For == U.For && A->After.IsNone(), N + " : préalable"); }
 		if (!U.Without.IsNone()) { auto* A = ArcData::FindUpgrade(C.Id, U.Without); Check(A && A->Without == U.Id, N + " : incompatibilité à sens unique"); }
-		if (!(U.For == "glas" || U.For == "tonnerre")) Check(Ids.insert(U.Id.S).second, N + " : nom de code en double");
+		if (!(U.For == "glas" || U.For == "tonnerre")) { Check(!U.bTrophy || U.bVariant, N + " : trophée"); Check(U.bTrophy || Ids.insert(U.Id.S).second, N + " : nom de code en double"); } // un trophée se gagne sur un boss, il n'est jamais sur une carte
 		// l'ordre où on les prend ne change rien
 		for (const FArcUpgradeDef& V : C.Upgrades) if (V.For == U.For && !(V.Id == U.Id))
 		{
@@ -323,7 +397,7 @@ static void Table()
 		{
 			TArray<FName> New = ArcData::LearnableSpells(C.Id); New.RemoveAll([&](const FName& I) { return Spells.Contains(I); });
 			if (L == 5) { Spells.Add(New[FMath::RandRange(0, New.Num() - 1)]); continue; }
-			TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, EArcElement::None, New, g % 2 == 0);
+			TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, EArcElement::None, New, g / ArcData::Classes().Num() % 2 == 0);
 			Check(O.Num() == 3 && !(O[0] == O[1]) && !(O[1] == O[2]) && !(O[0] == O[2]), "trois cartes différentes");
 			if (L < 12) for (auto& I : O) { ++Levels; auto* U = ArcData::FindUpgrade(C.Id, I); if (U) { if (U->For.IsNone()) ++Bonus; else if (U->bVariant) ++Variant; else ++Same; } }
 			const FArcOffer P = FArcOffer::Unpack(O[FMath::RandRange(0, 2)]);
@@ -335,14 +409,14 @@ static void Table()
 	std::printf("table : %d améliorations et variantes ; cartes : %.0f %% améliorations, %.0f %% variantes, %.0f %% bonus, le reste éléments et échanges\n", int(Ids.size()) + 2, 100.f * Same / Levels, 100.f * Variant / Levels, 100.f * Bonus / Levels);
 }
 
-static void Compare(int Games)
+static void Compare(int Games, const char* Only = nullptr)
 {
 	for (const FArcClassDef& C : ArcData::Classes())
 	{
 		std::printf("\n%s                                    durée de la manche | dégâts subis\n", *C.Name);
 		for (const FArcUpgradeDef& U : C.Upgrades)
 		{
-			if (U.bCoop) continue; // rien à relever en solo
+			if (U.bCoop || (Only && C.Id.S != Only)) continue; // rien à relever en solo
 			TArray<FName> S = SpellsFor(C, U.For), Before, With; if (!U.After.IsNone()) Before.Add(U.After); With = Before; With.Add(U.Id);
 			const FResult A = Average(C, S, Before, Games), B = Average(C, S, With, Games);
 			std::printf("  %-10s %-18s %-14s %5.1f s %+5.0f %% | %5.0f %+5.0f %%\n", U.bVariant ? "variante" : "amélior.", *U.Id.ToString(), *U.For.ToString(), B.Time, 100 * (B.Time / A.Time - 1), B.Hurt, 100 * (B.Hurt / A.Hurt - 1));
@@ -413,7 +487,8 @@ int main(int Argc, char** Argv)
 {
 	const std::string Mode = Argc > 1 ? Argv[1] : "table"; const int Games = Argc > 2 ? std::atoi(Argv[2]) : 150;
 	Table();
-	if (Mode == "compare") Compare(Games);
+	if (Mode == "compare") Compare(Games, Argc > 3 ? Argv[3] : nullptr);
+	if (Mode == "classes") for (const FArcClassDef& C : ArcData::Classes()) { const FResult R = Average(C, C.Start, {}, Games); std::printf("%-14s manche %5.1f s | dégâts subis, soins déduits %5.0f\n", *C.Id.ToString(), R.Time, R.Hurt); }
 	if (Mode == "climb") Climb(Games);
 	std::printf(Fails ? "%d échec(s)\n" : "tout est bon\n", Fails);
 	return Fails ? 1 : 0;

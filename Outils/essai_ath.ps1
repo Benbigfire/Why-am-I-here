@@ -4,6 +4,7 @@
 #   .\Outils\essai_ath.ps1 -Classes parade           le bouclier du guerrier : bloquer, parer, renvoyer, garde brisee
 #   .\Outils\essai_ath.ps1 -Classes parade -Fps 10   le meme, comme sur une machine qui saccade
 #   .\Outils\essai_ath.ps1 -Classes choix1,choix2,choix4   cartes de capacite et compteur, seul, a deux, a quatre (canape)
+#   .\Outils\essai_ath.ps1 -Classes icones           les 51 ameliorations sur leur carte, trois par trois
 #   -Ensemble 2 : deux parties a la fois
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
 param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$Ensemble = 1, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)
@@ -12,7 +13,7 @@ $Racine = Split-Path $PSScriptRoot -Parent
 $UE = if ($env:ARC_UE) { $env:ARC_UE } else { 'D:\unreal\UE_5.9' }
 $Commun = @('-game', '-RenderOffscreen', "-ResX=$L", "-ResY=$H", '-ForceRes', '-unattended', '-nosplash', '-nosound', '"-LocalDataCachePath=D:\Unreal DDC"')
 function Start-Jeu([string[]]$Avant, [string]$Nom, [string[]]$Plus) {
-    Start-Process "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" -PassThru -WindowStyle Hidden -ArgumentList (@("`"$Racine\Arcanes.uproject`"") + $Avant + $Commun + "-ArcEssaiAth=$Nom" + $Plus + "`"-abslog=$Racine\Saved\Logs\essai_$Nom.log`"")
+    Start-Process "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" -PassThru -WindowStyle Hidden -ArgumentList (@(@("`"$Racine\Arcanes.uproject`"") + $Avant + $Commun + "-ArcEssaiAth=$Nom" + $Plus + "`"-abslog=$Racine\Saved\Logs\essai_$Nom.log`"") | Where-Object { $_ })
 }
 function Show-Resultat([string]$Nom) {
     "--- $Nom"

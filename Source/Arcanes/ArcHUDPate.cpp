@@ -314,7 +314,7 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 		}
 		const FArcAbility& A = K.Abilities[i];
 		const float Cd = Me->GetCooldownLeft(i);
-		const bool bNoRes = Me->GetResource() < A.Cost;
+		const bool bNoRes = !Me->CanPay(A);
 		const bool bReady = Cd <= 0.f;
 		if (bReady && !WasReady[i] && A.Cooldown > 1.f) ReadyPop[i] = 1.f; // le sort revient : la case fait un petit bond
 		WasReady[i] = bReady;

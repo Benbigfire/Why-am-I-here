@@ -172,6 +172,53 @@ namespace
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
+
+		// ---------------- NÉCROMANCIEN (serviteurs, sang et livre vivant) ----------------
+		{
+			FArcClassDef C;
+			C.Id = TEXT("necromancien"); C.Name = TEXT("Nécromancien"); C.ResourceName = TEXT("Serviteurs");
+			C.Desc = TEXT("Paie ses sorts avec sa vie, la vole aux ennemis et relève les morts.");
+			C.Health = 180; C.Resource = 8; C.Regen = 0; C.Speed = 565; // la ressource compte les serviteurs debout (UArcNecro)
+			C.Color = FLinearColor(0.03f, 0.13f, 0.07f); C.Trim = FLinearColor(0.2f, 1.f, 0.42f);
+			const FLinearColor Blood(0.85f, 0.04f, 0.06f), Soul(0.2f, 1.f, 0.42f), Bone(0.85f, 0.78f, 0.62f);
+
+			FArcAbility A0 = Make(TEXT("drain"), TEXT("Rayon de vie"), EArcForm::Drain, 0.3f, 0, 12, TEXT("Un rayon noir qui aspire la vie d'un ennemi."));
+			A0.Windup = 0.10f;
+			A0.Range = 780; A0.Leech = 0.28f; A0.Color = Soul;
+
+			FArcAbility A1 = Make(TEXT("relever"), TEXT("Levée des morts"), EArcForm::Raise, 9, 0, 0, TEXT("Les ennemis tombés se relèvent zombies et te servent."));
+			A1.Windup = 0.45f;
+			A1.LifeCost = 0.1f; A1.Count = 4; A1.Radius = 1000; A1.ServantLife = 28; A1.Color = Soul;
+
+			FArcAbility A2 = Make(TEXT("lance_sang"), TEXT("Lance de sang"), EArcForm::Projectile, 3, 0, 36, TEXT("Traverse tout, fait saigner et te rend de la vie."));
+			A2.Windup = 0.28f;
+			A2.LifeCost = 0.07f; A2.Speed = 2600; A2.Size = 34; A2.Life = 0.7f; A2.bPierce = true; A2.Bleed = 4; A2.Leech = 0.15f; A2.Color = Blood;
+
+			FArcAbility A3 = Make(TEXT("mare_sang"), TEXT("Mare de sang"), EArcForm::Zone, 14, 0, 16, TEXT("Chaque ennemi dans la mare te rend de la vie."));
+			A3.Windup = 0.42f;
+			A3.LifeCost = 0.08f; A3.Range = 1400; A3.Radius = 480; A3.ZoneKind = EArcZoneKind::Blood; A3.ZoneDuration = 7; A3.LifeGain = 0.015f; A3.Color = Blood;
+
+			FArcAbility A4 = Make(TEXT("sacrifice"), TEXT("Sacrifice"), EArcForm::Sacrifice, 7, 1, 55, TEXT("Tes serviteurs éclatent et blessent tout autour d'eux."));
+			A4.Windup = 0.30f;
+			A4.Radius = 330; A4.Range = 1600; A4.bHeavy = true; A4.Color = Soul;
+
+			FArcAbility A5 = Make(TEXT("morsure"), TEXT("Le livre croque"), EArcForm::Melee, 3.5f, 0, 48, TEXT("Le livre mord devant toi et te rend de la vie."));
+			A5.Windup = 0.26f;
+			A5.LifeCost = 0.04f; A5.Range = 330; A5.AngleDeg = 110; A5.bHeavy = true; A5.Leech = 0.3f; A5.Color = Bone;
+
+			FArcAbility A6 = Make(TEXT("vol_livre"), TEXT("Vol sur le livre"), EArcForm::Fly, 11, 0, 20, TEXT("Tu survoles ennemis et eau ; le livre mord en dessous."));
+			A6.Windup = 0.22f;
+			A6.LifeCost = 0.05f; A6.ZoneDuration = 2.6f; A6.Radius = 190; A6.Leech = 0.15f; A6.Color = Bone;
+
+			FArcAbility A7 = Make(TEXT("festin"), TEXT("Festin des titans"), EArcForm::Devour, 28, 0, 90, TEXT("Dévore un boss presque mort. Ensuite, il revient en zombie."));
+			A7.Windup = 0.50f;
+			A7.LifeCost = 0.18f; A7.Range = 650; A7.Leech = 0.4f; A7.DevourBoss = 0.15f; A7.ServantLife = 14; A7.Servant = EArcServant::Titan; A7.bRare = true; A7.Color = Blood;
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7 };
+			C.Start = { TEXT("relever"), TEXT("lance_sang") };
+			C.Upgrades = ArcUpgrades::For(C.Id);
+			Out.Add(C);
+		}
 		// ---------------- MUSICIEN ----------------
 		{
 			FArcClassDef C;
@@ -440,6 +487,19 @@ namespace ArcData
 		return CommonSpells().FindByPredicate([SpellId](const FArcAbility& A) { return A.Id == SpellId; });
 	}
 
+	FName TrophyFor(EArcTitan Titan)
+	{
+		switch (Titan)
+		{
+		case EArcTitan::Matriarche: return TEXT("titan_matriarche");
+		case EArcTitan::Micacael: return TEXT("titan_micacael");
+		case EArcTitan::Forge: return TEXT("titan_forge");
+		case EArcTitan::Conservateur: return TEXT("titan_conservateur");
+		case EArcTitan::Vorgath: return TEXT("titan_vorgath");
+		default: return NAME_None;
+		}
+	}
+
 	TArray<FName> LearnableSpells(FName ClassId)
 	{
 		TArray<FName> Out;
@@ -501,6 +561,9 @@ namespace ArcData
 		{
 			Out.Insert({ TEXT("Heal"), TEXT("Soin"), A.bHealPct ? FString::Printf(TEXT("Rend %.0f %% de la vie%s"), A.Heal, bZone ? TEXT(" par seconde") : TEXT("")) : bZone ? FString::Printf(TEXT("Rend %.0f vie par seconde"), A.Heal) : FString::Printf(TEXT("Rend %.0f points de vie"), A.Heal), Green, bZone ? A.ZoneDuration : 0.f }, 0);
 		}
+		if (A.Leech > 0.f) Out.Add({ TEXT("Heal"), TEXT("Vol de vie"), FString::Printf(TEXT("Te rend %.0f %% des dégâts"), A.Leech * 100.f), Green, 0.f });
+		if (A.LifeGain > 0.f) Out.Add({ TEXT("Heal"), TEXT("Vie reprise"), FString::Printf(bZone ? TEXT("%.1f %% de ta vie par seconde et par ennemi") : TEXT("%.0f %% de ta vie par serviteur"), A.LifeGain * 100.f), Green, bZone ? A.ZoneDuration : 0.f });
+		if (A.LifeCost > 0.f) Out.Add({ TEXT("Bleeding"), TEXT("Prix du sang"), FString::Printf(TEXT("Coûte %.0f %% de ta vie"), A.LifeCost * 100.f), Arc::StatusUiColor(EArcStatus::Bleeding), 0.f });
 		if (A.SelfHeal > 0.f) Out.Add({ TEXT("Heal"), TEXT("Soin"), FString::Printf(TEXT("Te rend %.0f points de vie"), A.SelfHeal), Green, 0.f });
 		if (A.Push > 0.f) Out.Add({ TEXT("Push"), TEXT("Recul"), TEXT("Repousse les ennemis"), FLinearColor::FromSRGBColor(FColor(0xF0, 0xDF, 0xC0)), 0.f });
 		return Out;
@@ -514,8 +577,13 @@ namespace ArcData
 	FString Numbers(const FArcAbility& A, float Scale)
 	{
 		const float D = A.Damage * Scale;
-		if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
+		if (A.Form == EArcForm::Raise) return FString::Printf(TEXT("%d serviteurs pendant %s"), A.Count, *Secs(A.ServantLife));
+		if (A.Form == EArcForm::Sacrifice && A.Perk.bDevour) return FString(TEXT("Tes serviteurs deviennent ta vie"));
+				if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
 		if (A.Form == EArcForm::Decoy) return FString::Printf(TEXT("%.0f dégâts quand elle éclate"), D);
+		if (A.Form == EArcForm::Drain) return FString::Printf(TEXT("%.0f dégâts par seconde"), D / FMath::Max(0.1f, A.Cooldown));
+		if (A.Form == EArcForm::Sacrifice) return FString::Printf(TEXT("%.0f dégâts par serviteur"), D);
+		if (A.Form == EArcForm::Fly) return FString::Printf(TEXT("%.0f dégâts par morsure, %s de vol"), D, *Secs(A.ZoneDuration));
 		if (A.Form == EArcForm::Zone)
 		{
 			const TCHAR* Per = A.ZoneKind == EArcZoneKind::StormCloud ? TEXT("par éclair") : A.ZoneKind == EArcZoneKind::Tentacles ? TEXT("par coup") : TEXT("par seconde");
@@ -539,7 +607,7 @@ namespace ArcData
 			const FArcAbility* A = FindSpell(ClassId, O.Id);
 			if (!A) return Card;
 			const FArcAbility* Old = O.Replaces.IsNone() ? nullptr : FindSpell(ClassId, O.Replaces);
-			Card.Kind = Old ? TEXT("Remplace ") + Old->Name : FString(TEXT("Nouveau sort"));
+			Card.Kind = Old ? TEXT("Remplace ") + Old->Name : FString(A->bRare ? TEXT("Sort rare") : TEXT("Nouveau sort"));
 			Card.Name = A->Name;
 			Card.Desc = A->Desc;
 			Card.Numbers = Numbers(*A, Scale);
@@ -586,7 +654,7 @@ namespace ArcData
 				D->Apply(K);
 				const FArcAbility* After = K.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				Card.Kind = TEXT("Améliore ") + Before->Name;
-				Card.Icon = SpellIcon(D->For);
+				Card.Icon = FName(*(TEXT("T_Amel_") + D->Id.ToString())); // la sienne ; l'écran de choix montre celle du sort si elle manque
 				Card.Color = After->Color;
 				Card.Numbers = Numbers(*After, Scale);
 				Card.Before = Numbers(*Before, Scale);
@@ -597,7 +665,7 @@ namespace ArcData
 				}
 				Card.Type = D->bVariant ? EArcCardType::Variant : EArcCardType::Upgrade;
 				Card.About = Before->Name;
-				Card.AboutIcon = Card.Icon;
+				Card.AboutIcon = SpellIcon(D->For);
 				Card.Slot = Kit.Abilities.IndexOfByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				// seulement ce que l'amélioration ajoute, sinon les effets déjà connus
 				const TArray<FArcEffectInfo> Old = Effects(*Before);

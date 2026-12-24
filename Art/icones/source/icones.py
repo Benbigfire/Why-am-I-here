@@ -468,9 +468,11 @@ def _():
     M=clay('#f070c8','#ff9ae0','#d048a8',emit=.10); croche(M,0,-.02,.82,-8,double=True,t=1.3)
     for s in(-1,1): arcband(.9,(-24 if s>0 else 156),(24 if s>0 else 204),.08,M)
 # ================================================================
-if __name__=='__main__':
+def principal():
+    """dessine les icônes demandées en argument, ou toutes"""
     a=sys.argv[1:]; br='--brouillon' in a; a=[x for x in a if x[0]!='-']
     for n,(d,f,t,o,s,c) in ICO.items():
         if a and not any(n==x or n.split('_',2)[2]==x or d==x for x in a): continue
         reset_(); lights(t); f(); p=os.path.join('/home/user/out/br' if br else RACINE,d,n+'.png'); os.makedirs(os.path.dirname(p),exist_ok=True)
         shoot(p,256 if br else s,20 if br else (64 if s>=512 else 96),cam=c,outline=o); print('OK',n,flush=True)
+if __name__=='__main__': principal()

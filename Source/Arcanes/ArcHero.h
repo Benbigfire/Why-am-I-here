@@ -13,14 +13,17 @@ class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
 class UArcRelicBag;
+class UArcNecro;
 
 UCLASS()
 class ARCANES_API AArcHero : public AArcCharacterBase
 {
 	GENERATED_BODY()
 
+	friend class AArcEssaiAth; // propose les cartes de son choix
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
+	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
 	friend class UArcMusic;   // la guitare change l'attaque de base
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
@@ -54,6 +57,9 @@ public:
 	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
 	FVector2D GetShakeOffset() const { return ShakeOffset; }
 	class UArcGuard* GetGuard() const { return Guard; }
+	UArcNecro* GetNecro() const { return Necro; }
+	/** Assez de ressource, et assez de vie pour les sorts qui en coûtent (jamais mortels). */
+	bool CanPay(const FArcAbility& A) const { return Resource >= A.Cost && (A.LifeCost <= 0.f || Health > A.LifeCost * MaxHealth + 1.f); }
 	class UArcMusic* GetMusic() const { return Music; }
 	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
@@ -72,11 +78,13 @@ public:
 	void SetSplitView(int32 Players);
 
 	// ----- Serveur -----
-	void AddXP(int32 Amount);
 	void Equip(FName ItemId);
-	void ServerLevelUp() { AddXP(XPToNext()); OfferPending(); }
-	/** Propose les cartes des niveaux gagnés pendant le combat : elles attendent la fin de la manche pour ne pas couper l'action. */
-	void OfferPending();
+	/** Rend une part de la ressource (rage, mana, foi, concentration). */
+	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
+	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
+	void ServerLevelUp();
+	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
+	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
 	/** Essais : habille le héros d'améliorations et d'un élément, « belier+elan+feu » ; la classe suit. */
@@ -117,9 +125,10 @@ public:
 	float ShownDamageScale() const { return DamageScale() * Kit.DamageMul; }
 	const TArray<FName>& GetEquipped() const { return Equipped; }
 	bool NeedsClassChoice() const { return !bClassChosen; }
-	FLinearColor GetPlayerColor() const;
+	FLinearColor GetPlayerColor() const { return SlotColor(PlayerSlot); }
+	static FLinearColor SlotColor(uint8 Slot);
 	FVector GetAimPoint() const { return AimPoint; }
-	int32 XPToNext() const { return ArcBalance::XPToNext(Level); }
+	int32 XPToNext() const { return 100; } // en pour cent de la salle
 
 	/** Banc d'essai (ArcAimRange) : visée simulée et compteur de projectiles au but. */
 	bool bBotAim = false;
@@ -199,9 +208,11 @@ private:
 	void CancelCast();
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
+	void MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
 	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
 	void StartDash(const FVector& Dir, float Speed, float Duration);
+	void OfferPending();
 	void RollOffers();
 	void OffersChanged();
 	float DamageScale() const { return ArcBalance::LevelDamage(Level); }
@@ -216,6 +227,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UArcGuard> Guard;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcNecro> Necro;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UArcMusic> Music;

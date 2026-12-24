@@ -21,6 +21,8 @@ enum class EArcProjLook : uint8
 	Fireball,
 	Hammer,
 	Spit,
+	Lance,  // lance de sang ou d'os du nécromancien
+	Book,   // son livre, parti croquer tout seul
 	Note
 };
 
@@ -127,6 +129,8 @@ private:
 	void BuildArrow();
 	void BuildHammer();
 	void BuildDrop(float K);
+	void BuildLance(float K);
+	void BuildBook();
 	void BuildOrb(float K);
 	void BuildNote(float K);
 	void PoseLook();

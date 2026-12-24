@@ -45,7 +45,7 @@ void AArcShowroom::CheckRules(const AArcHero* H)
 	Fire.Kind = EArcZoneKind::Fire; Fire.Radius = 200.f; Fire.Duration = 20.f; Fire.Element = EArcElement::Fire;
 	FArcZoneSpec Puddle;
 	Puddle.Kind = EArcZoneKind::Puddle; Puddle.Radius = 200.f; Puddle.Duration = 20.f; Puddle.Element = EArcElement::Water;
-	const FVector Dry(2000.f, 1700.f, 0.f);
+	const FVector Dry = AArcArena::BossSpot() + FVector(-300.f, -900.f, 0.f);
 	if (RuleStep == 0)
 	{
 		RuleStep = 1;
@@ -86,7 +86,7 @@ void AArcShowroom::Tick(float DeltaSeconds)
 		Stage = Want;
 		for (UArcModel* M : Models) if (M) M->Clear();
 		Models.Reset();
-		const FVector O(2000.f, 1700.f, 0.f);
+		const FVector O = AArcArena::BossSpot() + FVector(-300.f, -900.f, 0.f);
 		if (PC->GetHUD()) PC->GetHUD()->bShowHUD = Stage >= 2; // sans menu devant les modèles
 		if (Stage == 0)
 		{

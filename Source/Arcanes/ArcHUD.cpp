@@ -281,13 +281,14 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	{
 		AArcCharacterBase* C = *It;
 		if (C->IsDead() || C->bBoss) continue;
-		const bool bHero = C->GetTeam() == EArcTeam::Heroes;
+		const bool bServant = C->IsServant();
+		const bool bHero = C->GetTeam() == EArcTeam::Heroes && !bServant;
 		if (!bHero && C->GetHealthPct() >= 0.999f) continue;
 		FVector S;
 		if (!ToView(C->GetActorLocation() + FVector(0, 0, C->GetVisualHeight() * 0.55f + 20.f), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
 		const float W = (bHero ? 70.f : 46.f) * U;
 		const float H = (bHero ? 6.f : 4.f) * U;
-		FLinearColor Col = bHero ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);
+		FLinearColor Col = bHero || bServant ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);
 		Bar(S.X - W * 0.5f, S.Y, W, H, C->GetHealthPct(), Col);
 		if (bHero)
 		{
@@ -343,15 +344,16 @@ void AArcHUD::DrawTop(float Dt)
 	case EArcPhase::Intermission:
 	{
 		const int32 Left = FMath::Max(0, FMath::CeilToInt(float(G->PhaseEnd - Arc::Now(this))));
-		Line = G->Round == 0 ? FString::Printf(TEXT("La première manche commence dans %d s"), Left)
-			: FString::Printf(TEXT("Manche %d dans %d s"), G->Round + 1, Left);
+		const int32 Next = AArcArena::RoomOf(G->Round + 1) + 1;
+		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La grille est ouverte  ·  montez les marches");
+		else Line = FString::Printf(TEXT("Salle %d dans %d s"), Next, Left);
 		break;
 	}
 	case EArcPhase::Fight:
-		Line = FString::Printf(TEXT("Manche %d"), G->Round);
+		Line = FString::Printf(TEXT("Salle %d"), G->Room + 1);
 		break;
 	case EArcPhase::Boss:
-		Line = FString::Printf(TEXT("Manche %d  ·  Boss"), G->Round);
+		Line = TEXT("Salle du boss");
 		break;
 	case EArcPhase::Defeat:
 		Line = TEXT("Défaite");
@@ -575,11 +577,20 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	if (!G->bTreasureFound)
 	{
 		const FVector2D XP = ToMap(AArcArena::TreasureSpot(G->Floor));
-		if (Me && !G->bStairsOpen) DashedLine(MeP, XP, FLinearColor(0.45f, 0.1f, 0.05f, 0.75f), 1.6f * K, 5.f * K, 4.f * K);
+		// le chemin seulement quand on peut y aller : les grilles des autres salles sont fermées
+		if (Me && AArcArena::RoomAt(Me->GetActorLocation()) == AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor))) DashedLine(MeP, XP, FLinearColor(0.45f, 0.1f, 0.05f, 0.75f), 1.6f * K, 5.f * K, 4.f * K);
 		const float S = 7.f * Km;
 		const FLinearColor Red(0.7f, 0.08f, 0.04f);
 		DrawLine(XP.X - S, XP.Y - S, XP.X + S, XP.Y + S, Red, 3.f * K);
 		DrawLine(XP.X - S, XP.Y + S, XP.X + S, XP.Y - S, Red, 3.f * K);
+	}
+
+	// la grille ouverte vers la salle suivante
+	if (Me && G->OpenGate >= 0 && !G->bStairsOpen)
+	{
+		const FVector2D GP = ToMap(AArcArena::GateSpot(G->OpenGate));
+		DashedLine(MeP, GP, FLinearColor(0.1f, 0.2f, 0.35f, 0.85f), 1.8f * K, 6.f * K, 4.f * K);
+		DrawRect(FLinearColor(1.f, 0.75f, 0.2f), GP.X - 4.f * Km, GP.Y - 4.f * Km, 8.f * Km, 8.f * Km);
 	}
 
 	// l'escalier vers l'étage suivant
@@ -607,7 +618,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 		{
-			if (It->IsDead() || It->bLurking) continue;
+			if (It->IsDead() || It->bLurking || It->IsServant()) continue;
 			const FVector L = It->GetActorLocation();
 			if (!It->bBoss && FVector::Dist2D(L, Me->GetActorLocation()) > 1800.f) continue;
 			const FVector2D P = ToMap(L);

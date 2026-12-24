@@ -89,7 +89,7 @@ float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
 	Say(bGroup ? TEXT("Vous avez échoué") : TEXT("Tu as échoué"), Mx, 150 * U, 104.f * U, MenuSalmon, 0.5f, true, Canvas->ClipX * 0.9f);
 	if (G)
 	{
-		const FString Reached = FString::Printf(TEXT("Étage %d, manche %d"), G->Floor, G->Round);
+		const FString Reached = FString::Printf(TEXT("Étage %d, salle %d"), G->Floor, G->Room + 1);
 		Say(Reached, Mx, 246 * U, 36.f * U, MenuBone, 0.5f, true);
 	}
 	// classement, puis les boutons dessous

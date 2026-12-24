@@ -14,7 +14,7 @@ ELE={'Fire':'Burning','Cold':'Chilled','Lightning':'Shocked','Water':'Wet','Oil'
 J={'note':"Couleurs sRGB pour l'interface seulement : Arc::ElementColor et Arc::StatusColor ne changent pas.",
 'effets':{i:{'nom':n,'couleur':c,'fichier':f'effets/T_Effet_{i}.png'} for i,n,c in EFF},'elements':ELE,
 'sorts':{i:{'nom':n,'classe':k,'emplacement':e,'effets':f,'fichier':f'sorts/T_Sort_{i}.png'} for i,k,n,e,f,u in S},
-'ameliorations':{**{u:{'sort':i,'fichier':f'sorts/T_Sort_{i}.png'} for i,k,n,e,f,us in S for u in us},**{i:{'nom':n,'couleur':c,'fichier':f'bonus/T_Bonus_{i}.png'} for i,n,c in B}},
+'ameliorations':{**{u:{'sort':i,'fichier':f'ameliorations/T_Amel_{u}.png'} for i,k,n,e,f,us in S for u in us},**{i:{'nom':n,'couleur':c,'fichier':f'bonus/T_Bonus_{i}.png'} for i,n,c in B}},
 'portraits':{h:{'couleur':c,**{x or 'neutre':f'portraits/T_Portrait_{h}{"_"+x if x else ""}.png' for x in('','touche','content','mort')}} for h,c in C.items()},
 'geometrie':{'portrait_hexagone':{'rayon':.80/2.2,'centre':[.5,.5],'pointe':'en haut'}}}
 def fichiers(o):
@@ -25,7 +25,7 @@ if __name__=='__main__':
     json.dump(J,open(f'{R}/icones.json','w'),ensure_ascii=False,indent=1)
     L=['# Icônes','','Images en pâte à modeler, PNG transparents. `icones.json` contient la même liste pour le code.','','Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boule_feu` ou `python source/portraits.py T_Portrait_mage`.','','## Effets','','| Effet | Code | Couleur | Fichier |','|---|---|---|---|']
     L+=[f'| {n} | `{i}` | `{c}` | `effets/T_Effet_{i}.png` |' for i,n,c in EFF]+['','`Heal` et `Push` ne sont pas dans `EArcStatus`.','','## Sorts et attaques de base','','| Sort | Classe | Effets à montrer | Fichier |','|---|---|---|---|']
-    L+=[f"| {n} | {k} | {', '.join(f) or '-'} | `sorts/T_Sort_{i}.png` |" for i,k,n,e,f,u in S]+['','## Bonus','']+[f'- {n} : `bonus/T_Bonus_{i}.png` (`{c}`)' for i,n,c in B]
+    L+=[f"| {n} | {k} | {', '.join(f) or '-'} | `sorts/T_Sort_{i}.png` |" for i,k,n,e,f,u in S]+['','## Améliorations et variantes','','Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/ameliorations.py echo_givre`.','','| Sort | Images |','|---|---|']+[f"| {n} | {', '.join(f'`ameliorations/T_Amel_{u}.png`' for u in us)} |" for i,k,n,e,f,us in S if us]+['','## Bonus','']+[f'- {n} : `bonus/T_Bonus_{i}.png` (`{c}`)' for i,n,c in B]
     L+=['','## Portraits','','`portraits/T_Portrait_<classe>.png`, plus `_touche`, `_content` et `_mort`. Le bas est découpé pour un hexagone pointe en haut, centré dans l’image, de rayon 0,364 fois sa largeur. Le chapeau et le plumet débordent en haut.']
     open(f'{R}/LISTE.md','w').write('\n'.join(L)+'\n')
     m=[f for f in set(fichiers(J)) if not os.path.exists(f'{R}/{f}')]; print(len(set(fichiers(J))),'fichiers listés, manquants :',m)

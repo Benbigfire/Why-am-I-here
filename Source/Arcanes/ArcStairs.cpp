@@ -19,21 +19,8 @@ void AArcStairs::BeginPlay()
 	Super::BeginPlay();
 	if (GetNetMode() == NM_DedicatedServer) return;
 
-	const FLinearColor Frame(0.22f, 0.2f, 0.19f);
 	const FLinearColor Glow(0.35f, 0.85f, 1.f);
-	// encadrement de pierre
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(0, 170, 15), FVector(3.8f, 0.4f, 0.3f), FRotator::ZeroRotator, Frame);
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(0, -170, 15), FVector(3.8f, 0.4f, 0.3f), FRotator::ZeroRotator, Frame);
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(170, 0, 15), FVector(0.4f, 3.0f, 0.3f), FRotator::ZeroRotator, Frame);
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(-170, 0, 15), FVector(0.4f, 3.0f, 0.3f), FRotator::ZeroRotator, Frame);
-	// marches qui s'enfoncent dans le noir (de plus en plus sombres)
-	for (int32 i = 0; i < 5; ++i)
-	{
-		const float K = 1.f - i * 0.2f;
-		const float W = 3.0f - i * 0.15f;
-		Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(-120 + i * 55.f, 0, 3 - i * 0.4f), FVector(0.55f, W, 0.03f), FRotator::ZeroRotator, Frame * (0.6f * K));
-	}
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(120, 0, 1), FVector(0.9f, 3.0f, 0.02f), FRotator::ZeroRotator, FLinearColor(0.005f, 0.005f, 0.01f));
+	// les marches sont dans le décor (ArcMapCore) ; ici, le cercle où le groupe se réunit
 	// anneau runique qui tourne et colonne de lumière visible de loin
 	for (int32 i = 0; i < 8; ++i)
 	{

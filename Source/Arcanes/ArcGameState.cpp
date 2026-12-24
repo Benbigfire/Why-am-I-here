@@ -37,6 +37,8 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, Floor);
 	DOREPLIFETIME(AArcGameState, bTreasureFound);
 	DOREPLIFETIME(AArcGameState, bStairsOpen);
+	DOREPLIFETIME(AArcGameState, Room);
+	DOREPLIFETIME(AArcGameState, OpenGate);
 	DOREPLIFETIME(AArcGameState, OnStairs);
 	DOREPLIFETIME(AArcGameState, NeededOnStairs);
 	DOREPLIFETIME(AArcGameState, ChoiceSeconds);

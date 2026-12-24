@@ -340,7 +340,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		}
 		const bool bHeroVictim = Team == EArcTeam::Heroes;
 		FLinearColor Col = bHeroVictim ? FLinearColor(1.f, 0.3f, 0.25f) : (H.Element != EArcElement::None ? Arc::ElementColor(H.Element) : FLinearColor(1.f, 0.9f, 0.7f));
-		if (GS && (!H.bDot || Amount >= 3.f))
+		if (GS && !IsServant() && (!H.bDot || Amount >= 3.f))
 		{
 			GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), GetVisualHeight() * 0.5f),
 				FString::FromInt(int32(Amount)), Col, Amount >= 40.f);

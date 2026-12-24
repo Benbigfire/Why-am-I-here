@@ -179,6 +179,68 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); }));
 	}
 
+	void AddNecromancer(TArray<FArcUpgradeDef>& O)
+	{
+		O.Add(Better(TEXT("relever"), TEXT("legion"), TEXT("Légion"), TEXT("Deux morts de plus se lèvent à chaque lancer."),
+			[](FArcAbility& A) { A.Count += 2; }));
+		O.Add(After(TEXT("legion"), Better(TEXT("relever"), TEXT("heros_dechu"), TEXT("Héros déchu"), TEXT("Un héros tombé avant toi se lève avec eux."),
+			[](FArcAbility& A) { A.Perk.bHeroes = true; })));
+		O.Add(Variant(TEXT("relever"), TEXT("archers_os"), TEXT("Archers d'os"), TEXT("Que des squelettes archers, un de plus : ils tirent de loin."),
+			[](FArcAbility& A) { A.Servant = EArcServant::Archers; A.Count += 1; }));
+
+		O.Add(Better(TEXT("lance_sang"), TEXT("trident_sang"), TEXT("Trident de sang"), TEXT("Trois lances en éventail pour le même prix."),
+			[](FArcAbility& A) { A.Count = 3; A.SpreadDeg = 12; A.Damage *= 0.8f; }));
+		O.Add(Better(TEXT("lance_sang"), TEXT("soif_sans_fin"), TEXT("Soif sans fin"), TEXT("Un ennemi tué par la lance te rend 6 % de ta vie."),
+			[](FArcAbility& A) { A.Perk.KillLife = 0.06f; }));
+		O.Add(Variant(TEXT("lance_sang"), TEXT("lance_os"), TEXT("Lance d'os"), TEXT("Elle ne coûte plus de vie et étourdit, mais n'en rend plus."),
+			[](FArcAbility& A) { A.LifeCost = 0; A.Leech = 0; A.Bleed = 0; A.Stun = 0.7f; A.bHeavy = true; A.Color = FLinearColor(0.85f, 0.78f, 0.62f); }));
+
+		O.Add(Better(TEXT("mare_sang"), TEXT("mare_fidele"), TEXT("Mare fidèle"), TEXT("La mare te suit partout."),
+			[](FArcAbility& A) { A.Perk.bFollow = true; }));
+		O.Add(Better(TEXT("mare_sang"), TEXT("geyser_sang"), TEXT("Geyser de sang"), TEXT("À la fin, la mare explose sous les ennemis."),
+			[](FArcAbility& A) { A.Perk.EndBlast = 95; A.Perk.EndBlastRadius = 560; A.Perk.EndBlastStun = 0.6f; }));
+		O.Add(Variant(TEXT("mare_sang"), TEXT("mare_peste"), TEXT("Mare de peste"), TEXT("Plus large et gratuite, elle empoisonne mais ne rend plus de vie."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Poison); A.ZoneKind = EArcZoneKind::Toxic; A.LifeCost = 0; A.LifeGain = 0; A.Damage = 0; A.Radius = 720; A.ZoneDuration = 11; }));
+
+		O.Add(Better(TEXT("sacrifice"), TEXT("eclats_os"), TEXT("Éclats d'os"), TEXT("Chaque serviteur qui éclate lance 3 os vers les ennemis."),
+			[](FArcAbility& A) { A.Perk.Split = 3; }));
+		O.Add(Better(TEXT("sacrifice"), TEXT("retour_tombe"), TEXT("Retour de la tombe"), TEXT("Une chance sur trois qu'un serviteur sacrifié se relève."),
+			[](FArcAbility& A) { A.Perk.RiseAgain = 0.34f; }));
+		O.Add(Variant(TEXT("sacrifice"), TEXT("offrande"), TEXT("Offrande"), TEXT("Pas d'explosion : tu manges tes serviteurs et reprends leur vie."),
+			[](FArcAbility& A) { A.Perk.bDevour = true; A.LifeGain = 0.15f; A.Damage = 0; }));
+
+		O.Add(Better(TEXT("morsure"), TEXT("triple_croc"), TEXT("Triple croc"), TEXT("Le livre mord trois fois de suite."),
+			[](FArcAbility& A) { A.Hits = 3; }));
+		O.Add(Better(TEXT("morsure"), TEXT("glouton"), TEXT("Glouton"), TEXT("Un ennemi croqué te rend 8 % de ta vie."),
+			[](FArcAbility& A) { A.Perk.KillLife = 0.08f; }));
+		O.Add(Variant(TEXT("morsure"), TEXT("livre_fugueur"), TEXT("Livre fugueur"), TEXT("Le livre part croquer 5 ennemis tout seul, puis revient."),
+			[](FArcAbility& A) { A.Form = EArcForm::Projectile; A.Speed = 1700; A.Size = 48; A.Life = 1.2f; A.Bounces = 4; A.Damage = 34; A.Cooldown = 5; A.Perk.bReturn = true; }));
+
+		O.Add(Better(TEXT("vol_livre"), TEXT("vol_long"), TEXT("Vol de nuit"), TEXT("Le vol dure deux secondes de plus."),
+			[](FArcAbility& A) { A.ZoneDuration += 2; }));
+		O.Add(Better(TEXT("vol_livre"), TEXT("pique"), TEXT("Atterrissage brutal"), TEXT("Le livre claque au sol en arrivant et repousse tout autour."),
+			[](FArcAbility& A) { A.Perk.EndBlast = 50; A.Perk.EndBlastRadius = 430; }));
+		O.Add(Variant(TEXT("vol_livre"), TEXT("vol_peste"), TEXT("Pages empoisonnées"), TEXT("Il mord moins fort, mais sème du poison sur tout ton trajet."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Poison); A.Damage *= 0.6f; A.Leech = 0; A.bLeaveZone = true; A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = 210; A.LeaveDuration = 5; }));
+
+		O.Add(Better(TEXT("festin"), TEXT("grand_appetit"), TEXT("Grand appétit"), TEXT("Le livre dévore les boss dès un quart de leur vie."),
+			[](FArcAbility& A) { A.DevourBoss = 0.25f; }));
+		O.Add(Better(TEXT("festin"), TEXT("longue_digestion"), TEXT("Longue digestion"), TEXT("Le titan zombie reste 8 secondes de plus."),
+			[](FArcAbility& A) { A.ServantLife += 8; }));
+		// une par boss, gagnée en le dévorant ; la dernière remplace les autres
+		auto Trophy = [&O](const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, EArcTitan T)
+		{
+			FArcUpgradeDef U = Variant(TEXT("festin"), Id, Name, Desc, [T](FArcAbility& A) { A.Titan = T; });
+			U.bTrophy = true;
+			O.Add(U);
+		};
+		Trophy(TEXT("titan_matriarche"), TEXT("Matriarche zombie"), TEXT("Elle sort du sol et fouette tout de ses tentacules."), EArcTitan::Matriarche);
+		Trophy(TEXT("titan_micacael"), TEXT("Micacaël zombie"), TEXT("Il marche sur les ennemis et les écrase."), EArcTitan::Micacael);
+		Trophy(TEXT("titan_forge"), TEXT("Maître de forge zombie"), TEXT("Sa masse laisse le sol en feu."), EArcTitan::Forge);
+		Trophy(TEXT("titan_conservateur"), TEXT("Conservateur zombie"), TEXT("Il étourdit longtemps tout ce qu'il frappe."), EArcTitan::Conservateur);
+		Trophy(TEXT("titan_vorgath"), TEXT("Vorgath zombie"), TEXT("Le dragon mort crache du feu devant lui."), EArcTitan::Vorgath);
+	}
+
 	void AddMusician(TArray<FArcUpgradeDef>& O)
 	{
 		O.Add(Better(TEXT("danse"), TEXT("bis"), TEXT("Bis !"), TEXT("Le morceau est joué deux fois : la danse dure plus longtemps."),
@@ -228,6 +290,7 @@ namespace ArcUpgrades
 		else if (ClassId == TEXT("mage")) ArcUpgradeTable::AddMage(O);
 		else if (ClassId == TEXT("clerc")) ArcUpgradeTable::AddCleric(O);
 		else if (ClassId == TEXT("archer")) ArcUpgradeTable::AddArcher(O);
+		else if (ClassId == TEXT("necromancien")) ArcUpgradeTable::AddNecromancer(O);
 		else if (ClassId == TEXT("musicien")) ArcUpgradeTable::AddMusician(O);
 		ArcUpgradeTable::AddCommon(O);
 		return O;
@@ -235,7 +298,7 @@ namespace ArcUpgrades
 
 	bool CanOffer(const FArcUpgradeDef& U, const TArray<FArcUpgradeDef>& All, const TArray<FName>& Spells, const TArray<FName>& Owned, bool bCoop)
 	{
-		if (Owned.Contains(U.Id) || !Spells.Contains(U.For)) return false;
+		if (U.bTrophy || Owned.Contains(U.Id) || !Spells.Contains(U.For)) return false;
 		if (U.bCoop && !bCoop) return false;
 		if (!U.After.IsNone() && !Owned.Contains(U.After)) return false;
 		if (!U.Without.IsNone() && Owned.Contains(U.Without)) return false;

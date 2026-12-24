@@ -63,6 +63,7 @@ public:
 	TArray<AArcPlayerController*> Controllers() const;
 
 	void AddTestPlayer();
+	bool bBotsChoose = true; // faux : l'essai des cartes choisit à la place des joueurs simulés
 
 	/** Crée la caméra de groupe si ce monde n'en a pas (nouvelle partie, nouveau joueur). */
 	void EnsureCamera();

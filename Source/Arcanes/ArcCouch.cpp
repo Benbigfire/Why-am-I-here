@@ -246,7 +246,7 @@ void UArcCouch::DriveBots(float Time)
 		if (!H) continue;
 		PC->SetAutoCast(true); // il se bat aussi : la visée et les sorts automatiques s'essaient sans manette
 		if (H->NeedsClassChoice()) H->ChooseClass(i);
-		else if (H->GetOffers().Num() > 0) H->ChooseOffer(0);
+		else if (bBotsChoose && H->GetOffers().Num() > 0) H->ChooseOffer(0);
 		// grands allers-retours : assez loin pour couper l'écran, puis retour pour le recoller
 		H->SetStickMove(FVector2D(FMath::Sin(Time * 0.25f + i * 2.f), 0.35f * FMath::Cos(Time * 0.4f + i)));
 	}

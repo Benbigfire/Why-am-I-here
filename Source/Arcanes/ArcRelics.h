@@ -98,7 +98,7 @@ private:
 	int32 HeartFloor = 0;
 
 	int32 Earned = 0; // sans le bonus de la tirelire
-	float Change = 0.f; // demi-pièces de la tirelire
+	float Change = 0.f; // fractions de pièce de la tirelire
 	double ThunderReadyAt = 0.0;
 	double LastHurt = 0.0;
 	float LastHealth = 0.f;

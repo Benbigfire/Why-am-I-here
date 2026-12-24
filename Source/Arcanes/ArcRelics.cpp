@@ -23,7 +23,7 @@ namespace ArcRelics
 			{ TEXT("Soupe"), TEXT("Soupe tiède"), TEXT("Après 4 secondes sans être touché, ta vie remonte toute seule."), PriceSmall, FLinearColor(0.5f, 0.9f, 0.35f) },
 			{ TEXT("Ressorts"), TEXT("Semelles à ressort"), TEXT("Tu cours 10 % plus vite et tu peux rouler deux fois plus souvent."), PriceSmall, FLinearColor(0.7f, 1.f, 0.45f) },
 			{ TEXT("Champignon"), TEXT("Gros champignon"), TEXT("Ta vie maximale augmente de 25 %."), PriceSmall, FLinearColor(1.f, 0.35f, 0.4f) },
-			{ TEXT("Tirelire"), TEXT("Tirelire"), TEXT("Tu gagnes moitié plus de pièces jusqu'à la fin de la partie."), PriceSmall, FLinearColor(1.f, 0.55f, 0.7f) },
+			{ TEXT("Tirelire"), TEXT("Tirelire"), TEXT("Tu gagnes 15 % de pièces en plus jusqu'à la fin de la partie."), PriceSmall, FLinearColor(1.f, 0.55f, 0.7f) },
 			{ TEXT("Ficelle"), TEXT("Ficelle de copains"), TEXT("Près d'un allié, tu reçois 25 % de dégâts en moins."), PriceSmall, FLinearColor(1.f, 0.5f, 0.65f), true },
 			{ TEXT("Paratonnerre"), TEXT("Paratonnerre"), TEXT("Quand on te frappe, la foudre tombe sur l'attaquant (toutes les 3 secondes)."), PriceMid, FLinearColor(1.f, 0.88f, 0.25f) },
 			{ TEXT("Couvercle"), TEXT("Couvercle de casserole"), TEXT("Bloque un coup tout seul, toutes les 12 secondes."), PriceMid, FLinearColor(0.65f, 0.75f, 0.9f) },
@@ -88,7 +88,7 @@ bool UArcRelicBag::IsReady(FName Id) const
 void UArcRelicBag::AddGold(int32 Amount)
 {
 	Earned += Amount;
-	Change += Amount * (Has(TEXT("Tirelire")) ? 1.5f : 1.f);
+	Change += Amount * (Has(TEXT("Tirelire")) ? 1.15f : 1.f);
 	const int32 Whole = FMath::FloorToInt32(Change);
 	Change -= Whole;
 	Gold += Whole;

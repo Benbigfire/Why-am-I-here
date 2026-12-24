@@ -15,3 +15,6 @@ réglées en « profondeur » (`Depth`), qui ne dépend pas du nombre de salles 
 Hypothèses : une carte rend un héros 12 % plus fort (`NewCard`, mesuré sur les améliorations de sorts en manches simulées), contre
 6 % avant ; le magasin n'est pas compté.
 Les valeurs des ennemis et la table des apparitions sont recopiées du jeu en haut du fichier : les tenir à jour.
+
+Le 24 décembre, Benjamin a demandé beaucoup moins d'ennemis : `RoomShare` est passé de 0,75 à 0,45 à la main, 40 % en dessous de ce que
+vise `Judge`. Ne pas reprendre le résultat de `grimper` sans abaisser d'abord ses cibles d'ennemis.

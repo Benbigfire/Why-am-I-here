@@ -1,4 +1,5 @@
 #include "ArcArena.h"
+#include "Arcanes.h"
 #include "ArcClay.h"
 #include "ArcGalerie.h"
 #include "ArcMapCore.h"
@@ -84,7 +85,11 @@ void AArcArena::Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, floa
 
 void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint)
 {
-	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d"), Name, *Tint.ToFColor(false).ToHex(), RoomAt(At)))); // un lot par salle : celles qu'on ne voit pas ne sont pas dessinées
+	// Rien de visible ne reçoit l'ombre du sol ni celle de la façade : les dessiner pour la lune doublait leur coût.
+	const int32 Room = RoomAt(At);
+	const FString Piece(Name);
+	const bool bShadow = !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && At.Z > ArcMap::FMap::RoomZ(Room) - 200.f;
+	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : celles qu'on ne voit pas ne sont pas dessinées
 	if (!I)
 	{
 		UStaticMesh* M = UArcModel::Mesh(Name, TEXT("corps"));
@@ -93,6 +98,8 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 		I->SetStaticMesh(M);
 		I->SetMobility(EComponentMobility::Movable);
 		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		I->SetCastShadow(bShadow);
+		UArcDeck::Simplify(I);
 		I->SetupAttachment(RootComponent);
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), I);
 		Arc::SetColor(MID, Tint, 0.f);
@@ -151,7 +158,13 @@ void AArcArena::BuildGeometry()
 	const FMap& M = CurrentMap();
 	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
+	if (bClay && UArcDeck::IsFast() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"))->GetNumLODs() < 2)
+	{
+		UE_LOG(LogArcanes, Warning, TEXT("Modèles sans version allégée : lancer Art/alleger.py, sinon la Steam Deck perd en fluidité"));
+	}
+
 	Dark = MakeISM(TEXT("Cube"), Th.Wall * 0.25f);
+	Dark->SetCastShadow(false); // sous les pavés
 	Stone = MakeISM(TEXT("Cube"), Th.Stone);
 	Blocker = MakeISM(TEXT("Cube"), FLinearColor::Black);
 	Blocker->SetVisibility(false);
@@ -313,6 +326,7 @@ void AArcArena::BuildLighting()
 	Moon->SetLightColor(Th.Moon);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
+	if (UArcDeck::IsFast()) Moon->SetDynamicShadowDistanceMovableLight(6500.f); // la salle et sa voisine, pas toute la tour ; ombres plus nettes
 	Moon->SetShadowAmount(0.65f); // l'ombre d'un mur ne doit pas faire un trou noir dans le sol
 	Moon->RegisterComponent();
 

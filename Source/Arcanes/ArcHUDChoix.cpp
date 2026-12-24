@@ -428,14 +428,19 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 	{
 		// un autre joueur choisit : on sait qui, et pourquoi le jeu est arrêté
 		TArray<const AArcHero*> Who;
-		for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) if (*It != Me && It->IsChoosing()) Who.Add(*It);
+		for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
+		{
+			const bool bReads = It->IsReading() && !It->IsLocallyControlled() && !AnySheetOpen();
+			if (*It != Me && (It->IsChoosing() || bReads)) Who.Add(*It);
+		}
 		if (Who.Num() == 0 || !GetWorld()->IsPaused()) return;
 		const float Faces = Who.Num() * 84.f, W = 560.f + Faces, X = Mx - W * 0.5f * U, Cy = 290.f * U;
 		Piece(TEXT("bandeau"), X, Cy - 50 * U, W * U, 100.f * U);
 		for (int32 i = 0; i < Who.Num(); ++i) DrawFace(Who[i], X + (56.f + i * 84.f) * U, Cy, 76.f * U, Who[i]->GetPlayerColor());
 		const float Tx = X + (Faces + 20.f + (W - Faces - 40.f) * 0.5f) * U;
 		Say(Who.Num() > 1 ? FString::Printf(TEXT("%d joueurs"), Who.Num()) : Who[0]->GetDisplayName(), Tx, Cy - 18 * U, 34.f * U, Who.Num() > 1 ? ChoixBone : Who[0]->GetPlayerColor(), 0.5f, true, 510.f * U);
-		FString Wait = Who.Num() > 1 ? TEXT("choisissent leur capacité") : TEXT("choisit sa capacité");
+		const bool bAllRead = !Who.ContainsByPredicate([](const AArcHero* H) { return H->IsChoosing(); });
+		FString Wait = bAllRead ? (Who.Num() > 1 ? TEXT("lisent leur fiche") : TEXT("lit sa fiche")) : (Who.Num() > 1 ? TEXT("choisissent leur capacité") : TEXT("choisit sa capacité"));
 		if (G && G->ChoiceSeconds > 0) Wait += FString::Printf(TEXT("  ·  encore %d s"), G->ChoiceSeconds);
 		Say(Wait, Tx, Cy + 21 * U, 23.f * U, ChoixSoft, 0.5f, false, 510.f * U, true);
 		return;

@@ -279,6 +279,9 @@ void AArcHUD::DrawHUD()
 		Txt(F.Text, S.X, S.Y, C, F.bBig ? MediumPx : SmallPx, (F.bBig ? 1.2f : 1.05f) * U * Pop, true);
 	}
 
+	// une fiche ouverte : le jeu arrêté s'assombrit derrière, l'ATH reste net
+	if (AnySheetOpen()) DrawRect(FLinearColor(0.004f, 0.002f, 0.007f, 0.5f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+
 	// le titre du menu prend la place du haut, dès l'image où il s'ouvre (bMenuOpen ne change qu'à la fin de celle-ci)
 	const auto MustChoose = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
 	const bool bMenuNow = bShared ? CouchPCs.ContainsByPredicate([&](const AArcPlayerController* P) { return MustChoose(P->GetHero()); }) : MustChoose(Me);

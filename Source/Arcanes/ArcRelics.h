@@ -70,7 +70,7 @@ public:
 	static constexpr float RecycleReach = 210.f;
 
 	/** Bouton d'achat enfoncé (celui de la roulade). Vrai s'il sert à acheter : le héros ne roule pas. */
-	bool PressBuy();
+	bool PressBuy(bool bShop = true);
 	void ReleaseBuy() { Holding = INDEX_NONE; Recycling.Reset(); Held = 0.f; }
 	/** Avancement de l'appui, 0 à 1. */
 	float GetHold() const { return Holding == INDEX_NONE && !Recycling.IsValid() ? 0.f : FMath::Clamp(Held / HoldTime, 0.f, 1.f); }

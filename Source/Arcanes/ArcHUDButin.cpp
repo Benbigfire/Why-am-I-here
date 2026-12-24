@@ -74,9 +74,10 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 		// à côté plutôt que sur un héros ou un coffre ; elle glisse d'une place à l'autre
 		const ArcLootPlace::FBoxF Item = { float(S.X) - 62.f * U, float(S.Y), float(S.X) + 62.f * U, FMath::Max(float(S.Y) + 40.f * U, float(Project(Near->GetActorLocation() - FVector(0, 0, 55)).Y)) };
 		const float Gap = 10.f * U;
+		const float Right = !bCouch && IsSheetOpen(H) ? Canvas->ClipX - 575.f * U : Canvas->ClipX; // sa grande fiche tient la droite
 		const int32 Was = Tag.Side;
-		Tag.Side = ArcLootPlace::Choose(Was, Item, W, Hh, Gap, Canvas->ClipX, Canvas->ClipY, Bodies);
-		const ArcLootPlace::FBoxF Up = ArcLootPlace::Spot(0, Item, W, Hh, Gap, Canvas->ClipX, Canvas->ClipY), To = ArcLootPlace::Spot(Tag.Side, Item, W, Hh, Gap, Canvas->ClipX, Canvas->ClipY);
+		Tag.Side = ArcLootPlace::Choose(Was, Item, W, Hh, Gap, Right, Canvas->ClipY, Bodies);
+		const ArcLootPlace::FBoxF Up = ArcLootPlace::Spot(0, Item, W, Hh, Gap, Right, Canvas->ClipY), To = ArcLootPlace::Spot(Tag.Side, Item, W, Hh, Gap, Right, Canvas->ClipY);
 		const FVector2D Goal(To.X0 - Up.X0, To.Y0 - Up.Y0);
 		const float Dt = GetWorld()->GetDeltaSeconds();
 		Tag.Shift = Was < 0 ? Goal : FMath::Vector2DInterpTo(Tag.Shift, Goal, Dt, 10.f);

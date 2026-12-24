@@ -30,7 +30,7 @@ namespace
 {
 	const float ShotTimes[] = { 0.05f, 0.12f, 0.2f, 0.32f, 0.5f, 0.85f };
 	constexpr float SceneLen = 1.5f;
-	const FVector Aim(520.f, 0.f, 0.f);
+	const FVector VitrineAim(520.f, 0.f, 0.f);
 }
 
 AArcVitrine::AArcVitrine()
@@ -95,7 +95,7 @@ void AArcVitrine::Play(const FString& Name)
 	while (Cut > 0 && FChar::IsDigit(Name[Cut - 1])) --Cut;
 	const FString Kind = Name.Left(Cut);
 	const int32 N = Cut < Name.Len() ? FCString::Atoi(*Name.Mid(Cut)) : 0;
-	const FVector Ground = ArcRules::GroundPoint(W, Home + Aim * 0.8f + FVector(0, 0, 100));
+	const FVector Ground = ArcRules::GroundPoint(W, Home + VitrineAim * 0.8f + FVector(0, 0, 100));
 	const FVector Mid = Ground + FVector(0, 0, 60);
 	const FLinearColor Col = Arc::ElementColor(EArcElement(FMath::Clamp(N, 0, 7)));
 
@@ -131,7 +131,7 @@ void AArcVitrine::Play(const FString& Name)
 	else if (Kind == TEXT("butin"))
 	{
 		const TArray<FArcItemDef>& All = ArcData::Items();
-		AArcPickup::Toss(W, Home + Aim * 0.4f, Ground, EArcPickupKind::Item, All[FMath::Clamp(N, 0, All.Num() - 1)].Id);
+		AArcPickup::Toss(W, Home + VitrineAim * 0.4f, Ground, EArcPickupKind::Item, All[FMath::Clamp(N, 0, All.Num() - 1)].Id);
 	}
 	else if (Kind == TEXT("burst")) AArcFx::Burst(W, Mid, 200.f, Col);
 	else if (Kind == TEXT("ring")) AArcFx::Ring(W, Ground, 320.f, Col);
@@ -151,7 +151,7 @@ void AArcVitrine::Play(const FString& Name)
 	else if (Name.StartsWith(TEXT("tenue-")))
 	{
 		H->DebugWear(Name.Mid(6));
-		H->TeleportTo(Home + Aim * 0.7f, FRotator(0.f, 150.f, 0.f), false, true); // au centre de l'image, de trois quarts face
+		H->TeleportTo(Home + VitrineAim * 0.7f, FRotator(0.f, 150.f, 0.f), false, true); // au centre de l'image, de trois quarts face
 	}
 	else if (PlayUpgrade(H, FName(*Name), Ground)) {}
 	else
@@ -193,7 +193,7 @@ void AArcVitrine::Tick(float DeltaSeconds)
 		Home = H->GetActorLocation();
 		Cam = W->SpawnActor<ACameraActor>();
 		const FVector Off = FVector(-1118.f, 0.f, 1658.f) * Zoom;
-		Cam->SetActorLocationAndRotation(Home + Aim * 0.7f + Off, (-Off).Rotation());
+		Cam->SetActorLocationAndRotation(Home + VitrineAim * 0.7f + Off, (-Off).Rotation());
 		Cam->GetCameraComponent()->SetFieldOfView(55.f);
 		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
 		if (PC->GetHUD()) PC->GetHUD()->bShowHUD = false;

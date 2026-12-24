@@ -185,7 +185,7 @@ void AArcHUD::DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoos
 	for (int32 i = 0; i < N; ++i)
 	{
 		AArcHero* H = Heroes[i];
-		if (!H || H->IsDead()) continue;
+		if (!H || H->IsDead() || (bCouch && IsSheetOpen(H))) continue; // la fiche du personnage a pris la place
 		if (const FArcRelicDef* D = Shop->RelicAt(Shop->StandNear(*H)))
 		{
 			const float Y = Canvas->ClipY - (bCouch ? 404.f : 412.f) * U;

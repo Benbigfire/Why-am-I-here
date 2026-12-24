@@ -47,8 +47,9 @@ public:
 	void OnFloorChanged(int32 NewFloor);
 
 	// fiche du personnage : ArcHUDFiche.cpp
-	/** Croix droite (1) ou gauche (-1) : ouvre, tourne la page, ferme. */
+	/** Croix droite (1) ou gauche (-1) : ouvre, tourne la page, ferme. Le jeu est en pause tant qu'une fiche est ouverte. */
 	void TurnSheet(AArcHero* H, int32 Step);
+	void CloseSheet(AArcHero* H) { SetSheetPage(H, INDEX_NONE); }
 	bool IsSheetOpen(const AArcHero* H) const;
 	static TArray<FArcSheetLine> SheetLines(const AArcHero& H, bool bPad);
 
@@ -108,8 +109,10 @@ private:
 	void DrawRelicCard(AArcHero* H, float Cx, float Y, const struct FArcRelicDef& D, float Fade);
 	/** Fait glisser la fiche de ce joueur à côté des héros qu'elle cacherait ; à défaut, son fond devient transparent. */
 	void MoveRelicCard(const AArcHero* H, float Home, float Y, float Dt);
-	struct FSheet { int32 Page = INDEX_NONE; float Slide = 0.f; float Tall = 0.f; float Fade = 1.f; }; // Tall : hauteur mesurée à l'image d'avant
+	struct FSheet { int32 Page = INDEX_NONE; float Slide = 0.f; float Tall = 0.f; }; // Tall : hauteur mesurée à l'image d'avant
 	TMap<TWeakObjectPtr<AArcHero>, FSheet> Sheets;
+	void SetSheetPage(AArcHero* H, int32 Page);
+	bool AnySheetOpen() const;
 	void DrawSheets(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoosing);
 	void DrawBigSheet(AArcHero* H, FSheet& S);
 	void DrawSmallSheet(AArcHero* H, FSheet& S, float Cx, float SeatW);

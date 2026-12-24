@@ -16,6 +16,7 @@
 #include "ArcSound.h"
 #include "ArcVoix.h"
 #include "ArcIntro.h"
+#include "ArcPlayerController.h"
 #include "ArcAim.h"
 #include "ArcModel.h"
 #include "ArcNecro.h"
@@ -79,6 +80,7 @@ void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 	DOREPLIFETIME(AArcHero, Spells);
 	DOREPLIFETIME(AArcHero, BaseElement);
 	DOREPLIFETIME(AArcHero, bChoosing);
+	DOREPLIFETIME(AArcHero, bReading);
 	DOREPLIFETIME(AArcHero, Upgrades);
 	DOREPLIFETIME(AArcHero, Equipped);
 	DOREPLIFETIME(AArcHero, Level);
@@ -871,6 +873,27 @@ void AArcHero::TakeOffer(FName Packed)
 void AArcHero::ChooseForMe()
 {
 	if (HasAuthority() && Offers.Num() > 0) ServerChooseOffer_Implementation(0);
+}
+
+void AArcHero::ServerSetReading_Implementation(bool bOn)
+{
+	if (bReading == bOn) return;
+	bReading = bOn;
+	ForceNetUpdate(); // comme pour un choix : le temps du jeu va s'arrêter
+	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->UpdateChoicePause();
+}
+
+void AArcHero::StopReading()
+{
+	if (!HasAuthority() || !bReading) return;
+	bReading = false; // UpdateChoicePause rendra la main à l'image suivante
+	ForceNetUpdate();
+	ClientStopReading();
+}
+
+void AArcHero::ClientStopReading_Implementation()
+{
+	if (AArcPlayerController* PC = Cast<AArcPlayerController>(GetController())) PC->CloseSheet();
 }
 
 void AArcHero::OffersChanged()

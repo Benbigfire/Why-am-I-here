@@ -268,6 +268,86 @@ def archer(A):
     for x,z,a in HB: pic(e,(x,0,z),(0,a,0),.07,.27,lu(VENIN,.4),8)
     for x,z in((-.06,.12),(-.08,-.16),(.16,-.66)): goutte(e,(x,0,z-.06),.05,lu(VENIN,.5))
     communs(A,.9,.66)
+# ---------------------------------------------------------------- MUSICIEN
+FETE=['#e8345a','#ffb02a','#1fb09a','#f4722a','#f06ab8','#7cc23a']
+def petite_note(p,loc,r,m,rot=0,s=1.):
+    e=empty('nt',p,loc,(0,rot,0),s); boule(e,(0,0,-r),(r*.62,r*.45,r*.48),m,seg=10); etend(e,[(r*.48,0,-r),(r*.5,0,r*1.05)],r*.17,m); etend(e,[(r*.5,0,r),(r*.95,0,r*.55),(r*.9,0,0)],[r*.24,r*.2,.01],m)
+def petit_ane(p,loc,rot,s,d=0):
+    """la piñata en miniature, pendue par le dos"""
+    C=lambda i:mat(FETE[(i+d)%6],.85); e=empty('an',p,loc,rot,s)
+    for i in range(4): lathe([(.0005,-.06),(.13,-.06),(.155,.03),(.0005,.06)],C(i),e,loc=(-.15+.1*i,0,0),rot=(0,90,0),seg=12)
+    for x in(-.12,.12):
+        for y in(-.08,.08): cyl((x,y,-.2),.05,.055,.18,C(4 if x>0 else 1),e,seg=8)
+    boule(e,(.27,0,.15),(.11,.09,.13),C(2),seg=10); boule(e,(.35,0,.23),(.13,.085,.08),C(5),seg=10)
+    for q in(-1,1): pic(e,(.27,q*.05,.29),(q*-18,-14,0),.035,.17,C(4),8); boule(e,(.37,q*.08,.27),.025,void(),seg=6)
+    etend(e,[(0,0,.1),(0,0,.42)],.014,mat('#d8c090',.9))
+def musicien(A):
+    # danse
+    e=A('bis','body',(-.27,.5,.62))
+    for q in(-1,1):
+        g=empty('mr',e,(0,.03*q,0),(-8,q*30-14,0)); m=mat('#e8347a' if q<0 else '#1fae9a',.6); etend(g,[(0,0,-.34),(0,0,.12)],[.045,.035],wood()); boule(g,(0,0,.3),(.16,.15,.2),m); torus((0,0,.22),.145,.022,or_(),g); torus((0,0,.38),.14,.022,or_(),g)
+    e=A('danse_errante','head',(0,0,.12))
+    anneau(4,.74,0,lambda i,p,a:petite_note(e,(p[0],p[1],.08*(i%2)),.17,lu(FETE[i],.3),0))
+    e=A('chenille','body',(0,0,.13))
+    def f(i,p,a):
+        if i==0:
+            boule(e,(p[0],p[1],.05),.145,lu('#a8e03a',.12))
+            for q in(-1,1):
+                g=empty('y',e,(p[0],p[1],.05),(0,0,a)); boule(g,(q*.055,-.12,.05),.036,void(),seg=8); etend(g,[(q*.05,0,.12),(q*.09,-.02,.24)],.014,void()); boule(g,(q*.09,-.02,.26),.032,lu(JAUNE,.5),seg=8)
+        else: boule(e,(p[0],p[1],.03*(i%2)),.125-.003*i,mat('#7cc23a' if i%2 else '#4f9a2c',.7),seg=10)
+    anneau(13,.5,0,f)
+    # piñata
+    e=A('pinata','body',(.46,.24,.42)); petit_ane(e,(0,0,0),(0,0,-50),.85)
+    e=A('deux_pinatas','body',(-.5,.2,.42)); petit_ane(e,(0,0,0),(0,0,-130),.85,3)
+    e=A('bonbons','shield',(0,0,.1))
+    def f(i,p,a):
+        m=lu(FETE[i%6],.12); g=empty('b',e,p,(0,0,a)); etend(g,[(0,0,.02),(0,0,-.09)],.01,blanc()); boule(g,(0,0,-.13),(.075,.065,.065),m,seg=10)
+        for q in(-1,1): lathe([(.0005,-.02),(.06,.07),(.0005,.075)],m,g,loc=(q*.06,0,-.13),rot=(0,q*90,0),seg=8)
+    anneau(8,.55,0,f)
+    e=A('pinata_piment','body',(0,0,.44)); torus((0,0,.02),.36,.022,mat('#5a7a2a',.9),e)
+    def f(i,p,a): g=empty('pm',e,p,(0,0,a+90)); etend(g,[(0,0,.02),(.09,0,-.05),(.14,0,-.18),(.12,0,-.28)],[.05,.062,.045,.006],lu('#e0201a',.2)); boule(g,(-.01,0,.03),.036,mat('#4a8a2a',.7),seg=8)
+    anneau(12,.37,0,f)
+    # grito
+    e=A('courage','body',(.27,.5,.62),(-16,42,0)); etend(e,[(0,0,-.42),(0,0,.2)],.036,or_()); lathe([(.0005,.14),(.05,.16),(.085,.3),(.2,.46),(.185,.47),(.06,.33),(.0005,.3)],or_(),e,seg=14); cyl((0,0,-.45),.055,.03,.05,or_(),e,seg=8)
+    torus((.05,0,-.1),.1,.022,or_(),e,rot=(90,0,0),scale=(1,1.9,1)); poly([(-.02,.12),(-.3,.1),(-.24,-.02),(-.3,-.16),(-.02,-.12)],.03,mat('#c22e24',.9),e)
+    e=A('echo_montagne','shield',(0,0,.06)); lathe([(.29,0),(.25,.12),(.17,.27),(.1,.36)],mat('#6d7684',.9),e,seg=9,smooth=False); lathe([(.185,.24),(.15,.31),(.09,.43),(.0005,.5)],mat('#f4f8ff',.7),e,seg=9,smooth=False)
+    for x,y,h,r in((.27,.1,.3,.15),(-.26,.13,.26,.14)): lathe([(1,0),(.55,.5),(.0005,1)],mat('#7d8694',.9),e,loc=(x,y,0),scale=(r,r,h),seg=7,smooth=False); lathe([(.5,.58),(.0005,1.06)],mat('#f4f8ff',.7),e,loc=(x,y,0),scale=(r,r,h),seg=7,smooth=False)
+    e=A('a_tue_tete','head',(0,-.02,-.06))
+    for q in(-1,1):
+        for r,w in((.42,.036),(.54,.045)): etend(e,[(q*r*math.cos(t),0,r*math.sin(t)) for t in(-.6,-.3,0,.3,.6)],[.008,w,w,w,.008],lu('#ff5a2a' if r<.5 else JAUNE,.45))
+    # fiesta
+    e=A('buffet','shield',(0,-.02,.09))
+    lathe([(.0005,-.13),(.09,-.1),(.115,.02),(.08,.14),(.0005,.16)],mat('#e0982a',.8),e,loc=(.38,-.08,.1),seg=9)
+    for a in(-50,-20,15,48): pic(e,(.38,-.08,.22),(a*.4,a,0),.04,.22,mat('#4a9a3a',.8),6)
+    for x,y,r,c in((-.34,-.18,.1,'#f4722a'),(-.42,.0,.085,'#d8283a'),(-.27,-.33,.075,'#d8283a'),(.24,-.32,.08,'#8a3aa8'),(.32,-.27,.07,'#8a3aa8')): boule(e,(x,y,.05),r,mat(c,.45),seg=10)
+    etend(e,[(-.14,-.36,.02),(0,-.41,.07),(.15,-.36,.02)],[.02,.055,.018],mat('#ffd23a',.6))
+    e=A('fanfare','body',(-.08,.62,.46)); lathe([(.0005,-.13),(1,-.13),(1,.13),(.0005,.13)],mat('#c22e24',.7),e,rot=(90,0,0),scale=(.38,.38,1),seg=18)
+    for q in(-1,1): torus((0,q*.13,0),.38,.032,or_(),e,rot=(90,0,0)); lathe([(.0005,0),(.35,0),(.0005,.02)],blanc(),e,loc=(0,q*.135,0),rot=(q*-90,0,0),seg=16)
+    for q in(-1,1): etend(e,[(q*.1,.02,.28),(q*.24,.02,.58)],.02,wood()); boule(e,(q*.25,.02,.61),.05,blanc(),seg=8)
+    e=A('piste_folle','body',(0,0,.035)); anneau(12,.68,0,lambda i,p,a:box(p,(.2,.3,.045),lu(FETE[i%6],.3),e,rot=(0,0,a),bevel=.015))
+    # guitares : la même silhouette, une matière par élément ; face vers -Y, manche vers -X
+    S=.92; G=chars.contour_guitare(S)
+    def corps(e,cote,face,manche,k=1.,corde=None):
+        poly([(x*k,z*k) for x,z in G],.13*S,cote,e,bevel=.02); poly([(x*.95*k,z*.94*k) for x,z in G],.03,face,e,loc=(0,-.06,0),bevel=.008)
+        cyl((-.046,-.068,0),.07,.07,.02,void(),e,rot=(90,0,0),bevel=0); box((-.48,-.069,0),(.5,.05,.075),manche,e,bevel=.012); box((.25,-.08,0),(.03,.03,.14),manche,e,bevel=.006)
+        for i in(-1,0,1): etend(e,[(.25,-.1,i*.022),(-.7,-.1,i*.02)],.006,corde or blanc())
+    def tete(e,m): poly([(-.7,-.042),(-.88,-.07),(-.93,0),(-.88,.07),(-.7,.042)],.055,m,e,loc=(0,-.065,0),bevel=.012)
+    e=A('arme_feu','weapon'); corps(e,mat('#4a1a14',.8),lu(FEU,.3),mat('#2a1716',.9),corde=lu(JAUNE,.8)); flamme(e,(-.72,-.065,0),.36,.085,(0,-90,0))
+    for x,z,a in((.36,.02,90),(.27,.19,48),(.27,-.19,132),(.05,.21,8),(-.2,.17,-24)): flamme(e,(x*S,-.01,z),.34,.09,(0,a,0),s=1 if z>0 else -1)
+    e=A('arme_froid','weapon'); corps(e,mat('#3f9ad0',.35),lu(GIVRE,.2),lu(GLACE,.2),.96)
+    for x,z,a,l in((.33,.02,90,.3),(.27,.18,45,.34),(.27,-.18,135,.3),(.05,.19,5,.28),(-.2,.17,-30,.3),(-.2,-.17,-150,.26),(-.7,0,-90,.3),(-.7,.02,-50,.2),(-.7,-.02,-130,.2)): cristal(e,(x*S,-.03,z*S),(0,a,0),.08,l,lu(GLACE if l<.29 else GIVRE,.28))
+    e=A('arme_foudre','weapon')
+    poly([(-.1,.07),(-.16,.3),(.06,.16),(.36,.36),(.2,.08),(.42,.02),(.22,-.1),(.34,-.34),(.04,-.17),(-.2,-.24),(-.1,-.07)],.11,mat('#4a3f8a',.45,.2),e,bevel=.02); poly([(-.06,.05),(-.1,.21),(.06,.1),(.25,.24),(.13,.04),(.28,.0),(.13,-.06),(.22,-.22),(.03,-.1),(-.12,-.15),(-.06,-.05)],.04,lu(ECLAIR,.5),e,loc=(0,-.06,0),bevel=.01)
+    box((-.45,-.069,0),(.62,.05,.075),mat('#2a2648',.6),e,bevel=.012); eclair(e,(-.72,-.065,0),(0,-90,0),.34,.2,None,2)
+    for i in(-1,0,1): etend(e,[(.2,-.1,i*.022),(-.7,-.1,i*.02)],.006,lu(ECLAIR,.9))
+    e=A('arme_eau','weapon'); corps(e,lu(EAU,.15),lu('#4aa8f0',.15),mat('#1450b0',.4),corde=mat(ECUME,.3))
+    etend(e,[(-.68,-.065,0),(-.84,-.065,.02),(-.94,-.065,.12),(-.86,-.065,.2),(-.78,-.065,.13)],[.05,.065,.06,.045,.012],lu(EAU,.2))
+    for x,z,a in((.32,.05,75),(.2,.21,25),(.24,-.2,140),(-.18,.18,-20)): g=empty('v',e,(x*S,-.02,z),(0,a,0)); etend(g,[(0,0,-.03),(.02,0,.12),(.12,0,.2),(.17,0,.12)],[.08,.07,.045,.01],lu(EAU,.2)); boule(g,(.16,0,.11),.045,mat(ECUME,.3),seg=8)
+    e=A('arme_poison','weapon'); corps(e,mat(VENIN2,.6),mat('#8a5a9a',.6),mat('#3a2a3a',.8),corde=lu(VENIN,.7)); tete(e,mat(VENIN2,.6))
+    for x,z,r in((.2,.1,.06),(.22,-.1,.045),(.08,.14,.035),(-.18,-.08,.04)): boule(e,(x,-.075,z),(r,.03,r),lu(VENIN,.45),seg=8)
+    for x,z,a in((.33,.05,80),(.24,.2,40),(.02,.2,0),(-.2,.17,-25),(.24,-.2,140)): pic(e,(x*S,-.01,z),(0,a,0),.06,.22,lu(VENIN,.4),8)
+    for x in(.0,.12): goutte(e,(x,-.03,-.27),.05,lu(VENIN,.45))
+    communs(A,.86,.66)
 # ---------------------------------------------------------------- NÉCROMANCIEN
 def page(e,m):
     """la moitié du livre qu'il tient, repeinte ; e est au dos du livre, comme l'arme d'origine"""
@@ -284,7 +364,7 @@ def necromancien(A):
     e=A('arme_eau','weapon'); page(e,'#184a86')
     for i,(x,y) in enumerate(bord): g=empty('v',e,(x,y,.02),(0,-20,0)); etend(g,[(0,0,0),(-.02,0,.18),(-.13,0,.25),(-.2,0,.15)],[.085,.07,.045,.01],lu(EAU,.2)); boule(g,(-.19,0,.14),.045,mat(ECUME,.3),seg=8)
     e=A('arme_poison','weapon'); page(e,VENIN2); [pic(e,(x,y,.03),(0,-30,0),.065,.26,lu(VENIN,.4),8) for x,y in bord]; [boule(e,(x,y,.16),r,lu(VENIN,.5),seg=8) for x,y,r in((-.12,-.2,.05),(-.3,-.12,.04),(-.1,.22,.045))]
-HEROS={'guerrier':guerrier,'mage':mage,'clerc':clerc,'archer':archer,'necromancien':necromancien}
+HEROS={'guerrier':guerrier,'mage':mage,'clerc':clerc,'archer':archer,'necromancien':necromancien,'musicien':musicien}
 def modele(nom):
     if nom=='necromancien': import necro; return necro.necromancien()
     return getattr(chars,nom)()

@@ -51,6 +51,12 @@ namespace
 		{ TEXT("pluie_feu"), 0.f, 0.f, 0.12f },
 		{ TEXT("napalm"), 0.f, 0.f, 0.06f },
 		{ TEXT("incendiaire"), 0.f, 0.f, 0.05f },
+		{ TEXT("danse_errante"), 70.f, 5.f, 0.f },
+		{ TEXT("chenille"), 45.f, 0.f, 0.f },
+		{ TEXT("piste_folle"), 35.f, 0.f, 0.f },
+		{ TEXT("a_tue_tete"), 0.f, 0.f, 0.12f },
+		{ TEXT("pinata"), 0.f, 3.f, 0.f },
+		{ TEXT("deux_pinatas"), 0.f, 3.f, 0.f },
 	};
 
 	/** Les morceaux d'une même amélioration s'appellent id, id_2, id_3. */

@@ -562,7 +562,7 @@ namespace ArcData
 			Out.Insert({ TEXT("Heal"), TEXT("Soin"), A.bHealPct ? FString::Printf(TEXT("Rend %.0f %% de la vie%s"), A.Heal, bZone ? TEXT(" par seconde") : TEXT("")) : bZone ? FString::Printf(TEXT("Rend %.0f vie par seconde"), A.Heal) : FString::Printf(TEXT("Rend %.0f points de vie"), A.Heal), Green, bZone ? A.ZoneDuration : 0.f }, 0);
 		}
 		if (A.Leech > 0.f) Out.Add({ TEXT("Heal"), TEXT("Vol de vie"), FString::Printf(TEXT("Te rend %.0f %% des dégâts"), A.Leech * 100.f), Green, 0.f });
-		if (A.LifeGain > 0.f) Out.Add({ TEXT("Heal"), TEXT("Vie reprise"), FString::Printf(bZone ? TEXT("%.1f %% de ta vie par seconde et par ennemi") : TEXT("%.0f %% de ta vie par serviteur"), A.LifeGain * 100.f), Green, bZone ? A.ZoneDuration : 0.f });
+		if (A.LifeGain > 0.f) Out.Add({ TEXT("Heal"), TEXT("Vie reprise"), bZone ? FString::Printf(TEXT("%.1f %% de ta vie par seconde et par ennemi"), A.LifeGain * 100.f) : FString::Printf(TEXT("%.0f %% de ta vie par serviteur"), A.LifeGain * 100.f), Green, bZone ? A.ZoneDuration : 0.f });
 		if (A.LifeCost > 0.f) Out.Add({ TEXT("Bleeding"), TEXT("Prix du sang"), FString::Printf(TEXT("Coûte %.0f %% de ta vie"), A.LifeCost * 100.f), Arc::StatusUiColor(EArcStatus::Bleeding), 0.f });
 		if (A.SelfHeal > 0.f) Out.Add({ TEXT("Heal"), TEXT("Soin"), FString::Printf(TEXT("Te rend %.0f points de vie"), A.SelfHeal), Green, 0.f });
 		if (A.Push > 0.f) Out.Add({ TEXT("Push"), TEXT("Recul"), TEXT("Repousse les ennemis"), FLinearColor::FromSRGBColor(FColor(0xF0, 0xDF, 0xC0)), 0.f });

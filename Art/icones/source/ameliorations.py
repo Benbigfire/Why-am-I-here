@@ -391,6 +391,67 @@ def _():
             L=[P(.86,k*.2),P(.55,k*.7),P(.86-l*.6,k*1.3),P(.86-l,k*1.7)]; bow([(a,y+q,b) for a,b in L],[.05*s,w*s,w*.7*s,.004],m,wob=.03)
         fl_pluie(x,z,s,y-.12,traits=False)
     flammes(-.6,.3,-.92,.3,4,y=.2)
+# ================================================================ MUSICIEN
+F_=['#e8345a','#ffb02a','#1fb09a','#f4722a','#f06ab8','#7cc23a']
+def piment(x,z,s,rot,y=0.):
+    g=grp(rot,(x,y,z),s=s); par(bow([(0,0,.42),(.1,0,.1),(.06,0,-.4),(-.22,0,-.86)],[.24,.28,.18,.015],clay('#e0201a','#ff4a2a','#a81018',rough=.35)),g); par(sph((0,0,.5),(.22,.2,.12),clay('#4a8a2a','#6cb03a'),wob=.04),g); par(bow([(0,0,.55),(.06,0,.74),(.16,0,.84)],[.07,.05,.04],clay('#4a8a2a')),g)
+def friandise(x,z,s,rot,c,y=0.):
+    M=clay(c); g=grp(rot,(x,y,z),s=s); par(sph((0,0,0),(.42,.38,.38),M,wob=.03),g)
+    for q in(-1,1): par(puff([(q*.34,0),(q*.8,.3),(q*.72,.02),(q*.8,-.3)][::q],.16,M,bevel=.05,wob=.03),g)
+    for k in(-.16,.1): par(bow([(k-.08,-.33,.26),(k,-.4,0),(k+.08,-.33,-.26)],[.03,.055,.03],cream()),g)
+@amel('bis','#ff80c0')
+def _():
+    sort('danse',loc=(0,0,0),s=.72); M=clay('#ffd257','#ffb52e','#fff0b0',emit=.25)
+    for a in(20,200): ronde(.9,a,a+125,.1,M,y=.2)
+@amel('danse_errante','#ff80c0')
+def _():
+    sort('danse',loc=(-.42,0,-.34),s=.62,rot=-8); sort('danse',loc=(.56,.1,.48),s=.42,rot=10); pointilles((-.45,.3),(.3,.8),.12,clay('#ffd257','#fff0b0',emit=.3),n=4,s=.065)
+@amel('chenille','#a0e040',cam=1.03)
+def _():
+    P=[(-.86,-.5),(-.62,-.12),(-.3,.12),(.02,-.02),(.24,-.3)]
+    for i,(x,z) in enumerate(P): sph((x,.1-.08*i,z),(.24+.02*i,)*3,clay(*(('#5fa82e','#7cc23a') if i%2 else ('#8fd04a','#b0e870'))),wob=.03); sph((x,-.05-.08*i,z-.26),(.08,.08,.09),clay('#f4722a'))
+    sph((.58,-.4,-.02),(.42,.38,.4),clay('#a8e03a','#c4f060','#7cb82a'),wob=.03)
+    for q in(-1,1): eye(.58+q*.15,.06,.12,-.74,cream(),dark(),.1,0); bow([(.58+q*.14,-.35,.34),(.58+q*.2,-.35,.56),(.58+q*.3,-.35,.7)],[.05,.04,.035],dark()); sph((.58+q*.3,-.35,.74),(.09,.09,.09),fireY())
+    bow([(.44,-.76,-.14),(.58,-.8,-.2),(.72,-.76,-.14)],[.02,.04,.02],dark()); I.croche(clay('#ff5f9a','#e8347a'),-.42,.68,.3,-10,y=-.2)
+@amel('bonbons','#ff90c0')
+def _():
+    for x,z,s,r,c,y in((-.42,.38,.5,30,F_[4],.2),(.44,.42,.5,-28,F_[2],.2),(0,.02,.66,-10,F_[0],-.2),(-.46,-.46,.52,-32,F_[1],-.1),(.46,-.46,.52,26,F_[5],-.1)): friandise(x,z,s,r,c,y)
+@amel('deux_pinatas','#ffb060')
+def _(): sort('pinata',loc=(.4,.4,.26),s=.62,sx=-1); sort('pinata',loc=(-.26,-.3,-.18),s=.74)
+@amel('pinata_piment','#ff5020')
+def _(): flammes(-.7,.7,-.86,.7,5,y=.5); sort('pinata',loc=(-.2,.1,.16),s=.7); piment(.52,-.28,.72,24,-.6)
+@amel('courage','#ffd060')
+def _():
+    puff(shield_pts(.84,.98),.3,gold(),bevel=.13,wob=.02); puff([(x*.78,z*.78) for x,z in shield_pts(.84,.98)],.2,clay('#c22e24','#e0452b','#97181a'),loc=(0,-.14,0),bevel=.08); sort('grito',loc=(0,-.45,.02),s=.56)
+@amel('echo_montagne','#a0c8ff')
+def _():
+    R_=clay('#6d7684','#8a94a4','#525a68'); N=clay('#f4f8ff','#d0e0f4',emit=.05)
+    for x,z,s,y in((-.5,-.62,.86,.3),(.5,-.62,.96,.25),(0,-.72,1.3,-.1)):
+        puff([(-.52*s,0),(-.2*s,.62*s),(0,.98*s),(.24*s,.56*s),(.54*s,0)],.3,R_,loc=(x,y,z),bevel=.07,wob=.04); puff([(-.21*s,.6*s),(0,1.*s),(.24*s,.57*s),(.12*s,.5*s),(.03*s,.62*s),(-.08*s,.48*s)],.34,N,loc=(x,y-.05,z),bevel=.06,wob=.03)
+    for r,w in((.3,.05),(.48,.065),(.66,.08)): arcband(r,28,152,w,clay('#ffc02a','#ffe98a',emit=.3),y=-.2,c=(0,.24))
+@amel('a_tue_tete','#ff5030')
+def _():
+    sort('grito',loc=(0,-.2,-.04),s=.7)
+    for i in range(4): arcband(.94,i*90+12,i*90+78,.1,clay('#ff4a2a','#ff8a2a',emit=.25),y=.3)
+@amel('buffet','#80ff90')
+def _():
+    lathe([(.0005,-.1),(.6,-.06),(.98,.08),(.96,.14),(.0005,.04)],clay('#e6d6b4','#cbb78c'),None,loc=(0,0,-.62),seg=32)
+    sph((-.26,.1,-.02),(.32,.3,.46),clay('#e0982a','#f4b83a','#b06a18'),wob=.05)
+    for a in(-46,-22,0,22,46): t=math.radians(a); bow([(-.26,.1,.36),(-.26+.3*math.sin(t),.05,.36+.34*math.cos(t)),(-.26+.62*math.sin(t),0,.36+.46*math.cos(t))],[.08,.08,.008],clay('#4a9a3a','#6cc050'))
+    sph((.3,-.05,-.2),(.3,.3,.3),clay('#f4722a','#ff9a3a'),wob=.02); sph((.62,-.1,-.36),(.2,.2,.2),red()); bow([(-.66,-.35,-.2),(-.36,-.48,-.46),(.1,-.5,-.46),(.36,-.4,-.3)],[.03,.13,.13,.02],clay('#ffd23a','#ffe470')); heart(clay('#2fbf68','#5fe08a',emit=.12),.27,(.56,-.4,.42),10,.7)
+@amel('fanfare','#ff6050')
+def _():
+    g=grp(-12,(0,0,-.1),tilt=24); M=red()
+    par(lathe([(.0005,-.36),(.7,-.36),(.72,0),(.7,.36),(.0005,.36)],M,None,seg=36),g)
+    for z in(-.36,.36): par(torus((0,0,z),.7,.09,gold(),wob=.02),g)
+    par(lathe([(.0005,.37),(.63,.37),(.6,.42),(.0005,.43)],cream(),None,seg=32),g)
+    for i in range(9): a=math.radians(180+22.5*i); b=math.radians(180+22.5*(i+.5)); par(bow([(.72*math.cos(a),.72*math.sin(a),-.3),(.72*math.cos(b),.72*math.sin(b),.3)],[.028,.028],cream()),g)
+    for q in(-1,1): bow([(q*.95,-.1,.92),(q*.2,-.35,.42)],[.05,.05],wood()); sph((q*.2,-.35,.42),(.12,.12,.12),cream())
+@amel('piste_folle','#c080ff')
+def _():
+    for i in range(12):
+        a=math.radians(30*i); g=grp(0,(.74*math.cos(a),.3*math.sin(a),-.55+.3*math.sin(a))); par(sph((0,0,0),(.19,.12,.1),clay(F_[i%6],emit=.12),wob=.02),g)
+    gobelin(0,-.12,.92); I.croche(clay('#ff5f9a','#e8347a',emit=.08),-.72,.6,.34,-12,y=-.3); I.croche(clay('#35d0b8','#1fae9a',emit=.08),.72,.6,.34,12,y=-.3,double=True)
 # ================================================================ RELIQUES
 @amel('double_glas','#60d8ff',cam=1.05)
 def _():

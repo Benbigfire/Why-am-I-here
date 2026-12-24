@@ -11679,6 +11679,365 @@
    ]
   },
   {
+   "fichier": "parures/parures_musicien.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 0,
+   "objets": [
+    {
+     "nom": "bis",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.3646,
+      0.6752,
+      0.8372
+     ],
+     "pivot_monde_m": [
+      0.3646,
+      0.6752,
+      0.8372
+     ],
+     "triangles": 418,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "danse_errante",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.162
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.3774
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "chenille",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.1755
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.1755
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "pinata",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.6212,
+      0.3241,
+      0.5672
+     ],
+     "pivot_monde_m": [
+      -0.6212,
+      0.3241,
+      0.5672
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "deux_pinatas",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.6752,
+      0.2701,
+      0.5672
+     ],
+     "pivot_monde_m": [
+      0.6752,
+      0.2701,
+      0.5672
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bonbons",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      -0.0111,
+      0.044,
+      0.1272
+     ],
+     "pivot_monde_m": [
+      -0.0111,
+      0.1115,
+      1.5181
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "pinata_piment",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.5942
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.5942
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "courage",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.3646,
+      0.6752,
+      0.8372
+     ],
+     "pivot_monde_m": [
+      -0.3646,
+      0.6752,
+      0.8372
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "echo_montagne",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      -0.0067,
+      0.0264,
+      0.0763
+     ],
+     "pivot_monde_m": [
+      -0.0067,
+      0.0939,
+      1.4672
+     ],
+     "triangles": 233,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "a_tue_tete",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0,
+      -0.027,
+      -0.081
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0405,
+      1.1343
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "buffet",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      -0.0108,
+      0.014,
+      0.1232
+     ],
+     "pivot_monde_m": [
+      -0.0108,
+      0.0815,
+      1.5141
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "fanfare",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.108,
+      0.8372,
+      0.6212
+     ],
+     "pivot_monde_m": [
+      0.108,
+      0.8372,
+      0.6212
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "piste_folle",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0473
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0473
+     ],
+     "triangles": 418,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_feu",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.135,
+      -0.4996,
+      0.5131
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_froid",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.135,
+      -0.4996,
+      0.5131
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_foudre",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.135,
+      -0.4996,
+      0.5131
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_eau",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.135,
+      -0.4996,
+      0.5131
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_poison",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.135,
+      -0.4996,
+      0.5131
+     ],
+     "triangles": 899,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8912,
+      0.162,
+      1.1613
+     ],
+     "pivot_monde_m": [
+      0.8912,
+      0.162,
+      1.1613
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.9182,
+      0.027,
+      1.5664
+     ],
+     "pivot_monde_m": [
+      0.9182,
+      0.027,
+      1.5664
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8912,
+      0.162,
+      1.1613
+     ],
+     "pivot_monde_m": [
+      -0.8912,
+      0.162,
+      1.1613
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.9182,
+      0.027,
+      1.5664
+     ],
+     "pivot_monde_m": [
+      -0.9182,
+      0.027,
+      1.5664
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    }
+   ]
+  },
+  {
    "fichier": "parures/parures_necromancien.glb",
    "triangles_affiches": 1500,
    "hauteur_totale_m": 0,

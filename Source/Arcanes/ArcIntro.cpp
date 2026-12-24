@@ -1,5 +1,6 @@
 ﻿#include "ArcIntro.h"
 #include "ArcArena.h"
+#include "ArcMapCore.h"
 #include "ArcGameState.h"
 #include "ArcSound.h"
 #include "Camera/CameraActor.h"
@@ -100,14 +101,21 @@ void AArcIntro::BuildShots()
 {
 	const TArray<FVector> Piles = AArcArena::SkullPiles();
 	const FVector P0 = Piles[0], P1 = Piles[1], P2 = Piles[2];
-	const FVector Pool = AArcArena::PoolCenter();
+	AArcArena::LockRoom(-1); // la caméra se promène dans tout l'étage
+	// l'eau la plus proche du troisième tas
+	FVector Pool = AArcArena::PoolCenter();
+	for (const ArcMap::FRect& R : AArcArena::Plan().Water)
+	{
+		const FVector C((R.X0 + R.X1) * 0.5f, (R.Y0 + R.Y1) * 0.5f, R.Z + ArcMap::WaterZ);
+		if (FVector::DistSquared2D(C, P2) < FVector::DistSquared2D(Pool, P2)) Pool = C;
+	}
 
 	// centre du groupe de héros (point de réveil)
 	FVector Heroes = (AArcArena::HeroSpawn(0) + AArcArena::HeroSpawn(3)) * 0.5f;
-	Heroes.Z = 0.f;
+	Heroes.Z = AArcArena::FloorHeight(Heroes);
 	// caméra finale = même cadrage que la caméra de jeu (bras de 20 m incliné à 56°)
 	const FVector GameCam = Heroes + FVector(-FMath::Cos(FMath::DegreesToRadians(56.f)) * 2000.f, 0.f, FMath::Sin(FMath::DegreesToRadians(56.f)) * 2000.f);
-	const FVector High(-2300.f, 2300.f, 5200.f);
+	const FVector High(-3000.f, 3000.f, 6900.f);
 	// au ras du sol, la caméra reste dans la salle
 	auto In = [](const FVector& P) { return AArcArena::Safe(P, 40.f); };
 

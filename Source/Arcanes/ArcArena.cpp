@@ -7,6 +7,7 @@
 #include "ArcWater.h"
 #include "ArcDeck.h"
 #include "ArcGameState.h"
+#include "ArcSound.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -33,12 +34,14 @@ namespace
 		return GMap;
 	}
 
-	FVector ToVector(const ArcMap::FPt& P, float Z = 0.f) { return FVector(P.X, P.Y, Z); }
+	/** Up : au-dessus du sol sec à cet endroit. */
+	FVector ToVector(const ArcMap::FPt& P, float Up = 0.f) { return FVector(P.X, P.Y, GMap.FloorAt(P.X, P.Y) + Up); }
 
-	TArray<FVector> ToVectors(const std::vector<ArcMap::FPt>& V, float Z)
+	/** Room : seulement ceux de cette salle (-1 : tous). */
+	TArray<FVector> ToVectors(const std::vector<ArcMap::FPt>& V, float Up, int32 Room = -1)
 	{
 		TArray<FVector> R;
-		for (const ArcMap::FPt& P : V) R.Add(ToVector(P, Z));
+		for (const ArcMap::FPt& P : V) if (Room < 0 || GMap.RoomAt(P.X, P.Y) == Room) R.Add(ToVector(P, Up));
 		return R;
 	}
 }
@@ -80,7 +83,7 @@ void AArcArena::Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, floa
 
 void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint)
 {
-	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*(FString(Name) + Tint.ToFColor(false).ToHex())));
+	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d"), Name, *Tint.ToFColor(false).ToHex(), RoomAt(At)))); // un lot par salle : celles qu'on ne voit pas ne sont pas dessinées
 	if (!I)
 	{
 		UStaticMesh* M = UArcModel::Mesh(Name, TEXT("corps"));
@@ -161,7 +164,7 @@ void AArcArena::BuildGeometry()
 	BarrierRound->SetVisibility(false);
 	BarrierRound->SetCollisionObjectType(ECC_WorldDynamic);
 
-	// ----- Sol à 0, fond de l'eau à -32, et rien d'autre : chaque étage est plat -----
+	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 32 cm plus bas -----
 	if (M.Kind == EKind::Sommet)
 	{
 		// en haut de la tour, le vide commence derrière la palissade
@@ -171,24 +174,46 @@ void AArcArena::BuildGeometry()
 	else Box(Dark, -Half - 3000, Half + 3000, -Half - 3000, Half + 3000, Bottom, BedZ);
 	for (const FRect& R : M.Ground)
 	{
-		if (bClay) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, -7); // joints sombres entre les pavés
-		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 0);
+		if (bClay) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z - 7); // joints sombres entre les pavés
+		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	}
-	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 0);
+	for (const FRect& R : M.Water) if (R.Z > 0.f) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z + BedZ);
+	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
+	auto Slab = [&](UInstancedStaticMeshComponent* ISM, const FPt& C, float Yaw, float Long, float Wide, float Top)
+	{
+		const float Deep = Top - (BedZ - 5);
+		ISM->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(C.X, C.Y, Top - Deep * 0.5f), FVector(Long / 100.f, Wide / 100.f, Deep / 100.f)), true);
+	};
+	for (const FSlab& S : M.Slabs)
+	{
+		if (bClay) Slab(Dark, S.C, S.Yaw, S.Long, S.Wide, S.Z - 7);
+		Slab(bClay ? Blocker : Stone, S.C, S.Yaw, S.Long, S.Wide, S.Z);
+	}
+	for (const FRamp& R : M.Ramps)
+	{
+		// les marches sont un décor : on monte une pente douce, puis un palier jusqu'à la grille
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(R.Dir.Y, R.Dir.X)), Rise = R.Z1 - R.Z0;
+		const FRotator Tilt(FMath::RadiansToDegrees(FMath::Atan2(Rise, R.Len)), Yaw, 0.f);
+		const FVector Mid(R.Foot.X + R.Dir.X * R.Len * 0.5f, R.Foot.Y + R.Dir.Y * R.Len * 0.5f, (R.Z0 + R.Z1) * 0.5f);
+		const float Thick = 60.f;
+		(bClay ? Blocker : Stone)->AddInstance(FTransform(Tilt, Mid - Tilt.RotateVector(FVector::UpVector) * Thick * 0.5f, FVector(FMath::Sqrt(R.Len * R.Len + Rise * Rise) / 100.f, R.Side / 50.f, Thick / 100.f)), true);
+		const FPt Top{ R.Foot.X + R.Dir.X * (R.Len + 22.f), R.Foot.Y + R.Dir.Y * (R.Len + 22.f) };
+		Slab(bClay ? Blocker : Stone, Top, Yaw, 46.f, R.Side * 2.f, R.Z1);
+	}
 
 	// ----- Murs : une barrière pour les personnages ; les hauts arrêtent aussi les tirs, on vise par-dessus les murets -----
-	auto Wall = [&](const FPt& C, float Yaw, float Thick, float Long, float High)
+	auto Wall = [&](const FPt& C, float Yaw, float Thick, float Long, float High, float Z)
 	{
 		const FRotator R(0.f, Yaw, 0.f);
 		const FVector S(Thick / 100.f, Long / 100.f, 1.f);
-		Barrier->AddInstance(FTransform(R, FVector(C.X, C.Y, 430.f), FVector(S.X, S.Y, 9.4f)), true);
-		if (High > ShotH || !bClay) (bClay ? Blocker : Stone)->AddInstance(FTransform(R, FVector(C.X, C.Y, High * 0.5f), FVector(S.X, S.Y, High / 100.f)), true);
+		Barrier->AddInstance(FTransform(R, FVector(C.X, C.Y, Z + 430.f), FVector(S.X, S.Y, 9.4f)), true);
+		if (High > ShotH || !bClay) (bClay ? Blocker : Stone)->AddInstance(FTransform(R, FVector(C.X, C.Y, Z + High * 0.5f), FVector(S.X, S.Y, High / 100.f)), true);
 	};
-	for (const FRim& R : M.Rim) Wall(R.C, R.Yaw, 84.f, 212.f, R.H);
+	for (const FRim& R : M.Rim) Wall(R.C, R.Yaw, 84.f, R.Long, R.H, R.Z);
 	for (const FWall& W : M.Inner)
 	{
 		const float Long = FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y));
-		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H);
+		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H, W.Z);
 	}
 
 	// ----- Décor -----
@@ -201,10 +226,11 @@ void AArcArena::BuildGeometry()
 	}
 	for (const FPost& P : M.Posts)
 	{
-		BarrierRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, 450), FVector(P.R / 50.f, P.R / 50.f, 9.f)), true);
+		const float Z = M.FloorAt(P.X, P.Y);
+		BarrierRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, Z + 450.f), FVector(P.R / 50.f, P.R / 50.f, 9.f)), true);
 		// Seuls les vrais piliers arrêtent les tirs ; on tire par-dessus les caisses et les braseros.
-		if (P.H > ShotH) BlockerRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
-		if (!bClay) Stone->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
+		if (P.H > ShotH) BlockerRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, Z + P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
+		if (!bClay) Stone->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, Z + P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
 	}
 
 	// ----- Relais de foudre -----
@@ -219,6 +245,58 @@ void AArcArena::BuildGeometry()
 	}
 }
 
+void AArcArena::BuildGates()
+{
+	const ArcMap::FMap& M = CurrentMap();
+	UStaticMesh* Bars = bClay ? UArcModel::Mesh(TEXT("herse"), TEXT("corps")) : nullptr;
+	for (const ArcMap::FGate& G : M.Gates)
+	{
+		const FRotator R(0.f, G.Yaw, 0.f);
+		// comme les autres barrières : elle arrête les personnages, pas la souris
+		UInstancedStaticMeshComponent* Stop = MakeISM(TEXT("Cube"), FLinearColor::Black);
+		Stop->SetVisibility(false);
+		Stop->SetCollisionObjectType(ECC_WorldDynamic);
+		Stop->AddInstance(FTransform(R, FVector(G.P.X, G.P.Y, G.Z + 430.f), FVector(0.5f, 4.6f, 9.4f)), true);
+		GateStops.Add(Stop);
+
+		UInstancedStaticMeshComponent* I = MakeISM(TEXT("Cube"), Th.Wall * 0.6f, false);
+		if (Bars)
+		{
+			I->SetStaticMesh(Bars);
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), I);
+			Arc::SetColor(MID, FLinearColor(1.5f, 1.5f, 1.6f), 0.f);
+			I->SetMaterial(0, MID);
+			I->AddInstance(FTransform(FRotator(0.f, G.Yaw - 90.f, 0.f), FVector(G.P.X, G.P.Y, G.Z)), true);
+		}
+		else
+		{
+			for (int32 k = -4; k <= 4; ++k) I->AddInstance(FTransform(R, FVector(G.P.X, G.P.Y, G.Z + 70.f) + R.RotateVector(FVector(0.f, k * 47.f, 0.f)), FVector(0.12f, 0.12f, 1.4f)), true);
+		}
+		GateBars.Add(I);
+		GateUp.Add(1.f);
+	}
+}
+
+void AArcArena::MoveGates(float DeltaSeconds)
+{
+	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
+	if (!GS) return;
+	// les invités apprennent ici quelle salle est fermée
+	if (GFloor == Floor && GSeed == Seed && GS->Floor == Floor) LockRoom(GS->OpenGate >= 0 ? -1 : GS->Room);
+	for (int32 k = 0; k < GateUp.Num(); ++k)
+	{
+		// le boss vaincu, tout se rouvre : on peut retourner chercher un coffre oublié
+		const bool bOpen = GS->OpenGate == k || GS->OpenGate == ArcMap::BossRoom;
+		const ECollisionEnabled::Type Want = bOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics;
+		if (GateStops[k]->GetCollisionEnabled() != Want) GateStops[k]->SetCollisionEnabled(Want);
+		const float Goal = bOpen ? 0.f : 1.f;
+		if (GateUp[k] == Goal) continue;
+		if (GateUp[k] == 1.f - Goal) ArcSound::Play(this, EArcSfx::Thump, GateSpot(k), 1.f);
+		GateUp[k] = FMath::FInterpConstantTo(GateUp[k], Goal, DeltaSeconds, bOpen ? 0.8f : 2.5f);
+		GateBars[k]->SetRelativeLocation(FVector(0.f, 0.f, -170.f * (1.f - GateUp[k])));
+	}
+}
+
 void AArcArena::BuildThemeDecor()
 {
 	if (Th.Kind != 1) return;
@@ -229,7 +307,7 @@ void AArcArena::BuildThemeDecor()
 		const float X = Rng.FRandRange(-ArcMap::Half, ArcMap::Half), Y = Rng.FRandRange(-ArcMap::Half, ArcMap::Half);
 		if (M.At(X, Y) != ArcMap::ECell::Sol || !M.Free(X, Y, 30.f) || M.WallGap(X, Y) > 70.f) continue;
 		const float H = Rng.FRandRange(0.5f, 1.2f);
-		Arc::AddPart(this, RootComponent, TEXT("Cone"), FVector(X, Y, 50 * H), FVector(0.3f, 0.3f, H),
+		Arc::AddPart(this, RootComponent, TEXT("Cone"), FVector(X, Y, M.FloorAt(X, Y) + 50 * H), FVector(0.3f, 0.3f, H),
 			FRotator(Rng.FRandRange(-15, 15), 0, Rng.FRandRange(-15, 15)), FLinearColor(0.6f, 0.85f, 1.f), 2.5f)->SetCastShadow(false);
 		++Placed;
 	}
@@ -287,13 +365,13 @@ void AArcArena::BuildLighting()
 	PP->Settings.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.f);
 	PP->RegisterComponent();
 
-	// Les braseros éclairent la map ; seuls les six premiers projettent des ombres (coût).
+	// Les braseros éclairent la map ; seuls les deux premiers de chaque salle projettent des ombres (coût : on ne voit qu'une salle ou deux).
 	// En éclairage allégé (Steam Deck) aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
 	const bool bFast = UArcDeck::IsFast();
-	const int32 MaxShadows = bFast ? 0 : 6;
+	const int32 MaxShadows = bFast ? 0 : 2;
 	const ArcMap::FMap& M = CurrentMap();
-	int32 Shadows = 0;
-	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows++ < MaxShadows);
+	int32 Shadows[ArcMap::Rooms] = {};
+	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows[M.RoomAt(P.X, P.Y)]++ < MaxShadows);
 	if (bFast) return; // les bougies et les grillages brillent encore, sans éclairer autour
 	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 90) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false, 0.5f);
 	// clair de lune au pied des grillages
@@ -323,13 +401,13 @@ void AArcArena::SpawnWaters()
 	for (int32 k = 0; k < Group.Num(); ++k)
 	{
 		const ArcMap::FRect& D = Rects[k];
-		const FTransform T(FVector((D.X0 + D.X1) * 0.5f, (D.Y0 + D.Y1) * 0.5f, ArcMap::WaterZ));
+		const FTransform T(FVector((D.X0 + D.X1) * 0.5f, (D.Y0 + D.Y1) * 0.5f, D.Z + ArcMap::WaterZ));
 		AArcWater* Wt = W->SpawnActorDeferred<AArcWater>(AArcWater::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!Wt) continue;
 		Wt->Min = FVector2D(D.X0, D.Y0);
 		Wt->Max = FVector2D(D.X1, D.Y1);
-		Wt->SurfaceZ = ArcMap::WaterZ;
-		Wt->FloorZ = ArcMap::BedZ;
+		Wt->SurfaceZ = D.Z + ArcMap::WaterZ;
+		Wt->FloorZ = D.Z + ArcMap::BedZ;
 		Wt->Group = Group[k];
 		Wt->FinishSpawning(T);
 	}
@@ -342,6 +420,7 @@ void AArcArena::BeginPlay()
 	Th = Theme(Floor);
 	Rng.Initialize(7919 * Floor + Seed);
 	BuildGeometry();
+	BuildGates();
 	BuildThemeDecor();
 	BuildLighting();
 	SpawnWaters();
@@ -351,6 +430,7 @@ void AArcArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
+	MoveGates(DeltaSeconds);
 	// la flamme garde ses 20 poses par seconde ; la lumière, elle, varie à chaque image, sans marches
 	PoseWait -= DeltaSeconds;
 	if (PoseWait <= 0.f)
@@ -385,9 +465,27 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	ArcMap::Generate(GMap, uint32(InSeed), InFloor);
 	GNav.Build(GMap);
 	GRects.Reset();
-	for (const ArcMap::FRect& R : GMap.Ground) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 0 });
+	for (int32 i = 0; i < ArcMap::N; ++i) for (int32 j = 0; j < ArcMap::N; ++j)
+	{
+		// le sol par rangées de cases dont le centre est dans l'anneau
+		auto Floored = [i](int32 J) { return GMap.At((i + 0.5f) * ArcMap::Cell - ArcMap::Half, (J + 0.5f) * ArcMap::Cell - ArcMap::Half) != ArcMap::ECell::Vide; };
+		if (!Floored(j)) continue;
+		const int32 First = j;
+		while (j + 1 < ArcMap::N && Floored(j + 1)) ++j;
+		const float X0 = i * ArcMap::Cell - ArcMap::Half;
+		GRects.Add({ X0, X0 + ArcMap::Cell, First * ArcMap::Cell - ArcMap::Half, (j + 1) * ArcMap::Cell - ArcMap::Half, 0 });
+	}
 	for (const ArcMap::FRect& R : GMap.Water) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 1 });
 	for (const ArcMap::FRect& R : GMap.Bridges) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 4 });
+	for (const ArcMap::FRamp& R : GMap.Ramps)
+	{
+		// trois traits par volée de marches
+		for (int32 k = 0; k < 3; ++k) for (float S = -R.Side + 20.f; S < R.Side; S += 40.f)
+		{
+			const float T = R.Len * (k + 0.5f) / 3.f, X = R.Foot.X + R.Dir.X * T - R.Dir.Y * S, Y = R.Foot.Y + R.Dir.Y * T + R.Dir.X * S;
+			GRects.Add({ X - 20.f, X + 20.f, Y - 20.f, Y + 20.f, 4 });
+		}
+	}
 	for (const ArcMap::FWall& W : GMap.Inner)
 	{
 		// les cloisons sont de biais : une ligne de petits carrés sur la mini-carte
@@ -405,13 +503,15 @@ bool AArcArena::IsInside(const FVector& P) { return CurrentMap().Walkable(P.X, P
 
 FVector AArcArena::Safe(const FVector& P, float Radius)
 {
-	return ToVector(CurrentMap().Safe({ float(P.X), float(P.Y) }, Radius), P.Z);
+	const ArcMap::FPt S = CurrentMap().Safe({ float(P.X), float(P.Y) }, Radius);
+	return FVector(S.X, S.Y, P.Z);
 }
 
 FVector AArcArena::Steer(const FVector& From, const FVector& To, float Radius)
 {
 	CurrentMap();
-	return ToVector(GNav.Steer({ float(From.X), float(From.Y) }, { float(To.X), float(To.Y) }, Radius), From.Z);
+	const ArcMap::FPt S = GNav.Steer({ float(From.X), float(From.Y) }, { float(To.X), float(To.Y) }, Radius);
+	return FVector(S.X, S.Y, From.Z);
 }
 
 const ArcMap::FMap& AArcArena::Plan() { return CurrentMap(); }
@@ -422,19 +522,29 @@ ArcMap::FNav& AArcArena::Nav()
 	return GNav;
 }
 
-TArray<FVector> AArcArena::MonsterSpawns() { return ToVectors(CurrentMap().Spawns, 0.f); }
-TArray<FVector> AArcArena::WaterSpawns() { return ToVectors(CurrentMap().WaterSpawns, ArcMap::WaterZ); }
+int32 AArcArena::RoomOf(int32 Round) { return (FMath::Max(1, Round) - 1) % (ArcMap::Fights + 1); }
+int32 AArcArena::RoomAt(const FVector& P) { return CurrentMap().RoomAt(P.X, P.Y); }
+void AArcArena::LockRoom(int32 Room) { CurrentMap(); GMap.Only = Room; }
+float AArcArena::FloorHeight(const FVector& P) { return CurrentMap().FloorAt(P.X, P.Y); }
+TArray<FVector> AArcArena::MonsterSpawns(int32 Room) { return ToVectors(CurrentMap().Spawns, 0.f, Room); }
+TArray<FVector> AArcArena::WaterSpawns(int32 Room) { return ToVectors(CurrentMap().WaterSpawns, ArcMap::WaterZ, Room); }
 TArray<FVector> AArcArena::OilSpots() { return ToVectors(CurrentMap().Oil, 0.f); }
 TArray<FVector> AArcArena::SkullPiles() { return ToVectors(CurrentMap().Piles, 0.f); }
 const TArray<FArcMapRect>& AArcArena::MapRects() { CurrentMap(); return GRects; }
 FVector AArcArena::PoolCenter() { return ToVector(CurrentMap().Pool, ArcMap::WaterZ); }
-FVector AArcArena::LootCenter() { return ToVector(CurrentMap().Loot); }
+FVector AArcArena::LootCenter(int32 Room) { return ToVector(CurrentMap().Prize[FMath::Clamp(Room, 0, ArcMap::Rooms - 1)]); }
+FVector AArcArena::BossSpot() { return ToVector(CurrentMap().Boss); }
+FVector AArcArena::GateSpot(int32 Gate)
+{
+	const ArcMap::FGate& G = CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)];
+	return FVector(G.P.X, G.P.Y, G.Z);
+}
 FVector AArcArena::TreasureSpot(int32) { return ToVector(CurrentMap().Chest); }
 FVector AArcArena::StairsSpot(int32) { return ToVector(CurrentMap().Stairs); }
 
-FVector AArcArena::HeroSpawn(int32 Index)
+FVector AArcArena::HeroSpawn(int32 Index, int32 Room)
 {
-	return ToVector(CurrentMap().Hero, 150.f) + FVector(Index / 2 ? 100.f : -100.f, Index % 2 ? 100.f : -100.f, 0.f);
+	return ToVector(CurrentMap().Enter[FMath::Clamp(Room, 0, ArcMap::Rooms - 1)], 150.f) + FVector(Index / 2 ? 100.f : -100.f, Index % 2 ? 100.f : -100.f, 0.f);
 }
 
 // ------------------------------------------------------------------------------------------------

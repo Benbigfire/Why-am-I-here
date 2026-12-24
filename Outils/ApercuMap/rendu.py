@@ -41,7 +41,7 @@ def pave(r, z0, z1, m): box(((r[2] + r[3]) / 200, (r[0] + r[1]) / 200, (z0 + z1)
 noir = mat('#0a0b0e', .95, wear=0, bump=0)
 box((0, 0, -1.2 if th != 4 else -70), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
 if th != 4:
-    for r in J['ground']: pave(r, -60, -7, noir)
+    pass
 else:
     # le sommet : la tour s'arrête là, le vide autour
     cyl((0, 0, -60), J['rad'] / 100 + 1.1, J['rad'] / 100 + 1.1, 59.9, noir, seg=96, bevel=0)
@@ -50,18 +50,23 @@ else:
     r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (*lin('#070a14'), 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (*lin('#48608c'), 1)
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     box((0, 0, -14), (400, 400, .1), m, bevel=0)
+# chaque salle à sa hauteur, l'eau 32 cm plus bas, et une bande droite le long des cloisons
+for r in J['ground']: pave(r, -60, r[4] - 7, noir)
+for r in J['water']: pave(r, -60, r[4] - 32, noir)
+for x, y, yaw, l, g, z in J['slabs']: box((y / 100, x / 100, (z - 67) / 200), (l / 100, g / 100, (z + 53) / 100), noir, rot=(0, 0, 90 - yaw), bevel=0)
 W = D.materials.new('eau'); W.use_nodes = True; b = W.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*lin(EAU), 1); b.inputs['Roughness'].default_value = .14
 b.inputs['Emission Color'].default_value = (*lin(EAUL), 1); b.inputs['Emission Strength'].default_value = .09
 n = W.node_tree.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.6; tc = W.node_tree.nodes.new('ShaderNodeNewGeometry'); bp = W.node_tree.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .5; bp.inputs['Distance'].default_value = .1
 W.node_tree.links.new(tc.outputs['Position'], n.inputs['Vector']); W.node_tree.links.new(n.outputs['Fac'], bp.inputs['Height']); W.node_tree.links.new(bp.outputs[0], b.inputs['Normal'])
-for r in J['water']: pave(r, -24, -12, W)
-for x, y in J['metal']: sph(P(x, y, 200), (.3, .3, .3), mat('#6ad0ff', emit=1.25)); plight(P(x - 30, y, 245), '#6ad0ff', 60, .2)
-for x, y in J['fires']: pose('brasero', x, y, 0, 180, 1.15, 1.15, 1.15, 0); plight(P(x, y, 225), FEU, 900, .2)
-for x, y in J['candles']: plight(P(x - 75, y - 60, 70), FEU, 14, .06)
-for x, y in J.get('windows', []): plight(P(x, y, 130), '#8fb4ff', 26, .3)
+for r in J['water']: pave(r, r[4] - 24, r[4] - 12, W)
+for x, y, z in J['metal']: sph(P(x, y, z + 200), (.3, .3, .3), mat('#6ad0ff', emit=1.25)); plight(P(x - 30, y, z + 245), '#6ad0ff', 60, .2)
+for x, y, z in J['fires']: pose('brasero', x, y, z, 180, 1.15, 1.15, 1.15, 0); plight(P(x, y, z + 225), FEU, 900, .2)
+for x, y, z in J['candles']: plight(P(x - 75, y - 60, z + 70), FEU, 14, .06)
+for x, y, z in J.get('windows', []): plight(P(x, y, z + 130), '#8fb4ff', 26, .3)
+for k, (x, y, z, yaw) in enumerate(J['gates']): pose('herse', x, y, z - (165 if k == J.get('ouverte', -1) else 0), yaw, 1, 1, 1, 4)
 huile = mat('#1c1009', .3, wear=0, bump=.1)
-for x, y in J['oil']:
-    v = [P(x, y, 3)] + [P(x + 100 * k * math.cos(a), y + 100 * k * math.sin(a), 3) for a, k in ((i / 48 * 6.2832, 1.7 + .25 * math.sin(i * .39 + x) + .2 * math.sin(i * .92)) for i in range(48))]
+for x, y, z in J['oil']:
+    v = [P(x, y, z + 3)] + [P(x + 100 * k * math.cos(a), y + 100 * k * math.sin(a), z + 3) for a, k in ((i / 48 * 6.2832, 1.7 + .25 * math.sin(i * .39 + x) + .2 * math.sin(i * .92)) for i in range(48))]
     link(mesh(v, [(0, (i + 1) % 48 + 1, i + 1) for i in range(48)]), huile)
 
 G = 1.18; ECH = {ogre: 1.55, armure: 1.25, mutant: 1.1, anguille: 1.1}

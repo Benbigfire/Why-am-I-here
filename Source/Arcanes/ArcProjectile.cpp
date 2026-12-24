@@ -508,9 +508,11 @@ void AArcProjectile::SendBack(AArcCharacterBase* By, float Force)
 
 void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 {
+	// Le côté du coup se compte depuis la cible : quand une image dure longtemps, le tir l'a déjà dépassée et semblerait venir de derrière.
+	const FVector From = C->GetActorLocation() - Move->Velocity.GetSafeNormal() * 200.f;
 	float Force = 1.f;
 	UArcGuard* Guard = UArcGuard::Of(C);
-	if (Guard && Guard->ReturnsShot(GetActorLocation() - GetVelocity().GetSafeNormal() * 200.f, Force))
+	if (Guard && Guard->ReturnsShot(From, Force))
 	{
 		SendBack(C, Force);
 		return;
@@ -523,7 +525,7 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 		FArcHit H;
 		H.Damage = Ability.Damage * DamageScale;
 		H.bProjectile = true;
-		H.From = GetActorLocation();
+		H.From = From;
 		C->ReceiveHit(H, Src);
 		Impact(C->GetActorLocation());
 		return;
@@ -538,7 +540,7 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 	H.Bleed = Ability.Bleed;
 	H.Push = Ability.Push;
 	H.Mark = Ability.Mark;
-	H.From = GetActorLocation() - GetVelocity().GetSafeNormal() * 200.f;
+	H.From = From;
 	C->ReceiveHit(H, Src);
 	if (bIgnite) C->ApplyElement(EArcElement::Oil, Src);
 

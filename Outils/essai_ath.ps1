@@ -2,8 +2,9 @@
 #   .\Outils\essai_ath.ps1 -Classes archer,mage       un joueur, une classe apres l'autre
 #   .\Outils\essai_ath.ps1 -Classes boss              les barres de vie des boss
 #   .\Outils\essai_ath.ps1 -Classes parade           le bouclier du guerrier : bloquer, parer, renvoyer, garde brisee
+#   .\Outils\essai_ath.ps1 -Classes parade -Fps 10   le meme, comme sur une machine qui saccade
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
-param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$L = 1920, [int]$H = 1080)
+param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)
 $ErrorActionPreference = 'Stop'
 $Racine = Split-Path $PSScriptRoot -Parent
 $UE = if ($env:ARC_UE) { $env:ARC_UE } else { 'D:\unreal\UE_5.9' }
@@ -27,7 +28,7 @@ try {
     }
     else {
         foreach ($c in ($Classes -split ',')) {
-            $p = Start-Jeu @() $c @()
+            $p = Start-Jeu @() $c $(if ($c -eq 'parade') { @('-benchmark', "-fps=$Fps") } else { @() })
             if (-not $p.WaitForExit(170000)) { $p.Kill(); "TROP LONG" }
             Show-Resultat $c
         }

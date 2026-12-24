@@ -109,11 +109,12 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	}
 
 	const FArcKit& K = H->GetKit();
-	const bool bRelic = K.Abilities.IsValidIndex(ArcData::RelicSlot) && K.Abilities[ArcData::RelicSlot].IsValid();
-	DrawGuard(H, Bx + (bRelic ? 354.f : 290.f) * U, Y + 122.f * U, 32.f * U, bPad, 42.f * U, 0.6f);
+	// le bouclier du guerrier est à gauche de l'attaque, comme en solo ; le reste se décale d'une place
+	const float First = H->GetGuard()->CanUse() ? 98.f : 34.f;
+	DrawGuard(H, Bx + 34.f * U, Y + 122.f * U, 32.f * U, bPad, 42.f * U, 0.6f);
 	for (int32 i = 0; i < ArcData::NumSlots; ++i)
 	{
-		const float Sx = Bx + (34.f + i * 64.f) * U, Sy = Y + 122.f * U, R = 32.f * U;
+		const float Sx = Bx + (First + i * 64.f) * U, Sy = Y + 122.f * U, R = 32.f * U;
 		if (!K.Abilities.IsValidIndex(i) || !K.Abilities[i].IsValid())
 		{
 			if (i != ArcData::RelicSlot) Piece(TEXT("losange_verrouille"), Sx - R, Sy - R, 2 * R, 2 * R);

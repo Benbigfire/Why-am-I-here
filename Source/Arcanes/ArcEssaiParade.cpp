@@ -26,6 +26,15 @@ void AArcEssaiAth::Parade(AArcPlayerController* PC, AArcHero* H)
 		return H->ReceiveHit(A, Foe.Get());
 	};
 	const FVector Front = FVector::ForwardVector;
+	const auto Shoot = [&]() // une flèche du squelette d'essai vers le héros
+	{
+		FArcAbility A;
+		A.Id = TEXT("monstre");
+		A.Damage = 12.f; A.Speed = 1500.f; A.Size = 14.f; A.Life = 3.f; A.bArrow = true;
+		A.Color = FLinearColor(0.8f, 0.75f, 0.6f);
+		const FVector From = Foe->GetActorLocation() - Front * 70.f;
+		AArcProjectile::Launch(W, A, From, (Here - From).GetSafeNormal2D(), Foe.Get());
+	};
 	H->bBotAim = true; // la souris ne vise plus : le bouclier regarde toujours devant
 	H->SetAim(Here + Front * 500.f);
 	if (H->GetOffers().Num() > 0) { H->ChooseOffer(0); return; }
@@ -73,16 +82,12 @@ void AArcEssaiAth::Parade(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 6: // un vrai tir de squelette, renvoyé
 	{
-		Foe = AArcMonster::SpawnMonster(W, EArcMonsterKind::Squelette, Here + Front * 600.f, 50.f);
+		// SpawnMonster ajoute déjà la demi-hauteur, d'où les 90 en moins
+		Foe = AArcMonster::SpawnMonster(W, EArcMonsterKind::Squelette, Here + Front * 600.f - FVector(0, 0, 90.f), 50.f);
 		if (!Foe.IsValid()) { Check(false, TEXT("squelette d'essai")); Next(0.1); break; }
-		Foe->AddStatus(EArcStatus::Stunned, 20.f);
+		Foe->AddStatus(EArcStatus::Stunned, 60.f);
 		FoeLife = Foe->GetHealth();
-		FArcAbility A;
-		A.Id = TEXT("monstre");
-		A.Damage = 12.f; A.Speed = 1500.f; A.Size = 14.f; A.Life = 3.f; A.bArrow = true;
-		A.Color = FLinearColor(0.8f, 0.75f, 0.6f);
-		const FVector From = Foe->GetActorLocation() - Front * 70.f;
-		AArcProjectile::Launch(W, A, From, (Here - From).GetSafeNormal2D(), Foe.Get());
+		Shoot();
 		Next(0.0);
 		break;
 	}
@@ -101,13 +106,28 @@ void AArcEssaiAth::Parade(AArcPlayerController* PC, AArcHero* H)
 	case 8: Photo(TEXT("3_renvoi")); Next(0.9); break;
 	case 9:
 		Check(Foe.IsValid() && Foe->GetHealth() < FoeLife, FString::Printf(TEXT("la fleche renvoyee blesse le tireur (%.0f)"), Foe.IsValid() ? FoeLife - Foe->GetHealth() : 0.f));
-		// il tient toujours : un choc énorme vide la rage
+		if (!Foe.IsValid()) { Finish(); break; }
+		Shoot(); // il tient toujours : celle-ci est bloquée
+		FoeLife = H->GetResource();
+		Next(0.0);
+		break;
+	case 10: // la rage remonte toute seule : seul un blocage la fait baisser d'une image à l'autre
+	{
+		const float Rage = H->GetResource();
+		bool bFlying = false;
+		for (TActorIterator<AArcProjectile> It(W); It; ++It) bFlying |= It->IsHostileTo(H);
+		if (Rage >= FoeLife && bFlying) { FoeLife = Rage; return; }
+		Check(Rage < FoeLife && G->IsUp(), TEXT("tenu : la fleche est bloquee contre de la rage"));
+		Next(0.3);
+		break;
+	}
+	case 11: // un choc énorme vide la rage
 		Hit(Front, H->GetMaxHealth() * 2.f);
 		Check(!G->IsUp() && H->HasStatus(EArcStatus::Stunned), TEXT("plus de rage : garde brisee, heros sonne"));
 		Next(0.1);
 		break;
-	case 10: Photo(TEXT("4_garde_brisee")); Next(1.2); break;
-	case 11:
+	case 12: Photo(TEXT("4_garde_brisee")); Next(1.2); break;
+	case 13:
 		G->Release();
 		H->ChooseClass(1);
 		G->Press();

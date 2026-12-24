@@ -29,7 +29,7 @@ def etiquette(im, x, y, id, U, dossier, alpha=1., dernier=None):
     """même mise en page que AArcHUD::DrawLoot ; (x, y) = milieu du bas de la plaque"""
     global FICHE
     nom, eff, der, c = T[id]; der = dernier or der; W, H = 440 * U, (114 if der else 86) * U; x -= W / 2; y -= H
-    FICHE = FICHE or Image.open(os.path.join(ART, 'ath', 'T_Ath_fiche.png')).convert('RGBA'); P = 12  # HudPad
+    FICHE = FICHE or Image.open(os.path.join(ART, 'ath', 'T_Ath_fiche.png')).convert('RGBA'); P = 24  # HudPad
     tw, th = FICHE.width / 2, FICHE.height / 2; px, py = P * W / (tw - 2 * P), P * H / (th - 2 * P)
     ov = Image.new('RGBA', im.size); ov.paste(FICHE.resize((round(W + 2 * px), round(H + 2 * py)), Image.LANCZOS), (round(x - px), round(y - py))); d = ImageDraw.Draw(ov); m = max(c)
     for s, cy, k, col, f in ((nom, 29, 31, srgb([v / m * .72 + .28 for v in c]), 'Black'), (eff, 56, 22, srgb((1, .93, .8)), 'Bold'), (der, 85, 18, srgb((.72, .66, .6)), 'Bold')):

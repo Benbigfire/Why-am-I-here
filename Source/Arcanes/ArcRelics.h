@@ -10,6 +10,7 @@
 
 class AArcCharacterBase;
 class AArcHero;
+class AArcPickup;
 struct FArcHit;
 struct FArcKit;
 
@@ -60,11 +61,19 @@ public:
 	void DebugFill(int32 Count);
 
 	// ----- Achat (machine du joueur) -----
+	/** L'objet au sol que ce héros porte déjà et peut recycler maintenant : tout près, hors combat. */
+	AArcPickup* Recyclable() const;
+	/** Recyclage en cours : cet objet. */
+	const AArcPickup* GetRecycling() const;
+	/** Vrai entre deux combats. En plein combat, le bouton reste une roulade. */
+	bool IsCalm() const;
+	static constexpr float RecycleReach = 210.f;
+
 	/** Bouton d'achat enfoncé (celui de la roulade). Vrai s'il sert à acheter : le héros ne roule pas. */
 	bool PressBuy();
-	void ReleaseBuy() { Holding = INDEX_NONE; Held = 0.f; }
+	void ReleaseBuy() { Holding = INDEX_NONE; Recycling.Reset(); Held = 0.f; }
 	/** Avancement de l'appui, 0 à 1. */
-	float GetHold() const { return Holding == INDEX_NONE ? 0.f : FMath::Clamp(Held / HoldTime, 0.f, 1.f); }
+	float GetHold() const { return Holding == INDEX_NONE && !Recycling.IsValid() ? 0.f : FMath::Clamp(Held / HoldTime, 0.f, 1.f); }
 
 	// ----- Effets, appelés par AArcHero -----
 	void ApplyTo(FArcKit& Kit) const;
@@ -83,6 +92,9 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void ServerBuy(uint8 Stand);
+
+	UFUNCTION(Server, Reliable)
+	void ServerRecycle(AArcPickup* Item);
 
 	UFUNCTION()
 	void OnRep_Owned();
@@ -108,5 +120,6 @@ private:
 	int32 Hits = 0;
 	bool bPuddleNext = true;
 	int32 Holding = INDEX_NONE;
+	TWeakObjectPtr<AArcPickup> Recycling;
 	float Held = 0.f;
 };

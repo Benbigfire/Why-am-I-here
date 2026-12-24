@@ -244,6 +244,14 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 	Piece(TEXT("niveau"), 184.f * U, 158.f * U, 66.f * U, 66.f * U);
 	Say(FString::FromInt(Me->GetLevel()), 217.f * U, 191.f * U, 32.f * U, UiBone, 0.5f, true);
 
+	// sous les reliques, toujours là : la touche qui dit ce qu'on porte et ce que font ses sorts
+	if (!IsSheetOpen(Me))
+	{
+		const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
+		Key(PC && PC->IsUsingGamepad() ? TEXT(">") : TEXT("C"), 276.f * U, 176.f * U, 0.66f);
+		Say(TEXT("Ta fiche"), 297.f * U, 176.f * U, 19.f * U, UiSoft, 0.f, true);
+	}
+
 	// effets en cours : un logo et ses secondes, côte à côte
 	float Sy = Ey + 52.f * U;
 	float Sx = 58.f * U;

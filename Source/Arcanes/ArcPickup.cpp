@@ -15,6 +15,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 
 namespace
@@ -88,6 +89,24 @@ bool AArcPickup::IsOwnedBy(const AArcHero& H) const
 	// une carte a pu changer l'élément de l'attaque depuis : l'arme le remet
 	const FArcItemDef* D = ArcData::FindItem(ItemId);
 	return D && (D->BaseElement == EArcElement::None || (H.GetKit().Abilities.IsValidIndex(0) && H.GetKit().Abilities[0].Element == D->BaseElement));
+}
+
+int32 AArcPickup::RecyclePrice() const
+{
+	const FArcItemDef* D = ArcData::FindItem(ItemId);
+	return D && D->bBossOnly ? ArcShop::RecycleBoss : ArcShop::RecycleItem;
+}
+
+AArcPickup* AArcPickup::NearestItem(const AArcHero& H, float Range)
+{
+	AArcPickup* Near = nullptr;
+	for (TActorIterator<AArcPickup> It(H.GetWorld()); It; ++It)
+	{
+		if (It->Kind != EArcPickupKind::Item || It->IsActorBeingDestroyed()) continue;
+		const float D = FVector::Dist(H.GetActorLocation(), It->GetActorLocation());
+		if (D < Range) { Range = D; Near = *It; }
+	}
+	return Near;
 }
 
 FLinearColor AArcPickup::GetColor() const

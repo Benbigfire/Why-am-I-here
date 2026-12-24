@@ -34,6 +34,10 @@ namespace ArcShop
 	constexpr int CoinBoss = 60;   // le maître de l'étage
 	constexpr int CoinChest = 10;  // le coffre marqué d'un X
 
+	// Un objet qu'on porte déjà se recycle : cinq bottes en double valent à peu près une petite relique.
+	constexpr int RecycleItem = 30;
+	constexpr int RecycleBoss = 60; // butin de boss : autant que le boss lui-même
+
 	constexpr int PriceSmall = 140; // une par étage environ : la première est à la portée de tous dès le premier magasin
 	constexpr int PriceMid = 200;
 	constexpr int PriceBig = 280;

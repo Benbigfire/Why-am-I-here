@@ -2,6 +2,7 @@
 #include "ArcHero.h"
 #include "ArcAbilities.h"
 #include "ArcGameState.h"
+#include "ArcPickup.h"
 #include "ArcRules.h"
 #include "ArcShop.h"
 #include "ArcShopCore.h"
@@ -130,13 +131,47 @@ bool UArcRelicBag::PressBuy()
 {
 	const AArcHero* H = Hero();
 	const AArcShop* Shop = AArcShop::Find(GetWorld());
-	if (!H || !Shop || H->IsDead() || H->IsChoosing()) return false;
-	const int32 I = Shop->StandNear(*H);
-	const FArcRelicDef* D = Shop->RelicAt(I);
-	if (!D || Has(D->Id)) return false; // déjà à lui : le bouton redevient une roulade
+	if (!H || H->IsDead() || H->IsChoosing()) return false;
+	const int32 I = Shop ? Shop->StandNear(*H) : INDEX_NONE;
+	const FArcRelicDef* D = Shop ? Shop->RelicAt(I) : nullptr;
+	if (!D || Has(D->Id)) // rien à acheter ici : un objet en double, sinon le bouton redevient une roulade
+	{
+		Recycling = Recyclable();
+		Held = 0.f;
+		return Recycling.IsValid();
+	}
 	Holding = I;
 	Held = 0.f;
 	return true;
+}
+
+bool UArcRelicBag::IsCalm() const
+{
+	const AArcGameState* G = ArcRules::GS(this);
+	return G && (G->Phase == EArcPhase::Intermission || G->Phase == EArcPhase::Descent);
+}
+
+const AArcPickup* UArcRelicBag::GetRecycling() const { return Recycling.Get(); }
+
+AArcPickup* UArcRelicBag::Recyclable() const
+{
+	const AArcHero* H = Hero();
+	AArcPickup* P = H && !H->IsDead() && IsCalm() ? AArcPickup::NearestItem(*H, RecycleReach) : nullptr;
+	return P && P->IsOwnedBy(*H) ? P : nullptr;
+}
+
+void UArcRelicBag::ServerRecycle_Implementation(AArcPickup* Item)
+{
+	AArcHero* H = Hero();
+	if (!H || H->IsDead() || !IsCalm() || !IsValid(Item) || Item->IsActorBeingDestroyed() || !Item->IsOwnedBy(*H)) return;
+	if (FVector::Dist(H->GetActorLocation(), Item->GetActorLocation()) > RecycleReach + 80.f) return; // petite tolérance réseau
+	const int32 Price = Item->RecyclePrice();
+	Gold += Price; // hors de Earned : CatchUp ne doit pas payer les autres pour ça
+	H->ForceNetUpdate();
+	const FVector At = Item->GetActorLocation();
+	Item->Destroy();
+	if (AArcGameState* G = ArcRules::GS(this)) G->MulticastSound(EArcSfx::Chest, At, 0.5f, false);
+	Say(FString::Printf(TEXT("+%d pièces"), Price), FLinearColor(1.f, 0.72f, 0.15f));
 }
 
 void UArcRelicBag::ServerBuy_Implementation(uint8 Stand)
@@ -178,6 +213,16 @@ void UArcRelicBag::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 				ServerBuy(uint8(Holding));
 				ReleaseBuy();
 			}
+		}
+	}
+
+	if (Recycling.IsValid())
+	{
+		if (H->IsChoosing() || Recyclable() != Recycling.Get()) ReleaseBuy(); // parti plus loin, ou le combat commence
+		else if ((Held += DeltaTime) >= HoldTime)
+		{
+			ServerRecycle(Recycling.Get());
+			ReleaseBuy();
 		}
 	}
 

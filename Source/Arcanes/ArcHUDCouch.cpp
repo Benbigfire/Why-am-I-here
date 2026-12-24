@@ -86,6 +86,12 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	const float Bx = X + 122.f * U, Bw = 322.f * U;
 	if (H->IsAutoCasting()) Say(TEXT("AUTO"), Bx + Bw, Y + 17 * U, 18.f * U, CouchGold, 1.f, true);
 
+	if (!IsSheetOpen(H))
+	{
+		Key(bPad ? TEXT(">") : TEXT("C"), Bx + 42 * U, Y + 15 * U, 0.55f);
+		Say(TEXT("Ta fiche"), Bx + 59 * U, Y + 15 * U, 16.f * U, CouchBone, 0.f, true);
+	}
+
 	Piece(TEXT("barre_vie"), Bx, Y + 30 * U, Bw, 36.f * U);
 	Fill(Bx + 7 * U, Y + 36 * U, Bw - 14 * U, 24.f * U, H->GetHealthPct(), CouchRed);
 	Say(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(H->GetHealth()), FMath::CeilToInt(H->GetMaxHealth())), Bx + Bw * 0.5f, Y + 48 * U, 20.f * U, CouchBone, 0.5f, true);

@@ -197,8 +197,17 @@ float AArcHUD::DrawSheetStats(const AArcHero& H, float X, float Y, float W)
 	Y += 122.f * U;
 
 	TArray<FString> Gifts;
-	if (K.bFireImmune) Gifts.Add(TEXT("Le feu ne te brûle pas"));
-	if (K.bStormborn) Gifts.Add(TEXT("Ta foudre fait 30 % de plus"));
+	const TArray<FName>& Worn = H.GetEquipped();
+	for (const FName& Id : Worn)
+	{
+		// ce qu'il porte : arme, armure, pouvoir
+		const FArcItemDef* D = ArcData::FindItem(Id);
+		if (!D) continue;
+		Piece(TEXT("bille"), X + 8.f * U, Y - 1.f * U, 16.f * U, 16.f * U, D->Color);
+		Y = Paragraph(D->Name + TEXT(" : ") + D->Desc, X + 34.f * U, Y + 7.f * U, W - 38.f * U, 18.f * U, FicheBone, 2, 0.f) + 4.f * U;
+	}
+	if (K.bFireImmune && !Worn.Contains(FName(TEXT("ecailles")))) Gifts.Add(TEXT("Le feu ne te brûle pas"));
+	if (K.bStormborn && !Worn.Contains(FName(TEXT("robe_orage")))) Gifts.Add(TEXT("Ta foudre fait 30 % de plus"));
 	for (const FString& G : Gifts) { Say(G, X + 4.f * U, Y + 6.f * U, 18.f * U, FicheLime, 0.f, false, W); Y += 26.f * U; }
 	for (const FName& Id : H.GetUpgrades())
 	{

@@ -5,6 +5,7 @@
 #include "ArcLootPlace.h"
 #include "ArcPickup.h"
 #include "ArcPlayerController.h"
+#include "ArcRelics.h"
 #include "ArcTypes.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
@@ -12,7 +13,7 @@
 
 namespace
 {
-	const FLinearColor LootBone(1.f, 0.93f, 0.8f), LootSoft(0.72f, 0.66f, 0.6f);
+	const FLinearColor LootBone(1.f, 0.93f, 0.8f), LootSoft(0.72f, 0.66f, 0.6f), LootLime(0.55f, 0.68f, 0.03f), LootGold(1.f, 0.58f, 0.07f);
 
 	/** Assez claire pour se lire sur la plaque sombre, sans perdre sa teinte. */
 	FLinearColor LootTitle(const FLinearColor& C)
@@ -39,14 +40,7 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 	for (const AArcHero* H : Heroes)
 	{
 		if (!H || H->IsDead()) continue;
-		const AArcPickup* Near = nullptr;
-		float Best = 420.f;
-		for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It)
-		{
-			if (It->Kind != EArcPickupKind::Item) continue;
-			const float D = FVector::Dist(H->GetActorLocation(), It->GetActorLocation());
-			if (D < Best) { Best = D; Near = *It; }
-		}
+		const AArcPickup* Near = AArcPickup::NearestItem(*H, 420.f);
 		const FArcItemDef* Def = Near ? ArcData::FindItem(Near->ItemId) : nullptr;
 		if (!Def || Told.Contains(Near)) continue;
 		Told.Add(Near);
@@ -58,15 +52,16 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 
 		// dernière ligne : sa touche et son chiffre pour un pouvoir, puis ce qu'on perdrait
 		FString Last;
-		if (Near->IsOwnedBy(*H)) Last = TEXT("Tu l'as déjà");
-		else
+		const bool bMine = Near->IsOwnedBy(*H);
+		const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
+		const bool bPad = PC && PC->IsUsingGamepad();
+		if (!bMine)
 		{
 			if (Def->Slot == EArcItemSlot::Relic)
 			{
-				const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 				const FArcKit K = ArcData::BuildKit(H->GetClassDef() ? H->GetClassDef()->Id : NAME_None, {}, {}, { Def->Id });
 				const FString N = K.Abilities.IsValidIndex(ArcData::RelicSlot) ? ArcData::Numbers(K.Abilities[ArcData::RelicSlot], H->ShownDamageScale()) : FString();
-				Last = FString::Printf(TEXT("Touche %s"), bCouch || (PC && PC->IsUsingGamepad()) ? TEXT("LB") : TEXT("D")) + (N.IsEmpty() ? FString() : TEXT(" : ") + N);
+				Last = FString::Printf(TEXT("Touche %s"), bPad ? TEXT("LB") : TEXT("D")) + (N.IsEmpty() ? FString() : TEXT(" : ") + N);
 			}
 			for (const FName& Id : H->GetEquipped())
 			{
@@ -75,7 +70,7 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 			}
 		}
 
-		const float W = 440.f * U, Hh = (Last.IsEmpty() ? 86.f : 114.f) * U;
+		const float W = 440.f * U, Hh = (bMine ? 154.f : Last.IsEmpty() ? 86.f : 114.f) * U;
 		// à côté plutôt que sur un héros ou un coffre ; elle glisse d'une place à l'autre
 		const ArcLootPlace::FBoxF Item = { float(S.X) - 62.f * U, float(S.Y), float(S.X) + 62.f * U, FMath::Max(float(S.Y) + 40.f * U, float(Project(Near->GetActorLocation() - FVector(0, 0, 55)).Y)) };
 		const float Gap = 10.f * U;
@@ -92,6 +87,27 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 		Piece(TEXT("fiche"), X, Y, W, Hh, FLinearColor(1, 1, 1, Tag.Fade));
 		Say(Def->Name, Cx, Y + 29.f * U, 31.f * U, LootTitle(Def->Color), 0.5f, false, Fit);
 		Say(Def->Desc, Cx, Y + 56.f * U, 22.f * U, LootBone, 0.5f, false, Fit, true);
-		Say(Last, Cx, Y + 85.f * U, 18.f * U, LootSoft, 0.5f, false, Fit, true);
+		if (!bMine)
+		{
+			Say(Last, Cx, Y + 85.f * U, 18.f * U, LootSoft, 0.5f, false, Fit, true);
+			continue;
+		}
+		// le même objet : le dire, et proposer de le changer en pièces avec le bouton qui sert déjà à acheter
+		Say(TEXT("C'est le même que celui que tu portes"), Cx, Y + 86.f * U, 21.f * U, LootLime, 0.5f, false, Fit);
+		const UArcRelicBag* Bag = H->GetRelics();
+		const float By = Y + 121.f * U, Left = X + 24.f * U;
+		const FString Coins = FString::Printf(TEXT("+%d"), Near->RecyclePrice());
+		if (Bag->Recyclable() == Near)
+		{
+			const float Kw = bPad ? 44.f : 78.f;
+			Key(bPad ? TEXT("A") : TEXT("Espace"), Left + Kw * 0.45f * U, By, 0.9f);
+			const float Gx = Left + (Kw + 6.f) * U, Gw = Fit - (Kw + 6.f + 86.f) * U;
+			Fill(Gx, By - 14.f * U, Gw, 28.f * U, 1.f, FLinearColor(0.02f, 0.015f, 0.03f, 0.9f));
+			if (Bag->GetRecycling() == Near && Bag->GetHold() > 0.f) Fill(Gx + 3.f * U, By - 11.f * U, Gw - 6.f * U, 22.f * U, Bag->GetHold(), LootGold);
+			Say(TEXT("Maintiens pour recycler"), Gx + Gw * 0.5f, By, 19.f * U, LootBone, 0.5f, true, Gw - 16.f * U);
+		}
+		else Say(Bag->IsCalm() ? TEXT("Approche-toi pour le recycler") : TEXT("À recycler après le combat"), Left, By, 19.f * U, LootSoft, 0.f, false, Fit - 90.f * U, true);
+		Icon(TEXT("T_Piece"), X + W - 88.f * U, By, 30.f * U, LootGold);
+		Say(Coins, X + W - 70.f * U, By, 25.f * U, LootGold, 0.f, true, 52.f * U);
 	}
 }

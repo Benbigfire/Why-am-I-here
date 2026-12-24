@@ -49,6 +49,10 @@ public:
 	FLinearColor GetColor() const;
 	/** Ce héros porte déjà cet objet : il le laisse aux autres. */
 	bool IsOwnedBy(const AArcHero& H) const;
+	/** Pièces qu'il rapporte à celui qui l'a déjà. */
+	int32 RecyclePrice() const;
+	/** L'objet au sol le plus proche de ce héros, à moins de Range (cm). */
+	static AArcPickup* NearestItem(const AArcHero& H, float Range);
 	void OpenChest();
 
 private:

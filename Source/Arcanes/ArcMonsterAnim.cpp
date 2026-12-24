@@ -8,7 +8,7 @@
 #include "Components/SceneComponent.h"
 #include "Net/UnrealNetwork.h"
 
-static_assert(uint8(EArcMonsterAct::PeintrePied) == uint8(ArcMAnim::EAct::PeintrePied), "EArcMonsterAct doit suivre ArcMAnim::EAct");
+static_assert(uint8(EArcMonsterAct::DragonBalaieD) == uint8(ArcMAnim::EAct::DragonBalaieD), "EArcMonsterAct doit suivre ArcMAnim::EAct");
 static_assert(uint8(EArcMonsterKind::Peintre) == uint8(ArcMAnim::EKind::Peintre), "EArcMonsterKind doit suivre ArcMAnim::EKind");
 
 UArcMonsterAnim::UArcMonsterAnim()
@@ -72,6 +72,9 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 	const float K = 1.f / FMath::Max(0.1f, Scale);
 	In.Dt = Dt;
 	In.Speed = M->GetVelocity().Size2D() * K;
+	const float Yaw = M->GetActorRotation().Yaw;
+	if (Dt > 0.001f) In.Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / Dt;
+	LastYaw = Yaw;
 	In.bInWater = M->IsInWater();
 	In.bDead = M->IsDead();
 	In.bFrozen = M->HasStatus(EArcStatus::Frozen);
@@ -134,6 +137,7 @@ void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
 		bReady = true;
 		Animator.Init(ArcMAnim::EKind(uint8(M->Kind)), M->GetUniqueID());
 		LastHealth = M->GetHealth();
+		LastYaw = M->GetActorRotation().Yaw;
 	}
 
 	// Coup reçu : lu sur la vie, déjà répliquée. Le poison et le feu grignotent sans faire sursauter.

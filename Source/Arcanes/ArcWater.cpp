@@ -1,6 +1,7 @@
 ﻿#include "ArcWater.h"
 #include "ArcModel.h"
 #include "ArcTypes.h"
+#include "ArcDeck.h"
 #include "EngineUtils.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -89,6 +90,7 @@ void AArcWater::BeginPlay()
 		SurfaceMID = Arc::Paint(Surface, bMurky ? FLinearColor(0.05f, 0.08f, 0.03f) : FLinearColor(0.02f, 0.2f, 0.19f), 0.15f);
 	}
 
+	if (UArcDeck::IsFast()) return; // une lueur de plus par bassin, à peine visible
 	Glow = NewObject<UPointLightComponent>(this);
 	Glow->SetupAttachment(Surface);
 	Glow->SetUsingAbsoluteScale(true);
@@ -127,10 +129,12 @@ void AArcWater::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	// petite houle
 	Phase += DeltaSeconds;
+	// Chaque mouvement renvoie tous les carreaux à la carte graphique : seulement pour l'eau qu'on voit.
+	if (Foam && !Foam->WasRecentlyRendered(0.3f)) return;
 	if (Surface)
 	{
 		const FVector L = GetActorLocation();
-		SetActorLocation(FVector(L.X, L.Y, SurfaceZ - 6.f + FMath::Sin(Phase * 1.3f) * 3.f));
+		if (!UArcDeck::IsFast()) SetActorLocation(FVector(L.X, L.Y, SurfaceZ - 6.f + FMath::Sin(Phase * 1.3f) * 3.f)); // éclairage allégé : l'écume seule bouge
 		if (Foam) Foam->SetRelativeLocation(FVector(FMath::Sin(Phase * 0.55f) * 9.f, FMath::Cos(Phase * 0.4f) * 9.f, 1.5f * FMath::Sin(Phase * 1.9f)));
 	}
 }

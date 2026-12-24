@@ -1,6 +1,8 @@
 #include "ArcDeck.h"
 #include "Arcanes.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
@@ -14,6 +16,12 @@ namespace
 
 bool UArcDeck::IsFast() { return GFast; }
 void UArcDeck::SetFast(bool bFast) { GFast = bFast; }
+
+void UArcDeck::Simplify(UStaticMeshComponent* C)
+{
+	if (!GFast || !C || !C->GetStaticMesh()) return;
+	if (C->GetStaticMesh()->GetNumLODs() > 1) C->SetForcedLodModel(2); // 1 : le modèle d'origine ; 2 : le premier allégé
+}
 
 bool UArcDeck::IsDeck()
 {

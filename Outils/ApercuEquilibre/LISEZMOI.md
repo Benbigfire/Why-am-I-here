@@ -12,7 +12,7 @@ leur durée se mesure en jeu, par le robot. C'est une approximation du jeu, pas 
 Une manche = une salle : quatre salles, puis le boss. Chaque salle donne exactement un niveau à tous les héros. Les courbes sont
 réglées en « profondeur » (`Depth`), qui ne dépend pas du nombre de salles par étage. Ce que cherche le hill climb est dans `Judge`.
 
-Hypothèses : une carte rend un héros 12 % plus fort (`NewCard`, mesuré sur les améliorations de sorts en manches simulées), contre
+Hypothèses : une carte rend un héros 3 % plus fort (`NewCard`, mesuré avec `Outils/ApercuSorts`, `./essai tours 60`), contre
 6 % avant ; le magasin n'est pas compté.
 Les valeurs des ennemis et la table des apparitions sont recopiées du jeu en haut du fichier : les tenir à jour.
 

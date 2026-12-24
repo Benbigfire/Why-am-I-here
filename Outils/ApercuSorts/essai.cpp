@@ -4,6 +4,7 @@
 //   3. « climb » : hill climb sur les réglages, garde la version la plus proche de la force voulue.
 // Compilation et usage : LISEZMOI.md. La simulation compare des versions entre elles ; ce n'est pas le jeu.
 #include "ArcUpgrades.h"
+#include "ArcLisible.h"
 #include <atomic>
 #include <map>
 #include <random>
@@ -26,8 +27,8 @@ struct FFoe
 	float Next = 0, Stun = 0, Frozen = 0, Chill = 0, Burn = 0, Bleed = 0, Wet = 0, Oiled = 0, Poison = 0, Mark = 0;
 	bool Alive() const { return Hp > 0; }
 };
-struct FShot { FArcAbility A; P2 At, Dir; float Life, Deg = 0, Turn = 0, Pulse = 0; int Bounces; std::set<int> Hit; bool bBack = false, bIgnite = false, bDone = false; };
-struct FGround { EArcZoneKind Kind; FArcPerk Perk; P2 At; float R, Left, Dps, Dmg, Heal, Pulse = 0, Strike = 0; EArcElement El; };
+struct FShot { FArcAbility A; P2 At, Dir; float Life, Deg = 0, Turn = 0, Pulse = 0; int Bounces, Aimed = -1; std::set<int> Hit; bool bBack = false, bIgnite = false, bDone = false; };
+struct FGround { EArcZoneKind Kind; FArcPerk Perk; P2 At; float R, Left, Dps, Dmg, Heal, Pulse = 0, Strike = 0; EArcElement El; std::vector<int> Held; size_t Want = 0; bool bHeld = false; };
 struct FLater { float At; std::function<void()> Do; };
 /** Serviteur du nécromancien (ArcMinion) : les coups de son espèce, dans notre camp. */
 struct FServant { P2 At; float Hp, Speed, Dmg, Cd, Range, Left, Next = 0; bool Titan = false; float Area = 0; };
@@ -128,7 +129,16 @@ struct FFight
 		float Cos = std::cos(A.AngleDeg * 0.5f * PI / 180);
 		for (int i : Near(Me, Reach)) { if (A.AngleDeg < 359 && Dot((Foes[i].At - Me).Unit(), Dir) < Cos && (Foes[i].At - Me).Len() > 60) continue; Raw(i, A.Damage * Scale * Mul, A.Element, A.bHeavy, A.Stun, A.Bleed, A.Mark); if (bPull) Pull(i, Me, 0.65f); else if (A.Push > 0) Push(i, Me, A.Push); }
 	}
-	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal + A.LifeGain * Life; G.El = A.Element; Ground.push_back(G); }
+	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal + A.LifeGain * Life; G.El = A.Element; G.bHeld = A.ZoneKind != EArcZoneKind::Sanctuary && A.ZoneKind != EArcZoneKind::Fiesta; if (G.bHeld) Catch(G); Ground.push_back(G); }
+	/** Un sort posé s'accroche aux ennemis au lieu de couvrir le sol (AArcZone::Catch). */
+	void Catch(FGround& G)
+	{
+		P2 Last = G.At; std::vector<int> Stay; for (int i : G.Held) if (Foes[i].Alive()) Stay.push_back(i); else Last = Foes[i].At; G.Held = Stay;
+		auto Take = [&](P2 At, float Rad, size_t N) { for (int i : Near(At, Rad)) if (G.Held.size() < N && !std::count(G.Held.begin(), G.Held.end(), i)) G.Held.push_back(i); };
+		if (G.Perk.bFollow || G.Want == 0) Take(G.At, G.R, 8);
+		G.Want = std::max({ G.Want, G.Held.size(), size_t(1) });
+		if (!G.Perk.bFollow) Take(Last, G.Perk.bSeek ? 1600.f : 700.f, G.Want);
+	}
 
 	bool Wants(const FArcAbility& A)
 	{
@@ -204,6 +214,7 @@ struct FFight
 		{
 			bool bIgn = A.IgniteEvery > 0 && ++Oil % A.IgniteEvery == 0;
 			for (int i = 0; i < std::max(1, A.Count); ++i) Launch(A, Me, Turned(Dir, (i - (A.Count - 1) * 0.5f) * A.SpreadDeg + R(-1.5f, 1.5f)), {}, bIgn);
+			if (!A.Perk.bOrbit) Shots[Shots.size() - 1 - A.Count / 2].Aimed = Target;
 			if (A.Perk.bOrbit) for (int i = 0; i < A.Count; ++i) Shots[Shots.size() - 1 - i].Deg = 360.f * i / A.Count;
 			break;
 		}
@@ -257,10 +268,18 @@ struct FFight
 		for (size_t s = 0; s < Shots.size(); ++s)
 		{
 			if (Shots[s].bDone) continue;
-			FShot S = Shots[s]; const FArcAbility A = S.A; Cur = &A; S.Life -= Dt; float Rad = 50 + A.Size * 0.8f;
+			FShot S = Shots[s]; const FArcAbility A = S.A; Cur = &A; S.Life -= Dt; float Rad = 35 + std::max(ArcLisible::MinHitRadius, A.Size * 0.8f);
 			if (A.Perk.bOrbit) { S.Deg += 230 * Dt; S.Turn += 230 * Dt; if (S.Turn > 360) { S.Turn -= 360; S.Hit.clear(); } S.At = Me + Turned({ 1, 0 }, S.Deg) * 330; }
 			else if (S.bBack) { P2 D = Me - S.At; if (D.Len() < 130) { S.bDone = true; int K = SlotOf(A.Id); if (Ready[K] > T) Ready[K] = T + (Ready[K] - T) * 0.5f; } else S.At = S.At + D.Unit() * (A.Speed * Dt); }
-			else S.At = S.At + S.Dir * (A.Speed * Dt);
+			else
+			{
+				if (S.Aimed >= 0 && S.Hit.empty() && Foes[S.Aimed].Alive()) // visée assistée : le tir se courbe un peu vers l'ennemi visé
+				{
+					const P2 To = (Foes[S.Aimed].At - S.At).Unit(); const float Side = S.Dir.X * To.Y - S.Dir.Y * To.X, Off = std::atan2(Side, Dot(S.Dir, To)) * 180 / PI, Most = 5 * Dt;
+					S.Dir = Turned(S.Dir, std::clamp(Off, -Most, Most));
+				}
+				S.At = S.At + S.Dir * (A.Speed * Dt);
+			}
 			if (A.Perk.PulseRadius > 0 && (S.Pulse -= Dt) <= 0) { S.Pulse = 0.4f; for (int i : Near(S.At, A.Perk.PulseRadius)) Raw(i, A.Perk.PulseDamage * Scale, A.Element); }
 			if (!S.bDone) for (int i : Near(S.At, Rad))
 			{
@@ -285,7 +304,7 @@ struct FFight
 			if (G.Perk.bFollow) G.At = Me; else if (G.Perk.bSeek) { auto N = Near(G.At, 1600); if (!N.empty()) { P2 D = Foes[N[0]].At - G.At; G.At = G.At + D.Unit() * std::min(D.Len(), 260 * Dt); } }
 			if (G.Pulse >= 0.5f)
 			{
-				G.Pulse = 0; auto In = Near(G.At, G.R); bool bIn = (Me - G.At).Len() < G.R;
+				G.Pulse = 0; if (G.bHeld) Catch(G); auto In = G.bHeld ? G.Held : Near(G.At, G.R); bool bIn = (Me - G.At).Len() < G.R;
 				for (int i : In) switch (G.Kind)
 				{
 				case EArcZoneKind::Oil: Element(Foes[i], EArcElement::Oil); break;
@@ -300,9 +319,9 @@ struct FFight
 				if (G.Kind == EArcZoneKind::Blood) Heal(G.Heal * 0.5f * std::min<int>(6, int(In.size())));
 				if (G.Kind == EArcZoneKind::Sanctuary && bIn) { Heal(G.Heal * 0.5f); if (G.Perk.bBastion) Shield = std::max(Shield, 0.8f); }
 			}
-			if (G.Kind == EArcZoneKind::StormCloud && G.Strike >= 0.9f) { G.Strike = 0; auto In = Near(G.At, G.R); if (!In.empty()) { P2 At = Foes[In[size_t(R(0, float(In.size()) - 0.01f))]].At; for (int i : Near(At, 170)) Raw(i, G.Dmg, EArcElement::Lightning); for (auto& W : Ground) if (W.Kind == EArcZoneKind::Puddle && (W.At - At).Len() < W.R + 170) for (int i : Near(W.At, W.R)) Raw(i, G.Dmg * 0.6f, EArcElement::None); } }
-			if (G.Left <= 0 && G.Perk.EndBlast > 0) for (int i : Near(G.At, G.Perk.EndBlastRadius)) Raw(i, G.Perk.EndBlast * Scale, EArcElement::None, false, G.Perk.EndBlastStun);
-			Ground[g].At = G.At; Ground[g].Left = G.Left; Ground[g].Pulse = G.Pulse; Ground[g].Strike = G.Strike;
+			if (G.Kind == EArcZoneKind::StormCloud && G.Strike >= 0.9f) { G.Strike = 0; auto In = G.bHeld ? G.Held : Near(G.At, G.R); In.erase(std::remove_if(In.begin(), In.end(), [&](int i) { return !Foes[i].Alive(); }), In.end()); if (!In.empty()) { P2 At = Foes[In[size_t(R(0, float(In.size()) - 0.01f))]].At; for (int i : Near(At, G.bHeld ? 100 : 170)) Raw(i, G.Dmg, EArcElement::Lightning); for (auto& W : Ground) if (W.Kind == EArcZoneKind::Puddle && (W.At - At).Len() < W.R + 170) for (int i : Near(W.At, W.R)) Raw(i, G.Dmg * 0.6f, EArcElement::None); } }
+			if (G.Left <= 0 && G.Perk.EndBlast > 0) for (int i : Near(G.bHeld && !G.Held.empty() ? Foes[G.Held[0]].At : G.At, G.Perk.EndBlastRadius)) Raw(i, G.Perk.EndBlast * Scale, EArcElement::None, false, G.Perk.EndBlastStun);
+			Ground[g].Held = G.Held; Ground[g].Want = G.Want; Ground[g].At = G.At; Ground[g].Left = G.Left; Ground[g].Pulse = G.Pulse; Ground[g].Strike = G.Strike;
 		}
 		Ground.erase(std::remove_if(Ground.begin(), Ground.end(), [](const FGround& G) { return G.Left <= 0; }), Ground.end());
 	}

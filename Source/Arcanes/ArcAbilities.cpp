@@ -1,5 +1,6 @@
 #include "ArcAbilities.h"
 #include "ArcUpgrades.h"
+#include "ArcLisible.h"
 
 namespace
 {
@@ -52,7 +53,7 @@ namespace
 			A2.Windup = 0.28f;
 			A2.Radius = 450; A2.Bleed = 4; A2.bHeavy = true; A2.Color = FLinearColor(1.f, 0.3f, 0.25f);
 
-			FArcAbility A3 = Make(TEXT("marteau"), TEXT("Marteau lancé"), EArcForm::Projectile, 5, 20, 32, TEXT("Un marteau énorme qui étourdit."));
+			FArcAbility A3 = Make(TEXT("marteau"), TEXT("Marteau lancé"), EArcForm::Projectile, 5, 20, 32, TEXT("Un marteau lourd qui étourdit."));
 			A3.Windup = 0.32f;
 			A3.Speed = 2200; A3.Size = 45; A3.Stun = 1.f; A3.bHeavy = true; A3.Color = FLinearColor(0.7f, 0.75f, 0.85f);
 
@@ -82,7 +83,7 @@ namespace
 			A1.Windup = 0.30f;
 			A1.Range = 2200; A1.Bounces = 3; A1.Element = EArcElement::Lightning; A1.Color = Arc::ElementColor(EArcElement::Lightning);
 
-			FArcAbility A2 = Make(TEXT("orage"), TEXT("Nuage d'orage"), EArcForm::Zone, 13, 40, 24, TEXT("Pluie qui mouille et foudre qui frappe."));
+			FArcAbility A2 = Make(TEXT("orage"), TEXT("Nuage d'orage"), EArcForm::Zone, 13, 40, 24, TEXT("Un petit nuage suit chaque ennemi visé : pluie, puis foudre."));
 			A2.Windup = 0.45f;
 			A2.Range = 2000; A2.Radius = 550; A2.ZoneKind = EArcZoneKind::StormCloud; A2.ZoneDuration = 7; A2.Element = EArcElement::Lightning;
 			A2.Color = FLinearColor(0.4f, 0.45f, 0.7f);
@@ -126,7 +127,7 @@ namespace
 			A3.Windup = 0.32f;
 			A3.Speed = 2200; A3.Size = 42; A3.Stun = 0.8f; A3.Mark = 6; A3.bHeavy = true; A3.Color = FLinearColor(1.f, 0.8f, 0.25f);
 
-			FArcAbility A4 = Make(TEXT("sanctuaire"), TEXT("Sanctuaire"), EArcForm::Zone, 18, 50, 12, TEXT("Zone sacrée : soigne les alliés, blesse les ennemis."));
+			FArcAbility A4 = Make(TEXT("sanctuaire"), TEXT("Sanctuaire"), EArcForm::Zone, 18, 50, 12, TEXT("Une auréole soigne chaque allié et blesse ce qui le touche."));
 			A4.Windup = 0.48f;
 			A4.Range = 1200; A4.Radius = 520; A4.ZoneKind = EArcZoneKind::Sanctuary; A4.ZoneDuration = 7; A4.Heal = 14; A4.Color = FLinearColor(1.f, 0.88f, 0.5f);
 
@@ -163,7 +164,7 @@ namespace
 			A3.bLeaveZone = true; A3.LeaveKind = EArcZoneKind::Oil; A3.LeaveRadius = 320; A3.LeaveDuration = 18;
 			A3.Color = Arc::ElementColor(EArcElement::Oil);
 
-			FArcAbility A4 = Make(TEXT("pluie"), TEXT("Pluie de flèches"), EArcForm::Zone, 10, 35, 22, TEXT("Une averse de flèches sur la zone."));
+			FArcAbility A4 = Make(TEXT("pluie"), TEXT("Pluie de flèches"), EArcForm::Zone, 10, 35, 22, TEXT("Des flèches tombent sans arrêt sur les ennemis visés."));
 			A4.Windup = 0.42f;
 			A4.Range = 2200; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::ArrowRain; A4.ZoneDuration = 3.5f; A4.Color = FLinearColor(0.85f, 0.78f, 0.62f);
 
@@ -194,7 +195,7 @@ namespace
 			A2.Windup = 0.28f;
 			A2.LifeCost = 0.07f; A2.Speed = 2600; A2.Size = 34; A2.Life = 0.7f; A2.bPierce = true; A2.Bleed = 4; A2.Leech = 0.15f; A2.Color = Blood;
 
-			FArcAbility A3 = Make(TEXT("mare_sang"), TEXT("Mare de sang"), EArcForm::Zone, 14, 0, 16, TEXT("Chaque ennemi dans la mare te rend de la vie."));
+			FArcAbility A3 = Make(TEXT("mare_sang"), TEXT("Mare de sang"), EArcForm::Zone, 14, 0, 16, TEXT("Le sang des ennemis visés te rend de la vie."));
 			A3.Windup = 0.42f;
 			A3.LifeCost = 0.08f; A3.Range = 1400; A3.Radius = 480; A3.ZoneKind = EArcZoneKind::Blood; A3.ZoneDuration = 7; A3.LifeGain = 0.015f; A3.Color = Blood;
 
@@ -245,7 +246,7 @@ namespace
 			A3.Windup = 0.36f;
 			A3.Range = 800; A3.AngleDeg = 85; A3.Push = 1200; A3.Mark = 6; A3.Color = FLinearColor(1.f, 0.8f, 0.25f);
 
-			FArcAbility A4 = Make(TEXT("fiesta"), TEXT("Fiesta"), EArcForm::Zone, 20, 50, 0, TEXT("Une piste de danse : les alliés y frappent plus fort et vont plus vite."));
+			FArcAbility A4 = Make(TEXT("fiesta"), TEXT("Fiesta"), EArcForm::Zone, 20, 50, 0, TEXT("Les alliés proches frappent plus fort et vont plus vite."));
 			A4.Windup = 0.45f;
 			A4.Range = 1000; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::Fiesta; A4.ZoneDuration = 6; A4.bHealPct = true; A4.Color = FLinearColor(1.f, 0.5f, 0.06f);
 
@@ -309,7 +310,7 @@ namespace
 
 		// --- Reliques : capacité bonus sur la touche D ---
 		{
-			FArcAbility A = Make(TEXT("tentacules"), TEXT("Appel des Profondeurs"), EArcForm::Zone, 14, 30, 34, TEXT("Des tentacules jaillissent et frappent."));
+			FArcAbility A = Make(TEXT("tentacules"), TEXT("Appel des Profondeurs"), EArcForm::Zone, 14, 30, 34, TEXT("Un tentacule jaillit à côté de chaque ennemi et le frappe."));
 			A.Windup = 0.40f;
 			A.Range = 1800; A.Radius = 380; A.ZoneKind = EArcZoneKind::Tentacles; A.ZoneDuration = 4.5f; A.Element = EArcElement::Water; A.Stun = 0.8f;
 			A.Color = FLinearColor(0.45f, 0.2f, 0.55f);
@@ -454,6 +455,7 @@ namespace ArcData
 			A.Cooldown *= K.CooldownMul;
 			// sort commun ou relique que la classe ne pourrait jamais payer (8 serviteurs au plus) : elle le paie avec sa vie
 			if (A.Cost > C->Resource) { A.Cost = 0.f; A.LifeCost = FMath::Max(A.LifeCost, 0.08f); }
+			ArcLisible::Calm(A, &A == &K.Abilities[0]);
 		}
 		return K;
 	}

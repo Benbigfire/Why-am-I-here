@@ -111,7 +111,7 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 	if (AArcWater::FindAt(W, Jitter, -40.f)) Best = Jitter; // un tentacule sort de l'eau, jamais du sol
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		GS->MulticastTelegraph(Best, 220.f, 1.0f, FLinearColor(0.6f, 0.15f, 0.8f));
+		GS->MulticastTelegraph(Best, 220.f, 1.0f);
 	}
 	const float HM = HealthMul;
 	const float DM = DamageMul;
@@ -433,7 +433,7 @@ void AArcBossDragon::GroundAttack()
 				FArcHit Hh; Hh.Damage = 26.f * DM; Hh.Push = 750.f; Hh.Stun = 0.25f; Hh.From = Here;
 				C->ReceiveHit(Hh, this);
 			}
-			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, FLinearColor(0.9f, 0.5f, 0.3f));
+			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, ArcLisible::Danger);
 		}), 0.9f, false);
 	}
 	else
@@ -526,7 +526,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 			}
 			if (GS)
 			{
-				GS->MulticastRing(LandPoint, 750.f, FLinearColor(0.9f, 0.55f, 0.3f));
+				GS->MulticastRing(LandPoint, 750.f, ArcLisible::Danger);
 				GS->MulticastBurst(LandPoint, 380.f, FLinearColor(0.6f, 0.45f, 0.3f));
 			}
 		}

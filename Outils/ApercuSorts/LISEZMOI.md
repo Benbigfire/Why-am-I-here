@@ -15,3 +15,7 @@ Le hill climb propose des valeurs ; elles se reportent à la main dans `ArcUpgra
 Si un pouvoir change dans `ArcPerks.cpp`, il faut aussi le changer dans `essai.cpp`.
 
 Pour voir un pouvoir dans Unreal : `.\Outils\vitrine.ps1 -Scenes echo_givre,soleil_lent -Dossier sorts -Zoom 1 -Film`.
+
+## Lisibilité (24 décembre 2026)
+
+Les recharges, la taille et la portée de nos sorts passent par `Source/Arcanes/ArcLisible.h` (`SpellRate`, `SpellSize`, `AreaRadius`), l'essai aussi. `SpellRate` et le rattrapage des dégâts (`ArcBalance::SpellPower`, fait par l'équilibrage) doivent rester l'inverse l'un de l'autre. Les sorts posés (nuage, pluie de flèches, sanctuaire...) s'accrochent aux personnages au lieu de couvrir le sol : l'essai les suit aussi.

@@ -1,4 +1,5 @@
 #include "ArcClay.h"
+#include "ArcLisible.h"
 #include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -87,6 +88,7 @@ namespace ArcClay
 		};
 		const float Max = FMath::Max3(Color.R, Color.G, Color.B);
 		if (Max < 0.02f) return EArcStyle::Fumee;
+		if (Color.Equals(ArcLisible::Danger, 0.02f)) return EArcStyle::Danger;
 		float Best = 1e9f;
 		EArcStyle Out = EArcStyle::Neutre;
 		for (const FRef& R : Refs)

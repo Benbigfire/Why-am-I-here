@@ -527,10 +527,6 @@ void AArcFx::ConeElement(UWorld* W, const FVector& Loc, const FVector& Dir, floa
 			P.From = 0.22f; P.Grow = 0.68f; P.To = 0.15f;
 			ArcFxElem::Lustre(P, 0.55f);
 		}
-		// nappe d'eau laissée derrière
-		FArcFxPart& Q = F->Add(TEXT("mare"), Dir * 60.f, FVector(Range / 215.f, Range * FMath::Sin(FMath::DegreesToRadians(FMath::Min(AngleDeg, 150.f) * 0.5f)) / 125.f, 0.6f), FLinearColor(0.1f, 0.4f, 0.85f), 0.12f, Vie, 0.05f);
-		Q.Rot = FRotator(0, Cap, 0); Q.Velocity = Dir * Range * 0.42f / Course; Q.Drag = Frein; Q.From = 0.1f; Q.Grow = 0.65f; Q.To = 0.4f;
-		ArcFxElem::Lustre(Q, 0.4f);
 		for (int32 i = 0; i < 18; ++i)
 		{
 			const bool bMousse = i % 2 == 0;
@@ -550,7 +546,7 @@ void AArcFx::ConeElement(UWorld* W, const FVector& Loc, const FVector& Dir, floa
 	AArcFx* F = Spawn(W, Sol, Vie);
 	if (!F) return;
 	const TCHAR* Piece = Style == EArcStyle::Froid ? TEXT("cristaux") : Style == EArcStyle::Foudre ? TEXT("eclair") : Style == EArcStyle::Poison ? TEXT("bulle")
-		: Style == EArcStyle::Huile ? TEXT("goutte") : Style == EArcStyle::Sacre ? TEXT("croix_ornee") : Style == EArcStyle::Arcane ? TEXT("eclat_double") : TEXT("fumee");
+		: Style == EArcStyle::Huile ? TEXT("goutte") : Style == EArcStyle::Sacre ? TEXT("croix_ornee") : Style == EArcStyle::Arcane || Style == EArcStyle::Danger ? TEXT("eclat_double") : TEXT("fumee");
 	for (int32 L = 0; L < 5; ++L)
 	{
 		const int32 N = 2 + L;

@@ -7,6 +7,7 @@
 #include "ArcArena.h"
 #include "ArcRules.h"
 #include "ArcZone.h"
+#include "ArcElements.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
@@ -50,11 +51,23 @@ void AArcShowroom::CheckRules(const AArcHero* H)
 	{
 		RuleStep = 1;
 		Wisp = AArcMonster::SpawnMonster(W, EArcMonsterKind::Follet, Dry + FVector(500.f, 0.f, 450.f), 4.f);
-		Say(TEXT("feu refusé sur le bassin"), ArcRules::SpawnZone(W, AArcArena::PoolCenter(), Fire, nullptr) == nullptr, 0.f);
-		const bool bLit = ArcRules::SpawnZone(W, Dry, Fire, nullptr) != nullptr;
-		Say(TEXT("feu accepté au sec"), bLit, 0.f);
-		Say(TEXT("la flaque éteint le feu"), ArcRules::SpawnZone(W, Dry, Puddle, nullptr) != nullptr && ArcRules::DouseFires(W, Dry, 200.f) == 0, 0.f);
-		Say(TEXT("feu refusé sur la flaque"), ArcRules::SpawnZone(W, Dry, Fire, nullptr) == nullptr, 0.f);
+		const AArcElements* El = AArcElements::Get(W);
+		if (!El) { Say(TEXT("grille des éléments présente"), false, 0.f); return; }
+		ArcRules::SpawnZone(W, AArcArena::PoolCenter(), Fire, nullptr);
+		Say(TEXT("feu refusé sur le bassin"), !El->TouchesFire(AArcArena::PoolCenter(), 100.f), 0.f);
+		ArcRules::SpawnZone(W, Dry, Fire, nullptr);
+		Say(TEXT("feu accepté au sec"), El->TouchesFire(Dry, 100.f), 0.f);
+		ArcRules::SpawnZone(W, Dry, Puddle, nullptr);
+		Say(TEXT("l'eau versée est au sol"), El->IsWet(Dry), 0.f);
+	}
+	else if (RuleStep == 1 && Time > 4.f && !bDouseSeen)
+	{
+		bDouseSeen = true;
+		AArcElements* El = AArcElements::Get(W);
+		Say(TEXT("l'eau a éteint le feu"), El && !El->TouchesFire(Dry, 200.f), 0.f);
+		ArcRules::SpawnZone(W, Dry, Fire, nullptr);
+		Say(TEXT("feu refusé sur la flaque"), El && !El->TouchesFire(Dry, 60.f), 0.f);
+		Say(TEXT("le courant entre dans la flaque"), El && El->Shock(Dry, 60.f, 1.f, nullptr), 0.f);
 	}
 	else if (RuleStep == 1 && Time > 5.f)
 	{

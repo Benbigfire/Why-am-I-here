@@ -4,6 +4,7 @@
 //   3. « climb » : hill climb sur les réglages, garde la version la plus proche de la force voulue.
 // Compilation et usage : LISEZMOI.md. La simulation compare des versions entre elles ; ce n'est pas le jeu.
 #include "ArcUpgrades.h"
+#include "ArcLisible.h"
 #include <atomic>
 #include <map>
 #include <random>
@@ -26,8 +27,8 @@ struct FFoe
 	float Next = 0, Stun = 0, Frozen = 0, Chill = 0, Burn = 0, Bleed = 0, Wet = 0, Oiled = 0, Poison = 0, Mark = 0;
 	bool Alive() const { return Hp > 0; }
 };
-struct FShot { FArcAbility A; P2 At, Dir; float Life, Deg = 0, Turn = 0, Pulse = 0; int Bounces; std::set<int> Hit; bool bBack = false, bIgnite = false, bDone = false; };
-struct FGround { EArcZoneKind Kind; FArcPerk Perk; P2 At; float R, Left, Dps, Dmg, Heal, Pulse = 0, Strike = 0; EArcElement El; };
+struct FShot { FArcAbility A; P2 At, Dir; float Life, Deg = 0, Turn = 0, Pulse = 0; int Bounces, Aimed = -1; std::set<int> Hit; bool bBack = false, bIgnite = false, bDone = false; };
+struct FGround { EArcZoneKind Kind; FArcPerk Perk; P2 At; float R, Left, Dps, Dmg, Heal, Pulse = 0, Strike = 0; EArcElement El; std::vector<int> Held; size_t Want = 0; bool bHeld = false; };
 struct FLater { float At; std::function<void()> Do; };
 /** Serviteur du nécromancien (ArcMinion) : les coups de son espèce, dans notre camp. */
 struct FServant { P2 At; float Hp, Speed, Dmg, Cd, Range, Left, Next = 0; bool Titan = false; float Area = 0; };
@@ -128,7 +129,16 @@ struct FFight
 		float Cos = std::cos(A.AngleDeg * 0.5f * PI / 180);
 		for (int i : Near(Me, Reach)) { if (A.AngleDeg < 359 && Dot((Foes[i].At - Me).Unit(), Dir) < Cos && (Foes[i].At - Me).Len() > 60) continue; Raw(i, A.Damage * Scale * Mul, A.Element, A.bHeavy, A.Stun, A.Bleed, A.Mark); if (bPull) Pull(i, Me, 0.65f); else if (A.Push > 0) Push(i, Me, A.Push); }
 	}
-	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal + A.LifeGain * Life; G.El = A.Element; Ground.push_back(G); }
+	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal + A.LifeGain * Life; G.El = A.Element; G.bHeld = A.ZoneKind != EArcZoneKind::Sanctuary && A.ZoneKind != EArcZoneKind::Fiesta; if (G.bHeld) Catch(G); Ground.push_back(G); }
+	/** Un sort posé s'accroche aux ennemis au lieu de couvrir le sol (AArcZone::Catch). */
+	void Catch(FGround& G)
+	{
+		P2 Last = G.At; std::vector<int> Stay; for (int i : G.Held) if (Foes[i].Alive()) Stay.push_back(i); else Last = Foes[i].At; G.Held = Stay;
+		auto Take = [&](P2 At, float Rad, size_t N) { for (int i : Near(At, Rad)) if (G.Held.size() < N && !std::count(G.Held.begin(), G.Held.end(), i)) G.Held.push_back(i); };
+		if (G.Perk.bFollow || G.Want == 0) Take(G.At, G.R, 8);
+		G.Want = std::max({ G.Want, G.Held.size(), size_t(1) });
+		if (!G.Perk.bFollow) Take(Last, G.Perk.bSeek ? 1600.f : 700.f, G.Want);
+	}
 
 	bool Wants(const FArcAbility& A)
 	{
@@ -204,6 +214,7 @@ struct FFight
 		{
 			bool bIgn = A.IgniteEvery > 0 && ++Oil % A.IgniteEvery == 0;
 			for (int i = 0; i < std::max(1, A.Count); ++i) Launch(A, Me, Turned(Dir, (i - (A.Count - 1) * 0.5f) * A.SpreadDeg + R(-1.5f, 1.5f)), {}, bIgn);
+			if (!A.Perk.bOrbit) Shots[Shots.size() - 1 - A.Count / 2].Aimed = Target;
 			if (A.Perk.bOrbit) for (int i = 0; i < A.Count; ++i) Shots[Shots.size() - 1 - i].Deg = 360.f * i / A.Count;
 			break;
 		}
@@ -257,10 +268,18 @@ struct FFight
 		for (size_t s = 0; s < Shots.size(); ++s)
 		{
 			if (Shots[s].bDone) continue;
-			FShot S = Shots[s]; const FArcAbility A = S.A; Cur = &A; S.Life -= Dt; float Rad = 50 + A.Size * 0.8f;
+			FShot S = Shots[s]; const FArcAbility A = S.A; Cur = &A; S.Life -= Dt; float Rad = 35 + std::max(ArcLisible::MinHitRadius, A.Size * 0.8f);
 			if (A.Perk.bOrbit) { S.Deg += 230 * Dt; S.Turn += 230 * Dt; if (S.Turn > 360) { S.Turn -= 360; S.Hit.clear(); } S.At = Me + Turned({ 1, 0 }, S.Deg) * 330; }
 			else if (S.bBack) { P2 D = Me - S.At; if (D.Len() < 130) { S.bDone = true; int K = SlotOf(A.Id); if (Ready[K] > T) Ready[K] = T + (Ready[K] - T) * 0.5f; } else S.At = S.At + D.Unit() * (A.Speed * Dt); }
-			else S.At = S.At + S.Dir * (A.Speed * Dt);
+			else
+			{
+				if (S.Aimed >= 0 && S.Hit.empty() && Foes[S.Aimed].Alive()) // visée assistée : le tir se courbe un peu vers l'ennemi visé
+				{
+					const P2 To = (Foes[S.Aimed].At - S.At).Unit(); const float Side = S.Dir.X * To.Y - S.Dir.Y * To.X, Off = std::atan2(Side, Dot(S.Dir, To)) * 180 / PI, Most = 5 * Dt;
+					S.Dir = Turned(S.Dir, std::clamp(Off, -Most, Most));
+				}
+				S.At = S.At + S.Dir * (A.Speed * Dt);
+			}
 			if (A.Perk.PulseRadius > 0 && (S.Pulse -= Dt) <= 0) { S.Pulse = 0.4f; for (int i : Near(S.At, A.Perk.PulseRadius)) Raw(i, A.Perk.PulseDamage * Scale, A.Element); }
 			if (!S.bDone) for (int i : Near(S.At, Rad))
 			{
@@ -285,7 +304,7 @@ struct FFight
 			if (G.Perk.bFollow) G.At = Me; else if (G.Perk.bSeek) { auto N = Near(G.At, 1600); if (!N.empty()) { P2 D = Foes[N[0]].At - G.At; G.At = G.At + D.Unit() * std::min(D.Len(), 260 * Dt); } }
 			if (G.Pulse >= 0.5f)
 			{
-				G.Pulse = 0; auto In = Near(G.At, G.R); bool bIn = (Me - G.At).Len() < G.R;
+				G.Pulse = 0; if (G.bHeld) Catch(G); auto In = G.bHeld ? G.Held : Near(G.At, G.R); bool bIn = (Me - G.At).Len() < G.R;
 				for (int i : In) switch (G.Kind)
 				{
 				case EArcZoneKind::Oil: Element(Foes[i], EArcElement::Oil); break;
@@ -300,9 +319,9 @@ struct FFight
 				if (G.Kind == EArcZoneKind::Blood) Heal(G.Heal * 0.5f * std::min<int>(6, int(In.size())));
 				if (G.Kind == EArcZoneKind::Sanctuary && bIn) { Heal(G.Heal * 0.5f); if (G.Perk.bBastion) Shield = std::max(Shield, 0.8f); }
 			}
-			if (G.Kind == EArcZoneKind::StormCloud && G.Strike >= 0.9f) { G.Strike = 0; auto In = Near(G.At, G.R); if (!In.empty()) { P2 At = Foes[In[size_t(R(0, float(In.size()) - 0.01f))]].At; for (int i : Near(At, 170)) Raw(i, G.Dmg, EArcElement::Lightning); for (auto& W : Ground) if (W.Kind == EArcZoneKind::Puddle && (W.At - At).Len() < W.R + 170) for (int i : Near(W.At, W.R)) Raw(i, G.Dmg * 0.6f, EArcElement::None); } }
-			if (G.Left <= 0 && G.Perk.EndBlast > 0) for (int i : Near(G.At, G.Perk.EndBlastRadius)) Raw(i, G.Perk.EndBlast * Scale, EArcElement::None, false, G.Perk.EndBlastStun);
-			Ground[g].At = G.At; Ground[g].Left = G.Left; Ground[g].Pulse = G.Pulse; Ground[g].Strike = G.Strike;
+			if (G.Kind == EArcZoneKind::StormCloud && G.Strike >= 0.9f) { G.Strike = 0; auto In = G.bHeld ? G.Held : Near(G.At, G.R); In.erase(std::remove_if(In.begin(), In.end(), [&](int i) { return !Foes[i].Alive(); }), In.end()); if (!In.empty()) { P2 At = Foes[In[size_t(R(0, float(In.size()) - 0.01f))]].At; for (int i : Near(At, G.bHeld ? 100 : 170)) Raw(i, G.Dmg, EArcElement::Lightning); for (auto& W : Ground) if (W.Kind == EArcZoneKind::Puddle && (W.At - At).Len() < W.R + 170) for (int i : Near(W.At, W.R)) Raw(i, G.Dmg * 0.6f, EArcElement::None); } }
+			if (G.Left <= 0 && G.Perk.EndBlast > 0) for (int i : Near(G.bHeld && !G.Held.empty() ? Foes[G.Held[0]].At : G.At, G.Perk.EndBlastRadius)) Raw(i, G.Perk.EndBlast * Scale, EArcElement::None, false, G.Perk.EndBlastStun);
+			Ground[g].Held = G.Held; Ground[g].Want = G.Want; Ground[g].At = G.At; Ground[g].Left = G.Left; Ground[g].Pulse = G.Pulse; Ground[g].Strike = G.Strike;
 		}
 		Ground.erase(std::remove_if(Ground.begin(), Ground.end(), [](const FGround& G) { return G.Left <= 0; }), Ground.end());
 	}
@@ -358,13 +377,13 @@ struct FFight
 };
 
 using FTweak = std::function<void(FArcKit&)>;
-static FResult Average(const FArcClassDef& C, const TArray<FName>& Spells, const TArray<FName>& Ups, int Games, const FTweak& Tweak = nullptr)
+static FResult Average(const FArcClassDef& C, const TArray<FName>& Spells, const TArray<FName>& Ups, int Games, const FTweak& Tweak = nullptr, float Tough = 1.7f)
 {
 	FResult Sum;
 	for (int g = 0; g < Games; ++g)
 	{
 		FFight F; F.Rng.seed(1000 + g); F.Kit = ArcData::BuildKit(C.Id, Spells, Ups, {}); if (Tweak) Tweak(F.Kit); F.Scale = 1.5f;
-		FResult R = F.Play(C, C.Regen, C.Abilities[0].Form == EArcForm::Melee, 20, 1.7f); Sum.Time += R.Time / Games; Sum.Hurt += R.Hurt / Games;
+		FResult R = F.Play(C, C.Regen, C.Abilities[0].Form == EArcForm::Melee, 20, Tough); Sum.Time += R.Time / Games; Sum.Hurt += R.Hurt / Games;
 	}
 	return Sum;
 }
@@ -389,7 +408,7 @@ static void Table()
 		}
 	}
 	// des parties entières de cartes : trois cartes différentes, jamais deux variantes d'un sort, tout finit par sortir
-	std::set<std::string> Seen; int Levels = 0, Bonus = 0, Same = 0, Variant = 0;
+	std::set<std::string> Seen; int Levels = 0, Bonus = 0, Same = 0, Variant = 0, Damage = 0;
 	for (int g = 0; g < 4000; ++g)
 	{
 		const FArcClassDef& C = ArcData::Classes()[g % ArcData::Classes().Num()]; TArray<FName> Spells = C.Start, Owned;
@@ -399,14 +418,28 @@ static void Table()
 			if (L == 5) { Spells.Add(New[FMath::RandRange(0, New.Num() - 1)]); continue; }
 			TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, EArcElement::None, New, g / ArcData::Classes().Num() % 2 == 0);
 			Check(O.Num() == 3 && !(O[0] == O[1]) && !(O[1] == O[2]) && !(O[0] == O[2]), "trois cartes différentes");
-			if (L < 12) for (auto& I : O) { ++Levels; auto* U = ArcData::FindUpgrade(C.Id, I); if (U) { if (U->For.IsNone()) ++Bonus; else if (U->bVariant) ++Variant; else ++Same; } }
+			// une carte qui change le jeu, puis des dégâts sur deux sorts différents (un bonus si rien d'autre à monter)
+			const FArcKit K = ArcData::BuildKit(C.Id, Spells, Owned, {});
+			for (int i = 0; i < 3; ++i)
+			{
+				auto* U = ArcData::FindUpgrade(C.Id, O[i]); Check((U && (U->bDamage || U->For.IsNone())) == (i > 0), "ordre des cartes : " + O[i].S);
+				const FArcCard Card = ArcData::DescribeOffer(C.Id, K, O[i]); Check(!Card.Name.IsEmpty() && !Card.Icon.IsNone(), "carte vide : " + O[i].S);
+				if (!U || !U->bDamage) continue;
+				Check(Card.Type == EArcCardType::Damage && Card.Slot >= 0 && Card.Effects.Num() == 0, "carte de dégâts : " + O[i].S);
+				// ce que la carte annonce est ce qu'on obtient
+				TArray<FName> With = Owned; With.Add(O[i]); const FArcKit After = ArcData::BuildKit(C.Id, Spells, With, {}); const FArcAbility &X = K.Abilities[Card.Slot], &Y = After.Abilities[Card.Slot];
+				Check(std::fabs(Y.Boost - X.Boost - ArcUpgrades::DamageStep) < 1e-4f && std::fabs(Y.Damage * X.Boost - X.Damage * Y.Boost) < 0.01f, "force : " + O[i].S);
+				if (X.Form != EArcForm::Heal) Check(Card.Numbers.IsEmpty() || Card.Numbers == ArcData::Numbers(Y), "chiffres : " + O[i].S);
+			}
+			{ auto* U = ArcData::FindUpgrade(C.Id, O[0]); if (U && !U->bVariant) { TArray<FName> With = Owned; With.Add(O[0]); const FArcCard Card = ArcData::DescribeOffer(C.Id, K, O[0]); if (Card.Slot > 0 && !Card.Numbers.IsEmpty()) Check(Card.Numbers == ArcData::Numbers(ArcData::BuildKit(C.Id, Spells, With, {}).Abilities[Card.Slot]), "chiffres avec des cartes de dégâts : " + O[0].S); } }
+			if (L < 12) for (auto& I : O) { ++Levels; auto* U = ArcData::FindUpgrade(C.Id, I); if (U) { if (U->bDamage) ++Damage; else if (U->For.IsNone()) ++Bonus; else if (U->bVariant) ++Variant; else ++Same; } }
 			const FArcOffer P = FArcOffer::Unpack(O[FMath::RandRange(0, 2)]);
-			if (P.Type == EArcOffer::Upgrade) { auto* U = ArcData::FindUpgrade(C.Id, P.Id); Check(U != nullptr, "amélioration inconnue " + P.Id.S); Owned.Add(P.Id); Seen.insert(P.Id.S); if (U && U->bVariant) { int N = 0; for (auto& I : Owned) { auto* V = ArcData::FindUpgrade(C.Id, I); if (V->bVariant && V->For == U->For) ++N; } Check(N == 1, "deux variantes du même sort : " + P.Id.S); } }
+			if (P.Type == EArcOffer::Upgrade) { auto* U = ArcData::FindUpgrade(C.Id, P.Id); Check(U != nullptr, "amélioration inconnue " + P.Id.S); Owned.Add(P.Id); Seen.insert(P.Id.S); if (U && U->bVariant) { int N = 0; for (auto& I : Owned) { auto* V = ArcData::FindUpgrade(C.Id, I); if (V && V->bVariant && V->For == U->For) ++N; } Check(N == 1, "deux variantes du même sort : " + P.Id.S); } }
 			else if (P.Type == EArcOffer::Spell) { for (auto& S : Spells) if (S == P.Replaces) S = P.Id; }
 		}
 	}
 	for (auto& I : Ids) Check(Seen.count(I), I + " : jamais proposée");
-	std::printf("table : %d améliorations et variantes ; cartes : %.0f %% améliorations, %.0f %% variantes, %.0f %% bonus, le reste éléments et échanges\n", int(Ids.size()) + 2, 100.f * Same / Levels, 100.f * Variant / Levels, 100.f * Bonus / Levels);
+	std::printf("table : %d améliorations et variantes ; cartes : %.0f %% améliorations, %.0f %% variantes, %.0f %% dégâts, %.0f %% bonus, le reste éléments et échanges\n", int(Ids.size()) + 2, 100.f * Same / Levels, 100.f * Variant / Levels, 100.f * Damage / Levels, 100.f * Bonus / Levels);
 }
 
 static void Compare(int Games, const char* Only = nullptr)
@@ -483,6 +516,53 @@ static void Climb(int Games)
 	for (auto& T : Pool) T.join(); std::printf("\nvaleur au départ -> valeur gardée (cible %.0f)\n", Target); for (auto& O : Out) std::printf("%s\n", O.c_str());
 }
 
+/** Des parties entières de cartes, puis une manche : la force gagnée par carte, selon ce qu'on choisit. */
+static void Tours(int Games)
+{
+	const int Levels = 19; const char* Names[] = { "toujours les dégâts", "au hasard", "toujours ce qui change le jeu" };
+	std::printf("\n%d cartes : de combien les ennemis peuvent être plus solides pour un combat aussi long, et par carte\n", Levels - 1);
+	double All[3] = {};
+	for (const FArcClassDef& C : ArcData::Classes()) for (int Way = 0; Way < 3; ++Way)
+	{
+		double Sum = 0; const int Runs = std::max(1, Games / 5);
+		for (int g = 0; g < Runs; ++g)
+		{
+			TArray<FName> Spells = C.Start, Owned; EArcElement Base = EArcElement::None;
+			for (int L = 2; L < 2 + Levels; ++L)
+			{
+				TArray<FName> New = ArcData::LearnableSpells(C.Id); New.RemoveAll([&](const FName& I) { return Spells.Contains(I); });
+				if (L == 5) { Spells.Add(New[FMath::RandRange(0, C.Abilities.Num() - 4)]); continue; }
+				const TArray<FName> O = ArcUpgrades::Roll(C, Spells, Owned, Base, New, false);
+				const FArcOffer P = FArcOffer::Unpack(O[Way == 0 ? FMath::RandRange(1, 2) : Way == 1 ? FMath::RandRange(0, 2) : 0]);
+				if (P.Type == EArcOffer::Upgrade) Owned.Add(P.Id); else if (P.Type == EArcOffer::Element) Base = P.Element; else for (auto& S : Spells) if (S == P.Replaces) S = P.Id;
+			}
+			// la même main, sans les cartes : on ne mesure pas la valeur d'un 3e sort
+			const double T0 = Average(C, Spells, {}, 6).Time; float Low = 0.7f, High = 8;
+			for (int i = 0; i < 6; ++i) { const float Mid = std::sqrt(Low * High); (Average(C, Spells, Owned, 6, nullptr, 1.7f * Mid).Time < T0 ? Low : High) = Mid; }
+			Sum += std::log(std::sqrt(Low * High)) / Runs;
+		}
+		All[Way] += Sum / ArcData::Classes().Num();
+		std::printf("  %-14s %-30s x %4.2f  %+5.1f %%\n", *C.Id.ToString(), Names[Way], std::exp(Sum), 100 * (std::exp(Sum / (Levels - 1)) - 1));
+	}
+	for (int Way = 0; Way < 3; ++Way) std::printf("  moyenne : %-30s %+5.1f %% par carte\n", Names[Way], 100 * (std::exp(All[Way] / (Levels - 1)) - 1));
+}
+
+/** Ce que rapporte une carte de dégâts selon sa taille, sur chaque sort de départ et l'attaque de base. */
+static void Steps(int Games)
+{
+	std::printf("\nmanche raccourcie par une carte de dégâts de 5, 8, 10 et 15 %%, puis par quatre cartes de 10 %%\n");
+	for (const FArcClassDef& C : ArcData::Classes())
+	{
+		const double T0 = Average(C, C.Start, {}, Games).Time;
+		for (int Slot = 0; Slot < 3; ++Slot)
+		{
+			std::printf("  %-14s %-14s", *C.Id.ToString(), *ArcData::BuildKit(C.Id, C.Start, {}, {}).Abilities[Slot].Id.ToString());
+			for (float X : { 0.05f, 0.08f, 0.10f, 0.15f, 0.40f }) std::printf(" %+5.1f", 100 * (Average(C, C.Start, {}, Games, [&](FArcKit& K) { K.Abilities[Slot].SetBoost(1 + X); }).Time / T0 - 1));
+			std::printf("\n");
+		}
+	}
+}
+
 int main(int Argc, char** Argv)
 {
 	const std::string Mode = Argc > 1 ? Argv[1] : "table"; const int Games = Argc > 2 ? std::atoi(Argv[2]) : 150;
@@ -490,6 +570,8 @@ int main(int Argc, char** Argv)
 	if (Mode == "compare") Compare(Games, Argc > 3 ? Argv[3] : nullptr);
 	if (Mode == "classes") for (const FArcClassDef& C : ArcData::Classes()) { const FResult R = Average(C, C.Start, {}, Games); std::printf("%-14s manche %5.1f s | dégâts subis, soins déduits %5.0f\n", *C.Id.ToString(), R.Time, R.Hurt); }
 	if (Mode == "climb") Climb(Games);
+	if (Mode == "degats") Steps(Games);
+	if (Mode == "tours") Tours(Games);
 	std::printf(Fails ? "%d échec(s)\n" : "tout est bon\n", Fails);
 	return Fails ? 1 : 0;
 }

@@ -1,4 +1,5 @@
 #include "ArcClay.h"
+#include "ArcLisible.h"
 #include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -83,10 +84,11 @@ namespace ArcClay
 			{ FLinearColor(1.f, 0.85f, 0.62f), EArcStyle::Neutre }, { FLinearColor(0.85f, 0.78f, 0.62f), EArcStyle::Neutre }, { FLinearColor(0.7f, 0.75f, 0.85f), EArcStyle::Neutre },
 			{ FLinearColor(0.9f, 0.8f, 0.6f), EArcStyle::Neutre },
 			{ FLinearColor(1.f, 0.3f, 0.25f), EArcStyle::Sang },
-			{ FLinearColor(0.8f, 0.85f, 0.9f), EArcStyle::Fumee },
+			{ FLinearColor(0.8f, 0.85f, 0.9f), EArcStyle::Fumee }, { FLinearColor(0.72f, 0.96f, 0.88f), EArcStyle::Fumee }, // vapeur, vent
 		};
 		const float Max = FMath::Max3(Color.R, Color.G, Color.B);
 		if (Max < 0.02f) return EArcStyle::Fumee;
+		if (Color.Equals(ArcLisible::Danger, 0.02f)) return EArcStyle::Danger;
 		float Best = 1e9f;
 		EArcStyle Out = EArcStyle::Neutre;
 		for (const FRef& R : Refs)

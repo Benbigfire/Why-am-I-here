@@ -77,6 +77,12 @@ bool UArcNecro::IsNecro() const
 	return C && C->Id == TEXT("necromancien");
 }
 
+bool UArcNecro::HasTroop() const
+{
+	const AArcHero* H = Hero();
+	return IsNecro() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Nova && A.ServantLife > 0.f; }));
+}
+
 bool UArcNecro::IsFlying() const
 {
 	return FlyEnd > 0.0 && Arc::Now(this) < FlyEnd;
@@ -89,8 +95,8 @@ bool UArcNecro::IsFlying() const
 int32 UArcNecro::MaxServants() const
 {
 	int32 Necros = 0;
-	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) Necros += It->GetNecro()->IsNecro() ? 1 : 0;
-	return FMath::Min(int32(Hero()->GetMaxResource()), TotalServants / FMath::Max(1, Necros));
+	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) Necros += It->GetNecro()->HasTroop() ? 1 : 0;
+	return FMath::Min(IsNecro() ? int32(Hero()->GetMaxResource()) : 5, TotalServants / FMath::Max(1, Necros));
 }
 
 int32 UArcNecro::CountServants() const
@@ -198,7 +204,6 @@ void UArcNecro::ServerCommand_Implementation(AArcCharacterBase* Enemy)
 	if (AArcGameState* GS = ArcRules::GS(H))
 	{
 		const AArcCharacterBase* At = bAttack ? Enemy : H;
-		GS->MulticastRing(ArcRules::GroundPoint(GetWorld(), At->GetActorLocation()), 90.f + At->GetSimpleCollisionRadius(), Soul);
 		GS->MulticastText(At->GetActorLocation() + FVector(0, 0, At->GetVisualHeight()), bAttack ? TEXT("Attaquez !") : TEXT("À moi !"), Soul, true);
 	}
 }
@@ -299,8 +304,29 @@ void UArcNecro::Raise(const FArcAbility& A, const FVector& Dir)
 			S.Kind = EArcMonsterKind::Squelette;
 			S.Look = TEXT("zombie_squelette");
 		}
+		S.Power *= A.Boost; // cartes de dégâts
 		++Raised;
 		if (AArcMinion* M = AArcMinion::Raise(*H, S, At)) Servants.Add(M);
+	}
+	NextLead = 0.0;
+}
+
+void UArcNecro::RaiseDancers(const FArcAbility& A)
+{
+	AArcHero* H = Hero();
+	const int32 Count = FMath::Min(A.Count, MaxServants());
+	MakeRoom(Count);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		FArcMinionSpec S;
+		S.Kind = EArcMonsterKind::Squelette;
+		S.Look = TEXT("zombie_squelette");
+		S.Seconds = A.ServantLife;
+		S.Power = A.Boost; // cartes de dégâts
+		AArcMinion* M = AArcMinion::Raise(*H, S, H->GetActorLocation() + FRotator(0, 360.f * i / Count, 0).Vector() * 260.f);
+		if (!M) continue;
+		M->AddStatus(EArcStatus::Dancing, A.Dance);
+		Servants.Add(M);
 	}
 	NextLead = 0.0;
 }
@@ -396,7 +422,7 @@ void UArcNecro::SummonTitan(const FArcAbility& A, const FVector& Dir)
 			if (AArcMinion* M = AArcMinion::Raise(*H, L, At + Dir.RotateAngleAxis(120.f * i, FVector::UpVector) * 420.f)) Servants.Add(M);
 		}
 	}
-	if (AArcGameState* GS = ArcRules::GS(H)) GS->MulticastRing(ArcRules::GroundPoint(GetWorld(), At), 420.f, Soul);
+	if (AArcGameState* GS = ArcRules::GS(H)) GS->MulticastPillar(ArcRules::GroundPoint(GetWorld(), At), 90.f, Soul);
 	NextLead = 0.0;
 }
 
@@ -431,7 +457,7 @@ void UArcNecro::Devour(const FArcAbility& A, const FVector& Dir)
 		Hit.From = Me;
 		H->Heal(H->GetMaxHealth() * (Boss ? 1.f : 0.25f));
 		const EArcTitan Was = A.Titan;
-		if (Boss) LearnTitan(*Boss); // avant sa mort : elle peut ouvrir l'étage suivant
+		if (Boss && Boss->EndsFight()) LearnTitan(*Boss); // avant sa mort : elle peut ouvrir l'étage suivant
 		{
 			const ArcPerks::FScope Scope(nullptr); // le repas a déjà été compté
 			Meal->ReceiveHit(Hit, H);
@@ -554,9 +580,9 @@ void UArcNecro::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompon
 	if (H->HasAuthority())
 	{
 		Servants.RemoveAll([](const TWeakObjectPtr<AArcMinion>& M) { return !M.IsValid() || M->IsDead(); });
-		if (!IsNecro())
+		if (!HasTroop())
 		{
-			for (const TWeakObjectPtr<AArcMinion>& M : TArray<TWeakObjectPtr<AArcMinion>>(Servants)) M->Kill(nullptr); // il a changé de classe
+			for (const TWeakObjectPtr<AArcMinion>& M : TArray<TWeakObjectPtr<AArcMinion>>(Servants)) M->Kill(nullptr); // il a changé de classe ou de sort
 			Servants.Reset();
 			BeamTarget = nullptr;
 			FlyEnd = 0.0;
@@ -564,7 +590,7 @@ void UArcNecro::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompon
 		else
 		{
 			const double T = Arc::Now(this);
-			H->Resource = CountServants();
+			if (IsNecro()) H->Resource = CountServants();
 			if (T > BeamUntil || H->IsDead()) BeamTarget = nullptr;
 			if (T >= NextLead)
 			{

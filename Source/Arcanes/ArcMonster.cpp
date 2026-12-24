@@ -6,6 +6,7 @@
 #include "ArcRules.h"
 #include "ArcArena.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcZone.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -20,7 +21,7 @@ namespace
 	TArray<FArcMonsterDef> BuildDefs()
 	{
 		TArray<FArcMonsterDef> D;
-		D.SetNum(int32(EArcMonsterKind::Micacael) + 1);
+		D.SetNum(int32(EArcMonsterKind::Peintre) + 1);
 		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
 		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
 		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.3f, 0.45f, 0.15f);
@@ -66,6 +67,23 @@ namespace
 		auto& Mi = D[int32(EArcMonsterKind::Micacael)];
 		Mi.Name = TEXT("Micacaël"); Mi.Health = 4500; Mi.Speed = 300; Mi.Damage = 22; Mi.Cooldown = 1.6f; Mi.Range = 330;
 		Mi.Radius = 75; Mi.HalfHeight = 140; Mi.XP = 200; Mi.Color = FLinearColor(0.32f, 0.17f, 0.07f);
+
+		// Le peintre et ses toiles : à eux quatre, l'expérience d'un seul boss. Leur vie est réglée dans ArcPeintre.cpp.
+		auto& Ca = D[int32(EArcMonsterKind::Cavalier)];
+		Ca.Name = TEXT("Le Cavalier"); Ca.Health = 1400; Ca.Speed = 330; Ca.Damage = 20; Ca.Cooldown = 1.6f; Ca.Range = 440;
+		Ca.bMetal = true; Ca.Radius = 95; Ca.HalfHeight = 150; Ca.XP = 50; Ca.Color = FLinearColor(0.55f, 0.58f, 0.65f);
+
+		auto& Cr = D[int32(EArcMonsterKind::Cri)];
+		Cr.Name = TEXT("Le Cri"); Cr.Health = 1400; Cr.Speed = 560; Cr.Damage = 18; Cr.Cooldown = 2.8f; Cr.Range = 620;
+		Cr.Radius = 48; Cr.HalfHeight = 112; Cr.XP = 50; Cr.Color = FLinearColor(0.95f, 0.38f, 0.08f);
+
+		auto& Co = D[int32(EArcMonsterKind::Copie)];
+		Co.Name = TEXT("Autoportrait du peintre"); Co.Health = 2940; Co.Speed = 380; Co.Damage = 18; Co.Cooldown = 1.2f; Co.Range = 270;
+		Co.Radius = 65; Co.HalfHeight = 130; Co.XP = 70; Co.Color = FLinearColor(0.25f, 0.4f, 0.65f);
+
+		auto& Pe = D[int32(EArcMonsterKind::Peintre)];
+		Pe.Name = TEXT("Le Peintre"); Pe.Health = 74; Pe.Speed = 430; Pe.Damage = 3; Pe.Cooldown = 1.f; Pe.Range = 170;
+		Pe.Radius = 38; Pe.HalfHeight = 92; Pe.XP = 30; Pe.Color = FLinearColor(1.f, 0.72f, 0.3f);
 		return D;
 	}
 }
@@ -365,17 +383,10 @@ void AArcMonster::ThinkAI(float Dt)
 	if (SpecialCd <= 0.f && IsInWater())
 	{
 		AArcGameState* GS = ArcRules::GS(this);
-		if (Kind == EArcMonsterKind::Mutant && GetCurrentWater())
-		{
-			GetCurrentWater()->Poison(6.f);
-			if (GS) GS->MulticastBurst(GetActorLocation(), 260.f, Arc::ElementColor(EArcElement::Poison));
-			SpecialCd = 8.f;
-			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
-		}
-		else if (Kind == EArcMonsterKind::Anguille && GetCurrentWater())
+		if (Kind == EArcMonsterKind::Anguille && GetCurrentWater())
 		{
 			if (GS) GS->MulticastBurst(GetActorLocation(), 220.f, Arc::ElementColor(EArcElement::Lightning));
-			GetCurrentWater()->Electrify(this, 14.f * DamageMul);
+			if (AArcElements* El = AArcElements::Get(GetWorld())) El->Shock(GetActorLocation(), 60.f, 14.f * DamageMul, this);
 			SpecialCd = 5.f;
 			Anim->ServerPlay(EArcMonsterAct::Pouvoir, 0.f);
 		}
@@ -449,7 +460,7 @@ void AArcMonster::ThinkAI(float Dt)
 				LockedTarget = B;
 				GS->MulticastTelegraphLine(ArcRules::GroundPoint(GetWorld(), A), ArcRules::GroundPoint(GetWorld(), B), 220.f, D.Windup);
 			}
-			else if (!D.bRanged)
+			else if (!D.bRanged && D.Damage >= 15.f) // les petits coups se voient au geste : dix cercles à la fois ne disent plus rien
 			{
 				GS->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), GetActorLocation() + ToT.GetSafeNormal2D() * D.Range * 0.55f), D.Range * 0.5f, D.Windup);
 			}
@@ -581,8 +592,8 @@ void AArcMonster::PerformAttack()
 		}
 		if (GS)
 		{
-			GS->MulticastRing(P, D.AoE * 1.2f, FLinearColor(0.7f, 0.55f, 0.35f));
-			GS->MulticastBurst(P, D.AoE * 0.5f, FLinearColor(0.6f, 0.5f, 0.35f));
+			GS->MulticastRing(P, D.AoE, ArcLisible::Danger);
+			GS->MulticastBurst(P, D.AoE * 0.5f, ArcLisible::Danger);
 		}
 		ArcRules::ElementAt(W, P, D.AoE, EArcElement::None, this, D.Damage);
 		return;
@@ -603,7 +614,7 @@ void AArcMonster::PerformAttack()
 		H.Push = Kind == EArcMonsterKind::Armure ? 500.f : 0.f;
 		C->ReceiveHit(H, this);
 	}
-	if (GS) GS->MulticastBurst(GetActorLocation() + Fwd * D.Range * 0.6f, 80.f, D.Element != EArcElement::None ? Arc::ElementColor(D.Element) : FLinearColor(1.f, 0.85f, 0.7f));
+	if (GS) GS->MulticastBurst(GetActorLocation() + Fwd * D.Range * 0.6f, 60.f, ArcLisible::Danger);
 }
 
 void AArcMonster::OnDied(AArcCharacterBase* Killer)

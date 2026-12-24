@@ -296,7 +296,7 @@ void AArcBossMicacael::Throw()
 		const float Spread = bNutella ? 260.f : i < Preys.Num() ? 0.f : 420.f; // la première bombe tombe pile sur le héros
 		const FVector Off = FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * Spread * FMath::FRandRange(0.6f, 1.f);
 		const FVector At = ArcRules::GroundPoint(W, AArcArena::Safe(Near + Off, 45.f));
-		if (GS) GS->MulticastTelegraph(At, bNutella ? 90.f : AArcBombe::StinkRadius, Flight, bNutella ? Mica::Gold : Mica::Stink);
+		if (GS) GS->MulticastTelegraph(At, bNutella ? 90.f : AArcBombe::StinkRadius, Flight, bNutella ? Mica::Gold : ArcLisible::Danger);
 		AArcBombe::Launch(W, Hand, At, Flight, bNutella, bFurious ? 18.f : 14.f, this);
 	}
 }
@@ -333,7 +333,7 @@ void AArcBossMicacael::LandPunch()
 	}
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		if (bSmash) GS->MulticastRing(PunchAt, PunchRadius * 1.15f, Mica::Brown);
+		if (bSmash) GS->MulticastRing(PunchAt, PunchRadius * 1.15f, ArcLisible::Danger);
 		else GS->MulticastBurst(PunchAt + FVector(0, 0, 60), 120.f, Mica::Brown);
 	}
 }
@@ -349,7 +349,7 @@ void AArcBossMicacael::StartScream()
 	ScreamCd = bFurious ? 9.f : 12.f;
 	ScreamRadius = bFurious ? 680.f : 600.f;
 	Anim->ServerPlay(EArcMonsterAct::MicaCri, Mica::ScreamWarning);
-	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(Feet(), ScreamRadius, Mica::ScreamWarning, Arc::StatusColor(EArcStatus::Stunned));
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(Feet(), ScreamRadius, Mica::ScreamWarning);
 }
 
 void AArcBossMicacael::LandScream()
@@ -367,7 +367,7 @@ void AArcBossMicacael::LandScream()
 	}
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		GS->MulticastRing(Here, ScreamRadius, FLinearColor(0.85f, 0.78f, 0.62f));
+		GS->MulticastRing(Here, ScreamRadius, ArcLisible::Danger);
 		GS->MulticastSound(EArcSfx::Roar, Here, 0.8f, false);
 	}
 }
@@ -418,7 +418,7 @@ void AArcBossMicacael::FinishMolt()
 	for (int32 i = 0; i < 8; ++i)
 	{
 		const FVector At = ArcRules::GroundPoint(W, AArcArena::Safe(Here + FRotator(0, i * 45.f + 20.f, 0).Vector() * (i % 2 ? 820.f : 620.f), 45.f));
-		if (GS) GS->MulticastTelegraph(At, AArcBombe::StinkRadius, 1.2f, Mica::Stink);
+		if (GS) GS->MulticastTelegraph(At, AArcBombe::StinkRadius, 1.2f);
 		AArcBombe::Launch(W, Here + FVector(0, 0, 200), At, 1.2f, false, 14.f, this);
 	}
 }

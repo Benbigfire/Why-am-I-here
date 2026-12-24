@@ -1,5 +1,5 @@
 ﻿// Plan d'eau : profond (on nage, on peut couler) ou peu profond (on est mouillé et ralenti).
-// Tous les plans d'eau d'un même groupe sont reliés : la foudre et le poison s'y propagent.
+// Le courant y court comme dans l'eau versée (AArcElements). Le poison ne s'y mélange pas.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -44,29 +44,11 @@ public:
 
 	bool Contains2D(const FVector& P, float Margin = 0.f) const;
 	bool IsDeep() const { return SurfaceZ - FloorZ > 140.f; }
-	bool IsToxic() const;
 	FVector RandomPoint() const;
 
-	/** Serveur : électrifie tout le groupe. */
-	void Electrify(AArcCharacterBase* Source, float Damage);
-	/** Serveur : rend tout le groupe toxique. */
-	void Poison(float Duration);
-
 	static AArcWater* FindAt(const UWorld* W, const FVector& P, float Margin = 0.f);
-	static void ForGroup(const UWorld* W, uint8 Group, TFunctionRef<void(AArcWater*)> Fn);
 
 private:
-	UFUNCTION()
-	void OnRep_State();
-
-	void RefreshLook();
-
-	UPROPERTY(ReplicatedUsing = OnRep_State)
-	double ToxicUntil = 0.0;
-
-	UPROPERTY(ReplicatedUsing = OnRep_State)
-	double ShockUntil = 0.0;
-
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Surface = nullptr;
 
@@ -76,7 +58,5 @@ private:
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Glow = nullptr;
 
-	bool bLookToxic = false;
-	bool bLookShock = false;
 	float Phase = 0.f;
 };

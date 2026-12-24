@@ -29,6 +29,11 @@ int main()
 	Scenes.push_back({"dragon", EKind::Dragon, "dragon", 19.f, {{0, "ciel", 0}, {1.6f, "soufflec", 1.3f}, {4.2f, "plonge", 0}, {4.9f, "sol", 0}, {7.f, "morsure", .7f}, {9.f, "queue", .9f}, {11.4f, "souffles", 1.f}, {13.8f, "coup", 1}, {14.8f, "monte", 0}, {16.1f, "ciel", 0}, {16.4f, "mort", 0}}});
 	Scenes.push_back({"micacael", EKind::Micacael, "micacael", 15.2f, {{0, "vitesse", 300}, {2.2f, "merde", .8f}, {4.f, "nutella", .8f}, {5.6f, "vitesse", 0}, {6.1f, "poingg", .65f}, {6.75f, "poingd", .5f}, {8.4f, "cri", 1.7f}, {11.4f, "coup", 1}, {12.9f, "mue", 2.2f}}});
 	Scenes.push_back({"micacael_volant", EKind::Micacael, "micacael_volant", 19.f, {{0, "colere", 0}, {1.4f, "vitesse", 435}, {2.6f, "merde", .6f}, {4.2f, "vitesse", 0}, {4.4f, "poingg", .65f}, {5.05f, "poingd", .5f}, {5.55f, "ecrase", .75f}, {7.6f, "tourbillon", 1.f}, {11.8f, "sonne", 1}, {13.8f, "sonne", 0}, {14.f, "cri", 1.7f}, {16.5f, "mort", 0}}});
+	Scenes.push_back({"cavalier", EKind::Cavalier, "cavalier", 15.f, {{0, "vitesse", 0}, {1.4f, "vitesse", 330}, {3.2f, "vitesse", 0}, {3.4f, "charge", 1.15f}, {4.55f, "vitesse", 1250}, {5.8f, "vitesse", 0}, {5.8f, "fatigue", 0}, {8.f, "normal", 0}, {8.3f, "conedroite", .85f}, {10.f, "conegauche", .85f}, {11.8f, "coup", 1}, {12.6f, "chute", 2.f}}});
+	Scenes.push_back({"chevalier", EKind::Cavalier, "chevalier", 11.f, {{0, "apied", 0}, {0, "vitesse", 0}, {1.4f, "vitesse", 130}, {4.f, "vitesse", 0}, {4.2f, "conedroite", .95f}, {5.9f, "sonne", 1}, {8.1f, "sonne", 0}, {8.4f, "coup", 1}, {9.2f, "mort", 0}}});
+	Scenes.push_back({"cri", EKind::Cri, "cri", 9.f, {{0, "vitesse", 0}, {1.4f, "vitesse", 560}, {4.f, "vitesse", 0}, {4.1f, "hurle", .95f}, {6.2f, "coup", 1}, {7.f, "mort", 0}}});
+	Scenes.push_back({"peintre_copie", EKind::Copie, "peintre_copie", 14.f, {{0, "vitesse", 0}, {1.2f, "vitesse", 380}, {3.f, "vitesse", 0}, {3.2f, "pinceau", .6f}, {5.f, "machoire", .95f}, {7.f, "jet", .8f}, {9.f, "protege", .7f}, {11.f, "coup", 1}, {12.f, "mort", 0}}});
+	Scenes.push_back({"peintre", EKind::Peintre, "peintre", 14.f, {{0, "anime", 1.3f}, {3.2f, "colere2", .4f}, {5.6f, "saut", 1.8f}, {8.6f, "vitesse", 430}, {10.f, "vitesse", 0}, {10.1f, "pied", .5f}, {11.4f, "pinceau", .5f}, {12.4f, "mort", 0}}});
 
 	printf("{");
 	bool bFirst = true;
@@ -70,6 +75,22 @@ int main()
 				if (Is("tourbillon")) A.Play(EAct::MicaTourbillon, E.A);
 				if (Is("colere")) In.Boss = EBoss::Colere;
 				if (Is("sonne")) In.bStunned = E.A > 0;
+				if (Is("fatigue")) In.Boss = EBoss::Fatigue;
+				if (Is("normal")) In.Boss = EBoss::Normal;
+				if (Is("apied")) In.Boss = EBoss::APied;
+				if (Is("charge")) A.Play(EAct::CavCharge, E.A);
+				if (Is("conegauche")) A.Play(EAct::CavConeG, E.A);
+				if (Is("conedroite")) A.Play(EAct::CavConeD, E.A);
+				if (Is("chute")) A.Play(EAct::CavChute, E.A);
+				if (Is("hurle")) A.Play(EAct::CriHurle, E.A);
+				if (Is("pinceau")) A.Play(EAct::PeintrePinceau, E.A);
+				if (Is("machoire")) A.Play(EAct::PeintreMachoire, E.A);
+				if (Is("jet")) A.Play(EAct::PeintreJet, E.A);
+				if (Is("protege")) A.Play(EAct::PeintreProtege, E.A);
+				if (Is("anime")) A.Play(EAct::PeintreAnime, E.A);
+				if (Is("colere2")) A.Play(EAct::PeintreColere, E.A);
+				if (Is("saut")) A.Play(EAct::PeintreSaut, E.A);
+				if (Is("pied")) A.Play(EAct::PeintrePied, E.A);
 				if (Is("ciel")) In.Boss = EBoss::Ciel;
 				if (Is("plonge")) In.Boss = EBoss::Plonge;
 				if (Is("sol")) In.Boss = EBoss::Sol;

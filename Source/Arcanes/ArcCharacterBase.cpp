@@ -2,6 +2,7 @@
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcRules.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
@@ -299,6 +300,17 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		AddStatus(EArcStatus::Poisoned, 5.f);
 		break;
 
+	case EArcElement::Wind:
+		// il sèche, attise ce qui brûle, et chahute ce qui vole
+		if (HasStatus(EArcStatus::Wet) && !bInWater) Status->Remove(EArcStatus::Wet);
+		if (HasStatus(EArcStatus::Burning)) AddStatus(EArcStatus::Burning, Status->Remaining(EArcStatus::Burning) + 2.f);
+		if (bHovering && !bBoss && Source)
+		{
+			const FVector Away = (GetActorLocation() - Source->GetActorLocation()).GetSafeNormal2D();
+			LaunchCharacter(Away * 650.f + FVector(0, 0, 60.f), true, true);
+		}
+		break;
+
 	default:
 		break;
 	}
@@ -340,7 +352,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		}
 		const bool bHeroVictim = Team == EArcTeam::Heroes;
 		FLinearColor Col = bHeroVictim ? FLinearColor(1.f, 0.3f, 0.25f) : (H.Element != EArcElement::None ? Arc::ElementColor(H.Element) : FLinearColor(1.f, 0.9f, 0.7f));
-		if (GS && !IsServant() && (!H.bDot || Amount >= 3.f))
+		if (GS && !IsServant() && !H.bDot) // les dégâts sur la durée se lisent sur la barre et la pastille, pas en pluie de petits chiffres
 		{
 			GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), GetVisualHeight() * 0.5f),
 				FString::FromInt(int32(Amount)), Col, Amount >= 40.f);
@@ -375,15 +387,15 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		{
 			NextFlinch = T + 0.3;
 			const float Weight = FMath::Clamp(34.f / GetCapsuleComponent()->GetScaledCapsuleRadius(), 0.3f, 1.1f);
-			GetCharacterMovement()->AddImpulse(D * (H.bHeavy ? 420.f : 280.f) * Weight, true);
+			GetCharacterMovement()->AddImpulse(D * (H.bHeavy ? 620.f : 380.f) * Weight, true);
 		}
 	}
 
-	// La foudre saute d'un conducteur à l'autre, et électrifie l'eau où l'on se tient.
+	// La foudre saute d'un conducteur à l'autre, et son courant court dans l'eau où l'on se tient.
 	if (H.Element == EArcElement::Lightning && !H.bNoChain)
 	{
 		ArcRules::LightningChain(this, Source, H.Damage);
-		if (bInWater && IsValid(CurrentWater)) CurrentWater->Electrify(Source, H.Damage);
+		if (AArcElements* El = AArcElements::Get(GetWorld()); El && (bInWater || El->IsWet(FVector(GetActorLocation().X, GetActorLocation().Y, GetFeetZ())))) El->Shock(GetActorLocation(), 60.f, H.Damage, Source);
 	}
 
 	if (Health <= 0.f && !bDead)
@@ -444,13 +456,19 @@ void AArcCharacterBase::OnRep_Hurt()
 {
 	UWorld* W = GetWorld();
 	LastHurtLocal = W ? W->GetTimeSeconds() : 0.0;
+	// un éclat par coup, avec un petit temps mort : dix coups à la seconde ne font pas dix étoiles
+	if (W && Team == EArcTeam::Monsters && LastHurtLocal >= NextHitFx && GetNetMode() != NM_DedicatedServer)
+	{
+		NextHitFx = LastHurtLocal + 0.18;
+		AArcFx::Hit(W, GetActorLocation(), GetSimpleCollisionRadius() * 1.6f, HitClay(), Health <= 0.f);
+	}
 	// Arrêt sur impact : le monstre touché se fige un instant, le coup paraît plus lourd. Jamais les héros ni les boss.
 	if (W && Team == EArcTeam::Monsters && !bBoss && !bDead && LastHurtLocal >= NextFreeze)
 	{
 		NextFreeze = LastHurtLocal + 0.25;
 		CustomTimeDilation = 0.05f;
 		FTimerHandle H;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { CustomTimeDilation = 1.f; }), 0.05f, false);
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { CustomTimeDilation = 1.f; }), 0.075f, false);
 	}
 }
 
@@ -458,7 +476,7 @@ void AArcCharacterBase::UpdateHurtPunch()
 {
 	if (!Visual || Team != EArcTeam::Monsters || GetNetMode() == NM_DedicatedServer) return;
 	// Écrasement bref du corps au moment du choc, sur la racine : marche avec n'importe quel modèle.
-	const float T = float(GetWorld()->GetTimeSeconds() - LastHurtLocal) / 0.18f;
+	const float T = float(GetWorld()->GetTimeSeconds() - LastHurtLocal) / 0.24f;
 	if (T >= 1.f)
 	{
 		if (bPunched) Visual->SetRelativeScale3D(FVector::OneVector);
@@ -466,7 +484,7 @@ void AArcCharacterBase::UpdateHurtPunch()
 		return;
 	}
 	bPunched = true;
-	const float K = (bBoss ? 0.04f : 0.16f) * (1.f - T) * FMath::Cos(T * 5.f);
+	const float K = (bBoss ? 0.05f : 0.26f) * (1.f - T) * FMath::Cos(T * 5.f);
 	Visual->SetRelativeScale3D(FVector(1.f + K, 1.f + K, 1.f - K));
 }
 
@@ -639,7 +657,6 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 		if (!HasStatus(EArcStatus::Wet) || Status->Remaining(EArcStatus::Wet) < 3.f) AddStatus(EArcStatus::Wet, 4.f);
 		if (bDead) return; // créature de feu éteinte
 		if (HasStatus(EArcStatus::Burning)) Status->Remove(EArcStatus::Burning);
-		if (CurrentWater && CurrentWater->IsToxic()) AddStatus(EArcStatus::Poisoned, 2.f);
 	}
 	if (bHeadUnder && !bAquatic)
 	{
@@ -671,11 +688,6 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 		// le dégât sur la durée ignore l'armure et les multiplicateurs du lanceur
 		AArcPlayerState::CreditDamage(Src, this, FMath::Min(Health, H.Damage));
 		if (!bGodMode) Health = FMath::Max(0.f, Health - H.Damage);
-		if (AArcGameState* GS = ArcRules::GS(this))
-		{
-			GS->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), FString::FromInt(FMath::RoundToInt(H.Damage)),
-				FLinearColor(0.9f, 0.6f, 0.4f) * 0.9f, false);
-		}
 		if (Health <= 0.f) Kill(Src);
 	}
 }
@@ -710,7 +722,7 @@ void AArcCharacterBase::UpdateTint(float Dt)
 		FLinearColor C = P.Base;
 		if (bWet) C *= 0.6f;
 		C = FMath::Lerp(C, FLinearColor(Over.R, Over.G, Over.B), Over.A);
-		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.5f);
+		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.75f);
 		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 1.2f);
 	}
 	if (StatusLight)

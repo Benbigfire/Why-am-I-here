@@ -11,6 +11,8 @@
 #include "ArcAbilities.h"
 #include "ArcPlayerController.h"
 #include "ArcIntro.h"
+#include "ArcGalerie.h"
+#include "ArcPeintures.h"
 #include "ArcArena.h"
 #include "ArcShop.h"
 #include "EngineUtils.h"
@@ -36,10 +38,53 @@ void AArcHUD::OnFloorChanged(int32 NewFloor)
 	RevealedFloor = -1;
 }
 
+int32 AArcHUD::NumPlayers() const
+{
+	const AGameStateBase* G = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	return G ? FMath::Max(1, G->PlayerArray.Num()) : 1;
+}
+
 void AArcHUD::AddWorldText(const FVector& Loc, const FString& Text, const FLinearColor& Color, bool bBig)
 {
+	const bool bNumber = Text.IsNumeric();
+	if (!bNumber)
+	{
+		// les petits mots (étourdi, dégel...) répètent la pastille du personnage : seuls les grands restent, quatre au plus
+		if (!bBig) return;
+		int32 Words = 0;
+		for (int32 i = Floats.Num() - 1; i >= 0; --i)
+		{
+			if (!Floats[i].Text.IsNumeric() && ++Words >= 4) Floats.RemoveAt(i);
+		}
+		Floats.Add({ Loc, Text, Color, true, 0.f });
+		return;
+	}
+	// deux coups rapprochés sur le même ennemi : un seul chiffre qui grossit
+	for (FFloat& F : Floats)
+	{
+		if (F.Age > 0.6f || !F.Text.IsNumeric() || F.Text.StartsWith(TEXT("+")) != Text.StartsWith(TEXT("+")) || FVector::Dist2D(F.Loc, Loc) > 130.f) continue;
+		const int32 Sum = FCString::Atoi(*F.Text) + FCString::Atoi(*Text);
+		F.Text = Text.StartsWith(TEXT("+")) ? FString::Printf(TEXT("+%d"), Sum) : FString::FromInt(Sum);
+		F.bBig |= bBig || Sum >= 40;
+		F.Age = FMath::Min(F.Age, 0.1f);
+		return;
+	}
+	// place comptée : 10 chiffres seul, 7 à deux, 5 à trois et plus ; le plus petit cède la sienne
+	const int32 Most = NumPlayers() <= 1 ? 10 : NumPlayers() == 2 ? 7 : 5;
+	int32 Numbers = 0, Least = INDEX_NONE, LeastValue = FMath::Abs(FCString::Atoi(*Text));
+	for (int32 i = 0; i < Floats.Num(); ++i)
+	{
+		if (!Floats[i].Text.IsNumeric()) continue;
+		++Numbers;
+		const int32 V = FMath::Abs(FCString::Atoi(*Floats[i].Text));
+		if (V < LeastValue) { LeastValue = V; Least = i; }
+	}
+	if (Numbers >= Most)
+	{
+		if (Least == INDEX_NONE) return;
+		Floats.RemoveAt(Least);
+	}
 	Floats.Add({ Loc, Text, Color, bBig, 0.f });
-	if (Floats.Num() > 80) Floats.RemoveAt(0);
 }
 
 void AArcHUD::Announce(const FString& Title, const FString& Sub, const FLinearColor& Color)
@@ -53,7 +98,8 @@ void AArcHUD::Announce(const FString& Title, const FString& Sub, const FLinearCo
 void AArcHUD::AddFeed(const FString& Line, const FLinearColor& Color)
 {
 	Feed.Insert({ Line, Color, 0.f }, 0);
-	if (Feed.Num() > 6) Feed.SetNum(6);
+	const int32 Most = NumPlayers() > 1 ? 2 : 3;
+	if (Feed.Num() > Most) Feed.SetNum(Most);
 }
 
 void AArcHUD::Txt(const FString& S, float X, float Y, const FLinearColor& C, float Size, float Scale, bool bCenter)
@@ -132,6 +178,16 @@ void AArcHUD::DrawHUD()
 	{
 		DrawIntro(Intro);
 		HelpAge = 0.f; // l'aide des commandes attend que l'on puisse jouer
+		return;
+	}
+
+	if (const AArcPeintreCine* Cine = AArcPeintreCine::Get(GetWorld()))
+	{
+		const float Band = Canvas->ClipY * 0.11f * Cine->GetLetterbox();
+		DrawRect(FLinearColor::Black, 0, 0, Canvas->ClipX, Band);
+		DrawRect(FLinearColor::Black, 0, Canvas->ClipY - Band, Canvas->ClipX, Band);
+		const FString Title = Cine->GetTitle();
+		if (!Title.IsEmpty()) Say(Title, Canvas->ClipX * 0.5f, Canvas->ClipY - Band - 48.f * U, 30.f * U, Parchment, 0.5f, false, Canvas->ClipX - 80.f * U);
 		return;
 	}
 
@@ -262,7 +318,7 @@ void AArcHUD::DrawAim(AArcHero* H, const FLinearColor& C)
 	const AArcCharacterBase* T = H->GetAutoTarget();
 	if (!T || T->IsDead()) return;
 	// un cercle par joueur : deux héros sur le même ennemi restent lisibles
-	constexpr int32 Dots = 16;
+	const int32 Dots = NumPlayers() > 1 ? 8 : 16;
 	const float R = T->GetSimpleCollisionRadius() + 28.f + 16.f * (H->PlayerSlot % 4);
 	const FVector Feet(T->GetActorLocation().X, T->GetActorLocation().Y, T->GetFeetZ() + 6.f);
 	const float Turn = 1.2f * GetWorld()->GetTimeSeconds();
@@ -284,6 +340,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		const bool bServant = C->IsServant();
 		const bool bHero = C->GetTeam() == EArcTeam::Heroes && !bServant;
 		if (!bHero && C->GetHealthPct() >= 0.999f) continue;
+		if (bServant && NumPlayers() > 1 && C->GetHealthPct() > 0.5f) continue; // à plusieurs, seuls les serviteurs mal en point ont une barre
 		FVector S;
 		if (!ToView(C->GetActorLocation() + FVector(0, 0, C->GetVisualHeight() * 0.55f + 20.f), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
 		const float W = (bHero ? 70.f : 46.f) * U;
@@ -301,10 +358,13 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		// pastilles de statut au-dessus
 		if (UArcStatusComponent* St = C->GetStatus())
 		{
+			// toutes les pastilles sur soi, deux sur les autres héros, une seule sur un monstre
+			int32 Pills = C == Me ? 8 : bHero ? 2 : 1;
 			float X = S.X - W * 0.5f;
 			for (const FArcStatusEntry& E : St->GetAll())
 			{
 				if (E.Type == EArcStatus::Wet && C->IsInWater()) continue;
+				if (Pills-- <= 0) break;
 				Icon(FName(*Arc::StatusIcon(E.Type)), X + 11 * U, S.Y - 14 * U, 24.f * U, Arc::StatusUiColor(E.Type));
 				X += 25 * U;
 			}
@@ -328,6 +388,7 @@ FString AArcHUD::BossStateLine(const AArcCharacterBase& Boss)
 	if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(&Boss)) return O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
 	if (const AArcBossDragon* D = Cast<AArcBossDragon>(&Boss)) return D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
 	if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(&Boss)) return Mi->GetStateLine();
+	if (const AArcPeinture* Pt = Cast<AArcPeinture>(&Boss)) return Pt->GetStateLine();
 	return FString();
 }
 

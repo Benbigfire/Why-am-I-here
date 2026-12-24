@@ -9,7 +9,7 @@
 namespace ArcMAnim
 {
 	/** Même ordre que EArcMonsterKind. */
-	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael };
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre };
 
 	/** Même ordre que les objets visage_* des .glb. */
 	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
@@ -18,7 +18,7 @@ namespace ArcMAnim
 	{
 		Aucun,
 		Attaque,           // attaque normale du monstre ; l'impact tombe à la fin de l'armement
-		Pouvoir,           // le mutant empoisonne l'eau, l'anguillard l'électrifie (effet immédiat)
+		Pouvoir,           // l'anguillard lâche un courant dans l'eau (effet immédiat)
 		PieuvreInvoque,    // elle lève les bras et fait sortir un tentacule
 		PieuvreEncre,      // elle gonfle puis lâche son encre
 		PieuvreCrache,     // crachat d'encre
@@ -33,14 +33,30 @@ namespace ArcMAnim
 		MicaEcrase,        // les deux poings en même temps
 		MicaCri,           // il se remplit d'air puis hurle
 		MicaMue,           // il gonfle jusqu'à éclater : passage en phase 2 à l'impact
-		MicaTourbillon     // après l'armement, il tourne pendant WhirlTime secondes
+		MicaTourbillon,    // après l'armement, il tourne pendant WhirlTime secondes
+		CavCharge,         // le cheval gratte le sol, tête basse, lance couchée ; la charge part à l'impact
+		CavConeG,          // coup de lance à gauche
+		CavConeD,          // ... à droite, et devant lui quand il est à pied
+		CavChute,          // le cheval s'écroule ; à l'impact il a disparu
+		CriHurle,          // il prend son souffle, mains sur les joues, puis hurle
+		PeintrePinceau,    // grand coup de pinceau
+		PeintreMachoire,   // le pinceau dessine un cercle, et claque
+		PeintreJet,        // il lève le pinceau et l'abat
+		PeintreProtege,    // il peint une bulle autour de lui
+		PeintreAnime,      // il puise dans sa palette et lance un jet vers une toile
+		PeintreColere,     // il trépigne pendant TantrumTime secondes
+		PeintreSaut,       // il prend son élan, saute du balcon ; il touche le sol à l'impact
+		PeintrePied        // coup de pied
 	};
 
 	/** Situation des boss (Normal pour tous les autres). */
-	enum class EBoss : unsigned char { Normal, Immergee, Surface, Ciel, Plonge, Sol, Monte, Colere };
+	enum class EBoss : unsigned char { Normal, Immergee, Surface, Ciel, Plonge, Sol, Monte, Colere, Fatigue, APied };
 
 	/** Durée des tourbillons de Micacaël, la même pour les dégâts et pour l'image. */
 	constexpr float WhirlTime = 3.2f;
+	/** Durée de la colère du peintre, et temps qu'il passe en l'air à la fin de son saut. */
+	constexpr float TantrumTime = 1.9f;
+	constexpr float LeapTime = 0.9f;
 
 	enum class EPiece : unsigned char
 	{
@@ -153,6 +169,9 @@ namespace ArcMAnim
 		void Pieuvre(const FInput& In);
 		void Dragon(const FInput& In);
 		void Micacael(const FInput& In);
+		void Cavalier(const FInput& In);
+		void Cri(const FInput& In);
+		void Peintre(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;
 		FPose Pose;

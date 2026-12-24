@@ -111,7 +111,7 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 	if (AArcWater::FindAt(W, Jitter, -40.f)) Best = Jitter; // un tentacule sort de l'eau, jamais du sol
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		GS->MulticastTelegraph(Best, 220.f, 1.0f, FLinearColor(0.6f, 0.15f, 0.8f));
+		GS->MulticastTelegraph(Best, 220.f, 1.0f);
 	}
 	const float HM = HealthMul;
 	const float DM = DamageMul;
@@ -176,14 +176,22 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	{
 		InkCd = 16.f;
 		Anim->ServerPlay(EArcMonsterAct::PieuvreEncre, 0.f);
-		if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
+		// l'encre ne se mélange pas à l'eau : elle retombe au sec, sous les héros, et l'eau devient l'abri
+		for (AArcCharacterBase* T : Heroes)
 		{
-			Wt->Poison(7.f);
+			FArcZoneSpec Z;
+			Z.Kind = EArcZoneKind::Toxic;
+			Z.Element = EArcElement::Poison;
+			Z.Radius = 240.f;
+			Z.Duration = 7.f;
+			Z.Delay = 1.f;
+			ArcRules::SpawnZone(GetWorld(), T->GetActorLocation(), Z, this);
+			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), T->GetActorLocation()), Z.Radius, Z.Delay);
 		}
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{
 			GS->MulticastBurst(GetActorLocation() + FVector(0, 0, 100), 650.f, FLinearColor(0.15f, 0.4f, 0.08f));
-			GS->MulticastAnnounce(TEXT("Encre toxique"), TEXT("Sortez de l'eau !"), Arc::ElementColor(EArcElement::Poison));
+			GS->MulticastAnnounce(TEXT("Encre toxique"), TEXT("L'eau vous en protège"), Arc::ElementColor(EArcElement::Poison));
 		}
 	}
 
@@ -433,7 +441,7 @@ void AArcBossDragon::GroundAttack()
 				FArcHit Hh; Hh.Damage = 26.f * DM; Hh.Push = 750.f; Hh.Stun = 0.25f; Hh.From = Here;
 				C->ReceiveHit(Hh, this);
 			}
-			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, FLinearColor(0.9f, 0.5f, 0.3f));
+			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastRing(Here, 680.f, ArcLisible::Danger);
 		}), 0.9f, false);
 	}
 	else
@@ -526,7 +534,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 			}
 			if (GS)
 			{
-				GS->MulticastRing(LandPoint, 750.f, FLinearColor(0.9f, 0.55f, 0.3f));
+				GS->MulticastRing(LandPoint, 750.f, ArcLisible::Danger);
 				GS->MulticastBurst(LandPoint, 380.f, FLinearColor(0.6f, 0.45f, 0.3f));
 			}
 		}

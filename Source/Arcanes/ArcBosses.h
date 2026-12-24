@@ -7,7 +7,7 @@
 
 /**
  * La Matriarche : immobile au centre du bassin. Elle fait jaillir des tentacules dans l'eau près des héros,
- * empoisonne les égouts avec son encre, et ne remonte à la surface (vulnérable) que par moments.
+ * couvre les bords de son encre toxique, et ne remonte à la surface (vulnérable) que par moments.
  * Astuce : la foudre dans l'eau la frappe aussi, et tuer ses tentacules la blesse et la force à remonter.
  */
 UCLASS()

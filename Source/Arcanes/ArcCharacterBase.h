@@ -71,6 +71,8 @@ public:
 
 	/** Hauteur visuelle pour les barres de vie et les textes. */
 	virtual float GetVisualHeight() const;
+	/** Couleur des morceaux de pâte qu'un coup lui arrache. */
+	virtual FLinearColor HitClay() const { return FLinearColor(0.8f, 0.6f, 0.45f); }
 	FVector GetCenter() const;
 	virtual FString GetDisplayName() const { return TEXT("?"); }
 	/** Distance horizontale au sol des pieds. */
@@ -207,5 +209,6 @@ private:
 	bool bPunched = false;
 	double NextFlinch = 0.0;
 	double NextFreeze = 0.0;
+	double NextHitFx = 0.0;
 	double NextDouse = 0.0;
 };

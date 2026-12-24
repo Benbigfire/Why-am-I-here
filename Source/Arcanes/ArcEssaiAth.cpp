@@ -319,7 +319,7 @@ void AArcEssaiAth::Choices(AArcPlayerController* PC, AArcHero* H)
 // Les barres de vie des boss (-ArcEssaiAth=boss) : pour chacun, une photo à l'arrivée, blessé, presque mort, vaincu.
 void AArcEssaiAth::Bosses(AArcPlayerController* PC, AArcHero* H)
 {
-	static const TCHAR* Names[] = { TEXT("pieuvre"), TEXT("micacael"), TEXT("forge"), TEXT("conservateur"), TEXT("dragon") };
+	static const TCHAR* Names[] = { TEXT("pieuvre"), TEXT("micacael"), TEXT("forge"), TEXT("peintre"), TEXT("dragon") };
 	if (H->NeedsClassChoice()) { H->ChooseClass(1); H->bGodMode = true; Next(1.0); Step = 0; return; }
 	if (H->GetOffers().Num() > 0) { H->ChooseOffer(0); return; } // les niveaux gagnés mettent le jeu en pause
 	const int32 Which = Step / 5;

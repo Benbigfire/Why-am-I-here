@@ -63,6 +63,22 @@ namespace ArcSynth
 		}
 	}
 
+	/** Corde pincée : un bruit bref qui tourne en boucle et s'adoucit (Karplus et Strong). Bright : du pouce (Hz bas) au médiator. */
+	void Pluck(FSynth& B, float Hz, float Decay, float Bright, float Gain)
+	{
+		TArray<float> Loop;
+		Loop.SetNumZeroed(FMath::RoundToInt32(SR / Hz - 0.5f)); // la moyenne ajoute une demi-case
+		float Lp = 0.f, Mean = 0.f;
+		for (float& V : Loop) { Lp += LPCoef(Bright) * (B.Noise() - Lp); V = Lp; Mean += V / Loop.Num(); }
+		float Peak = 0.01f;
+		for (float& V : Loop) { V -= Mean; Peak = FMath::Max(Peak, FMath::Abs(V)); }
+		for (int32 i = 0, k = 0; i < B.Num(); ++i, k = (k + 1) % Loop.Num())
+		{
+			B.S[i] += Loop[k] / Peak * Gain * FMath::Exp(-i / (Decay * SR));
+			Loop[k] = 0.499f * (Loop[k] + Loop[(k + 1) % Loop.Num()]);
+		}
+	}
+
 	/** Écho de donjon : retours successifs, de plus en plus sourds. */
 	void Echo(FSynth& B, float Amount)
 	{
@@ -338,23 +354,23 @@ namespace ArcSynth
 			AddNoise(B, 0.05f, 0.2f, 1500.f, 6000.f, [](float T) { return 0.35f * Env(T, 0.005f, 0.05f); });
 			return ToPCM(B, 0.85f);
 		}
-		// Accord de do gratté : une corde pincée est un bruit bref qui tourne en boucle et s'adoucit (Karplus et Strong).
+		// Une seule note : « tchoum ». Le coup sur la caisse, puis la corde.
 		case EArcSfx::Guitar:
 		{
-			FSynth B(1.1f, 32);
-			const float Strings[] = { 130.8f, 164.8f, 196.f, 261.6f, 329.6f };
-			for (int32 s = 0; s < 5; ++s)
-			{
-				TArray<float> Loop;
-				Loop.SetNumZeroed(FMath::RoundToInt32(SR / Strings[s]));
-				for (float& V : Loop) V = B.Noise();
-				const int32 Start = int32(s * 0.018f * SR); // le pouce passe d'une corde à l'autre
-				for (int32 i = Start, k = 0; i < B.Num(); ++i, k = (k + 1) % Loop.Num())
-				{
-					B.S[i] += Loop[k] * FMath::Exp(-(i - Start) / (0.45f * SR));
-					Loop[k] = 0.4985f * (Loop[k] + Loop[(k + 1) % Loop.Num()]);
-				}
-			}
+			FSynth B(0.6f, 32);
+			Pluck(B, 261.6f, 0.17f, 2600.f, 1.f);
+			AddTone(B, 0.f, 0.1f, [](float T) { return 95.f + 60.f * FMath::Exp(-T * 50.f); }, [](float T) { return 0.5f * Env(T, 0.001f, 0.025f); });
+			return ToPCM(B, 0.6f);
+		}
+		// La même main, en colère : corde claquée, saturée, avec le frottement d'un demi-ton.
+		case EArcSfx::GuitarBite:
+		{
+			FSynth B(0.5f, 33);
+			Pluck(B, 220.f, 0.12f, 6500.f, 1.f);
+			Pluck(B, 233.1f, 0.05f, 6500.f, 0.45f);
+			for (float& V : B.S) V = FMath::Tanh(V * 3.5f) * 0.7f;
+			AddNoise(B, 0.f, 0.05f, 900.f, 6000.f, [](float T) { return 0.9f * Env(T, 0.0005f, 0.009f); });
+			AddTone(B, 0.f, 0.12f, [](float T) { return 70.f + 110.f * FMath::Exp(-T * 45.f); }, [](float T) { return 0.8f * Env(T, 0.001f, 0.03f); });
 			return ToPCM(B, 0.6f);
 		}
 		default:
@@ -461,11 +477,6 @@ namespace ArcSound
 		USoundWaveProcedural* Wave = ArcSynth::MakeWave(Sfx);
 		UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, Wave, Volume, Pitch);
 		if (AC) AC->StopDelayed(Wave->Duration + 0.1f);
-	}
-
-	float GetMaster()
-	{
-		return Master;
 	}
 
 	UAudioComponent* Music(const TCHAR* Name, USceneComponent* At, float Volume)

@@ -43,6 +43,8 @@ public:
 
 private:
 	struct FFloat { FVector Loc; FString Text; FLinearColor Color; bool bBig; float Age; };
+	/** Joueurs dans la partie : plus ils sont nombreux, moins chaque information prend de place. */
+	int32 NumPlayers() const;
 	struct FLine { FString Text; FLinearColor Color; float Age; };
 
 	void Txt(const FString& S, float X, float Y, const FLinearColor& C, float Size, float Scale = 1.f, bool bCenter = false);

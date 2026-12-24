@@ -1,5 +1,8 @@
 #include "ArcAbilities.h"
+#include "ArcBalanceCore.h"
+#include "ArcElementsCore.h"
 #include "ArcUpgrades.h"
+#include "ArcLisible.h"
 
 namespace
 {
@@ -52,7 +55,7 @@ namespace
 			A2.Windup = 0.28f;
 			A2.Radius = 450; A2.Bleed = 4; A2.bHeavy = true; A2.Color = FLinearColor(1.f, 0.3f, 0.25f);
 
-			FArcAbility A3 = Make(TEXT("marteau"), TEXT("Marteau lancé"), EArcForm::Projectile, 5, 20, 32, TEXT("Un marteau énorme qui étourdit."));
+			FArcAbility A3 = Make(TEXT("marteau"), TEXT("Marteau lancé"), EArcForm::Projectile, 5, 20, 32, TEXT("Un marteau lourd qui étourdit."));
 			A3.Windup = 0.32f;
 			A3.Speed = 2200; A3.Size = 45; A3.Stun = 1.f; A3.bHeavy = true; A3.Color = FLinearColor(0.7f, 0.75f, 0.85f);
 
@@ -82,7 +85,7 @@ namespace
 			A1.Windup = 0.30f;
 			A1.Range = 2200; A1.Bounces = 3; A1.Element = EArcElement::Lightning; A1.Color = Arc::ElementColor(EArcElement::Lightning);
 
-			FArcAbility A2 = Make(TEXT("orage"), TEXT("Nuage d'orage"), EArcForm::Zone, 13, 40, 24, TEXT("Pluie qui mouille et foudre qui frappe."));
+			FArcAbility A2 = Make(TEXT("orage"), TEXT("Nuage d'orage"), EArcForm::Zone, 13, 40, 24, TEXT("Un petit nuage suit chaque ennemi visé : pluie, puis foudre."));
 			A2.Windup = 0.45f;
 			A2.Range = 2000; A2.Radius = 550; A2.ZoneKind = EArcZoneKind::StormCloud; A2.ZoneDuration = 7; A2.Element = EArcElement::Lightning;
 			A2.Color = FLinearColor(0.4f, 0.45f, 0.7f);
@@ -126,7 +129,7 @@ namespace
 			A3.Windup = 0.32f;
 			A3.Speed = 2200; A3.Size = 42; A3.Stun = 0.8f; A3.Mark = 6; A3.bHeavy = true; A3.Color = FLinearColor(1.f, 0.8f, 0.25f);
 
-			FArcAbility A4 = Make(TEXT("sanctuaire"), TEXT("Sanctuaire"), EArcForm::Zone, 18, 50, 12, TEXT("Zone sacrée : soigne les alliés, blesse les ennemis."));
+			FArcAbility A4 = Make(TEXT("sanctuaire"), TEXT("Sanctuaire"), EArcForm::Zone, 18, 50, 12, TEXT("Une auréole soigne chaque allié et blesse ce qui le touche."));
 			A4.Windup = 0.48f;
 			A4.Range = 1200; A4.Radius = 520; A4.ZoneKind = EArcZoneKind::Sanctuary; A4.ZoneDuration = 7; A4.Heal = 14; A4.Color = FLinearColor(1.f, 0.88f, 0.5f);
 
@@ -163,7 +166,7 @@ namespace
 			A3.bLeaveZone = true; A3.LeaveKind = EArcZoneKind::Oil; A3.LeaveRadius = 320; A3.LeaveDuration = 18;
 			A3.Color = Arc::ElementColor(EArcElement::Oil);
 
-			FArcAbility A4 = Make(TEXT("pluie"), TEXT("Pluie de flèches"), EArcForm::Zone, 10, 35, 22, TEXT("Une averse de flèches sur la zone."));
+			FArcAbility A4 = Make(TEXT("pluie"), TEXT("Pluie de flèches"), EArcForm::Zone, 10, 35, 22, TEXT("Des flèches tombent sans arrêt sur les ennemis visés."));
 			A4.Windup = 0.42f;
 			A4.Range = 2200; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::ArrowRain; A4.ZoneDuration = 3.5f; A4.Color = FLinearColor(0.85f, 0.78f, 0.62f);
 
@@ -194,7 +197,7 @@ namespace
 			A2.Windup = 0.28f;
 			A2.LifeCost = 0.07f; A2.Speed = 2600; A2.Size = 34; A2.Life = 0.7f; A2.bPierce = true; A2.Bleed = 4; A2.Leech = 0.15f; A2.Color = Blood;
 
-			FArcAbility A3 = Make(TEXT("mare_sang"), TEXT("Mare de sang"), EArcForm::Zone, 14, 0, 16, TEXT("Chaque ennemi dans la mare te rend de la vie."));
+			FArcAbility A3 = Make(TEXT("mare_sang"), TEXT("Mare de sang"), EArcForm::Zone, 14, 0, 16, TEXT("Le sang des ennemis visés te rend de la vie."));
 			A3.Windup = 0.42f;
 			A3.LifeCost = 0.08f; A3.Range = 1400; A3.Radius = 480; A3.ZoneKind = EArcZoneKind::Blood; A3.ZoneDuration = 7; A3.LifeGain = 0.015f; A3.Color = Blood;
 
@@ -228,7 +231,7 @@ namespace
 			C.Color = FLinearColor(0.75f, 0.3f, 0.06f); C.Trim = FLinearColor(0.05f, 0.55f, 0.5f);
 
 			// Deux modes, LT pour changer (ArcMusic) : l'accord n'utilise que le rayon et le rythme, les notes tout le reste.
-			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 6, TEXT("Donne du rythme à tous les alliés proches."));
+			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 9, TEXT("Donne du rythme à tous les alliés proches."));
 			A0.Windup = 0.15f;
 			A0.Radius = 900; A0.bHasSelfStatus = true; A0.SelfStatus = EArcStatus::Haste; A0.SelfStatusDur = 3.5f;
 			A0.Speed = 1250; A0.Size = 24; A0.Life = 1.8f; A0.Count = 2; A0.SpreadDeg = 50; A0.Homing = 420; A0.Color = FLinearColor(1.f, 0.5f, 0.06f);
@@ -245,11 +248,15 @@ namespace
 			A3.Windup = 0.36f;
 			A3.Range = 800; A3.AngleDeg = 85; A3.Push = 1200; A3.Mark = 6; A3.Color = FLinearColor(1.f, 0.8f, 0.25f);
 
-			FArcAbility A4 = Make(TEXT("fiesta"), TEXT("Fiesta"), EArcForm::Zone, 20, 50, 0, TEXT("Une piste de danse : les alliés y frappent plus fort et vont plus vite."));
+			FArcAbility A4 = Make(TEXT("fiesta"), TEXT("Fiesta"), EArcForm::Zone, 20, 50, 0, TEXT("Les alliés proches frappent plus fort et vont plus vite."));
 			A4.Windup = 0.45f;
 			A4.Range = 1000; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::Fiesta; A4.ZoneDuration = 6; A4.bHealPct = true; A4.Color = FLinearColor(1.f, 0.5f, 0.06f);
 
-			C.Abilities = { A0, A1, A2, A3, A4 };
+			FArcAbility A5 = Make(TEXT("danse_macabre"), TEXT("Danse macabre"), EArcForm::Nova, 16, 45, 22, TEXT("Tout le monde danse, et des squelettes sortent de terre pour toi."));
+			A5.Windup = 0.40f;
+			A5.Radius = 520; A5.Dance = 1.6f; A5.Count = 3; A5.ServantLife = 14; A5.Color = FLinearColor(0.2f, 1.f, 0.42f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5 };
 			C.Start = { TEXT("danse"), TEXT("pinata") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -290,6 +297,8 @@ namespace
 			TEXT("Attaque de base : froid."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Cold; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Cold); }));
 		I.Add(Item(TEXT("lame_venin"), TEXT("Lame venimeuse"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Poison), false,
 			TEXT("Attaque de base : poison."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Poison; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Poison); }));
+		I.Add(Item(TEXT("eventail_cimes"), TEXT("Éventail des cimes"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Wind), false,
+			TEXT("Attaque de base : vent."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Wind; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Wind); }));
 		I.Add(Item(TEXT("trident"), TEXT("Trident des Profondeurs"), EArcItemSlot::Weapon, FLinearColor(0.1f, 0.8f, 0.75f), true,
 			TEXT("Butin de la Matriarche. Attaque de base : eau, +25 % de dégâts."), [](FArcKit& K) {
 				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Water; A.Damage *= 1.25f; A.Color = FLinearColor(0.1f, 0.8f, 0.75f); }));
@@ -309,7 +318,7 @@ namespace
 
 		// --- Reliques : capacité bonus sur la touche D ---
 		{
-			FArcAbility A = Make(TEXT("tentacules"), TEXT("Appel des Profondeurs"), EArcForm::Zone, 14, 30, 34, TEXT("Des tentacules jaillissent et frappent."));
+			FArcAbility A = Make(TEXT("tentacules"), TEXT("Appel des Profondeurs"), EArcForm::Zone, 14, 30, 34, TEXT("Un tentacule jaillit à côté de chaque ennemi et le frappe."));
 			A.Windup = 0.40f;
 			A.Range = 1800; A.Radius = 380; A.ZoneKind = EArcZoneKind::Tentacles; A.ZoneDuration = 4.5f; A.Element = EArcElement::Water; A.Stun = 0.8f;
 			A.Color = FLinearColor(0.45f, 0.2f, 0.55f);
@@ -387,6 +396,11 @@ namespace ArcData
 		{
 			if (U.Id == UpgradeId) return &U;
 		}
+		if (const FArcUpgradeDef* U = ArcUpgrades::FindDamage(UpgradeId))
+		{
+			const FArcClassDef* C = FindClass(ClassId);
+			if (C && (C->Abilities[0].Id == U->For || FindSpell(ClassId, U->For))) return U;
+		}
 		return nullptr;
 	}
 
@@ -403,6 +417,12 @@ namespace ArcData
 			if (I.Id == Id) return &I;
 		}
 		return nullptr;
+	}
+
+	/** Force des sorts, après toutes les améliorations. Pas pour l'attaque de base. Les effets (étourdir, brûler, marquer) ne changent pas. */
+	static void Strengthen(FArcAbility& A, float Power = ArcBalance::SpellPower)
+	{
+		for (float* Value : { &A.Damage, &A.ExplodeDamage, &A.LeaveDps, &A.ZoneDps, &A.Perk.PulseDamage, &A.Perk.StrikeDamage, &A.Heal, &A.SelfHeal, &A.Perk.EndBlast }) *Value *= Power;
 	}
 
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& ItemIds, EArcElement BaseElement)
@@ -423,8 +443,14 @@ namespace ArcData
 			for (const FName& U : Upgrades)
 			{
 				const FArcUpgradeDef* D = FindUpgrade(C->Id, U);
-				if (D && D->bVariant == bVariant && D->Apply) D->Apply(K);
+				if (D && !D->bDamage && D->bVariant == bVariant && D->Apply) D->Apply(K);
 			}
+		}
+		// puis les cartes de dégâts, qui multiplient tout ce que le sort est devenu
+		for (const FName& U : Upgrades)
+		{
+			const FArcUpgradeDef* D = FindUpgrade(C->Id, U);
+			if (D && D->bDamage) D->Apply(K);
 		}
 		for (const FName& Id : ItemIds)
 		{
@@ -443,7 +469,9 @@ namespace ArcData
 			A.Cooldown *= K.CooldownMul;
 			// sort commun ou relique que la classe ne pourrait jamais payer (8 serviteurs au plus) : elle le paie avec sa vie
 			if (A.Cost > C->Resource) { A.Cost = 0.f; A.LifeCost = FMath::Max(A.LifeCost, 0.08f); }
+			ArcLisible::Calm(A, &A == &K.Abilities[0]);
 		}
+		for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i]);
 		return K;
 	}
 
@@ -531,6 +559,7 @@ namespace ArcData
 		case EArcElement::Water: AddEffect(Out, EArcStatus::Wet, TEXT("La foudre fait 50 % de plus"), 8.f); break;
 		case EArcElement::Oil: AddEffect(Out, EArcStatus::Oiled, TEXT("Explose au contact du feu"), 10.f); break;
 		case EArcElement::Poison: AddEffect(Out, EArcStatus::Poisoned, TEXT("6+ dégâts par seconde"), 5.f); break;
+		case EArcElement::Wind: Out.Add({ TEXT("Push"), TEXT("Vent"), TEXT("Pousse l'eau, attise le feu du bois"), Arc::ElementColor(E), 0.f }); break;
 		default: break;
 		}
 	}
@@ -555,7 +584,7 @@ namespace ArcData
 		}
 		if (A.bLeaveZone && A.LeaveKind == EArcZoneKind::Fire)
 		{
-			AddEffect(Out, EArcStatus::Burning, FString::Printf(TEXT("Sol en feu : %.0f par seconde"), A.LeaveDps), A.LeaveDuration);
+			AddEffect(Out, EArcStatus::Burning, FString::Printf(TEXT("Sol en feu : %.0f par seconde"), ArcElem::StoneDps(A.LeaveDps, A.LeaveDuration)), ArcElem::StoneLasts);
 		}
 		if (A.bLeaveZone && A.LeaveKind == EArcZoneKind::Puddle) AddElement(Out, EArcElement::Water);
 		const FLinearColor Green = FLinearColor::FromSRGBColor(FColor(0x4F, 0xD9, 0x83));
@@ -594,6 +623,7 @@ namespace ArcData
 		if (A.Form == EArcForm::Chain) return FString::Printf(TEXT("%.0f dégâts, touche %d ennemis"), D, A.Bounces + 1);
 		if (A.Form == EArcForm::Blink) return FString::Printf(TEXT("%.0f dégâts au départ et à l'arrivée"), D);
 		if (A.ExplodeRadius > 0.f) return FString::Printf(TEXT("%.0f dégâts, puis %.0f d'explosion"), D, A.ExplodeDamage * Scale);
+		if (A.Form == EArcForm::Nova && A.ServantLife > 0.f) return FString::Printf(TEXT("%.0f dégâts, %d squelettes pendant %s"), D, A.Count, *Secs(A.ServantLife));
 		if (A.Hits > 1) return FString::Printf(TEXT("%d fois %.0f dégâts"), A.Hits, D);
 		if (A.Count > 1) return FString::Printf(TEXT("%d tirs de %.0f dégâts"), A.Count, D);
 		return FString::Printf(TEXT("%.0f dégâts"), D);
@@ -606,8 +636,11 @@ namespace ArcData
 		auto SpellIcon = [](FName Id) { return FName(*(TEXT("T_Sort_") + Id.ToString())); };
 		if (O.Type == EArcOffer::Spell)
 		{
-			const FArcAbility* A = FindSpell(ClassId, O.Id);
-			if (!A) return Card;
+			const FArcAbility* Found = FindSpell(ClassId, O.Id);
+			if (!Found) return Card;
+			FArcAbility Strong = *Found;
+			Strengthen(Strong); // la carte montre les vrais chiffres
+			const FArcAbility* A = &Strong;
 			const FArcAbility* Old = O.Replaces.IsNone() ? nullptr : FindSpell(ClassId, O.Replaces);
 			Card.Kind = Old ? TEXT("Remplace ") + Old->Name : FString(A->bRare ? TEXT("Sort rare") : TEXT("Nouveau sort"));
 			Card.Name = A->Name;
@@ -649,11 +682,43 @@ namespace ArcData
 			Card.Kind = TEXT("Bonus permanent");
 			Card.Icon = FName(*(TEXT("T_Bonus_") + D->Id.ToString()));
 			Card.Color = FLinearColor(0.85f, 0.55f, 0.12f);
+			if (D->bDamage)
+			{
+				// le chiffre, et rien d'autre à lire
+				const FArcClassDef* C = FindClass(ClassId);
+				int32 At = Kit.Abilities.IndexOfByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
+				if (At == INDEX_NONE && C && C->Abilities[0].Id == D->For) At = 0; // l'attaque du musicien change de nom avec son mode
+				if (!Kit.Abilities.IsValidIndex(At)) return Card;
+				const FArcAbility& Was = Kit.Abilities[At];
+				FArcAbility Now = Was;
+				Now.SetBoost(Was.Boost + ArcUpgrades::DamageStep);
+				const bool bHeal = Was.Form == EArcForm::Heal && Was.Damage <= 0.f;
+				Card.Type = EArcCardType::Damage;
+				Card.Kind = TEXT("Améliore ") + Was.Name;
+				Card.Icon = SpellIcon(Was.Id);
+				Card.Color = Was.Color;
+				Card.Before = bHeal ? FString::Printf(TEXT("%.0f points de vie"), Was.Heal) : Numbers(Was, Scale);
+				Card.Numbers = bHeal ? FString::Printf(TEXT("%.0f points de vie"), Now.Heal) : Numbers(Now, Scale);
+				if (Card.Before == Card.Numbers) // serviteurs, accord : pas de chiffre à comparer
+				{
+					Card.Before.Reset();
+					Card.Numbers.Reset();
+				}
+				Card.About = Was.Name;
+				Card.AboutIcon = Card.Icon;
+				Card.Slot = At;
+				return Card;
+			}
 			const FArcAbility* Before = D->For.IsNone() ? nullptr : Kit.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 			if (Before)
 			{
 				FArcKit K = Kit;
+				// une amélioration écrit ses propres chiffres : la force des sorts et celle des cartes se remettent par-dessus, comme dans BuildKit
+				for (FArcAbility& A : K.Abilities) A.SetBoost(1.f);
+				for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i], 1.f / ArcBalance::SpellPower);
 				D->Apply(K);
+				for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i]);
+				for (int32 i = 0; i < K.Abilities.Num(); ++i) K.Abilities[i].SetBoost(Kit.Abilities[i].Boost);
 				const FArcAbility* After = K.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				Card.Kind = TEXT("Améliore ") + Before->Name;
 				Card.Icon = FName(*(TEXT("T_Amel_") + D->Id.ToString())); // la sienne ; l'écran de choix montre celle du sort si elle manque
@@ -677,6 +742,14 @@ namespace ArcData
 		}
 		return Card;
 	}
+}
+
+void FArcAbility::SetBoost(float NewBoost)
+{
+	const float K = NewBoost / Boost;
+	Boost = NewBoost;
+	for (float* D : { &Damage, &ExplodeDamage, &LeaveDps, &ZoneDps, &Perk.PulseDamage, &Perk.StrikeDamage, &Perk.KillBlast, &Perk.EndBlast }) *D *= K;
+	if (Form == EArcForm::Heal) Heal *= K;
 }
 
 FName FArcOffer::Pack() const

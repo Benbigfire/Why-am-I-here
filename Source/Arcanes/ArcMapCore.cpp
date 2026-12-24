@@ -156,10 +156,10 @@ namespace ArcMap
 				return false;
 			}
 
-			/** Meuble long contre un mur : deux ronds de collision à Half de part et d'autre du centre. */
-			bool Twin(int Room, int Side, float T, float Half, float Rad, float H, FPt& Out, FPt& In)
+			/** Meuble long contre un mur : deux ronds de collision à Gap de part et d'autre du centre. */
+			bool Twin(int Room, int Side, float T, float Gap, float Rad, float H, FPt& Out, FPt& In)
 			{
-				const FPt C = Add(OnWall(Room, Side, T, In), In, Rad + 4), Two[2] = { { C.X - In.Y * Half, C.Y + In.X * Half }, { C.X + In.Y * Half, C.Y - In.X * Half } };
+				const FPt C = Add(OnWall(Room, Side, T, In), In, Rad + 4), Two[2] = { { C.X - In.Y * Gap, C.Y + In.X * Gap }, { C.X + In.Y * Gap, C.Y - In.X * Gap } };
 				for (const FPt& P : Two) if (!Snug(P, Rad, Room, Side)) return false;
 				for (const FPt& P : Two) M.Posts.push_back({ P.X, P.Y, Rad, H });
 				Out = C;
@@ -377,12 +377,12 @@ namespace ArcMap
 			// La salle du peintre, d'après le dessin de Benjamin : le portrait au fond, le cavalier sur le pan coupé de gauche,
 			// le balcon et le Cri sur celui de droite, les vagues d'ennemis sur le mur de devant.
 			const FRect& B = M.Box[BossRoom];
-			const float L = 480.f, S = 0.70711f, Z = M.RoomZ(BossRoom), Door = M.Gates[BossRoom - 1].P.Y;
+			const float L = 480.f, S = 0.70711f, Z = M.RoomZ(BossRoom), GateY = M.Gates[BossRoom - 1].P.Y;
 			auto At = [&](FPt P, FPt In, float Up) { return FCanvas{ P.X, P.Y, Deg(Angle(In)), Z + Up }; };
 			const FPt Left = Add({ B.X1 - L / 2, B.Y0 + L / 2 }, { -S, S }, WallT), Right{ B.X1 - M.Cut / 2, B.Y1 - M.Cut / 2 };
 			M.Canvas[0] = At(Left, { -S, S }, 0);
 			M.Canvas[1] = At(Right, { -S, -S }, 0);
-			M.Canvas[2] = At({ B.X0 + WallT, (B.Y0 + Door - 240) / 2 }, { 1, 0 }, 0);
+			M.Canvas[2] = At({ B.X0 + WallT, (B.Y0 + GateY - 240) / 2 }, { 1, 0 }, 0);
 			M.Canvas[3] = At({ B.X1, (B.Y0 + L + B.Y1 - M.Cut) / 2 }, { -1, 0 }, 0);
 			M.Balcony = At(Right, { -S, -S }, 380);
 			if (M.Kind != EKind::Galerie) return;

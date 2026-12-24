@@ -561,7 +561,7 @@ void AArcPlayerController::Arc_Aide()
 {
 	const TCHAR* Lines[] = {
 		TEXT("Arc_Heberger | Arc_Rejoindre <ip> | Arc_Classe guerrier/mage/clerc/archer/necromancien/musicien"),
-		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/micacael/forge/conservateur/dragon"),
+		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/micacael/forge/peintre/dragon"),
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),

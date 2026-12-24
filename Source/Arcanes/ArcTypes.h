@@ -24,7 +24,8 @@ enum class EArcElement : uint8
 	Lightning,
 	Water,
 	Oil,
-	Poison
+	Poison,
+	Wind      // à part : il ne laisse rien, il pousse ce qu'il trouve
 };
 
 UENUM(BlueprintType)
@@ -85,8 +86,8 @@ UENUM()
 enum class EArcZoneKind : uint8
 {
 	Oil,        // flaque d'huile (s'enflamme)
-	Fire,       // sol en feu
-	Puddle,     // flaque d'eau (mouille)
+	Fire,       // sol en feu : confié à AArcElements, jamais un AArcZone
+	Puddle,     // eau versée : confiée à AArcElements, jamais un AArcZone
 	Ice,        // plaque de glace (marchable sur l'eau)
 	Toxic,      // boue toxique
 	StormCloud, // nuage d'orage : pluie + foudre

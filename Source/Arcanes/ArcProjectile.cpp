@@ -3,6 +3,7 @@
 #include "ArcMusic.h"
 #include "ArcGuard.h"
 #include "ArcClay.h"
+#include "ArcLisible.h"
 #include "ArcAim.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
@@ -56,6 +57,7 @@ void AArcProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AArcProjectile, Look);
 	DOREPLIFETIME(AArcProjectile, Element);
 	DOREPLIFETIME(AArcProjectile, bOrbit);
+	DOREPLIFETIME(AArcProjectile, bHostile);
 }
 
 AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src, float InDamageScale, bool bInIgnite, AArcCharacterBase* AimTarget, float BendDegPerSec,
@@ -77,18 +79,20 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	P->BendTarget = AimTarget;
 	P->BendRate = FMath::Max(BendDegPerSec, Ab.Homing);
 	P->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
+	P->bHostile = Src && Src->GetTeam() == EArcTeam::Monsters;
 	P->Color = bInIgnite ? Arc::ElementColor(EArcElement::Fire) : Ab.Color;
 	P->Size = Ab.Size;
 	P->Speed = Ab.Speed;
 	P->Element = Ab.Element;
+	const float Full = P->bHostile ? Ab.Size : Ab.Size / ArcLisible::SpellSize;
 	if (Ab.Id == TEXT("morsure")) P->Look = EArcProjLook::Book;
 	else if (Ab.Id == TEXT("lance_sang")) P->Look = EArcProjLook::Lance;
 	else if (Ab.Homing > 0.f) P->Look = EArcProjLook::Note;
 	else if (Ab.bArrow) P->Look = EArcProjLook::Arrow;
-	else if (Ab.Element == EArcElement::Fire && Ab.Size >= 40.f) P->Look = EArcProjLook::Fireball;
-	else if (Ab.bHeavy && Ab.Size >= 35.f) P->Look = EArcProjLook::Hammer;
+	else if (Ab.Element == EArcElement::Fire && Full >= 40.f) P->Look = EArcProjLook::Fireball;
+	else if (Ab.bHeavy && Full >= 35.f) P->Look = EArcProjLook::Hammer;
 	else if (Ab.Element == EArcElement::Poison) P->Look = EArcProjLook::Spit;
-	P->Sphere->SetSphereRadius(FMath::Clamp(Ab.Size * 0.8f, 10.f, 60.f));
+	P->Sphere->SetSphereRadius(FMath::Clamp(Ab.Size * 0.8f, P->bHostile ? 10.f : ArcLisible::MinHitRadius, 60.f));
 	P->Move->InitialSpeed = Ab.Speed;
 	P->Move->MaxSpeed = Ab.Speed * 1.5f;
 	P->Move->ProjectileGravityScale = Ab.Gravity;
@@ -143,11 +147,11 @@ namespace ArcProj
 FArcProjPart& AArcProjectile::AddPiece(const TCHAR* Piece, const FVector& Pos, const FQuat& Rot, const FVector& Scale, const FLinearColor& Tint, float Glow, bool bTurns)
 {
 	FArcProjPart& P = Pieces.AddDefaulted_GetRef();
-	P.Pos = Pos;
+	P.Pos = Pos * LookScale;
 	P.Rot = Rot;
-	P.Scale = Scale;
+	P.Scale = Scale * LookScale;
 	P.Phase = Pieces.Num() * 1.7f;
-	P.Comp = ArcClay::Add(this, bTurns ? LookRoot.Get() : static_cast<USceneComponent*>(Sphere), Piece, Pos, Rot.Rotator(), Scale, Tint, Glow);
+	P.Comp = ArcClay::Add(this, bTurns ? LookRoot.Get() : static_cast<USceneComponent*>(Sphere), Piece, P.Pos, Rot.Rotator(), P.Scale, Tint, Glow);
 	return P;
 }
 
@@ -155,7 +159,7 @@ void AArcProjectile::AddShed(const TCHAR* Piece, int32 N, float Period, float Pi
 {
 	for (int32 i = 0; i < N; ++i)
 	{
-		FArcProjPart& P = AddPiece(Piece, ArcProj::Autour(i * 140.f + 60.f) * Size * 0.3f, FQuat::Identity, FVector(PieceScale * (i % 2 ? 0.75f : 1.f)), Tint, Glow, false);
+		FArcProjPart& P = AddPiece(Piece, ArcProj::Autour(i * 140.f + 60.f) * FullSize * 0.3f, FQuat::Identity, FVector(PieceScale * (i % 2 ? 0.75f : 1.f)), Tint, Glow, false);
 		P.Shed = Period;
 		P.Phase = float(i) / N;
 		P.Drift = Drift;
@@ -171,9 +175,16 @@ void AArcProjectile::AddTail(float Back, float Length, float Width, const FLinea
 
 void AArcProjectile::AddLight(float Intensity, float Radius)
 {
+	if (LookScale < 1.f)
+	{
+		// un petit tir éclaire peu ; à plusieurs, seules les grosses boules gardent une lumière
+		if (FullSize < 40.f) return;
+		Intensity *= 0.4f;
+		Radius *= 0.6f;
+	}
 	Light = NewObject<UPointLightComponent>(this);
 	Light->SetupAttachment(Sphere);
-	Light->SetRelativeLocation(FVector(-40, 0, 90.f + Size * 1.8f));
+	Light->SetRelativeLocation(FVector(-40, 0, 90.f + FullSize * 1.8f));
 	Light->SetIntensityUnits(ELightUnits::Candelas);
 	Light->SetIntensity(Intensity);
 	Light->SetAttenuationRadius(Radius);
@@ -210,7 +221,7 @@ void AArcProjectile::BuildArrow()
 {
 	const EArcStyle Style = ArcClay::StyleOf(Color);
 	const FLinearColor TonVif = ArcProj::Franche(Color, 1.7f);
-	const float K = 1.f + (Size - 14.f) * 0.02f;
+	const float K = 1.f + (FullSize - 14.f) * 0.02f;
 	const bool bSimple = Style == EArcStyle::Neutre || Style == EArcStyle::Fumee || Style == EArcStyle::Sang;
 	AddPiece(TEXT("hampe"), FVector::ZeroVector, FQuat::Identity, FVector(1.3f, 1.7f, 1.7f) * K, ArcProj::Bois, 0.5f);
 	AddPiece(TEXT("plumes"), FVector(-92.f * K, 0, 0), FQuat::Identity, FVector(1.7f) * K, bSimple ? FLinearColor(0.8f, 0.1f, 0.05f) : TonVif, 0.9f);
@@ -289,7 +300,7 @@ void AArcProjectile::BuildHammer()
 {
 	const EArcStyle Style = ArcClay::StyleOf(Color);
 	const FLinearColor TonVif = ArcProj::Franche(Color, 1.7f);
-	const float S = Size / 50.f * 1.15f;
+	const float S = FullSize / 50.f * 1.15f;
 	const bool bLueur = Style != EArcStyle::Neutre && Style != EArcStyle::Fumee;
 	const FLinearColor Tete = bLueur ? TonVif : FLinearColor(0.42f, 0.5f, 0.66f);
 	AddPiece(TEXT("marteau_tete"), FVector(38.f * S, 0, 0), FQuat::Identity, FVector(S), Tete, bLueur ? 0.6f : 0.35f);
@@ -428,11 +439,50 @@ void AArcProjectile::BuildNote(float K)
 	AddLight(8.f, 350.f);
 }
 
+/** Tir ennemi : un oursin sombre à pointes vives, toujours le même. L'élément ne se lit que dans les miettes semées derrière. */
+void AArcProjectile::BuildDanger()
+{
+	const FLinearColor Coeur(0.05f, 0.f, 0.03f);
+	const float K = FMath::Clamp(Size / 26.f, 0.75f, 1.6f) * 0.7f;
+	AddPiece(TEXT("boule"), FVector::ZeroVector, FQuat::Identity, FVector(K * 0.8f), Coeur, 0.f);
+	// une longue pointe devant, des épines tout autour : la silhouette dit où il va
+	AddPiece(TEXT("eclat"), FVector(K * 18.f, 0, 0), ArcProj::Vers(FVector(1, 0, 0)), FVector(K * 1.5f, K * 1.5f, K * 1.7f), ArcLisible::Danger, 1.6f);
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const FVector Cote = ArcProj::Autour(60.f * i);
+		AddPiece(TEXT("eclat"), Cote * K * 16.f, ArcProj::Vers(Cote + FVector(i % 2 ? 0.45f : -0.45f, 0, 0)), FVector(K, K, K * 0.95f), ArcLisible::Danger, 1.6f);
+	}
+	LookSpin = FRotator(0, 0, 300);
+	AddTail(K * 25.f, K * 3.f, K * 0.8f, ArcLisible::Danger * 0.5f, 0.6f);
+	if (Element != EArcElement::None) AddShed(TEXT("miette"), 3, 0.3f, K * 0.35f, Arc::ElementColor(Element), 1.f, FVector(0, 0, -40));
+}
+
+void AArcProjectile::OnRep_Hostile()
+{
+	if (HasActorBegunPlay()) BuildLook();
+}
+
 void AArcProjectile::BuildLook()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
+	for (FArcProjPart& P : Pieces)
+	{
+		if (P.Comp) P.Comp->DestroyComponent();
+	}
+	Pieces.Reset();
+	if (Light) { Light->DestroyComponent(); Light = nullptr; }
+	LookBase = FQuat::Identity;
+	LookSpin = FRotator::ZeroRotator;
 	LaunchedFrom = GetActorLocation();
-	const float S = Size / 50.f;
+	LookScale = bHostile ? 1.f : ArcLisible::SpellSize;
+	FullSize = Size / LookScale;
+	if (bHostile)
+	{
+		BuildDanger();
+		PoseLook();
+		return;
+	}
+	const float S = FullSize / 50.f;
 	switch (Look)
 	{
 	case EArcProjLook::Arrow: BuildArrow(); break;
@@ -512,7 +562,7 @@ void AArcProjectile::Tick(float DeltaSeconds)
 	{
 		ArcRules::DouseFires(GetWorld(), GetActorLocation(), Size);
 	}
-	// L'eau arrête les projectiles : c'est là que le froid gèle et que la foudre électrifie.
+	// L'eau arrête les projectiles : c'est là que le froid gèle et que le courant entre.
 	if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
 	{
 		if (GetActorLocation().Z < Wt->SurfaceZ + 15.f)
@@ -549,6 +599,11 @@ void AArcProjectile::OnBlock(UPrimitiveComponent* HitComp, AActor* Other, UPrimi
 	Impact(Hit.ImpactPoint);
 }
 
+FLinearColor AArcProjectile::ShownColor() const
+{
+	return bHostile ? ArcLisible::Danger : Color;
+}
+
 bool AArcProjectile::IsHostileTo(const AArcCharacterBase* C) const
 {
 	// le camp du tireur n'est connu que du serveur ; ailleurs, l'auteur du tir suffit
@@ -564,6 +619,8 @@ void AArcProjectile::SendBack(AArcCharacterBase* By, float Force)
 	if (To) Sphere->IgnoreActorWhenMoving(To, false);
 	Sphere->IgnoreActorWhenMoving(By, true);
 	Source = By;
+	bHostile = By->GetTeam() == EArcTeam::Monsters;
+	OnRep_Hostile(); // renvoyé, il change de camp et d'allure
 	SetOwner(By);
 	SourceTeam = By->GetTeam();
 	AlreadyHit.Reset();
@@ -619,16 +676,18 @@ void AArcProjectile::HitCharacter(AArcCharacterBase* C)
 	C->ReceiveHit(H, Src);
 	if (bIgnite) C->ApplyElement(EArcElement::Oil, Src);
 
-	if (AArcGameState* GS = ArcRules::GS(this))
+	// s'il s'arrête là, Impact fait déjà son éclat : jamais deux l'un sur l'autre
+	const bool bGoesOn = Ability.bPierce || bReturning || bOrbit || BouncesLeft > 0;
+	if (AArcGameState* GS = bGoesOn ? ArcRules::GS(this) : nullptr)
 	{
-		GS->MulticastBurst(GetActorLocation(), FMath::Max(60.f, Size * 2.5f), Color);
+		GS->MulticastBurst(GetActorLocation(), 45.f, ShownColor());
 	}
 
 	if (Ability.Perk.StrikeDamage > 0.f)
 	{
 		const FVector Ground = ArcRules::GroundPoint(GetWorld(), C->GetActorLocation());
 		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBeam(Ground + FVector(0, 0, 650), Ground, Color, true);
-		ArcRules::Explode(GetWorld(), Ground, 230.f, Ability.Perk.StrikeDamage * DamageScale, Ability.Element, Src);
+		ArcRules::Explode(GetWorld(), Ground, 140.f, Ability.Perk.StrikeDamage * DamageScale, Ability.Element, Src);
 	}
 	if (bReturning || bOrbit) return;
 
@@ -693,7 +752,7 @@ void AArcProjectile::Impact(const FVector& Loc)
 		ArcRules::ElementAt(W, Loc, 160.f, Ability.Element, Src, Ability.Damage * DamageScale);
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{
-			GS->MulticastBurst(Loc, FMath::Max(50.f, Size * 2.f), Color);
+			GS->MulticastBurst(Loc, FMath::Clamp(Size * 2.f, 45.f, 90.f), ShownColor());
 		}
 	}
 	if (bIgnite)

@@ -1,4 +1,5 @@
 #include "ArcArena.h"
+#include "ArcGalerie.h"
 #include "ArcMapCore.h"
 #include "ArcTypes.h"
 #include "ArcModel.h"
@@ -416,6 +417,7 @@ void AArcArena::BeginPlay()
 	BuildGeometry();
 	BuildGates();
 	BuildThemeDecor();
+	if (Th.Kind == 3) UArcGalerie::Build(this);
 	BuildLighting();
 	SpawnWaters();
 }

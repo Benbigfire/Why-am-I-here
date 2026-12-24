@@ -1161,7 +1161,6 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		if (GS)
 		{
 			GS->MulticastCone(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
-			if (A.Element == EArcElement::Water) GS->MulticastSplash(GetActorLocation() + Dir * A.Range * 0.5f - FVector(0, 0, 80), A.Range * 0.4f);
 		}
 		const FVector Mid = GetActorLocation() + Dir * A.Range * 0.55f;
 		if (A.bLeaveZone) // avant l'effet de l'élément : le feu sécherait la flaque censée l'arrêter
@@ -1178,6 +1177,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	case EArcForm::Nova:
 	{
 		NovaHit(A, DS);
+		if (A.ServantLife > 0.f) Necro->RaiseDancers(A);
 		for (int32 i = 1; i < A.Hits; ++i)
 		{
 			FTimerHandle H;
@@ -1252,7 +1252,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			L.Kind = A.LeaveKind; L.Radius = A.LeaveRadius; L.Duration = A.LeaveDuration; L.Dps = A.LeaveDps;
 			ArcRules::SpawnZone(W, At, L, this);
 		}
-		if (GS) GS->MulticastRing(At, A.Radius, A.Color);
+		// rien au sol : le sort se voit sur ceux qu'il tient (AArcZone::Held)
 		break;
 	}
 	case EArcForm::Heal:
@@ -1270,8 +1270,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			}
 			if (GS) GS->MulticastPillar(C->GetActorLocation() - FVector(0, 0, 90), 45.f, A.Color);
 		}
-		if (GS) GS->MulticastRing(GetActorLocation() - FVector(0, 0, 85), A.Radius, A.Color);
-		break;
+		break; // chaque allié soigné a sa colonne : elle suffit
 	}
 	case EArcForm::Blink:
 	{
@@ -1396,7 +1395,7 @@ void AArcHero::Tick(float DeltaSeconds)
 				H.bHeavy = true;
 				H.From = GetActorLocation() - DashDir * 100.f;
 				C->ReceiveHit(H, this);
-				if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(C->GetActorLocation(), 120.f, DashAbility.Color);
+				if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(C->GetActorLocation(), 70.f, DashAbility.Color);
 			}
 		}
 		if (DashLeft <= 0.f)

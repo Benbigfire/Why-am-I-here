@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "ArcClay.h"
+#include "ArcLisible.h"
 #include "ArcFx.generated.h"
 
 class UStaticMeshComponent;
@@ -53,12 +54,19 @@ public:
 	static void Burst(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 0.5f);
 	static void Ring(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 0.45f);
 	static void Beam(UWorld* W, const FVector& A, const FVector& B, const FLinearColor& Color, float Life = 0.25f, bool bZigzag = true, float Thickness = 12.f);
-	static void Telegraph(UWorld* W, const FVector& Loc, float Radius, float Life, const FLinearColor& Color = FLinearColor(1.f, 0.15f, 0.05f));
-	static void TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float Life, const FLinearColor& Color = FLinearColor(1.f, 0.25f, 0.02f));
+	static void Telegraph(UWorld* W, const FVector& Loc, float Radius, float Life, const FLinearColor& Color = ArcLisible::Danger);
+	static void TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float Life, const FLinearColor& Color = ArcLisible::Danger);
 	static void Splash(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color);
 	static void Pillar(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 1.2f);
 	/** Coup d'arme : croissant de pâte balayé devant l'attaquant. */
 	static void Slash(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color);
+
+	/** Frappe d'un héros tout autour de lui : le geste se voit sur lui, jamais au sol. bBlades : des lames tournent (coups d'arme). */
+	static void Whirl(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, bool bBlades);
+	/** Le coup porte : une étoile sur la victime, et des morceaux de sa propre pâte qui sautent. */
+	static void Hit(UWorld* W, const FVector& Loc, float Size, const FLinearColor& Clay, bool bKill);
+	/** Part des effets gardée selon le nombre de joueurs : 1 seul, 0,6 à deux, 0,4 à trois et plus. */
+	static float Density(const UWorld* W);
 
 	/** Souffle ou vague devant le lanceur : Loc = lanceur, le cône s'ouvre vers Dir. */
 	static void Cone(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color);

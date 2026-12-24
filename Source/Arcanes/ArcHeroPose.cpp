@@ -779,6 +779,24 @@ namespace ArcHeroPose
 					.At(1.18f, Freine).Rot(Tete, -8, 0, 0).Sq(Corps, 0.06f).Face(Touche) // il se réveille en sursaut
 					.Rest(1.45f, Depasse).C
 			};
+			// Boléro : six coups de guitare, chacun plus ample que le précédent, puis il saute et frappe de tout son poids.
+			{
+				FMaker M;
+				M.At(0.12f, Freine).Face(Neutre).Rot(Corps, -4, 6, 3).Pos(BrasD, 2, 2, 14);
+				for (int I = 0; I < 6; ++I)
+				{
+					const float T = 0.30f + 0.5f * I, K = 0.45f + 0.16f * I, S = I % 2 ? -1.f : 1.f; // les temps d'ArcAbilities : BeatTime
+					M.At(T, Accelere);
+					if (I == 0) M.Hit();
+					if (I == 3) M.Face(Attaque);
+					M.Pos(Racine, 0, 0, 0).Rot(Corps, 8 * K, -10 * S * K, 9 * S * K).Sq(Corps, -0.13f * K).Pos(BrasD, 6, 2, -22 * K).Rot(Arme, -8 * K, 0, 6 * K).Rot(Tete, 8 * K, 6 * S * K, -14 * S * K);
+					M.At(T + 0.27f, Freine).Pos(Racine, 0, 0, 13 * K).Rot(Corps, -7 * K, 0, 0).Sq(Corps, 0.10f * K).Pos(BrasD, 2, 4, 30 * K).Rot(Arme, 6 * K, 0, 0).Rot(Tete, -9 * K, 0, 0).Pos(Bouclier, 0, 0, 9 * K);
+				}
+				B["bolero"] = { M.At(3.18f, Freine).Pos(Racine, 0, 0, 46).Rot(Corps, -20, 0, 0).Sq(Corps, 0.2f).Pos(BrasD, 6, 14, 70).Rot(Tete, -18, 0, 0).Pos(Bouclier, 0, 0, 20)
+					.At(3.30f, Accelere).Pos(Racine, 0, 0, 0).Rot(Corps, 22, 0, 0).Sq(Corps, -0.28f).Pos(BrasD, 10, 2, -26).Rot(Arme, -10, 0, 10).Rot(Tete, 6, 0, 0).Pos(Bouclier, 0, 0, 0).Shake(3.f)
+					.At(3.52f, Freine).Sq(Corps, -0.06f).Shake(0).Face(Content).Pos(BrasD, 14, 22, 60).Rot(Corps, -6, 0, 0)
+					.Rest(4.0f, Depasse).C };
+			}
 			// Changer de mode : la guitare fait un tour, il la rattrape de l'autre humeur.
 			const auto Flip = [](EFace F, float Turn) {
 				return FMaker().At(0.06f, Freine).Sq(Corps, -0.12f).Pos(BrasD, 4, 8, -10).Pos(BrasG, 6, -8, -8)

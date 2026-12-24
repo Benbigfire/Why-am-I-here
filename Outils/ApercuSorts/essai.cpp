@@ -219,7 +219,7 @@ struct FFight
 			if (A.Perk.bOrbit) for (int i = 0; i < A.Count; ++i) Shots[Shots.size() - 1 - i].Deg = 360.f * i / A.Count;
 			break;
 		}
-		case EArcForm::Nova: Nova(A, Me); for (int i = 1; i < A.Hits; ++i) Later.push_back({ T + 0.35f * i, [this, A] { Nova(A, Me); } }); break;
+		case EArcForm::Nova: if (A.Crescendo > 0) { for (int i = 0; i < A.Hits; ++i) Later.push_back({ T + A.BeatTime * i, [this, B = A.Beat(i)] { Nova(B, Me); if (B.bLeaveZone) Leave(B, Me); } }); break; } Nova(A, Me); for (int i = 1; i < A.Hits; ++i) Later.push_back({ T + 0.35f * i, [this, A] { Nova(A, Me); } }); break;
 		case EArcForm::Dash:
 		{
 			int N = 0; for (int i = 0; i < int(Foes.size()); ++i) { if (!Foes[i].Alive()) continue; P2 D = Foes[i].At - Me; float S = std::clamp(Dot(D, Dir), 0.f, A.Range); if ((D - Dir * S).Len() > A.Radius) continue; ++N; Raw(i, A.Damage * Scale, A.Element, true, A.Stun); Push(i, Me, 500); }

@@ -363,6 +363,15 @@
    ],
    "fichier": "sorts/T_Sort_berceuse.png"
   },
+  "bolero": {
+   "nom": "Boléro",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_bolero.png"
+  },
   "drain": {
    "nom": "Rayon de vie",
    "classe": "necromancien",
@@ -757,6 +766,18 @@
   "cauchemar": {
    "sort": "berceuse",
    "fichier": "ameliorations/T_Amel_cauchemar.png"
+  },
+  "reprise": {
+   "sort": "bolero",
+   "fichier": "ameliorations/T_Amel_reprise.png"
+  },
+  "coup_final": {
+   "sort": "bolero",
+   "fichier": "ameliorations/T_Amel_coup_final.png"
+  },
+  "bolero_ardent": {
+   "sort": "bolero",
+   "fichier": "ameliorations/T_Amel_bolero_ardent.png"
   },
   "legion": {
    "sort": "relever",

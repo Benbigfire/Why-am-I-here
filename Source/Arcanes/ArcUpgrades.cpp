@@ -291,6 +291,13 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.Heal = 5; A.bHealPct = true; })));
 		O.Add(Variant(TEXT("berceuse"), TEXT("cauchemar"), TEXT("Cauchemar"), TEXT("Un dormeur réveillé éclate et réveille les autres. Coup normal."),
 			[](FArcAbility& A) { A.SleepBlow = 1; A.Perk.EndBlast = 26; A.Perk.EndBlastRadius = 380; }));
+
+		O.Add(Better(TEXT("bolero"), TEXT("reprise"), TEXT("Encore plus fort"), TEXT("Deux notes de plus : ça monte plus haut avant le grand coup."),
+			[](FArcAbility& A) { A.Hits += 2; }));
+		O.Add(After(TEXT("reprise"), Better(TEXT("bolero"), TEXT("coup_final"), TEXT("Coup de cymbales"), TEXT("Le grand coup frappe plus fort et étourdit tout le monde."),
+			[](FArcAbility& A) { A.FinalBlow += 1.f; A.Stun = 1.5f; })));
+		O.Add(Variant(TEXT("bolero"), TEXT("bolero_ardent"), TEXT("Boléro ardent"), TEXT("Les notes brûlent et le grand coup met le feu au sol, mais plus près."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Radius = 500; A.Push = 0; LeaveFire(A, 420, 5, 14); }));
 	}
 
 	void AddCommon(TArray<FArcUpgradeDef>& O)

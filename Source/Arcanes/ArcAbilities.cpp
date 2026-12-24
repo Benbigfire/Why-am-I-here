@@ -265,7 +265,11 @@ namespace
 			A7.Windup = 0.45f;
 			A7.Radius = 620; A7.Sleep = 5; A7.Color = FLinearColor(0.45f, 0.45f, 1.f);
 
-			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7 };
+			FArcAbility A8 = Make(TEXT("bolero"), TEXT("Boléro"), EArcForm::Nova, 13, 45, 7.2f, TEXT("Chaque note frappe plus fort, jusqu'à un grand coup final."));
+			A8.Windup = 0.30f;
+			A8.Radius = 600; A8.Hits = 7; A8.Crescendo = 0.35f; A8.FinalBlow = 2.5f; A8.Push = 900; A8.Color = FLinearColor(1.f, 0.42f, 0.08f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8 };
 			C.Start = { TEXT("danse"), TEXT("pinata") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -651,6 +655,7 @@ namespace ArcData
 			if (A.Count == 1) return FString::Printf(TEXT("%.0f dégâts, 1 danseur mort pendant %s"), D, *Secs(A.ServantLife));
 			return FString::Printf(TEXT("%.0f dégâts, %d danseurs morts pendant %s"), D, A.Count, *Secs(A.ServantLife));
 		}
+		if (A.Crescendo > 0.f) return FString::Printf(TEXT("%d coups, de %.0f à %.0f, puis %.0f dégâts"), A.Hits, D, A.Beat(A.Hits - 2).Damage * Scale, A.Beat(A.Hits - 1).Damage * Scale);
 		if (A.Hits > 1) return FString::Printf(TEXT("%d fois %.0f dégâts"), A.Hits, D);
 		if (A.Count > 1) return FString::Printf(TEXT("%d tirs de %.0f dégâts"), A.Count, D);
 		return FString::Printf(TEXT("%.0f dégâts"), D);
@@ -769,6 +774,23 @@ namespace ArcData
 		}
 		return Card;
 	}
+}
+
+FArcAbility FArcAbility::Beat(int32 I) const
+{
+	FArcAbility B = *this;
+	const bool bLast = I >= Hits - 1;
+	B.Hits = 1;
+	B.Damage *= (1.f + Crescendo * I) * (bLast ? FinalBlow : 1.f);
+	B.Radius *= bLast ? 1.25f : 0.8f + 0.2f * I / FMath::Max(1, Hits - 1);
+	B.bHeavy = bLast;
+	if (!bLast)
+	{
+		B.Push = 0.f;
+		B.Stun = 0.f;
+		B.bLeaveZone = false;
+	}
+	return B;
 }
 
 void FArcAbility::SetBoost(float NewBoost)

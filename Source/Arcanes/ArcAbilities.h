@@ -21,6 +21,9 @@ struct FArcAbility
 	float AngleDeg = 90.f;   // ouverture (mêlée, cône)
 	float Radius = 0.f;      // rayon (nova, soin, zone)
 	int32 Hits = 1;          // nombre de frappes (tourbillon x3...)
+	float Crescendo = 0.f;   // boléro : force gagnée à chaque frappe ; la dernière est le grand coup
+	float FinalBlow = 1.f;   // boléro : le grand coup, en plus du crescendo
+	static constexpr float BeatTime = 0.5f; // un temps de la musique (Art/musique/source/musiques.py : à 120)
 
 	// Projectile
 	float Speed = 3000.f;
@@ -89,6 +92,8 @@ struct FArcAbility
 	FLinearColor Color = FLinearColor::White;
 
 	bool IsValid() const { return !Id.IsNone(); }
+	/** La frappe I d'un crescendo : plus forte et plus large que la précédente ; seule la dernière repousse, étourdit et laisse une zone. */
+	FArcAbility Beat(int32 I) const;
 	/** La préparation raccourcit avec les recharges, pour ne jamais ralentir la cadence. */
 	float GetWindup() const { return FMath::Min(Windup, 0.5f * Cooldown); }
 };

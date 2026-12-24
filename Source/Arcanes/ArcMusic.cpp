@@ -28,6 +28,8 @@ namespace ArcMusicData
 		{ TEXT("fiesta"), TEXT("cancan") },          // Offenbach, le Galop infernal
 		{ TEXT("danse_macabre"), TEXT("macabre") },  // Saint-Saëns, Danse macabre
 		{ TEXT("berceuse"), TEXT("berceuse") },      // Brahms, la Berceuse
+		{ TEXT("bolero"), TEXT("bolero") },          // Grieg, l'antre du roi de la montagne, sur un rythme de boléro (Ravel : droits disputés)
+		{ TEXT("bolero_long"), TEXT("bolero_long") }, // le même, deux temps de plus : le grand coup tombe toujours juste
 		{ TEXT("echo"), TEXT("canon") },             // Pachelbel, le Canon en ré : une voix répond à l'autre
 	};
 	/** Un écho ne rejoue ni un déplacement (il jetterait le musicien au contact), ni les pouvoirs du livre, ni un autre écho. */
@@ -176,7 +178,8 @@ void UArcMusic::Accompany(const FArcAbility& A)
 		MulticastNote(Radius, LastNote, A.Form == EArcForm::Projectile);
 		return;
 	}
-	const FName Song = A.Form == EArcForm::Decoy && A.Element == EArcElement::Fire ? FName(TEXT("piment")) : A.Id;
+	const FName Song = A.Form == EArcForm::Decoy && A.Element == EArcElement::Fire ? FName(TEXT("piment"))
+		: A.Crescendo > 0.f && A.Hits > 7 ? FName(TEXT("bolero_long")) : A.Id;
 	for (const ArcMusicData::FTune& T : ArcMusicData::Tunes)
 	{
 		if (Song == T.Spell) MulticastPlay(Radius, 14, T.Name);

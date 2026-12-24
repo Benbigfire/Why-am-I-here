@@ -1238,6 +1238,36 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	}
 	case EArcForm::Nova:
 	{
+		if (A.Crescendo > 0.f)
+		{
+			for (int32 i = 0; i < A.Hits; ++i)
+			{
+				const FArcAbility B = A.Beat(i);
+				const bool bLast = i == A.Hits - 1;
+				auto Strike = [this, B, bLast]()
+				{
+					if (IsDead()) return; // la musique s'arrête avec lui
+					NovaHit(B, DamageScale());
+					if (!bLast) return;
+					if (AArcGameState* State = ArcRules::GS(this))
+					{
+						State->MulticastBurst(GetActorLocation(), 170.f, B.Color);
+						State->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight()), TEXT("¡Olé!"), B.Color, true);
+					}
+					if (!B.bLeaveZone) return;
+					FArcZoneSpec Z;
+					Z.Kind = B.LeaveKind; Z.Radius = B.LeaveRadius; Z.Duration = B.LeaveDuration; Z.Dps = B.LeaveDps; Z.Element = B.Element;
+					ArcRules::SpawnZone(GetWorld(), ArcRules::GroundPoint(GetWorld(), GetActorLocation()), Z, this);
+				};
+				if (i == 0) Strike();
+				else
+				{
+					FTimerHandle H;
+					W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Strike]() { Strike(); }), FArcAbility::BeatTime * i, false);
+				}
+			}
+			break;
+		}
 		NovaHit(A, DS);
 		if (A.ServantLife > 0.f) Necro->RaiseDancers(A);
 		for (int32 i = 1; i < A.Hits; ++i)

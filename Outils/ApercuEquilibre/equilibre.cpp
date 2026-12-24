@@ -21,7 +21,7 @@ static const FKind Kinds[] = {   // mêmes valeurs que ArcMonster.cpp, et que la
 	{ "follet", 30, 40, 420, 10, 1100, .5f, 2.f, true, 14, 2, 4 }, { "mutant", 40, 95, 430, 12, 950, .55f, 2.f, true, 16, 3, 5 },
 	{ "anguille", 36, 85, 520, 14, 200, .4f, 1.4f, false, 16, 3, 4 }, { "armure", 42, 170, 340, 18, 220, .6f, 1.6f, false, 22, 4, 4 },
 	{ "ogre", 75, 360, 330, 34, 300, .95f, 2.6f, false, 45, 6, 1.5f } };
-static const int BossXP[] = { 300, 200, 45, 45, 400 };
+static const int BossXP[] = { 200, 200, 45, 45, 400 };
 
 // Réglé pour retrouver l'essai du 23 décembre en jeu (robot seul, manches 2, 3, 5, 6, 7 : 357 s, environ 3 500 points de vie perdus)
 static float HeroHit = 11.f, HeroBurst = 11.f, Dodge = 0.8f, OldCard = 0.06f, NewCard = 0.12f; // force gagnée par carte : avant, et avec les vraies améliorations de sorts
@@ -208,7 +208,7 @@ static std::vector<FRow> Tower(const FRules& Ru, int Heroes, int Seeds, bool bCo
 				if (R % 4) { Fight(Ru, unsigned(s + 1) * 101, R, Heroes, Level, XP, O, bCombat); continue; }
 				// boss : 4 gobelins et un par héros, puis l'expérience du boss (la durée n'est pas simulée)
 				const int From = Level; O.Power = Ru.Damage(Level); O.Foes = 5 + Heroes;
-				XP += (4 + Heroes) * Ru.XP(10, R, Heroes) + Ru.XP(BossXP[(R / 4 - 1) % 5], R, Heroes);
+				XP += (4 + Heroes) * Ru.XP(10, R, Heroes) + Ru.XP(Ru.bOld && R == 4 ? 300 : BossXP[R / 4 - 1], R, Heroes);
 				while (XP >= Ru.Need(Level)) { XP -= Ru.Need(Level); ++Level; }
 				O.Levels = Level - From; O.Level = Level;
 			}

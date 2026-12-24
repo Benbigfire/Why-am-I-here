@@ -324,6 +324,53 @@ void AArcHero::DebugWear(const FString& List)
 	RebuildKit();
 }
 
+void AArcHero::DebugKit(int32 NewLevel)
+{
+	if (!HasAuthority()) return;
+	const TArray<FArcClassDef>& All = ArcData::Classes();
+	if (!bClassChosen) SetClass(All[FMath::RandRange(0, All.Num() - 1)].Id);
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!C) return;
+
+	// héros neuf, avec un objet au hasard par emplacement, butin de boss compris
+	CastLeft = 0.f;
+	XP = 0;
+	Level = 1;
+	PendingLevels = 0;
+	Upgrades.Reset();
+	Equipped.Reset();
+	Spells = C->Start;
+	BaseElement = EArcElement::None;
+	ReadyAt.Init(0.0, ArcData::NumSlots);
+	for (EArcItemSlot Slot : { EArcItemSlot::Weapon, EArcItemSlot::Armor, EArcItemSlot::Relic })
+	{
+		TArray<const FArcItemDef*> Pool;
+		for (const FArcItemDef& D : ArcData::Items()) if (D.Slot == Slot) Pool.Add(&D);
+		if (Pool.Num() == 0) continue;
+		const FArcItemDef* D = Pool[FMath::RandRange(0, Pool.Num() - 1)];
+		Equipped.Add(D->Id);
+		if (D->BaseElement != EArcElement::None) BaseElement = D->BaseElement;
+	}
+	Relics->DebugFill(3);
+	RebuildKit(); // le tirage des cartes regarde l'objet magique porté
+
+	// les mêmes tirages qu'en jeu, une carte au hasard à chaque niveau
+	while (Level < FMath::Clamp(NewLevel, 1, 50))
+	{
+		++Level;
+		RollOffers();
+		if (Offers.Num() > 0) TakeOffer(FName(Offers[FMath::RandRange(0, Offers.Num() - 1)]));
+	}
+	Offers.Reset();
+	RebuildKit();
+	if (!bDead)
+	{
+		Health = MaxHealth;
+		Resource = MaxResource;
+	}
+	OffersChanged();
+}
+
 // ------------------------------------------------------------------------------------------------
 // Commandes locales
 // ------------------------------------------------------------------------------------------------
@@ -787,19 +834,7 @@ void AArcHero::ServerChooseOffer_Implementation(int32 Index)
 {
 	if (!Offers.IsValidIndex(Index)) return;
 	const FArcCard Card = DescribeOffer(Index);
-	const FArcOffer Pick = FArcOffer::Unpack(Offers[Index]);
-	if (Pick.Type == EArcOffer::Element) BaseElement = Pick.Element;
-	else if (Pick.Type == EArcOffer::Upgrade) Upgrades.Add(Pick.Id);
-	else if (!Spells.Contains(Pick.Id))
-	{
-		int32 At = Spells.Find(Pick.Replaces);
-		if (At == INDEX_NONE && Spells.Num() < ArcData::MaxSpells) At = Spells.AddDefaulted();
-		if (Spells.IsValidIndex(At))
-		{
-			Spells[At] = Pick.Id;
-			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
-		}
-	}
+	TakeOffer(Offers[Index]);
 	Offers.Reset();
 	RebuildKit();
 	if (AArcGameState* GS = ArcRules::GS(this))
@@ -812,6 +847,23 @@ void AArcHero::ServerChooseOffer_Implementation(int32 Index)
 		RollOffers();
 	}
 	OffersChanged();
+}
+
+void AArcHero::TakeOffer(FName Packed)
+{
+	const FArcOffer Pick = FArcOffer::Unpack(Packed);
+	if (Pick.Type == EArcOffer::Element) BaseElement = Pick.Element;
+	else if (Pick.Type == EArcOffer::Upgrade) Upgrades.Add(Pick.Id);
+	else if (!Spells.Contains(Pick.Id))
+	{
+		int32 At = Spells.Find(Pick.Replaces);
+		if (At == INDEX_NONE && Spells.Num() < ArcData::MaxSpells) At = Spells.AddDefaulted();
+		if (Spells.IsValidIndex(At))
+		{
+			Spells[At] = Pick.Id;
+			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
+		}
+	}
 }
 
 void AArcHero::ChooseForMe()

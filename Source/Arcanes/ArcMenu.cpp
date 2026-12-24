@@ -3,8 +3,10 @@
 #include "ArcDeck.h"
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
+#include "ArcHero.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
+#include "ArcRelics.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Engine/Engine.h"
@@ -202,14 +204,67 @@ void UArcMenu::Open(EArcMenuPage NewHome)
 	Refresh();
 }
 
-void UArcMenu::OpenPause()
+bool UArcMenu::CanOpen() const
 {
 	const AArcPlayerController* PC = Controller();
 	const UArcCouch* Couch = UArcCouch::Get(PC);
-	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return;
+	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
 	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
-	if (G && G->Phase == EArcPhase::Defeat) return; // l'écran de défaite arrive
-	Open(EArcMenuPage::Pause);
+	return !G || G->Phase != EArcPhase::Defeat; // l'écran de défaite arrive
+}
+
+void UArcMenu::OpenPause()
+{
+	if (CanOpen()) Open(EArcMenuPage::Pause);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Menu debug
+// ------------------------------------------------------------------------------------------------
+
+bool UArcMenu::CanDebug() const
+{
+	const AArcPlayerController* PC = Controller();
+	return bWithDebug && PC && PC->GetNetMode() != NM_Client;
+}
+
+void UArcMenu::OpenDebug()
+{
+	if (bOpen && Page == EArcMenuPage::Debug) Close(); // la commande Arc_Debug referme aussi, comme F2
+	else if (CanDebug() && CanOpen()) Open(EArcMenuPage::Debug);
+}
+
+void UArcMenu::RunDebug(const FArcMenuItem& It)
+{
+	AArcPlayerController* PC = Controller();
+	AArcGameMode* GM = PC ? PC->GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr;
+	if (!GM || !It.Cmd) return;
+	const FString Cmd = It.Cmd;
+	FString Arg = It.Arg;
+	const AArcHero* H = PC->GetHero();
+	if (Cmd == TEXT("classe"))
+	{
+		// la classe suivante
+		const TArray<FArcClassDef>& All = ArcData::Classes();
+		const FArcClassDef* Now = H && !H->NeedsClassChoice() ? H->GetClassDef() : nullptr;
+		const int32 At = Now ? All.IndexOfByPredicate([Now](const FArcClassDef& C) { return C.Id == Now->Id; }) : INDEX_NONE;
+		Arg = All[(At + 1) % All.Num()].Id.ToString();
+	}
+	// les réglages du héros gardent le menu ouvert, pour enchaîner avec un boss ; le reste se passe dans la salle
+	const bool bStay = Cmd == TEXT("stuff") || Cmd == TEXT("classe") || Cmd == TEXT("dieu");
+	if (!bStay) Close();
+	GM->HandleDebug(PC, Cmd, Arg, H ? H->GetAimPoint() : FVector::ZeroVector);
+	if (!bStay) return;
+	Notice.Reset();
+	const FArcClassDef* C = H ? H->GetClassDef() : nullptr;
+	if (Cmd == TEXT("stuff") && C)
+	{
+		TArray<FString> Names;
+		for (const FName& Id : H->GetEquipped()) if (const FArcItemDef* D = ArcData::FindItem(Id)) Names.Add(D->Name);
+		for (const FName& Id : H->GetRelics()->GetOwned()) if (const FArcRelicDef* D = ArcRelics::Find(Id)) Names.Add(D->Name);
+		Notice = FString::Printf(TEXT("%s niveau %d : %s, et %d améliorations"), *C->Name, H->GetLevel(), *FString::Join(Names, TEXT(", ")), H->GetUpgrades().Num());
+	}
+	Rebuild();
 }
 
 void UArcMenu::WatchDefeat()
@@ -327,6 +382,7 @@ void UArcMenu::Rebuild()
 	case EArcMenuPage::Pause:
 		Items.Add({ A::Resume, TEXT("Reprendre") });
 		Items.Add({ A::Options, TEXT("Options") });
+		if (CanDebug()) Items.Add({ A::Debug, TEXT("Debug") });
 		Items.Add({ A::ToFront, bConfirm ? TEXT("Oui, quitter") : TEXT("Menu principal") });
 		break;
 	case EArcMenuPage::Defeat:
@@ -335,6 +391,36 @@ void UArcMenu::Rebuild()
 		const AArcPlayerController* PC = Controller();
 		if (PC && PC->GetNetMode() != NM_Client) Items.Add({ A::Restart, TEXT("Recommencer") });
 		Items.Add({ A::ToFront, TEXT("Menu principal") });
+		if (CanDebug()) Items.Add({ A::Debug, TEXT("Debug"), FString(), 0, true }); // réessayer un boss tout de suite
+		break;
+	}
+	case EArcMenuPage::Debug:
+	{
+		const AArcPlayerController* PC = Controller();
+		const AArcHero* H = PC ? PC->GetHero() : nullptr;
+		const FArcClassDef* C = H && !H->NeedsClassChoice() ? H->GetClassDef() : nullptr;
+		auto Add = [this](const TCHAR* Label, const FString& Value, const TCHAR* Cmd, const TCHAR* Arg)
+		{
+			Items.Add({ A::DebugRun, Label, Value, 0, false, Cmd, Arg });
+		};
+		// cinq par colonne (DebugRows) : boss, héros, donjon
+		Add(TEXT("Matriarche"), TEXT("Étage 1"), TEXT("boss"), TEXT("pieuvre"));
+		Add(TEXT("Micacaël"), TEXT("Étage 2"), TEXT("boss"), TEXT("micacael"));
+		Add(TEXT("Maître de forge"), TEXT("Étage 3"), TEXT("boss"), TEXT("forge"));
+		Add(TEXT("Le Peintre"), TEXT("Étage 4"), TEXT("boss"), TEXT("peintre"));
+		Add(TEXT("Vorgath"), TEXT("Étage 5"), TEXT("boss"), TEXT("dragon"));
+
+		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
+		Add(TEXT("Stuff au hasard"), TEXT("Niveau 20"), TEXT("stuff"), TEXT("20"));
+		Add(TEXT("Un niveau de plus"), H ? FString::Printf(TEXT("Niveau %d"), H->GetLevel()) : FString(), TEXT("niveau"), TEXT("tous"));
+		Add(TEXT("Héros"), C ? C->Name : FString(TEXT("À choisir")), TEXT("classe"), TEXT(""));
+		Add(TEXT("Invincible"), H && H->bGodMode ? TEXT("Oui") : TEXT("Non"), TEXT("dieu"), TEXT("tous"));
+
+		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
+		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));
+		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
+		Add(TEXT("Tuer les ennemis"), FString(), TEXT("tuer"), TEXT(""));
+		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
 		break;
 	}
 	case EArcMenuPage::Couch:
@@ -378,7 +464,7 @@ bool UArcMenu::IsTyping() const
 
 void UArcMenu::Back()
 {
-	if (Page == EArcMenuPage::Pause) Close();
+	if (Page == EArcMenuPage::Pause || (Page == EArcMenuPage::Debug && Home == EArcMenuPage::Debug)) Close();
 	if (Page == Home) return;
 	SaveOptions();
 	Notice.Reset();
@@ -407,6 +493,13 @@ void UArcMenu::Activate(int32 Direction)
 		break;
 	case EArcMenuAction::Options:
 		Show(EArcMenuPage::Options);
+		break;
+	case EArcMenuAction::Debug:
+		Notice.Reset();
+		Show(EArcMenuPage::Debug);
+		break;
+	case EArcMenuAction::DebugRun:
+		RunDebug(FArcMenuItem(Items[Selected])); // copie : la liste est refaite en route
 		break;
 	case EArcMenuAction::Quit:
 		UKismetSystemLibrary::QuitGame(PC, PC, EQuitPreference::Quit, false);
@@ -559,6 +652,23 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	{
 		if (!E.IsRepeat()) Close(); // Start ouvre et referme
 		return true;
+	}
+	if (Page == EArcMenuPage::Debug)
+	{
+		if (K == EKeys::F2)
+		{
+			if (!E.IsRepeat()) Close();
+			return true;
+		}
+		if (bUp || bDown || bLeft || bRight)
+		{
+			// haut et bas dans la colonne, gauche et droite d'une colonne à l'autre
+			const int32 Cols = FMath::Max(1, Items.Num() / DebugRows);
+			const int32 Row = (Selected % DebugRows + (bDown ? 1 : bUp ? DebugRows - 1 : 0)) % DebugRows;
+			const int32 Col = (Selected / DebugRows + (bRight ? 1 : bLeft ? Cols - 1 : 0)) % Cols;
+			Select(Col * DebugRows + Row);
+			return true;
+		}
 	}
 	if (bUp || bDown)
 	{

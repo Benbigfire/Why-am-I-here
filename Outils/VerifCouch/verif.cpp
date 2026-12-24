@@ -1,4 +1,4 @@
-// Vérifie sans Unreal que la caméra montre chaque salle en entier, et la taille des héros à l'écran :
+// Vérifie sans Unreal que la caméra ne perd jamais un héros ni une salle entière vue de loin, et la taille des héros à l'écran :
 //   g++ -O2 -std=c++17 -I Source/Arcanes Outils/VerifCouch/verif.cpp Source/Arcanes/ArcMapCore.cpp -o /tmp/verif && /tmp/verif
 #include "ArcCouchFrame.h"
 #include "ArcMapCore.h"
@@ -25,7 +25,8 @@ int main()
 		const float Aspect = S.W / S.H, TanH = std::tan(Rad(FovDeg) * 0.5f);
 		// un héros debout, vu d'en haut : sa hauteur se tasse
 		auto Pixels = [&](float Dist) { return HeroTall * std::cos(Rad(PitchDeg)) / (Dist * TanH) * S.W * 0.5f; };
-		float Worst = 0.f, Far[ArcMap::Rooms] = {};
+		float Worst = 0.f, Lost = 0.f, Far[ArcMap::Rooms] = {}, Mean[ArcMap::Rooms] = {}, Seen = 0.f, SeenLeast = 1.f; int Groups = 0;
+		std::mt19937 Rng(7);
 		for (int Seed = 0; Seed < 40; ++Seed)
 		{
 			ArcMap::FMap M;
@@ -42,11 +43,28 @@ int main()
 					ToScreen(Q, F, Aspect, X, Y);
 					Worst = std::fmax(Worst, std::fmax(std::fabs(X) - MarginX, std::fmax(Y - MarginTop, -Y - MarginLow)));
 				}
+				// des groupes de 1 à 4 héros n'importe où dans la salle
+				const ArcMap::FRect& B = M.Box[Room];
+				auto In = [&](float A0, float A1) { return A0 + (A1 - A0) * (Rng() % 1000) / 999.f; };
+				for (int g = 0; g < 20; ++g)
+				{
+					std::vector<FPoint> H;
+					for (int Tries = 0; int(H.size()) < 1 + g % 4 && Tries < 500; ++Tries) { const FPoint Q{ In(B.X0, B.X1), In(B.Y0, B.Y1), M.RoomZ(Room) }; if (M.Free(Q.X, Q.Y, 34)) H.push_back(Q); }
+					const FFrame G = Near(F, H.data(), int(H.size()), Aspect);
+					Mean[Room] += G.Dist / (40 * 20);
+					float X, Y;
+					for (const FPoint& Q : H) for (float Up : { 0.f, HeroHead }) { ToScreen({ Q.X, Q.Y, Q.Z + Up }, G, Aspect, X, Y); Lost = std::fmax(Lost, std::fmax(std::fabs(X) - 1.f, std::fmax(Y - 1.f, -Y - 0.9f))); }
+					int On = 0, All = 0;
+					for (float U = 0.05f; U < 1; U += 0.1f) for (float V = 0.05f; V < 1; V += 0.1f) { const FPoint Q{ B.X0 + (B.X1 - B.X0) * U, B.Y0 + (B.Y1 - B.Y0) * V, M.RoomZ(Room) }; if (!M.Free(Q.X, Q.Y, 0)) continue; ++All; ToScreen(Q, G, Aspect, X, Y); On += std::fabs(X) < 1.f && std::fabs(Y) < 1.f; }
+					if (All) { Seen += float(On) / All; SeenLeast = std::fmin(SeenLeast, float(On) / All); ++Groups; }
+				}
 			}
 		}
 		std::printf("%s : avant 20 m, héros de %.0f px\n", S.Name, Pixels(2000.f));
-		for (int Room = 0; Room < ArcMap::Rooms; ++Room) std::printf("       salle %d : au plus %.1f m, héros de %.0f px\n", Room + 1, Far[Room] / 100.f, Pixels(Far[Room]));
-		Check(Worst < 0.002f, "toute la salle est à l'image, au-dessus des panneaux");
+		for (int Room = 0; Room < ArcMap::Rooms; ++Room) std::printf("       salle %d : au plus %.1f m, héros de %.0f px ; avec le groupe %.1f m, %.0f px\n", Room + 1, Far[Room] / 100.f, Pixels(Far[Room]), Mean[Room] / 100.f, Pixels(Mean[Room]));
+		std::printf("       sol de la salle à l'image : %.0f %% en moyenne, %.0f %% au moins\n", 100 * Seen / Groups, 100 * SeenLeast);
+		Check(Worst < 0.002f, "vue de loin : toute la salle est à l'image, au-dessus des panneaux");
+		Check(Lost <= 0.f, "vue du jeu : aucun héros ne sort de l'image");
 	}
 	std::printf("%d échec(s)\n", Failures);
 	return Failures;

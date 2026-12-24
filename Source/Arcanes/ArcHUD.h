@@ -41,7 +41,6 @@ public:
 	void Announce(const FString& Title, const FString& Sub, const FLinearColor& Color);
 	void AddFeed(const FString& Line, const FLinearColor& Color);
 
-	bool bShowArcDebug = false;
 	bool bBigMap = false;
 
 	/** Nouvel étage : fondu au noir et carte à redécouvrir. */
@@ -118,6 +117,8 @@ private:
 	// menu principal : ArcHUDMenu.cpp
 	void DrawMenu(class UArcMenu& Menu);
 	void DrawMenuScene(int32 Awake, float Dt);
+	/** Menu debug, en trois colonnes. Rend l'entrée sous la souris. */
+	int32 DrawDebugPage(const class UArcMenu& Menu, float Mx, float My);
 	/** Pause et défaite : le jeu assombri et le titre. Rend la hauteur où commencent les boutons. */
 	float DrawMenuOverlay(const class UArcMenu& Menu);
 	void DrawMenuSeats(const class UArcCouch& Couch);
@@ -157,7 +158,6 @@ private:
 	/** Ligne sous la barre : ce que fait le boss. */
 	static FString BossStateLine(const class AArcCharacterBase& Boss);
 	void LoadBossImages(ArcBossBar::ETheme Theme);
-	void DrawDebug();
 	void DrawIntro(class AArcIntro* Intro);
 	void DrawMap(AArcHero* Me);
 	void DashedLine(const FVector2D& A, const FVector2D& B, const FLinearColor& C, float Thick, float Dash, float Gap);

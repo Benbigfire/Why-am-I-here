@@ -340,7 +340,6 @@ void AArcHUD::DrawHUD()
 	}
 
 	if (Chooser) DrawMenus(Chooser); // par-dessus tout le reste
-	if (bShowArcDebug) DrawDebug();
 
 	// fondu au noir après la descente d'un escalier
 	if (FloorFade > 0.f)
@@ -472,27 +471,6 @@ void AArcHUD::DrawTop(float Dt)
 		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y + 30 * U, W, 36 * U);
 		Fill(Cx - W * 0.5f + 7 * U, Y + 36 * U, W - 14 * U, 24 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
 		Txt(BossStateLine(*G->Boss), Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
-	}
-}
-
-void AArcHUD::DrawDebug()
-{
-	const TCHAR* Lines[] = {
-		TEXT("DEBUG  (F2 pour fermer)"),
-		TEXT("F3 mode dieu · F4 monstre au curseur · F5 niveau +1 · F6 manche suivante"),
-		TEXT("F7 objet au hasard · F8 boss Matriarche · F9 boss Vorgath · F12 boss Micacaël · F10 étage suivant"),
-		TEXT("Console (touche ²) : Arc_Aide pour toutes les commandes"),
-		TEXT("Arc_Monstre <type> · Arc_Statut <statut> · Arc_Element <élément> · Arc_Classe <classe>"),
-		TEXT("Arc_Objet <id> · Arc_Manche <n> · Arc_Tuer · Arc_Heberger · Arc_Rejoindre <ip>"),
-		TEXT("J ou Arc_Couch : couch coop · Arc_CouchTest : ajoute un joueur qui se promène seul"),
-		TEXT("Arc_Intro (revoir la cinématique) · Arc_Etage (étage suivant) · P : stop motion"),
-	};
-	float Y = Canvas->ClipY * 0.3f;
-	DrawRect(FLinearColor(0, 0, 0, 0.7f), 16 * U, Y - 10 * U, 720 * U, (UE_ARRAY_COUNT(Lines) * 24 + 16) * U);
-	for (const TCHAR* L : Lines)
-	{
-		Txt(L, 28 * U, Y, FLinearColor(1.f, 0.85f, 0.55f), SmallPx, 1.f * U);
-		Y += 24 * U;
 	}
 }
 

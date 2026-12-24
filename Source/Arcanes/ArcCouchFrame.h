@@ -1,18 +1,24 @@
 // Cadrage du jeu, seul ou à plusieurs, sans aucune dépendance à Unreal : se compile et se vérifie avec g++ seul
-// (Outils/VerifCouch). La caméra regarde vers +X, inclinée vers le sol, et montre toute la salle : jamais d'écran coupé.
+// (Outils/VerifCouch). La caméra regarde vers +X, inclinée vers le sol, à mi-chemin entre la vue
+// de toute la salle et une vue proche du groupe : jamais d'écran coupé, et tous les héros toujours à l'image.
 #pragma once
 
 #include <cmath>
 
 namespace ArcCouchFrame
 {
-	constexpr float PitchDeg = 42.f;
-	constexpr float YawDeg = 20.f;
+	constexpr float PitchDeg = 32.f;
+	constexpr float YawDeg = 0.f;
 	constexpr float FovDeg = 55.f;        // horizontal
 	constexpr float MarginX = 0.97f;      // part de l'image où la salle tient, de -1 à 1
 	constexpr float MarginTop = 0.97f;
 	constexpr float MarginLow = 0.84f;    // les sorts et les panneaux des joueurs occupent le bas
+	constexpr float Lowered = 0.4f;       // place de la salle quand l'image est plus haute qu'elle : 0 en haut, 1 en bas
 	constexpr float WallShown = 200.f;    // hauteur visible du mur du fond
+	constexpr float Closer = 0.5f;        // 0 : toute la salle ; 1 : la vue proche du groupe
+	constexpr float CloseDist = 0.66f;    // recul de la vue proche, en part de celui qui montre toute la salle
+	constexpr float HeroPad = 200.f;      // place gardée autour de chaque héros dans la vue proche
+	constexpr float HeroHead = 230.f;
 	constexpr float HeroRoom = 700.f;     // place gardée autour de chaque héros quand le groupe est entre deux salles
 
 	struct FPoint { float X, Y, Z; };
@@ -60,7 +66,7 @@ namespace ArcCouchFrame
 				Lo = std::fmax(Lo, Q.X - (Top * D0 - U0) / (S - Top * C)); // sous le haut de l'image
 				Hi = std::fmin(Hi, Q.X + (Low * D0 + U0) / (S + Low * C)); // au-dessus du bas
 			}
-			X = Lo; // le plus en retrait : c'est là que l'image est la plus large
+			X = Lo + (Hi - Lo) * Lowered; // Lo : la salle en haut de l'image ; Hi : en bas
 			float Y0 = -1e9f, Y1 = 1e9f;
 			for (int i = 0; i < N; ++i)
 			{
@@ -81,6 +87,37 @@ namespace ArcCouchFrame
 		Try(F.Dist = Far);
 		const FPoint Back = Turn({ X, Y, F.Center.Z }, -View.Yaw);
 		F.Center.X = Back.X; F.Center.Y = Back.Y;
+		return F;
+	}
+
+	/** Room, avancée vers le groupe. Deux vues de même angle qui montrent un héros le montrent aussi partout entre elles. */
+	inline FFrame Near(const FFrame& Room, const FPoint* Heroes, int N, float Aspect, FAngle View = {})
+	{
+		if (N <= 0) return Room;
+		float X0 = 1e9f, X1 = -1e9f, Y0 = 1e9f, Y1 = -1e9f;
+		for (int i = 0; i < N; ++i)
+		{
+			X0 = std::fmin(X0, Heroes[i].X); X1 = std::fmax(X1, Heroes[i].X);
+			Y0 = std::fmin(Y0, Heroes[i].Y); Y1 = std::fmax(Y1, Heroes[i].Y);
+		}
+		FFrame Group{ { (X0 + X1) * 0.5f, (Y0 + Y1) * 0.5f, Room.Center.Z }, Room.Dist * CloseDist };
+		auto Shows = [&]()
+		{
+			for (int i = 0; i < N; ++i) for (int k = 0; k < 8; ++k)
+			{
+				const FPoint P{ Heroes[i].X + (k & 1 ? HeroPad : -HeroPad), Heroes[i].Y + (k & 2 ? HeroPad : -HeroPad), Heroes[i].Z + (k & 4 ? HeroHead : 0.f) };
+				float SX, SY;
+				ToScreen(P, Group, Aspect, SX, SY, View);
+				if (std::fabs(SX) > MarginX || SY > MarginTop || SY < -MarginLow) return false;
+			}
+			return true;
+		};
+		for (int Step = 0; Step < 40 && !Shows(); ++Step) Group.Dist *= 1.04f; // groupe éparpillé : on recule
+		if (Group.Dist > Room.Dist) return Room;
+		FFrame F = Room;
+		F.Center.X += (Group.Center.X - Room.Center.X) * Closer;
+		F.Center.Y += (Group.Center.Y - Room.Center.Y) * Closer;
+		F.Dist += (Group.Dist - Room.Dist) * Closer;
 		return F;
 	}
 }

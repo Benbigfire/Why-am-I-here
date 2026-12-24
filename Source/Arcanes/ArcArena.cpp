@@ -21,7 +21,6 @@
 
 namespace
 {
-	constexpr float Bottom = -800.f;
 
 	// Plan de l'étage en cours. Le même tirage donne la même map sur toutes les machines.
 	ArcMap::FMap GMap;
@@ -167,12 +166,7 @@ void AArcArena::BuildGeometry()
 	BarrierRound->SetCollisionObjectType(ECC_WorldDynamic);
 
 	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 32 cm plus bas -----
-	if (M.Kind == EKind::Sommet)
-	{
-		// en haut de la tour, le vide commence derrière la palissade
-		Box(Dark, -M.Hx - 110.f, M.Hx + 110.f, -M.Hy - 110.f, M.Hy + 110.f, BedZ - 3000.f, BedZ);
-	}
-	else Box(Dark, -Half - 3000, Half + 3000, -Half - 3000, Half + 3000, Bottom, BedZ);
+	// autour et dessous, le vide : devant la caméra, on voit la façade de la tour (ArcMapCore, Enclosure)
 	for (const FRect& R : M.Ground)
 	{
 		if (bClay) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z - 7); // joints sombres entre les pavés
@@ -315,7 +309,7 @@ void AArcArena::BuildLighting()
 	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(this);
 	Moon->SetMobility(EComponentMobility::Movable);
 	Moon->SetupAttachment(RootComponent);
-	Moon->SetIntensity(Th.MoonIntensity);
+	Moon->SetIntensity(Th.MoonIntensity * 1.35f); // le milieu des salles est loin des braseros : la lune et le ciel l'éclairent
 	Moon->SetLightColor(Th.Moon);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
@@ -326,7 +320,7 @@ void AArcArena::BuildLighting()
 	Sky->SetMobility(EComponentMobility::Movable);
 	Sky->SetupAttachment(RootComponent);
 	Sky->SourceType = ESkyLightSourceType::SLS_CapturedScene;
-	Sky->SetIntensity(1.2f);
+	Sky->SetIntensity(1.6f);
 	Sky->SetLightColor(Th.Sky);
 	Sky->SetLowerHemisphereColor(FLinearColor(0.05f, 0.06f, 0.08f));
 	Sky->RegisterComponent();

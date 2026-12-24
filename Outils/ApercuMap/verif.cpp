@@ -27,13 +27,14 @@ static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 	Pts(M, "entrees", std::vector<FPt>(M.Enter, M.Enter + Rooms));
 	printf("\"gates\":["); for (int k = 0; k < Rooms - 1; ++k) printf("%s[%.1f,%.1f,%.1f,%.1f]", k ? "," : "", M.Gates[k].P.X, M.Gates[k].P.Y, M.Gates[k].Z, M.Gates[k].Yaw); printf("],\n");
 	Recs("salles", std::vector<FRect>(M.Box, M.Box + Rooms));
-	printf("\"toiles\":[[%.0f,%.0f,%.0f]", M.Balcony.X, M.Balcony.Y, M.Balcony.Z); for (const FCanvas& C : M.Canvas) printf(",[%.0f,%.0f,%.0f]", C.X, C.Y, C.Z); printf("],\n");
+	printf("\"toiles\":[[%.0f,%.0f,%.0f,%.0f]", M.Balcony.X, M.Balcony.Y, M.Balcony.Z, M.Balcony.Yaw); for (const FCanvas& C : M.Canvas) printf(",[%.0f,%.0f,%.0f,%.0f]", C.X, C.Y, C.Z, C.Yaw); printf("],\n");
 	// la caméra du jeu dans chaque salle, sur un écran de Steam Deck : x, y, z visés et distance
 	printf("\"cadres\":[");
 	for (int k = 0; k < Rooms; ++k)
 	{
 		std::vector<ArcCouchFrame::FPoint> P;
 		for (const FPt& C : M.Outline(k)) { P.push_back({ C.X, C.Y, M.RoomZ(k) }); if (C.X > M.Box[k].X1 - 1) P.push_back({ C.X, C.Y, M.RoomZ(k) + ArcCouchFrame::WallShown }); }
+		if (M.Kind == EKind::Galerie && k == BossRoom) P.push_back({ M.Balcony.X, M.Balcony.Y, M.Balcony.Z + 220 }); // comme ArcRoomView
 		const ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(P.data(), int(P.size()), 1.6f, View);
 		printf("%s[%.0f,%.0f,%.0f,%.0f]", k ? "," : "", F.Center.X, F.Center.Y, F.Center.Z, F.Dist);
 	}
@@ -53,22 +54,23 @@ static void Slide(const FMap& M, FPt& P, FPt D, float Step, float R)
 	}
 }
 
-/** Le torse d'un héros est-il caché à la caméra (inclinée à 56 degrés, au sud) par un mur ou un pilier ? */
+/** Le torse d'un héros est-il caché à la caméra du jeu (angle de ArcCouchFrame.h) par un mur ou un pilier ? */
 static bool Hidden(const FMap& M, FPt P)
 {
+	static const float Rise = std::tan(ArcCouchFrame::Rad(ArcCouchFrame::PitchDeg)), Cx = std::cos(ArcCouchFrame::Rad(ArcCouchFrame::YawDeg)), Cy = std::sin(ArcCouchFrame::Rad(ArcCouchFrame::YawDeg));
 	const float Foot = M.FloorAt(P.X, P.Y);
-	for (float T = 0; T < 200; T += 5)
+	for (float T = 0; T < 320; T += 5)
 	{
 		// hauteurs comptées depuis le sol de la salle traversée par le regard
-		const float X = P.X - T;
-		const float Z = Foot + 120 + T * 1.48f - M.RoomZ(M.RoomAt(X, P.Y));
-		for (const FPost& O : M.Posts) if (O.H > Z && std::hypot(O.X - X, O.Y - P.Y) < O.R) return true;
+		const float X = P.X - T * Cx, Y = P.Y - T * Cy;
+		const float Z = Foot + 120 + T * Rise - M.RoomZ(M.RoomAt(X, Y));
+		for (const FPost& O : M.Posts) if (O.H > Z && std::hypot(O.X - X, O.Y - Y) < O.R) return true;
 		for (const FWall& W : M.Inner)
 		{
-			const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, L = Dx * Dx + Dy * Dy, K = std::min(1.f, std::max(0.f, ((X - W.A.X) * Dx + (P.Y - W.A.Y) * Dy) / L));
-			if (W.Z + W.H > Foot + 120 + T * 1.48f && std::hypot(X - W.A.X - Dx * K, P.Y - W.A.Y - Dy * K) < W.T) return true;
+			const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, L = Dx * Dx + Dy * Dy, K = std::min(1.f, std::max(0.f, ((X - W.A.X) * Dx + (Y - W.A.Y) * Dy) / L));
+			if (W.Z + W.H > Foot + 120 + T * Rise && std::hypot(X - W.A.X - Dx * K, Y - W.A.Y - Dy * K) < W.T) return true;
 		}
-		for (const FRim& R : M.Rim) if (R.Z + R.H > Foot + 120 + T * 1.48f && std::hypot(R.C.X - X, R.C.Y - P.Y) < 60) return true;
+		for (const FRim& R : M.Rim) if (R.Z + R.H > Foot + 120 + T * Rise && std::hypot(R.C.X - X, R.C.Y - Y) < 60) return true;
 	}
 	return false;
 }

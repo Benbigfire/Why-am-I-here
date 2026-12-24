@@ -1,4 +1,4 @@
-// La vue du jeu, seul ou à plusieurs : la caméra se pose devant la salle et la montre en entier.
+// La vue du jeu, seul ou à plusieurs : la caméra se pose devant la salle et suit le groupe à moitié, sans jamais perdre un héros.
 // Entre deux salles, elle recule juste assez pour garder tout le groupe à l'image. Calculs dans ArcCouchFrame.h.
 #pragma once
 
@@ -22,4 +22,7 @@ struct ARCANES_API FArcRoomView
 
 private:
 	bool bPlaced = false;
+	/** Où étaient les héros à l'image d'avant, et depuis combien de temps la caméra a été posée d'un coup. */
+	TArray<FVector> Last;
+	float Age = 0.f;
 };

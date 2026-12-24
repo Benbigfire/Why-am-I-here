@@ -56,6 +56,12 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 		F = ArcCouchFrame::Fit(Pts.GetData(), Pts.Num(), Aspect);
 		F.Dist = FMath::Max(F.Dist, RoomDist);
 	}
+	else
+	{
+		Pts.Reset();
+		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
+		F = ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect);
+	}
 	V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	V.Dist = F.Dist;
 	V.bPlaced = true;
@@ -66,9 +72,21 @@ void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, fl
 {
 	const FArcRoomView Want = Frame(World, Heroes);
 	if (!Want.bPlaced) return;
-	if (!bPlaced)
+	// Partie lancée, étage changé, tout le groupe déplacé d'un coup : la caméra se pose, sans traverser la tour.
+	bool bJump = !bPlaced || (Age < 3.f && Heroes.Num() != Last.Num());
+	if (!bJump && Heroes.Num() == Last.Num())
 	{
-		*this = Want;
+		bJump = true;
+		for (int32 i = 0; i < Heroes.Num(); ++i) bJump &= FVector::DistSquared2D(Heroes[i], Last[i]) > FMath::Square(800.f);
+	}
+	Last = Heroes;
+	Age += DeltaSeconds;
+	if (bJump)
+	{
+		Center = Want.Center;
+		Dist = Want.Dist;
+		bPlaced = true;
+		Age = 0.f;
 		return;
 	}
 	Center = FMath::VInterpTo(Center, Want.Center, DeltaSeconds, 3.5f);

@@ -75,6 +75,12 @@ void AArcHUD::DrawMenuScene(int32 Awake, float Dt)
 float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
 {
 	const float Mx = Canvas->ClipX * 0.5f;
+	if (Menu.GetPage() == EArcMenuPage::Debug)
+	{
+		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.78f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		Say(TEXT("Debug"), Mx, 150 * U, 92.f * U, MenuBone, 0.5f, true);
+		return 0.f; // DrawDebugPage place ses colonnes elle-même
+	}
 	if (Menu.GetPage() != EArcMenuPage::Defeat)
 	{
 		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.7f), 0, 0, Canvas->ClipX, Canvas->ClipY);
@@ -115,6 +121,37 @@ void AArcHUD::MenuPlaque(float X, float Y, float W, float H, bool bOn)
 	else DrawRect(bOn ? FLinearColor(0.5f, 0.09f, 0.02f, 0.95f) : FLinearColor(0.05f, 0.07f, 0.08f, 0.9f), X, Y, W, H);
 }
 
+int32 AArcHUD::DrawDebugPage(const UArcMenu& Menu, float Mx, float My)
+{
+	const TCHAR* Titles[] = { TEXT("Aller au boss"), TEXT("Héros"), TEXT("Donjon") };
+	constexpr int32 Cols = 3;
+	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 84.f * U;
+	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 330.f * U;
+	const TArray<FArcMenuItem>& Items = Menu.GetItems();
+	int32 Over = INDEX_NONE;
+	for (int32 c = 0; c < Cols; ++c) Say(Titles[c], Left + c * (W + Gap) + W * 0.5f, Top - 38 * U, 38.f * U, MenuGold, 0.5f, true, W);
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		const FArcMenuItem& It = Items[i];
+		const bool bOn = i == Menu.GetSelected();
+		const float X = Left + (i / UArcMenu::DebugRows) * (W + Gap), Y = Top + (i % UArcMenu::DebugRows) * (H + 6.f * U);
+		if (Mx >= X && Mx <= X + W && My >= Y && My <= Y + H) Over = i;
+		const float Grow = bOn ? 7.f * U : 0.f, Cy = Y + H * 0.48f;
+		MenuPlaque(X - Grow, Y - Grow * 0.4f, W + 2 * Grow, H + Grow * 0.8f, bOn);
+		if (It.Value.IsEmpty()) Say(It.Label, X + W * 0.5f, Cy, 32.f * U, MenuBone, 0.5f, true, W * 0.76f);
+		else
+		{
+			Say(It.Label, X + W * 0.11f, Cy, 30.f * U, MenuBone, 0.f, true, W * 0.48f);
+			Say(It.Value, X + W * 0.89f, Cy, 26.f * U, MenuGold, 1.f, true, W * 0.27f);
+		}
+	}
+	const float Bottom = Top + UArcMenu::DebugRows * (H + 6.f * U);
+	const FString Note = !Menu.GetNotice().IsEmpty() ? Menu.GetNotice()
+		: FString(TEXT("Stuff au hasard : une arme, une armure, un objet magique, trois reliques du marchand et les cartes de chaque niveau, pour tout le groupe."));
+	Paragraph(Note, Canvas->ClipX * 0.5f, Bottom + 34 * U, FMath::Min(1250.f * U, Canvas->ClipX - 80.f * U), 26.f * U, Menu.GetNotice().IsEmpty() ? MenuSoft : MenuGold, 3, 0.5f);
+	return Over;
+}
+
 void AArcHUD::DrawMenu(UArcMenu& Menu)
 {
 	const double Real = FPlatformTime::Seconds();
@@ -151,10 +188,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	if (bMouse) MenuMouse = FVector2D(Mx, My);
 
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
-	int32 Over = INDEX_NONE;
+	const bool bDebug = Menu.GetPage() == EArcMenuPage::Debug;
+	int32 Over = bDebug ? DrawDebugPage(Menu, Mx, My) : INDEX_NONE;
 	int32 Small = 0;
 	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics; // neuf lignes : plus basses, avec des réglages en toutes lettres
-	for (int32 i = 0; i < Items.Num(); ++i)
+	for (int32 i = 0; i < Items.Num() && !bDebug; ++i)
 	{
 		const FArcMenuItem& It = Items[i];
 		const bool bOn = i == Menu.GetSelected();

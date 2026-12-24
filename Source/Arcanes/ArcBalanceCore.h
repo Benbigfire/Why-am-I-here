@@ -19,13 +19,13 @@ namespace ArcBalance
 		float FoesCurve = 0.8f;     // 1 : montée régulière ; plus haut : débuts plus calmes, montée plus tardive
 		float MateFirst = 1.75f;    // ennemis de plus par coéquipier, à la première manche
 		float MateLast = 3.75f;     // et à la dernière
-		float RoomShare = 0.75f;    // part d'une ancienne manche dans une salle : quatre salles en valent trois
+		float RoomShare = 0.45f;    // part d'une ancienne manche dans une salle : Benjamin veut beaucoup moins d'ennemis (0,75 avant)
 		float LevelDamage = 0.01f;  // dégâts gagnés par niveau, en plus de la carte
 		float LevelLife = 16.f;     // points de vie gagnés par niveau, les mêmes pour toutes les classes : les plus fragiles y gagnent le plus
 		float LateHealth = 1.08f;   // vie en plus, par cran de profondeur au-delà de LateFrom : les héros ont alors beaucoup de cartes
 		float LateFrom = 10.f;
-		float AliveFirst = 14.f;    // ennemis debout en même temps, pour un héros seul, à la première salle
-		float AliveLast = 18.f;     // et à la dernière
+		float AliveFirst = 10.f;    // ennemis debout en même temps, pour un héros seul, à la première salle
+		float AliveLast = 13.f;     // et à la dernière
 	};
 	inline constexpr FTuning Game{};
 

@@ -12,6 +12,8 @@
 #include "ArcMonster.h"
 #include "ArcPeintures.generated.h"
 
+class AArcFx;
+
 /** Effets de peinture, dessinés sur place chez chaque joueur (jamais répliqués). */
 namespace ArcPeint
 {

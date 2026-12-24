@@ -355,7 +355,9 @@ void AArcHUD::DrawTop(float Dt)
 		break;
 	}
 	Line = FString::Printf(TEXT("Étage %d  ·  "), G->Floor) + Line;
-	Txt(Line, Cx, 18 * U, Parchment, SmallPx, 1.15f * U, true);
+	const float PlaqueW = FMath::Min(Room - 16 * U, (60.f + Line.Len() * 11.f) * U);
+	Piece(TEXT("plaque"), Cx - PlaqueW * 0.5f, 6 * U, PlaqueW, 38 * U);
+	Say(Line, Cx, 25 * U, 21.f * U, Parchment, 0.5f, false, PlaqueW - 24 * U);
 
 	if (DrawBossBar(*G, Cx, bNarrowView ? Room : Canvas->ClipX, Dt)) return;
 	if (G->Boss && !G->Boss->IsDead())
@@ -625,8 +627,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		Piece(TEXT("cadre_carte"), X0 - 12 * U, Y0 - 12 * U, Size + 24 * U, Size + 24 * U);
 		if (G->Phase == EArcPhase::Fight || G->Phase == EArcPhase::Boss)
 		{
-			const FString Left = FString::Printf(TEXT("%d %s"), G->EnemiesLeft, G->EnemiesLeft > 1 ? TEXT("ennemis restants") : TEXT("ennemi restant"));
-			Say(Left, Canvas->ClipX - 12 * U, Y0 + Size + 32 * U, 24.f * U, Parchment, 1.f, true);
+			DrawEnemyCount(*G, Canvas->ClipX - 10 * U, Y0 + Size + 22 * U);
 		}
 		return;
 	}

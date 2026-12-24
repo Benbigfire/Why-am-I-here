@@ -248,10 +248,9 @@ void AArcGameMode::StartBoss()
 	G->Phase = EArcPhase::Boss;
 	Queue.Reset();
 	// Points de vie voulus pour un héros seul, étage par étage ; +45 % par joueur de plus, +60 % à chaque nouvelle tour.
-	const float Lives[] = { 4200.f, 4200.f, 6800.f, 10600.f, 12300.f };
+	const float Lives[] = { 8400.f, 8400.f, 13600.f, 4200.f, 24600.f }; // étage 4 : la mesure des toiles du peintre, qui a son propre multiplicateur (Peintre::LifeBoost)
 	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
-	auto LifeOf = [&](int32 K) { return Lives[FMath::Clamp(K, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5)); };
-	const float Life = LifeOf(Kind);
+	const float Life = Lives[FMath::Clamp(Kind, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5));
 	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };
 	const float DM = ArcBalance::BossDamage(G->Round); // les coups des boss montent deux fois moins vite que ceux des monstres
 	AArcMonster* B = nullptr;
@@ -284,7 +283,7 @@ void AArcGameMode::StartBoss()
 	else if (Kind == 3)
 	{
 		// il met lui-même en jeu ce qui sort de ses toiles, et choisit la barre de vie à montrer ; ni barre ni sbires à lui tant qu'il est là-haut
-		AArcPeintre::Open(W, LifeOf(0), DM, HealthScale(), DamageScale(), NumHeroes(false));
+		AArcPeintre::Open(W, Life, DM, HealthScale(), DamageScale(), NumHeroes(false));
 		G->Boss = nullptr;
 		G->BossName = FString();
 		G->MulticastAnnounce(TEXT("Le Peintre"), TEXT("Hors d'atteinte : battez ses toiles"), FLinearColor(1.f, 0.72f, 0.3f));

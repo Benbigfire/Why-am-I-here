@@ -211,4 +211,6 @@ private:
 	double NextFreeze = 0.0;
 	double NextHitFx = 0.0;
 	double NextDouse = 0.0;
+	double SteadyUntil = 0.0;    // boss : résiste aux étourdissements, gels et danses jusque-là
+	double NextSteadyText = 0.0;
 };

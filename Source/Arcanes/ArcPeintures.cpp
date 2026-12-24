@@ -71,7 +71,6 @@ namespace Toile
 	constexpr float JetLow = 0.4f;
 	constexpr float ShieldTime = 5.f;
 	constexpr float ShieldEvery = 15.f;
-	constexpr float SteadyTime = 4.f;      // après un étourdissement ou un gel, il y résiste un moment
 }
 
 // =================================================================================================
@@ -314,7 +313,6 @@ void AArcPeinture::ThinkAI(float Dt)
 		if (OutLeft <= 0.f) bControlImmune = false;
 		return;
 	}
-	Steady -= Dt;
 	Fight(Dt);
 }
 
@@ -468,7 +466,7 @@ void AArcCavalier::StartMove(EArcCavMove M, float Seconds)
 
 void AArcCavalier::Fight(float Dt)
 {
-	bControlImmune = Steady > 0.f || (Current != EArcCavMove::Marche && Current != EArcCavMove::Etourdi && Current != EArcCavMove::Fatigue);
+	bControlImmune = Current != EArcCavMove::Marche && Current != EArcCavMove::Etourdi && Current != EArcCavMove::Fatigue;
 	MoveLeft -= Dt;
 	Pause -= Dt;
 	if (Current == EArcCavMove::Chute)
@@ -486,7 +484,6 @@ void AArcCavalier::Fight(float Dt)
 	if (bOnFoot) Weep();
 	if (!CanAct())
 	{
-		Steady = Toile::SteadyTime;
 		if (Current == EArcCavMove::Cone) StartMove(EArcCavMove::Marche);
 		return;
 	}
@@ -698,12 +695,11 @@ FString AArcCri::GetStateLine() const { return TEXT("Crise existentielle"); }
 
 void AArcCri::Fight(float Dt)
 {
-	bControlImmune = Steady > 0.f || MoveLeft > 0.f;
+	bControlImmune = MoveLeft > 0.f;
 	ScreamCd -= Dt;
 	RunLeft -= Dt;
 	if (!CanAct())
 	{
-		Steady = Toile::SteadyTime;
 		MoveLeft = 0.f;
 		return;
 	}
@@ -821,14 +817,13 @@ void AArcCopie::NextColor()
 
 void AArcCopie::Fight(float Dt)
 {
-	bControlImmune = Steady > 0.f || Current == EArcCopieMove::Protege;
+	bControlImmune = Current == EArcCopieMove::Protege;
 	MoveLeft -= Dt;
 	Pause -= Dt;
 	JawCd -= Dt;
 	ShieldCd -= Dt;
 	if (!CanAct())
 	{
-		Steady = Toile::SteadyTime;
 		if (Current != EArcCopieMove::Marche) StartMove(EArcCopieMove::Marche);
 		return;
 	}

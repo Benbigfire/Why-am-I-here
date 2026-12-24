@@ -15,6 +15,9 @@ namespace ArcBalance
 	/** Les sorts partent 65 % moins souvent (ArcLisible::SpellRate = 0,35) : chacun frappe et soigne d'autant plus fort. Changer les deux ensemble. */
 	constexpr float SpellPower = 1.f / 0.35f;
 
+	/** Après un étourdissement, un gel ou une danse, un boss y résiste pendant ce temps (s) : Benjamin veut 5 à 7 secondes, pour qu'on ne répète pas les mêmes sorts. */
+	constexpr float BossSteady = 7.f;
+
 	struct FTuning
 	{
 		float FoesFirst = 9.f;      // ennemis à la première manche, pour un héros seul

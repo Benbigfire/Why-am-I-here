@@ -29,7 +29,6 @@ namespace Mica
 	constexpr float WhirlRadius = 230.f;
 	constexpr float WhirlEvery = 9.f;
 	constexpr float ThrowRange = 1100.f;    // au-delà, il serait hors de l'écran
-	constexpr float SteadyTime = 4.f;       // après un étourdissement ou un gel, il y résiste un moment
 }
 
 AArcBossMicacael::AArcBossMicacael()
@@ -123,10 +122,10 @@ void AArcBossMicacael::StartMove(EArcMicaMove M)
 	if (M == EArcMicaMove::Marche) Pause = bFurious ? 0.35f : 0.8f;
 }
 
-/** Ses grands gestes vont au bout, et on ne peut pas l'étourdir sans arrêt. Les poings et les lancers restent interruptibles. */
+/** Ses grands gestes vont au bout. Les poings et les lancers restent interruptibles (résistance commune aux boss : AddStatus). */
 void AArcBossMicacael::UpdateGrit()
 {
-	bControlImmune = Steady > 0.f || Current == EArcMicaMove::Cri || Current == EArcMicaMove::Mue || Current == EArcMicaMove::Tourbillon;
+	bControlImmune = Current == EArcMicaMove::Cri || Current == EArcMicaMove::Mue || Current == EArcMicaMove::Tourbillon;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -178,7 +177,6 @@ void AArcBossMicacael::ThinkAI(float Dt)
 	ScreamCd -= Dt;
 	WhirlCd -= Dt;
 	Pause -= Dt;
-	Steady -= Dt;
 	UpdateGrit();
 
 	if (Current == EArcMicaMove::Mue)
@@ -195,7 +193,6 @@ void AArcBossMicacael::ThinkAI(float Dt)
 	if (!CanAct())
 	{
 		// étourdi ou gelé : son geste est perdu, mais un lancer coupé revient vite
-		Steady = Mica::SteadyTime;
 		if (Current == EArcMicaMove::Lance) ThrowCd = 0.f;
 		if (Current != EArcMicaMove::Marche && Current != EArcMicaMove::Sonne) StartMove(EArcMicaMove::Marche);
 		return;

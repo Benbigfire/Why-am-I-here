@@ -781,7 +781,7 @@ void AArcCharacterBase::UpdateWater(float Dt)
 		bDeep = (CurrentWater->SurfaceZ - Floor) > 140.f;
 		if (bHovering && Floor > CurrentWater->SurfaceZ) CurrentWater = nullptr; // au-dessus d'un pont ou d'une plaque de glace
 	}
-	bInWater = CurrentWater && Feet < CurrentWater->SurfaceZ + (bHovering ? 40.f : -5.f);
+	bInWater = CurrentWater && Feet < CurrentWater->SurfaceZ + (bHovering ? 40.f : 8.f); // la vasque tient les pieds juste au-dessus de la surface ; un pont ou la glace, plus haut
 	bHeadUnder = bInWater && (Loc.Z + Half * 0.6f) < CurrentWater->SurfaceZ;
 
 	if (bInWater && !bWasInWater && W && W->GetNetMode() != NM_DedicatedServer)

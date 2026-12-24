@@ -18,6 +18,7 @@ namespace
 {
 	constexpr float ParurePopTime = 0.55f;
 	constexpr int32 TenueMaxTier = 5; // PALIERS dans Art/source/tenues.py
+	constexpr int32 TenuePoints = 3;  // un palier : une carte qui change le jeu, ou trois cartes de dégâts
 
 	UStaticMesh* TenueMesh(const FString& Set, const TCHAR* Piece, FName Spell, int32 Tier)
 	{
@@ -210,19 +211,20 @@ UMaterialInstanceDynamic* UArcParures::WearTenue(UArcModel* Model, FName ClassId
 	for (const FName& Id : Upgrades)
 	{
 		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, Id);
-		if (!U || U->bDamage || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
-		++Num;
-		if (FSpell* S = Best.FindByPredicate([U](const FSpell& It) { return It.Id == U->For; })) ++S->Num;
-		else Best.Add({ U->For, 1 });
+		if (!U || U->For.IsNone() || !Kit.Abilities.ContainsByPredicate([U](const FArcAbility& A) { return A.Id == U->For; })) continue;
+		const int32 Points = U->bDamage ? 1 : TenuePoints;
+		Num += Points;
+		if (FSpell* S = Best.FindByPredicate([U](const FSpell& It) { return It.Id == U->For; })) S->Num += Points;
+		else Best.Add({ U->For, Points });
 	}
-	if (Num == 0) return nullptr;
+	if (Num < TenuePoints) return nullptr;
 	Best.StableSort([](const FSpell& A, const FSpell& B) { return A.Num > B.Num; });
 	// un sort commun fait monter le palier mais n'a pas de couleur : à défaut d'un autre, celle du premier sort de la classe en main
 	for (const FArcAbility& A : Kit.Abilities)
 	{
 		if (!Best.ContainsByPredicate([&A](const FSpell& It) { return It.Id == A.Id; })) Best.Add({ A.Id, 0 });
 	}
-	const int32 NewTier = FMath::Min(Num, TenueMaxTier);
+	const int32 NewTier = FMath::Min(Num / TenuePoints, TenueMaxTier);
 	Best.RemoveAll([&](const FSpell& It) { return It.Id.IsNone() || !TenueMesh(Set, TEXT("tete"), It.Id, NewTier); });
 	if (Best.Num() == 0) return nullptr; // classe sans tenue, ou modèles pas encore importés
 

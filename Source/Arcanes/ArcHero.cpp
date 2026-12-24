@@ -197,7 +197,7 @@ void AArcHero::BuildBody()
 	{
 		// Chaque amélioration ajoute sa pièce, et l'arme prend la forme de son élément.
 		bool bElementWeapon = false;
-		if (UMaterialInstanceDynamic* Worn = UArcParures::Dress(this, Model, FName(ModelName), Kit, Upgrades, bElementWeapon)) RegisterTint(Worn, FLinearColor::White, 0.f);
+		if (UMaterialInstanceDynamic* Worn = UArcParures::Dress(this, Model, ClassId, Kit, Upgrades, bElementWeapon)) RegisterTint(Worn, FLinearColor::White, 0.f);
 		// Pas encore importée ? L'arme ordinaire prend au moins la couleur.
 		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;
 		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);

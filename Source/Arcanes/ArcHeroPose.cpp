@@ -1201,9 +1201,9 @@ namespace ArcHeroPose
 		{
 			// comme sur une planche : genoux pliés, de profil, bras écartés, penché dans le virage
 			const float Sway = std::sin(T * 4.3f);
-			const float Lean = Clamp(In.TurnRate * 0.06f, -20.f, 20.f);
+			const float Tilt = Clamp(In.TurnRate * 0.06f, -20.f, 20.f);
 			O.J[Racine].W += 52.f * Ride;
-			O.J[Racine].R += (Lean + 3.f * Sway) * Ride;
+			O.J[Racine].R += (Tilt + 3.f * Sway) * Ride;
 			O.J[Corps].S -= 0.16f * Ride;
 			O.J[Corps].P += (10.f + 3.f * Sway) * Ride;
 			O.J[Tete].W -= 46.f * Ride;

@@ -86,6 +86,8 @@ private:
 	void MenuPlaque(float X, float Y, float W, float H, bool bOn);
 	class AArcPlayerController* MenuController() const;
 	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
+	/** Au-delà de quatre héros : une rangée de portraits, et la fiche de celui qu'on vise dessous. */
+	int32 DrawHeroGrid(const TArray<FArcCard>& Cards);
 	void DrawCard(const FArcCard& C, float X, float Y, bool bHover, const FString& KeyName, FName Badge);
 	void DrawEffect(const FArcEffectInfo& E, float X, float Y);
 	// petites cartes de capacité : ArcHUDChoix.cpp
@@ -171,6 +173,7 @@ private:
 	double MenuLast = 0.0;
 	float MenuDt = 0.f;
 	int32 HoverCard = INDEX_NONE;
+	int32 ShownHero = 0; // dernier héros visé : sa fiche reste quand la souris s'éloigne
 	TArray<float> HoverLift;
 	TArray<FName> MenuOffers;
 	TArray<FArcCard> MenuCards;

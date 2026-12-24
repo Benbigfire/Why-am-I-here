@@ -583,7 +583,8 @@ namespace ArcHeroPose
 		{
 			static const std::vector<FBank> All = []
 			{
-				std::vector<FBank> V = { BuildGuerrier(), BuildMage(), BuildClerc(), BuildArcher() };
+				std::vector<FBank> V = { BuildGuerrier(), BuildMage(), BuildClerc(), BuildArcher(),
+					BuildMage(), BuildClerc() }; // nécromancien et musicien : gestes empruntés en attendant les leurs
 				for (int i = 0; i < NumHeros; ++i) AddShared(V[size_t(i)], EHero(i));
 				return V;
 			}();
@@ -635,6 +636,8 @@ namespace ArcHeroPose
 				{ 3.2f, 19.f, 11.f, 7.f, 14.f, 6.f, 8.f, 0.45f, -6.f },    // mage : petits pas pressés sous la robe
 				{ 2.7f, 21.f, 14.f, 9.f, 8.f, 15.f, 14.f, 0.35f, 0.f },    // clerc : dandine comme un canard
 				{ 3.0f, 30.f, 20.f, 15.f, 24.f, 5.f, 12.f, 0.65f, 0.f },   // archer : bondit, bras en arrière
+				{ 2.4f, 18.f, 9.f, 6.f, 10.f, 7.f, 8.f, 0.35f, -3.f },     // nécromancien : glisse, voûté sur son livre
+				{ 2.9f, 25.f, 16.f, 13.f, 8.f, 13.f, 15.f, 0.5f, -3.f },   // musicien : marche en rythme
 			};
 			return G[H];
 		}
@@ -645,7 +648,8 @@ namespace ArcHeroPose
 	FVec RootPivot(EHero Hero, int Joint)
 	{
 		// Mêmes valeurs que ArcModelData.inl : x devant, y vers la droite pour la jambe droite.
-		static const FVec Leg[NumHeros] = { { 4.05f, 20.26f, 0.f }, { 15.86f, 15.86f, 0.f }, { 10.80f, 18.91f, 0.f }, { 4.05f, 17.55f, 0.f } };
+		static const FVec Leg[NumHeros] = { { 4.05f, 20.26f, 0.f }, { 15.86f, 15.86f, 0.f }, { 10.80f, 18.91f, 0.f }, { 4.05f, 17.55f, 0.f },
+			{ 16.20f, 16.20f, 0.f }, { 10.80f, 18.91f, 0.f } };
 		if (Joint == JambeD) return Leg[Hero];
 		if (Joint == JambeG) return { Leg[Hero].X, -Leg[Hero].Y, 0.f };
 		return {};

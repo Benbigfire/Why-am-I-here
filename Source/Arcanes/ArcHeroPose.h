@@ -14,7 +14,7 @@ namespace ArcHeroPose
 {
 	enum EJoint { Racine, Corps, Tete, Visage, BrasG, BrasD, Arme, Bouclier, JambeG, JambeD, NumJoints };
 	enum EFace { Neutre, Attaque, Touche, Mort, Content, Peur, NumFaces, FaceAuto = -1 };
-	enum EHero { Guerrier, Mage, Clerc, Archer, NumHeros };
+	enum EHero { Guerrier, Mage, Clerc, Archer, Necromancien, Musicien, NumHeros };
 	enum EEase { Lineaire, Accelere, Freine, Doux, Depasse };
 
 	struct FVec { float X = 0.f, Y = 0.f, Z = 0.f; };

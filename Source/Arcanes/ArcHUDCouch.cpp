@@ -3,10 +3,10 @@
 #include "ArcHUD.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
-#include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcAbilities.h"
 #include "ArcPlayerController.h"
+#include "ArcSkill.h"
 #include "ArcStatusComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -115,7 +115,7 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 
 	const FArcKit& K = H->GetKit();
 	// le bouclier du guerrier est à gauche de l'attaque, comme en solo ; le reste se décale d'une place
-	const float First = H->GetGuard()->CanUse() ? 98.f : 34.f;
+	const float First = ArcSkill::Has(*H) ? 98.f : 34.f;
 	DrawGuard(H, Bx + 34.f * U, Y + 122.f * U, 32.f * U, bPad, 42.f * U, 0.6f);
 	for (int32 i = 0; i < ArcData::NumSlots; ++i)
 	{

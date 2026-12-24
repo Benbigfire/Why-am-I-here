@@ -98,6 +98,8 @@ private:
 	void OnPick2() { Pick(1); }
 	void OnPick3() { Pick(2); }
 	void OnPick4() { Pick(3); }
+	void OnPick5() { Pick(4); }
+	void OnPick6() { Pick(5); }
 	void OnDbgGod() { Debug(TEXT("dieu")); }
 	void OnDbgMonster() { Debug(TEXT("monstre")); }
 	void OnDbgLevel() { Debug(TEXT("niveau")); }

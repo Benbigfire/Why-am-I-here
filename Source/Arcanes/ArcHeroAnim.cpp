@@ -12,7 +12,8 @@ UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 	AArcHero* Hero = Cast<AArcHero>(Owner);
 	if (!Hero) return nullptr;
 	int32 Class = INDEX_NONE;
-	const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer") };
+	const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer"), TEXT("necromancien"), TEXT("musicien") };
+	static_assert(UE_ARRAY_COUNT(Names) == ArcHeroPose::NumHeros, "un nom de modèle par héros animé");
 	for (int32 i = 0; i < ArcHeroPose::NumHeros; ++i)
 	{
 		if (FCString::Strcmp(Names[i], Model) == 0) Class = i;

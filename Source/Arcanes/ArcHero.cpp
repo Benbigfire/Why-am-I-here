@@ -186,8 +186,7 @@ void AArcHero::BuildBody()
 	Ring->SetCastShadow(false);
 	BodyParts.Add(Ring);
 
-	const TCHAR* ModelName = ClassId == TEXT("guerrier") ? TEXT("guerrier") : ClassId == TEXT("mage") ? TEXT("mage") : ClassId == TEXT("clerc") ? TEXT("clerc") : TEXT("archer");
-	if (BuildModel(ModelName))
+	if (BuildModel(*ClassId.ToString())) // le modèle porte le nom de la classe
 	{
 		// L'arme prend la couleur de l'élément du premier sort.
 		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;

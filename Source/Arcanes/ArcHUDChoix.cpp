@@ -137,6 +137,76 @@ int32 AArcHUD::DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Bad
 	return Over;
 }
 
+int32 AArcHUD::DrawHeroGrid(const TArray<FArcCard>& Cards)
+{
+	const AArcPlayerController* PC = MenuController();
+	const bool bPad = PC && PC->IsUsingGamepad();
+	const int32 N = Cards.Num();
+	constexpr float W = 270.f, H = 336.f, Gap = 26.f, Top = 172.f, Sheet = 1240.f;
+	const float Full = N * W + (N - 1) * Gap;
+	const float OldU = U;
+	U *= FMath::Min(1.f, (Canvas->ClipX / U - 70.f) / Full);
+	const float X0 = Canvas->ClipX * 0.5f - Full * 0.5f * U, Y0 = Top * OldU;
+
+	float Mx = -1.f, My = -1.f;
+	if (PlayerOwner && !bPad) PlayerOwner->GetMousePosition(Mx, My);
+	int32 Over = bPad ? FMath::Clamp(PC->GetPadCard(), 0, FMath::Max(0, N - 1)) : INDEX_NONE;
+	for (int32 i = 0; i < N; ++i)
+	{
+		const float X = X0 + i * (W + Gap) * U;
+		if (Mx >= X && Mx <= X + W * U && My >= Y0 && My <= Y0 + H * U) Over = i;
+		if (ForcedCard == i) Over = i;
+	}
+	if (Over != INDEX_NONE) ShownHero = Over;
+	ShownHero = FMath::Clamp(ShownHero, 0, FMath::Max(0, N - 1));
+
+	HoverLift.SetNumZeroed(N);
+	const float Age = float(FPlatformTime::Seconds() - MenuSince);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FArcCard& C = Cards[i];
+		HoverLift[i] = FMath::FInterpTo(HoverLift[i], ShownHero == i ? 1.f : 0.f, MenuDt, 14.f);
+		const float T = FMath::Clamp((Age - i * 0.05f) / 0.32f, 0.f, 1.f);
+		const float Back = 1.f + 2.2f * FMath::Pow(T - 1.f, 3.f) + 1.2f * FMath::Pow(T - 1.f, 2.f);
+		const float X = X0 + i * (W + Gap) * U, Y = Y0 - (1.f - Back) * 600.f * U - HoverLift[i] * 12.f * U;
+		const float B = FMath::Lerp(4.f, 12.f, HoverLift[i]) * U;
+		FLinearColor Edge = ChoixGold * FMath::Lerp(0.35f, 1.f, HoverLift[i]);
+		Edge.A = 1.f;
+		Piece(TEXT("choix_bord"), X - B, Y - B, W * U + 2 * B, H * U + 2 * B, Edge);
+		Piece(TEXT("choix"), X, Y, W * U, H * U);
+		Piece(TEXT("illustration"), X + 16 * U, Y + 16 * U, (W - 32.f) * U, 232.f * U, ChoixPlate(C.Color));
+		Icon(C.Icon, X + W * 0.5f * U, Y + 132 * U, 262.f * U, C.Color);
+		Say(C.Name, X + W * 0.5f * U, Y + 280 * U, 34.f * U, ChoixBone, 0.5f, false, (W - 26.f) * U);
+		const FString KeyName = !bPad ? FString::FromInt(i + 1) : Over == i ? FString(TEXT("A")) : FString();
+		if (!KeyName.IsEmpty()) Key(KeyName, X + W * 0.5f * U, Y + H * U, 1.1f);
+	}
+	U = OldU;
+
+	if (Cards.IsValidIndex(ShownHero))
+	{
+		const FArcCard& C = Cards[ShownHero];
+		const float Sw = FMath::Min(Sheet * U, Canvas->ClipX - 30 * U);
+		U *= Sw / (Sheet * U); // écran étroit : toute la fiche rétrécit
+		const float X = Canvas->ClipX * 0.5f - Sw * 0.5f, Y = 566.f * OldU;
+		Piece(TEXT("texte"), X, Y, Sw, 366.f * U);
+		Say(C.Name, X + 270 * U, Y + 62 * U, 54.f * U, ChoixBone, 0.5f, false, 440.f * U);
+		Say(C.Kind, X + 270 * U, Y + 112 * U, 27.f * U, ChoixGold, 0.5f, false, 440.f * U);
+		Paragraph(C.Desc, X + 270 * U, Y + 172 * U, 420.f * U, 30.f * U, ChoixSoft, 4, 0.5f);
+		Say(C.Numbers, X + 860 * U, Y + 50 * U, 28.f * U, ChoixGold, 0.5f, false, 640.f * U);
+		for (int32 i = 0; i < FMath::Min(2, C.Effects.Num()); ++i)
+		{
+			const FArcEffectInfo& E = C.Effects[i];
+			const float Ey = Y + (84.f + i * 132.f) * U;
+			Piece(TEXT("effet"), X + 520 * U, Ey, 680.f * U, 120.f * U);
+			Icon(E.Icon, X + 584 * U, Ey + 60 * U, 104.f * U, E.Color);
+			Say(E.Name, X + 654 * U, Ey + 32 * U, 32.f * U, E.Color, 0.f, false, 530.f * U);
+			Paragraph(E.Text, X + 654 * U, Ey + 66 * U, 530.f * U, 24.f * U, ChoixSoft, 2, 0.f);
+		}
+		U = OldU;
+	}
+	return Over;
+}
+
 // ------------------------------------------------------------------------------------------------
 // Petites cartes : choix d'une capacité
 // ------------------------------------------------------------------------------------------------
@@ -299,6 +369,7 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 	{
 		MenuOwner = Me;
 		MenuSince = Real;
+		ShownHero = 0;
 		if (AArcPlayerController* Chooser = MenuController()) Chooser->ResetPadCard();
 		MenuOffers = Offers;
 		bMenuClass = bClass;
@@ -378,14 +449,16 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 		if (G && G->ChoiceSeconds > 0) Sub += FString::Printf(TEXT("  ·  encore %d s"), G->ChoiceSeconds);
 	}
 	const AArcPlayerController* PC = MenuController();
+	FString Keys = TEXT("1");
+	for (int32 i = 2; i <= MenuCards.Num(); ++i) Keys += FString::Printf(TEXT("%s%d"), i == MenuCards.Num() ? TEXT(" ou ") : TEXT(", "), i);
 	const FString Help = PC && PC->IsUsingGamepad() ? FString(TEXT("Stick gauche : changer de carte    A : choisir"))
-		: FString::Printf(TEXT("Clique sur une carte ou appuie sur %s"), MenuCards.Num() > 3 ? TEXT("1, 2, 3 ou 4") : TEXT("1, 2 ou 3"));
+		: FString::Printf(TEXT("Clique sur une carte ou appuie sur %s"), *Keys);
 	float HelpY = Canvas->ClipY - 74 * U;
 	if (bClass)
 	{
 		if (bGroup) Say(Me->GetDisplayName(), Mx, 38 * U, 40.f * U, Me->GetPlayerColor(), 0.5f, true);
 		Say(TEXT("Sélectionne ton héros"), Mx, 96 * U, 68.f * U, ChoixBone, 0.5f, true);
-		HoverCard = DrawCards(MenuCards, MenuBadges, 206.f);
+		HoverCard = MenuCards.Num() > 4 ? DrawHeroGrid(MenuCards) : DrawCards(MenuCards, MenuBadges, 206.f);
 	}
 	else
 	{

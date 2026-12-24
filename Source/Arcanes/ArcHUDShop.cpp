@@ -143,7 +143,7 @@ void AArcHUD::DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoos
 
 	const FString Line = Shop->GetLine();
 	FVector P;
-	if (!Line.IsEmpty() && ToView(Shop->MerchantLocation() + FVector(120.f, 0, 420.f), P, 200.f * U)) Say(Line, P.X, P.Y, 25.f * U, ShopBone, 0.5f, true, 420.f * U);
+	if (!Line.IsEmpty() && ToView(Shop->MerchantLocation() + FVector(60.f, 0, 300.f), P, 200.f * U)) Say(Line, P.X, P.Y, 25.f * U, ShopBone, 0.5f, true, 420.f * U);
 
 	for (int32 i = 0; i < N; ++i)
 	{

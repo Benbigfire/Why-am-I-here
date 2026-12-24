@@ -36,6 +36,8 @@ enum class EArcMenuAction : uint8
 	Address,
 	Join,
 	Volume,
+	Music,
+	Steps,
 	StopMotion,
 	AutoCast,
 	Fullscreen,
@@ -154,6 +156,7 @@ private:
 	int32 Selected = 0;
 	int32 Hovered = INDEX_NONE;
 	int32 Awake = 1;
+	float MusicVolume = 0.75f;
 	float Volume = 1.f;
 	bool bOpen = false;
 	bool bJoining = false;

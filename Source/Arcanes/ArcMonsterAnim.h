@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "ArcMonsterAnimCore.h"
+#include "ArcVoix.h"
 #include "ArcMonsterAnim.generated.h"
 
 class AArcMonster;
@@ -119,6 +120,7 @@ private:
 	TObjectPtr<USceneComponent> RootComp;
 
 	ArcMAnim::FAnimator Animator;
+	ArcVoix::FState Voice;
 	bool bReady = false;
 	bool bCue = false;
 	bool bWasDead = false;

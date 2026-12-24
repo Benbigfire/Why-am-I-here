@@ -175,7 +175,6 @@ private:
 	float MoveLeft = 0.f;   // > 0 : il prend son souffle
 	float AfterLeft = 0.f;  // il vide ses poumons sur place
 	float ScreamYaw = 0.f;
-	int32 Screams = 0;
 };
 
 // ------------------------------------------------------------------------------------------------

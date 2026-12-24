@@ -288,6 +288,7 @@ void AArcPeinture::MulticastJet_Implementation(FVector A, FVector B, float Fligh
 void AArcPeinture::MulticastCouleurs_Implementation(FVector Loc, float Radius)
 {
 	ArcPeint::Couleurs(GetWorld(), Loc, Radius);
+	ArcSound::Cue(this, TEXT("peinture_splash"), Loc);
 }
 
 void AArcPeinture::MulticastMachoires_Implementation(FVector Loc, float Radius, float Delay, FLinearColor Color)
@@ -743,8 +744,6 @@ void AArcCri::Scream()
 	for (AArcCharacterBase* C : HitSector(ScreamYaw, Toile::ScreamRange, Toile::ScreamAngle, H)) C->AddStatus(EArcStatus::Slowed, 1.5f);
 	MulticastOndes(GetActorLocation() + FVector(0, 0, 55), ScreamYaw, Toile::ScreamRange, Toile::ScreamAngle, Toile::Orange, Toile::Night);
 	AfterLeft = 0.5f;
-	// le son seulement une fois sur trois : répété toutes les trois secondes, il fatiguerait
-	if (Screams++ % 3 == 0) if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSound(EArcSfx::Roar, GetActorLocation(), 0.6f, false);
 }
 
 // =================================================================================================

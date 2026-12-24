@@ -1,11 +1,11 @@
 """Image d'aperçu d'une map (JSON de ./verif json) avec les modèles .glb du jeu et les personnages de Art/source.
-python3 rendu.py map.json sortie.png largeur qualité vue thème(0 à 4) [cx cy distance]   vue : jeu | salle (caméra du jeu, cx = numéro de la salle, 0 à 5) | plan | tour (sortie = dossier, puis nombre d'images) ; après la distance : fichier des personnages, puis angle de la vue plan ; cx, cy en repère Unreal (cm)"""
+python3 rendu.py map.json[,autre.json] sortie.png[,autre.png] largeur qualité vue thème(0 à 4) [cx cy distance]   vue : jeu | salle (caméra du jeu, cx = numéro de la salle, 0 à 5) | plan | tour (sortie = dossier, puis nombre d'images) ; après la distance : fichier des personnages, puis angle de la vue plan ; cx, cy en repère Unreal (cm)"""
 import sys, json, os
 ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art')
 sys.path.insert(0, os.path.join(ART, 'source')); sys.path.insert(0, '/home/user/art')
 from chars import *; from magasin import marchand, etal
 js, out, w, spp, vue, th = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], int(sys.argv[6])
-J = json.load(open(js)); reset(); R.seed(4)
+J = json.load(open(js.split(',')[0])); reset(); R.seed(4)
 FEU = ['#ff8430', '#ff9a4c', '#ff6a26', '#ffa040', '#ff7a30'][th]; EAU = '#0a3f48'; EAUL = '#0fa89a'
 CIEL = ['#6a9bd0', '#9cc4ff', '#a07c8c', '#a090c8', '#8fb0ff'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (1.05, .82, .74), (1.1, .92, .95), (.9, .97, 1.15)][th]
 TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1), (1, 1, 1), (1, 1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG)}
@@ -75,10 +75,26 @@ def perso(f, x, y, cible, ring=None, z=0, s=None):
     if f is not mutant and r.head: r.head.rotation_euler[0] -= math.radians(16)
     if ring: torus(P(x, y, z + 3), .6, .022, mat(ring, emit=1.6)); plight(P(x - 50, y, 190), '#ffe0b8', 11, .4)
     return r
+def creature(nom, x, y, z, cible, s=1, visage='visage_neutre'):
+    """une créature qui n'existe qu'en .glb (Art/personnages), avec un seul de ses visages"""
+    a = set(D.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ART, 'personnages', nom + '.glb')); new = set(D.objects) - a
+    for o in new:
+        q = o
+        while q and not q.name.startswith('visage_'): q = q.parent
+        if q and q.name.split('.')[0] != visage: o.hide_render = True
+        if o.type == 'MESH': o.data.materials.clear(); o.data.materials.append(MAT[0])
+    e = empty(nom, None, P(x, y, z), (0, 0, math.degrees(math.atan2(cible[0] - x, cible[1] - y)) + 90)); e.scale = (s, s, s)
+    for o in new:
+        if o.parent is None: o.parent = e
+if J['kind'] == 3 and len(J['toiles'][0]) > 3:
+    # la salle du peintre ; la toile des vagues (mur de devant) reste cachée, comme pendant le combat
+    for nom, k in (('balcon', 0), ('toile_cavalier', 1), ('toile_cri', 2), ('toile_portrait', 4)): a = J['toiles'][k]; pose(nom, *a[:3], a[3], 1, 1, 1, 0)
 import builtins
 for l in open(sys.argv[10]) if len(sys.argv) > 10 else []:
     if l.strip():
-        a = l.split(); fn = globals()[a[0]]; z = float(a[5]) if len(a) > 5 else 0; k = float(a[7]) if len(a) > 7 else None
+        a = l.split()
+        if a[0] not in globals(): creature(a[0], float(a[1]), float(a[2]), float(a[5]), (float(a[3]), float(a[4])), float(a[7]) if len(a) > 7 else 1); continue
+        fn = globals()[a[0]]; z = float(a[5]) if len(a) > 5 else 0; k = float(a[7]) if len(a) > 7 else None
         c = perso(fn, float(a[1]), float(a[2]), (float(a[3]), float(a[4])), a[6] if len(a) > 6 and a[6] != '-' else None, z, k)
         if fn in (pieuvre, tentacule): torus(P(float(a[1]), float(a[2]), -9), 1.35 * (k or 1) if fn is pieuvre else .5, .05, mat('#9fe8dc', emit=.6))
 
@@ -102,5 +118,11 @@ else:
     X, Y, Z = P(cx, cy, sol); g = dist / 2000; area((X - 5 * g, Y + 4 * g, Z + 12 * g), (X, Y, Z), CIEL, 480 * g * g, 8 * g); area((X + 5 * g, Y - 8 * g, Z + 10 * g), (X, Y, Z), '#ffc48c', 620 * g * g, 7 * g); fov = 55; pit = J['angle'][0] if cadre else 56
 t = P(cx, cy, sol + (0 if cadre else 60)); d = dist / 100; p = math.radians(pit)
 a = math.radians(J['angle'][1]) if cadre else 0
-camera((t[0] - d * math.cos(p) * math.sin(a), t[1] - d * math.cos(p) * math.cos(a), t[2] + d * math.sin(p)), t, fov=fov)
+X_ = (t[0] - d * math.cos(p) * math.sin(a), t[1] - d * math.cos(p) * math.cos(a), t[2] + d * math.sin(p)); T_ = t; camera(X_, T_, fov=fov)
+# d'autres angles de la même salle : map1.json,map2.json et image1.png,image2.png
+for js2, o2 in list(zip(js.split(','), out.split(',')))[1:]:
+    J2 = json.load(open(js2)); X2, Y2, Z2, d2 = J2['cadres'][int(float(sys.argv[7]))]; p = math.radians(J2['angle'][0]); a = math.radians(J2['angle'][1]); t = P(X2, Y2, Z2); d = d2 / 100
+    c = camera((t[0] - d * math.cos(p) * math.sin(a), t[1] - d * math.cos(p) * math.cos(a), t[2] + d * math.sin(p)), t, fov=fov); render(o2, w, w * 10 // 16, spp, amb='#1c3345', ambs=.3, expo=.15)
+out = out.split(',')[0]
+if ',' in js: camera(X_, T_, fov=fov)
 render(out, w, w if vue == 'plan' and pit > 60 else w * 10 // 16 if cadre else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)

@@ -12,6 +12,7 @@ namespace ArcCouchFrame
 	constexpr float MarginX = 0.97f;      // part de l'image où la salle tient, de -1 à 1
 	constexpr float MarginTop = 0.97f;
 	constexpr float MarginLow = 0.84f;    // les sorts et les panneaux des joueurs occupent le bas
+	constexpr float Lowered = 0.4f;       // place de la salle quand l'image est plus haute qu'elle : 0 en haut, 1 en bas
 	constexpr float WallShown = 200.f;    // hauteur visible du mur du fond
 	constexpr float HeroRoom = 700.f;     // place gardée autour de chaque héros quand le groupe est entre deux salles
 
@@ -60,7 +61,7 @@ namespace ArcCouchFrame
 				Lo = std::fmax(Lo, Q.X - (Top * D0 - U0) / (S - Top * C)); // sous le haut de l'image
 				Hi = std::fmin(Hi, Q.X + (Low * D0 + U0) / (S + Low * C)); // au-dessus du bas
 			}
-			X = Lo; // le plus en retrait : c'est là que l'image est la plus large
+			X = Lo + (Hi - Lo) * Lowered; // Lo : la salle en haut de l'image ; Hi : en bas
 			float Y0 = -1e9f, Y1 = 1e9f;
 			for (int i = 0; i < N; ++i)
 			{

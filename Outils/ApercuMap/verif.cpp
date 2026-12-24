@@ -27,13 +27,14 @@ static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 	Pts(M, "entrees", std::vector<FPt>(M.Enter, M.Enter + Rooms));
 	printf("\"gates\":["); for (int k = 0; k < Rooms - 1; ++k) printf("%s[%.1f,%.1f,%.1f,%.1f]", k ? "," : "", M.Gates[k].P.X, M.Gates[k].P.Y, M.Gates[k].Z, M.Gates[k].Yaw); printf("],\n");
 	Recs("salles", std::vector<FRect>(M.Box, M.Box + Rooms));
-	printf("\"toiles\":[[%.0f,%.0f,%.0f]", M.Balcony.X, M.Balcony.Y, M.Balcony.Z); for (const FCanvas& C : M.Canvas) printf(",[%.0f,%.0f,%.0f]", C.X, C.Y, C.Z); printf("],\n");
+	printf("\"toiles\":[[%.0f,%.0f,%.0f,%.0f]", M.Balcony.X, M.Balcony.Y, M.Balcony.Z, M.Balcony.Yaw); for (const FCanvas& C : M.Canvas) printf(",[%.0f,%.0f,%.0f,%.0f]", C.X, C.Y, C.Z, C.Yaw); printf("],\n");
 	// la caméra du jeu dans chaque salle, sur un écran de Steam Deck : x, y, z visés et distance
 	printf("\"cadres\":[");
 	for (int k = 0; k < Rooms; ++k)
 	{
 		std::vector<ArcCouchFrame::FPoint> P;
 		for (const FPt& C : M.Outline(k)) { P.push_back({ C.X, C.Y, M.RoomZ(k) }); if (C.X > M.Box[k].X1 - 1) P.push_back({ C.X, C.Y, M.RoomZ(k) + ArcCouchFrame::WallShown }); }
+		if (M.Kind == EKind::Galerie && k == BossRoom) P.push_back({ M.Balcony.X, M.Balcony.Y, M.Balcony.Z + 220 }); // comme ArcRoomView
 		const ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(P.data(), int(P.size()), 1.6f, View);
 		printf("%s[%.0f,%.0f,%.0f,%.0f]", k ? "," : "", F.Center.X, F.Center.Y, F.Center.Z, F.Dist);
 	}

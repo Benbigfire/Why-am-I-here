@@ -463,6 +463,13 @@ namespace ArcMap
 				{
 					const FPt F = Add(A, D, L * (k + 0.5f) / K), Q = Add(F, E.In, -WallT);
 					M.Rim.push_back({ Q, Yaw, bTop ? (C < -0.3f ? 105.f : 175.f) : H * 240 - 30, W + 12, Z });
+					// devant la caméra, la façade de la tour descend sous le muret et se perd dans le noir ; assez en avant pour cacher le bord du sol
+					if (C < -0.5f) for (int Row = 0; Row < 4; ++Row)
+					{
+						const bool bEnd = k == 0 || k == K - 1;
+						const FPt V = Add(Q, E.In, (Row ? -110.f : -72.f) - (bEnd ? 1.5f : 0.f)); // en haut, un rebord large qui touche le muret
+						M.Items.push_back({ Row == 1 && k % 6 == 3 && !bEnd ? "mur_fenetre" : "mur", V.X, V.Y, Z + 5 - 345.f * (Row + 1), Yaw + 180, W / 200 * 1.03f + (bEnd ? 0.5f : 0.f), Row ? 1.05f : 2.15f, 1.45f, Row < 2 ? ETint::Pierre : ETint::Sombre });
+					}
 					int S = -1;
 					bool bBusy = C < -0.05f || bTop || bShow || E.Room == StairRoom;
 					for (const FWall& I : M.Inner) bBusy |= SegDist(F, I.A, I.B) < 130;

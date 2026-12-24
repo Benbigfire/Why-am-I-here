@@ -72,9 +72,21 @@ void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, fl
 {
 	const FArcRoomView Want = Frame(World, Heroes);
 	if (!Want.bPlaced) return;
-	if (!bPlaced)
+	// Partie lancée, étage changé, tout le groupe déplacé d'un coup : la caméra se pose, sans traverser la tour.
+	bool bJump = !bPlaced || (Age < 3.f && Heroes.Num() != Last.Num());
+	if (!bJump && Heroes.Num() == Last.Num())
 	{
-		*this = Want;
+		bJump = true;
+		for (int32 i = 0; i < Heroes.Num(); ++i) bJump &= FVector::DistSquared2D(Heroes[i], Last[i]) > FMath::Square(800.f);
+	}
+	Last = Heroes;
+	Age += DeltaSeconds;
+	if (bJump)
+	{
+		Center = Want.Center;
+		Dist = Want.Dist;
+		bPlaced = true;
+		Age = 0.f;
 		return;
 	}
 	Center = FMath::VInterpTo(Center, Want.Center, DeltaSeconds, 3.5f);

@@ -184,7 +184,7 @@ void AArcHUD::DrawTallCard(const FArcCard& C, float X, float Y, float H, FName B
 	DrawTypeTab(C.Type, X + 16 * U, Y + 14 * U, 288.f * U);
 	float Ty = Y + 66 * U;
 	Piece(TEXT("illustration"), Ix, Ty, In, 118.f * U, ChoixPlate(C.Color));
-	Icon(C.Icon, Mx, Ty + 59 * U, 122.f * U, C.Color);
+	Icon(Tex(C.Icon) || C.AboutIcon.IsNone() ? C.Icon : C.AboutIcon, Mx, Ty + 59 * U, 122.f * U, C.Color);
 	if (!Badge.IsNone()) Icon(Badge, Mx + 58 * U, Ty + 90 * U, 56.f * U, C.Color);
 	Ty += 146 * U;
 	Say(C.Name, Mx, Ty, 32.f * U, ChoixBone, 0.5f, false, In);

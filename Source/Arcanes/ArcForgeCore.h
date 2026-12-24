@@ -33,9 +33,10 @@ namespace ArcForge
 	constexpr int MaxPools = 40;            // brûlantes à la fois ; au-delà, la plus ancienne fige
 
 	// ----- Rythme et déplacement -----
-	constexpr float WalkSpeed = 300.f, FireSpeed = 455.f; // un héros court à 560-620
+	constexpr float WalkSpeed = 300.f, FireSpeed = 528.f; // un héros court à 560-620 ; en feu : 455, plus 16 % (demande de Benjamin)
 	constexpr float Pause = 1.0f, FirePause = 0.45f;       // entre deux attaques
-	constexpr float FireHaste = 0.72f;                     // en feu, ses alertes durent 28 % de moins
+	constexpr float FireRate = 1.12f;                      // en feu, tout son rythme d'attaque accélère encore de 12 % (demande de Benjamin)
+	constexpr float FireHaste = 0.72f / FireRate;          // en feu, ses alertes sont plus courtes
 	constexpr float Close = 270.f;
 	constexpr float Body = 95.f;
 	constexpr float HeadTop = 385.f;                       // le haut de sa tête, flammes comprises : la caméra le garde à l'image
@@ -46,6 +47,11 @@ namespace ArcForge
 	constexpr float WaveReach = 820.f, WaveSpeed = 760.f, WaveThick = 70.f;
 	constexpr float KickWarn = 1.15f, KickReach = 210.f, KickRest = 1.1f, KickEvery = 26.f; // super rare
 	constexpr float KickNear = 380.f, KickFar = 1300.f, KickChance = 0.25f;
+
+	// ----- Suivi : pendant qu'il arme son coup, il corrige un peu sa visée, puis elle se fige pour laisser le temps d'esquiver -----
+	constexpr float FollowPart = 0.6f;      // part de l'alerte pendant laquelle il suit
+	constexpr float FollowTurn = 40.f;      // degrés par seconde
+	constexpr float FollowSlide = 160.f;    // le point visé (marteau, coup de pied) glisse de tant de cm par seconde
 
 	enum class EMove : unsigned char { Marche, BalaieG, BalaieD, Ecrase, Pied, VersEnclume, Enclume, Colere };
 
@@ -122,6 +128,7 @@ namespace ArcForge
 
 	private:
 		void Begin(EMove M, float Warn, FOrder& O);
+		void Follow(float Dt, FPt Here, FPt Prey, const ArcMap::FMap& M);
 		void Choose(float Dist, FPt Here, FPt Prey, const ArcMap::FMap& M, FOrder& O);
 		float Rnd();
 

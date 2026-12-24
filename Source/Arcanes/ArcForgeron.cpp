@@ -41,6 +41,7 @@ void AArcBossForgeron::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AArcBossForgeron, bOnFire);
 	DOREPLIFETIME(AArcBossForgeron, Move);
 	DOREPLIFETIME(AArcBossForgeron, Phase);
+	DOREPLIFETIME(AArcBossForgeron, Aim);
 }
 
 void AArcBossForgeron::BeginPlay()
@@ -124,17 +125,75 @@ void AArcBossForgeron::Cue(const TCHAR* Name, const FVector& At) const
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastCue(Name, At);
 }
 
-void AArcBossForgeron::MulticastWarn_Implementation(FVector_NetQuantize Loc, float Yaw, uint8 InMove, float Seconds)
+void AArcBossForgeron::SetAim(ArcForge::EMove M, float Warn)
 {
-	if (GetNetMode() == NM_DedicatedServer) return;
-	const ArcForge::EMove M = ArcForge::EMove(InMove);
-	const ArcMap::FPt P{ float(Loc.X), float(Loc.Y) };
+	const ArcForge::FStrike& S = Brain.GetStrike();
+	if (Warn > 0.f)
+	{
+		++Aim.Serial;
+		Aim.Warn = Warn;
+		Aim.HitAt = Arc::Now(this) + Warn;
+	}
+	Aim.Move = uint8(M);
+	if (M == ArcForge::EMove::Marche) return;
+	Aim.At = OnFloor(ArcForge::IsSweep(M) ? S.Here : S.At);
+	Aim.Yaw = S.Yaw;
+}
+
+void AArcBossForgeron::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (GetNetMode() != NM_DedicatedServer) ShowAim(DeltaSeconds);
+}
+
+void AArcBossForgeron::ShowAim(float Dt)
+{
+	const ArcForge::EMove M = ArcForge::EMove(Aim.Move);
+	const float Left = float(Aim.HitAt - Arc::Now(this));
+	if (M == ArcForge::EMove::Marche || Left <= 0.f || IsDead())
+	{
+		// étourdi avant de frapper : l'annonce s'efface avec le coup. Sinon elle finit seule.
+		if (IsValid(Warning) && Left > 0.f) Warning->Destroy();
+		Warning = nullptr;
+		return;
+	}
+	const bool bNew = ShownSerial != Aim.Serial;
+	const float K = bNew || HasAuthority() ? 1.f : FMath::Min(1.f, Dt * 18.f); // la visée arrive par à-coups du réseau
+	ShownSerial = Aim.Serial;
+	ShownAt = FMath::Lerp(ShownAt, FVector(Aim.At), K);
+	ShownYaw += FMath::FindDeltaAngleDegrees(ShownYaw, Aim.Yaw) * K;
+
+	const bool bSweep = ArcForge::IsSweep(M);
 	const float Radius = M == ArcForge::EMove::Pied ? ArcForge::KickReach : ArcForge::SlamRadius;
-	std::vector<ArcVorgath::FMark> Marks;
-	const bool bCut = ArcForge::IsSweep(M) ? ArcVorgath::SliceMarks(AArcArena::Plan(), P, Yaw, ArcForge::SweepRange, ArcForge::SweepHalf * 2.f, Seconds, Marks) : ArcVorgath::RoundMarks(AArcArena::Plan(), P, Radius, Seconds, Marks);
-	if (bCut) AArcDragonBreath::Show(GetWorld(), Loc + FVector(0, 0, 4), Marks); // un mur la coupe
-	else if (ArcForge::IsSweep(M)) ArcPeint::Secteur(GetWorld(), Loc, Yaw, ArcForge::SweepRange, ArcForge::SweepHalf * 2.f, Seconds, ArcLisible::Danger);
-	else AArcFx::Telegraph(GetWorld(), Loc, Radius, Seconds);
+	RedrawIn -= Dt;
+	const bool bMoved = FVector::Dist2D(ShownAt, DrawnAt) > 8.f || (bSweep && FMath::Abs(FMath::FindDeltaAngleDegrees(DrawnYaw, ShownYaw)) > 1.5f);
+	if (bNew || (bMoved && RedrawIn <= 0.f))
+	{
+		RedrawIn = 0.1f;
+		DrawnAt = ShownAt;
+		DrawnYaw = ShownYaw;
+		const bool bWasCut = bCutAim;
+		const ArcMap::FPt P{ float(ShownAt.X), float(ShownAt.Y) };
+		std::vector<ArcVorgath::FMark> Marks;
+		bCutAim = bSweep ? ArcVorgath::SliceMarks(AArcArena::Plan(), P, ShownYaw, ArcForge::SweepRange, ArcForge::SweepHalf * 2.f, Aim.Warn, Marks) : ArcVorgath::RoundMarks(AArcArena::Plan(), P, Radius, Aim.Warn, Marks);
+		if (bNew || bCutAim || bWasCut)
+		{
+			// près d'un mur, la forme change avec la visée : on la redessine. Ailleurs, il suffit de la déplacer.
+			if (!bNew && IsValid(Warning)) Warning->Destroy();
+			if (bCutAim || !bNew)
+			{
+				bCutAim = true;
+				Warning = AArcDragonBreath::Show(GetWorld(), ShownAt + FVector(0, 0, 4), Marks, FMath::Max(0.f, Aim.Warn - Left), !bNew);
+			}
+			else if (bSweep) Warning = ArcPeint::Secteur(GetWorld(), ShownAt, ShownYaw, ArcForge::SweepRange, ArcForge::SweepHalf * 2.f, Left, ArcLisible::Danger);
+			else Warning = AArcFx::Telegraph(GetWorld(), ShownAt, Radius, Left);
+		}
+	}
+	if (!bCutAim && IsValid(Warning))
+	{
+		Warning->SetActorLocation(FVector(ShownAt.X, ShownAt.Y, Warning->GetActorLocation().Z));
+		if (bSweep) Warning->SetActorRotation(FRotator(0.f, ShownYaw, 0.f));
+	}
 }
 
 FVector AArcBossForgeron::OnFloor(ArcForge::FPt P) const
@@ -176,6 +235,7 @@ void AArcBossForgeron::ThinkAI(float Dt)
 	{
 		Brain.Interrupt();
 		Move = uint8(Brain.GetMove());
+		SetAim(ArcForge::EMove::Marche, 0.f);
 		return;
 	}
 
@@ -193,7 +253,12 @@ void AArcBossForgeron::ThinkAI(float Dt)
 	}
 
 	if (O.Start != ArcForge::EMove::Marche) Announce(O.Start, O.Warn);
-	if (O.bHit) Strike();
+	else if (Aim.Move != 0) SetAim(ArcForge::EMove(Aim.Move), 0.f);
+	if (O.bHit)
+	{
+		Strike();
+		SetAim(ArcForge::EMove::Marche, 0.f);
+	}
 	if (O.Blow > 0) Blow(O.Change, O.Blow);
 	if (O.bErupt && Lava) Lava->Erupt();
 	if (O.bIgnite) Ignite();
@@ -203,24 +268,23 @@ void AArcBossForgeron::ThinkAI(float Dt)
 
 void AArcBossForgeron::Announce(ArcForge::EMove M, float Warn)
 {
-	const ArcForge::FStrike& S = Brain.GetStrike();
 	AArcGameState* GS = ArcRules::GS(this);
 	switch (M)
 	{
 	case ArcForge::EMove::BalaieG:
 	case ArcForge::EMove::BalaieD:
 		Anim->ServerPlay(M == ArcForge::EMove::BalaieG ? EArcMonsterAct::ForgeBalaieG : EArcMonsterAct::ForgeBalaieD, Warn);
-		MulticastWarn(OnFloor(S.Here), S.Yaw, uint8(M), Warn);
+		SetAim(M, Warn);
 		break;
 
 	case ArcForge::EMove::Ecrase:
 		Anim->ServerPlay(EArcMonsterAct::ForgeEcrase, Warn);
-		MulticastWarn(OnFloor(S.At), S.Yaw, uint8(M), Warn);
+		SetAim(M, Warn);
 		break;
 
 	case ArcForge::EMove::Pied:
 		Anim->ServerPlay(EArcMonsterAct::ForgePied, Warn);
-		MulticastWarn(OnFloor(S.At), S.Yaw, uint8(M), Warn);
+		SetAim(M, Warn);
 		break;
 
 	case ArcForge::EMove::VersEnclume:

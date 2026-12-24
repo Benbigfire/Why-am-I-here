@@ -54,7 +54,8 @@ public:
 	static void Burst(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 0.5f);
 	static void Ring(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 0.45f);
 	static void Beam(UWorld* W, const FVector& A, const FVector& B, const FLinearColor& Color, float Life = 0.25f, bool bZigzag = true, float Thickness = 12.f);
-	static void Telegraph(UWorld* W, const FVector& Loc, float Radius, float Life, const FLinearColor& Color = ArcLisible::Danger);
+	/** Rend l'effet posé : l'attaquant qui suit sa cible peut le déplacer. */
+	static AArcFx* Telegraph(UWorld* W, const FVector& Loc, float Radius, float Life, const FLinearColor& Color = ArcLisible::Danger);
 	static void TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float Life, const FLinearColor& Color = ArcLisible::Danger);
 	static void Splash(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color);
 	static void Pillar(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, float Life = 1.2f);

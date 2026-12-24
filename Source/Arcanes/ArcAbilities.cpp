@@ -1,4 +1,5 @@
 #include "ArcAbilities.h"
+#include "ArcBalanceCore.h"
 #include "ArcUpgrades.h"
 #include "ArcLisible.h"
 
@@ -229,7 +230,7 @@ namespace
 			C.Color = FLinearColor(0.75f, 0.3f, 0.06f); C.Trim = FLinearColor(0.05f, 0.55f, 0.5f);
 
 			// Deux modes, LT pour changer (ArcMusic) : l'accord n'utilise que le rayon et le rythme, les notes tout le reste.
-			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 6, TEXT("Donne du rythme à tous les alliés proches."));
+			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 9, TEXT("Donne du rythme à tous les alliés proches."));
 			A0.Windup = 0.15f;
 			A0.Radius = 900; A0.bHasSelfStatus = true; A0.SelfStatus = EArcStatus::Haste; A0.SelfStatusDur = 3.5f;
 			A0.Speed = 1250; A0.Size = 24; A0.Life = 1.8f; A0.Count = 2; A0.SpreadDeg = 50; A0.Homing = 420; A0.Color = FLinearColor(1.f, 0.5f, 0.06f);
@@ -411,6 +412,12 @@ namespace ArcData
 		return nullptr;
 	}
 
+	/** Force des sorts, après toutes les améliorations. Pas pour l'attaque de base. Les effets (étourdir, brûler, marquer) ne changent pas. */
+	static void Strengthen(FArcAbility& A, float Power = ArcBalance::SpellPower)
+	{
+		for (float* Value : { &A.Damage, &A.ExplodeDamage, &A.LeaveDps, &A.ZoneDps, &A.Perk.PulseDamage, &A.Perk.StrikeDamage, &A.Heal, &A.SelfHeal, &A.Perk.EndBlast }) *Value *= Power;
+	}
+
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& ItemIds, EArcElement BaseElement)
 	{
 		FArcKit K;
@@ -457,6 +464,7 @@ namespace ArcData
 			if (A.Cost > C->Resource) { A.Cost = 0.f; A.LifeCost = FMath::Max(A.LifeCost, 0.08f); }
 			ArcLisible::Calm(A, &A == &K.Abilities[0]);
 		}
+		for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i]);
 		return K;
 	}
 
@@ -619,8 +627,11 @@ namespace ArcData
 		auto SpellIcon = [](FName Id) { return FName(*(TEXT("T_Sort_") + Id.ToString())); };
 		if (O.Type == EArcOffer::Spell)
 		{
-			const FArcAbility* A = FindSpell(ClassId, O.Id);
-			if (!A) return Card;
+			const FArcAbility* Found = FindSpell(ClassId, O.Id);
+			if (!Found) return Card;
+			FArcAbility Strong = *Found;
+			Strengthen(Strong); // la carte montre les vrais chiffres
+			const FArcAbility* A = &Strong;
 			const FArcAbility* Old = O.Replaces.IsNone() ? nullptr : FindSpell(ClassId, O.Replaces);
 			Card.Kind = Old ? TEXT("Remplace ") + Old->Name : FString(A->bRare ? TEXT("Sort rare") : TEXT("Nouveau sort"));
 			Card.Name = A->Name;
@@ -693,9 +704,11 @@ namespace ArcData
 			if (Before)
 			{
 				FArcKit K = Kit;
-				// une amélioration écrit ses propres chiffres : la force gagnée se remet par-dessus, comme dans BuildKit
+				// une amélioration écrit ses propres chiffres : la force des sorts et celle des cartes se remettent par-dessus, comme dans BuildKit
 				for (FArcAbility& A : K.Abilities) A.SetBoost(1.f);
+				for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i], 1.f / ArcBalance::SpellPower);
 				D->Apply(K);
+				for (int32 i = 1; i < K.Abilities.Num(); ++i) Strengthen(K.Abilities[i]);
 				for (int32 i = 0; i < K.Abilities.Num(); ++i) K.Abilities[i].SetBoost(Kit.Abilities[i].Boost);
 				const FArcAbility* After = K.Abilities.FindByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				Card.Kind = TEXT("Améliore ") + Before->Name;

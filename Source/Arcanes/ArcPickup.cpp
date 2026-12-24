@@ -185,7 +185,11 @@ void AArcPickup::Tick(float DeltaSeconds)
 		// il se balance sans jamais montrer son dos
 		Gem->SetRelativeRotation(FRotator(0, ToCamera + 32.f * FMath::Sin(Age * 1.6f), 0));
 		Gem->SetRelativeLocation(FVector(0, 0, FMath::Sin(Age * 3.f) * 8.f));
-		if (Base) Base->SetRelativeRotation(FRotator(0, Age * 24.f, 0));
+		if (Base)
+		{
+			Base->SetVisibility(Age > ArcCoffre::Flight, true); // il se pose avec l'objet, il ne vole pas
+			Base->SetRelativeRotation(FRotator(0, Age * 24.f, 0));
+		}
 	}
 	if (HasAuthority() && !bLanded)
 	{

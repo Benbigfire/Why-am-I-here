@@ -71,7 +71,7 @@ if sys.argv[1] == 'planche':
         for i, id in enumerate(li): x, y = (i - (len(li) - 1) / 2) * 2.7, (1 - j) * 4.1 - .7; objet(id, m, x, y, -12); pos[id] = (x, y)
     area((-7, -12, 13), (0, 0, 0), '#ffe0c0', 1900, 8); area((9, -10, 8), (0, 0, 0), '#b8c8ff', 700, 8); area((-7, 9, 10), (0, 0, 0), '#7aa8e0', 1900, 6); area((7, 9, 10), (0, 0, 0), '#ffb070', 1500, 6)
     e = math.radians(42); d = 32; camera((0, -d * math.cos(e), .3 + d * math.sin(e)), (0, 0, .3), fov=25); w, h = 1920, 1330
-    render(out, w, h, 20, amb='#2a4055', ambs=.4); im = Image.open(out).convert('RGBA')
+    render(out, w, h, 12, amb='#2a4055', ambs=.4); im = Image.open(out).convert('RGBA')
     for id, (x, y) in pos.items(): px, py = ecran((x, y, 0), w, h, 2.4 if id in BOSS else 2.05); etiquette(im, px, py, id, .8, dossier)
     im.convert('RGB').save(out)
 else:
@@ -94,7 +94,7 @@ else:
         def vol(p): z = (G * VOL / 2 * v * VOL - G / 2 * (v * VOL) ** 2) / 100; return p[0] * v, p[1] * v, z
         for k, (id, (ob, so), p) in enumerate(but):
             x, y, z = vol(p); vu = tf >= 0
-            for q in (ob['_'], so['_']): q.scale = ((1.2 if q is ob['_'] else 1),) * 3 if vu else (0, 0, 0)
+            for q in (ob['_'], so['_']): q.scale = (1.2,) * 3 if q is ob['_'] and vu else (1,) * 3 if q is so['_'] and tf > VOL else (0, 0, 0)
             ob['_'].location = (x, y, z + .32 + .08 * math.sin(tf * 3)); ob['_'].rotation_euler[2] = math.radians(32 * math.sin(tf * 1.6)); so['_'].location = (x, y, z + .03); so['_'].rotation_euler[2] = math.radians(tf * 24)
         for ob, p in pet: x, y, z = vol(p); ob['_'].scale = (1,) * 3 if tf >= 0 else (0, 0, 0); ob['_'].location = (x, y, z + .5 + .08 * math.sin(tf * 3)); ob['_'].rotation_euler[2] = math.radians(32 * math.sin(tf * 1.6))
         for ob, a, vh, vz, sp, vie in pieces:

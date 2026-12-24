@@ -192,11 +192,13 @@ namespace ArcMAnim
 		if (Act != EAct::Aucun)
 		{
 			ActAge += Dt;
-			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : 2.5f)) Act = EAct::Aucun;
+			const bool bBreath = Act == EAct::DragonBalaieG || Act == EAct::DragonBalaieD;
+			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : bBreath ? BreathTime + 1.6f : 2.5f)) Act = EAct::Aucun;
 			if ((In.bStunned || In.bDancing) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
 		}
 		const float K = Sat(Dt * 9.f);
 		Move += ((In.Speed > 25.f ? 1.f : 0.f) - Move) * K;
+		TurnW += ((std::fabs(In.Turn) > 12.f ? 1.f : 0.f) - TurnW) * K;
 		StunW += ((In.bStunned ? 1.f : 0.f) - StunW) * K;
 		BurnW += ((In.bBurning ? 1.f : 0.f) - BurnW) * K;
 		ShockW += ((In.bShocked ? 1.f : 0.f) - ShockW) * Sat(Dt * 16.f);
@@ -222,11 +224,14 @@ namespace ArcMAnim
 		case EKind::Micacael: StrideLen = 230.f; MaxC = 1.5f; break;
 		case EKind::Cavalier: StrideLen = Boss == EBoss::APied ? 95.f : 430.f; MaxC = Boss == EBoss::APied ? 1.5f : 3.f; break;
 		case EKind::Cri: StrideLen = 190.f; MaxC = 3.1f; break;
+		case EKind::Dragon: StrideLen = 300.f; MaxC = 1.7f; break;
 		case EKind::Copie: StrideLen = 235.f; MaxC = 1.9f; break;
 		case EKind::Peintre: StrideLen = 150.f; MaxC = 3.f; break;
 		default: break;
 		}
-		Phase = Fract(Phase + MinOf(In.Speed / StrideLen, MaxC) * (1.f + BurnW * 0.35f) * Dt);
+		float Steps = In.Speed / StrideLen;
+		if (Kind == EKind::Dragon) Steps = Steps > 0.9f * TurnW ? Steps : 0.9f * TurnW; // il piétine en pivotant
+		Phase = Fract(Phase + MinOf(Steps, MaxC) * (1.f + BurnW * 0.35f) * Dt);
 
 		const float FlapHz = Boss == EBoss::Monte ? 1.9f : (Boss == EBoss::Plonge ? 0.4f : (Boss == EBoss::Sol ? 0.25f : 1.05f));
 		FlapPhase = Fract(FlapPhase + FlapHz * Dt);
@@ -1095,10 +1100,20 @@ namespace ArcMAnim
 		Q1.Rot(4.f * std::sin(F - 1.4f) * Air, WagA * std::sin(Wag), 0.f);
 		Q2.Rot(6.f * std::sin(F - 2.1f) * Air, WagA * 1.2f * std::sin(Wag - 0.8f), 0.f);
 		Q3.Rot(8.f * std::sin(F - 2.8f) * Air - 6.f * Gr, WagA * 1.5f * std::sin(Wag - 1.6f), 0.f);
-		// il piétine quand il pivote ou glisse au sol
-		const float Tread = Gr * Move;
-		FL.Move(0.f, 0.f, 16.f * Max0(std::sin(Time * 9.f)) * Tread); BR.Move(0.f, 0.f, 16.f * Max0(std::sin(Time * 9.f)) * Tread);
-		FR.Move(0.f, 0.f, 16.f * Max0(-std::sin(Time * 9.f)) * Tread); BL.Move(0.f, 0.f, 16.f * Max0(-std::sin(Time * 9.f)) * Tread);
+		// Marche : les pattes en diagonale vont ensemble, le corps roule d'une épaule à l'autre, la tête suit en retard.
+		const float Gait = Gr * Move, Pivot = Gr * TurnW * (1.f - Move), P = Phase * Tau;
+		auto Leg = [&](FLayer& A, float Off)
+		{
+			const float Up = Max0(std::cos(P + Off));
+			A.Rot(-30.f * std::sin(P + Off) * Gait, 0.f, 0.f);
+			A.Move(0.f, 0.f, 34.f * Up * Gait + 24.f * Up * Pivot);
+		};
+		Leg(FL, 0.f); Leg(BR, 0.35f); Leg(FR, 0.5f * Tau); Leg(BL, 0.5f * Tau + 0.35f);
+		B.Move(0.f, 0.f, 9.f * std::fabs(std::sin(P)) * Gait);
+		B.Rot(2.f * std::sin(P * 2.f) * Gait, 3.f * std::sin(P) * Gait, 4.5f * std::sin(P + 0.4f) * (Gait + 0.5f * Pivot));
+		N.Rot((10.f + 5.f * std::sin(P * 2.f - 0.7f)) * Gait, -5.f * std::sin(P - 0.4f) * Gait, 0.f); // cou tendu vers sa proie
+		H.Rot((-9.f - 4.f * std::sin(P * 2.f - 1.5f)) * Gait, 0.f, -3.f * std::sin(P) * Gait);
+		Wings(3.f * std::sin(P * 2.f - 0.9f) * Gait, 0.f, 4.f * std::sin(P * 2.f - 1.6f) * Gait, 0.f);
 
 		if (Boss == EBoss::Plonge) Face = HurtAge < 0.32f ? Face : EFace::Attaque;
 		if (Boss == EBoss::Sol && BossAge < 1.3f)
@@ -1149,6 +1164,50 @@ namespace ArcMAnim
 				H.Rot(9.f * std::sin(S.After * 14.f) * D, 0.f, 13.f * std::cos(S.After * 14.f) * D);
 			}
 		}
+		for (int J = 0; J < 2; ++J)
+		{
+			// Coup de griffes : il se dresse, patte ouverte sur le côté, puis fauche devant lui de tout son poids.
+			const float Side = J ? 1.f : -1.f;
+			const FStrike S = Strike(J ? EAct::DragonGriffeD : EAct::DragonGriffeG, 0.14f, 0.45f);
+			FLayer& Paw = J ? FR : FL; FLayer& Stay = J ? FL : FR;
+			B.Rot(-15.f * S.Arm + 9.f * S.Hit, Side * (17.f * S.Arm - 26.f * S.Hit), Side * (-9.f * S.Arm + 10.f * S.Hit));
+			B.Move(-20.f * S.Arm + 45.f * S.Hit, 0.f, 26.f * S.Arm);
+			Paw.Rot(-88.f * S.Arm - 58.f * S.Hit, Side * (34.f * S.Arm - 52.f * S.Hit), Side * (-26.f * S.Arm));
+			Paw.Move(18.f * S.Arm + 55.f * S.Hit, Side * 20.f * S.Arm, 34.f * S.Arm);
+			Paw.Scale(1.f + 0.2f * S.Arm + 0.24f * S.Hit); // la patte grossit : le coup se lit de loin
+			Stay.Rot(14.f * S.Arm - 8.f * S.Hit, 0.f, 0.f); Stay.Move(0.f, 0.f, -22.f * S.Arm);
+			BL.Rot(14.f * S.Arm - 9.f * S.Hit, 0.f, 0.f); BR.Rot(14.f * S.Arm - 9.f * S.Hit, 0.f, 0.f);
+			N.Rot(6.f * S.Arm - 10.f * S.Hit, Side * (12.f * S.Arm + 14.f * S.Hit), 0.f);
+			H.Rot(0.f, Side * 10.f * S.Arm, Side * 8.f * S.Arm);
+			Wings(20.f * S.Arm + 8.f * S.Hit, -22.f * S.Arm, 12.f * S.Arm, 0.f);
+			Q1.Rot(0.f, Side * (-14.f * S.Arm + 22.f * S.Hit), 0.f);
+			B.Squash(1.f + 0.05f * S.Arm - 0.06f * Wobble(S.After, 24.f, 7.f));
+		}
+		for (int J = 0; J < 2; ++J)
+		{
+			// Grand souffle : il se remplit d'air, tête du côté où le feu va commencer, puis tout l'avant du corps suit le jet jusqu'au bout.
+			const float Side = J ? 1.f : -1.f;
+			const EAct Which = J ? EAct::DragonBalaieD : EAct::DragonBalaieG;
+			const FStrike S = Strike(Which, BreathTime, 0.35f);
+			if (Act != Which) continue;
+			const float Aim = Side * BreathHalf * (S.After < 0.f ? -(S.Arm + S.Hit) : 2.f * Sat(S.After / BreathTime) - 1.f) * (S.After < 0.f ? 1.f : S.Hit);
+			B.Rot(-6.f * S.Arm + 3.f * S.Hit, 0.26f * Aim, 0.f);
+			N.Rot(-30.f * S.Arm + 34.f * S.Hit, 0.42f * Aim, 0.f);
+			H.Rot(-6.f * S.Arm - 14.f * S.Hit + 2.f * std::sin(Time * 70.f) * S.Hit, 0.32f * Aim, 0.f);
+			B.Scale(1.f + 0.09f * S.Arm);
+			B.Squash(1.f + 0.05f * S.Arm - 0.05f * S.Hit);
+			B.Move(-20.f * S.Arm - 12.f * S.Hit, 0.f, 0.f); // il recule sous la poussée
+			Q1.Rot(0.f, -0.3f * Aim, 0.f); Q2.Rot(0.f, -0.3f * Aim, 0.f);
+			Wings(18.f * S.Hit, -14.f * S.Hit, 10.f * S.Hit, 0.f);
+			if (S.After >= 0.f && S.After < BreathTime) Face = HurtAge < 0.2f ? Face : EFace::Attaque;
+			// à bout de souffle : tête basse, flancs qui battent
+			const float Tired = Bump(S.After, BreathTime + 0.1f, BreathTime + 1.55f), Pant = std::sin(S.After * 13.f);
+			N.Rot((24.f + 3.f * Pant) * Tired, 0.f, 0.f);
+			H.Rot(6.f * Tired, 0.f, 0.f);
+			B.Squash(1.f + 0.045f * Pant * Tired);
+			B.Move(0.f, 0.f, -16.f * Tired);
+			if (S.After > BreathTime + 0.2f && HurtAge >= 0.32f) Face = EFace::Peur;
+		}
 		{
 			// Souffle au sol : grande inspiration qui gonfle le ventre, puis il balaie de gauche à droite.
 			const FStrike S = Strike(EAct::DragonSouffleSol, 0.75f, 0.5f);
@@ -1166,8 +1225,9 @@ namespace ArcMAnim
 		}
 		{
 			// Souffle du ciel : même chose, tête vers le bas.
-			const FStrike S = Strike(EAct::DragonSouffleCiel, 0.5f, 0.6f);
-			N.Rot(-24.f * S.Arm + 44.f * S.Hit, 0.f, 0.f);
+			const FStrike S = Strike(EAct::DragonSouffleCiel, SkyBreathTime, 0.5f);
+			// le jet commence près de lui et s'éloigne : la tête se relève avec lui
+			N.Rot(-24.f * S.Arm + (58.f - 30.f * Sat(S.After / SkyBreathTime)) * S.Hit, 0.f, 0.f);
 			H.Rot(-5.f * S.Arm + 12.f * S.Hit + 2.5f * std::sin(Time * 70.f) * S.Hit, 0.f, 0.f);
 			B.Rot(-9.f * S.Arm + 7.f * S.Hit, 0.f, 0.f);
 			B.Scale(1.f + 0.06f * S.Arm);

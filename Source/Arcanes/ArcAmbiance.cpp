@@ -30,7 +30,7 @@ AArcAmbience::AArcAmbience()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bTickEvenWhenPaused = true; // les volumes se règlent dans le menu pause
-	PrimaryActorTick.TickInterval = 0.2f;
+	// pas de TickInterval : il compte en temps de jeu, arrêté pendant la pause
 	bReplicates = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
@@ -58,7 +58,12 @@ void AArcAmbience::BeginPlay()
 void AArcAmbience::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	UpdateMusic();
+	const double Now = FPlatformTime::Seconds();
+	if (Now >= NextMusic)
+	{
+		NextMusic = Now + 0.2;
+		UpdateMusic();
+	}
 	if (!GetWorld()->IsPaused()) Whisper(DeltaSeconds);
 }
 

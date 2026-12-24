@@ -112,6 +112,7 @@ private:
 
 	FString Playing;          // morceau en cours, sans le préfixe MUS_
 	float Level = -1.f;       // dernier volume demandé
+	double NextMusic = 0.0;   // en temps réel
 	float NextWhisper = 12.f;
 	TSharedPtr<struct FStreamableHandle> Loaded; // garde les sons en mémoire
 };

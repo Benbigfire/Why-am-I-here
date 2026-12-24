@@ -10,6 +10,7 @@
 class AArcCharacterBase;
 class AArcArena;
 class AArcAmbience;
+class AArcElements;
 
 UENUM()
 enum class EArcPhase : uint8
@@ -99,6 +100,10 @@ public:
 
 	UPROPERTY()
 	TObjectPtr<AArcAmbience> Ambience = nullptr;
+
+	/** Eau, feu, courant et vent au sol. */
+	UPROPERTY(Replicated)
+	TObjectPtr<AArcElements> Elements = nullptr;
 
 	// ----- Effets (serveur -> tout le monde) -----
 	UFUNCTION(NetMulticast, Unreliable)

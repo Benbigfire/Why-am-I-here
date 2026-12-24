@@ -1,6 +1,7 @@
 #include "ArcZone.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
+#include "ArcElements.h"
 #include "ArcPerks.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
@@ -125,30 +126,16 @@ bool AArcZone::Hostile(const AArcCharacterBase* C) const
 	return C->GetTeam() != SourceTeam;
 }
 
-void AArcZone::SetKind(EArcZoneKind NewKind, float NewDuration)
-{
-	Kind = NewKind;
-	Duration = NewDuration;
-	if (HasAuthority())
-	{
-		SetLifeSpan(NewDuration > 0.f ? NewDuration : 0.f);
-	}
-	OnRep_Kind();
-}
-
 void AArcZone::Ignite(AArcCharacterBase* By)
 {
 	if (!HasAuthority() || Kind != EArcZoneKind::Oil) return;
-	// L'huile explose puis brûle : l'élimination revient à celui qui l'a allumée.
-	bHasSource = false;
-	SourceTeam = EArcTeam::Neutral;
-	Source = By;
-	Dps = 16.f;
-	Element = EArcElement::Fire;
-	SetKind(EArcZoneKind::Fire, 7.f);
-	ArcRules::OilBlast(GetWorld(), GetActorLocation(), By);
-	// Sur l'eau, l'huile explose mais ne continue pas de brûler.
-	if (ArcRules::OnOpenWater(GetWorld(), GetActorLocation())) Extinguish();
+	Kind = EArcZoneKind::Fire; // plus de l'huile : les explosions voisines ne la rallument pas
+	UWorld* W = GetWorld();
+	const FVector L = GetActorLocation();
+	ArcRules::OilBlast(W, L, By);
+	// puis elle brûle dans la grille des éléments, sauf là où il y a de l'eau
+	if (AArcElements* El = AArcElements::Get(W)) El->Ignite(L, Radius, 16.f, By, ArcElem::OilBurn);
+	Destroy();
 }
 
 void AArcZone::Extinguish()
@@ -180,14 +167,6 @@ namespace ArcZoneForme
 		const int32 N = Piece + Cycle * 23 + 1;
 		const float A = FMath::Frac(N * 0.7548777f) * 2.f * PI;
 		const float D = FMath::Sqrt(FMath::Frac(N * 0.5698403f)) * R;
-		return FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 0);
-	}
-
-	/** Points répartis régulièrement dans le disque (tournesol). */
-	FVector Tournesol(float R, int32 i, int32 N)
-	{
-		const float A = i * 2.39996f + 0.6f;
-		const float D = FMath::Sqrt((i + 0.5f) / N) * R;
 		return FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 0);
 	}
 }
@@ -249,27 +228,6 @@ void AArcZone::BuildLook()
 
 	switch (Kind)
 	{
-	case EArcZoneKind::Fire:
-	case EArcZoneKind::FireLine:
-	{
-		AddClay(TEXT("braisier"), EMouv::Fixe, FVector(0, 0, 1), FVector(S, S, 1.f), Teinte, 1.6f).Rot = Lacet;
-		// deux couronnes de flammèches qui dansent à contretemps : elles tracent le bord
-		for (int32 i = 0; i < 2; ++i)
-		{
-			FMouv& M = AddClay(TEXT("couronne_flammes"), EMouv::Flamme, FVector(0, 0, 2), FVector(S, S, 2.9f), Teinte, 1.3f);
-			M.Rot = FRotator(0, Tour + 7.5f * i, 0); M.Phase = 0.5f * i; M.Rythme = 0.f;
-		}
-		const int32 N = FMath::Clamp(int32(Radius / 18.f), 9, 20);
-		for (int32 i = 0; i < N; ++i)
-		{
-			const FVector P = ArcZoneForme::Tournesol(Radius * 0.8f, i, N);
-			const float H = FMath::Lerp(1.6f, 0.95f, P.Size2D() / Radius) * FMath::FRandRange(0.7f, 1.15f);
-			FMouv& M = AddClay(TEXT("flamme_sol"), EMouv::Flamme, P + FVector(0, 0, 4), FVector(H, H, H), Teinte, 1.4f);
-			M.Rot = FRotator(0, FMath::FRand() * 360.f, 0); M.Phase = FMath::FRand(); M.Rythme = FMath::FRandRange(1.5f, 2.6f);
-		}
-		LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 30.f;
-		break;
-	}
 	case EArcZoneKind::Oil:
 	{
 		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S * 1.02f, S * 1.02f, 0.9f), FLinearColor(0.42f, 0.23f, 0.08f), 0.16f, 0.3f).Rot = Lacet;
@@ -287,17 +245,6 @@ void AArcZone::BuildLook()
 				const FVector P = FRotator(0, 30.f * i, 0).Vector() * Radius * 0.86f;
 				AddClay(TEXT("eclat"), EMouv::Fixe, P, FVector(0.5f, 0.5f, 0.32f), FLinearColor(0.35f, 0.38f, 0.44f), 0.f, 0.5f).Rot = FRotator(FMath::FRandRange(-12.f, 12.f), 30.f * i, 0);
 			}
-		}
-		break;
-	}
-	case EArcZoneKind::Puddle:
-	{
-		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S * 1.01f, S * 1.01f, 0.8f), FLinearColor(0.12f, 0.42f, 0.85f), 0.12f, 0.4f).Rot = Lacet;
-		AddClay(TEXT("jonc"), EMouv::Fixe, FVector(0, 0, 1), FVector(S, S, 2.2f), FLinearColor(0.3f, 0.62f, 0.95f), 0.15f, 0.55f).Rot = Lacet;
-		for (int32 i = 0; i < 7; ++i)
-		{
-			FMouv& M = AddClay(TEXT("jonc"), EMouv::Onde, FVector(0, 0, 6.5f), FVector(S * FMath::FRandRange(0.2f, 0.34f)), FLinearColor(0.5f, 0.78f, 1.f), 0.15f, 0.55f);
-			M.Phase = i / 7.f; M.Rythme = FMath::FRandRange(0.5f, 0.75f);
 		}
 		break;
 	}
@@ -530,21 +477,6 @@ void AArcZone::Animate()
 		switch (M.Type)
 		{
 		case EMouv::Fixe: break;
-		case EMouv::Flamme:
-			if (M.Rythme <= 0.f)
-			{
-				Sc.Z *= 0.85f + 0.4f * FMath::Sin((T * 2.1f + M.Phase) * 2.f * PI);
-			}
-			else
-			{
-				const float V = FMath::Sin(U * 2.f * PI);
-				Sc *= FVector(1.f - 0.12f * V, 1.f - 0.12f * V, 1.f + 0.26f * V);
-				R.Pitch += 11.f * FMath::Sin(U * 4.1f + i);
-				R.Roll += 9.f * FMath::Cos(U * 5.3f + i * 2.f);
-				// penchée vers le haut de l'écran : vue de la caméra plongeante, elle garde sa silhouette de flamme
-				R = (FRotator(-26.f, 0, 0).Quaternion() * R.Quaternion()).Rotator();
-			}
-			break;
 		case EMouv::Bulle:
 		{
 			// gonfle doucement, puis crève en s'étalant ; la suivante sort ailleurs
@@ -561,10 +493,6 @@ void AArcZone::Animate()
 			}
 			break;
 		}
-		case EMouv::Onde:
-			L += ArcZoneForme::DansDisque(Radius * 0.6f, i, Cycle);
-			Sc *= FVector(0.1f + 0.9f * F, 0.1f + 0.9f * F, FMath::Max(0.05f, 1.4f * (1.f - F)));
-			break;
 		case EMouv::Pluie:
 		{
 			const float Chute = FMath::Min(1.f, F / 0.8f);
@@ -627,10 +555,6 @@ void AArcZone::Animate()
 		const bool bAuSol = M.Type != EMouv::Pluie && M.Type != EMouv::Fleche;
 		C->SetRelativeLocationAndRotation(bAuSol ? FVector(L.X * Pop, L.Y * Pop, L.Z) : L, R);
 		C->SetRelativeScale3D(Sc * Pop);
-	}
-	if (Light && (Kind == EArcZoneKind::Fire || Kind == EArcZoneKind::FireLine))
-	{
-		Light->SetIntensity(27.f + 2.5f * FMath::Sin(T * 5.f) + 1.5f * FMath::Sin(T * 11.f));
 	}
 }
 
@@ -729,6 +653,7 @@ void AArcZone::ServerPulse()
 	}
 	else In = ArcRules::CharactersIn(W, L, Radius, 300.f);
 	AArcCharacterBase* Src = Source.Get();
+	AArcElements* Floor = AArcElements::Get(W);
 
 	switch (Kind)
 	{
@@ -744,38 +669,11 @@ void AArcZone::ServerPulse()
 		}
 		break;
 
-	case EArcZoneKind::Fire:
-	case EArcZoneKind::FireLine:
-		for (AArcCharacterBase* C : In)
-		{
-			if (!Hostile(C) || C->bHovering) continue;
-			FArcHit H;
-			H.Damage = Dps * 0.5f;
-			H.bDot = true;
-			H.Element = EArcElement::Fire;
-			C->ReceiveHit(H, Src);
-		}
-		// le feu gagne l'huile voisine
-		for (TActorIterator<AArcZone> It(W); It; ++It)
-		{
-			if (*It != this && It->Kind == EArcZoneKind::Oil && FVector::Dist2D(It->GetActorLocation(), L) < It->Radius + Radius)
-			{
-				It->Ignite(Src);
-			}
-		}
-		break;
-
-	case EArcZoneKind::Puddle:
-		for (AArcCharacterBase* C : In)
-		{
-			if (!C->bHovering || C->bFireCreature) C->ApplyElement(EArcElement::Water, Src);
-		}
-		break;
-
 	case EArcZoneKind::Toxic:
 		for (AArcCharacterBase* C : In)
 		{
-			if (!C->bHovering && Hostile(C)) C->AddStatus(EArcStatus::Poisoned, 2.f);
+			// les pieds dans l'eau, on n'est pas dans la boue
+			if (!C->bHovering && Hostile(C) && !C->IsInWater() && !(Floor && Floor->IsWet(FVector(C->GetActorLocation().X, C->GetActorLocation().Y, C->GetFeetZ())))) C->AddStatus(EArcStatus::Poisoned, 2.f);
 		}
 		break;
 
@@ -800,6 +698,9 @@ void AArcZone::ServerPulse()
 		for (AArcCharacterBase* C : In)
 		{
 			C->ApplyElement(EArcElement::Water, Src);
+			// ce qui tombe existe : une petite flaque sous chacun, qui éteint le feu qu'elle touche
+			const FVector Feet(C->GetActorLocation().X, C->GetActorLocation().Y, C->GetFeetZ());
+			if (bHeld && Floor && !Floor->IsWet(Feet)) Floor->Spill(Feet, 90.f, Src);
 		}
 		if (!bHeld) ArcRules::DouseFires(W, L, Radius * 0.8f);
 		break;

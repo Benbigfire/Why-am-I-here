@@ -113,6 +113,7 @@ def creer_materiau(tex, masques):
     # Pas de recompile_material : sans carte graphique (-nullrhi) c'est refuse, et avec elle l'editeur compile d'abord
     # des milliers de shaders. Le jeu compile ce materiau a son premier chargement.
     mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
     EAL.save_loaded_asset(mat)
     return mat
 

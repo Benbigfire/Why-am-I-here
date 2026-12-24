@@ -2,6 +2,7 @@
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcRules.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
@@ -299,6 +300,17 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		AddStatus(EArcStatus::Poisoned, 5.f);
 		break;
 
+	case EArcElement::Wind:
+		// il sèche, attise ce qui brûle, et chahute ce qui vole
+		if (HasStatus(EArcStatus::Wet) && !bInWater) Status->Remove(EArcStatus::Wet);
+		if (HasStatus(EArcStatus::Burning)) AddStatus(EArcStatus::Burning, Status->Remaining(EArcStatus::Burning) + 2.f);
+		if (bHovering && !bBoss && Source)
+		{
+			const FVector Away = (GetActorLocation() - Source->GetActorLocation()).GetSafeNormal2D();
+			LaunchCharacter(Away * 650.f + FVector(0, 0, 60.f), true, true);
+		}
+		break;
+
 	default:
 		break;
 	}
@@ -379,11 +391,11 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		}
 	}
 
-	// La foudre saute d'un conducteur à l'autre, et électrifie l'eau où l'on se tient.
+	// La foudre saute d'un conducteur à l'autre, et son courant court dans l'eau où l'on se tient.
 	if (H.Element == EArcElement::Lightning && !H.bNoChain)
 	{
 		ArcRules::LightningChain(this, Source, H.Damage);
-		if (bInWater && IsValid(CurrentWater)) CurrentWater->Electrify(Source, H.Damage);
+		if (AArcElements* El = AArcElements::Get(GetWorld()); El && (bInWater || El->IsWet(FVector(GetActorLocation().X, GetActorLocation().Y, GetFeetZ())))) El->Shock(GetActorLocation(), 60.f, H.Damage, Source);
 	}
 
 	if (Health <= 0.f && !bDead)
@@ -645,7 +657,6 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 		if (!HasStatus(EArcStatus::Wet) || Status->Remaining(EArcStatus::Wet) < 3.f) AddStatus(EArcStatus::Wet, 4.f);
 		if (bDead) return; // créature de feu éteinte
 		if (HasStatus(EArcStatus::Burning)) Status->Remove(EArcStatus::Burning);
-		if (CurrentWater && CurrentWater->IsToxic()) AddStatus(EArcStatus::Poisoned, 2.f);
 	}
 	if (bHeadUnder && !bAquatic)
 	{

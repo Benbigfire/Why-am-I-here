@@ -176,14 +176,22 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	{
 		InkCd = 16.f;
 		Anim->ServerPlay(EArcMonsterAct::PieuvreEncre, 0.f);
-		if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
+		// l'encre ne se mélange pas à l'eau : elle retombe au sec, sous les héros, et l'eau devient l'abri
+		for (AArcCharacterBase* T : Heroes)
 		{
-			Wt->Poison(7.f);
+			FArcZoneSpec Z;
+			Z.Kind = EArcZoneKind::Toxic;
+			Z.Element = EArcElement::Poison;
+			Z.Radius = 240.f;
+			Z.Duration = 7.f;
+			Z.Delay = 1.f;
+			ArcRules::SpawnZone(GetWorld(), T->GetActorLocation(), Z, this);
+			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastTelegraph(ArcRules::GroundPoint(GetWorld(), T->GetActorLocation()), Z.Radius, Z.Delay);
 		}
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{
 			GS->MulticastBurst(GetActorLocation() + FVector(0, 0, 100), 650.f, FLinearColor(0.15f, 0.4f, 0.08f));
-			GS->MulticastAnnounce(TEXT("Encre toxique"), TEXT("Sortez de l'eau !"), Arc::ElementColor(EArcElement::Poison));
+			GS->MulticastAnnounce(TEXT("Encre toxique"), TEXT("L'eau vous en protège"), Arc::ElementColor(EArcElement::Poison));
 		}
 	}
 

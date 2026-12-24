@@ -9,6 +9,7 @@
 #include "ArcProjectile.h"
 #include "ArcRules.h"
 #include "ArcZone.h"
+#include "ArcElements.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
@@ -18,6 +19,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "TimerManager.h"
 #include "UnrealClient.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
@@ -53,6 +55,7 @@ void AArcVitrine::Clean()
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcProjectile> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+	if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
 	for (TActorIterator<AArcFx> It(GetWorld()); It; ++It) It->Destroy();
 }
 
@@ -92,7 +95,7 @@ void AArcVitrine::Play(const FString& Name)
 	const int32 N = Cut < Name.Len() ? FCString::Atoi(*Name.Mid(Cut)) : 0;
 	const FVector Ground = ArcRules::GroundPoint(W, Home + Aim * 0.8f + FVector(0, 0, 100));
 	const FVector Mid = Ground + FVector(0, 0, 60);
-	const FLinearColor Col = Arc::ElementColor(EArcElement(FMath::Clamp(N, 0, 6)));
+	const FLinearColor Col = Arc::ElementColor(EArcElement(FMath::Clamp(N, 0, 7)));
 
 	if (Kind == TEXT("zone"))
 	{
@@ -101,6 +104,21 @@ void AArcVitrine::Play(const FString& Name)
 		Z.Radius = 320.f; Z.Duration = 6.f; Z.Damage = 1.f; Z.Heal = 1.f;
 		Z.Element = Z.Kind == EArcZoneKind::StormCloud ? EArcElement::Lightning : EArcElement::None;
 		ArcRules::SpawnZone(W, Ground, Z, H);
+	}
+	else if (Kind == TEXT("eau") || Kind == TEXT("feu") || Kind == TEXT("courant") || Kind == TEXT("vent"))
+	{
+		// eau1 : versée sur un feu ; courant : l'eau, puis l'éclair une seconde après ; vent : il pousse une flaque
+		AArcElements* El = AArcElements::Get(W);
+		if (!El) return;
+		if (Kind == TEXT("feu") || N == 1) El->Ignite(Ground, 220.f, 1.f, H, 3.f);
+		if (Kind != TEXT("feu") && N != 1) El->Spill(Ground, 260.f, H);
+		FTimerHandle Later;
+		W->GetTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(El, [El, Kind, N, Ground]()
+		{
+			if (Kind == TEXT("eau") && N == 1) El->Spill(Ground + FVector(0, 120, 0), 220.f, nullptr);
+			if (Kind == TEXT("courant")) El->Shock(Ground - FVector(0, 220, 0), 120.f, 1.f, nullptr);
+			if (Kind == TEXT("vent")) El->Wind(Ground - FVector(0, 500, 0), FVector(0, 1, 0), 1100.f, 35.f);
+		}), 1.f, false);
 	}
 	else if (Kind == TEXT("burst")) AArcFx::Burst(W, Mid, 200.f, Col);
 	else if (Kind == TEXT("ring")) AArcFx::Ring(W, Ground, 320.f, Col);

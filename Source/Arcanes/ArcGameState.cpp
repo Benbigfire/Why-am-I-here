@@ -6,6 +6,7 @@
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcSound.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -43,6 +44,7 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, NeededOnStairs);
 	DOREPLIFETIME(AArcGameState, ChoiceSeconds);
 	DOREPLIFETIME(AArcGameState, MapSeed);
+	DOREPLIFETIME(AArcGameState, Elements);
 }
 
 void AArcGameState::PostInitializeComponents()
@@ -59,6 +61,12 @@ void AArcGameState::BeginPlay()
 	Super::BeginPlay();
 	// Le décor statique est construit sur chaque machine (pas répliqué). L'eau et les zones viennent du serveur.
 	RebuildArena();
+	if (HasAuthority())
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Elements = GetWorld()->SpawnActor<AArcElements>(AArcElements::StaticClass(), FTransform::Identity, P);
+	}
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		FActorSpawnParameters P;

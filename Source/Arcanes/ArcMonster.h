@@ -1,6 +1,6 @@
 ﻿// Monstres : une table de types (ArcMonster.cpp) + leurs coups (alerte au sol puis frappe).
 // Qui va où, qui a vu qui : ArcPackCore, que UArcPack fait tourner pour toute la horde.
-// Les mutants des égouts agissent sur l'eau : le mutant toxique empoisonne les canaux, l'anguillard les électrifie.
+// Les mutants des égouts agissent sur l'eau : l'anguillard y lâche un courant. Le mutant crache une boue toxique, qui ne prend qu'au sec.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -15,8 +15,8 @@ enum class EArcMonsterKind : uint8
 	Squelette,
 	Armure,
 	Follet,
-	Mutant,     // mutant toxique : crache du poison, empoisonne l'eau
-	Anguille,   // anguillard : électrifie l'eau où il nage
+	Mutant,     // mutant toxique : crache du poison
+	Anguille,   // anguillard : lâche un courant dans l'eau où il nage
 	Ogre,
 	Tentacule,  // membre de la Matriarche
 	Pieuvre,    // boss

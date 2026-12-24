@@ -1,5 +1,6 @@
 #include "ArcAbilities.h"
 #include "ArcBalanceCore.h"
+#include "ArcElementsCore.h"
 #include "ArcUpgrades.h"
 #include "ArcLisible.h"
 
@@ -292,6 +293,8 @@ namespace
 			TEXT("Attaque de base : froid."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Cold; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Cold); }));
 		I.Add(Item(TEXT("lame_venin"), TEXT("Lame venimeuse"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Poison), false,
 			TEXT("Attaque de base : poison."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Poison; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Poison); }));
+		I.Add(Item(TEXT("eventail_cimes"), TEXT("Éventail des cimes"), EArcItemSlot::Weapon, Arc::ElementColor(EArcElement::Wind), false,
+			TEXT("Attaque de base : vent."), [](FArcKit& K) { K.Abilities[0].Element = EArcElement::Wind; K.Abilities[0].Color = Arc::ElementColor(EArcElement::Wind); }));
 		I.Add(Item(TEXT("trident"), TEXT("Trident des Profondeurs"), EArcItemSlot::Weapon, FLinearColor(0.1f, 0.8f, 0.75f), true,
 			TEXT("Butin de la Matriarche. Attaque de base : eau, +25 % de dégâts."), [](FArcKit& K) {
 				FArcAbility& A = K.Abilities[0]; A.Element = EArcElement::Water; A.Damage *= 1.25f; A.Color = FLinearColor(0.1f, 0.8f, 0.75f); }));
@@ -552,6 +555,7 @@ namespace ArcData
 		case EArcElement::Water: AddEffect(Out, EArcStatus::Wet, TEXT("La foudre fait 50 % de plus"), 8.f); break;
 		case EArcElement::Oil: AddEffect(Out, EArcStatus::Oiled, TEXT("Explose au contact du feu"), 10.f); break;
 		case EArcElement::Poison: AddEffect(Out, EArcStatus::Poisoned, TEXT("6+ dégâts par seconde"), 5.f); break;
+		case EArcElement::Wind: Out.Add({ TEXT("Push"), TEXT("Vent"), TEXT("Pousse l'eau, attise le feu du bois"), Arc::ElementColor(E), 0.f }); break;
 		default: break;
 		}
 	}
@@ -576,7 +580,7 @@ namespace ArcData
 		}
 		if (A.bLeaveZone && A.LeaveKind == EArcZoneKind::Fire)
 		{
-			AddEffect(Out, EArcStatus::Burning, FString::Printf(TEXT("Sol en feu : %.0f par seconde"), A.LeaveDps), A.LeaveDuration);
+			AddEffect(Out, EArcStatus::Burning, FString::Printf(TEXT("Sol en feu : %.0f par seconde"), ArcElem::StoneDps(A.LeaveDps, A.LeaveDuration)), ArcElem::StoneLasts);
 		}
 		if (A.bLeaveZone && A.LeaveKind == EArcZoneKind::Puddle) AddElement(Out, EArcElement::Water);
 		const FLinearColor Green = FLinearColor::FromSRGBColor(FColor(0x4F, 0xD9, 0x83));

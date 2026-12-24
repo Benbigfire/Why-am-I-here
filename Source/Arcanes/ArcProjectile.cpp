@@ -562,7 +562,7 @@ void AArcProjectile::Tick(float DeltaSeconds)
 	{
 		ArcRules::DouseFires(GetWorld(), GetActorLocation(), Size);
 	}
-	// L'eau arrête les projectiles : c'est là que le froid gèle et que la foudre électrifie.
+	// L'eau arrête les projectiles : c'est là que le froid gèle et que le courant entre.
 	if (AArcWater* Wt = AArcWater::FindAt(GetWorld(), GetActorLocation()))
 	{
 		if (GetActorLocation().Z < Wt->SurfaceZ + 15.f)

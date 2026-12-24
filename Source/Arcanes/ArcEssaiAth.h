@@ -41,6 +41,7 @@ private:
 	int32 Failures = 0;
 	int32 Players = 1;
 	int32 Shot = 0;
+	bool bApart = false;
 	bool bSawElement = false;
 	bool bSawSwap = false;
 };

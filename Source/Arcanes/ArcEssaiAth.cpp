@@ -270,7 +270,23 @@ void AArcEssaiAth::Choices(AArcPlayerController* PC, AArcHero* H)
 		Next(5.0);
 		break;
 	case 2: Photo(TEXT("0_compteur")); Next(0.3); break;
-	case 3:
+	case 3: // a deux : assez loin l'un de l'autre pour couper l'ecran avant le choix
+		if (Wanted == 2 && All.Num() == 2 && !bApart)
+		{
+			bApart = true;
+			All[1]->SetActorLocation(All[0]->GetActorLocation() + FVector(0, 3200, 0), false, nullptr, ETeleportType::TeleportPhysics);
+			Until = FPlatformTime::Seconds() + 2.5;
+			return;
+		}
+		if (bApart)
+		{
+			const UArcCouch* Couch = UArcCouch::Get(this);
+			Check(Couch && Couch->IsSplit(), TEXT("ecran coupe quand les joueurs s'eloignent"));
+			Photo(TEXT("0_coupe"));
+		}
+		Next(0.3);
+		break;
+	case 4:
 		for (AArcHero* A : All) A->ServerLevelUp();
 		HUD->ForcedCard = 0;
 		Step = 9;
@@ -286,7 +302,9 @@ void AArcEssaiAth::Choices(AArcPlayerController* PC, AArcHero* H)
 		Next(0.9);
 		break;
 	}
-	case 9: Photo(*FString::Printf(TEXT("tour%d"), ++Shot)); Step = 8; Until = FPlatformTime::Seconds() + 0.3; break;
+	case 9:
+		if (const UArcCouch* Couch = UArcCouch::Get(this)) Check(!Couch->IsSplit() || !W->IsPaused(), TEXT("les cartes prennent toute l'image"));
+		Photo(*FString::Printf(TEXT("tour%d"), ++Shot)); Step = 8; Until = FPlatformTime::Seconds() + 0.3; break;
 	default: Finish(); break;
 	}
 }

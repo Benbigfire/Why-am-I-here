@@ -441,6 +441,8 @@ namespace ArcData
 		for (FArcAbility& A : K.Abilities)
 		{
 			A.Cooldown *= K.CooldownMul;
+			// sort commun ou relique que la classe ne pourrait jamais payer (8 serviteurs au plus) : elle le paie avec sa vie
+			if (A.Cost > C->Resource) { A.Cost = 0.f; A.LifeCost = FMath::Max(A.LifeCost, 0.08f); }
 		}
 		return K;
 	}

@@ -79,7 +79,6 @@ protected:
 	FVector Feet() const;
 
 	float OutLeft = 0.f;   // il finit de sortir de la toile : intouchable
-	float Steady = 0.f;    // résiste aux étourdissements tant que c'est positif
 
 private:
 	FVector OutDir = FVector::ZeroVector;

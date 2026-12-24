@@ -23,22 +23,23 @@ namespace Toile
 	const FLinearColor Alert(1.f, 0.15f, 0.05f);
 
 	constexpr float OutTime = 1.4f;        // le temps de sortir de la toile
+	constexpr float Bigger = 1.3f;         // Benjamin, 24 décembre : attaques 30 % plus grosses (alerte, image et zone touchée)
 
 	// ----- Le cavalier -----
 	constexpr float AimTime = 1.15f;
 	constexpr float ChargeSpeed = 1250.f;
 	constexpr float ChargeMax = 1700.f;
-	constexpr float ChargeWidth = 260.f;
+	constexpr float ChargeWidth = 260.f * Bigger;
 	constexpr float ChargeDamage = 28.f;
 	constexpr float TiredTime = 2.4f;
 	constexpr int32 ConesPerCharge = 2;
-	constexpr float ConeRange = 440.f;
+	constexpr float ConeRange = 440.f * Bigger;
 	constexpr float ConeAngle = 100.f;
 	constexpr float ConeSide = 65.f;       // le cône s'ouvre de ce côté du cheval, en degrés
 	constexpr float ConeWarning = 0.85f;
 	constexpr float FootAt = 0.5f;         // part de vie où le cheval s'écroule
 	constexpr float FallTime = 2.f;
-	constexpr float FootConeRange = 360.f;
+	constexpr float FootConeRange = 360.f * Bigger;
 	constexpr float FootConeWarning = 0.95f;
 	constexpr float DizzyChance = 0.25f;   // une fois sur quatre, il s'assomme
 	constexpr float DizzyTime = 2.4f;
@@ -47,30 +48,29 @@ namespace Toile
 
 	// ----- Le Cri -----
 	constexpr float ScreamWarning = 0.95f;
-	constexpr float ScreamRange = 620.f;
+	constexpr float ScreamRange = 620.f * Bigger;
 	constexpr float ScreamAngle = 75.f;
 	constexpr float ScreamEvery = 2.8f;
 	constexpr float ScreamDamage = 18.f;
 
 	// ----- La copie du peintre -----
 	constexpr float BrushWarning = 0.6f;
-	constexpr float BrushRange = 270.f;
+	constexpr float BrushRange = 270.f * Bigger;
 	constexpr float BrushAngle = 120.f;
 	constexpr float BrushDamage = 18.f;
 	constexpr float JawWarning = 0.95f;
-	constexpr float JawRadius = 180.f;     // deux fois la taille d'un joueur, d'un bord à l'autre
+	constexpr float JawRadius = 180.f * Bigger;     // deux fois la taille d'un joueur, d'un bord à l'autre, avant Bigger
 	constexpr float JawRange = 1000.f;
 	constexpr float JawDamage = 12.f;
 	constexpr float JawEvery = 6.5f;
-	constexpr float JetWarning = 0.8f;
-	constexpr float JetRadius = 85.f;
+	constexpr float JetWarning = 1.f;      // compte la demi-seconde où les mâchoires ramènent la proie : il faut encore pouvoir sortir du cercle
+	constexpr float JetRadius = 85.f * Bigger;
 	constexpr float JetDamage = 14.f;
 	constexpr float JetCruel = 30.f;       // la cible est seule et presque morte
 	constexpr float JetAlone = 600.f;      // personne à moins de 6 m : elle est seule
 	constexpr float JetLow = 0.4f;
 	constexpr float ShieldTime = 5.f;
 	constexpr float ShieldEvery = 15.f;
-	constexpr float SteadyTime = 4.f;      // après un étourdissement ou un gel, il y résiste un moment
 }
 
 // =================================================================================================
@@ -313,7 +313,6 @@ void AArcPeinture::ThinkAI(float Dt)
 		if (OutLeft <= 0.f) bControlImmune = false;
 		return;
 	}
-	Steady -= Dt;
 	Fight(Dt);
 }
 
@@ -467,7 +466,7 @@ void AArcCavalier::StartMove(EArcCavMove M, float Seconds)
 
 void AArcCavalier::Fight(float Dt)
 {
-	bControlImmune = Steady > 0.f || (Current != EArcCavMove::Marche && Current != EArcCavMove::Etourdi && Current != EArcCavMove::Fatigue);
+	bControlImmune = Current != EArcCavMove::Marche && Current != EArcCavMove::Etourdi && Current != EArcCavMove::Fatigue;
 	MoveLeft -= Dt;
 	Pause -= Dt;
 	if (Current == EArcCavMove::Chute)
@@ -485,7 +484,6 @@ void AArcCavalier::Fight(float Dt)
 	if (bOnFoot) Weep();
 	if (!CanAct())
 	{
-		Steady = Toile::SteadyTime;
 		if (Current == EArcCavMove::Cone) StartMove(EArcCavMove::Marche);
 		return;
 	}
@@ -697,12 +695,11 @@ FString AArcCri::GetStateLine() const { return TEXT("Crise existentielle"); }
 
 void AArcCri::Fight(float Dt)
 {
-	bControlImmune = Steady > 0.f || MoveLeft > 0.f;
+	bControlImmune = MoveLeft > 0.f;
 	ScreamCd -= Dt;
 	RunLeft -= Dt;
 	if (!CanAct())
 	{
-		Steady = Toile::SteadyTime;
 		MoveLeft = 0.f;
 		return;
 	}
@@ -820,14 +817,13 @@ void AArcCopie::NextColor()
 
 void AArcCopie::Fight(float Dt)
 {
-	bControlImmune = Steady > 0.f || Current == EArcCopieMove::Protege;
+	bControlImmune = Current == EArcCopieMove::Protege;
 	MoveLeft -= Dt;
 	Pause -= Dt;
 	JawCd -= Dt;
 	ShieldCd -= Dt;
 	if (!CanAct())
 	{
-		Steady = Toile::SteadyTime;
 		if (Current != EArcCopieMove::Marche) StartMove(EArcCopieMove::Marche);
 		return;
 	}
@@ -910,7 +906,7 @@ void AArcCopie::LandBrush()
 	const FVector Dir = FRotator(0, StrikeYaw, 0).Vector();
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSlash(GetActorLocation(), Dir, Toile::BrushRange, Toile::BrushAngle, Arc::ElementColor(Brush));
 	// la peinture touche aussi le sol : elle allume l'huile, gèle l'eau, électrifie une flaque
-	ArcRules::ElementAt(GetWorld(), ArcRules::GroundPoint(GetWorld(), GetActorLocation() + Dir * Toile::BrushRange * 0.6f), 110.f, Brush, this, Toile::BrushDamage * 0.5f);
+	ArcRules::ElementAt(GetWorld(), ArcRules::GroundPoint(GetWorld(), GetActorLocation() + Dir * Toile::BrushRange * 0.6f), 110.f * Toile::Bigger, Brush, this, Toile::BrushDamage * 0.5f);
 	NextColor();
 }
 
@@ -929,7 +925,7 @@ void AArcCopie::SnapJaws()
 		const FVector To = (JawAt - C->GetActorLocation()) * FVector(1, 1, 0);
 		if (C->BaseSpeed > 0.f && !C->bBoss) C->LaunchCharacter(To * 2.f + FVector(0, 0, 240), true, true);
 	}
-	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(JawAt + FVector(0, 0, 40), 110.f, Arc::ElementColor(Brush));
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(JawAt + FVector(0, 0, 40), 110.f * Toile::Bigger, Arc::ElementColor(Brush));
 }
 
 void AArcCopie::AimJet()
@@ -939,7 +935,7 @@ void AArcCopie::AimJet()
 	StartMove(EArcCopieMove::Jet, Toile::JetWarning);
 	Anim->ServerPlay(EArcMonsterAct::PeintreJet, Toile::JetWarning);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(JetAt, Toile::JetRadius, Toile::JetWarning);
-	MulticastJet(JetAt + FVector(0, 0, 950), JetAt, Toile::JetWarning, 0.24f, Arc::ElementColor(Brush));
+	MulticastJet(JetAt + FVector(0, 0, 950), JetAt, Toile::JetWarning, 0.24f * Toile::Bigger, Arc::ElementColor(Brush));
 }
 
 void AArcCopie::LandJet()

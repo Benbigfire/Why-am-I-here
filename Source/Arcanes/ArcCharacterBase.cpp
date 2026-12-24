@@ -1,4 +1,5 @@
 #include "ArcCharacterBase.h"
+#include "ArcBalanceCore.h"
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
 #include "ArcWater.h"
@@ -182,7 +183,6 @@ void AArcCharacterBase::FloatText(const FString& Text, const FLinearColor& Color
 void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 {
 	if (!HasAuthority() || bDead || Duration <= 0.f) return;
-	if (bBoss && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing)) Duration *= 0.4f;
 	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed || S == EArcStatus::Dancing)) return;
 	if (S == EArcStatus::Wet && bFireCreature)
 	{
@@ -192,6 +192,22 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 	if (S == EArcStatus::Burning && (bFireCreature || bFireImmune || HasStatus(EArcStatus::Shielded))) return;
 	if (S == EArcStatus::Frozen && bFireCreature) return;
 	if (S == EArcStatus::Poisoned && bBones) return;
+	if (bBoss && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing))
+	{
+		// Une seule règle pour tous les boss : arrêté un court moment, puis plus du tout pendant BossSteady, quel que soit l'effet et le héros.
+		const double T = GetWorld()->GetTimeSeconds();
+		if (T < SteadyUntil)
+		{
+			if (T >= NextSteadyText && CanAct())
+			{
+				NextSteadyText = SteadyUntil; // dit une seule fois : l'écran reste clair
+				FloatText(TEXT("Résiste"), FLinearColor(0.75f, 0.75f, 0.8f));
+			}
+			return;
+		}
+		Duration *= 0.4f;
+		SteadyUntil = T + Duration + ArcBalance::BossSteady;
+	}
 	// pour un ennemi, le logo au-dessus de lui suffit
 	if (Team == EArcTeam::Heroes && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing) && !HasStatus(S))
 	{

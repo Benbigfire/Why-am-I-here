@@ -120,7 +120,7 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 	{
 		if (IsDead()) return;
 		const FArcMonsterDef& D = Def(EArcMonsterKind::Tentacule);
-		AArcMonster* Tm = SpawnMonster(GetWorld(), EArcMonsterKind::Tentacule, Best + FVector(0, 0, -D.HalfHeight - 10.f + 120.f), HM * 0.25f, DM);
+		AArcMonster* Tm = SpawnMonster(GetWorld(), EArcMonsterKind::Tentacule, Best + FVector(0, 0, -D.HalfHeight - 10.f + 120.f), HM * 0.125f, DM);
 		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSplash(Best, 260.f);
 		// ceux qui étaient juste au-dessus sont projetés
 		for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Best, 220.f))
@@ -232,7 +232,7 @@ void AArcBossOctopus::ThinkAI(float Dt)
 			{
 				if (FMath::FRand() < 0.3f && !It->IsDeep() && (!Home || It->Group == Home->Group))
 				{
-					SpawnMonster(GetWorld(), FMath::RandBool() ? EArcMonsterKind::Mutant : EArcMonsterKind::Anguille, It->RandomPoint(), HealthMul * 0.12f, DamageMul);
+					SpawnMonster(GetWorld(), FMath::RandBool() ? EArcMonsterKind::Mutant : EArcMonsterKind::Anguille, It->RandomPoint(), HealthMul * 0.06f, DamageMul);
 					break;
 				}
 			}

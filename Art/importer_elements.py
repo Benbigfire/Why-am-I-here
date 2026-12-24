@@ -89,7 +89,8 @@ def principal():
 
 
 def ombre():
-    # Ombre douce sous le nuage d'orage (AArcZone::AddShade) : un autocollant sombre, plein au milieu, au bord fondu et un peu bosselé.
+    # Ombre douce sous le nuage d'orage (AArcZone::AddShade) : plein au milieu, au bord fondu et un peu bosselé.
+    # Bleu nuit avec une faible lueur : elle se détache aussi d'un sol déjà sombre.
     chemin = RACINE + "/M_Ombre"
     if EAL.does_asset_exist(chemin):
         mat = EAL.load_asset(chemin)
@@ -100,13 +101,16 @@ def ombre():
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     uv = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -700, 100)
     n = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -450, 100)
-    n.set_editor_property("code", "float2 P = UV * 2 - 1; float A = atan2(P.y, P.x); float D = length(P) / (0.94 + 0.04 * sin(6 * A)); return 0.62 * (1 - smoothstep(0.78, 1.0, D));")
+    n.set_editor_property("code", "float2 P = UV * 2 - 1; float A = atan2(P.y, P.x); float D = length(P) / (0.94 + 0.04 * sin(6 * A)); return 0.85 * (1 - smoothstep(0.78, 1.0, D));")
     n.set_editor_property("output_type", T1)
     n.set_editor_property("inputs", [structure(unreal.CustomInput, input_name="UV")])
     noir = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -450, -100)
     noir.set_editor_property("constant", unreal.LinearColor(0.004, 0.006, 0.02, 1.0))
+    lueur = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -450, -300)
+    lueur.set_editor_property("constant", unreal.LinearColor(0.003, 0.012, 0.045, 1.0))
     if not (MEL.connect_material_expressions(uv, "", n, "UV") and MEL.connect_material_property(n, "", unreal.MaterialProperty.MP_OPACITY)
-            and MEL.connect_material_property(noir, "", unreal.MaterialProperty.MP_BASE_COLOR)):
+            and MEL.connect_material_property(noir, "", unreal.MaterialProperty.MP_BASE_COLOR)
+            and MEL.connect_material_property(lueur, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)):
         raise RuntimeError("liaison M_Ombre")
     MEL.recompile_material(mat)
     EAL.save_loaded_asset(mat)

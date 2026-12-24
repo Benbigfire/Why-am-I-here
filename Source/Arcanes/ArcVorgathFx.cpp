@@ -38,6 +38,30 @@ UInstancedStaticMeshComponent* AArcDragonBreath::Pieces(const TCHAR* Piece, cons
 	return I;
 }
 
+AArcFx* AArcDragonBreath::Show(UWorld* World, const FVector& Origin, const std::vector<ArcVorgath::FMark>& Marks, float Late)
+{
+	float Longest = 0.f;
+	for (const ArcVorgath::FMark& K : Marks) Longest = FMath::Max(Longest, K.Delay + K.Life);
+	AArcFx* Fx = Longest > Late ? AArcFx::Spawn(World, Origin, Longest) : nullptr;
+	if (!Fx) return nullptr;
+	const FLinearColor Color = ArcLisible::Danger, Dark(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);
+	for (const ArcVorgath::FMark& K : Marks)
+	{
+		const float Delay = FMath::Max(0.f, K.Delay - Late), Life = K.Life + K.Delay - Late - Delay;
+		if (Life < 0.05f) continue;
+		const FVector At(K.X - Origin.X, K.Y - Origin.Y, K.bChevron ? 5.f : K.bDark ? 0.f : 3.f);
+		const FVector Dir = FRotator(0.f, K.Yaw, 0.f).Vector();
+		const FVector Size = K.bChevron ? FVector(K.Long / 100.f, K.Width / 100.f, 0.9f) : FVector(K.bDark ? 0.04f : 0.12f, K.Width / 100.f, K.Long / 100.f);
+		FArcFxPart& Part = Fx->Add(K.bChevron ? TEXT("chevron") : TEXT("segment"), At, Size, K.bDark ? Dark : Color, K.bDark ? 0.3f : 1.5f, Life, Delay);
+		Part.Rot = K.bChevron ? FRotator(0.f, K.Yaw, 0.f) : FRotationMatrix::MakeFromZX(Dir, FVector::UpVector).Rotator();
+		Part.From = K.bChevron ? 0.4f : 0.88f;
+		Part.Grow = FMath::Min(1.f, 0.12f / Life);
+		Part.To = 1.f;
+		if (!K.bDark) Part.GlowEnd = 2.5f;
+	}
+	return Fx;
+}
+
 AArcDragonBreath* AArcDragonBreath::Start(AArcBossDragon* InDragon, const ArcVorgath::FBreath& InBreath, double FireAt)
 {
 	UWorld* W = InDragon ? InDragon->GetWorld() : nullptr;
@@ -56,25 +80,7 @@ AArcDragonBreath* AArcDragonBreath::Start(AArcBossDragon* InDragon, const ArcVor
 	std::vector<ArcVorgath::FMark> Marks;
 	ArcVorgath::Marks(InBreath, Marks);
 	const FVector Origin(InBreath.bSky ? InBreath.A.X : InBreath.From.X, InBreath.bSky ? InBreath.A.Y : InBreath.From.Y, InBreath.Ground + 4.f);
-	if (AArcFx* Fx = AArcFx::Spawn(W, Origin, InBreath.Warn() + InBreath.Sweep()))
-	{
-		const FLinearColor Color = ArcLisible::Danger, Dark(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);
-		for (const ArcVorgath::FMark& K : Marks)
-		{
-			const float Delay = FMath::Max(0.f, K.Delay - Late), Life = K.Life + K.Delay - Late - Delay;
-			if (Life < 0.05f) continue;
-			const FVector At(K.X - Origin.X, K.Y - Origin.Y, K.bChevron ? 5.f : K.bDark ? 0.f : 3.f);
-			const FVector Dir = FRotator(0.f, K.Yaw, 0.f).Vector();
-			const FVector Size = K.bChevron ? FVector(K.Long / 100.f, K.Width / 100.f, 0.9f) : FVector(K.bDark ? 0.04f : 0.12f, K.Width / 100.f, K.Long / 100.f);
-			FArcFxPart& Part = Fx->Add(K.bChevron ? TEXT("chevron") : TEXT("segment"), At, Size, K.bDark ? Dark : Color, K.bDark ? 0.3f : 1.5f, Life, Delay);
-			Part.Rot = K.bChevron ? FRotator(0.f, K.Yaw, 0.f) : FRotationMatrix::MakeFromZX(Dir, FVector::UpVector).Rotator();
-			Part.From = K.bChevron ? 0.4f : 0.88f;
-			Part.Grow = FMath::Min(1.f, 0.12f / Life);
-			Part.To = 1.f;
-			if (!K.bDark) Part.GlowEnd = 2.5f;
-		}
-		F->Warning = Fx;
-	}
+	F->Warning = Show(W, Origin, Marks, Late);
 	ArcSound::Play(InDragon, EArcSfx::Warn, InDragon->GetActorLocation(), 0.8f);
 
 	// même ordre que ArcVorgath::EPuff ; lueur basse : plus forte, elle efface les plis de la pâte

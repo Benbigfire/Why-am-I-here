@@ -16,6 +16,13 @@ namespace
 	{
 		for (const ArcMap::FSpot& P : AArcArena::Plan().Shown(Room, ArcCouchFrame::WallShown)) Out.Add({ P.X, P.Y, P.Z });
 	}
+
+	float AspectOf(const UWorld* World)
+	{
+		FVector2D View(1920.f, 1080.f);
+		if (const UGameViewportClient* VC = World ? World->GetGameViewport() : nullptr) VC->GetViewportSize(View);
+		return View.X > 1.f && View.Y > 1.f ? float(View.X / View.Y) : 16.f / 9.f;
+	}
 }
 
 FRotator FArcRoomView::Rotation() { return FRotator(-ArcCouchFrame::PitchDeg, ArcCouchFrame::YawDeg, 0.f); }
@@ -30,9 +37,7 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 {
 	FArcRoomView V;
 	if (Heroes.Num() == 0) return V;
-	FVector2D View(1920.f, 1080.f);
-	if (const UGameViewportClient* VC = World ? World->GetGameViewport() : nullptr) VC->GetViewportSize(View);
-	const float Aspect = View.X > 1.f && View.Y > 1.f ? float(View.X / View.Y) : 16.f / 9.f;
+	const float Aspect = AspectOf(World);
 
 	const int32 Room = AArcArena::RoomAt(Heroes[0]);
 	TArray<ArcCouchFrame::FPoint> Pts;
@@ -63,25 +68,37 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	V.Dist = F.Dist;
 	V.bPlaced = true;
+	return V;
+}
+
+void FArcRoomView::ClearBossBar(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want)
+{
 	// Vorgath, posé au fond de la salle : sa tête reste sous sa barre de vie
 	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
 	const AArcBossDragon* Dragon = G ? Cast<AArcBossDragon>(G->Boss.Get()) : nullptr;
-	if (Dragon && !Dragon->IsDead() && Dragon->GetDragonState() == EArcDragonState::Ground && AArcArena::RoomAt(Dragon->GetActorLocation()) == Room)
+	const bool bUp = Dragon && !Dragon->IsDead() && Dragon->GetDragonState() == EArcDragonState::Ground && AArcArena::RoomAt(Dragon->GetActorLocation()) == AArcArena::RoomAt(Heroes[0]);
+	if (bUp)
 	{
-		const FVector Top = Dragon->GetActorLocation() + Dragon->GetActorForwardVector() * ArcVorgath::HeadAhead;
-		TArray<ArcCouchFrame::FPoint> Feet;
-		for (const FVector& P : Heroes) Feet.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
-		F = ArcBossFrame::UnderBar(F, { float(Top.X), float(Top.Y), AArcArena::FloorHeight(Dragon->GetActorLocation()) + ArcVorgath::HeadTop }, Feet.GetData(), Feet.Num(), Aspect);
-		V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
-		V.Dist = F.Dist;
+		BossHead = Dragon->GetActorLocation() + Dragon->GetActorForwardVector() * ArcVorgath::HeadAhead;
+		BossHead.Z = AArcArena::FloorHeight(Dragon->GetActorLocation()) + ArcVorgath::HeadTop;
 	}
-	return V;
+	// envolé, on garde sa dernière place le temps de redescendre
+	Lift.Step(bUp, DeltaSeconds);
+	if (!Lift.IsOn()) return;
+	TArray<ArcCouchFrame::FPoint> Feet;
+	for (const FVector& P : Heroes) Feet.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
+	const ArcCouchFrame::FFrame Low{ { float(Want.Center.X), float(Want.Center.Y), float(Want.Center.Z) }, Want.Dist };
+	const ArcCouchFrame::FFrame High = ArcBossFrame::UnderBar(Low, { float(BossHead.X), float(BossHead.Y), float(BossHead.Z) }, Feet.GetData(), Feet.Num(), AspectOf(World));
+	const ArcCouchFrame::FFrame F = ArcBossFrame::Mix(Low, High, Lift.Way);
+	Want.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
+	Want.Dist = F.Dist;
 }
 
 void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds)
 {
-	const FArcRoomView Want = Frame(World, Heroes);
+	FArcRoomView Want = Frame(World, Heroes);
 	if (!Want.bPlaced) return;
+	ClearBossBar(World, Heroes, DeltaSeconds, Want);
 	// Partie lancée, étage changé, tout le groupe déplacé d'un coup : la caméra se pose, sans traverser la tour.
 	bool bJump = !bPlaced || (Age < 3.f && Heroes.Num() != Last.Num());
 	if (!bJump && Heroes.Num() == Last.Num())

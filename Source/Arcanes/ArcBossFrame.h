@@ -10,6 +10,36 @@ namespace ArcBossFrame
 	constexpr float FeetLow = 0.8f;   // les héros restent au-dessus des sorts et des panneaux
 	constexpr float MaxBack = 1.3f;   // recul au plus
 
+	constexpr float RiseTime = 1.2f;  // la caméra se lève quand il se pose
+	constexpr float FallTime = 2.2f;  // et revient quand il s'envole, sans à-coup
+
+	/** De 0 (vue ordinaire) à 1 (vue levée), sans départ ni arrêt brusques. */
+	struct FLift
+	{
+		float Way = 0.f, Speed = 0.f;
+
+		void Step(bool bUp, float Dt)
+		{
+			// ressort amorti juste ce qu'il faut : même s'il change d'avis en route, la vitesse ne saute jamais
+			const float Goal = bUp ? 1.f : 0.f, W = 6.f / (bUp ? RiseTime : FallTime);
+			for (float Left = std::fmin(Dt, 0.25f); Left > 0.f; Left -= 0.01f)
+			{
+				const float H = std::fmin(Left, 0.01f);
+				Speed += (W * W * (Goal - Way) - 2.f * W * Speed) * H;
+				Way += Speed * H;
+			}
+			if (!bUp && Way < 0.002f && std::fabs(Speed) < 0.01f) { Way = 0.f; Speed = 0.f; }
+		}
+		bool IsOn() const { return Way > 0.f; }
+	};
+
+	/** Entre deux cadrages de même angle qui montrent un héros, tous le montrent. */
+	inline ArcCouchFrame::FFrame Mix(const ArcCouchFrame::FFrame& A, const ArcCouchFrame::FFrame& B, float K)
+	{
+		K = std::fmin(std::fmax(K, 0.f), 1.f);
+		return { { A.Center.X + (B.Center.X - A.Center.X) * K, A.Center.Y + (B.Center.Y - A.Center.Y) * K, A.Center.Z + (B.Center.Z - A.Center.Z) * K }, A.Dist + (B.Dist - A.Dist) * K };
+	}
+
 	/** Head : le haut de sa tête. Heroes : leurs pieds. */
 	inline ArcCouchFrame::FFrame UnderBar(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint& Head, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, ArcCouchFrame::FAngle View = {})
 	{

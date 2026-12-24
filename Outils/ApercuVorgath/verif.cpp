@@ -143,6 +143,70 @@ int main(int Argc, char** Argv)
 	printf("jet : %d souffles ; %d points de la zone oubliés, %d touchés dehors, %d touchés avant son passage ; %d fuites dans une autre salle, %d feux au sol trop près d'un mur ; bande du ciel la plus courte %.0f\n", Shots, Miss, Out, Early, Leak, Fires, Least);
 	Bad += Miss || Out || Early || Leak || Fires;
 
+	// Coups au contact : l'annonce reste dans la salle et montre bien tout ce que le coup touche.
+	int Hits = 0, Past = 0, Hole = 0, Walls = 0;
+	for (const auto& MP : Maps)
+	{
+		const FMap& M = *MP; const FRect R = M.Box[BossRoom]; Rng = 31;
+		for (int k = 0; k < 60; ++k)
+		{
+			FPt Here; do Here = { R.X0 + (R.X1 - R.X0) * Rnd(), R.Y0 + (R.Y1 - R.Y0) * Rnd() }; while (!M.Free(Here.X, Here.Y, Body));
+			const EMove Mv = k % 4 == 0 ? EMove::Morsure : k % 4 == 1 ? EMove::GriffeG : k % 4 == 2 ? EMove::GriffeD : EMove::Queue; const float Yaw = Rnd() * 360;
+			std::vector<FMark> Mk; Walls += StrikeMarks(M, Mv, Here, Yaw, Mk); ++Hits;
+			for (const FMark& X : Mk) for (float L : { 0.f, 0.5f, 1.f }) { const float S = X.bChevron ? 0 : L; Past += !Inside(M, { X.X + std::cos(X.Yaw * Rad) * X.Long * S, X.Y + std::sin(X.Yaw * Rad) * X.Long * S }, 25.f); }
+			for (float X = Here.X - 750; X < Here.X + 750; X += 50) for (float Y = Here.Y - 750; Y < Here.Y + 750; Y += 50)
+			{
+				if (!Reaches(Mv, Here, Yaw, { X, Y }, -60.f) || !M.LineFree(Here, { X, Y }, 20.f) || !Inside(M, { X, Y }, -20.f) || Gap(Here, { X, Y }) < 60) continue;
+				// dans le contour : sur son rayon, un bord passe plus loin que lui
+				const float Way = std::atan2(Y - Here.Y, X - Here.X), D = Gap(Here, { X, Y }); bool bOut = false;
+				for (const FMark& K : Mk)
+				{
+					if (K.bChevron || K.bDark) continue;
+					const float Ux = std::cos(Way), Uy = std::sin(Way), Vx = std::cos(K.Yaw * Rad), Vy = std::sin(K.Yaw * Rad), Det = Ux * Vy - Uy * Vx;
+					if (std::fabs(Det) < 1e-3f) continue;
+					const float Px = K.X - Here.X, Py = K.Y - Here.Y, T = (Px * Vy - Py * Vx) / Det, L = (Px * Uy - Py * Ux) / Det;
+					bOut |= T > D - 15 && L > -3 && L < K.Long + 3;
+				}
+				Hole += !bOut;
+			}
+		}
+	}
+	printf("coups au contact : %d annonces, dont %d coupées par un mur ; %d morceaux dans une autre salle, %d points touchés hors de l'annonce\n", Hits, Walls, Past, Hole);
+	Bad += Past || Hole;
+
+	// Boules de feu contre un mur : jusqu'où elles montent.
+	float Top = 0;
+	for (const auto& MP : Maps)
+	{
+		const FMap& M = *MP; const FRect R = M.Box[BossRoom]; Rng = 9; std::vector<FPuff> Pf;
+		for (int k = 0; k < 20; ++k)
+		{
+			FPt Here; do Here = { R.X0 + (R.X1 - R.X0) * Rnd(), R.Y0 + (R.Y1 - R.Y0) * Rnd() }; while (!M.Free(Here.X, Here.Y, Body));
+			const FBreath B = GroundBreath(M, Here, Rnd() * 360, EMove::BalaieD, 0);
+			for (float T = 0; T < B.Sweep() + JetFly + JetFade; T += 0.05f)
+			{
+				const FPt E = B.End(T); const float L = Gap(E, Here); if (L < 560) continue;
+				Jet(B, T, Here.X + (E.X - Here.X) / L * 440, Here.Y + (E.Y - Here.Y) / L * 440, 330, Pf);
+				for (const FPuff& P : Pf) if (P.Kind != EPuff::Fumee && !IsAlong(P.Kind) && M.WallGap(P.X, P.Y) < P.Size * 51) Top = std::max(Top, P.Z + P.Size * 51);
+			}
+		}
+	}
+	printf("boules de feu contre un mur : au plus %.0f cm de haut\n", Top);
+
+	// La caméra se lève et redescend sans à-coup : vitesse d'une image à l'autre, pour 10 m d'écart, avec l'adoucissement d'ArcRoomView.
+	for (int Eased = 0; Eased < 2; ++Eased)
+	{
+		ArcBossFrame::FLift Lift; float Cam = 0, Old = 0, Jerk[2] = {}, Fast = 0; const float H = 1.f / 60;
+		for (int i = 0; i < 900; ++i)
+		{
+			const bool bUp = i > 60 && i < 460; Lift.Step(bUp, H);
+			const float Was = Cam; Cam += ((Eased ? Lift.Way : float(bUp)) * 1000 - Cam) * std::min(1.f, H * 3.5f);
+			const float V = (Cam - Was) / H; Jerk[i >= 460] = std::max(Jerk[i >= 460], std::fabs(V - Old)); Fast = std::max(Fast, std::fabs(V)); Old = V;
+		}
+		printf("caméra %s : à-coup au plus de %.0f cm/s en une image quand il se pose, %.0f quand il s'envole ; au plus vite %.0f cm/s\n", Eased ? "maintenant" : "avant     ", Jerk[0], Jerk[1], Fast);
+		if (Eased) Bad += Jerk[0] > 150 || Jerk[1] > 100;
+	}
+
 	// La tête de Vorgath sous sa barre de vie, et aucun héros perdu, où qu'ils soient dans la salle.
 	for (float Aspect : { 16.f / 9.f, 1.6f })
 	{

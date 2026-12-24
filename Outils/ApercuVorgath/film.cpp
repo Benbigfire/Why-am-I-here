@@ -52,7 +52,7 @@ int main(int Argc, char** Argv)
 	std::vector<ArcCouchFrame::FPoint> Pts;
 	for (const FPt& P : M.Outline(BossRoom)) { Pts.push_back({ P.X, P.Y, Floor }); if (P.X > C.X) Pts.push_back({ P.X, P.Y, Floor + ArcCouchFrame::WallShown }); }
 	const ArcCouchFrame::FFrame Whole = ArcCouchFrame::Fit(Pts.data(), int(Pts.size()), 16.f / 9.f);
-	ArcCouchFrame::FFrame Cam = Whole; bool bCam = false;
+	ArcCouchFrame::FFrame Cam = Whole; bool bCam = false; ArcBossFrame::FLift CamLift;
 
 	FHeroSim Heroes[3] = { { "mage", H::Mage, "trait", "boule_feu", 820, {}, M.Safe({ R.X1 - 80, R.Y0 + 80 }, 70) }, { "guerrier", H::Guerrier, "taille", "tourbillon", 330, {}, M.Safe({ C.X + 100, C.Y + 250 }, 60) }, { "archer", H::Archer, "tir", "tir", 950, {}, M.Safe({ C.X - 550, C.Y + 750 }, 60) } };
 	for (FHeroSim& X : Heroes) { X.An.Reset(X.Kind); X.Cd = 0.6f + Rnd(); }
@@ -143,7 +143,8 @@ int main(int Argc, char** Argv)
 		// caméra du jeu : elle suit le groupe à moitié
 		ArcCouchFrame::FPoint G[3]; for (int i = 0; i < 3; ++i) G[i] = { Heroes[i].P.X, Heroes[i].P.Y, Floor };
 		ArcCouchFrame::FFrame Want = ArcCouchFrame::Near(Whole, G, 3, 16.f / 9.f);
-		if (T > Down && !bOldCam) Want = ArcBossFrame::UnderBar(Want, { Here.X + std::cos(Yaw * Rad) * HeadAhead, Here.Y + std::sin(Yaw * Rad) * HeadAhead, Floor + HeadTop }, G, 3, 16.f / 9.f);
+		CamLift.Step(T > Down && !bOldCam, Dt);
+		if (CamLift.IsOn()) Want = ArcBossFrame::Mix(Want, ArcBossFrame::UnderBar(Want, { Here.X + std::cos(Yaw * Rad) * HeadAhead, Here.Y + std::sin(Yaw * Rad) * HeadAhead, Floor + HeadTop }, G, 3, 16.f / 9.f), CamLift.Way);
 		 const float K = bCam ? 1 - std::exp(-2.5f * Dt) : 1.f; bCam = true;
 		Cam.Center.X += (Want.Center.X - Cam.Center.X) * K; Cam.Center.Y += (Want.Center.Y - Cam.Center.Y) * K; Cam.Center.Z = Want.Center.Z; Cam.Dist += (Want.Dist - Cam.Dist) * K;
 
@@ -164,6 +165,10 @@ int main(int Argc, char** Argv)
 		printf("],\"m\":["); bFirst = true;
 		// annonces : celle du souffle, ou le cercle et la part de tarte des coups
 		if (Th.IsJet()) { for (const FMark& K2 : Marks) if (Th.T >= K2.Delay && Th.T < K2.Delay + K2.Life) { printf("%s[%d,%.0f,%.0f,%.1f,%.0f,%.0f,%.2f]", bFirst ? "" : ",", K2.bChevron ? 1 : K2.bDark ? 2 : 0, K2.X, K2.Y, K2.Yaw, K2.Width, K2.Long, std::min(1.f, 0.4f + (Th.T - K2.Delay) * 6)); bFirst = false; } }
+		else if (std::vector<FMark> Cut; Th.Exists() ? StrikeMarks(M, Th.M, Th.At, Th.Yaw, Cut) : T >= Sky - 1.2f && T < Down && RoundMarks(M, Landing, 600, 2.f, Cut))
+		{
+			for (const FMark& K2 : Cut) if (Th.T >= K2.Delay) { printf("%s[%d,%.0f,%.0f,%.1f,%.0f,%.0f,1]", bFirst ? "" : ",", K2.bChevron ? 1 : K2.bDark ? 2 : 0, K2.X, K2.Y, K2.Yaw, K2.Width, K2.Long); bFirst = false; }
+		}
 		else if (Th.Exists() || (T >= Sky - 1.2f && T < Down))
 		{
 			const bool bClaw = Th.M == EMove::GriffeG || Th.M == EMove::GriffeD; const float Ra = !Th.Exists() ? 600 : bClaw ? ClawRange : Th.M == EMove::Queue ? TailRadius : BiteRadius;

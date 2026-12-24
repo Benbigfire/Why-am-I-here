@@ -185,6 +185,7 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* Skip = MakeAction(TEXT("Passer"));
 	UInputAction* PauseA = MakeAction(TEXT("Pause"));
 	UInputAction* MapA = MakeAction(TEXT("Carte"));
+	UInputAction* SheetA = MakeAction(TEXT("Fiche"));
 	UInputAction* StopM = MakeAction(TEXT("StopMotion"));
 	UInputAction* CouchA = MakeAction(TEXT("CouchCoop"));
 
@@ -230,6 +231,8 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(Skip, EKeys::Enter);
 	MapKey(PauseA, EKeys::Escape); MapKey(PauseA, EKeys::Gamepad_Special_Right);
 	PauseA->bTriggerWhenPaused = true; // aussi pendant le choix des cartes
+	MapKey(SheetA, EKeys::C); MapKey(SheetA, EKeys::Right);
+	SheetA->bTriggerWhenPaused = true; // lire sa fiche pendant qu'un autre choisit
 	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_DPad_Down);
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
@@ -288,6 +291,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(PauseA, ETriggerEvent::Started, this, &AArcPlayerController::OnPause);
 	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
 	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
+	EIC->BindAction(SheetA, ETriggerEvent::Started, this, &AArcPlayerController::OnSheet);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
 }
 
@@ -443,6 +447,12 @@ void AArcPlayerController::MovePadCard(int32 Step)
 	NotePad();
 	const int32 N = GetSharedHUD()->NumCards();
 	if (N > 0) PadCard = (FMath::Clamp(PadCard, 0, N - 1) + Step + N) % N;
+}
+
+void AArcPlayerController::TurnSheet(int32 Step)
+{
+	if (InIntro() || IsMyMenuOpen() || UArcMenu::IsOpen(this)) return;
+	if (AArcHUD* HUD = GetSharedHUD()) HUD->TurnSheet(GetHero(), Step);
 }
 
 void AArcPlayerController::OnPadUp()

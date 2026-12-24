@@ -80,6 +80,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	else if (ClassName == TEXT("parade")) Parade(PC, H);
 	else if (ClassName == TEXT("icones")) Icons(PC, H);
 	else if (ClassName.StartsWith(TEXT("choix"))) Choices(PC, H);
+	else if (ClassName.StartsWith(TEXT("fiche"))) Sheets(PC, H);
 	else if (!bCoop) Solo(PC, H);
 	else if (HasAuthority() && GetNetMode() != NM_Client) Host(PC, H);
 	else Guest(PC, H);

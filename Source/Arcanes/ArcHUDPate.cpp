@@ -238,15 +238,15 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 	Say(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Me->GetHealth()), FMath::CeilToInt(Me->GetMaxHealth())), Bx + 150 * U, By + 24 * U, 25.f * U, UiBone, 0.5f, true);
 
 	const float Ey = By + 54.f * U;
-	Piece(TEXT("barre_xp"), Bx, Ey, 300.f * U, 34.f * U);
-	Fill(Bx + 7 * U, Ey + 6 * U, 286.f * U, 22.f * U, Me->GetXPPct(), UiLime);
-	Say(FString::Printf(TEXT("%d / %d XP"), Me->GetXP(), Me->XPToNext()), Bx + 150 * U, Ey + 17 * U, 19.f * U, UiBone, 0.5f, true);
+	Piece(TEXT("barre_xp"), Bx, Ey, 300.f * U, 20.f * U);
+	Fill(Bx + 5 * U, Ey + 4 * U, 290.f * U, 12.f * U, Me->GetXPPct(), UiLime);
 
 	Piece(TEXT("niveau"), 184.f * U, 158.f * U, 66.f * U, 66.f * U);
 	Say(FString::FromInt(Me->GetLevel()), 217.f * U, 191.f * U, 32.f * U, UiBone, 0.5f, true);
 
-	// effets en cours : logo, nom, une bille par seconde restante
-	float Sy = Ey + 62.f * U;
+	// effets en cours : un logo et ses secondes, côte à côte
+	float Sy = Ey + 52.f * U;
+	float Sx = 58.f * U;
 	if (UArcStatusComponent* St = Me->GetStatus())
 	{
 		for (const FArcStatusEntry& E : St->GetAll())
@@ -254,12 +254,11 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 			const float Rem = St->Remaining(E.Type);
 			if (Rem <= 0.f || (E.Type == EArcStatus::Wet && Me->IsInWater())) continue;
 			const FLinearColor C = Arc::StatusUiColor(E.Type);
-			Icon(FName(*Arc::StatusIcon(E.Type)), 58.f * U, Sy, 46.f * U, C);
-			Say(Arc::StatusName(E.Type), 88.f * U, Sy - 11 * U, 21.f * U, C, 0.f, true);
-			const int32 Left = FMath::CeilToInt32(Rem);
-			Balls(89.f * U, Sy + 13 * U, 13.f * U, FMath::Min(Left, 10), FMath::Min(Left, 10), C);
-			Sy += 54.f * U;
+			Icon(FName(*Arc::StatusIcon(E.Type)), Sx, Sy, 46.f * U, C);
+			Say(FString::FromInt(FMath::CeilToInt32(Rem)), Sx + 17 * U, Sy + 17 * U, 21.f * U, UiBone, 0.5f, true);
+			Sx += 54.f * U;
 		}
+		if (Sx > 60.f * U) Sy += 48.f * U;
 	}
 	if (Me->IsInDeepWater())
 	{
@@ -292,9 +291,13 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 	if (bPad)
 	{
 		const float Rx = Mx - (ArcSkill::Has(*Me) ? 488.f : 338.f) * U; // la compétence de classe prend la place voisine
-		Key(TEXT("A"), Rx, Cy + 72.f * U);
-		Say(TEXT("Roulade"), Rx, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
-		if (Me->IsAutoCasting()) Say(TEXT("Sorts automatiques"), Mx, Cy - 116 * U, 23.f * U, UiGold, 0.5f, true);
+		if (HelpAge < 30.f)
+		{
+			// le temps de l'apprendre
+			Key(TEXT("A"), Rx, Cy + 72.f * U);
+			Say(TEXT("Roulade"), Rx, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
+		}
+		if (Me->IsAutoCasting()) Say(TEXT("AUTO"), Mx + 204 * U, Cy - 87 * U, 19.f * U, UiGold, 0.f, true);
 	}
 
 	DrawGuard(Me, Mx - 363 * U, Cy, 74.f * U, bPad, 72.f * U, 1.f);

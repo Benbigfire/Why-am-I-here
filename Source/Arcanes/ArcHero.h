@@ -123,6 +123,7 @@ public:
 	/** Dégâts affichés = dégâts réels du héros. */
 	float ShownDamageScale() const { return DamageScale() * Kit.DamageMul; }
 	const TArray<FName>& GetEquipped() const { return Equipped; }
+	const TArray<FName>& GetUpgrades() const { return Upgrades; }
 	bool NeedsClassChoice() const { return !bClassChosen; }
 	FLinearColor GetPlayerColor() const { return SlotColor(PlayerSlot); }
 	static FLinearColor SlotColor(uint8 Slot);

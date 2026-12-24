@@ -142,6 +142,10 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastText(FVector Loc, const FString& Text, FLinearColor Color, bool bBig);
 
+	/** Dégâts reçus : chaque écran garde ceux de ses joueurs. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastDamage(class AArcCharacterBase* Victim, FVector Loc, float Amount, FLinearColor Color, class AArcCharacterBase* By, bool bDot);
+
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastAnnounce(const FString& Title, const FString& Sub, FLinearColor Color);
 

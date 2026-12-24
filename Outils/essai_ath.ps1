@@ -5,6 +5,7 @@
 #   .\Outils\essai_ath.ps1 -Classes parade -Fps 10   le meme, comme sur une machine qui saccade
 #   .\Outils\essai_ath.ps1 -Classes choix1,choix2,choix4   cartes de capacite et compteur, seul, a deux, a quatre (canape)
 #   .\Outils\essai_ath.ps1 -Classes icones           les 51 ameliorations sur leur carte, trois par trois
+#   .\Outils\essai_ath.ps1 -Classes fiche1,fiche3,fiche4   la fiche du personnage et l'ecran en plein combat
 #   -Ensemble 2 : deux parties a la fois
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
 param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$Ensemble = 1, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)

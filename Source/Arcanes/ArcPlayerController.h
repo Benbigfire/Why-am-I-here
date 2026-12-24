@@ -1,6 +1,6 @@
 // Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
 // Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
-// le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique.
+// le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique, vers la droite ouvre la fiche (C au clavier).
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
 #pragma once
 
@@ -90,8 +90,11 @@ private:
 	void OnGuardStop(const FInputActionValue& V);
 	void OnPadGuardStart(const FInputActionValue& V);
 	void MovePadCard(int32 Step);
-	void OnPadLeft() { MovePadCard(-1); }
-	void OnPadRight() { MovePadCard(1); }
+	void OnPadLeft() { IsMyMenuOpen() ? MovePadCard(-1) : TurnSheet(-1); }
+	void OnPadRight() { IsMyMenuOpen() ? MovePadCard(1) : TurnSheet(1); }
+	/** Fiche du personnage : ouvrir, tourner la page, fermer. */
+	void TurnSheet(int32 Step);
+	void OnSheet() { TurnSheet(1); }
 	void OnPadUp();
 	/** Les cartes affichées attendent le choix de ce joueur. */
 	bool IsMyMenuOpen() const;

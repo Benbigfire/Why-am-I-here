@@ -49,6 +49,14 @@ UMaterialInterface* UArcModel::Clay()
 	return LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Modeles/M_Argile.M_Argile"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 
+void UArcModel::ForEachDef(const TCHAR* Model, TFunctionRef<void(const TCHAR* Piece, const TCHAR* Parent, const FVector& Pivot)> Fn)
+{
+	for (const FArcPieceDef& D : PieceDefs)
+	{
+		if (FCString::Strcmp(D.Model, Model) == 0) Fn(D.Piece, D.Parent, D.Pivot);
+	}
+}
+
 UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR* Model, float InScale)
 {
 	UMaterialInterface* Mat = Clay();

@@ -5545,6 +5545,1538 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "parures/parures_guerrier.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 0,
+   "objets": [
+    {
+     "nom": "belier",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.135
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.4584
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "elan",
+     "parent": "jambe_g",
+     "pivot_parent_m": [
+      0.1891,
+      0.081,
+      0.2701
+     ],
+     "pivot_monde_m": [
+      0.3916,
+      0.0405,
+      0.2701
+     ],
+     "triangles": 240,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "elan_2",
+     "parent": "jambe_d",
+     "pivot_parent_m": [
+      -0.1891,
+      0.081,
+      0.2701
+     ],
+     "pivot_monde_m": [
+      -0.3916,
+      0.0405,
+      0.2701
+     ],
+     "triangles": 240,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "charge_ardente",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0,
+      0.027,
+      0.4456
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.027,
+      1.769
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "charge_ardente_2",
+     "parent": "jambe_g",
+     "pivot_parent_m": [
+      0.081,
+      0.054,
+      0.108
+     ],
+     "pivot_monde_m": [
+      0.2836,
+      0.0135,
+      0.108
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "charge_ardente_3",
+     "parent": "jambe_d",
+     "pivot_parent_m": [
+      -0.081,
+      0.054,
+      0.108
+     ],
+     "pivot_monde_m": [
+      -0.2836,
+      0.0135,
+      0.108
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tempete_lames",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.4591
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.4591
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "lames_folles",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.8372
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.8372
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "cyclone",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.108
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.108
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "marteau",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.2971,
+      0.5672,
+      1.0533
+     ],
+     "pivot_monde_m": [
+      0.2971,
+      0.5672,
+      1.0533
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "ricochet",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.6752,
+      0.5942,
+      1.7555
+     ],
+     "pivot_monde_m": [
+      0.6752,
+      0.5942,
+      1.7555
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "retour",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.027,
+      0.6752
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.027,
+      0.6752
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "marteau_foudre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.6617,
+      0.6077,
+      1.5529
+     ],
+     "pivot_monde_m": [
+      0.6617,
+      0.6077,
+      1.5529
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "ralliement",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.3241,
+      0.4861,
+      1.1613
+     ],
+     "pivot_monde_m": [
+      -0.3241,
+      0.4861,
+      1.1613
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "soif_sang",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.4051
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.7285
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "cri_givre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.4321,
+      0.0405,
+      0.7832
+     ],
+     "pivot_monde_m": [
+      0.4321,
+      0.0405,
+      0.7832
+     ],
+     "triangles": 120,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "cri_givre_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.4321,
+      0.0405,
+      0.7832
+     ],
+     "pivot_monde_m": [
+      -0.4321,
+      0.0405,
+      0.7832
+     ],
+     "triangles": 120,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_feu",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6212,
+      -0.1891,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_froid",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6212,
+      -0.1891,
+      0.5672
+     ],
+     "triangles": 899,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_foudre",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6212,
+      -0.1891,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_eau",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6212,
+      -0.1891,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_poison",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6212,
+      -0.1891,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8372,
+      0.162,
+      1.1613
+     ],
+     "pivot_monde_m": [
+      0.8372,
+      0.162,
+      1.1613
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8642,
+      0.027,
+      1.5664
+     ],
+     "pivot_monde_m": [
+      0.8642,
+      0.027,
+      1.5664
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8372,
+      0.162,
+      1.1613
+     ],
+     "pivot_monde_m": [
+      -0.8372,
+      0.162,
+      1.1613
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8642,
+      0.027,
+      1.5664
+     ],
+     "pivot_monde_m": [
+      -0.8642,
+      0.027,
+      1.5664
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    }
+   ]
+  },
+  {
+   "fichier": "parures/parures_mage.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 0,
+   "objets": [
+    {
+     "nom": "arc_fourchu",
+     "parent": "bras_g",
+     "pivot_parent_m": [
+      0.1321,
+      -0.0396,
+      0.0529
+     ],
+     "pivot_monde_m": [
+      0.6079,
+      -0.3039,
+      0.6079
+     ],
+     "triangles": 418,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "surcharge",
+     "parent": "bras_g",
+     "pivot_parent_m": [
+      0.1321,
+      -0.0529,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.6079,
+      -0.3171,
+      0.555
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arc_givre",
+     "parent": "bras_g",
+     "pivot_parent_m": [
+      0.1057,
+      -0.0396,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.5814,
+      -0.3039,
+      0.555
+     ],
+     "triangles": 200,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "orage",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.6871,
+      0.185,
+      0.74
+     ],
+     "pivot_monde_m": [
+      0.6871,
+      0.1718,
+      1.9293
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "deluge",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.6871,
+      0.185,
+      0.4757
+     ],
+     "pivot_monde_m": [
+      0.6871,
+      0.1718,
+      1.665
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "nuage_chasseur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.6871,
+      0.185,
+      0.74
+     ],
+     "pivot_monde_m": [
+      0.6871,
+      0.1718,
+      1.9293
+     ],
+     "triangles": 418,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "nuage_fidele",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.6871,
+      0.185,
+      0.74
+     ],
+     "pivot_monde_m": [
+      0.6871,
+      0.1718,
+      1.9293
+     ],
+     "triangles": 418,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "sol_ardent",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0793
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0793
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "eclats_feu",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.6607
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.6607
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "soleil_lent",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.6871,
+      1.2554
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.6871,
+      1.2554
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "sillage",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.3964,
+      0.1321
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.3964,
+      0.1321
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_pas",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.3964,
+      0.7268
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.3964,
+      0.7268
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "pas_braise",
+     "parent": "jambe_g",
+     "pivot_parent_m": [
+      0.1586,
+      -0.1321,
+      0.0793
+     ],
+     "pivot_monde_m": [
+      0.3171,
+      -0.2907,
+      0.0793
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "pas_braise_2",
+     "parent": "jambe_d",
+     "pivot_parent_m": [
+      -0.1586,
+      -0.1321,
+      0.0793
+     ],
+     "pivot_monde_m": [
+      -0.3171,
+      -0.2907,
+      0.0793
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_feu",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.5946,
+      -0.2379,
+      0.6343
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_froid",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.5946,
+      -0.2379,
+      0.6343
+     ],
+     "triangles": 816,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_foudre",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.5946,
+      -0.2379,
+      0.6343
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_eau",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.5946,
+      -0.2379,
+      0.6343
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_poison",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.5946,
+      -0.2379,
+      0.6343
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8193,
+      0.1586,
+      1.1364
+     ],
+     "pivot_monde_m": [
+      0.8193,
+      0.1586,
+      1.1364
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8457,
+      0.0264,
+      1.5329
+     ],
+     "pivot_monde_m": [
+      0.8457,
+      0.0264,
+      1.5329
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8193,
+      0.1586,
+      1.1364
+     ],
+     "pivot_monde_m": [
+      -0.8193,
+      0.1586,
+      1.1364
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8457,
+      0.0264,
+      1.5329
+     ],
+     "pivot_monde_m": [
+      -0.8457,
+      0.0264,
+      1.5329
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    }
+   ]
+  },
+  {
+   "fichier": "parures/parures_clerc.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 0,
+   "objets": [
+    {
+     "nom": "raz_maree",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "ressac",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "vague_lumiere",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.2971
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.2971
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "purification",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.2296
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.4854
+     ],
+     "triangles": 418,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "armure_foi",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.4186,
+      0.0,
+      0.7427
+     ],
+     "pivot_monde_m": [
+      0.4186,
+      0.0,
+      0.7427
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "armure_foi_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.4186,
+      0.0,
+      0.7427
+     ],
+     "pivot_monde_m": [
+      -0.4186,
+      0.0,
+      0.7427
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "resurrection",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.4456,
+      0.8102
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.4456,
+      0.8102
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "priere_vengeresse",
+     "parent": "tete",
+     "pivot_parent_m": [
+      -0.0405,
+      0.0,
+      0.7022
+     ],
+     "pivot_monde_m": [
+      -0.0405,
+      0.0,
+      1.958
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "marteau_sacre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.5942,
+      0.9453
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.5942,
+      0.9453
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "trio_sacre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.6347,
+      0.7427
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.6347,
+      0.7427
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "jugement",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.7562,
+      1.1343
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.7562,
+      1.1343
+     ],
+     "triangles": 418,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "orbite",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.6752
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.6752
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "sanctuaire_errant",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0405
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0405
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "dernier_jugement",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.5401,
+      0.5672,
+      0.9453
+     ],
+     "pivot_monde_m": [
+      0.5401,
+      0.5672,
+      0.9453
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bastion",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.2701
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.2701
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_feu",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6077,
+      -0.2026,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_froid",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6077,
+      -0.2026,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_foudre",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6077,
+      -0.2026,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_eau",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6077,
+      -0.2026,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_poison",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.6077,
+      -0.2026,
+      0.5672
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8372,
+      0.162,
+      1.1883
+     ],
+     "pivot_monde_m": [
+      0.8372,
+      0.162,
+      1.1883
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8642,
+      0.027,
+      1.5934
+     ],
+     "pivot_monde_m": [
+      0.8642,
+      0.027,
+      1.5934
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8372,
+      0.162,
+      1.1883
+     ],
+     "pivot_monde_m": [
+      -0.8372,
+      0.162,
+      1.1883
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8642,
+      0.027,
+      1.5934
+     ],
+     "pivot_monde_m": [
+      -0.8642,
+      0.027,
+      1.5934
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    }
+   ]
+  },
+  {
+   "fichier": "parures/parures_archer.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 0,
+   "objets": [
+    {
+     "nom": "salve_givre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.108,
+      0.4861,
+      0.8372
+     ],
+     "pivot_monde_m": [
+      -0.108,
+      0.4861,
+      0.8372
+     ],
+     "triangles": 372,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "echo_givre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.7427
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.7427
+     ],
+     "triangles": 120,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "trait_orage",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.162,
+      0.4861,
+      0.8102
+     ],
+     "pivot_monde_m": [
+      -0.162,
+      0.4861,
+      0.8102
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "grappe",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.4726
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.4726
+     ],
+     "triangles": 700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "napalm",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.5672,
+      0.108,
+      0.4051
+     ],
+     "pivot_monde_m": [
+      -0.5672,
+      0.108,
+      0.4051
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "aspirante",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.6212,
+      0.2971,
+      0.5672
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      0.2971,
+      0.5672
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "trois_nappes",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.5672,
+      0.4321
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.5672,
+      0.4321
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "incendiaire",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.4051,
+      0.4591,
+      0.6077
+     ],
+     "pivot_monde_m": [
+      0.4051,
+      0.4591,
+      0.6077
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "venin",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      -0.0135,
+      0.8642
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      0.8642
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "averse_errante",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.5131,
+      0.5672
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.5131,
+      0.5672
+     ],
+     "triangles": 588,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "pluie_chasse",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.5131,
+      0.081,
+      0.8912
+     ],
+     "pivot_monde_m": [
+      -0.5131,
+      0.081,
+      0.8912
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "pluie_feu",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.0,
+      0.5672,
+      0.8372
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.5672,
+      0.8372
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_feu",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.7022,
+      -0.3781,
+      0.6482
+     ],
+     "triangles": 899,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_froid",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.7022,
+      -0.3781,
+      0.6482
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_foudre",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.7022,
+      -0.3781,
+      0.6482
+     ],
+     "triangles": 899,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_eau",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.7022,
+      -0.3781,
+      0.6482
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "arme_poison",
+     "parent": "arme",
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.7022,
+      -0.3781,
+      0.6482
+     ],
+     "triangles": 900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.8912,
+      0.162,
+      1.2153
+     ],
+     "pivot_monde_m": [
+      0.8912,
+      0.162,
+      1.2153
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.9182,
+      0.027,
+      1.6204
+     ],
+     "pivot_monde_m": [
+      0.9182,
+      0.027,
+      1.6204
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_glas_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.8912,
+      0.162,
+      1.2153
+     ],
+     "pivot_monde_m": [
+      -0.8912,
+      0.162,
+      1.2153
+     ],
+     "triangles": 419,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "double_tonnerre_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.9182,
+      0.027,
+      1.6204
+     ],
+     "pivot_monde_m": [
+      -0.9182,
+      0.027,
+      1.6204
+     ],
+     "triangles": 420,
+     "visible_au_depart": false
+    }
+   ]
   }
  ]
 }

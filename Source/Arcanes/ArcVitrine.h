@@ -3,6 +3,7 @@
 //   <classe><n>  : la vraie capacité n (0-4) de guerrier, mage, clerc ou archer, lancée par un héros
 //   zone<n>      : la zone EArcZoneKind n      | burst<n> / ring<n> / beam<n> : effet pour l'élément EArcElement n
 //   <amélioration> : le sort avec cette amélioration, sur deux groupes d'ennemis (noms : ArcUpgrades.cpp, ex. echo_givre)
+//   tenue-<amélioration>+<amélioration>+<élément> : le héros habillé, sans attaque (ex. tenue-belier+elan+feu)
 //   souffle, alerte, alerteligne, pilier, plouf, crachat, fumee
 #pragma once
 

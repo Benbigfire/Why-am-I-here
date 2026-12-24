@@ -116,6 +116,11 @@ void AArcVitrine::Play(const FString& Name)
 		A.Id = TEXT("crachat"); A.Form = EArcForm::Projectile; A.Speed = 900; A.Size = 30; A.Element = EArcElement::Poison; A.Color = Arc::ElementColor(EArcElement::Poison); A.Life = 2;
 		AArcProjectile::Launch(W, A, Home + FVector(60, 0, 25), FVector(1, 0, 0), H);
 	}
+	else if (Name.StartsWith(TEXT("tenue-")))
+	{
+		H->DebugWear(Name.Mid(6));
+		H->TeleportTo(Home + Aim * 0.7f, FRotator(0.f, 150.f, 0.f), false, true); // au centre de l'image, de trois quarts face
+	}
 	else if (PlayUpgrade(H, FName(*Name), Ground)) {}
 	else
 	{

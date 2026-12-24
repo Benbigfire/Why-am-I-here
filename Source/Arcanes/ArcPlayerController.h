@@ -51,6 +51,7 @@ public:
 	UFUNCTION(Exec) void Arc_Objet(const FString& Id);
 	UFUNCTION(Exec) void Arc_Boss(const FString& Which);
 	UFUNCTION(Exec) void Arc_Classe(const FString& Id);
+	UFUNCTION(Exec) void Arc_Parure(const FString& List);
 	UFUNCTION(Exec) void Arc_Heberger();
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
 	UFUNCTION(Exec) void Arc_Intro();

@@ -460,7 +460,7 @@ void AArcHero::SetPadAssist(bool bAim, bool bCast)
 
 FVector AArcHero::StickOrForward() const
 {
-	const FVector S(StickMove.Y, StickMove.X, 0.f); // écran = monde (caméra regarde vers +X)
+	const FVector S(StickMove.Y, StickMove.X, 0.f); // déjà ramené au monde
 	return S.SizeSquared() > 0.04f ? S.GetSafeNormal() : GetActorForwardVector().GetSafeNormal2D();
 }
 

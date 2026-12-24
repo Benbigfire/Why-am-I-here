@@ -336,7 +336,7 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 	}
 	else if (bGamepadAim)
 	{
-		// Le stick droit vise dans sa direction ; écran = monde (caméra regarde vers +X).
+		// Le stick droit vise dans sa direction, déjà ramenée au monde (X : +Y, Y : +X).
 		FVector2D S = AimStick;
 		if (!bStickAim)
 		{
@@ -479,7 +479,7 @@ void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 			MovePadCard(S.X > 0.f ? 1 : -1);
 		}
 	}
-	if (AArcHero* H = GetHero()) H->SetStickMove(S);
+	if (AArcHero* H = GetHero()) H->SetStickMove(FArcRoomView::StickToWorld(S));
 }
 
 void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
@@ -492,7 +492,7 @@ void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
 void AArcPlayerController::OnStickAim(const FInputActionValue& V)
 {
 	const FVector2D S = V.Get<FVector2D>();
-	AimStick = FVector2D(S.X, -S.Y); // Unreal livre le stick droit avec la verticale inversée (stick gauche : non)
+	AimStick = FArcRoomView::StickToWorld(FVector2D(S.X, -S.Y)); // Unreal livre le stick droit avec la verticale inversée (stick gauche : non)
 	LastStickAim = GetWorld()->GetTimeSeconds();
 	LastPad = LastStickAim;
 }

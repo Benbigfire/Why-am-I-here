@@ -16,6 +16,8 @@ struct ARCANES_API FArcRoomView
 	/** Le même cadrage, tout de suite. */
 	static FArcRoomView Frame(const UWorld* World, const TArray<FVector>& Heroes);
 	static FRotator Rotation();
+	/** Stick poussé sur l'écran (droite, haut) -> direction au sol, dans le même ordre (monde +Y, monde +X). */
+	static FVector2D StickToWorld(const FVector2D& S);
 	FVector Eye() const { return Center - Rotation().Vector() * Dist; }
 
 private:

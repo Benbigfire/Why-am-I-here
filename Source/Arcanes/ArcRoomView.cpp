@@ -23,7 +23,13 @@ namespace
 	}
 }
 
-FRotator FArcRoomView::Rotation() { return FRotator(-ArcCouchFrame::PitchDeg, 0.f, 0.f); }
+FRotator FArcRoomView::Rotation() { return FRotator(-ArcCouchFrame::PitchDeg, ArcCouchFrame::YawDeg, 0.f); }
+
+FVector2D FArcRoomView::StickToWorld(const FVector2D& S)
+{
+	const double C = FMath::Cos(FMath::DegreesToRadians(double(ArcCouchFrame::YawDeg))), N = FMath::Sin(FMath::DegreesToRadians(double(ArcCouchFrame::YawDeg)));
+	return FVector2D(S.X * C + S.Y * N, S.Y * C - S.X * N);
+}
 
 FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Heroes)
 {

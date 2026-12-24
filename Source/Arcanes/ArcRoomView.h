@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcBossFrame.h"
 
 struct ARCANES_API FArcRoomView
 {
@@ -21,6 +22,11 @@ struct ARCANES_API FArcRoomView
 	FVector Eye() const { return Center - Rotation().Vector() * Dist; }
 
 private:
+	/** Lève le cadrage voulu pour que la tête d'un grand boss ne passe pas derrière sa barre de vie. */
+	void ClearBossBar(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want);
+
+	ArcBossFrame::FLift Lift;
+	FVector BossHead = FVector::ZeroVector;
 	bool bPlaced = false;
 	/** Où étaient les héros à l'image d'avant, et depuis combien de temps la caméra a été posée d'un coup. */
 	TArray<FVector> Last;

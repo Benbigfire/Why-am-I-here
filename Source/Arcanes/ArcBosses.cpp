@@ -471,15 +471,31 @@ void AArcBossDragon::TickBreath(float Dt)
 
 // ----- Au sol -----
 
-void AArcBossDragon::MulticastClaw_Implementation(FVector Loc, float Yaw, float Seconds)
+void AArcBossDragon::MulticastWarn_Implementation(FVector Loc, float Yaw, uint8 Move)
 {
-	ArcPeint::Secteur(GetWorld(), Loc, Yaw, ArcVorgath::ClawRange, ArcVorgath::ClawAngle, Seconds, ArcLisible::Danger);
+	std::vector<ArcVorgath::FMark> Marks;
+	const ArcVorgath::EMove M = ArcVorgath::EMove(Move);
+	if (ArcVorgath::StrikeMarks(AArcArena::Plan(), M, { float(Loc.X), float(Loc.Y) }, Yaw, Marks))
+	{
+		AArcDragonBreath::Show(GetWorld(), Loc + FVector(0, 0, 4), Marks); // coupée aux murs
+		return;
+	}
+	const float Warn = ArcVorgath::WarnOf(M);
+	if (M == ArcVorgath::EMove::Queue) AArcFx::Telegraph(GetWorld(), Loc, ArcVorgath::TailRadius, Warn);
+	else if (M == ArcVorgath::EMove::Morsure) AArcFx::Telegraph(GetWorld(), Loc + FRotator(0, Yaw, 0).Vector() * ArcVorgath::BiteAhead, ArcVorgath::BiteRadius, Warn);
+	else ArcPeint::Secteur(GetWorld(), Loc, Yaw + (M == ArcVorgath::EMove::GriffeD ? ArcVorgath::ClawSide : -ArcVorgath::ClawSide), ArcVorgath::ClawRange, ArcVorgath::ClawAngle, Warn, ArcLisible::Danger);
+}
+
+void AArcBossDragon::MulticastWarnLanding_Implementation(FVector Loc, float Radius, float Seconds)
+{
+	std::vector<ArcVorgath::FMark> Marks;
+	if (ArcVorgath::RoundMarks(AArcArena::Plan(), { float(Loc.X), float(Loc.Y) }, Radius, Seconds, Marks)) AArcDragonBreath::Show(GetWorld(), Loc + FVector(0, 0, 4), Marks);
+	else AArcFx::Telegraph(GetWorld(), Loc, Radius, Seconds);
 }
 
 void AArcBossDragon::Strike(ArcVorgath::EMove Move)
 {
 	using ArcVorgath::EMove;
-	AArcGameState* GS = ArcRules::GS(this);
 	UWorld* W = GetWorld();
 	const FVector Here = ArcRules::GroundPoint(W, GetActorLocation());
 	const float Yaw = GetActorRotation().Yaw, Warn = ArcVorgath::WarnOf(Move);
@@ -498,17 +514,15 @@ void AArcBossDragon::Strike(ArcVorgath::EMove Move)
 	{
 	case EMove::Morsure:
 		Anim->ServerPlay(EArcMonsterAct::DragonMorsure, Warn);
-		if (GS) GS->MulticastTelegraph(Bite, ArcVorgath::BiteRadius, Warn);
 		break;
 	case EMove::Queue:
 		Anim->ServerPlay(EArcMonsterAct::DragonQueue, Warn);
-		if (GS) GS->MulticastTelegraph(Here, ArcVorgath::TailRadius, Warn);
 		break;
 	default:
 		Anim->ServerPlay(Move == EMove::GriffeG ? EArcMonsterAct::DragonGriffeG : EArcMonsterAct::DragonGriffeD, Warn);
-		MulticastClaw(Here, ClawYaw, Warn);
 		break;
 	}
+	MulticastWarn(Here, Yaw, uint8(Move));
 
 	const float DM = DamageMul;
 	FTimerHandle Handle;
@@ -627,7 +641,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 			StateTime = 0.f;
 			if (GS)
 			{
-				GS->MulticastTelegraph(LandPoint, 600.f, 1.8f);
+				MulticastWarnLanding(LandPoint, 600.f, 1.8f);
 				GS->MulticastAnnounce(TEXT("Vorgath plonge !"), TEXT("C'est le moment de frapper"), FLinearColor(1.f, 0.45f, 0.1f));
 			}
 		}

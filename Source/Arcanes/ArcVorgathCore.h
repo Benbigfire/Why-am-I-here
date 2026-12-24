@@ -87,6 +87,10 @@ namespace ArcVorgath
 	/** Un morceau de l'annonce au sol. Chacun s'efface quand le jet l'a dépassé. */
 	struct FMark { bool bChevron, bDark; float X, Y, Yaw, Width, Long, Delay, Life; };
 	void Marks(const FBreath& B, std::vector<FMark>& Out);
+	/** Annonce d'un coup au contact (morsure, griffes, queue), coupée aux murs de la salle. Faux : aucun mur ne la touche. */
+	bool StrikeMarks(const ArcMap::FMap& Map, EMove M, FPt Here, float Yaw, std::vector<FMark>& Out);
+	/** Annonce ronde : là où il va se poser. */
+	bool RoundMarks(const ArcMap::FMap& Map, FPt Here, float Radius, float Life, std::vector<FMark>& Out);
 
 	/** Un feu laissé au sol, At secondes après le début du jet, une fois qu'il est passé. */
 	struct FEmber { FPt P; float R, At; };

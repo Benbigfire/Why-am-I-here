@@ -124,7 +124,11 @@ private:
 	void StopBreath();
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastClaw(FVector Loc, float Yaw, float Seconds);
+	void MulticastWarn(FVector Loc, float Yaw, uint8 Move);
+
+	/** Là où il va se poser. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastWarnLanding(FVector Loc, float Radius, float Seconds);
 
 	UFUNCTION()
 	void OnRep_Breath();

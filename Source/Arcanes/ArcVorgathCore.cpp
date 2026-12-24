@@ -28,9 +28,9 @@ namespace ArcVorgath
 		/** Distance au premier mur de la salle dans cette direction, Most au plus. */
 		float ToWall(const ArcMap::FMap& Map, int Room, FPt P, float Yaw, float Most)
 		{
-			for (float D = 0.f; D < Most; D += 15.f)
+			for (float D = 0.f; D < Most; D += 6.f)
 			{
-				const FPt Q = Ahead(P, Yaw, D + 15.f);
+				const FPt Q = Ahead(P, Yaw, D + 6.f);
 				if (Map.RoomAt(Q.X, Q.Y) != Room || Map.WallGap(Q.X, Q.Y) < 0.f) return D;
 			}
 			return Most;
@@ -242,6 +242,97 @@ namespace ArcVorgath
 		}
 	}
 
+	namespace
+	{
+		/** Des parts autour de Here, de Near(lacet) à Far(lacet), chacune arrêtée au premier mur. Vrai si un mur en coupe une. */
+		template <class FNear, class FFar>
+		bool Fan(const ArcMap::FMap& Map, FPt Here, float First, float Angle, int N, int Arrows, float Life, FNear Near, FFar Far, std::vector<FMark>& Out)
+		{
+			const int Room = Map.RoomAt(Here.X, Here.Y);
+			const float Step = Angle / N;
+			auto Line = [&](FPt P, FPt Q) { if (Dist(P, Q) > 3.f) Out.push_back({ false, false, P.X, P.Y, YawTo(P, Q), 12.f, Dist(P, Q), 0.f, Life }); };
+			auto To = [&](float Yaw) { return ToWall(Map, Room, Here, Yaw, Far(Yaw)); };
+			bool bCut = false;
+			for (int i = 0; i < N; ++i)
+			{
+				const float A = First + Step * i, B = A + Step, M = A + Step * 0.5f;
+				const float FarA = To(A), FarB = To(B), NearA = Near(A), NearB = Near(B);
+				bCut |= FarA < Far(A) - 1.f;
+				const float F = std::min({ FarA, FarB, To(M) }), Start = std::max(Near(M), F * 0.12f);
+				// les parts s'élargissent vers le bord : deux longueurs, sinon la pointe serait un gros tas
+				const float Chord = 2.f * F * std::sin(Step * 0.5f * Deg), Cut = std::max(Start, F * 0.55f);
+				const FPt P = Ahead(Here, M, Cut), Q = Ahead(Here, M, Start);
+				if (F - Cut > 10.f) Out.push_back({ false, true, P.X, P.Y, M, Chord * 0.86f, (F - Cut) * 0.97f, 0.f, Life });
+				if (Cut - Start > 10.f) Out.push_back({ false, true, Q.X, Q.Y, M, Chord * 0.46f, Cut - Start, 0.f, Life });
+				if (FarA > NearA && FarB > NearB)
+				{
+					// un coin de la salle entre les deux : le bord va jusqu'au fond
+					float Yaws[5] = { A, A + Step * 0.25f, M, A + Step * 0.75f, B }, Fars[5];
+					for (int k = 0; k < 5; ++k) Fars[k] = To(Yaws[k]);
+					int From = 0;
+					for (int k = 1; k < 5; ++k)
+					{
+						const float Flat = Mix(FarA, FarB, k * 0.25f);
+						if (k < 4 && std::fabs(Fars[k] - Flat) < 5.f && std::fabs(Fars[k] - Fars[k - 1]) < 25.f) continue;
+						FPt Start0 = Ahead(Here, Yaws[From], Fars[From]);
+						if (std::fabs(Fars[k] - Fars[k - 1]) >= 25.f)
+						{
+							// l'angle d'un mur : on cherche où la vue passe d'un côté à l'autre
+							float Y0 = Yaws[k - 1], F0 = Fars[k - 1], Y1 = Yaws[k], F1 = Fars[k];
+							for (int n = 0; n < 5; ++n)
+							{
+								const float Y = (Y0 + Y1) * 0.5f, V = To(Y);
+								if (std::fabs(V - F0) < std::fabs(V - F1)) { Y0 = Y; F0 = V; } else { Y1 = Y; F1 = V; }
+							}
+							const FPt P0 = Ahead(Here, Y0, F0), P1 = Ahead(Here, Y1, F1);
+							Line(Start0, P0);
+							Line(P0, P1);
+							Start0 = P1;
+						}
+						Line(Start0, Ahead(Here, Yaws[k], Fars[k]));
+						From = k;
+					}
+					if (NearA > 1.f || NearB > 1.f) Line(Ahead(Here, A, NearA), Ahead(Here, B, NearB));
+				}
+			}
+			// les chevrons gagnent le bord : ils disent quand le coup arrive
+			for (int i = 0; i < Arrows; ++i) for (int k = 0; k < 2; ++k)
+			{
+				const float A = First + Angle * (i + 0.5f) / Arrows, F = To(A), Delay = Life * (0.2f + 0.35f * k);
+				const FPt P = Ahead(Here, A, Mix(Near(A), F, k ? 0.8f : 0.5f));
+				if (F - Near(A) > 180.f) Out.push_back({ true, false, P.X, P.Y, A, 110.f, 80.f, Delay, Life - Delay });
+			}
+			return bCut;
+		}
+	}
+
+	bool StrikeMarks(const ArcMap::FMap& Map, EMove M, FPt Here, float Yaw, std::vector<FMark>& Out)
+	{
+		Out.clear();
+		const float Life = WarnOf(M);
+		if (M == EMove::Queue) return RoundMarks(Map, Here, TailRadius, Life, Out);
+		auto None = [](float) { return 0.f; };
+		if (M == EMove::GriffeG || M == EMove::GriffeD)
+		{
+			const float Mid = Yaw + (M == EMove::GriffeD ? ClawSide : -ClawSide), First = Mid - ClawAngle * 0.5f;
+			const bool bCut = Fan(Map, Here, First, ClawAngle, 9, 3, Life, None, [](float) { return ClawRange; }, Out);
+			const int Room = Map.RoomAt(Here.X, Here.Y);
+			for (float Edge : { First, First + ClawAngle }) Out.push_back({ false, false, Here.X, Here.Y, Edge, 12.f, ToWall(Map, Room, Here, Edge, ClawRange), 0.f, Life });
+			return bCut;
+		}
+		// Morsure : un rond devant lui, vu de lui, pour que rien ne se dessine derrière un mur
+		const float Open = std::asin(BiteRadius / BiteAhead) / Deg - 0.1f;
+		auto Half = [=](float A) { const float S = BiteAhead * std::sin(Turn(Yaw, A) * Deg); return std::sqrt(std::max(0.f, BiteRadius * BiteRadius - S * S)); };
+		auto Mid = [=](float A) { return BiteAhead * std::cos(Turn(Yaw, A) * Deg); };
+		return Fan(Map, Here, Yaw - Open, 2.f * Open, 14, 3, Life, [=](float A) { return Mid(A) - Half(A); }, [=](float A) { return Mid(A) + Half(A); }, Out);
+	}
+
+	bool RoundMarks(const ArcMap::FMap& Map, FPt Here, float Radius, float Life, std::vector<FMark>& Out)
+	{
+		Out.clear();
+		return Fan(Map, Here, 0.f, 360.f, 22, 6, Life, [](float) { return 0.f; }, [=](float) { return Radius; }, Out);
+	}
+
 	void Jet(const FBreath& B, float T, float MouthX, float MouthY, float MouthZ, std::vector<FPuff>& Out)
 	{
 		Out.clear();
@@ -256,7 +347,9 @@ namespace ArcVorgath
 			// la bande du ciel est plus large que le bout du jet au sol, sauf contre un mur
 			const float Aim = n / JetRate / Sweep, Far = B.bSky ? 1.35f * std::max(0.5f, (B.SideAt(Aim, 1.f) + B.SideAt(Aim, -1.f)) / SkyWidth) : 1.f;
 			const float K = std::min(1.f, Age / JetFly), U = Clamp((Age - JetFly) / JetFade, 0.f, 1.f);
-			const float Wide = Mix(0.6f, 2.7f * Far, std::pow(K, 0.8f));
+			// contre un mur, des boules plus petites et plus basses : elles ne passent pas par-dessus
+			const bool bWall = !B.bSky && B.ReachAt(YawTo(B.From, E)) < BreathRange - 20.f;
+			const float Wide = Mix(0.6f, 2.7f * Far * (bWall ? 0.7f : 1.f), std::pow(K, 0.8f)), Rise = bWall ? 15.f : 110.f;
 			const float Loose = std::min(1.f, K * 1.6f); // serré et lisse à la gueule, bouillonnant au bout
 			const float Size = Wide * (1.f + (0.36f * Hash(n, 1.f) - 0.18f) * Loose) * (1.f + 0.15f * U) * (1.f - U * U);
 			if (Size < 0.05f) continue;
@@ -268,7 +361,7 @@ namespace ArcVorgath
 			FPuff P;
 			P.X = MouthX + X * Run - Y / L * Off;
 			P.Y = MouthY + Y * Run + X / L * Off;
-			P.Z = Mix(MouthZ, Low, Fall) + (Hash(n, 3.f) - 0.5f) * Wide * 22.f * Loose + 110.f * U;
+			P.Z = Mix(MouthZ, Low, Fall) + (Hash(n, 3.f) - 0.5f) * Wide * 22.f * Loose + Rise * U;
 			P.Size = Size;
 			P.Yaw = std::atan2(Y, X) / Deg + 40.f * (Hash(n, 4.f) - 0.5f);
 			P.Pitch = -(300.f * Age + 360.f * Hash(n, 5.f)); // il roule vers l'avant
@@ -299,7 +392,7 @@ namespace ArcVorgath
 			{
 				FPuff S = P;
 				S.Kind = EPuff::Fumee;
-				S.Z += 90.f + 160.f * U;
+				S.Z += bWall ? 40.f : 90.f + 160.f * U;
 				S.Size = 1.5f * std::sin(U * 3.14159f);
 				if (S.Size > 0.05f) Out.push_back(S);
 			}

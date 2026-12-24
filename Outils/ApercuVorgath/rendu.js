@@ -17,7 +17,7 @@ const files={}, load=async f=>files[f]??=(await L.loadAsync('/art/'+f+'.glb')).s
 // décor
 const ARG=[.9,.97,1.15], MAT=[[1,1,1],ARG.map(a=>a*1.6),[1.2,1.2,1.1],ARG,[1.5,1.8,2.5],ARG.map(a=>a*1.09)].map(t=>clay(t,.75));
 const groups={}; for(const i of D.items)(groups[i[0]+'#'+i[8]]??=[]).push(i);
-for(const k in groups){ const g=groups[k], sc=await load('decor/'+g[0][0]); sc.updateMatrixWorld(true);
+for(const k in groups){ const g=groups[k], sc=await load((g[0][0]==='nuage'?'effets/':'decor/')+g[0][0]); sc.updateMatrixWorld(true);
   sc.traverse(o=>{ if(!o.isMesh)return; const m=new T.InstancedMesh(o.geometry,MAT[g[0][8]],g.length); g.forEach((i,n)=>m.setMatrixAt(n,new M4().compose(P(i[1],i[2],i[3]),Q((180-i[4])*rad),new T.Vector3(i[5],i[7],i[6])).multiply(o.matrixWorld))); m.receiveShadow=true; m.castShadow=!/^(dalle|sol|pave)/.test(g[0][0]); m.frustumCulled=false; S.add(m); }); }
 const Mid=P(D.images[0].c[0],D.images[0].c[1],D.sol);
 { const f=new T.Mesh(new T.PlaneGeometry(90,90),new T.MeshStandardMaterial({color:'#0a0b0e',roughness:1})); f.rotation.x=-Math.PI/2; f.position.copy(Mid); f.position.y-=.35; S.add(f); }

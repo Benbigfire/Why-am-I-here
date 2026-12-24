@@ -2,8 +2,9 @@
 //   AArcPeinture : ce qu'ils ont en commun (sortir de la toile, marcher, frapper en cône, disparaître en couleurs).
 //   AArcCavalier : il charge, se fatigue, puis frappe en cône à droite ou à gauche. À la moitié de sa vie, son cheval s'écroule ;
 //                  à pied, il pleure des flaques d'eau et s'assomme une fois sur quatre avec sa propre lance.
-//   AArcCri      : il court dans tous les sens et n'a qu'une attaque, le cri existentiel, devant lui.
-//   AArcCopie    : l'autoportrait du peintre. Pinceau qui change d'élément, mâchoires, jet de peinture, protection.
+//   AArcCri      : il court dans tous les sens et pousse le cri existentiel devant lui ; de temps en temps, un grand cri touche toute la salle.
+//   AArcCopie    : l'autoportrait du peintre. Pinceau qui change d'élément, mâchoires, jet de peinture, protection,
+//                  vague de peinture ; elle se téléporte quand elle perd trop de vie d'un coup.
 // Le chef d'orchestre est dans ArcPeintre.h, les toiles et la caméra dans ArcGalerie.h.
 #pragma once
 
@@ -26,6 +27,8 @@ namespace ArcPeint
 	FVector JetAt(const FVector& A, const FVector& B, float Flight, float T);
 	/** Un personnage redevient de la peinture. */
 	void Couleurs(UWorld* W, const FVector& Loc, float Radius);
+	/** Rouleau de peinture qui avance tout droit sur Length, avec sa traînée au sol. */
+	void Vague(UWorld* W, const FVector& Loc, float Yaw, float Length, float Width, float Speed, const FLinearColor& Color);
 	/** Mâchoires de peinture qui claquent au sol après Delay secondes. */
 	void Machoires(UWorld* W, const FVector& Loc, float Radius, float Delay, const FLinearColor& Color);
 }
@@ -59,6 +62,9 @@ public:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastMachoires(FVector Loc, float Radius, float Delay, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastVague(FVector Loc, float Yaw, float Length, float Width, float Speed, FLinearColor Color);
 
 protected:
 	virtual void ThinkAI(float Dt) override;
@@ -168,10 +174,14 @@ protected:
 
 private:
 	void Scream();
+	void GreatScream();
 
 	FVector RunTo = FVector::ZeroVector;
 	float RunLeft = 0.f;
 	float ScreamCd = 2.f;
+	float GreatCd = 8.f;
+	bool bGreat = false;     // le souffle en cours est celui du grand cri
+	bool bToldGreat = false; // le grand cri n'est expliqué qu'une fois
 	float MoveLeft = 0.f;   // > 0 : il prend son souffle
 	float AfterLeft = 0.f;  // il vide ses poumons sur place
 	float ScreamYaw = 0.f;
@@ -186,7 +196,9 @@ enum class EArcCopieMove : uint8
 	Pinceau,
 	Machoires,
 	Jet,       // la peinture descend sur une proie prise dans les mâchoires
-	Protege
+	Protege,
+	Vague,     // il lance un rouleau de peinture tout droit
+	Disparait  // il va réapparaître contre un héros
 };
 
 UCLASS()
@@ -215,6 +227,12 @@ private:
 	void AimJet();
 	void LandJet();
 	void NextColor();
+	void AimWave(const FVector& At);
+	void LaunchWave();
+	void RollWave(float Dt);     // la vague avance et touche chacun une fois
+	void CountLosses();          // la vie perdue dans les dernières secondes
+	void StartBlink();
+	void LandBlink();
 
 	UPROPERTY(Replicated)
 	EArcCopieMove Current = EArcCopieMove::Marche;
@@ -232,4 +250,17 @@ private:
 	FVector JetAt = FVector::ZeroVector;
 	TArray<TWeakObjectPtr<AArcCharacterBase>> Bitten;
 	TWeakObjectPtr<AArcCharacterBase> JetPrey;
+
+	float WaveCd = 4.f;
+	float WaveFront = -1.f;      // >= 0 : la vague roule, et voilà sa distance parcourue
+	float WaveLength = 0.f;
+	FVector WaveFrom = FVector::ZeroVector;
+	FVector WaveDir = FVector::ForwardVector;
+	EArcElement WaveElement = EArcElement::Fire;
+	TSet<TWeakObjectPtr<AArcCharacterBase>> Soaked;
+
+	TArray<FVector2D> Losses;    // X : quand, Y : combien
+	float LastLife = 0.f;
+	bool bHurtBadly = false;     // elle se téléporte dès la fin de son geste
+	FVector BlinkAt = FVector::ZeroVector;
 };

@@ -23,6 +23,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
 
 	bool IsNecro() const;
+	/** Charge d'avance les corps qu'il relèvera : sinon le jeu accroche au premier de chaque sorte. Sur chaque machine. */
+	void Prepare();
 	/** Il a un sort qui lève des serviteurs : le nécromancien, ou le musicien avec sa Danse macabre. */
 	bool HasTroop() const;
 	bool IsFlying() const;
@@ -52,6 +54,7 @@ public:
 	void MulticastBite(FVector_NetQuantize At, float Yaw, float Size);
 
 private:
+	TArray<TSharedPtr<struct FStreamableHandle>> Bodies;
 	UFUNCTION(Server, Reliable)
 	void ServerCommand(AArcCharacterBase* Enemy);
 

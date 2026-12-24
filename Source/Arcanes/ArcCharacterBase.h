@@ -38,6 +38,8 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	using ACharacter::SetBase;
+	virtual void SetBase(FMovementBaseInterfaceData* Under, const FName BoneName = NAME_None, bool bNotifyActor = true) override;
 
 	// ----- Combat (serveur) -----
 	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source);

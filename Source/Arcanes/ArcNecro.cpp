@@ -70,6 +70,14 @@ AArcHero* UArcNecro::Hero() const
 	return Cast<AArcHero>(GetOwner());
 }
 
+void UArcNecro::Prepare()
+{
+	if (Bodies.Num() > 0 || GetNetMode() == NM_DedicatedServer || !HasTroop()) return;
+	for (const TCHAR* Look : { TEXT("danseuse_morte"), TEXT("danseur_mort") }) Bodies.Add(UArcModel::Preload(Look));
+	if (!IsNecro()) return;
+	for (const TCHAR* Look : { TEXT("zombie_gobelin"), TEXT("zombie_gobelin_champion"), TEXT("zombie_squelette"), TEXT("zombie_squelette_champion"), TEXT("zombie_armure"), TEXT("zombie_armure_champion"), TEXT("zombie_ogre"), TEXT("zombie_ogre_champion"), TEXT("zombie_follet"), TEXT("zombie_mutant"), TEXT("zombie_anguille"), TEXT("zombie_guerrier"), TEXT("zombie_archer"), TEXT("zombie_clerc"), TEXT("zombie_mage") }) Bodies.Add(UArcModel::Preload(Look));
+}
+
 bool UArcNecro::IsNecro() const
 {
 	const AArcHero* H = Hero();

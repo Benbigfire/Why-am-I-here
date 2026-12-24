@@ -337,7 +337,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		// il sèche, attise ce qui brûle, et chahute ce qui vole
 		if (HasStatus(EArcStatus::Wet) && !bInWater) Status->Remove(EArcStatus::Wet);
 		if (HasStatus(EArcStatus::Burning)) AddStatus(EArcStatus::Burning, Status->Remaining(EArcStatus::Burning) + 2.f);
-		if (bHovering && !bBoss && Source)
+		if (bHovering && !bBoss && BaseSpeed > 0.f && Source) // une tentacule est ancrée : lancée en l'air, elle traverserait le sol
 		{
 			const FVector Away = (GetActorLocation() - Source->GetActorLocation()).GetSafeNormal2D();
 			LaunchCharacter(Away * 650.f + FVector(0, 0, 60.f), true, true);
@@ -596,6 +596,14 @@ void AArcCharacterBase::UpdateMovementSpeed()
 	if (!CanAct()) K = 0.f;
 	M->MaxWalkSpeed = BaseSpeed * K;
 	M->MaxFlySpeed = bHovering ? BaseSpeed * K : BaseSpeed * K * (bAquatic ? 1.2f : 0.55f);
+}
+
+void AArcCharacterBase::SetBase(FMovementBaseInterfaceData* Under, const FName BoneName, bool bNotifyActor)
+{
+	// Le décor est construit par chaque machine : l'invité ne reconnaît pas le sol de l'hôte et jetait ses corrections de position.
+	// Rien ne bouge sous les pieds ici, seule une créature compte encore comme appui.
+	const bool bCreature = Under && Under->IsValid() && Cast<APawn>(Under->GetMovementBaseObjectOwner());
+	Super::SetBase(bCreature ? Under : nullptr, bCreature ? BoneName : FName(), bNotifyActor);
 }
 
 void AArcCharacterBase::UpdateWater(float Dt)

@@ -146,6 +146,7 @@ void AArcHero::RebuildKit()
 	Kit = ArcData::BuildKit(ClassId, Spells.Num() > 0 ? Spells : C->Start, Upgrades, Equipped, BaseElement);
 	Relics->ApplyTo(Kit);
 	Music->ApplyTo(Kit);
+	Necro->Prepare();
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;

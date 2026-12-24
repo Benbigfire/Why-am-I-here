@@ -228,7 +228,7 @@ namespace
 			C.Color = FLinearColor(0.75f, 0.3f, 0.06f); C.Trim = FLinearColor(0.05f, 0.55f, 0.5f);
 
 			// Deux modes, LT pour changer (ArcMusic) : l'accord n'utilise que le rayon et le rythme, les notes tout le reste.
-			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 6, TEXT("Donne du rythme à tous les alliés proches."));
+			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 9, TEXT("Donne du rythme à tous les alliés proches."));
 			A0.Windup = 0.15f;
 			A0.Radius = 900; A0.bHasSelfStatus = true; A0.SelfStatus = EArcStatus::Haste; A0.SelfStatusDur = 3.5f;
 			A0.Speed = 1250; A0.Size = 24; A0.Life = 1.8f; A0.Count = 2; A0.SpreadDeg = 50; A0.Homing = 420; A0.Color = FLinearColor(1.f, 0.5f, 0.06f);

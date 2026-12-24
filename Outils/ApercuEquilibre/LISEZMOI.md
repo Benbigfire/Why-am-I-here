@@ -2,7 +2,7 @@
 
 Les règles sont dans `Source/Arcanes/ArcBalanceCore.h` (réglages : `FTuning`). Cet outil joue des tours entières avec elles,
 dans les vraies salles et avec le vrai comportement des ennemis. Les coups des héros sont simplifiés, et les boss ne sont pas joués :
-on compare seulement la force des héros à leur vie. C'est une approximation du jeu, pas le jeu.
+leur durée se mesure en jeu, par le robot. C'est une approximation du jeu, pas le jeu.
 
     g++ -O2 -std=c++17 -pthread -I../../Source/Arcanes equilibre.cpp ../../Source/Arcanes/ArcPackCore.cpp ../../Source/Arcanes/ArcMapCore.cpp -o equilibre
 

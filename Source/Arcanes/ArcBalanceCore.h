@@ -69,8 +69,11 @@ namespace ArcBalance
 	/** Un ogre ferme la dernière salle de chaque étage, et toutes les salles à partir du troisième étage. */
 	inline bool HasOgre(int Round) { return Round % RoundsPerFloor == RoundsPerFloor - 1 || Round > 2 * RoundsPerFloor; }
 
-	/** Vie en plus vers le haut de la tour ; vaut aussi pour les boss. */
+	/** Vie en plus vers le haut de la tour. */
 	inline float LateHealth(int Round, const FTuning& T = Game) { return std::pow(T.LateHealth, std::max(0.f, Depth(Round) - T.LateFrom)); }
+
+	/** Pour un boss, deux fois moins vite : la plupart des cartes touchent plus d'ennemis à la fois, ce qui n'aide pas contre un seul. */
+	inline float BossLate(int Round, const FTuning& T = Game) { return std::sqrt(LateHealth(Round, T)); }
 
 	/** Vie et dégâts des ennemis ordinaires. */
 	inline float FoeHealth(int Round, int Heroes, const FTuning& T = Game)

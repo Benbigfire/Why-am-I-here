@@ -252,7 +252,6 @@ void AArcMinion::PerformAttack()
 		Smash(At, ArcMinionTuning::StompRadius, D.Damage * 1.6f, EArcElement::None, 0.4f);
 		if (GS)
 		{
-			GS->MulticastRing(At, ArcMinionTuning::StompRadius, ArcMinionTuning::Soul);
 			GS->MulticastBurst(At, ArcMinionTuning::StompRadius * 0.45f, D.Color);
 		}
 		return;

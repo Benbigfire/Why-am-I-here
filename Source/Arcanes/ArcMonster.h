@@ -82,6 +82,7 @@ public:
 	UPROPERTY(Replicated)
 	bool bLurking = false;
 	virtual bool IsWorthTargeting() const override { return !bLurking; }
+	virtual FLinearColor HitClay() const override { return Def(Kind).Color; }
 	/** Serveur : reste dans son coin, trouvé ou non sur la carte. */
 	bool IsHiding() const { return Pack.T.Mood == ArcPack::EMood::Cache; }
 	/** Serveur : il sort de sa cachette et rejoint le combat. */

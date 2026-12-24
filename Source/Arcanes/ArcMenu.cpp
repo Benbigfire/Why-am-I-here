@@ -230,7 +230,8 @@ bool UArcMenu::CanDebug() const
 
 void UArcMenu::OpenDebug()
 {
-	if (CanDebug() && CanOpen()) Open(EArcMenuPage::Debug);
+	if (bOpen && Page == EArcMenuPage::Debug) Close(); // la commande Arc_Debug referme aussi, comme F2
+	else if (CanDebug() && CanOpen()) Open(EArcMenuPage::Debug);
 }
 
 void UArcMenu::RunDebug(const FArcMenuItem& It)

@@ -85,7 +85,7 @@ namespace
 			A1.Windup = 0.30f;
 			A1.Range = 2200; A1.Bounces = 3; A1.Element = EArcElement::Lightning; A1.Color = Arc::ElementColor(EArcElement::Lightning);
 
-			FArcAbility A2 = Make(TEXT("orage"), TEXT("Nuage d'orage"), EArcForm::Zone, 13, 40, 24, TEXT("Un petit nuage suit chaque ennemi visé : pluie, puis foudre."));
+			FArcAbility A2 = Make(TEXT("orage"), TEXT("Nuage d'orage"), EArcForm::Zone, 13, 40, 24, TEXT("Un gros nuage : sa pluie mouille, sa foudre frappe dessous."));
 			A2.Windup = 0.45f;
 			A2.Range = 2000; A2.Radius = 550; A2.ZoneKind = EArcZoneKind::StormCloud; A2.ZoneDuration = 7; A2.Element = EArcElement::Lightning;
 			A2.Color = FLinearColor(0.4f, 0.45f, 0.7f);
@@ -166,7 +166,7 @@ namespace
 			A3.bLeaveZone = true; A3.LeaveKind = EArcZoneKind::Oil; A3.LeaveRadius = 320; A3.LeaveDuration = 18;
 			A3.Color = Arc::ElementColor(EArcElement::Oil);
 
-			FArcAbility A4 = Make(TEXT("pluie"), TEXT("Pluie de flèches"), EArcForm::Zone, 10, 35, 22, TEXT("Des flèches tombent sans arrêt sur les ennemis visés."));
+			FArcAbility A4 = Make(TEXT("pluie"), TEXT("Pluie de flèches"), EArcForm::Zone, 10, 35, 22, TEXT("Une averse de flèches tombe à l'endroit visé."));
 			A4.Windup = 0.42f;
 			A4.Range = 2200; A4.Radius = 480; A4.ZoneKind = EArcZoneKind::ArrowRain; A4.ZoneDuration = 3.5f; A4.Color = FLinearColor(0.85f, 0.78f, 0.62f);
 

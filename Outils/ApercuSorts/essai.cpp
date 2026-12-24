@@ -129,7 +129,7 @@ struct FFight
 		float Cos = std::cos(A.AngleDeg * 0.5f * PI / 180);
 		for (int i : Near(Me, Reach)) { if (A.AngleDeg < 359 && Dot((Foes[i].At - Me).Unit(), Dir) < Cos && (Foes[i].At - Me).Len() > 60) continue; Raw(i, A.Damage * Scale * Mul, A.Element, A.bHeavy, A.Stun, A.Bleed, A.Mark); if (bPull) Pull(i, Me, 0.65f); else if (A.Push > 0) Push(i, Me, A.Push); }
 	}
-	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal + A.LifeGain * Life; G.El = A.Element; G.bHeld = A.ZoneKind != EArcZoneKind::Sanctuary && A.ZoneKind != EArcZoneKind::Fiesta; if (G.bHeld) Catch(G); Ground.push_back(G); }
+	void Zone(const FArcAbility& A, P2 At) { FGround G; G.Kind = A.ZoneKind; G.Perk = A.Perk; G.At = At; G.R = A.Radius; G.Left = A.ZoneDuration; G.Dps = 0; G.Dmg = A.Damage * Scale; G.Heal = A.Heal + A.LifeGain * Life; G.El = A.Element; G.bHeld = A.ZoneKind != EArcZoneKind::Sanctuary && A.ZoneKind != EArcZoneKind::Fiesta && A.ZoneKind != EArcZoneKind::StormCloud && A.ZoneKind != EArcZoneKind::ArrowRain; if (G.bHeld) Catch(G); Ground.push_back(G); }
 	/** Un sort posé s'accroche aux ennemis au lieu de couvrir le sol (AArcZone::Catch). */
 	void Catch(FGround& G)
 	{
@@ -301,7 +301,7 @@ struct FFight
 		for (size_t g = 0; g < Ground.size(); ++g)
 		{
 			FGround G = Ground[g]; G.Left -= Dt; G.Pulse += Dt; G.Strike += Dt;
-			if (G.Perk.bFollow) G.At = Me; else if (G.Perk.bSeek) { auto N = Near(G.At, 1600); if (!N.empty()) { P2 D = Foes[N[0]].At - G.At; G.At = G.At + D.Unit() * std::min(D.Len(), 260 * Dt); } }
+			if (G.Perk.bFollow) G.At = Me; else if (G.Perk.bSeek || G.Kind == EArcZoneKind::StormCloud) { auto N = Near(G.At, 1600); if (!N.empty()) { P2 D = Foes[N[0]].At - G.At; G.At = G.At + D.Unit() * std::min(D.Len(), (G.Perk.bSeek ? 260 : 100) * Dt); } }
 			if (G.Pulse >= 0.5f)
 			{
 				G.Pulse = 0; if (G.bHeld) Catch(G); auto In = G.bHeld ? G.Held : Near(G.At, G.R); bool bIn = (Me - G.At).Len() < G.R;
@@ -319,7 +319,7 @@ struct FFight
 				if (G.Kind == EArcZoneKind::Blood) Heal(G.Heal * 0.5f * std::min<int>(6, int(In.size())));
 				if (G.Kind == EArcZoneKind::Sanctuary && bIn) { Heal(G.Heal * 0.5f); if (G.Perk.bBastion) Shield = std::max(Shield, 0.8f); }
 			}
-			if (G.Kind == EArcZoneKind::StormCloud && G.Strike >= 0.9f) { G.Strike = 0; auto In = G.bHeld ? G.Held : Near(G.At, G.R); In.erase(std::remove_if(In.begin(), In.end(), [&](int i) { return !Foes[i].Alive(); }), In.end()); if (!In.empty()) { P2 At = Foes[In[size_t(R(0, float(In.size()) - 0.01f))]].At; for (int i : Near(At, G.bHeld ? 100 : 170)) Raw(i, G.Dmg, EArcElement::Lightning); for (auto& W : Ground) if (W.Kind == EArcZoneKind::Puddle && (W.At - At).Len() < W.R + 170) for (int i : Near(W.At, W.R)) Raw(i, G.Dmg * 0.6f, EArcElement::None); } }
+			if (G.Kind == EArcZoneKind::StormCloud && G.Strike >= 0.9f) { G.Strike = 0; auto In = G.bHeld ? G.Held : Near(G.At, G.R); In.erase(std::remove_if(In.begin(), In.end(), [&](int i) { return !Foes[i].Alive(); }), In.end()); if (!In.empty()) { P2 At = Foes[In[size_t(R(0, float(In.size()) - 0.01f))]].At; for (int i : Near(At, 130)) Raw(i, G.Dmg, EArcElement::Lightning); for (auto& W : Ground) if (W.Kind == EArcZoneKind::Puddle && (W.At - At).Len() < W.R + 170) for (int i : Near(W.At, W.R)) Raw(i, G.Dmg * 0.6f, EArcElement::None); } }
 			if (G.Left <= 0 && G.Perk.EndBlast > 0) for (int i : Near(G.bHeld && !G.Held.empty() ? Foes[G.Held[0]].At : G.At, G.Perk.EndBlastRadius)) Raw(i, G.Perk.EndBlast * Scale, EArcElement::None, false, G.Perk.EndBlastStun);
 			Ground[g].Held = G.Held; Ground[g].Want = G.Want; Ground[g].At = G.At; Ground[g].Left = G.Left; Ground[g].Pulse = G.Pulse; Ground[g].Strike = G.Strike;
 		}

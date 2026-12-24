@@ -60,6 +60,10 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 	const bool bPad = PC && PC->IsUsingGamepad();
 	const FArcClassDef* Def = H->GetClassDef();
+	// à quatre sur un petit écran, les panneaux rétrécissent au lieu de se chevaucher
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	const int32 Seats = Couch && !Couch->IsSplit() ? FMath::Max(1, Couch->Controllers().Num()) : 1;
+	const TGuardValue<float> KeepU(U, FMath::Min(U, Canvas->ClipX / Seats / 464.f));
 	const float X = Cx - 222.f * U, Y = Canvas->ClipY - 196.f * U;
 
 	// portrait sur fond blanc, niveau

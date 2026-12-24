@@ -24,6 +24,8 @@ private:
 	void Photo(const TCHAR* Name);
 	void Next(double Wait);
 	void Solo(AArcPlayerController* PC, AArcHero* H);
+	/** Cartes de capacité et compteur : seul, puis à deux et à quatre sur le canapé. */
+	void Choices(AArcPlayerController* PC, AArcHero* H);
 	void Bosses(AArcPlayerController* PC, AArcHero* H);
 	/** Le bouclier du guerrier (-ArcEssaiAth=parade), dans ArcEssaiParade.cpp. */
 	void Parade(AArcPlayerController* PC, AArcHero* H);
@@ -39,6 +41,9 @@ private:
 	double Since = 0.0;
 	double Frozen = 0.0;
 	int32 Failures = 0;
+	int32 Players = 1;
+	int32 Shot = 0;
+	bool bApart = false;
 	bool bSawElement = false;
 	bool bSawSwap = false;
 	TWeakObjectPtr<class AArcMonster> Foe;

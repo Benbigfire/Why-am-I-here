@@ -88,6 +88,17 @@ private:
 	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
 	void DrawCard(const FArcCard& C, float X, float Y, bool bHover, const FString& KeyName, FName Badge);
 	void DrawEffect(const FArcEffectInfo& E, float X, float Y);
+	// petites cartes de capacité : ArcHUDChoix.cpp
+	int32 DrawOffers(const FLinearColor& Tint, float CenterY, float& OutBottom);
+	void DrawTallCard(const FArcCard& C, float X, float Y, float H, FName Badge, bool bPad);
+	void DrawTypeTab(EArcCardType Type, float X, float Y, float W);
+	void DrawAbout(const FArcCard& C, float X, float Y, float W, bool bPad);
+	void DrawSmallEffect(const FArcEffectInfo& E, float X, float Y, float W);
+	/** Portrait cerclé à la couleur du joueur. */
+	void DrawFace(const AArcHero* H, float Cx, float Cy, float Size, const FLinearColor& Ring);
+	void DrawChooser(AArcHero* Me, float Top, bool bGroup, const FLinearColor& Tint, const FString& Sub);
+	/** Gobelins restants, sous la mini-carte : ArcHUDCompteur.cpp. */
+	void DrawEnemyCount(const class AArcGameState& G, float Right, float Top);
 
 	// outils : positions en pixels d'écran
 	UTexture2D* Tex(FName Name);
@@ -164,4 +175,10 @@ private:
 	TArray<FName> MenuOffers;
 	TArray<FArcCard> MenuCards;
 	TArray<FName> MenuBadges;
+
+	// compteur d'ennemis
+	int32 WaveRound = -1;
+	int32 WaveMost = 0;
+	int32 WaveLeft = 0;
+	double WavePop = 0.0;
 };

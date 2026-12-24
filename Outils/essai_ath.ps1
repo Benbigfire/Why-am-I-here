@@ -3,8 +3,10 @@
 #   .\Outils\essai_ath.ps1 -Classes boss              les barres de vie des boss
 #   .\Outils\essai_ath.ps1 -Classes parade           le bouclier du guerrier : bloquer, parer, renvoyer, garde brisee
 #   .\Outils\essai_ath.ps1 -Classes parade -Fps 10   le meme, comme sur une machine qui saccade
+#   .\Outils\essai_ath.ps1 -Classes choix1,choix2,choix4   cartes de capacite et compteur, seul, a deux, a quatre (canape)
+#   -Ensemble 2 : deux parties a la fois
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
-param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)
+param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$Ensemble = 1, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)
 $ErrorActionPreference = 'Stop'
 $Racine = Split-Path $PSScriptRoot -Parent
 $UE = if ($env:ARC_UE) { $env:ARC_UE } else { 'D:\unreal\UE_5.9' }
@@ -27,10 +29,12 @@ try {
         Show-Resultat 'hote'; Show-Resultat 'invite'
     }
     else {
-        foreach ($c in ($Classes -split ',')) {
-            $p = Start-Jeu @() $c $(if ($c -eq 'parade') { @('-benchmark', "-fps=$Fps") } else { @() })
-            if (-not $p.WaitForExit(170000)) { $p.Kill(); "TROP LONG" }
-            Show-Resultat $c
+        $Liste = @($Classes -split ',')
+        for ($i = 0; $i -lt $Liste.Count; $i += $Ensemble) {
+            $Lot = @($Liste[$i..([Math]::Min($i + $Ensemble, $Liste.Count) - 1)])
+            $Jeux = @(foreach ($c in $Lot) { Start-Jeu @() $c $(if ($c -eq 'parade') { @('-benchmark', "-fps=$Fps") } else { @() }) })
+            foreach ($p in $Jeux) { if (-not $p.WaitForExit(170000)) { $p.Kill(); "TROP LONG" } }
+            foreach ($c in $Lot) { Show-Resultat $c }
         }
     }
 }

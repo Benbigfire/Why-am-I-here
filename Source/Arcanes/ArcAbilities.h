@@ -139,6 +139,9 @@ struct FArcEffectInfo
 	float Seconds = 0.f; // 0 = immédiat
 };
 
+/** Ce qu'une carte propose : chaque type a son mot, son logo et sa couleur (ArcHUDChoix.cpp). */
+enum class EArcCardType : uint8 { Spell, Swap, Upgrade, Variant, Bonus };
+
 /** Contenu d'une carte de l'écran de choix. */
 struct FArcCard
 {
@@ -149,6 +152,11 @@ struct FArcCard
 	FName Icon;
 	FLinearColor Color = FLinearColor::White;
 	TArray<FArcEffectInfo> Effects;
+	EArcCardType Type = EArcCardType::Bonus;
+	FString About;            // le sort concerné : amélioré, remplacé...
+	FName AboutIcon;
+	int32 Slot = INDEX_NONE;  // son emplacement, pour montrer sa touche
+	FString Before;           // chiffres avant, s'ils changent
 };
 
 enum class EArcOffer : uint8 { Spell, Element, Upgrade };

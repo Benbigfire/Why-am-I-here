@@ -502,6 +502,14 @@ namespace ArcData
 			Card.Icon = SpellIcon(A->Id);
 			Card.Color = A->Color;
 			Card.Effects = Effects(*A);
+			Card.Type = Old ? EArcCardType::Swap : EArcCardType::Spell;
+			for (int32 i = 1; i <= MaxSpells && Card.Slot == INDEX_NONE; ++i)
+			{
+				const FName Id = Kit.Abilities.IsValidIndex(i) ? Kit.Abilities[i].Id : NAME_None;
+				if (Old ? Id == Old->Id : Id.IsNone()) Card.Slot = i;
+			}
+			Card.About = Old ? Old->Name : FString();
+			if (Old) Card.AboutIcon = SpellIcon(Old->Id);
 		}
 		else if (O.Type == EArcOffer::Element)
 		{
@@ -515,6 +523,10 @@ namespace ArcData
 			Card.Icon = SpellIcon(A.Id);
 			Card.Color = Arc::ElementColor(O.Element);
 			AddElement(Card.Effects, O.Element);
+			Card.Type = EArcCardType::Variant;
+			Card.About = A.Name;
+			Card.AboutIcon = Card.Icon;
+			Card.Slot = 0;
 		}
 		else if (const FArcUpgradeDef* D = FindUpgrade(ClassId, O.Id))
 		{
@@ -533,11 +545,20 @@ namespace ArcData
 				Card.Icon = SpellIcon(D->For);
 				Card.Color = After->Color;
 				Card.Numbers = Numbers(*After, Scale);
+				Card.Before = Numbers(*Before, Scale);
+				if (Card.Before == Card.Numbers)
+				{
+					Card.Before.Reset(); // aucun chiffre ne change : la description suffit, en grand
+					Card.Numbers.Reset();
+				}
+				Card.Type = D->bVariant ? EArcCardType::Variant : EArcCardType::Upgrade;
+				Card.About = Before->Name;
+				Card.AboutIcon = Card.Icon;
+				Card.Slot = Kit.Abilities.IndexOfByPredicate([D](const FArcAbility& A) { return A.Id == D->For; });
 				// seulement ce que l'amélioration ajoute, sinon les effets déjà connus
 				const TArray<FArcEffectInfo> Old = Effects(*Before);
 				Card.Effects = Effects(*After);
 				Card.Effects.RemoveAll([&Old](const FArcEffectInfo& E) { return Old.ContainsByPredicate([&E](const FArcEffectInfo& P) { return P.Icon == E.Icon; }); });
-				if (Card.Effects.Num() == 0) Card.Effects = Old;
 			}
 		}
 		return Card;

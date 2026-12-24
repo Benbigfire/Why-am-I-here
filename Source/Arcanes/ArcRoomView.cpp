@@ -56,6 +56,12 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 		F = ArcCouchFrame::Fit(Pts.GetData(), Pts.Num(), Aspect);
 		F.Dist = FMath::Max(F.Dist, RoomDist);
 	}
+	else
+	{
+		Pts.Reset();
+		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
+		F = ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect);
+	}
 	V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	V.Dist = F.Dist;
 	V.bPlaced = true;

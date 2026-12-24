@@ -107,6 +107,8 @@ namespace ArcMap
 		float OuterGap(float X, float Y) const;
 		/** Un corps rond de rayon R tient-il ici ? */
 		bool Free(float X, float Y, float R) const;
+		/** Un corps de rayon R, centré ici, est-il tout entier du côté de cette salle ? (portes comprises : il ne dépasse pas le seuil) */
+		bool Holds(int Room, float X, float Y, float R) const;
 		/** Point libre le plus proche (dans la salle Only s'il y en a une). */
 		FPt Safe(FPt P, float R) const;
 		bool LineFree(FPt A, FPt B, float R) const;

@@ -122,6 +122,8 @@ private:
 	/** Serveur : au sol, il suit les ordres d'ArcVorgathCore. */
 	void Stalk(float Dt);
 	void Strike(ArcVorgath::EMove Move);
+	/** Le coup annoncé, prêt à tomber. */
+	FTimerHandle StrikeTimer;
 	void StartBreath(const ArcVorgath::FBreath& B);
 	/** Serveur : avance le jet et brûle ceux qu'il traverse. */
 	void TickBreath(float Dt);

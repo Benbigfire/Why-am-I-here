@@ -181,7 +181,7 @@ void AArcChampion::StartSpecial(AArcCharacterBase* Prey)
 	AArcGameState* GS = ArcRules::GS(this);
 	if (!GS) return;
 	const FVector Ground = ArcRules::GroundPoint(GetWorld(), Here);
-	WarnAt = Ground;
+	Announced(Ground, WindupTotal);
 	switch (Kind)
 	{
 	case EArcMonsterKind::Squelette:

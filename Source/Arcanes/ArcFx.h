@@ -78,6 +78,8 @@ public:
 	static AArcFx* Spawn(UWorld* W, const FVector& Loc, float Life);
 	/** Ajoute une pièce ; règle ensuite les champs du résultat (référence valable jusqu'au prochain Add). */
 	FArcFxPart& Add(const TCHAR* Piece, const FVector& Pos, const FVector& Scale, const FLinearColor& Color, float Glow, float PartLife, float Delay = 0.f);
+	/** C'est l'annonce d'une attaque : EraseTelegraph peut l'effacer. */
+	void MarkTelegraph() { bTelegraph = true; }
 	void AddLight(const FLinearColor& Color, float Radius, float Intensity, const FVector& Pos = FVector::ZeroVector);
 	/** Vague en rond, d'un seul tenant : part du centre, roule et retombe exactement à Radius. Renvoie sa durée. */
 	float AddWave(const TCHAR* Piece, float Radius, float Height, const FLinearColor& A, const FLinearColor& B, float Glow, float Rugosite = 1.f, bool bEau = false);

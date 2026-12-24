@@ -396,7 +396,8 @@ void AArcPeintre::Brawl(float Dt)
 	StrikeYaw = (At - GetActorLocation()).Rotation().Yaw;
 	StrikeLeft = Peintre::StrikeWarning;
 	Anim->ServerPlay(bKick ? EArcMonsterAct::PeintrePied : EArcMonsterAct::PeintrePinceau, StrikeLeft);
-	MulticastSecteur(Feet(), StrikeYaw, bKick ? Peintre::KickRange : Peintre::StrokeRange, bKick ? Peintre::KickAngle : Peintre::StrokeAngle, StrikeLeft);
+	Announced(Feet(), StrikeLeft);
+	MulticastSecteur(WarnAt, StrikeYaw, bKick ? Peintre::KickRange : Peintre::StrokeRange, bKick ? Peintre::KickAngle : Peintre::StrokeAngle, StrikeLeft);
 }
 
 void AArcPeintre::OnDied(AArcCharacterBase* Killer)

@@ -972,6 +972,11 @@ namespace ArcMap
 		return WallGap(X, Y) >= R;
 	}
 
+	bool FMap::Holds(int Room, float X, float Y, float R) const
+	{
+		return Walkable(X, Y) && RoomAt(X, Y) == Room && RoomAt(X - R, Y) == Room && RoomAt(X + R, Y) == Room && RoomAt(X, Y - R) == Room && RoomAt(X, Y + R) == Room;
+	}
+
 	FPt FMap::Safe(FPt P, float R) const
 	{
 		if (Free(P.X, P.Y, R) && (Only < 0 || RoomAt(P.X, P.Y) == Only)) return P;

@@ -508,6 +508,8 @@ void AArcCharacterBase::Fling(const FVector& From, float Speed)
 	bFlung = true;
 	bFlungDown = bFlungHit = false;
 	FlungAge = WallHit = 0.f;
+	FlungRoom = KeptRoom = AArcArena::RoomAt(GetActorLocation());
+	KeptAt = GetActorLocation();
 	Status->Add(EArcStatus::Flung, ArcChoc::FlingMax + ArcChoc::DownTime + ArcChoc::RiseTime);
 	LaunchCharacter(D * Speed + FVector(0, 0, ArcChoc::Lift(Speed)), true, true);
 	if (!bDead) OnStaggered();
@@ -552,6 +554,35 @@ void AArcCharacterBase::TickFling(float Dt)
 		Status->Add(EArcStatus::Flung, ArcChoc::DownTime + ArcChoc::RiseTime);
 	}
 	else if (bFlungDown && !bDead && !HasStatus(EArcStatus::Flung)) EndFling();
+}
+
+void AArcCharacterBase::KeepInRoom()
+{
+	// les boss et les tentacules ont leurs propres déplacements
+	if (Team != EArcTeam::Monsters || bBoss || BaseSpeed <= 0.f) return;
+	const int32 Room = bFlung ? FlungRoom : AArcArena::LockedRoom();
+	if (Room < 0) return;
+	const FVector L = GetActorLocation();
+	const float Low = AArcArena::FloorHeight(L) + GetSimpleCollisionHalfHeight();
+	if (AArcArena::Holds(Room, L, bFlung ? GetSimpleCollisionRadius() : 0.f) && L.Z > Low - 60.f) // l'eau est 32 cm plus bas
+	{
+		KeptRoom = Room;
+		KeptAt = L;
+		return;
+	}
+	if (KeptRoom != Room) return; // pas encore entré : il sort d'une toile, ou il vient d'une autre salle
+	const FVector V = GetCharacterMovement()->Velocity;
+	SetActorLocation(FVector(KeptAt.X, KeptAt.Y, FMath::Max(L.Z, AArcArena::FloorHeight(KeptAt) + GetSimpleCollisionHalfHeight() - 40.f)), false, nullptr, ETeleportType::TeleportPhysics);
+	GetCharacterMovement()->Velocity = FVector(0, 0, FMath::Max(0.0, V.Z));
+	const float Speed = float(V.Size2D());
+	if (bFlung && !bFlungDown && !bFlungHit && Speed >= ArcChoc::WallSpeed)
+	{
+		// le seuil se comporte comme un mur : TickFling le fait rebondir
+		bFlungHit = true;
+		WallHit = Speed;
+		WallNormal = -V.GetSafeNormal2D();
+		WallAlong = FVector::ZeroVector;
+	}
 }
 
 void AArcCharacterBase::EndFling()
@@ -659,7 +690,11 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateHurtPunch();
-	if (HasAuthority()) TickFling(DeltaSeconds);
+	if (HasAuthority())
+	{
+		KeepInRoom();
+		TickFling(DeltaSeconds);
+	}
 
 	if (bDead)
 	{

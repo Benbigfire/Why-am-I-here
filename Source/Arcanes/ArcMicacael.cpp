@@ -166,7 +166,8 @@ void AArcBossMicacael::ChooseMove(AArcCharacterBase* Prey, float Dist)
 		MoveLeft = Mica::WhirlWarning;
 		WhirlCd = Mica::WhirlEvery;
 		Anim->ServerPlay(EArcMonsterAct::MicaTourbillon, Mica::WhirlWarning);
-		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(Feet(), Mica::WhirlRadius, Mica::WhirlWarning);
+		Announced(Feet(), Mica::WhirlWarning);
+		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(WarnAt, Mica::WhirlRadius, Mica::WhirlWarning);
 		return;
 	}
 	if (ScreamCd <= 0.f && Dist < 520.f) { StartScream(); return; }
@@ -327,6 +328,7 @@ void AArcBossMicacael::StartPunch(AArcCharacterBase* Prey)
 	SetActorRotation(FRotator(0, Dir.Rotation().Yaw, 0));
 	PunchAt = ArcRules::GroundPoint(GetWorld(), GetActorLocation() + Dir * (bSmash ? 170.f : 200.f));
 	Anim->ServerPlay(bSmash ? EArcMonsterAct::MicaEcrase : PunchIndex == 0 ? EArcMonsterAct::MicaPoingG : EArcMonsterAct::MicaPoingD, MoveLeft);
+	Announced(PunchAt, MoveLeft);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(PunchAt, PunchRadius, MoveLeft);
 }
 
@@ -361,7 +363,8 @@ void AArcBossMicacael::StartScream()
 	ScreamCd = bFurious ? 9.f : 12.f;
 	ScreamRadius = (bFurious ? 680.f : 600.f) * ArcBalance::BossReach;
 	Anim->ServerPlay(EArcMonsterAct::MicaCri, Mica::ScreamWarning);
-	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(Feet(), ScreamRadius, Mica::ScreamWarning);
+	Announced(Feet(), Mica::ScreamWarning);
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(WarnAt, ScreamRadius, Mica::ScreamWarning);
 }
 
 void AArcBossMicacael::LandScream()
@@ -389,6 +392,7 @@ void AArcBossMicacael::LandScream()
 
 void AArcBossMicacael::StartMolt()
 {
+	DropWarning(); // la mue coupe le coup qu'il préparait
 	StartMove(EArcMicaMove::Mue);
 	MoveLeft = Mica::MoltTime;
 	GetStatus()->Clear();

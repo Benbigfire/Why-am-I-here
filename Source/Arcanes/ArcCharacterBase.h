@@ -217,6 +217,8 @@ private:
 	const ArcChoc::FRule& PostureRule() const;
 	void TickFling(float Dt);
 	void EndFling();
+	/** Serveur : un ennemi entré dans la salle du combat n'en sort plus, ni par une porte, ni par-dessus un mur, ni sous le sol. */
+	void KeepInRoom();
 	void UpdateTint(float Dt);
 	void UpdateHurtPunch();
 
@@ -252,6 +254,9 @@ private:
 	FVector WallNormal = FVector::ZeroVector;
 	FVector WallAlong = FVector::ZeroVector;
 	double NextFling = 0.0;
+	int32 FlungRoom = -1;        // la salle d'où il est parti
+	int32 KeptRoom = -1;         // la salle où KeptAt est bon
+	FVector KeptAt = FVector::ZeroVector;
 	float FlungFriction = 8.f;   // réglages de marche à rendre quand il se relève
 	float FlungBrake = 2048.f;
 	float SleepBlow = 1.f;       // sommeil : voir FallAsleep

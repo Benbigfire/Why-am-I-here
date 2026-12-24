@@ -7,6 +7,7 @@
 #include "ArcCharacterBase.h"
 #include "ArcAbilities.h"
 #include "ArcBalanceCore.h"
+#include "ArcRoomView.h"
 #include "ArcHero.generated.h"
 
 class USpringArmComponent;
@@ -74,8 +75,6 @@ public:
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
 	void Zoom(float Delta);
-	/** Couch coop : champ de la caméra de ce héros quand l'écran est coupé entre Players joueurs (1 = plein écran). */
-	void SetSplitView(int32 Players);
 
 	// ----- Serveur -----
 	void Equip(FName ItemId);
@@ -183,6 +182,7 @@ private:
 	/** Petit pas vers un ennemi juste hors de portée de mêlée. */
 	void MeleeStep(const FArcAbility& A, const AArcCharacterBase* AimTarget);
 	void UpdateShake(float Dt);
+	void UpdateView(float Dt);
 
 	UFUNCTION(Server, Reliable)
 	void ServerDodge(FVector Dir);
@@ -320,6 +320,8 @@ private:
 	double BufferedUntil = 0.0;
 	float Trauma = 0.f; // secousse de caméra, 0 à 1
 	FVector2D ShakeOffset = FVector2D::ZeroVector;
+	FArcRoomView RoomView;
+	float ZoomIn = 0.f; // 0 : toute la salle, 1 : tout près du héros
 	bool bAttackHeld = false;
 	bool bAutoAim = false;
 	bool bAutoCast = false;

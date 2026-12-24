@@ -30,7 +30,7 @@ static std::set<int> Flood(const FMap& M, float R)
 int main(int Argc, char** Argv)
 {
 	using namespace ArcShop;
-	if (Argc > 3 && !strcmp(Argv[1], "place")) { FMap M; Generate(M, atoi(Argv[2]), atoi(Argv[3])); const FPt P = FindPlace(M); printf("%.0f %.0f %.0f %.0f %.0f\n", P.X, P.Y, M.Stairs.X, M.Stairs.Y, M.Rad); return 0; }
+	if (Argc > 3 && !strcmp(Argv[1], "place")) { FMap M; Generate(M, atoi(Argv[2]), atoi(Argv[3])); const FPt P = FindPlace(M); printf("%.0f %.0f %.0f %.0f %.0f\n", P.X, P.Y, M.Stairs.X, M.Stairs.Y, M.Hx); return 0; }
 	const int Count = Argc > 1 ? atoi(Argv[1]) : 200, First = Argc > 2 ? atoi(Argv[2]) : 0;
 	int NoRoom = 0, Cut = 0, Far = 0, Blocked = 0, Slope = 0; double Sum = 0; float Worst = 0;
 	for (int s = First; s < First + Count; ++s) for (int f = 1; f <= Floors; ++f)

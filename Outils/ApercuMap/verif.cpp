@@ -3,6 +3,7 @@
 //   ./verif 3000 0          vérifie 3000 maps à partir de la graine 0 (plusieurs en parallèle : changer la graine)
 //   ./verif json 12 1       écrit la map de graine 12, étage 1
 #include "ArcMapCore.h"
+#include "ArcCouchFrame.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -25,8 +26,19 @@ static void Json(const FMap& M)
 	Pts(M, "places", { M.Hero, M.Loot, M.Chest, M.Stairs, M.Boss });
 	Pts(M, "entrees", std::vector<FPt>(M.Enter, M.Enter + Rooms));
 	printf("\"gates\":["); for (int k = 0; k < Rooms - 1; ++k) printf("%s[%.1f,%.1f,%.1f,%.1f]", k ? "," : "", M.Gates[k].P.X, M.Gates[k].P.Y, M.Gates[k].Z, M.Gates[k].Yaw); printf("],\n");
-	printf("\"slabs\":["); for (size_t k = 0; k < M.Slabs.size(); ++k) { const FSlab& S = M.Slabs[k]; printf("%s[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f]", k ? "," : "", S.C.X, S.C.Y, S.Yaw, S.Long, S.Wide, S.Z); } printf("],\n");
-	printf("\"rad\":%.0f,\"kind\":%d}\n", M.Rad, int(M.Kind));
+	Recs("salles", std::vector<FRect>(M.Box, M.Box + Rooms));
+	printf("\"toiles\":[[%.0f,%.0f,%.0f]", M.Balcony.X, M.Balcony.Y, M.Balcony.Z); for (const FCanvas& C : M.Canvas) printf(",[%.0f,%.0f,%.0f]", C.X, C.Y, C.Z); printf("],\n");
+	// la caméra du jeu dans chaque salle, sur un écran de Steam Deck : x, y, z visés et distance
+	printf("\"cadres\":[");
+	for (int k = 0; k < Rooms; ++k)
+	{
+		std::vector<ArcCouchFrame::FPoint> P;
+		for (const FPt& C : M.Outline(k)) { P.push_back({ C.X, C.Y, M.RoomZ(k) }); if (C.X > M.Box[k].X1 - 1) P.push_back({ C.X, C.Y, M.RoomZ(k) + ArcCouchFrame::WallShown }); }
+		const ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(P.data(), int(P.size()), 1.6f);
+		printf("%s[%.0f,%.0f,%.0f,%.0f]", k ? "," : "", F.Center.X, F.Center.Y, F.Center.Z, F.Dist);
+	}
+	printf("],\n");
+	printf("\"hx\":%.0f,\"hy\":%.0f,\"kind\":%d}\n", M.Hx, M.Hy, int(M.Kind));
 }
 
 /** Avance en glissant le long des obstacles, comme une capsule Unreal. */
@@ -48,7 +60,6 @@ static bool Hidden(const FMap& M, FPt P)
 	{
 		// hauteurs comptées depuis le sol de la salle traversée par le regard
 		const float X = P.X - T;
-		if (std::hypot(X, P.Y) < M.Core) return false;
 		const float Z = Foot + 120 + T * 1.48f - M.RoomZ(M.RoomAt(X, P.Y));
 		for (const FPost& O : M.Posts) if (O.H > Z && std::hypot(O.X - X, O.Y - P.Y) < O.R) return true;
 		for (const FWall& W : M.Inner)

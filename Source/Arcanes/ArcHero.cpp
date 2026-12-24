@@ -41,22 +41,21 @@ AArcHero::AArcHero()
 	GetCapsuleComponent()->InitCapsuleSize(38.f, 92.f);
 	Visual->SetRelativeLocation(FVector(0, 0, -92.f));
 
-	// Caméra isométrique fixe, façon arène vue de haut.
+	// Caméra fixe, vue de haut : elle ne suit pas le héros, elle montre sa salle (UpdateView).
 	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
 	CameraArm->SetupAttachment(GetCapsuleComponent());
 	CameraArm->SetUsingAbsoluteRotation(true);
-	CameraArm->SetRelativeRotation(FRotator(-56.f, 0.f, 0.f));
+	CameraArm->SetUsingAbsoluteLocation(true);
+	CameraArm->SetRelativeRotation(FArcRoomView::Rotation());
 	CameraArm->TargetArmLength = 2000.f;
 	CameraArm->bDoCollisionTest = false;
 	CameraArm->bInheritPitch = false;
 	CameraArm->bInheritYaw = false;
 	CameraArm->bInheritRoll = false;
-	CameraArm->bEnableCameraLag = true;
-	CameraArm->CameraLagSpeed = 8.f;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
-	Camera->SetFieldOfView(55.f);
+	Camera->SetFieldOfView(ArcCouchFrame::FovDeg);
 	Camera->bUsePawnControlRotation = false;
 
 	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
@@ -337,12 +336,19 @@ void AArcHero::SetMoveTarget(const FVector& Target)
 
 void AArcHero::Zoom(float Delta)
 {
-	CameraArm->TargetArmLength = FMath::Clamp(CameraArm->TargetArmLength - Delta * 150.f, 1200.f, 2800.f);
+	ZoomIn = FMath::Clamp(ZoomIn + Delta * 0.1f, 0.f, 1.f);
 }
 
-void AArcHero::SetSplitView(int32 Players)
+void AArcHero::UpdateView(float Dt)
 {
-	Camera->SetFieldOfView(Players > 1 ? ArcCouchFrame::SplitFov(Players) : ArcCouchFrame::FovDeg);
+	RoomView.Update(GetWorld(), { GetActorLocation() }, Dt);
+	// la molette rapproche la caméra du héros ; par défaut, on voit toute la salle
+	const FVector Me(GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	CameraArm->SetWorldLocation(FMath::Lerp(RoomView.Center, Me, ZoomIn));
+	CameraArm->TargetArmLength = FMath::Lerp(RoomView.Dist, 1600.f, ZoomIn);
+	// la secousse garde sa taille à l'écran, quel que soit le recul
+	const float Far = CameraArm->TargetArmLength / 2000.f;
+	Camera->SetRelativeLocation(FVector(0.f, ShakeOffset.X * Far, ShakeOffset.Y * Far));
 }
 
 float AArcHero::GetCooldownLeft(int32 Slot) const
@@ -700,7 +706,6 @@ void AArcHero::UpdateShake(float Dt)
 	const float K = Trauma * Trauma * 60.f * CVarArcShake.GetValueOnGameThread(); // cm, vu à 20 m : quelques pixels
 	const float T = GetWorld()->GetTimeSeconds();
 	ShakeOffset = FVector2D(K * FMath::PerlinNoise1D(T * 28.f), K * FMath::PerlinNoise1D(T * 28.f + 57.3f));
-	Camera->SetRelativeLocation(FVector(0.f, ShakeOffset.X, ShakeOffset.Y));
 }
 
 void AArcHero::TryDodge()
@@ -1428,6 +1433,7 @@ void AArcHero::Tick(float DeltaSeconds)
 		TickAutoCast();
 		UpdateShake(DeltaSeconds);
 	}
+	if (IsLocallyControlled()) UpdateView(DeltaSeconds);
 
 	// petite animation de lancer
 	CastAnim = FMath::Max(0.f, CastAnim - DeltaSeconds);

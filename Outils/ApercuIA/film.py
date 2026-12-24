@@ -9,9 +9,9 @@ try: F = ImageFont.truetype('DejaVuSans-Bold.ttf', 30); f = ImageFont.truetype('
 except OSError: F = f = G = ImageFont.load_default()
 class Vue:
     def __init__(s, js):
-        s.J = json.load(open(js)); s.k = P / 1900; s.L = int(2 * (s.J['rad'] + 1100) * s.k); s.avant = {}
-        im = Image.new('RGB', (s.L, s.L), (18, 17, 22)); d = ImageDraw.Draw(im); C = s.L / 2; r = s.J['rad'] * s.k
-        d.ellipse((C-r-14, C-r-14, C+r+14, C+r+14), fill=(92, 84, 80)); d.ellipse((C-r, C-r, C+r, C+r), fill=(52, 48, 50))
+        s.J = json.load(open(js)); s.k = P / 1900; s.L = int(2 * (s.J['hx'] + 1100) * s.k); s.avant = {}
+        im = Image.new('RGB', (s.L, s.L), (18, 17, 22)); d = ImageDraw.Draw(im); X, Y, c = s.J['hx'], s.J['hy'], s.J['cut']
+        d.polygon([s.p(*q) for q in ((X, c-Y), (X, Y-c), (X-c, Y), (c-X, Y), (-X, Y-c), (-X, c-Y), (c-X, -Y), (X-c, -Y))], fill=(52, 48, 50), outline=(92, 84, 80), width=14)
         for x0, x1, y0, y1 in s.J['e']: a, b = s.p(x1, y0), s.p(x0, y1); d.rectangle((*a, *b), fill=(24, 74, 84))
         for x0, y0, x1, y1, t in s.J['w']: d.line((*s.p(x0, y0), *s.p(x1, y1)), fill=(122, 112, 104), width=max(4, int(2*t*s.k)))
         for x, y, q in s.J['p']: a = s.p(x, y); q *= s.k; d.ellipse((a[0]-q, a[1]-q, a[0]+q, a[1]+q), fill=(122, 112, 104))

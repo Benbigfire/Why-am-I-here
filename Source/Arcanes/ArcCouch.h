@@ -1,13 +1,13 @@
 // Couch coop : jusqu'à 4 joueurs sur le même PC, une manette chacun (un seul peut prendre le clavier et la souris).
 // - UArcCouch : qui joue avec quel appareil, écran d'arrivée (touche J ou menu principal), manette libre + Start en
 //   pleine partie. Les manettes sont aiguillées ici, sans dépendre des numéros que Windows leur donne.
-// - AArcCouchCamera : une seule image tant que le groupe est proche, écran coupé quand il se sépare.
+// - AArcCouchCamera : une seule image pour tout le monde, qui montre toute la salle.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Camera/CameraActor.h"
 #include "Subsystems/GameInstanceSubsystem.h"
-#include "ArcCouchFrame.h"
+#include "ArcRoomView.h"
 #include "ArcCouch.generated.h"
 
 class ULocalPlayer;
@@ -58,7 +58,8 @@ public:
 
 	/** Plusieurs joueurs sur ce PC. */
 	bool IsActive() const;
-	bool IsSplit() const { return bSplit; }
+	/** Toujours faux : la caméra montre toute la salle. L'ATH sait encore dessiner un écran coupé, il ne s'en sert plus. */
+	bool IsSplit() const { return false; }
 	bool IsPadOnly(const ULocalPlayer* Player) const;
 	TArray<AArcPlayerController*> Controllers() const;
 
@@ -71,8 +72,8 @@ public:
 	// ----- Appelé par le préprocesseur d'entrées et la caméra -----
 	bool HandleKey(const FKeyEvent& E, bool bDown);
 	bool HandleAnalog(const FAnalogInputEvent& E);
-	/** ColumnOf : colonne (à partir de la gauche) de chaque joueur, à deux ou trois. */
-	void ApplyScreen(bool bInSplit, const TArray<int32>& ColumnOf = TArray<int32>());
+	/** Une seule image : sans cela, Unreal coupe l'écran dès qu'un deuxième joueur existe. */
+	void KeepOneScreen();
 	void DriveBots(float Time);
 
 private:
@@ -93,7 +94,6 @@ private:
 	FInputDeviceId SoloPad = INPUTDEVICEID_NONE;
 	bool bLobby = false;
 	bool bMenuOpen = false;
-	bool bSplit = false;
 	bool bPausedByLobby = false;
 };
 
@@ -107,8 +107,5 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
-	ArcCouchFrame::FSplitter Splitter;
-	FVector Center = FVector::ZeroVector;
-	float Dist = 0.f;
-	bool bPlaced = false;
+	FArcRoomView RoomView;
 };

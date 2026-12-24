@@ -1,5 +1,5 @@
 """Image d'aperçu d'une map (JSON de ./verif json) avec les modèles .glb du jeu et les personnages de Art/source.
-python3 rendu.py map.json sortie.png largeur qualité vue thème(0 à 4) [cx cy distance]   vue : jeu | plan | tour (sortie = dossier, puis nombre d'images) ; après la distance : fichier des personnages, puis angle de la vue plan ; cx, cy en repère Unreal (cm)"""
+python3 rendu.py map.json sortie.png largeur qualité vue thème(0 à 4) [cx cy distance]   vue : jeu | salle (caméra du jeu, cx = numéro de la salle, 0 à 5) | plan | tour (sortie = dossier, puis nombre d'images) ; après la distance : fichier des personnages, puis angle de la vue plan ; cx, cy en repère Unreal (cm)"""
 import sys, json, os
 ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art')
 sys.path.insert(0, os.path.join(ART, 'source')); sys.path.insert(0, '/home/user/art')
@@ -44,16 +44,15 @@ if th != 4:
     pass
 else:
     # le sommet : la tour s'arrête là, le vide autour
-    cyl((0, 0, -60), J['rad'] / 100 + 1.1, J['rad'] / 100 + 1.1, 59.9, noir, seg=96, bevel=0)
+    box((0, 0, -30), (J['hy'] / 50 + 2.2, J['hx'] / 50 + 2.2, 59.9), noir, bevel=0)
     m = D.materials.new('nuages'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Roughness'].default_value = 1
     g = N.new('ShaderNodeNewGeometry'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = .055; n.inputs['Detail'].default_value = 5; r = N.new('ShaderNodeValToRGB')
     r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (*lin('#070a14'), 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (*lin('#48608c'), 1)
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     box((0, 0, -14), (400, 400, .1), m, bevel=0)
-# chaque salle à sa hauteur, l'eau 32 cm plus bas, et une bande droite le long des cloisons
+# chaque salle à sa hauteur, l'eau 32 cm plus bas
 for r in J['ground']: pave(r, -60, r[4] - 7, noir)
 for r in J['water']: pave(r, -60, r[4] - 32, noir)
-for x, y, yaw, l, g, z in J['slabs']: box((y / 100, x / 100, (z - 67) / 200), (l / 100, g / 100, (z + 53) / 100), noir, rot=(0, 0, 90 - yaw), bevel=0)
 W = D.materials.new('eau'); W.use_nodes = True; b = W.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*lin(EAU), 1); b.inputs['Roughness'].default_value = .14
 b.inputs['Emission Color'].default_value = (*lin(EAUL), 1); b.inputs['Emission Strength'].default_value = .09
 n = W.node_tree.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.6; tc = W.node_tree.nodes.new('ShaderNodeNewGeometry'); bp = W.node_tree.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .5; bp.inputs['Distance'].default_value = .1
@@ -94,11 +93,13 @@ if vue == 'tour':
         render('%s/%03d.png' % (out, k), w, w, spp, amb='#1c3345', ambs=.3, expo=.35)
     sys.exit()
 cx, cy, dist = [float(a) for a in sys.argv[7:10]] if len(sys.argv) > 9 else (0, 0, 9200)
-sol = max([r[4] for r in J['ground'] if vue == 'jeu' and r[0] <= cx <= r[1] and r[2] <= cy <= r[3]] or [0])
+cadre = J['cadres'][int(cx)] if vue == 'salle' else None
+if cadre: cx, cy, _, dist = cadre
+sol = max([r[4] for r in J['ground'] if vue != 'plan' and r[0] <= cx <= r[1] and r[2] <= cy <= r[3]] or [0])
 if vue == 'plan':
     area((-14, 10, 30), (0, 0, 0), CIEL, 4600, 22); area((10, -24, 24), (0, 0, 0), '#ffb070', 5200, 16); fov = 45; pit = 68 if len(sys.argv) < 12 else float(sys.argv[11])
 else:
-    X, Y, Z = P(cx, cy, sol); area((X - 5, Y + 4, Z + 12), (X, Y, Z), CIEL, 480, 8); area((X + 5, Y - 8, Z + 10), (X, Y, Z), '#ffc48c', 620, 7); fov = 55; pit = 56
-t = P(cx, cy, sol + 60); d = dist / 100; p = math.radians(pit)
+    X, Y, Z = P(cx, cy, sol); g = dist / 2000; area((X - 5 * g, Y + 4 * g, Z + 12 * g), (X, Y, Z), CIEL, 480 * g * g, 8 * g); area((X + 5 * g, Y - 8 * g, Z + 10 * g), (X, Y, Z), '#ffc48c', 620 * g * g, 7 * g); fov = 55; pit = 56
+t = P(cx, cy, sol + (0 if cadre else 60)); d = dist / 100; p = math.radians(pit)
 camera((t[0], t[1] - d * math.cos(p), t[2] + d * math.sin(p)), t, fov=fov)
-render(out, w, w if vue == 'plan' and pit > 60 else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)
+render(out, w, w if vue == 'plan' and pit > 60 else w * 10 // 16 if cadre else w * 9 // 16, spp, amb='#1c3345', ambs=.3, expo=.35 if vue == 'plan' else .15)

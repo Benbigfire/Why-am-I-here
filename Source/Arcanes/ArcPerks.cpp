@@ -193,8 +193,19 @@ namespace ArcPerks
 			Hit.From = Center;
 			C->ReceiveHit(Hit, &H);
 			if (A.Dance > 0.f) C->AddStatus(EArcStatus::Dancing, A.Dance);
-			if (A.Sleep > 0.f) C->FallAsleep(A.Sleep, A.SleepBlow, A.Perk.EndBlast * DmgScale, A.Perk.EndBlastRadius, &H);
+			if (A.Sleep > 0.f && !C->bBoss) C->FallAsleep(A.Sleep, A.SleepBlow, A.Perk.EndBlast * DmgScale, A.Perk.EndBlastRadius, &H);
 			if (A.Perk.Pull > 0.f) PullTo(C, Center, A.Perk.Pull);
+		}
+		if (A.Sleep > 0.f)
+		{
+			// un boss hors du cercle, ou qui vole : on le dit aussi, sinon le joueur croit l'avoir raté
+			for (TActorIterator<AArcCharacterBase> It(W); It; ++It)
+			{
+				if (It->bBoss && !It->IsDead() && !It->IsHidden() && H.IsEnemyOf(*It) && FVector::Dist2D(It->GetActorLocation(), Center) < 1400.f)
+				{
+					It->FallAsleep(A.Sleep, 1.f, 0.f, 0.f, &H);
+				}
+			}
 		}
 		if (AArcGameState* GS = ArcRules::GS(&H))
 		{

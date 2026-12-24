@@ -73,6 +73,8 @@ private:
 	AArcHero* Hero() const;
 	/** L'allié debout qui a lancé un sort en dernier ; sans lui (parti, tombé, rien lancé), le musicien s'imite lui-même. */
 	AArcHero* EchoSource() const;
+	/** Serveur : ce héros rejoue un sort en ce moment, sans s'être tourné vers sa cible. */
+	bool IsEchoing() const { return bEchoing; }
 	/** Serveur : l'Écho vise tout seul, depuis celui qui le lance. OutAim ne change pas s'il n'y a personne à portée. */
 	static AArcCharacterBase* PickEchoTarget(const AArcHero& Caster, const FArcAbility& E, AArcCharacterBase* Aimed, FVector& OutAim);
 	void SetAttack(bool bOn);

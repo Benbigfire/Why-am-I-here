@@ -247,6 +247,16 @@ void AArcHUD::DrawHUD()
 		Taken.Add(TextBox(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f, AnnTitle.Len(), LargePx * 0.9f * U));
 		Taken.Add(TextBox(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f + 44 * U, AnnSub.Len(), MediumPx * 0.85f * U));
 	}
+	// place des chiffres de dégâts à cette image : les grands mots les évitent
+	TArray<FBox2D> Digits;
+	if (Floats.ContainsByPredicate([](const FFloat& F) { return F.bBig && !F.Text.IsNumeric(); }))
+	{
+		for (const FFloat& F : Floats)
+		{
+			FVector S;
+			if (F.Text.IsNumeric() && ToView(F.Loc + FVector(0, 0, F.Age * 120.f), S, 60.f * U)) Digits.Add(TextBox(S.X, S.Y, F.Text.Len(), (F.bBig ? MediumPx * 1.2f : SmallPx * 1.05f) * U));
+		}
+	}
 	for (int32 i = Floats.Num() - 1; i >= 0; --i)
 	{
 		FFloat& F = Floats[i];
@@ -266,14 +276,19 @@ void AArcHUD::DrawHUD()
 			const float Corner = Canvas->ClipX - 215.f * U;
 			const FBox2D Wide = TextBox(S.X, S.Y, F.Text.Len(), Px);
 			if (Wide.Max.X > Corner && Wide.Min.Y < 290.f * U && Wide.Max.Y > 0.f) S.X -= Wide.Max.X - Corner;
+			const float Free = S.Y;
+			S.Y += F.Down * U;
 			// chaque case occupée ne peut le repousser qu'une fois : il ne fait que descendre
-			for (int32 Try = 0; Try < Taken.Num(); ++Try)
+			for (int32 Try = 0; Try < Taken.Num() + Digits.Num(); ++Try)
 			{
 				const FBox2D Mine = TextBox(S.X, S.Y, F.Text.Len(), Px);
-				const FBox2D* Hit = Taken.FindByPredicate([&Mine](const FBox2D& B) { return B.Intersect(Mine); });
+				const auto Covers = [&Mine](const FBox2D& B) { return B.Intersect(Mine); };
+				const FBox2D* Hit = Taken.FindByPredicate(Covers);
+				if (!Hit) Hit = Digits.FindByPredicate(Covers);
 				if (!Hit) break;
 				S.Y = Hit->Max.Y + 4.f * U;
 			}
+			F.Down = (S.Y - Free) / U; // il garde son écart : sans cela il sauterait dès que le chiffre s'en va
 			Taken.Add(TextBox(S.X, S.Y, F.Text.Len(), Px));
 		}
 		Txt(F.Text, S.X, S.Y, C, F.bBig ? MediumPx : SmallPx, (F.bBig ? 1.2f : 1.05f) * U * Pop, true);

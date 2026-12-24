@@ -65,7 +65,7 @@ public:
 	int32 ForcedCard = INDEX_NONE;
 
 private:
-	struct FFloat { FVector Loc; FString Text; FLinearColor Color; bool bBig; float Age; TWeakObjectPtr<AActor> Victim; float Sum = 0.f; double Since = 0.0; };
+	struct FFloat { FVector Loc; FString Text; FLinearColor Color; bool bBig; float Age; TWeakObjectPtr<AActor> Victim; float Sum = 0.f; double Since = 0.0; float Down = 0.f; };
 	/** Joueurs dans la partie : plus ils sont nombreux, moins chaque information prend de place. */
 	int32 NumPlayers() const;
 	/** Place comptée pour les chiffres : le plus petit cède la sienne. Faux si celui-ci est trop petit pour entrer. */

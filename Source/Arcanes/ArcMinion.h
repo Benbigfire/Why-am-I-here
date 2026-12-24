@@ -57,8 +57,13 @@ protected:
 	virtual void PerformAttack() override;
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	virtual float ResistFrom(const AArcCharacterBase& Source) const override;
+	virtual float Endure(float Amount) override;
 
 private:
+	/** Danseur face à un boss : part de sa vie qu'il peut encore perdre maintenant, et quand on l'a comptée. */
+	float LossLeft = 1.f;
+	double LossAt = 0.0;
+
 	bool IsAnchored() const { return Def(Kind).Speed <= 0.f || Kind == EArcMonsterKind::Dragon; }
 	float Reach() const;
 	float SwingTime() const;

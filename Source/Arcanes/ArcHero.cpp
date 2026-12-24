@@ -1193,10 +1193,11 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 {
 	UWorld* W = GetWorld();
 	AArcGameState* GS = ArcRules::GS(this);
-	const FVector Origin = GetActorLocation() + GetActorForwardVector() * 50.f + FVector(0, 0, 25.f);
 	FVector Dir = Aim - GetActorLocation();
 	Dir.Z = 0;
 	Dir = Dir.IsNearlyZero() ? GetActorForwardVector() : Dir.GetSafeNormal();
+	// un allié qui rejoue un sort regarde souvent ailleurs : le tir part quand même du côté de sa cible
+	const FVector Origin = GetActorLocation() + (Music->IsEchoing() ? Dir : GetActorForwardVector()) * 50.f + FVector(0, 0, 25.f);
 	const float DS = DamageScale();
 	const FVector CastFrom = GetActorLocation();
 	const ArcPerks::FScope Scope(&A);

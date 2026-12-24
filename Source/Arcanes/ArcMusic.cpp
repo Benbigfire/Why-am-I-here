@@ -1,5 +1,6 @@
 #include "ArcMusic.h"
 #include "ArcAbilities.h"
+#include "ArcAim.h"
 #include "ArcFx.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -259,7 +260,11 @@ AArcCharacterBase* UArcMusic::PickEchoTarget(const AArcHero& Caster, const FArcA
 		if (C->IsDead() || !Caster.IsEnemyOf(C) || !C->IsWorthTargeting()) continue;
 		const FVector L = C->GetActorLocation();
 		if (FVector::Dist2D(L, From) - C->GetSimpleCollisionRadius() > Reach || FMath::Abs(L.Z - From.Z) > 450.f) continue;
-		if (!C->bBoss && Caster.GetWorld()->LineTraceTestByObjectType(From, L, O, P)) continue; // derrière un mur
+		// un tir a une épaisseur : il accroche les coins que la ligne droite évite
+		const bool bBlocked = E.Form == EArcForm::Projectile
+			? Caster.GetWorld()->SweepTestByObjectType(From, L, FQuat::Identity, O, FCollisionShape::MakeSphere(ArcLisible::MinHitRadius), P)
+			: Caster.GetWorld()->LineTraceTestByObjectType(From, L, O, P);
+		if (!C->bBoss && bBlocked) continue;
 		Seen.Add(C);
 	}
 	AArcCharacterBase* Best = nullptr;
@@ -278,7 +283,12 @@ AArcCharacterBase* UArcMusic::PickEchoTarget(const AArcHero& Caster, const FArcA
 		BestScore = Score;
 		Best = C;
 	}
-	if (Best) OutAim = FVector(Best->GetActorLocation().X, Best->GetActorLocation().Y, Best->GetFeetZ());
+	if (Best)
+	{
+		FVector At = Best->GetActorLocation();
+		if (E.Form == EArcForm::Projectile && E.Speed > 0.f) At = ArcAim::LeadPoint(From, At, Best->GetVelocity(), E.Speed, 1.f); // là où il sera quand le tir arrive
+		OutAim = FVector(At.X, At.Y, Best->GetFeetZ());
+	}
 	return Best;
 }
 

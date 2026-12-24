@@ -1,4 +1,5 @@
 #include "ArcSound.h"
+#include "Sound/SoundBase.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/ReverbEffect.h"
@@ -389,6 +390,20 @@ namespace ArcSynth
 		return Att;
 	}
 
+	/** La musique baisse avec la distance, mais garde sa stéréo : elle ne vient pas d'un point. */
+	USoundAttenuation* MusicAttenuation()
+	{
+		static USoundAttenuation* Att = nullptr;
+		if (!Att)
+		{
+			Att = NewObject<USoundAttenuation>(GetTransientPackage(), TEXT("ArcMusicAttenuation"));
+			Att->AddToRoot();
+			Att->Attenuation = Attenuation()->Attenuation;
+			Att->Attenuation.bSpatialize = false;
+		}
+		return Att;
+	}
+
 	USoundWaveProcedural* MakeWave(EArcSfx Sfx)
 	{
 		const TArray<uint8>& D = Data(Sfx);
@@ -446,6 +461,20 @@ namespace ArcSound
 		USoundWaveProcedural* Wave = ArcSynth::MakeWave(Sfx);
 		UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, Wave, Volume, Pitch);
 		if (AC) AC->StopDelayed(Wave->Duration + 0.1f);
+	}
+
+	float GetMaster()
+	{
+		return Master;
+	}
+
+	UAudioComponent* Music(const TCHAR* Name, USceneComponent* At, float Volume)
+	{
+		const UWorld* W = At ? At->GetWorld() : nullptr;
+		if (!W || W->GetNetMode() == NM_DedicatedServer) return nullptr;
+		USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Arc/Musique/MUS_%s.MUS_%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!S) return nullptr;
+		return UGameplayStatics::SpawnSoundAttached(S, At, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, Volume * Master, 1.f, 0.f, ArcSynth::MusicAttenuation());
 	}
 }
 

@@ -7,7 +7,9 @@
 #include "GameFramework/Actor.h"
 #include "ArcSound.generated.h"
 
+class UAudioComponent;
 class UReverbEffect;
+class USceneComponent;
 
 UENUM()
 enum class EArcSfx : uint8
@@ -45,6 +47,10 @@ namespace ArcSound
 	void SetMaster(float Volume);
 	/** Joue un son sans position (ambiance, annonces). */
 	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume = 1.f, float Pitch = 1.f);
+	/** Une vraie musique enregistrée (Art/musique/MUS_<Name>.wav), qui suit At. nullptr si elle n'est pas importée. Local. */
+	UAudioComponent* Music(const TCHAR* Name, USceneComponent* At, float Volume);
+	/** Volume du jeu, à appliquer aux musiques dont on change le volume en route. */
+	float GetMaster();
 }
 
 /** Ambiance sonore locale : seulement la réverbération du donjon, aucun son qui se répète. */

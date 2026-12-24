@@ -9,6 +9,7 @@
 class AArcHero;
 class AArcCharacterBase;
 class AArcProjectile;
+class UAudioComponent;
 struct FArcAbility;
 struct FArcKit;
 
@@ -19,6 +20,8 @@ class ARCANES_API UArcMusic : public UActorComponent
 
 public:
 	UArcMusic();
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Seul le musicien a une guitare. */
@@ -54,15 +57,25 @@ private:
 	UFUNCTION(Server, Reliable)
 	void ServerSetAttack(bool bOn);
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastPlay(float Radius, uint8 Num, uint8 Chord);
+	void MulticastPlay(float Radius, uint8 Num, FName Tune, float Seconds);
 	UFUNCTION()
 	void OnRep_Attack();
 
 	AArcHero* Hero() const;
 	void SetAttack(bool bOn);
+	void StopMusic(float Fade);
 
 	UPROPERTY(ReplicatedUsing = OnRep_Attack)
 	bool bAttack = false;
 
-	uint8 NextChord = 0; // serveur : la suite d'accords avance à chaque coup
+	// ----- La musique, chez chaque joueur -----
+	// Tant qu'il gratte, son morceau continue ; un sort le fait taire le temps de jouer le sien.
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> Loop;
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> Solo;
+	FName LoopTune;
+	double LastStrum = -10.0;
+	double SoloUntil = -10.0;
+	float LoopVolume = 0.f;
 };

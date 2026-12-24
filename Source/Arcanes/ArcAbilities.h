@@ -35,6 +35,7 @@ struct FArcAbility
 	float ExplodeRadius = 0.f;
 	float ExplodeDamage = 0.f;
 	int32 IgniteEvery = 0;   // un tir sur N s'enflamme
+	float Homing = 0.f;      // cherche un ennemi tout seul : virage le plus serré (degrés par seconde)
 
 	// Effets
 	EArcElement Element = EArcElement::None;
@@ -42,7 +43,9 @@ struct FArcAbility
 	float Bleed = 0.f;
 	float Push = 0.f;
 	float Mark = 0.f;
+	float Dance = 0.f;       // fait danser (nova)
 	float Heal = 0.f;
+	bool bHealPct = false;   // Heal est en % de la vie maximale de chacun (piñata, fiesta)
 	float SelfHeal = 0.f;
 	float Leech = 0.f;       // part des dégâts rendue en vie au lanceur
 	float LifeCost = 0.f;    // prix en vie, en part de la vie maximale (jamais mortel)

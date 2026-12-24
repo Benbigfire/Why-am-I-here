@@ -147,7 +147,7 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	AddsCd -= Dt;
 
 	if (PhaseLeft <= 0.f) SetSurfaced(!bSurfaced);
-	if (HasStatus(EArcStatus::Stunned) || HasStatus(EArcStatus::Frozen)) return;
+	if (!CanAct()) return;
 
 	// Héros vivants
 	TArray<AArcCharacterBase*> Heroes;

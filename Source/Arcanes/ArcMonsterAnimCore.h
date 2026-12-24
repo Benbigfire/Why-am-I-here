@@ -82,6 +82,7 @@ namespace ArcMAnim
 		bool bDead = false;
 		bool bFrozen = false;
 		bool bStunned = false;
+		bool bDancing = false;
 		bool bBurning = false;
 		bool bShocked = false;
 		bool bTargetInSight = true;  // faux : il s'ennuie et fait ses petites manies
@@ -168,7 +169,7 @@ namespace ArcMAnim
 		EAct Act = EAct::Aucun;
 		float ActAge = 0.f, ActWindup = 0.5f;
 		float HurtAge = 100.f, HurtPower = 0.f;
-		float StunAge = 0.f, StunW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
+		float StunAge = 0.f, StunW = 0.f, DanceAge = 0.f, DanceW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
 		EBoss Boss = EBoss::Normal;
 		float BossAge = 0.f;
 		float Emerge = 0.f;    // pieuvre : 0 sous l'eau, 1 en surface

@@ -682,6 +682,121 @@ namespace ArcHeroPose
 			return B;
 		}
 
+		/** Le musicien : la guitare tient au corps, la main droite gratte et la gauche glisse sur le manche.
+		 *  « Bouclier » est son chapeau, posé sur la tête : il peut sauter ou se lever pour saluer. */
+		FBank BuildMusicien()
+		{
+			FBank B;
+			// Accord : un coup de main vers le bas, puis vers le haut. Court et léger, il joue sans arrêt.
+			B["accord"] = {
+				FMaker().At(0.05f, Freine).Face(Content).Rot(Corps, -5, 8, 5).Pos(BrasD, 2, 2, 22).Rot(Arme, 6, 0, 0).Rot(Tete, 0, -6, -9)
+					.At(0.11f, Accelere).Hit().Rot(Corps, 5, -6, 7).Sq(Corps, -0.09f).Pos(BrasD, 6, 2, -20).Rot(Arme, -8, 0, 0).Pos(BrasG, 0, 6, -2).Rot(Tete, 4, 6, -12)
+					.At(0.24f, Freine).Sq(Corps, 0.02f).Pos(BrasD, 4, 2, -14)
+					.Rest(0.46f).C,
+				FMaker().At(0.05f, Freine).Face(Content).Rot(Corps, 4, -8, -5).Pos(BrasD, 6, 2, -20).Rot(Arme, -6, 0, 0).Rot(Tete, 0, 6, 9)
+					.At(0.11f, Accelere).Hit().Rot(Corps, -5, 6, -7).Sq(Corps, 0.09f).Pos(Racine, 0, 0, 6).Pos(BrasD, 2, 2, 24).Rot(Arme, 8, 0, 0).Pos(BrasG, 0, -6, 2).Rot(Tete, -6, -6, 12)
+					.At(0.24f, Freine).Sq(Corps, -0.02f).Pos(Racine, 0, 0, 0).Pos(BrasD, 3, 2, 16)
+					.Rest(0.46f).C
+			};
+			// Notes : il pointe le manche vers l'ennemi et gratte sec.
+			B["notes"] = {
+				FMaker().At(0.05f, Freine).Face(Attaque).Rot(Corps, -10, -14, 0).Pos(BrasD, 0, 8, 24).Rot(Arme, 0, 16, 10).Pos(BrasG, 8, 8, 8).Rot(Tete, 0, 12, 0)
+					.At(0.11f, Accelere).Hit().Pos(Racine, 8, 0, 0).Rot(Corps, 13, 20, 0).Sq(Corps, -0.12f).Pos(BrasD, 12, 4, -20).Rot(Arme, -4, 34, 6).Pos(BrasG, 30, 18, 8).Rot(Tete, -8, -18, 0)
+					.At(0.24f, Freine).Sq(Corps, 0.02f).Rot(Corps, 8, 16, 0)
+					.Rest(0.46f).C,
+				FMaker().At(0.05f, Freine).Face(Attaque).Rot(Corps, -8, 18, 4).Pos(BrasD, 8, 4, -22).Rot(Arme, 0, 28, 6).Pos(BrasG, 24, 14, 6).Rot(Tete, 0, -16, 0)
+					.At(0.11f, Accelere).Hit().Pos(Racine, 8, 0, 5).Rot(Corps, 12, -8, -6).Sq(Corps, 0.10f).Pos(BrasD, 12, 6, 28).Rot(Arme, 6, 14, 10).Pos(BrasG, 16, 10, 14).Rot(Tete, -8, 8, 6)
+					.At(0.24f, Freine).Sq(Corps, -0.02f).Pos(Racine, 6, 0, 0)
+					.Rest(0.46f).C
+			};
+			// Danse endiablée : un tour sur lui-même, puis deux coups de talon.
+			B["danse"] = {
+				FMaker().Legs().At(0.08f, Freine).Face(Content).Sq(Corps, -0.2f).Rot(Racine, 0, -30, 0).Pos(BrasD, 2, 2, 20)
+					.At(0.20f, Accelere).Hit().Pos(Racine, 0, 0, 24).Rot(Racine, 0, 200, 0).Sq(Corps, 0.16f).Pos(BrasD, 6, 2, -20).Rot(Tete, -8, 0, 0).Pos(Bouclier, 0, 0, 12).Pos(JambeD, 0, 8, 16).Rot(JambeD, 0, 0, 24)
+					.At(0.38f, Freine).Rot(Racine, 0, 360, 0).Pos(Racine, 0, 0, 0).Sq(Corps, -0.14f).Pos(Bouclier, 0, 0, 0).Pos(JambeD, 0, 0, 0).Rot(JambeD, 0, 0, 0)
+					.Unwind()
+					.At(0.50f).Rot(Corps, 0, 0, 14).Rot(Tete, 0, 0, -16).Pos(BrasD, 2, 2, 20).Pos(JambeG, 12, 0, 16).Rot(JambeG, -24, 0, 0).Sq(Corps, 0.05f)
+					.At(0.60f, Accelere).Pos(JambeG, 12, 0, 0).Rot(JambeG, 0, 0, 0).Pos(BrasD, 6, 2, -18).Sq(Corps, -0.08f)
+					.At(0.72f).Rot(Corps, 0, 0, -14).Rot(Tete, 0, 0, 16).Pos(BrasD, 2, 2, 20).Pos(JambeG, 0, 0, 0).Pos(JambeD, 12, 0, 16).Rot(JambeD, -24, 0, 0).Sq(Corps, 0.05f)
+					.At(0.82f, Accelere).Pos(JambeD, 12, 0, 0).Rot(JambeD, 0, 0, 0).Pos(BrasD, 6, 2, -18).Sq(Corps, -0.08f)
+					.Rest(1.08f).C
+			};
+			// Piñata : il la lance par-dessus l'épaule, bien en l'air, et la regarde se balancer.
+			B["pinata"] = {
+				FMaker().At(0.08f, Freine).Face(Content).Rot(Corps, 14, 26, 0).Sq(Corps, -0.18f).Pos(BrasD, -30, 14, -14).Rot(Arme, 0, -14, 0)
+					.At(0.18f, Accelere).Hit().Pos(Racine, 6, 0, 16).Rot(Corps, -14, -20, 0).Sq(Corps, 0.18f).Pos(BrasD, 34, 4, 74).Rot(Tete, -14, 14, 0)
+					.At(0.36f, Freine).Pos(Racine, 6, 0, 0).Sq(Corps, -0.06f).Pos(BrasD, 28, 10, 66)
+					.At(0.60f).Rot(Tete, -14, 14, 10)
+					.Rest(0.90f).C
+			};
+			// Grito : il se ramasse, puis hurle la tête en arrière ; le chapeau s'envole et retombe.
+			B["grito"] = {
+				FMaker().At(0.09f, Freine).Face(Touche).Sq(Corps, -0.26f).Rot(Corps, 24, 0, 0).Rot(Tete, 14, 0, 0).Pos(BrasD, 2, 2, 20)
+					.At(0.18f, Accelere).Hit().Face(Attaque).Pos(Racine, 10, 0, 8).Sq(Corps, 0.2f).Sq(Tete, 0.12f).Rot(Corps, 8, 0, 0).Rot(Tete, -30, 0, 0).Pos(BrasD, 6, 2, -20).Rot(Arme, 10, 0, 14).Pos(Bouclier, -8, 0, 34).Rot(Bouclier, -14, 0, 10).Shake(3.f)
+					.At(0.34f, Freine).Pos(Racine, 10, 0, 0).Pos(Bouclier, -8, 0, 40).Rot(Bouclier, -8, 0, -10)
+					.At(0.56f, Accelere).Pos(Bouclier, 0, 0, 0).Rot(Bouclier, 0, 0, 0).Sq(Corps, 0.08f).Shake(1.6f)
+					.At(0.64f, Freine).Sq(Tete, -0.12f).Shake(0).Face(Content)
+					.Rest(0.92f, Depasse).C
+			};
+			// Fiesta : la guitare brandie au ciel, puis trois grands accords.
+			B["fiesta"] = {
+				FMaker().At(0.10f, Freine).Face(Content).Sq(Corps, -0.22f).Rot(Corps, 12, 0, 0).Pos(BrasD, 2, 2, -12)
+					.At(0.24f, Accelere).Hit().Pos(Racine, 0, 0, 32).Sq(Corps, 0.2f).Rot(Corps, -12, 0, 0).Rot(Tete, -14, 0, 0).Pos(Arme, 14, 0, 34).Rot(Arme, 16, 0, 20).Pos(BrasG, 14, 4, 56).Pos(BrasD, 14, 2, 34).Pos(Bouclier, 0, 0, 14)
+					.At(0.40f, Accelere).Pos(Racine, 0, 0, 0).Sq(Corps, -0.2f).Pos(Bouclier, 0, 0, 0).Pos(Arme, 4, 0, 6).Rot(Arme, 0, 0, 0).Pos(BrasG, 4, 0, 6).Pos(BrasD, 8, 2, -18).Rot(Corps, 6, 0, 10).Rot(Tete, 0, 0, -12)
+					.At(0.52f).Pos(BrasD, 4, 2, 24).Rot(Corps, -4, 0, 0).Sq(Corps, 0.06f)
+					.At(0.62f, Accelere).Pos(BrasD, 8, 2, -18).Rot(Corps, 6, 0, -10).Rot(Tete, 0, 0, 12).Sq(Corps, -0.12f)
+					.At(0.74f).Pos(BrasD, 4, 2, 24).Rot(Corps, -4, 0, 0).Sq(Corps, 0.06f)
+					.At(0.84f, Accelere).Pos(BrasD, 8, 2, -18).Rot(Corps, 6, 0, 10).Rot(Tete, 0, 0, -12).Sq(Corps, -0.12f)
+					.Rest(1.12f, Depasse).C
+			};
+			// Changer de mode : la guitare fait un tour, il la rattrape de l'autre humeur.
+			const auto Flip = [](EFace F, float Turn) {
+				return FMaker().At(0.06f, Freine).Sq(Corps, -0.12f).Pos(BrasD, 4, 8, -10).Pos(BrasG, 6, -8, -8)
+					.At(0.20f, Freine).Hit().Face(F).Sq(Corps, 0.12f).Pos(Arme, 12, 0, 30).Rot(Arme, 0, 0, Turn * 0.55f).Pos(BrasD, 10, 16, 20).Pos(BrasG, 10, -10, 20).Rot(Tete, -10, 0, 0)
+					.At(0.34f, Accelere).Pos(Arme, 0, 0, 0).Rot(Arme, 0, 0, Turn).Pos(BrasD, 0, 0, 0).Pos(BrasG, 0, 0, 0).Sq(Corps, -0.12f).Rot(Tete, 4, 0, 0)
+					.Unwind()
+					.Rest(0.52f, Depasse).C; };
+			B["mode_attaque"] = { Flip(Attaque, 360.f) };
+			B["mode_soutien"] = { Flip(Content, -360.f) };
+			B["attente"] = {
+				// Il accorde sa guitare, l'oreille collée dessus. Une corde casse presque.
+				FMaker().At(0.35f).Face(Neutre).Rot(Tete, 12, -20, -14).Pos(BrasG, -4, -16, 6).Rot(Corps, 4, -6, -4)
+					.At(0.60f, Accelere).Pos(BrasD, 6, 2, -14)
+					.At(0.95f).Pos(BrasD, 2, 2, 8).Rot(BrasG, 0, 0, 30)
+					.At(1.20f, Accelere).Pos(BrasD, 6, 2, -14).Face(Touche).Rot(Tete, -8, -10, 6).Sq(Corps, 0.08f)
+					.At(1.65f).Rot(BrasG, 0, 0, -20).Face(Neutre).Rot(Tete, 12, -20, -14).Pos(BrasD, 2, 2, 8).Sq(Corps, 0)
+					.At(1.95f, Accelere).Pos(BrasD, 6, 2, -14).Face(Content).Rot(Tete, -6, 0, 10)
+					.Rest(2.6f).C,
+				// Petite sérénade, en se balançant d'un pied sur l'autre.
+				FMaker().Face(Content).At(0.25f).Rot(Corps, 0, 0, 11).Rot(Tete, 0, 0, -13).Pos(BrasD, 6, 2, -14).Pos(JambeG, 0, 0, 9)
+					.At(0.50f).Rot(Corps, 0, 0, -11).Rot(Tete, 0, 0, 13).Pos(BrasD, 2, 2, 14).Pos(JambeG, 0, 0, 0).Pos(JambeD, 0, 0, 9).Pos(BrasG, 0, 8, 0)
+					.At(0.75f).Rot(Corps, 0, 0, 11).Rot(Tete, 0, 0, -13).Pos(BrasD, 6, 2, -14).Pos(JambeG, 0, 0, 9).Pos(JambeD, 0, 0, 0).Pos(BrasG, 0, 0, 0)
+					.At(1.00f).Rot(Corps, 0, 0, -11).Rot(Tete, 0, 0, 13).Pos(BrasD, 2, 2, 14).Pos(JambeG, 0, 0, 0).Pos(JambeD, 0, 0, 9)
+					.At(1.30f, Freine).Rot(Corps, -8, 0, 0).Rot(Tete, -12, 0, 0).Pos(JambeD, 0, 0, 0).Pos(BrasD, 10, 22, 40)
+					.Rest(1.9f).C
+			};
+			// Victoire : grand accord, puis il salue du chapeau.
+			B["victoire"] = {
+				FMaker().Face(Content).At(0.12f, Freine).Sq(Corps, -0.2f).Pos(BrasD, 2, 2, 22)
+					.At(0.30f, Freine).Pos(Racine, 0, 0, 38).Sq(Corps, 0.16f).Pos(BrasD, 6, 2, -20).Rot(Tete, -12, 0, 0).Pos(Bouclier, 0, 0, 16)
+					.At(0.46f, Accelere).Pos(Racine, 0, 0, 0).Sq(Corps, -0.16f).Pos(Bouclier, 0, 0, 0).Pos(BrasD, 4, 18, 74)
+					.At(0.66f, Freine).Rot(Corps, 24, 0, 0).Sq(Corps, 0).Pos(Bouclier, 22, 24, 26).Rot(Bouclier, 24, 0, 16).Pos(BrasD, 30, 34, 72)
+					.At(1.00f).Rot(Corps, 26, 0, 0)
+					.At(1.20f).Rot(Corps, -4, 0, 0).Pos(Bouclier, 0, 0, 0).Rot(Bouclier, 0, 0, 0).Pos(BrasD, 4, 16, 66)
+					.Rest(1.5f, Depasse).C
+			};
+			// Mort : un dernier accord, il tombe sur le dos, le chapeau lui retombe sur la figure.
+			B["mort"] = {
+				FMaker().Face(Touche).At(0.10f, Freine).Rot(Corps, -14, 0, 0).Sq(Corps, 0.12f).Pos(BrasD, 6, 2, -20)
+					.At(0.40f).Face(Peur).Rot(Racine, -12, 0, 0).Rot(Corps, 6, 0, 0).Sq(Corps, 0).Pos(BrasD, 2, 2, 20).Rot(Tete, -8, 0, 12)
+					.At(0.74f, Accelere).Face(Mort).Rot(Racine, -84, 0, 0).Pos(Racine, 40, 0, 50).Rot(Corps, 0, 0, 0).Rot(Tete, 0, 0, 0).Pos(BrasD, -6, 30, 0).Pos(BrasG, -10, -14, 0).Pos(Bouclier, 10, 0, 70).Rot(Bouclier, 40, 0, 0)
+					.At(0.86f, Freine).Rot(Racine, -78, 0, 0).Pos(Racine, 40, 0, 58).Pos(Bouclier, 60, 0, 60).Rot(Bouclier, 80, 0, 0)
+					.At(1.02f, Accelere).Rot(Racine, -84, 0, 0).Pos(Racine, 40, 0, 50).Pos(Bouclier, 34, 0, -2).Rot(Bouclier, 100, 0, 0)
+					.At(1.40f).Rot(Tete, 0, 0, 6).Hold()
+			};
+			return B;
+		}
+
 		/** Gestes communs à tous. */
 		void AddShared(FBank& B, EHero Hero)
 		{
@@ -727,7 +842,7 @@ namespace ArcHeroPose
 			static const std::vector<FBank> All = []
 			{
 				std::vector<FBank> V = { BuildGuerrier(), BuildMage(), BuildClerc(), BuildArcher(),
-					BuildNecromancien(), BuildClerc() }; // musicien : gestes empruntés en attendant les siens
+					BuildNecromancien(), BuildMusicien() };
 				for (int i = 0; i < NumHeros; ++i) AddShared(V[size_t(i)], EHero(i));
 				return V;
 			}();
@@ -923,6 +1038,13 @@ namespace ArcHeroPose
 			S.J[BrasG] = { 12, 0, 10, 16, 0, 0, 0 };
 			S.J[BrasD] = { 14, 8, 30, -24, 0, 14, 0 };
 			break;
+		case Musicien:
+			S.J[Corps] = { 0, 0, 0, 5, 8, 0, -0.04f };
+			S.J[Tete] = { 0, 0, 0, -5, -7, 0, 0 };
+			S.J[Arme] = { 4, 0, 3, 0, 8, 4, 0 };
+			S.J[BrasG] = { 8, 0, 6, 0, 0, 0, 0 };
+			S.J[BrasD] = { 4, 0, 4, 0, 0, 0, 0 };
+			break;
 		default:
 			S.J[Corps] = { 0, 0, 0, 8, 26, 0, -0.04f };
 			S.J[Tete] = { 0, 0, 0, -6, -24, 0, 0 };
@@ -993,6 +1115,13 @@ namespace ArcHeroPose
 			O.J[BrasD].X -= (22.f + 6.f * C) * Run;
 			O.J[BrasD].Y += 8.f * Run;
 			O.J[BrasD].Z += 18.f * Run;
+			break;
+		case Musicien:
+			O.J[BrasD].Z += 13.f * std::sin(2.f * A) * Run; // il gratte en marchant, un coup par pas
+			O.J[BrasD].X += 4.f * Run;
+			O.J[Arme].R += 6.f * S * Run;
+			O.J[Arme].Z += 3.f * std::fabs(Hand) * Run;
+			O.J[Bouclier].Z += 5.f * std::max(0.f, std::sin(2.f * A - 0.6f)) * Run;
 			break;
 		default:
 			O.J[BrasD].X -= (34.f + 5.f * C) * Run;       // bras tendus derrière
@@ -1267,7 +1396,7 @@ namespace ArcHeroPose
 		P.J[Tete].S -= Clamp(Clay.V * 0.012f, -0.12f, 0.12f);
 
 		// La caméra est haute : on garde le menton levé pour que le visage se lise.
-		if (!In.bDead && In.Wake >= 1.f) P.J[Tete].P -= Hero == Mage ? 22.f : 14.f; // le bord du chapeau cache les yeux
+		if (!In.bDead && In.Wake >= 1.f) P.J[Tete].P -= Hero == Mage || Hero == Musicien ? 22.f : 14.f; // le bord du chapeau cache les yeux
 
 		const EFace Face = PickFace(In, ClipFace);
 		Out.Face = Face;
@@ -1286,6 +1415,7 @@ namespace ArcHeroPose
 				P.J[Visage].S -= 0.85f * Close;
 			}
 		}
+		if (Hero == Musicien && !In.bDead) P.J[Bouclier].P -= 9.f; // son bord est encore plus large : repoussé en arrière
 		P.J[Visage].Z += G.FaceZ * (1.f - ClayScale(P.J[Visage].S).Z);
 		Bake(P);
 	}

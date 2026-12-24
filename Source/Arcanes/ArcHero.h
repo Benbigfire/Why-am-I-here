@@ -24,6 +24,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
+	friend class UArcMusic;   // la guitare change l'attaque de base
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
@@ -59,6 +60,7 @@ public:
 	UArcNecro* GetNecro() const { return Necro; }
 	/** Assez de ressource, et assez de vie pour les sorts qui en coûtent (jamais mortels). */
 	bool CanPay(const FArcAbility& A) const { return Resource >= A.Cost && (A.LifeCost <= 0.f || Health > A.LifeCost * MaxHealth + 1.f); }
+	class UArcMusic* GetMusic() const { return Music; }
 	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
@@ -228,6 +230,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcNecro> Necro;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UArcMusic> Music;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcRelicBag> Relics;

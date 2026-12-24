@@ -193,6 +193,7 @@ namespace ArcPerks
 			Hit.Push = A.Push;
 			Hit.From = Center;
 			C->ReceiveHit(Hit, &H);
+			if (A.Dance > 0.f) C->AddStatus(EArcStatus::Dancing, A.Dance);
 			if (A.Perk.Pull > 0.f) PullTo(C, Center, A.Perk.Pull);
 		}
 		if (AArcGameState* GS = ArcRules::GS(&H))

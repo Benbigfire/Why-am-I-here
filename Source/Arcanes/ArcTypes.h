@@ -44,6 +44,8 @@ enum class EArcStatus : uint8
 	Drowning,   // Coule
 	Shielded,   // Bouclier / bulle
 	Frenzy,     // Frénésie
+	Haste,      // Rythme : avance et attaque plus vite
+	Dancing,    // Danse : ne peut rien faire d'autre
 	MAX UMETA(Hidden)
 };
 
@@ -74,7 +76,9 @@ enum class EArcForm : uint8
 	Raise,       // relève des serviteurs
 	Sacrifice,   // fait éclater ses serviteurs
 	Fly,         // vol sur le livre, au-dessus des ennemis et de l'eau
-	Devour       // le livre dévore un ennemi affaibli, même un boss
+	Devour,      // le livre dévore un ennemi affaibli, même un boss
+	Chord,       // accord de guitare : du rythme pour les alliés autour
+	Decoy        // piñata posée au réticule, qui attire les ennemis puis éclate
 };
 
 UENUM()
@@ -90,7 +94,8 @@ enum class EArcZoneKind : uint8
 	Sanctuary,  // zone sacrée : soigne les alliés, brûle les ennemis
 	Tentacles,  // tentacules qui frappent
 	FireLine,   // traînée de feu du dragon (télégraphiée)
-	Blood       // mare de sang : blesse les ennemis, rend la vie à celui qui l'a versée
+	Blood,      // mare de sang : blesse les ennemis, rend la vie à celui qui l'a versée
+	Fiesta      // piste de danse : les alliés y frappent plus fort et vont plus vite
 };
 
 /** Qui répond à l'appel du nécromancien. */

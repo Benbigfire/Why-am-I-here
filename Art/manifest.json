@@ -4282,6 +4282,237 @@
    ]
   },
   {
+   "fichier": "personnages/musicien.glb",
+   "triangles_affiches": 7952,
+   "hauteur_totale_m": 1.89,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 576,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      -0.0135,
+      1.2153
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 768,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 1374,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 1272,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 2294,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 2370,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 1742,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0135,
+      1.2153
+     ],
+     "triangles": 1474,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.081,
+      0.1755
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0675,
+      1.3909
+     ],
+     "triangles": 2102,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.5401,
+      -0.4726,
+      0.8102
+     ],
+     "pivot_monde_m": [
+      0.5401,
+      -0.4726,
+      0.8102
+     ],
+     "triangles": 134,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.2701,
+      -0.6212,
+      0.5401
+     ],
+     "pivot_monde_m": [
+      -0.2701,
+      -0.6212,
+      0.5401
+     ],
+     "triangles": 134,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "arme",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.135,
+      -0.4996,
+      0.5131
+     ],
+     "pivot_monde_m": [
+      -0.135,
+      -0.4996,
+      0.5131
+     ],
+     "triangles": 1470,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_g",
+     "parent": null,
+     "pivot_parent_m": [
+      0.1891,
+      -0.0405,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.1891,
+      -0.0405,
+      0.0
+     ],
+     "triangles": 201,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_d",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.1891,
+      -0.0405,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.1891,
+      -0.0405,
+      0.0
+     ],
+     "triangles": 197,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "personnages/mutant.glb",
    "triangles_affiches": 7893,
    "hauteur_totale_m": 1.5,

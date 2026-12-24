@@ -329,6 +329,18 @@ void AArcZone::BuildLook()
 		LightCol = FLinearColor(1.f, 0.8f, 0.4f); LightI = 20.f;
 		break;
 	}
+	case EArcZoneKind::Fiesta:
+	{
+		AddClay(TEXT("piste"), EMouv::Ronde, FVector(0, 0, 2), FVector(S, S, 1.f), Teinte, 0.5f).Rythme = 0.03f;
+		const FLinearColor Party[] = { FLinearColor(1.f, 0.5f, 0.06f), FLinearColor(0.9f, 0.1f, 0.22f), FLinearColor(0.05f, 0.62f, 0.5f), FLinearColor(1.f, 0.78f, 0.12f) };
+		for (int32 i = 0; i < 10; ++i)
+		{
+			FMouv& M = AddClay(i % 2 ? TEXT("croches") : TEXT("note"), EMouv::Ronde, FRotator(0, 36.f * i, 0).Vector() * Radius * 0.96f + FVector(0, 0, i % 2 ? 95.f : 60.f), FVector(0.75f), Party[i % 4], 0.6f);
+			M.Phase = 0.23f * i; M.Rythme = 0.08f; M.Rot = FRotator(-42.f, 0, 0); // face à la caméra, qui plonge
+		}
+		LightCol = FLinearColor(1.f, 0.6f, 0.25f); LightI = 20.f;
+		break;
+	}
 	case EArcZoneKind::Tentacles:
 	{
 		AddClay(TEXT("mare"), EMouv::Fixe, FVector::ZeroVector, FVector(S, S, 0.8f), FLinearColor(0.13f, 0.045f, 0.2f), 0.15f, 0.4f).Rot = Lacet;
@@ -661,6 +673,23 @@ void AArcZone::ServerPulse()
 				AArcPlayerState::CreditHeal(Src, C, C->Heal(HealPerSec * 0.5f, false));
 				if (Perk.bBastion) C->AddStatus(EArcStatus::Shielded, 0.8f); // un peu plus que le temps entre deux passages
 			}
+		}
+		break;
+
+	case EArcZoneKind::Fiesta:
+		++Beats;
+		for (AArcCharacterBase* C : In)
+		{
+			if (Hostile(C))
+			{
+				// une seconde de danse, une seconde et demie de répit : la piste ne bloque personne pour de bon
+				if (Perk.bDanceFloor && Beats % 5 == 1) C->AddStatus(EArcStatus::Dancing, 1.f);
+				continue;
+			}
+			if (C->BaseSpeed <= 0.f) continue;
+			C->AddStatus(EArcStatus::Haste, 0.8f);
+			if (!Perk.bDanceFloor) C->AddStatus(EArcStatus::Frenzy, 0.8f);
+			AArcPlayerState::CreditHeal(Src, C, C->Heal(HealPerSec * 0.005f * C->GetMaxHealth(), false));
 		}
 		break;
 

@@ -31,7 +31,13 @@ namespace ArcPack
 	FTemper RollTemper(unsigned Seed);
 
 	/** Un héros debout. */
-	struct FPrey { int Id = -1; ArcMap::FPt Pos; float Shy = 0.f; }; // Shy : distance ajoutée, moins tentant qu'un autre
+	struct FPrey
+	{
+		int Id = -1;
+		ArcMap::FPt Pos;
+		float Shy = 0.f;  // distance ajoutée, moins tentant qu'un autre
+		float Lure = 0.f; // leurre, préféré à tous les héros jusqu'à cette distance
+	};
 
 	struct FBody
 	{

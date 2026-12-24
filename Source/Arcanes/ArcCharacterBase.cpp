@@ -222,7 +222,12 @@ void AArcCharacterBase::FallAsleep(float Duration, float Blow, float Blast, floa
 	if (!HasAuthority() || bDead) return;
 	if (bBoss)
 	{
-		FloatText(TEXT("Ne dort pas"), Arc::StatusColor(EArcStatus::Asleep), true);
+		// entre le chanteur et le boss : la tête d'un géant peut être hors de l'image, et ses chiffres de dégâts y sont
+		AArcGameState* GS = ArcRules::GS(this);
+		if (!Singer || !GS) return;
+		const FVector To = GetActorLocation() - Singer->GetActorLocation();
+		const FVector At = Singer->GetActorLocation() + To.GetSafeNormal2D() * FMath::Min(220.f, float(To.Size2D())) + FVector(0, 0, 150.f);
+		GS->MulticastText(At, TEXT("Ne dort pas"), Arc::StatusColor(EArcStatus::Asleep), true);
 		return;
 	}
 	SleepBlow = Blow;
@@ -381,7 +386,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	M *= IncomingDamageMul(H);
 	if (Source) M *= ResistFrom(*Source);
 
-	const float Amount = FMath::RoundToFloat(H.Damage * M);
+	const float Amount = Endure(FMath::RoundToFloat(H.Damage * M));
 	if (Amount > 0.f)
 	{
 		AArcPlayerState::CreditDamage(Source, this, FMath::Min(Health, Amount));
@@ -743,7 +748,7 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 	if (Dps > 0.f)
 	{
 		FArcHit H;
-		H.Damage = Dps * 0.5f;
+		H.Damage = Endure(Dps * 0.5f);
 		H.bDot = true;
 		// pas d'élément ici : le feu déjà appliqué ne doit pas se ré-appliquer
 		(void)El;

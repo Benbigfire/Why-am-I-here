@@ -20,6 +20,8 @@ namespace ArcMinionTuning
 	constexpr float WhipRadius = 420.f;                    // éclaboussure de la Matriarche
 	constexpr float StompRadius = 330.f;                   // Micacaël
 	constexpr float DancerVsBoss = 0.45f;                  // part des coups d'un boss qu'un danseur mort encaisse
+	constexpr float DancerBurst = 0.1f;                    // et tant qu'un boss est debout, part de sa vie qu'il peut perdre d'un coup
+	constexpr float DancerLoss = 0.07f;                    // puis par seconde, quoi qu'il reçoive : au moins 13 s debout
 	constexpr float FarFromMaster = 2300.f;                // au-delà, il ressort de terre à côté de lui
 }
 
@@ -101,6 +103,19 @@ float AArcMinion::ResistFrom(const AArcCharacterBase& Source) const
 	if (!IsDancer()) return 1.f;
 	const AArcMonster* M = Cast<AArcMonster>(&Source);
 	return Source.bBoss || (M && M->Kind == EArcMonsterKind::Tentacule) ? ArcMinionTuning::DancerVsBoss : 1.f; // les bras de la pieuvre comptent comme elle
+}
+
+float AArcMinion::Endure(float Amount)
+{
+	if (Amount <= 0.f || !IsDancer()) return Amount;
+	const AArcGameState* GS = ArcRules::GS(this);
+	if (!GS || !GS->Boss || GS->Boss->IsDead()) return Amount;
+	const double Now = GetWorld()->GetTimeSeconds();
+	LossLeft = FMath::Min(ArcMinionTuning::DancerBurst, LossLeft + float(Now - LossAt) * ArcMinionTuning::DancerLoss);
+	LossAt = Now;
+	const float Lost = FMath::Min(Amount, LossLeft * MaxHealth);
+	LossLeft -= Lost / MaxHealth;
+	return Lost;
 }
 
 float AArcMinion::Reach() const

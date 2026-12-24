@@ -2,6 +2,8 @@
 #include "ArcHero.h"
 #include "ArcAbilities.h"
 #include "ArcRules.h"
+#include "ArcRelics.h"
+#include "ArcShopCore.h"
 #include "ArcGameState.h"
 #include "ArcSound.h"
 #include "Components/SphereComponent.h"
@@ -209,6 +211,7 @@ void AArcPickup::OpenChest(AArcHero* H)
 	}
 	for (int32 i = 0; i < 4; ++i) Drop(W, At, EArcPickupKind::EssenceOrb);
 	Drop(W, At, EArcPickupKind::HealthOrb);
+	UArcRelicBag::PayAll(W, ArcShop::CoinChest);
 	if (AArcGameState* G = ArcRules::GS(this))
 	{
 		G->bTreasureFound = true;

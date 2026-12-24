@@ -54,6 +54,7 @@ public:
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
 	UFUNCTION(Exec) void Arc_Intro();
 	UFUNCTION(Exec) void Arc_Etage();
+	UFUNCTION(Exec) void Arc_Magasin();
 	UFUNCTION(Exec) void Arc_Couch();
 	UFUNCTION(Exec) void Arc_CouchTest();
 	UFUNCTION(Exec) void Arc_Auto();
@@ -75,6 +76,7 @@ private:
 	void OnStickAim(const FInputActionValue& V);
 	void OnZoom(const FInputActionValue& V);
 	void OnDodge(const FInputActionValue& V);
+	void OnDodgeStop(const FInputActionValue& V);
 	void CastSlot(int32 Slot);
 	void Pick(int32 Index);
 	void OnQ() { CastSlot(1); }

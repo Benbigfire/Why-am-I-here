@@ -67,6 +67,13 @@ private:
 	void DrawHiddenHero(AArcHero* H);
 	void DrawCouchPanel(AArcHero* H, float Cx);
 	void DrawCouchLobby(const class UArcCouch& Couch);
+	// magasin entre les étages, pièces et reliques : ArcHUDShop.cpp
+	struct FPurse { float Shown = -1.f; float Pop = 0.f; };
+	TMap<TWeakObjectPtr<AArcHero>, FPurse> Purses;
+	/** Bourse et reliques de chaque héros de cette vue ; près du magasin, les prix et la fiche de ce qu'il regarde. */
+	void DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoosing, float Dt);
+	void DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt);
+	void DrawRelicCard(AArcHero* H, float Cx, float Y, const struct FArcRelicDef& D);
 	// menu principal : ArcHUDMenu.cpp
 	void DrawMenu(class UArcMenu& Menu);
 	void DrawMenuScene(int32 Awake, float Dt);

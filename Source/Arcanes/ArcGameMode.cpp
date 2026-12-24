@@ -13,6 +13,8 @@
 #include "ArcMicacael.h"
 #include "ArcPickup.h"
 #include "ArcRules.h"
+#include "ArcShop.h"
+#include "ArcShopCore.h"
 #include "ArcZone.h"
 #include "ArcWater.h"
 #include "ArcStatusComponent.h"
@@ -380,6 +382,8 @@ void AArcGameMode::EndRound()
 	G->PhaseEnd = NextPhase;
 	G->MulticastAnnounce(FString::Printf(TEXT("Manche %d terminée"), G->Round), TEXT("Ramassez le butin"), FLinearColor(1.f, 0.85f, 0.4f));
 
+	UArcRelicBag::PayAll(GetWorld(), ArcShop::CoinRound);
+
 	// butin : un objet par héros au centre du quartier de départ
 	const int32 N = FMath::Max(1, NumHeroes(false));
 	for (int32 i = 0; i < N; ++i)
@@ -458,6 +462,7 @@ void AArcGameMode::ResetRun()
 	RespawnAt.Reset();
 	BossesBeaten = 0;
 	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
+	AArcShop::Close(GetWorld());
 	if (G)
 	{
 		G->Round = 0;
@@ -614,6 +619,8 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		return;
 	}
 
+	UArcRelicBag::PayAll(W, M->bBoss ? ArcShop::CoinBoss : M->Kind == EArcMonsterKind::Ogre ? ArcShop::CoinBig : ArcShop::CoinKill);
+
 	if (M->bBoss)
 	{
 		++BossesBeaten;
@@ -726,6 +733,19 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		H->SetClass(FName(*Arg.ToLower()));
 	}
+	else if (Cmd == TEXT("magasin"))
+	{
+		// de quoi tout essayer, et tout le monde devant l'étal
+		UArcRelicBag::PayAll(W, 1000);
+		if (AArcShop* Shop = AArcShop::Open(W))
+		{
+			for (AArcHero* Each : Heroes())
+			{
+				Each->TeleportTo(Shop->GetActorLocation() + FVector(-330.f, (Each->PlayerSlot - 1.5f) * 110.f, 100.f), FRotator::ZeroRotator);
+				Each->ClientResetMove();
+			}
+		}
+	}
 	else if (Cmd == TEXT("etage") && G)
 	{
 		GoToFloor(G->Floor + 1);
@@ -780,7 +800,8 @@ void AArcGameMode::OpenStairs()
 		else H->Heal(H->GetMaxHealth());
 	}
 	RespawnAt.Reset();
-	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Ramassez le butin, puis réunissez tout le groupe sur l'escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
+	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Passez voir le marchand, puis réunissez tout le groupe sur l'escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
+	AArcShop::Open(GetWorld());
 }
 
 void AArcGameMode::UpdateDescent(float DeltaSeconds)
@@ -820,6 +841,7 @@ void AArcGameMode::ClearFloor()
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
 	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
+	AArcShop::Close(GetWorld());
 }
 
 void AArcGameMode::GoToFloor(int32 NewFloor)

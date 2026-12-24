@@ -390,7 +390,11 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 	{
 		Kill(Source ? Source : LastHitBy.Get());
 	}
-	if (Source && Source != this && Amount > 0.f && !H.bDot) Source->OnDealtHit(this, H, Amount, bDead);
+	if (Source && Source != this && Amount > 0.f && !H.bDot)
+	{
+		Source->OnDealtHit(this, H, Amount, bDead);
+		if (!bDead) OnHurt(Source);
+	}
 	return Amount;
 }
 
@@ -408,7 +412,7 @@ float AArcCharacterBase::Heal(float Amount, bool bShowText)
 
 void AArcCharacterBase::Kill(AArcCharacterBase* Killer)
 {
-	if (!HasAuthority() || bDead) return;
+	if (!HasAuthority() || bDead || CheatDeath()) return;
 	bDead = true;
 	Health = 0.f;
 	Status->Clear();

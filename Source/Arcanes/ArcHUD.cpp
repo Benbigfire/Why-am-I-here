@@ -12,6 +12,7 @@
 #include "ArcPlayerController.h"
 #include "ArcIntro.h"
 #include "ArcArena.h"
+#include "ArcShop.h"
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -196,6 +197,11 @@ void AArcHUD::DrawHUD()
 		}
 		if (PC->IsUsingGamepad() && !Me->IsDead()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
 	}
+
+	TArray<AArcHero*> Shoppers;
+	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
+	else Shoppers.Add(Me);
+	DrawShop(Shoppers, bCouch, bChoosing, Dt);
 
 	// fil d'événements, sous la barre d'expérience et les effets
 	for (int32 i = Feed.Num() - 1; i >= 0; --i)
@@ -587,6 +593,13 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		}
 	}
 
+	// le magasin
+	if (const AArcShop* Shop = AArcShop::Find(GetWorld()))
+	{
+		const FVector2D P = ToMap(Shop->GetActorLocation());
+		Icon(TEXT("T_Piece"), P.X, P.Y, 19.f * Km, FLinearColor(1.f, 0.75f, 0.2f));
+	}
+
 	// monstres proches, boss
 	if (Me)
 	{
@@ -642,6 +655,6 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	const FString Title = FString::Printf(TEXT("Étage %d  ·  %s"), G->Floor, *AArcArena::FloorName(G->Floor));
 	Txt(Title, X0 + Size * 0.5f, Y0 + Size + 22 * U, Parchment, SmallPx, 1.2f * U, true);
 	{
-		Txt(TEXT("X : trésor caché  ·  marches bleues : escalier  ·  M ou Tab : fermer"), X0 + Size * 0.5f, Y0 + Size + 48 * U, Dim, SmallPx, 0.95f * U, true);
+		Txt(TEXT("X : trésor caché  ·  marches bleues : escalier  ·  pièce : magasin  ·  M ou Tab : fermer"), X0 + Size * 0.5f, Y0 + Size + 48 * U, Dim, SmallPx, 0.95f * U, true);
 	}
 }

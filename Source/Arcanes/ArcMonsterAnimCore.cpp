@@ -1808,16 +1808,20 @@ namespace ArcMAnim
 			B.Squash(1.f - 0.14f * Wobble(T - 0.24f, 24.f, 7.f) - 0.16f * Wobble(T - 1.4f, 20.f, 5.f));
 			B.Rot(26.f * Ouch * (1.f - K), 0.f, 0.f);
 			L(EPiece::JambeD).Move(38.f * Ouch, 0.f, 62.f * Ouch); L(EPiece::JambeD).Rot(-35.f * Ouch, 0.f, 0.f);
-			AG.Rot(-58.f * Ouch - 95.f * Fall, 0.f, -26.f * Ouch + 40.f * Fall);
-			AD.Rot(-52.f * Ouch - 95.f * Fall, 0.f, 18.f * Ouch - 40.f * Fall);
+			AG.Rot(-58.f * Ouch - 8.f * Fall, 0.f, -26.f * Ouch + 62.f * Fall);
+			AD.Rot(-52.f * Ouch - 8.f * Fall, 0.f, 18.f * Ouch - 55.f * Fall);
 			const float Slip = Ramp(T, 0.02f, 0.24f); // le marteau glisse le long de la jambe et reste couché là
-			Ham.Rot(100.f * Slip, 0.f, 0.f); Ham.Move(20.f * Slip, -30.f * Slip, -70.f * Slip * (1.f - Fall));
+			Ham.Rot(100.f * Slip + 50.f * Fall, 0.f, 0.f); Ham.Move(20.f * Slip, -30.f * Slip, -70.f * Slip * (1.f - Fall));
 			H.Rot(-16.f * Ouch + 14.f * Wobble(T - 1.4f, 16.f, 4.f), 0.f, 12.f * std::sin(T * 20.f) * Ouch);
 			Goggles.Rot(34.f * Ramp(T, 1.35f, 1.5f), 0.f, 0.f); Goggles.Move(6.f * Ramp(T, 1.35f, 1.5f), 0.f, -20.f * Ramp(T, 1.35f, 1.5f)); // elles lui retombent sur le nez
 			Melt(In, 0.7f);
 			return;
 		}
 		const bool bFire = Boss == EBoss::Colere;
+		// au repos, le marteau s'écarte de l'épaule : d'en haut, il ne cache jamais le visage
+		const bool bSwings = Act != EAct::Aucun && Act != EAct::ForgePied;
+		const float Rest = bSwings ? 1.f - Ramp(ActAge, 0.f, 0.2f) + Ramp(ActAge, ActWindup + 0.6f, ActWindup + 1.f) : 1.f;
+		Ham.Rot(-14.f * Rest, 0.f, (bFire ? 34.f : 22.f) * Rest);
 		const float I = 1.f - Move, P = Phase * Tau;
 		Biped(bFire ? FGait{ 52.f, 40.f, 17.f, 15.f, 10.f, 13.f } : FGait{ 40.f, 32.f, 9.f, 11.f, 9.f, 9.f }, Move);
 		const float Step = std::exp(-Fract(Phase * 2.f) * 7.f) * Move;
@@ -1912,6 +1916,7 @@ namespace ArcMAnim
 			B.Rot(-17.f * K, 0.f, 2.6f * J); R.Move(0.f, 2.f * J, 0.f);
 			H.Rot(-24.f * K, 0.f, 6.f * std::sin(Time * 21.f) * K);
 			AG.Rot(-30.f * K, 0.f, 104.f * K); AD.Rot(-30.f * K, 0.f, -96.f * K);
+			Ham.Rot(30.f * K, 0.f, 118.f * K); // brandi bien droit, à bout de bras
 			B.Squash(1.f + 0.05f * std::sin(Time * 17.f) * K);
 			if (T < W) R.Scale(1.f + 0.13f * Grow); // puis le modèle en feu, plus grand, prend sa place
 		}

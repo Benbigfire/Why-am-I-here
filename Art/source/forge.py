@@ -142,7 +142,7 @@ def secteurs(p,r0,r1,n,z0,z1,ms,jeu=.05,a0=0.,graine=1):
         link(mesh(v,f),ms[i%len(ms)],p,bevel=.025)
 def medaillon():
     """le sol autour de l'enclume : grande roue de pierre et de laiton, des grilles où rougeoie la fournaise d'en dessous. Dessus à 4 cm."""
-    r=rig('medaillon',(0,0,0),0); b=r.body; P1,P2=mat('#75636a',.9,scale=1.5),mat('#5c4e56',.9,scale=1.5)
+    r=rig('medaillon',(0,0,0),0); b=r.body; P1,P2=mat('#54474c',.9,scale=1.5),mat('#40353b',.9,scale=1.5)
     cyl((0,0,-.12),4.28,4.28,.125,mat('#b84a0a',.8,emit=.2),b,seg=48,bevel=0,sub=0)
     secteurs(b,3.55,4.35,22,-.1,.035,(P1,P2)); anneau(b,3.44,3.54,-.1,.045,LAITON(),56); anneau(b,2.5,2.6,-.1,.045,LAITON(),48)
     for k in range(8):   # huit grilles entre huit dalles

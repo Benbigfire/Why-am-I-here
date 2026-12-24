@@ -28,8 +28,9 @@ namespace Peintre
 	constexpr float BetweenWaves = 1.8f;
 	constexpr float LeapWarning = 0.9f;
 	constexpr float LeapTime = ArcMAnim::LeapTime;
-	constexpr float KickRange = 170.f, KickAngle = 70.f;
-	constexpr float StrokeRange = 190.f, StrokeAngle = 90.f;
+	constexpr float Bigger = 1.3f;               // ses coups aussi : 30 % plus gros
+	constexpr float KickRange = 170.f * Bigger, KickAngle = 70.f;
+	constexpr float StrokeRange = 190.f * Bigger, StrokeAngle = 90.f;
 	constexpr float StrikeWarning = 0.5f;
 
 	const FLinearColor& JetColor(int32 Canvas)

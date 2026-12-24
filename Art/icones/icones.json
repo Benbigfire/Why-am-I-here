@@ -570,51 +570,51 @@
   },
   "bis": {
    "sort": "danse",
-   "fichier": "sorts/T_Sort_danse.png"
+   "fichier": "ameliorations/T_Amel_bis.png"
   },
   "danse_errante": {
    "sort": "danse",
-   "fichier": "sorts/T_Sort_danse.png"
+   "fichier": "ameliorations/T_Amel_danse_errante.png"
   },
   "chenille": {
    "sort": "danse",
-   "fichier": "sorts/T_Sort_danse.png"
+   "fichier": "ameliorations/T_Amel_chenille.png"
   },
   "bonbons": {
    "sort": "pinata",
-   "fichier": "sorts/T_Sort_pinata.png"
+   "fichier": "ameliorations/T_Amel_bonbons.png"
   },
   "deux_pinatas": {
    "sort": "pinata",
-   "fichier": "sorts/T_Sort_pinata.png"
+   "fichier": "ameliorations/T_Amel_deux_pinatas.png"
   },
   "pinata_piment": {
    "sort": "pinata",
-   "fichier": "sorts/T_Sort_pinata.png"
+   "fichier": "ameliorations/T_Amel_pinata_piment.png"
   },
   "courage": {
    "sort": "grito",
-   "fichier": "sorts/T_Sort_grito.png"
+   "fichier": "ameliorations/T_Amel_courage.png"
   },
   "echo_montagne": {
    "sort": "grito",
-   "fichier": "sorts/T_Sort_grito.png"
+   "fichier": "ameliorations/T_Amel_echo_montagne.png"
   },
   "a_tue_tete": {
    "sort": "grito",
-   "fichier": "sorts/T_Sort_grito.png"
+   "fichier": "ameliorations/T_Amel_a_tue_tete.png"
   },
   "buffet": {
    "sort": "fiesta",
-   "fichier": "sorts/T_Sort_fiesta.png"
+   "fichier": "ameliorations/T_Amel_buffet.png"
   },
   "fanfare": {
    "sort": "fiesta",
-   "fichier": "sorts/T_Sort_fiesta.png"
+   "fichier": "ameliorations/T_Amel_fanfare.png"
   },
   "piste_folle": {
    "sort": "fiesta",
-   "fichier": "sorts/T_Sort_fiesta.png"
+   "fichier": "ameliorations/T_Amel_piste_folle.png"
   },
   "double_glas": {
    "sort": "glas",

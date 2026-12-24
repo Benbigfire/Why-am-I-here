@@ -86,6 +86,10 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Flèche explosive | `ameliorations/T_Amel_grappe.png`, `ameliorations/T_Amel_napalm.png`, `ameliorations/T_Amel_aspirante.png` |
 | Flèche d'huile | `ameliorations/T_Amel_trois_nappes.png`, `ameliorations/T_Amel_incendiaire.png`, `ameliorations/T_Amel_venin.png` |
 | Pluie de flèches | `ameliorations/T_Amel_averse_errante.png`, `ameliorations/T_Amel_pluie_chasse.png`, `ameliorations/T_Amel_pluie_feu.png` |
+| Danse endiablée | `ameliorations/T_Amel_bis.png`, `ameliorations/T_Amel_danse_errante.png`, `ameliorations/T_Amel_chenille.png` |
+| Piñata | `ameliorations/T_Amel_bonbons.png`, `ameliorations/T_Amel_deux_pinatas.png`, `ameliorations/T_Amel_pinata_piment.png` |
+| Grito | `ameliorations/T_Amel_courage.png`, `ameliorations/T_Amel_echo_montagne.png`, `ameliorations/T_Amel_a_tue_tete.png` |
+| Fiesta | `ameliorations/T_Amel_buffet.png`, `ameliorations/T_Amel_fanfare.png`, `ameliorations/T_Amel_piste_folle.png` |
 | Glas de givre | `ameliorations/T_Amel_double_glas.png` |
 | Orbe du tonnerre | `ameliorations/T_Amel_double_tonnerre.png` |
 

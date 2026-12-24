@@ -246,7 +246,7 @@ void AArcGameMode::StartBoss()
 	G->Phase = EArcPhase::Boss;
 	Queue.Reset();
 	// Points de vie voulus pour un héros seul, étage par étage ; +45 % par joueur de plus, +60 % à chaque nouvelle tour.
-	const float Lives[] = { 6000.f, 6000.f, 9000.f, 12000.f, 14000.f };
+	const float Lives[] = { 6000.f, 6000.f, 9000.f, 12000.f, 12000.f };
 	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
 	const float Life = Lives[FMath::Clamp(Kind, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5)) * ArcBalance::LateHealth((Kind + 1) * RoundsPerFloor);
 	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };

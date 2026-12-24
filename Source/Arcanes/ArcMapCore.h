@@ -77,7 +77,7 @@ namespace ArcMap
 		FGate Gates[Rooms - 1];
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
 		FPt Prize[Rooms];              // où tombe le butin de chaque salle
-		FCanvas Balcony, Canvas[4];    // mur du fond de la salle du boss, de gauche à droite ; il n'est gardé libre que dans la galerie
+		FCanvas Balcony, Canvas[4];    // salle du peintre : 0 cavalier, 1 Cri, 2 vagues, 3 portrait ; la place n'est gardée libre que dans la galerie
 		FPt Pool, Boss, Hero, Loot, Chest, Stairs; // Hero : entrée de la salle 1 ; Loot : butin du boss
 
 		/** Salle de ce point : 0 à 3 les combats, 4 le boss, 5 le grand escalier. */

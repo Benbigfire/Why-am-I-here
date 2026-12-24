@@ -47,6 +47,7 @@ namespace ArcMap
 		constexpr float RampLen = 240.f;    // longueur des petites marches
 		constexpr float GrandLen = 950.f;   // longueur du grand escalier
 		constexpr float GrandRise = 240.f;
+		constexpr float StudioTall = 2.25f; // murs du fond chez le peintre, en hauteurs de mur : ils portent un balcon
 
 		struct FBuilder
 		{
@@ -61,6 +62,7 @@ namespace ArcMap
 			std::vector<FPt> Hung;    // ce qui est accroché aux murs
 			std::vector<FPt> Mares;   // petites mares rondes
 			float Pool = 0;           // rayon du bassin de la pieuvre
+			bool bLost = false;       // l'eau n'a pas trouvé sa place : on retire au sort
 
 			FBuilder(FMap& InM, unsigned Seed) : M(InM), R(Seed) {}
 
@@ -223,6 +225,7 @@ namespace ArcMap
 
 			void Plan();
 			void Doors();
+			void Studio();
 			void Places();
 			void Enclosure();
 			void Obstacles();
@@ -261,11 +264,8 @@ namespace ArcMap
 				{ { -X, C - Y }, { C - X, -Y }, { S, S }, 1 }, { { C - X, -Y }, { Xa, -Y }, { 0, 1 }, 1 } };
 
 			M.Boss = Center(BossRoom);
-			const float Back = (Sy + Y - C) / 2, Apart[] = { -850, -450, 450, 850 };
-			M.Balcony = { X, Back, 180, M.RoomZ(BossRoom) + 380 };
-			for (int k = 0; k < 4; ++k) M.Canvas[k] = { X, Back + Apart[k], 180, M.RoomZ(BossRoom) };
-			if (M.Kind == EKind::Galerie) for (float V = -1000; V <= 1000; V += 200) Keep.push_back({ { X - 130, Back + V }, 200.f });
 			Doors();
+			Studio();
 
 			// De l'eau partout, mais peu, et contre un mur. Un grand bassin seulement chez la pieuvre.
 			if (M.Kind == EKind::Egouts)
@@ -278,15 +278,17 @@ namespace ArcMap
 			{
 				if (k == BossRoom && Pool > 0) break;
 				FPt In, C2;
+				bool bOk = false;
 				const bool bMare = k < Fights && (M.Kind == EKind::Egouts || (M.Kind == EKind::Forge && k % 2));
 				const int Wall = k == 0 || k == 1 ? Gauche : Droite; // du côté de l'enceinte, loin de la caméra
-				for (int t = 0; t < 200; ++t)
+				for (int t = 0; t < 200 && !bOk; ++t)
 				{
 					const int Side = bMare || k == BossRoom ? Wall : R.Chance(0.5f) ? Fond : Wall;
 					const FPt W = OnWall(k, Side, R.R(0.15f, 0.85f), In);
 					C2 = Add(W, In, bMare ? R.R(150, 230) : 370.f);
-					if (bMare ? !Kept(C2, 300.f) && M.OuterGap(C2.X, C2.Y) > 120 : !Kept(C2, 300.f) && M.WallGap(C2.X, C2.Y) > 330.f) break;
+					bOk = !Kept(C2, 300.f) && (bMare ? M.OuterGap(C2.X, C2.Y) > 120 : M.WallGap(C2.X, C2.Y) > 330.f);
 				}
+				bLost |= !bOk;
 				if (bMare)
 				{
 					// mare au pied du mur, sous une bouche d'égout
@@ -315,7 +317,8 @@ namespace ArcMap
 			{
 				const FDoor& W = All[k];
 				const FPt Up = W.Up, D{ -Up.Y, Up.X }, Along{ (W.B.X - W.A.X) / Dist(W.A, W.B), (W.B.Y - W.A.Y) / Dist(W.A, W.B) };
-				const float At = R.R(W.Lo, W.Hi);
+				const bool bStudio = M.Kind == EKind::Galerie && k == BossRoom - 1; // chez le peintre, on arrive par la droite
+				const float At = R.R(bStudio ? W.Hi - 100 : W.Lo, W.Hi);
 				const FPt P = Add(W.A, Along, At);
 				const float Z = M.RoomZ(k), High = Tall(D);
 				Span(W.A, Add(P, Along, -Door / 2), WallT, Z, StepH, High);
@@ -366,6 +369,30 @@ namespace ArcMap
 					const FPt P = Add(Add(Rp.Foot, Rp.Dir, (k + 0.5f) * Deep), W, ((w + 0.5f) / Wide * 2 - 1) * (Rp.Side - 10));
 					M.Items.push_back({ "marche", P.X, P.Y, Rp.Z0 + (k + 0.7f) * Rise, Deg(Angle(Rp.Dir)) + 180 + R.R(-0.8f, 0.8f), 2 * (Rp.Side - 10) / Wide / 100, Deep / 80 * 1.04f, (k + 1) * Rise / 30 + 0.3f, ETint::Pierre });
 				}
+			}
+		}
+
+		void FBuilder::Studio()
+		{
+			// La salle du peintre, d'après le dessin de Benjamin : le portrait au fond, le cavalier sur le pan coupé de gauche,
+			// le balcon et le Cri sur celui de droite, les vagues d'ennemis sur le mur de devant.
+			const FRect& B = M.Box[BossRoom];
+			const float L = 480.f, S = 0.70711f, Z = M.RoomZ(BossRoom), Door = M.Gates[BossRoom - 1].P.Y;
+			auto At = [&](FPt P, FPt In, float Up) { return FCanvas{ P.X, P.Y, Deg(Angle(In)), Z + Up }; };
+			const FPt Left = Add({ B.X1 - L / 2, B.Y0 + L / 2 }, { -S, S }, WallT), Right{ B.X1 - M.Cut / 2, B.Y1 - M.Cut / 2 };
+			M.Canvas[0] = At(Left, { -S, S }, 0);
+			M.Canvas[1] = At(Right, { -S, -S }, 0);
+			M.Canvas[2] = At({ B.X0 + WallT, (B.Y0 + Door - 240) / 2 }, { 1, 0 }, 0);
+			M.Canvas[3] = At({ B.X1, (B.Y0 + L + B.Y1 - M.Cut) / 2 }, { -1, 0 }, 0);
+			M.Balcony = At(Right, { -S, -S }, 380);
+			if (M.Kind != EKind::Galerie) return;
+			// le pan coupé de gauche, et rien derrière
+			Span({ B.X1 + 20, B.Y0 + L + 20 }, { B.X1 - L - 20, B.Y0 - 20 }, WallT, Z, 0, StudioTall * 240 - 30);
+			for (float D = 80; D < L * S; D += 80) M.Inner.push_back({ { B.X1, B.Y0 + L - D / S }, { B.X1 - L + D / S, B.Y0 }, 45, 100, Z });
+			for (const FCanvas& C : M.Canvas)
+			{
+				const FPt In = Polar(C.Yaw * Pi / 180, 1);
+				for (float V = -200; V <= 200; V += 200) Keep.push_back({ { C.X + In.X * 150 - In.Y * V, C.Y + In.Y * 150 + In.X * V }, 200.f });
 			}
 		}
 
@@ -430,8 +457,8 @@ namespace ArcMap
 				const FPt A = Add(E.A, D, -Pre);
 				const float L = Dist(E.A, E.B) + Pre + Post, C = -E.In.X, Yaw = Deg(Angle(E.In));
 				const int K = std::max(1, int(std::lround(L / 200)));
-				const bool bCage = E.Room == StairRoom && C > 0.9f, bShow = M.Kind == EKind::Galerie && E.Room == BossRoom && C > 0.9f;
-				const float Z = M.RoomZ(E.Room) + (bCage ? GrandRise : 0.f), H = bShow ? 2.25f : Height(C), W = L / K; // bShow : le mur du peintre
+				const bool bCage = E.Room == StairRoom && C > 0.9f, bShow = M.Kind == EKind::Galerie && E.Room == BossRoom && C > 0.5f;
+				const float Z = M.RoomZ(E.Room) + (bCage ? GrandRise : 0.f), H = bShow ? StudioTall : Height(C), W = L / K; // bShow : le mur du peintre
 				for (int k = 0; k < K; ++k)
 				{
 					const FPt F = Add(A, D, L * (k + 0.5f) / K), Q = Add(F, E.In, -WallT);
@@ -861,6 +888,7 @@ namespace ArcMap
 			Out.Kind = EKind((std::max(1, Floor) - 1) % Floors);
 			FBuilder B(Out, Seed * 7919u + unsigned(Floor) * 104729u + Try * 31u);
 			B.Plan();
+			if (B.bLost) continue;
 			B.Places();
 			B.Enclosure();
 			B.Obstacles();

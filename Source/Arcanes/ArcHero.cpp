@@ -757,10 +757,18 @@ void AArcHero::AddXP(int32 Amount)
 			GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
 			GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
 		}
-		if (Offers.Num() == 0 && bClassChosen) RollOffers();
-		else ++PendingLevels;
+		++PendingLevels;
 	}
-	if (Offers.Num() > 0 && !bChoosing) OffersChanged();
+	const AArcGameState* GS = ArcRules::GS(this);
+	if (!GS || (GS->Phase != EArcPhase::Fight && GS->Phase != EArcPhase::Boss)) OfferPending();
+}
+
+void AArcHero::OfferPending()
+{
+	if (!HasAuthority() || !bClassChosen || Offers.Num() > 0 || PendingLevels == 0) return;
+	--PendingLevels;
+	RollOffers();
+	OffersChanged();
 }
 
 void AArcHero::RollOffers()

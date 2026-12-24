@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "ArcCharacterBase.h"
 #include "ArcAbilities.h"
+#include "ArcBalanceCore.h"
 #include "ArcHero.generated.h"
 
 class USpringArmComponent;
@@ -65,7 +66,9 @@ public:
 	// ----- Serveur -----
 	void AddXP(int32 Amount);
 	void Equip(FName ItemId);
-	void ServerLevelUp() { AddXP(XPToNext()); }
+	void ServerLevelUp() { AddXP(XPToNext()); OfferPending(); }
+	/** Propose les cartes des niveaux gagnés pendant le combat : elles attendent la fin de la manche pour ne pas couper l'action. */
+	void OfferPending();
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
 	/** À plusieurs, quand le temps de choix est écoulé. */
@@ -96,7 +99,7 @@ public:
 	bool NeedsClassChoice() const { return !bClassChosen; }
 	FLinearColor GetPlayerColor() const;
 	FVector GetAimPoint() const { return AimPoint; }
-	int32 XPToNext() const { return 50 + 35 * (Level - 1); }
+	int32 XPToNext() const { return ArcBalance::XPToNext(Level); }
 
 	/** Banc d'essai (ArcAimRange) : visée simulée et compteur de projectiles au but. */
 	bool bBotAim = false;
@@ -172,7 +175,7 @@ private:
 	void StartDash(const FVector& Dir, float Speed, float Duration);
 	void RollOffers();
 	void OffersChanged();
-	float DamageScale() const { return 1.f + 0.05f * (Level - 1); }
+	float DamageScale() const { return ArcBalance::LevelDamage(Level); }
 	FVector ClampToRange(const FVector& Aim, float Range) const;
 	void FaceTowards(const FVector& Point);
 

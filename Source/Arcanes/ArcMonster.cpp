@@ -53,7 +53,7 @@ namespace
 
 		auto& Te = D[int32(EArcMonsterKind::Tentacule)];
 		Te.Name = TEXT("Tentacule"); Te.Health = 200; Te.Speed = 0; Te.Damage = 26; Te.Cooldown = 2.4f; Te.Range = 700; Te.Windup = 0.9f;
-		Te.bAquatic = true; Te.bHover = true; Te.Radius = 55; Te.HalfHeight = 200; Te.XP = 8; Te.Color = FLinearColor(0.45f, 0.15f, 0.5f);
+		Te.bAquatic = true; Te.bHover = true; Te.Radius = 55; Te.HalfHeight = 200; Te.XP = 3; Te.Color = FLinearColor(0.45f, 0.15f, 0.5f);
 
 		auto& Pi = D[int32(EArcMonsterKind::Pieuvre)];
 		Pi.Name = TEXT("La Matriarche des égouts"); Pi.Health = 4200; Pi.Speed = 0; Pi.Damage = 20; Pi.Cooldown = 2.f; Pi.Range = 3000;

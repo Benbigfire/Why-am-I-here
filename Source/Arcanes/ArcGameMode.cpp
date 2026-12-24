@@ -1,4 +1,5 @@
 #include "ArcGameMode.h"
+#include "ArcBalanceCore.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
@@ -27,8 +28,7 @@
 
 namespace
 {
-	/** Trois manches, puis le maître de l'étage. */
-	constexpr int32 RoundsPerFloor = 4;
+	using ArcBalance::RoundsPerFloor;
 }
 
 AArcGameMode::AArcGameMode()
@@ -216,10 +216,10 @@ void AArcGameMode::StartRound(int32 N)
 		return;
 	}
 	G->Phase = EArcPhase::Fight;
-	const int32 Count = FMath::Min(8 + N * 4, 44) + 3 * FMath::Max(0, NumHeroes(false) - 1); // plafonné : la tour compte 20 manches
+	const int32 Count = ArcBalance::FoeCount(N, NumHeroes(false));
 	Queue.Reset();
 	for (int32 i = 0; i < Count; ++i) Queue.Add(RollKind());
-	if (N % RoundsPerFloor == RoundsPerFloor - 1 || N >= 7) Queue.Add(EArcMonsterKind::Ogre);
+	if (ArcBalance::HasOgre(N)) Queue.Add(EArcMonsterKind::Ogre);
 	SpawnCd = 0.5f;
 	bWantLurker = N > 1 && FMath::FRand() < 0.12f;
 	LurkerAlone = 0.f;
@@ -398,6 +398,7 @@ void AArcGameMode::EndRound()
 			H->Heal(H->GetMaxHealth() * 0.4f);
 		}
 	}
+	for (AArcHero* H : Heroes()) H->OfferPending();
 }
 
 void AArcGameMode::DropRandomItem(const FVector& At, bool bBoss)
@@ -601,9 +602,10 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 	if (AArcPlayerState* S = AArcPlayerState::Of(Killer)) S->AddKill();
 
 	// expérience partagée : la coop ne se dispute pas les éliminations
+	const int32 XP = FMath::RoundToInt32(ArcBalance::XPFor(M->GetXP(), G ? G->Round : 1, NumHeroes(false)));
 	for (AArcHero* H : Heroes())
 	{
-		if (!H->IsDead()) H->AddXP(M->GetXP());
+		if (!H->IsDead()) H->AddXP(XP);
 	}
 
 	const FVector At = M->GetActorLocation();
@@ -779,6 +781,7 @@ void AArcGameMode::OpenStairs()
 		if (H->IsDead()) H->Revive(ReturnPoint(H->PlayerSlot, H));
 		else H->Heal(H->GetMaxHealth());
 	}
+	for (AArcHero* H : Heroes()) H->OfferPending();
 	RespawnAt.Reset();
 	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Ramassez le butin, puis réunissez tout le groupe sur l'escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
 }

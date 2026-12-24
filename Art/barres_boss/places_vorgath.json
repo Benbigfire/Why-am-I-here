@@ -1,0 +1,68 @@
+{
+"T_Boss_vorgath_aile": [
+-9.5,
+-85.5,
+128.0,
+107.5
+],
+"T_Boss_vorgath_bout": [
+-19.0,
+-33.5,
+34.5,
+58.0
+],
+"T_Boss_vorgath_cadre": [
+-313.5,
+-53.5,
+686.0,
+90.5
+],
+"T_Boss_vorgath_grain": [
+-8.5,
+-8.5,
+17.0,
+21.5
+],
+"T_Boss_vorgath_queue": [
+-23.0,
+-90.5,
+88.5,
+117.5
+],
+"T_Boss_vorgath_tete_attaque": [
+-83.0,
+-114.0,
+164.0,
+157.5
+],
+"T_Boss_vorgath_tete_mort": [
+-83.0,
+-114.0,
+164.0,
+158.0
+],
+"T_Boss_vorgath_tete_neutre": [
+-83.0,
+-114.0,
+164.0,
+157.5
+],
+"T_Boss_vorgath_tete_peur": [
+-83.0,
+-114.0,
+164.0,
+157.5
+],
+"T_Boss_vorgath_tete_touche": [
+-83.0,
+-114.0,
+164.0,
+157.5
+],
+"T_Boss_vorgath_vie": [
+-315.0,
+-17.0,
+630.0,
+34.0
+]
+}

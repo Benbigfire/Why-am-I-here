@@ -52,7 +52,8 @@ namespace ArcMAnim
 			"bras_g", "bras_d", "arme", "jambe_g", "jambe_d",
 			"cou", "jambe_avg", "jambe_avd", "jambe_arg", "jambe_ard", "queue_1", "queue_2", "queue_3",
 			"aile_g", "aile_g_bout", "aile_d", "aile_d_bout",
-			"milieu", "bout"
+			"milieu", "bout",
+			"lunette", "mouches"
 		};
 		const char* const FaceNames[NbFaces] = {
 			"visage_neutre", "visage_attaque", "visage_touche", "visage_mort", "visage_content", "visage_peur"
@@ -191,7 +192,7 @@ namespace ArcMAnim
 		if (Act != EAct::Aucun)
 		{
 			ActAge += Dt;
-			if (ActAge > ActWindup + 2.5f) Act = EAct::Aucun;
+			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : 2.5f)) Act = EAct::Aucun;
 			if (In.bStunned && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
 		}
 		const float K = Sat(Dt * 9.f);
@@ -216,6 +217,7 @@ namespace ArcMAnim
 		case EKind::Mutant: StrideLen = 190.f; MaxC = 2.3f; break;
 		case EKind::Ogre: StrideLen = 280.f; MaxC = 1.25f; break;
 		case EKind::Anguille: StrideLen = 260.f; MaxC = 2.1f; break;
+		case EKind::Micacael: StrideLen = 230.f; MaxC = 1.5f; break;
 		default: break;
 		}
 		Phase = Fract(Phase + MinOf(In.Speed / StrideLen, MaxC) * (1.f + BurnW * 0.35f) * Dt);
@@ -261,16 +263,18 @@ namespace ArcMAnim
 		case EKind::Tentacule: Tentacule(In); break;
 		case EKind::Pieuvre: Pieuvre(In); break;
 		case EKind::Dragon: Dragon(In); break;
+		case EKind::Micacael: Micacael(In); break;
 		}
 
 		if (Dead < 0.f)
 		{
 			// La caméra est haute : tout le monde lève un peu le menton pour montrer son visage.
-			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f };
+			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f, -16.f };
 			L(EPiece::Tete).Pitch += LookUp[int(Kind)];
 			if (Kind == EKind::Follet) L(EPiece::Corps).Pitch -= 24.f;
 			if (Kind == EKind::Mutant) L(EPiece::Corps).Pitch -= 13.f;
 			if (Kind == EKind::Pieuvre) L(EPiece::Corps).Pitch -= 17.f;
+			if (Kind == EKind::Micacael && Boss == EBoss::Colere) L(EPiece::Corps).Pitch -= 12.f;
 			// Étourdi : la tête roule et le corps chavire.
 			if (StunW > 0.01f)
 			{
@@ -1155,5 +1159,194 @@ namespace ArcMAnim
 		// le heaume : jamais tout à fait immobile
 		Helm.Rot(HatTilt.X * 0.8f + 7.f * std::sin(F - 1.f) * Air, 14.f * std::sin(Time * 1.4f), 7.f * std::sin(Time * 2.2f) + HatTilt.X);
 		Helm.Move(0.f, 0.f, MinOf(Hat.X, 30.f) * 0.8f);
+	}
+
+	/** Micacaël : phase 1, un râleur qui glisse sur son tas ; phase 2 (Colere), un caca volant hors de lui. */
+	void FAnimator::Micacael(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD);
+		FLayer& Seat = L(EPiece::Lunette); FLayer& Flies = L(EPiece::Mouches);
+		const bool bFly = Boss == EBoss::Colere;
+		FLayer& U = bFly ? B : L(EPiece::Milieu); // ce qui se penche : le torse à la taille, ou tout le caca
+		const float T = Time;
+		// les mouches ne le quittent jamais, même mort
+		Flies.Rot(0.f, std::fmod(T * (bFly ? 210.f : 120.f), 360.f), 6.f * std::sin(T * 2.3f));
+		Flies.Move(0.f, 0.f, 12.f * std::sin(T * 3.1f));
+		auto Wings = [&](float Up, float Back, float TipUp)
+		{
+			L(EPiece::AileG).Rot(0.f, -Back, Up); L(EPiece::AileGBout).Rot(0.f, -Back * 0.6f, TipUp);
+			L(EPiece::AileD).Rot(0.f, Back, -Up); L(EPiece::AileDBout).Rot(0.f, Back * 0.6f, -TipUp);
+		};
+		if (Dead >= 0.f)
+		{
+			// Il se fige, vacille, puis s'écroule en bouse ; l'auréole reste en l'air un instant et retombe autour.
+			const float D = Dead;
+			const float Totter = Bump(D, 0.f, 0.9f);
+			const float Flat = Ramp(D, 0.8f, 1.05f);
+			if (bFly) R.Move(0.f, 0.f, 55.f * (1.f - Ramp(D, 0.35f, 0.8f)));
+			R.Rot(-6.f * Totter, 0.f, 11.f * std::sin(D * 12.f) * Totter);
+			B.Squash(1.f + 0.16f * Totter);
+			B.SZ *= Mix(1.f, 0.34f, Flat) * (1.f + 0.35f * Wobble(D - 1.f, 20.f, 4.5f));
+			B.SX *= Mix(1.f, 1.35f, Flat); B.SY *= Mix(1.f, 1.35f, Flat);
+			H.Rot(-18.f * Totter + 26.f * Flat, 0.f, 16.f * std::sin(D * 9.f) * Totter);
+			AG.Rot(-120.f * Totter + 20.f * Flat, 0.f, 40.f * Totter + 25.f * Flat);
+			AD.Rot(-120.f * Totter + 20.f * Flat, 0.f, -40.f * Totter - 25.f * Flat);
+			Wings(40.f * Totter - 38.f * Flat, 0.f, 25.f * Totter - 20.f * Flat);
+			Seat.Move(20.f * Flat, 0.f, 240.f * Bump(D, 0.75f, 1.45f));
+			Seat.Rot(75.f * Ramp(D, 0.8f, 1.4f), 0.f, 0.f);
+			Melt(In, 0.7f);
+			return;
+		}
+
+		const float I = 1.f - Move;
+		const float P = Phase * Tau;
+		if (bFly)
+		{
+			// Vol lourd : il tombe un peu entre deux coups d'ailes, et tremble de rage en permanence.
+			const float F = T * 9.f;
+			R.Move(0.f, 0.f, 52.f + 14.f * std::sin(F - 1.2f));
+			R.Rot(11.f * Move, 0.f, 0.f);
+			B.Rot(1.5f * std::sin(T * 31.f), 0.f, 4.f * std::sin(T * 2.2f));
+			B.Squash(1.f + 0.045f * std::sin(F - 1.2f) + 0.012f * std::sin(T * 43.f));
+			Wings(30.f * std::sin(F), 6.f, 24.f * std::sin(F - 0.9f));
+			AG.Move(6.f * std::sin(T * 2.7f), -4.f, 9.f * std::sin(T * 3.3f));
+			AD.Move(6.f * std::sin(T * 2.7f + 1.4f), 4.f, 9.f * std::sin(T * 3.3f + 1.7f));
+			AG.Rot(0.f, 0.f, 9.f * std::sin(T * 3.3f - 0.6f)); AD.Rot(0.f, 0.f, -9.f * std::sin(T * 3.3f + 1.1f));
+			// éclate en apparaissant
+			B.Squash(1.f + 0.4f * std::cos(BossAge * 13.f) * std::exp(-BossAge * 3.2f));
+			B.Scale(1.f + 0.22f * std::exp(-BossAge * 5.f));
+			if (Face == EFace::Content || Face == EFace::Peur) Face = EFace::Attaque; // plus jamais content
+		}
+		else
+		{
+			// Il avance comme une limace : le tas s'étale puis se ramasse, le torse suit en se dandinant.
+			const float S = std::sin(P * 2.f);
+			B.Squash(1.f + 0.085f * S * Move);
+			U.Rot(7.f * Move + 3.f * S * Move, 9.f * std::sin(P) * Move, 6.f * std::sin(P) * Move);
+			R.Move(7.f * S * Move, 0.f, 0.f);
+			Breathe(0.02f, 1.9f, I);
+			H.Rot(-5.f * Move, -7.f * std::sin(P) * Move + 14.f * Noise(0.7f, 1.f) * I, 7.f * std::sin(P - 0.7f) * Move);
+			AG.Rot(24.f * std::cos(P) * Move - 5.f, 0.f, 3.f * std::sin(T * 1.9f));
+			AD.Rot(-24.f * std::cos(P) * Move - 5.f, 0.f, -3.f * std::sin(T * 1.9f));
+			if (I > 0.5f && Act == EAct::Aucun)
+			{
+				const float G = Gag(6.5f, 1.2f, 0.4f);
+				if (G >= 0.f)
+				{
+					// il pousse... et ça lui fait du bien
+					const float Push = Bump(G, 0.f, 0.6f);
+					B.Squash(1.f - 0.10f * Push + 0.02f * std::sin(G * 70.f) * Push + 0.12f * Bump(G, 0.58f, 0.8f));
+					H.Rot(10.f * Push, 0.f, 4.f * std::sin(G * 60.f) * Push);
+					if (Face == EFace::Neutre) Face = G < 0.55f ? EFace::Attaque : EFace::Content;
+				}
+			}
+		}
+		Seat.Move(0.f, 0.f, 4.f * std::sin(T * 1.8f) + MinOf(Hat.X, 30.f) * 0.5f);
+		Seat.Rot(0.f, 0.f, 4.f * std::sin(T * 1.3f) + HatTilt.X * 0.5f);
+
+		// Bras : à l'épaule en phase 1 (il pivote), poing flottant en phase 2 (il se déplace).
+		auto Reach = [&](FLayer& A, float Side, float Arm, float Hit, float Up)
+		{
+			if (bFly) { A.Move(-42.f * Arm + 118.f * Hit, Side * (18.f * Arm - 62.f * Hit), 45.f * Arm * Up + 12.f * Hit); A.Rot(-25.f * Arm, 0.f, 0.f); }
+			else { A.Rot(48.f * Arm - 78.f * Hit, 0.f, Side * -12.f * Arm); A.Move(-14.f * Arm + 48.f * Hit, Side * -14.f * Hit, 10.f * Arm * Up); }
+		};
+		for (int J = 0; J < 2; ++J)
+		{
+			// Direct du gauche, puis du droit : tout le torse tourne avec le poing.
+			const float Side = J == 0 ? -1.f : 1.f;
+			const FStrike S = Strike(J == 0 ? EAct::MicaPoingG : EAct::MicaPoingD, 0.1f, 0.3f);
+			Reach(J == 0 ? AG : AD, Side, S.Arm, S.Hit, 1.f);
+			Reach(J == 0 ? AD : AG, -Side, 0.35f * S.Hit, 0.25f * S.Arm, 1.f);
+			U.Rot(-7.f * S.Arm + 15.f * S.Hit, Side * (30.f * S.Arm - 34.f * S.Hit), 0.f);
+			H.Rot(0.f, Side * (-22.f * S.Arm + 26.f * S.Hit), 0.f);
+			R.Move(-12.f * S.Arm + 34.f * S.Hit, 0.f, 0.f);
+			B.Squash(1.f + 0.05f * S.Arm - 0.09f * S.Hit - 0.08f * Wobble(S.After, 26.f, 8.f));
+			(J == 0 ? AG : AD).Scale(1.f + 0.25f * S.Hit);
+		}
+		{
+			// Les deux poings levés, puis il s'écrase de tout son poids.
+			const FStrike S = Strike(EAct::MicaEcrase, 0.3f, 0.45f);
+			R.Move(-10.f * S.Arm + 20.f * S.Hit, 0.f, 62.f * S.Arm - 46.f * S.Hit);
+			for (int J = 0; J < 2; ++J)
+			{
+				const float Side = J == 0 ? -1.f : 1.f;
+				FLayer& A = J == 0 ? AG : AD;
+				if (bFly) A.Move(10.f * S.Arm + 85.f * S.Hit, Side * (-30.f * S.Arm - 50.f * S.Hit), 135.f * S.Arm - 45.f * S.Hit);
+				else A.Rot(-170.f * S.Arm - 45.f * S.Hit, 0.f, 0.f);
+				A.Scale(1.f + 0.2f * S.Arm + 0.4f * S.Hit);
+			}
+			U.Rot(-15.f * S.Arm + 24.f * S.Hit, 0.f, 0.f);
+			B.Squash(1.f + 0.12f * S.Arm - 0.24f * S.Hit - 0.16f * Wobble(S.After, 21.f, 5.f));
+		}
+		{
+			// « Merde ! » : il plonge la main dans le tas et lance par-dessus l'épaule, l'autre main fait contrepoids.
+			const bool bNut = Act == EAct::MicaNutella;
+			const FStrike S = Strike(bNut ? EAct::MicaNutella : EAct::MicaMerde, 0.16f, 0.4f);
+			if (bFly) AD.Move(-50.f * S.Arm + 80.f * S.Hit, 10.f * S.Arm - 40.f * S.Hit, 95.f * S.Arm + 25.f * S.Hit);
+			else AD.Rot(-205.f * S.Arm - 75.f * S.Hit, 0.f, -14.f * S.Arm);
+			if (bFly) AG.Move(30.f * S.Arm, 0.f, 20.f * S.Arm); else AG.Rot(-55.f * S.Arm + 25.f * S.Hit, 0.f, 8.f * S.Arm);
+			U.Rot(-13.f * S.Arm + 20.f * S.Hit, 24.f * S.Arm - 26.f * S.Hit, 0.f);
+			B.Squash(1.f + 0.07f * S.Arm - 0.10f * S.Hit);
+			H.Rot(-6.f * S.Arm, -16.f * S.Arm + 14.f * S.Hit, 0.f);
+			if (bNut && ActAge < ActWindup + 0.6f)
+			{
+				// le chocolat le rend tout guilleret, il sautille
+				R.Move(0.f, 0.f, 16.f * std::fabs(std::sin(ActAge * 11.f)));
+				H.Rot(0.f, 0.f, 12.f * std::sin(ActAge * 11.f));
+				if (!bFly && HurtAge >= 0.32f) Face = EFace::Content;
+			}
+		}
+		{
+			// Le cri : il aspire, gonfle, devient tout grand... et lâche tout en vibrant.
+			const FStrike S = Strike(EAct::MicaCri, 0.65f, 0.4f);
+			const float Shake = std::sin(T * 75.f);
+			B.Scale(1.f + 0.17f * S.Arm);
+			B.Squash(1.f + 0.11f * S.Arm - 0.15f * S.Hit + 0.035f * Shake * S.Hit);
+			U.Rot(-18.f * S.Arm + 17.f * S.Hit, 0.f, 1.6f * Shake * (S.Arm * S.Arm + S.Hit));
+			H.Rot(-20.f * S.Arm + 6.f * S.Hit, 0.f, 3.5f * Shake * S.Hit);
+			H.Scale(1.f + 0.12f * S.Arm + 0.24f * S.Hit);
+			if (bFly)
+			{
+				AG.Move(-20.f * S.Arm - 25.f * S.Hit, 24.f * S.Arm - 42.f * S.Hit, 25.f * S.Hit);
+				AD.Move(-20.f * S.Arm - 25.f * S.Hit, -24.f * S.Arm + 42.f * S.Hit, 25.f * S.Hit);
+				Wings(-14.f * S.Arm + 34.f * S.Hit, 0.f, 20.f * S.Hit);
+			}
+			else
+			{
+				AG.Rot(-35.f * S.Arm + 38.f * S.Hit, 0.f, -10.f * S.Arm + 34.f * S.Hit);
+				AD.Rot(-35.f * S.Arm + 38.f * S.Hit, 0.f, 10.f * S.Arm - 34.f * S.Hit);
+			}
+			Seat.Move(0.f, 0.f, 46.f * Bump(S.After, 0.f, 0.6f));
+		}
+		if (Act == EAct::MicaMue && !bFly)
+		{
+			// La mue : il se tasse, tremble de plus en plus fort et enfle comme un ballon jusqu'à éclater.
+			const float K = Sat(ActAge / ActWindup);
+			const float Rage = std::sin(T * (40.f + 45.f * K));
+			B.Squash(1.f - 0.14f * Bump(K, 0.f, 0.5f));
+			B.Scale(1.f + 0.34f * K * K);
+			U.Rot(8.f * Bump(K, 0.f, 0.6f) - 12.f * K * K, 0.f, 3.f * Rage * K);
+			R.Move(0.f, 4.f * Rage * K, 16.f * K * K);
+			H.Rot(-22.f * K, 0.f, 7.f * Rage * K);
+			AG.Rot(-95.f * K, 0.f, 34.f * K + 6.f * Rage * K); AD.Rot(-95.f * K, 0.f, -34.f * K + 6.f * Rage * K);
+			Seat.Rot(0.f, 0.f, 14.f * Rage * K);
+			Face = EFace::Attaque;
+		}
+		if (Act == EAct::MicaTourbillon)
+		{
+			// Il s'enroule à l'envers, puis part en toupie, poings au bout des bras et ailes serrées.
+			const FStrike S = Strike(EAct::MicaTourbillon, WhirlTime, 0.4f);
+			R.Rot(0.f, -75.f * S.Arm, 0.f);
+			if (S.After >= 0.f) R.Rot(0.f, std::fmod(3600.f * Sat(S.After / WhirlTime), 360.f), 0.f); // dix tours, il finit de face
+			const float W = S.Hit;
+			B.Squash(1.f - 0.12f * S.Arm + 0.16f * W);
+			R.Rot(6.f * std::sin(T * 5.f) * W, 0.f, 6.f * std::cos(T * 5.f) * W);
+			AG.Move(0.f, -48.f * W, 30.f * W); AD.Move(0.f, 48.f * W, 30.f * W);
+			Wings(-30.f * S.Arm - 8.f * W, 34.f * W, -20.f * W);
+			Flies.Scale(1.f + 0.25f * W);
+		}
+		if (!bFly) H.Rot(-0.65f * U.Pitch, 0.f, 0.f); // le menton compense : on voit son visage même quand il se penche
+		HurtLayer(1.f, 0.35f);
 	}
 }

@@ -97,6 +97,7 @@ private:
 	void OnDbgRound() { Debug(TEXT("manche")); }
 	void OnDbgItem() { Debug(TEXT("objet")); }
 	void OnDbgOcto() { Debug(TEXT("boss"), TEXT("pieuvre")); }
+	void OnDbgMica() { Debug(TEXT("boss"), TEXT("micacael")); }
 	void OnDbgDragon() { Debug(TEXT("boss"), TEXT("dragon")); }
 	void ToggleDebug();
 	void ToggleMap();

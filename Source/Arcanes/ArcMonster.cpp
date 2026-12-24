@@ -20,7 +20,7 @@ namespace
 	TArray<FArcMonsterDef> BuildDefs()
 	{
 		TArray<FArcMonsterDef> D;
-		D.SetNum(int32(EArcMonsterKind::Dragon) + 1);
+		D.SetNum(int32(EArcMonsterKind::Micacael) + 1);
 		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
 		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
 		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.3f, 0.45f, 0.15f);
@@ -62,6 +62,10 @@ namespace
 		auto& Dr = D[int32(EArcMonsterKind::Dragon)];
 		Dr.Name = TEXT("Vorgath, Fléau de Cendre"); Dr.Health = 5200; Dr.Speed = 1400; Dr.Damage = 38; Dr.Cooldown = 2.f; Dr.Range = 450;
 		Dr.bHover = true; Dr.bFire = false; Dr.Radius = 200; Dr.HalfHeight = 200; Dr.XP = 400; Dr.Color = FLinearColor(0.35f, 0.05f, 0.03f);
+
+		auto& Mi = D[int32(EArcMonsterKind::Micacael)];
+		Mi.Name = TEXT("Micacaël"); Mi.Health = 4500; Mi.Speed = 300; Mi.Damage = 22; Mi.Cooldown = 1.6f; Mi.Range = 330;
+		Mi.Radius = 75; Mi.HalfHeight = 140; Mi.XP = 200; Mi.Color = FLinearColor(0.32f, 0.17f, 0.07f);
 		return D;
 	}
 }
@@ -97,7 +101,7 @@ AArcMonster::AArcMonster()
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 }
 
-AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float InHealthMul, float InDamageMul)
+AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float InHealthMul, float InDamageMul, ArcPack::EMood Mood)
 {
 	if (!W) return nullptr;
 	const FArcMonsterDef& D = Def(K);
@@ -107,6 +111,9 @@ AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVect
 	M->Kind = K;
 	M->HealthMul = InHealthMul;
 	M->DamageMul = InDamageMul;
+	M->Pack.T = ArcPack::RollTemper(uint32(FMath::Rand()));
+	M->Pack.T.Mood = Mood;
+	M->bLurking = Mood == ArcPack::EMood::Cache;
 	M->FinishSpawning(T);
 	return M;
 }
@@ -115,6 +122,7 @@ void AArcMonster::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AArcMonster, Kind);
+	DOREPLIFETIME(AArcMonster, bLurking);
 }
 
 void AArcMonster::BeginPlay()
@@ -122,7 +130,7 @@ void AArcMonster::BeginPlay()
 	const FArcMonsterDef& D = Def(Kind);
 	GetCapsuleComponent()->SetCapsuleSize(D.Radius, D.HalfHeight);
 	Visual->SetRelativeLocation(FVector(0, 0, -D.HalfHeight));
-	BaseSpeed = D.Speed;
+	BaseSpeed = D.Speed * Pack.T.Speed; // jamais deux tout à fait à la même allure
 	bHovering = D.bHover;
 	if (HasAuthority())
 	{
@@ -372,13 +380,24 @@ void AArcMonster::ThinkAI(float Dt)
 		}
 	}
 
-	if (!Target.IsValid() || Target->IsDead() || FMath::FRand() < Dt * 0.5f)
+	// ancrée, une tentacule choisit seule sa cible ; les autres la reçoivent de la horde (UArcPack)
+	if (D.Speed <= 0.f && (!Target.IsValid() || Target->IsDead() || FMath::FRand() < Dt * 0.5f)) Target = FindTarget();
+
+	if (StartleLeft > 0.f)
 	{
-		Target = FindTarget();
+		StartleLeft -= Dt;
+		if (Target.IsValid()) Face(Target->GetActorLocation(), Dt, 14.f);
+		return;
 	}
+
 	AArcCharacterBase* T = Target.Get();
-	if (!T)
+	if (!T || T->IsDead())
 	{
+		// personne en vue : il flâne, ou reste tranquille dans son coin
+		WindupLeft = 0.f;
+		if (D.Speed <= 0.f) return;
+		Walk(Dt);
+		if (GetVelocity().Size2D() > 20.f) Face(GetActorLocation() + GetVelocity(), Dt, 4.f);
 		return;
 	}
 
@@ -392,41 +411,21 @@ void AArcMonster::ThinkAI(float Dt)
 		if (WindupLeft <= 0.f)
 		{
 			PerformAttack();
-			AttackCd = D.Cooldown;
+			AttackCd = D.Cooldown * (bBoss ? 1.f : Pack.T.Cooldown);
+			ArcPack::Struck(Pack);
 		}
 		return;
 	}
 
 	Face(T->GetActorLocation(), Dt);
 
-	const float Want = D.bRanged ? D.Range * 0.7f : D.Range * 0.85f;
-	if (D.Speed > 0.f && Dist > Want)
+	if (D.Speed > 0.f) Walk(Dt);
+
+	// un tireur qui a un mur devant lui garde sa flèche : il cherche d'abord un angle
+	if (D.bRanged && AttackCd <= 0.f)
 	{
-		const FVector Here = GetActorLocation();
-		SteerCd -= Dt;
-		if (SteerCd <= 0.f || FVector::Dist2D(SteerAim, Here) < 40.f)
-		{
-			SteerAim = AArcArena::Steer(Here, T->GetActorLocation(), D.Radius);
-			SteerCd = 0.12f;
-		}
-		// Filet de sécurité : hors de la map, ou sur place depuis 6 s loin de sa cible (pas juste derrière la mêlée),
-		// il revient au point libre voisin.
-		StuckTime += Dt;
-		if (FVector::Dist2D(StuckFrom, Here) > 50.f) { StuckFrom = Here; StuckTime = 0.f; }
-		if ((StuckTime > 6.f && Dist > 450.f) || !AArcArena::IsInside(Here))
-		{
-			StuckTime = 0.f;
-			const FVector Out = AArcArena::Safe(FMath::Lerp(Here, SteerAim, 0.3f), D.Radius + 15.f);
-			SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
-		}
-		FVector Dir = SteerAim - Here;
-		Dir.Z = 0; // la hauteur des volants est réglée plus haut
-		AddMovementInput(Dir.GetSafeNormal(), 1.f);
-	}
-	else if (D.bRanged && Dist < D.Range * 0.35f && D.Speed > 0.f)
-	{
-		StuckTime = 0.f;
-		AddMovementInput(-ToT.GetSafeNormal2D(), 0.7f); // garde ses distances
+		const FVector Tl = T->GetActorLocation();
+		if (!ArcPack::Clear(AArcArena::Plan(), Pack.Pos, { float(Tl.X), float(Tl.Y) })) AttackCd = 0.2f;
 	}
 
 	if (AttackCd <= 0.f && Dist <= D.Range + T->GetSimpleCollisionRadius())
@@ -455,6 +454,57 @@ void AArcMonster::ThinkAI(float Dt)
 			}
 		}
 	}
+}
+
+bool AArcMonster::FillPack()
+{
+	const FArcMonsterDef& D = Def(Kind);
+	if (D.Speed <= 0.f || Kind == EArcMonsterKind::Dragon) return false;
+	const FVector L = GetActorLocation();
+	Pack.Pos = { float(L.X), float(L.Y) };
+	Pack.Yaw = FMath::DegreesToRadians(float(GetActorRotation().Yaw));
+	Pack.R = D.Radius;
+	Pack.Keep = D.bRanged ? D.Range * 0.7f : D.Range * 0.85f;
+	Pack.bRanged = D.bRanged;
+	Pack.bBusy = WindupLeft > 0.f || !CanAct();
+	Pack.bLeader = bBoss;
+	Pack.bHurt = GetHealthPct() < 0.999f;
+	return true;
+}
+
+void AArcMonster::ReadPack(AArcCharacterBase* Hero)
+{
+	Target = Hero;
+	if (!Pack.bSpotted) return;
+	// « ! » : il vient de voir un héros, et laisse le temps de réagir
+	Pack.bSpotted = false;
+	bLurking = false;
+	StartleLeft = 0.45f;
+	AttackCd = FMath::Max(AttackCd, 0.8f);
+	FloatText(TEXT("!"), FLinearColor(1.f, 0.85f, 0.25f), true);
+}
+
+void AArcMonster::Walk(float Dt)
+{
+	const FArcMonsterDef& D = Def(Kind);
+	const FVector Here = GetActorLocation();
+	Pack.Pos = { float(Here.X), float(Here.Y) };
+	const ArcMap::FPt Dir = ArcPack::Move(Pack, AArcArena::Plan(), AArcArena::Nav(), Dt);
+
+	// Filet de sécurité : hors de la map, ou sur place depuis 6 s loin de sa place, il revient au point libre voisin.
+	const FVector Goal(Pack.Goal.X, Pack.Goal.Y, Here.Z);
+	StuckTime += Dt;
+	if (!Target.IsValid() || FVector::Dist2D(Goal, Here) < 120.f || FVector::Dist2D(StuckFrom, Here) > 50.f) { StuckFrom = Here; StuckTime = 0.f; }
+	if (StuckTime > 6.f || !AArcArena::IsInside(Here))
+	{
+		StuckTime = 0.f;
+		const FVector Aim = Target.IsValid() ? AArcArena::Steer(Here, Target->GetActorLocation(), D.Radius) : Here;
+		const FVector Out = AArcArena::Safe(FMath::Lerp(Here, Aim, 0.3f), D.Radius + 15.f);
+		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
+		return;
+	}
+	const FVector Way(Dir.X, Dir.Y, 0.f); // la hauteur des volants est réglée dans ThinkAI
+	if (!Way.IsNearlyZero()) AddMovementInput(Way.GetSafeNormal(), float(Way.Size()));
 }
 
 void AArcMonster::PerformAttack()

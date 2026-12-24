@@ -4,6 +4,7 @@
 #include "ArcMenu.h"
 #include "ArcMonster.h"
 #include "ArcBosses.h"
+#include "ArcMicacael.h"
 #include "ArcGameState.h"
 #include "ArcPickup.h"
 #include "ArcStatusComponent.h"
@@ -156,7 +157,10 @@ void AArcHUD::DrawHUD()
 		Txt(F.Text, S.X, S.Y, C, F.bBig ? MediumPx : SmallPx, (F.bBig ? 1.2f : 1.05f) * U * Pop, true);
 	}
 
-	if (!bMenuOpen) DrawTop(); // le titre du menu prend sa place
+	// le titre du menu prend la place du haut, dès l'image où il s'ouvre (bMenuOpen ne change qu'à la fin de celle-ci)
+	const auto MustChoose = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const bool bMenuNow = bShared ? CouchPCs.ContainsByPredicate([&](const AArcPlayerController* P) { return MustChoose(P->GetHero()); }) : MustChoose(Me);
+	if (!bMenuOpen && !bMenuNow) DrawTop(Dt);
 	DrawMap(Me);
 
 	// à qui le tour de choisir : sur l'image commune, un joueur à la fois
@@ -312,7 +316,15 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	}
 }
 
-void AArcHUD::DrawTop()
+FString AArcHUD::BossStateLine(const AArcCharacterBase& Boss)
+{
+	if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(&Boss)) return O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
+	if (const AArcBossDragon* D = Cast<AArcBossDragon>(&Boss)) return D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
+	if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(&Boss)) return Mi->GetStateLine();
+	return FString();
+}
+
+void AArcHUD::DrawTop(float Dt)
 {
 	AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	if (!G) return;
@@ -345,6 +357,7 @@ void AArcHUD::DrawTop()
 	Line = FString::Printf(TEXT("Étage %d  ·  "), G->Floor) + Line;
 	Txt(Line, Cx, 18 * U, Parchment, SmallPx, 1.15f * U, true);
 
+	if (DrawBossBar(*G, Cx, bNarrowView ? Room : Canvas->ClipX, Dt)) return;
 	if (G->Boss && !G->Boss->IsDead())
 	{
 		const float W = bNarrowView ? FMath::Min(660.f * U, Room - 24.f * U) : 660.f * U;
@@ -352,10 +365,7 @@ void AArcHUD::DrawTop()
 		Txt(G->BossName, Cx, Y, FLinearColor(1.f, 0.75f, 0.45f), MediumPx, 0.85f * U, true);
 		Piece(TEXT("barre_boss"), Cx - W * 0.5f, Y + 30 * U, W, 36 * U);
 		Fill(Cx - W * 0.5f + 7 * U, Y + 36 * U, W - 14 * U, 24 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
-		FString State;
-		if (AArcBossOctopus* O = Cast<AArcBossOctopus>(G->Boss)) State = O->IsSurfaced() ? TEXT("À découvert") : TEXT("Immergée : presque invulnérable");
-		if (AArcBossDragon* D = Cast<AArcBossDragon>(G->Boss)) State = D->GetDragonState() == EArcDragonState::Ground ? TEXT("Au sol : vulnérable !") : TEXT("En vol");
-		Txt(State, Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
+		Txt(BossStateLine(*G->Boss), Cx, Y + 72 * U, Dim, SmallPx, 0.95f * U, true);
 	}
 }
 
@@ -364,7 +374,7 @@ void AArcHUD::DrawDebug()
 	const TCHAR* Lines[] = {
 		TEXT("DEBUG  (F2 pour fermer)"),
 		TEXT("F3 mode dieu · F4 monstre au curseur · F5 niveau +1 · F6 manche suivante"),
-		TEXT("F7 objet au hasard · F8 boss Matriarche · F9 boss Vorgath · F10 étage suivant"),
+		TEXT("F7 objet au hasard · F8 boss Matriarche · F9 boss Vorgath · F12 boss Micacaël · F10 étage suivant"),
 		TEXT("Console (touche ²) : Arc_Aide pour toutes les commandes"),
 		TEXT("Arc_Monstre <type> · Arc_Statut <statut> · Arc_Element <élément> · Arc_Classe <classe>"),
 		TEXT("Arc_Objet <id> · Arc_Manche <n> · Arc_Tuer · Arc_Heberger · Arc_Rejoindre <ip>"),
@@ -582,7 +592,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 		{
-			if (It->IsDead()) continue;
+			if (It->IsDead() || It->bLurking) continue;
 			const FVector L = It->GetActorLocation();
 			if (!It->bBoss && FVector::Dist2D(L, Me->GetActorLocation()) > 1800.f) continue;
 			const FVector2D P = ToMap(L);

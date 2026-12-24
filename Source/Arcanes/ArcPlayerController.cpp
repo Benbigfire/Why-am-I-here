@@ -174,6 +174,7 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* DItem = MakeAction(TEXT("DbgObjet"));
 	UInputAction* DOcto = MakeAction(TEXT("DbgPieuvre"));
 	UInputAction* DDrag = MakeAction(TEXT("DbgDragon"));
+	UInputAction* DMica = MakeAction(TEXT("DbgMicacael"));
 	UInputAction* DFloor = MakeAction(TEXT("DbgEtage"));
 	UInputAction* Skip = MakeAction(TEXT("Passer"));
 	UInputAction* PauseA = MakeAction(TEXT("Pause"));
@@ -211,6 +212,7 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(DItem, EKeys::F7);
 	MapKey(DOcto, EKeys::F8);
 	MapKey(DDrag, EKeys::F9);
+	MapKey(DMica, EKeys::F12);
 	MapKey(DFloor, EKeys::F10);
 	MapKey(StopM, EKeys::P);
 	MapKey(CouchA, EKeys::J); MapKey(CouchA, EKeys::Gamepad_Special_Left);
@@ -260,6 +262,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(DItem, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgItem);
 	EIC->BindAction(DOcto, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgOcto);
 	EIC->BindAction(DDrag, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgDragon);
+	EIC->BindAction(DMica, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgMica);
 	EIC->BindAction(DFloor, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgFloor);
 	EIC->BindAction(Skip, ETriggerEvent::Started, this, &AArcPlayerController::OnSkip);
 	EIC->BindAction(PauseA, ETriggerEvent::Started, this, &AArcPlayerController::OnPause);
@@ -512,7 +515,7 @@ void AArcPlayerController::Arc_Aide()
 {
 	const TCHAR* Lines[] = {
 		TEXT("Arc_Heberger | Arc_Rejoindre <ip> | Arc_Classe guerrier/mage/clerc/archer"),
-		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/dragon"),
+		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/micacael/forge/conservateur/dragon"),
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),

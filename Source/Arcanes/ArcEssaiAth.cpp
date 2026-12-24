@@ -75,7 +75,8 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) return;
 #endif
 	if (Real < Until) return;
-	if (!bCoop) Solo(PC, H);
+	if (ClassName == TEXT("boss")) Bosses(PC, H);
+	else if (!bCoop) Solo(PC, H);
 	else if (HasAuthority() && GetNetMode() != NM_Client) Host(PC, H);
 	else Guest(PC, H);
 }
@@ -241,6 +242,36 @@ void AArcEssaiAth::Solo(AArcPlayerController* PC, AArcHero* H)
 		break;
 	}
 	default: Finish(); break;
+	}
+}
+
+// Les barres de vie des boss (-ArcEssaiAth=boss) : pour chacun, une photo à l'arrivée, blessé, presque mort, vaincu.
+void AArcEssaiAth::Bosses(AArcPlayerController* PC, AArcHero* H)
+{
+	static const TCHAR* Names[] = { TEXT("pieuvre"), TEXT("micacael"), TEXT("forge"), TEXT("conservateur"), TEXT("dragon") };
+	if (H->NeedsClassChoice()) { H->ChooseClass(1); H->bGodMode = true; Next(1.0); Step = 0; return; }
+	if (H->GetOffers().Num() > 0) { H->ChooseOffer(0); return; } // les niveaux gagnés mettent le jeu en pause
+	const int32 Which = Step / 5;
+	if (Which >= int32(UE_ARRAY_COUNT(Names))) { Finish(); return; }
+	const FString Name = Names[Which];
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	AArcCharacterBase* Boss = G ? G->Boss.Get() : nullptr;
+	const auto WoundTo = [&](float Pct)
+	{
+		for (int32 i = 0; i < 200 && Boss && !Boss->IsDead() && Boss->GetHealthPct() > Pct; ++i)
+		{
+			FArcHit Hit;
+			Hit.Damage = Boss->GetMaxHealth() * 0.03f;
+			Boss->ReceiveHit(Hit, H);
+		}
+	};
+	switch (Step % 5)
+	{
+	case 0: PC->Arc_Boss(Name); Next(6.0); break;
+	case 1: Check(Boss != nullptr, Name + TEXT(" : le boss est la")); Photo(*(Name + TEXT("_1"))); Next(0.3); break;
+	case 2: WoundTo(0.45f); Next(3.0); break;
+	case 3: Photo(*(Name + TEXT("_2"))); WoundTo(0.12f); Next(0.9); break;
+	default: if (Boss) Boss->Kill(H); Photo(*(Name + TEXT("_3"))); Next(3.0); break;
 	}
 }
 

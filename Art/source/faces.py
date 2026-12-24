@@ -58,12 +58,12 @@ def brow(S,s,dx,z,l,t,m,p,ang,off=.02,curve=.0):
     return line(S,pts,t,m,p,off)
 class F: pass
 def faces(r,h,S,glow=None,ball=None,dx=.1,z=0.,rx=.05,rz=.08,mz=-.12,mw=.09,mcol=None,teeth=None,tongue=None,bcol=None,bz=.11,bl=.06,bt=.02,Sm=None,Sb=None,
-          neutral=None,asym=1.,lid=None,exprs=EXPR,by=None,nm=True,ey=None):
+          neutral=None,asym=1.,lid=None,exprs=EXPR,by=None,nm=True,ey=None,nang=0):
     """glow : yeux lumineux posés sur le visage ; ball : globes avec pupille (couleur) et paupières (lid)"""
     Sm=Sm or S; Sb=Sb or S
     for k in exprs:
         p=empty('visage_'+k,h); r['visage_'+k]=p; before=set(D.objects)
-        ang={'neutre':0,'attaque':32,'touche':-24,'mort':-12,'content':-8,'peur':-34}[k]; up={'neutre':0,'attaque':-.35,'touche':.1,'mort':.1,'content':.35,'peur':.5}[k]
+        ang={'neutre':nang,'attaque':32,'touche':-24,'mort':-12,'content':-8,'peur':-34}[k]; up={'neutre':0,'attaque':-.35,'touche':.1,'mort':.1,'content':.35,'peur':.5}[k]
         if bcol:
             for s in(-1,1): brow(Sb,s,dx,z+bz+up*rz*.8+(.02 if (k=='neutre' and s>0 and asym!=1) else 0),bl,bt,bcol,p,ang,curve=bt*.8 if k in('content','neutre','peur') else 0)
         for s in(-1,1):

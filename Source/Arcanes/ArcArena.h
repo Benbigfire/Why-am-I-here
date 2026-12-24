@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "ArcArena.generated.h"
 
+namespace ArcMap { struct FMap; class FNav; }
 class UInstancedStaticMeshComponent;
 class UArcModel;
 class UPointLightComponent;
@@ -56,6 +57,10 @@ public:
 	static FVector Safe(const FVector& P, float Radius);
 	/** Où marcher tout de suite pour aller de From à To en contournant murs et piliers. */
 	static FVector Steer(const FVector& From, const FVector& To, float Radius);
+
+	/** Plan et chemins de l'étage, pour les calculs de groupe (ArcPackCore). */
+	static const ArcMap::FMap& Plan();
+	static ArcMap::FNav& Nav();
 
 	static TArray<FVector> MonsterSpawns();
 	static TArray<FVector> WaterSpawns();

@@ -56,7 +56,7 @@ UTexture2D* AArcHUD::Tex(FName Name)
 {
 	if (const TObjectPtr<UTexture2D>* Found = Textures.Find(Name)) return *Found;
 	UTexture2D* T = nullptr;
-	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu") })
+	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu"), TEXT("Boss") })
 	{
 		const FString N = Name.ToString();
 		T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Arc/%s/%s.%s"), Dir, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -210,6 +210,12 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 	if (Def)
 	{
 		// le visage réagit : coup reçu, niveau gagné, mort
+		if (PortraitsOf != Def->Id)
+		{
+			// tous les visages d'avance : chargé au moment de s'en servir, le premier laissait le cadre vide
+			PortraitsOf = Def->Id;
+			for (const TCHAR* M : { TEXT(""), TEXT("_mort"), TEXT("_touche"), TEXT("_content") }) Tex(FName(*(TEXT("T_Portrait_") + Def->Id.ToString() + M)));
+		}
 		if (Me->GetLevel() > LastLevel && LastLevel > 0) HappyLeft = 2.f;
 		LastLevel = Me->GetLevel();
 		HappyLeft = FMath::Max(0.f, HappyLeft - Dt);

@@ -1,13 +1,14 @@
 #include "ArcMonsterAnim.h"
 #include "ArcBosses.h"
+#include "ArcMicacael.h"
 #include "ArcMonster.h"
 #include "ArcRules.h"
 #include "ArcWater.h"
 #include "Components/SceneComponent.h"
 #include "Net/UnrealNetwork.h"
 
-static_assert(uint8(EArcMonsterAct::DragonSouffleSol) == uint8(ArcMAnim::EAct::DragonSouffleSol), "EArcMonsterAct doit suivre ArcMAnim::EAct");
-static_assert(uint8(EArcMonsterKind::Dragon) == uint8(ArcMAnim::EKind::Dragon), "EArcMonsterKind doit suivre ArcMAnim::EKind");
+static_assert(uint8(EArcMonsterAct::MicaTourbillon) == uint8(ArcMAnim::EAct::MicaTourbillon), "EArcMonsterAct doit suivre ArcMAnim::EAct");
+static_assert(uint8(EArcMonsterKind::Micacael) == uint8(ArcMAnim::EKind::Micacael), "EArcMonsterKind doit suivre ArcMAnim::EKind");
 
 UArcMonsterAnim::UArcMonsterAnim()
 {
@@ -31,7 +32,8 @@ const TCHAR* const* UArcMonsterAnim::PieceNames()
 		TEXT("bras_g"), TEXT("bras_d"), TEXT("arme"), TEXT("jambe_g"), TEXT("jambe_d"),
 		TEXT("cou"), TEXT("jambe_avg"), TEXT("jambe_avd"), TEXT("jambe_arg"), TEXT("jambe_ard"), TEXT("queue_1"), TEXT("queue_2"), TEXT("queue_3"),
 		TEXT("aile_g"), TEXT("aile_g_bout"), TEXT("aile_d"), TEXT("aile_d_bout"),
-		TEXT("milieu"), TEXT("bout")
+		TEXT("milieu"), TEXT("bout"),
+		TEXT("lunette"), TEXT("mouches")
 	};
 	static_assert(UE_ARRAY_COUNT(Names) == ArcMAnim::NbPieces, "un nom par morceau");
 	return Names;
@@ -91,6 +93,11 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 			FallDist = FMath::Max(0.f, M->GetFeetZ() - ArcRules::FloorZ(GetWorld(), M->GetActorLocation()));
 		}
 		In.GroundDist = FallDist * K;
+	}
+	else if (const AArcBossMicacael* Mi = Cast<AArcBossMicacael>(M))
+	{
+		In.Boss = Mi->IsFurious() ? ArcMAnim::EBoss::Colere : ArcMAnim::EBoss::Normal;
+		In.bStunned |= Mi->GetMove() == EArcMicaMove::Sonne; // la tête lui tourne après ses tourbillons
 	}
 	else if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(M))
 	{

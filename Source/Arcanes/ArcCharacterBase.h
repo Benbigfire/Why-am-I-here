@@ -173,6 +173,7 @@ protected:
 	uint8 HurtCounter = 0;
 
 	double LastHurtLocal = -10.0;
+	double FlashAt = -10.0;
 	float DeathAge = 0.f;
 
 private:

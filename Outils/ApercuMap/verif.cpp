@@ -40,6 +40,7 @@ static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 	printf("],\n");
 	printf("\"angle\":[%.0f,%.0f],\n", View.Pitch, View.Yaw);
 	printf("\"sortie\":[%.0f,%.0f,%.0f],\n", M.Exit.X, M.Exit.Y, M.FloorAt(M.Exit.X, M.Exit.Y));
+	if (M.Kind == EKind::Forge) { Pts(M, "bassins", std::vector<FPt>(M.Vats, M.Vats + 4)); Pts(M, "enclume", { M.Anvil }); }
 	printf("\"hx\":%.0f,\"hy\":%.0f,\"kind\":%d}\n", M.Hx, M.Hy, int(M.Kind));
 }
 

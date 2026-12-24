@@ -22,7 +22,7 @@ def barre(secs,m,p,**k):
     return link(mesh(v,f),m,p,**{'bevel':.02,**k})
 def marteau(h,k=1.,chaud=False):
     """masse à deux tables octogonales, joues rondes et cols pincés ; manche vers +Z"""
-    w=empty('weapon',h,(0,0,0),(24,10,0)); L=1.42*(.92+.12*k); m=mat('#8a2412',.55,.2,scale=3) if chaud else ACIER(); t=vif(.7) if chaud else mat('#c4c9d0',.3,.6,scale=3)
+    w=empty('weapon',h,(0,0,0),(24,10,0)); L=1.42*(.92+.12*k); m=mat('#5e1d12',.6,.2,scale=3) if chaud else ACIER(); t=vif(.7) if chaud else mat('#c4c9d0',.3,.6,scale=3)
     lathe([(.055,-.52),(.07,-.45),(.055,-.1),(.062,.5),(.055,1.),(.07,L+.16)],mat('#3a231a',.7,scale=4),w,seg=18,wob=.01)
     for z in(-.12,.0,.12): torus((0,0,z),.066,.018,CUIR(),w)
     torus((0,0,-.5),.06,.03,FONTE(),w)
@@ -34,15 +34,14 @@ def marteau(h,k=1.,chaud=False):
         sph((s*.675,0,0),(.045,.195,.215),t,H,seg=20)
     torus((0,-.215,0),.15,.016,vif(1.) if chaud else LAITON(),H,rot=(90,0,0)); torus((0,.215,0),.15,.016,vif(1.) if chaud else LAITON(),H,rot=(90,0,0))
     if chaud:
-        for i in range(7):   # veines de métal fondu
-            a=i*.9; line_=[(.29*cos(a+q*.5)*(1-.1*q),-.2+.0*q,.29*sin(a+q*.5)*(1-.25*q)) for q in range(3)]; tube(line_,[.008,.02,.006],blanc(),H,res=2)
-        for s in(-1,1):
-            for i in range(4): a=i*pi/2+.5; tube([(s*.48,.24*cos(a),.262*sin(a)),(s*.57,.255*cos(a+.2),.27*sin(a+.2)),(s*.65,.24*cos(a),.255*sin(a))],[.01,.024,.01],blanc(),H,res=2)
+        for s in(-1,1):   # deux cercles blanchis par la chaleur : on lit tout de suite les deux tables
+            tube([(s*.55,.245*u,.265*v) for u,v in oct_(1.)],.03,blanc(1.2),H,res=1,cyc=True)
+            for a0,l in((.3,.9),(2.4,.8),(4.3,1.)): tube([(s*(.2+.0*q),(.24-.02*q)*cos(a0+q*.3),(.25-.02*q)*sin(a0+q*.3)) for q in range(3)],[.012,.026,.01],vif(1.),H,res=2)
         for x,z in((-.5,-.26),(.52,-.27),(.1,-.3)): lathe([(.0005,-1),(.45,-.75),(.5,-.4),(.2,.3),(.0005,1)],vif(),H,loc=(x,0,z-.05),scale=(.09,.09,.13),seg=12)
     return w
 def braise(p,pts,r,col=None): return tube(pts,r,col or lave(.7),p,res=3)
 def flamme(p,loc,s,m=None,rot=(0,0,0)):
-    lathe([(.0005,-.1),(.5,.02),(.62,.25),(.45,.55),(.2,.85),(.0005,1.15)],m or vif(.8),p,loc=loc,rot=rot,scale=(.22*s,.2*s,.5*s),seg=14,wob=.05)
+    lathe([(.0005,-.12),(.55,-.02),(.8,.2),(.74,.45),(.46,.72),(.2,.95),(.0005,1.12)],m or vif(.8),p,loc=loc,rot=rot,scale=(.22*s,.2*s,.5*s),seg=14,wob=.05)
 def _maitre(feu):
     """Un vieux troll trapu : bras énormes, petites jambes, barbe de braise, et la manique de cuisine à carreaux de sa mère."""
     r=rig('maitre',(0,0,0),0,1.28); b=r.body
@@ -111,13 +110,14 @@ def _maitre(feu):
     # main droite : gros gant ; main gauche : la manique
     H=r.main_handR
     for i in range(4): sph(((i-1.5)*.115,-.2,-.03),(.075,.11,.13),peau,H,seg=14)
-    H=r.main_handL; car=[mat('#d8452f',.95),mat('#f0e2c8',.95)]
-    e=empty('manique',H,(0,-.04,-.05),(-44,0,8)); lathe([(.0005,-1),(.55,-.93),(.88,-.62),(1.,-.15),(.98,.3),(.9,.72),(.92,1.),(.0005,1.02)],car[0],e,scale=(.37,.27,.44)); tube([(.3,-.02,.1),(.46,-.06,-.02),(.5,-.08,-.18)],[.12,.125,.1],car[0],e,res=6)
-    for i in range(6):
-        for j in range(12):
-            if (i+j)%2: continue
-            a=2*pi*j/12; z=-.3+.115*i; k_=1.02 if z>-.1 else 1.02*math.sqrt(max(.1,1-((z+.1)/.36)**2)); box((.365*k_*cos(a),.268*k_*sin(a),z),(.035,.155,.1),car[1],e,rot=(0,0,math.degrees(math.atan2(sin(a)/.268,cos(a)/.365))),bevel=.012)
-    torus((0,0,.43),.33,.06,car[1],e,scale=(1.02,.8,1)); tube([(-.34,.02,.44),(-.5,.06,.52),(-.46,.1,.36),(-.34,.06,.4)],.026,car[1],e,res=2)
+    H=r.main_handL; rouge,creme=mat('#c93a28',.95),mat('#ecdcc0',.95)   # une vraie moufle fermée, doigts vers le bas, pouce vers le corps
+    e=empty('manique',H,(0,-.02,-.02),(-18,0,-6))
+    lathe([(.0005,-1),(.5,-.95),(.86,-.72),(1.,-.35),(.98,.05),(.8,.45),(.72,.8),(.0005,.82)],rouge,e,scale=(.36,.25,.5),seg=32); tube([(.24,-.06,.14),(.44,-.12,.0),(.45,-.14,-.2)],[.13,.13,.1],rouge,e,res=6)
+    for z in(-.3,-.14,.02,.18):   # les carreaux : des bandes claires cousues à plat
+        R0=1.012*(1. if z<.0 else .93 if z<.1 else .85) if z>-.25 else .96; tube([(.36*R0*cos(2*pi*t/20),.25*R0*sin(2*pi*t/20),z) for t in range(21)],.02,creme,e,res=1)
+    for t in range(10):
+        a=2*pi*t/10+.3; tube([(.36*k_*cos(a),.25*k_*sin(a),z_) for k_,z_ in((.82,-.38),(1.012,-.17),(.99,.03),(.83,.21),(.74,.38))],.017,creme,e,res=2)
+    torus((0,0,.4),.27,.075,creme,e,scale=(1.05,.8,.9)); tube([(-.27,.02,.42),(-.42,.06,.5),(-.4,.1,.34),(-.27,.06,.38)],.024,rouge,e,res=2)
     r['weapon']=marteau(r.main_handR,1.75 if feu else 1.15,feu)
     return r
 def maitre_forge(): return _maitre(False)
@@ -241,12 +241,12 @@ def filets(p,R_,z,n,m,graine=3):
         a=2*pi*i/n+q.uniform(-.4,.4); d=R_*q.uniform(.22,.62); l=q.uniform(.5,1.); tube([(d*(1-.12*u)*cos(a+u*l),d*(1-.12*u)*sin(a+u*l),z) for u in(-1,-.4,.3,1)],[.008*R_,.035*R_,.03*R_,.006*R_],m,p,res=2,scale=(1,1,1))
 def flaque_lave():
     """flaque de 1 m de rayon, étirée par le jeu"""
-    r=rig('flaque_lave',(0,0,0),0); b=r.body; _,K=nappe(b,1.,mat('#e85206',.6,emit=.42),0); nappe(b,.78,mat('#ff8416',.6,emit=.55),.025,graine=1); croutes(b,.86,.07,11,mat('#3a2224',.95,scale=3),K); filets(b,1.,.1,5,vif(.8)); return r
+    r=rig('flaque_lave',(0,0,0),0); b=r.body; _,K=nappe(b,1.,mat('#ea6204',.6,emit=.42),0); nappe(b,.78,mat('#ff9612',.6,emit=.55),.025,graine=1); croutes(b,.86,.07,11,mat('#3a2224',.95,scale=3),K); filets(b,1.,.1,5,vif(.8)); return r
 def flaque_froide():
     """la même, figée en croûte noire"""
     r=rig('flaque_froide',(0,0,0),0); b=r.body; _,K=nappe(b,1.,mat('#33262a',.95,scale=3),0,h=.075); croutes(b,.95,.07,11,mat('#241a1e',.95,scale=3),K); filets(b,.8,.09,3,mat('#8a2408',.8,emit=.25)); return r
 def lave_bassin():
-    r=rig('lave_bassin',(0,0,0),0); b=r.body; _,K=nappe(b,1.5,mat('#ee5a06',.6,emit=.45),0,bord=0,h=.05,ondes=.0,n=36); nappe(b,1.1,mat('#ff8a1a',.6,emit=.55),.02,h=.05,graine=5); croutes(b,1.38,.05,13,mat('#3a2224',.95,scale=3),K,k=.7,bord=.8); filets(b,1.5,.075,7,vif(.85)); return r
+    r=rig('lave_bassin',(0,0,0),0); b=r.body; _,K=nappe(b,1.5,mat('#f06c04',.6,emit=.45),0,bord=0,h=.05,ondes=.0,n=36); nappe(b,1.1,mat('#ff9c14',.6,emit=.55),.02,h=.05,graine=5); croutes(b,1.38,.05,13,mat('#3a2224',.95,scale=3),K,k=.7,bord=.8); filets(b,1.5,.075,7,vif(.85)); return r
 def jet_lave():
     """coulée d'un mètre de haut, étirée par le jeu ; origine en bas"""
     r=rig('jet_lave',(0,0,0),0); b=r.body; tube([(0,0,0),(.03,0,.3),(-.03,.01,.65),(0,0,1.)],[.3,.21,.2,.24],lave(.55),b,res=5,wob=.04); 
@@ -257,8 +257,16 @@ def goutte_lave():
     r=rig('goutte_lave',(0,0,0),0); b=r.body; lathe([(.0005,-1),(.6,-.8),(.85,-.35),(.7,.2),(.3,.75),(.0005,1.15)],lave(.6),b,scale=.42,seg=16,wob=.05); sph((0,-.06,-.12),(.24,.3,.22),vif(.95),b,seg=14)
     for i in range(3): a=i*2.1; sph((.34*cos(a),.34*sin(a),.3+.12*i),(.1,.1,.13),lave(.7),b,seg=10)
     return r
+def rigole():
+    """2 m de conduite dans le sol, d'un bassin vers l'enclume : deux bords de pierre, une grille, la braise dessous. Dessus à 4 cm : on marche dessus."""
+    r=rig('rigole',(0,0,0),0); b=r.body; P1,P2=mat('#75636a',.9,scale=1.5),mat('#5c4e56',.9,scale=1.5); q=random.Random(8)
+    box((0,0,-.05),(.44,2.02,.1),mat('#c4560a',.8,emit=.28),b,bevel=0)
+    for s in(-1,1):
+        for i in range(3): box((s*.31,-.667+i*.667,-.02+q.uniform(-.004,.006)),(.2,.64,.1),(P1,P2)[(i+(s>0))%2],b,bevel=.025,rot=(0,0,q.uniform(-1,1)))
+    for i in range(6): box((0,-.835+i*.334,.005),(.46,.07,.05),FONTE(),b,bevel=.012)
+    return r
 PERSOS={'maitre_forge':(maitre_forge,14500),'maitre_forge_feu':(maitre_forge_feu,14900)}
-SALLE={'medaillon':(medaillon,6000),'enclume_maitre':(enclume_maitre,4500),'bassin_lave':(bassin_lave,4200),'bec_lave':(bec_lave,3200),'fourneau':(fourneau,10000),
+SALLE={'medaillon':(medaillon,6000),'rigole':(rigole,700),'enclume_maitre':(enclume_maitre,4500),'bassin_lave':(bassin_lave,4200),'bec_lave':(bec_lave,3200),'fourneau':(fourneau,10000),
        'flaque_lave':(flaque_lave,1100),'flaque_froide':(flaque_froide,900),'lave_bassin':(lave_bassin,1500),'jet_lave':(jet_lave,500),'goutte_lave':(goutte_lave,500)}
 if __name__=='__main__':
     import export_ue as X,json

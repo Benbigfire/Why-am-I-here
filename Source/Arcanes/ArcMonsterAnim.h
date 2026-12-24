@@ -49,7 +49,13 @@ enum class EArcMonsterAct : uint8
 	DragonGriffeG,
 	DragonGriffeD,
 	DragonBalaieG,
-	DragonBalaieD
+	DragonBalaieD,
+	ForgeBalaieG,
+	ForgeBalaieD,
+	ForgeEcrase,
+	ForgePied,
+	ForgeEnclume,
+	ForgeColere
 };
 
 USTRUCT()

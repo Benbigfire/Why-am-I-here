@@ -71,6 +71,7 @@ for x, y, z in J['fires']: pose('brasero', x, y, z, 180, 1.15, 1.15, 1.15, 0); p
 for x, y, z in J['candles']: plight(P(x - 75, y - 60, z + 70), FEU, 14, .06)
 for x, y, z in J.get('windows', []): plight(P(x, y, z + 130), '#8fb4ff', 26, .3)
 for k, (x, y, z, yaw) in enumerate(J['gates']): pose('herse', x, y, z - (165 if k == J.get('ouverte', -1) else 0), yaw, 1, 1, 1, 4)
+for x, y, z, c, e in J.get('lueurs', []): plight(P(x, y, z), c, e, .3)  # ajoutées à la main pour un aperçu : la lave du maître de forge
 if J.get('ouverte') == 'porte':
     # l'étage est gagné : la porte du grand escalier s'emplit de lumière (ArcStairs.cpp)
     x, y, z = J['sortie']; box(P(x + 148, y, z + 112), (2.5, .06, 2.2), mat('#59d9ff', emit=1.), bevel=0); plight(P(x, y, z + 220), '#59d9ff', 260, .3)

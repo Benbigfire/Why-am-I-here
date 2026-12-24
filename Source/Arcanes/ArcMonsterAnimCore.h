@@ -9,7 +9,7 @@
 namespace ArcMAnim
 {
 	/** Même ordre que EArcMonsterKind. */
-	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre };
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron };
 
 	/** Même ordre que les objets visage_* des .glb. */
 	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
@@ -50,7 +50,13 @@ namespace ArcMAnim
 		DragonGriffeG,     // grand coup de patte avant, de sa gauche vers le milieu
 		DragonGriffeD,
 		DragonBalaieG,     // un seul jet qui balaie de droite à gauche pendant BreathTime secondes
-		DragonBalaieD      // ... de gauche à droite
+		DragonBalaieD,     // ... de gauche à droite
+		ForgeBalaieG,      // le marteau balaie devant lui, de sa droite vers sa gauche ; l'impact tombe au milieu du geste
+		ForgeBalaieD,      // ... de sa gauche vers sa droite
+		ForgeEcrase,       // marteau levé vers le ciel, puis abattu sur un point
+		ForgePied,         // il bondit à côté d'un héros et lui met un coup de pied en pleine face
+		ForgeEnclume,      // un coup sur l'enclume
+		ForgeColere        // la lave lui tombe dessus ; à l'impact il est en feu
 	};
 
 	/** Situation des boss (Normal pour tous les autres). */
@@ -65,6 +71,9 @@ namespace ArcMAnim
 	/** Durée de la colère du peintre, et temps qu'il passe en l'air à la fin de son saut. */
 	constexpr float TantrumTime = 1.9f;
 	constexpr float LeapTime = 0.9f;
+
+	/** Le bond du maître de forge : il quitte le sol à LeapFrom de l'armement et retombe à LeapTo. */
+	constexpr float ForgeLeapFrom = 0.45f, ForgeLeapTo = 0.86f;
 
 	enum class EPiece : unsigned char
 	{
@@ -181,6 +190,7 @@ namespace ArcMAnim
 		void Cavalier(const FInput& In);
 		void Cri(const FInput& In);
 		void Peintre(const FInput& In);
+		void Forgeron(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;
 		FPose Pose;

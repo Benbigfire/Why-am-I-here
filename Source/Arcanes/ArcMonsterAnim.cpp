@@ -8,8 +8,8 @@
 #include "Components/SceneComponent.h"
 #include "Net/UnrealNetwork.h"
 
-static_assert(uint8(EArcMonsterAct::DragonBalaieD) == uint8(ArcMAnim::EAct::DragonBalaieD), "EArcMonsterAct doit suivre ArcMAnim::EAct");
-static_assert(uint8(EArcMonsterKind::Peintre) == uint8(ArcMAnim::EKind::Peintre), "EArcMonsterKind doit suivre ArcMAnim::EKind");
+static_assert(uint8(EArcMonsterAct::ForgeColere) == uint8(ArcMAnim::EAct::ForgeColere), "EArcMonsterAct doit suivre ArcMAnim::EAct");
+static_assert(uint8(EArcMonsterKind::Forgeron) == uint8(ArcMAnim::EKind::Forgeron), "EArcMonsterKind doit suivre ArcMAnim::EKind");
 
 UArcMonsterAnim::UArcMonsterAnim()
 {

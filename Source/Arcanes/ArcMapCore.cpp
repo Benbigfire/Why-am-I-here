@@ -49,6 +49,7 @@ namespace ArcMap
 			std::vector<FKeep> Keep;  // places à laisser dégagées (réveil, escalier, coffre, butin, passages)
 			std::vector<FPt> Basins;  // fontaines
 			std::vector<FPt> Outlets; // arrivées d'eau dans le mur
+			std::vector<FPt> Hung;    // ce qui est accroché au mur d'enceinte
 			std::vector<FRect> Canal;
 			float A0;                 // orientation de l'étage
 			float Core = 0;           // noyau plein au centre
@@ -99,6 +100,28 @@ namespace ArcMap
 				for (const FPost& O : M.Posts) if (Dist({ O.X, O.Y }, P) < O.R + Rad + 200.f) return false;
 				M.Posts.push_back({ P.X, P.Y, Rad, H });
 				Out = P;
+				return true;
+			}
+
+			/** Y a-t-il quelque chose d'accroché au mur à moins de D de cet angle ? */
+			bool Hides(float A, float D) const
+			{
+				for (const FPt& O : Hung) if (Dist(O, Polar(A, M.Rad)) < D) return true;
+				return false;
+			}
+
+			/** Meuble long : deux ronds de collision à Side de part et d'autre du centre, selon Axis (degrés). */
+			bool Twin(FPt C, float Axis, float Side, float Rad, float H, bool bLean)
+			{
+				const FPt D = Polar(Axis * Pi / 180, Side), Two[2] = { { C.X + D.X, C.Y + D.Y }, { C.X - D.X, C.Y - D.Y } };
+				for (const FPt& P : Two)
+				{
+					if (Kept(P, Rad) || !Dry(P, Rad + 10)) return false;
+					if (!bLean && M.WallGap(P.X, P.Y) < Rad + 200.f) return false;
+					for (const FWall& W : M.Inner) if (SegDist(P, W.A, W.B) - W.T < Rad + 200.f) return false;
+					for (const FPost& O : M.Posts) if (Dist({ O.X, O.Y }, P) < O.R + Rad + 200.f) return false;
+				}
+				for (const FPt& P : Two) M.Posts.push_back({ P.X, P.Y, Rad, H });
 				return true;
 			}
 
@@ -202,6 +225,7 @@ namespace ArcMap
 			void Places();
 			void Enclosure();
 			void Obstacles();
+			void Furniture();
 			void FloorTiles();
 			void Dressing();
 			void Spawning();
@@ -358,10 +382,10 @@ namespace ArcMap
 			// Un sac de décors propre à l'étage, tiré au sort sans répéter deux voisins
 			struct FBag { const char* Name; int Count; };
 			const FBag Bags[4][6] = {
-				{ { "porte", 2 }, { "banniere", 4 } },
-				{ { "porte", 2 }, { "banniere", 3 }, { "tableau_1", 2 }, { "mur_fenetre", 4 } },
-				{ { "porte", 2 }, { "banniere", 3 }, { "tableau_3", 1 }, { "mur_fenetre", 7 } },
-				{ { "porte", 1 }, { "banniere", 1 }, { "tableau_1", 3 }, { "tableau_2", 3 }, { "tableau_3", 3 }, { "mur_fenetre", 5 } } };
+				{ { "porte", 2 }, { "banniere", 3 }, { "chaines", 1 } },
+				{ { "porte", 2 }, { "banniere", 2 }, { "tableau_1", 2 }, { "chaines", 2 }, { "mur_fenetre", 4 } },
+				{ { "porte", 2 }, { "banniere", 2 }, { "trophee", 1 }, { "chaines", 2 }, { "mur_fenetre", 5 } },
+				{ { "trophee", 3 }, { "porte", 1 }, { "tableau_1", 2 }, { "tableau_2", 2 }, { "tableau_3", 2 }, { "mur_fenetre", 5 } } };
 			if (!bTop) for (const FBag& B : Bags[int(M.Kind)]) for (int n = 0; n < B.Count; ++n)
 			{
 				for (int t = 0; t < 60; ++t)
@@ -391,9 +415,12 @@ namespace ArcMap
 				for (const FSlot& S : Slots) if (S.k == k) What = S.What;
 				const bool bWindow = What && What[0] == 'm';
 				M.Items.push_back({ bWindow ? What : "mur", P.X, P.Y, -30, Yaw, W / 200 * 1.03f, 1.05f, Height(C) + (bWindow ? 0.f : R.R(-0.05f, 0.05f)), ETint::Pierre });
+				if (What) Hung.push_back(Polar(A, M.Rad));
 				if (bWindow) M.Windows.push_back(Polar(A, M.Rad - 130));
 				else if (What && What[0] == 'p') { Put(What, F, 0, Yaw, 1.05f, ETint::Pierre); Keep.push_back({ Polar(A, M.Rad - 60), 110 }); }
 				else if (What && What[0] == 'b') Put(What, F, 62, Yaw, 1.15f);
+				else if (What && What[0] == 'c') Put(What, F, 0, Yaw, 1.15f);
+				else if (What && What[0] == 't' && What[1] == 'r') Put(What, F, 0, Yaw, 1.3f);
 				else if (What && What[0] == 't') Put(What, F, 150, Yaw + R.R(-1.f, 1.f), 1.5f);
 			}
 			for (const FPt& O : Outlets) { const float A = std::atan2(O.Y, O.X); Put("bouche", Polar(A, M.Rad - 4), 0, Deg(A) + 180, 1.7f, ETint::Pierre); }
@@ -424,7 +451,8 @@ namespace ArcMap
 			for (int k = 0; k < Leans; ++k) for (int t = 0; t < 12; ++t)
 			{
 				FPt P;
-				if (!Lean(Shift + (k + R.R(-0.3f, 0.3f)) * 2 * Pi / Leans, 45.f, 110.f, P)) continue;
+				const float A = Shift + (k + R.R(-0.3f, 0.3f)) * 2 * Pi / Leans;
+				if ((t < 9 && Hides(A, 130.f)) || !Lean(A, 45.f, 110.f, P)) continue;
 				M.Fires.push_back(P); break;
 			}
 			auto Any = [&] { return Polar(R.R(0, 2 * Pi), M.Rad * std::sqrt(R.R(0.02f, 0.85f))); };
@@ -452,8 +480,9 @@ namespace ArcMap
 			}
 			if (M.Kind == EKind::Forge) for (int t = 0, Got = 0; t < 200 && Got < 4; ++t) if (Post(P = Any(), 50.f, 100.f)) { Put("enclume", P, 0, R.R(120, 240), 1.15f); ++Got; }
 			if (M.Kind == EKind::Sommet) for (int k = 0, Got = 0; k < 60 && Got < 3; ++k) if (Lean(R.R(-1.4f, 1.4f), 95.f, 70.f, P)) { Put("tas_d_or", P, 0, R.R(150, 210), R.R(0.95f, 1.2f)); ++Got; }
+			Furniture();
 			// Colonnes, une sur trois brisée
-			const int Columns = M.Kind == EKind::Sommet ? 5 : M.Kind == EKind::Crypte ? 3 : 6;
+			const int Columns = M.Kind == EKind::Crypte ? 3 : 4;
 			for (int t = 0, Got = 0; t < 250 && Got < Columns; ++t)
 			{
 				const bool bBroken = Got % 3 == 2 || M.Kind == EKind::Sommet;
@@ -463,12 +492,44 @@ namespace ArcMap
 				++Got;
 			}
 			// Caisses et pots rangés contre le mur
-			for (int t = 0, Got = 0; t < 80 && Got < (M.Kind == EKind::Sommet ? 4 : 7); ++t)
+			for (int t = 0, Got = 0; t < 80 && Got < 4; ++t)
 			{
 				if (!Lean(R.R(0, 2 * Pi), 48.f, 80.f, P)) continue;
 				const bool bPot = R.Chance(0.4f);
 				Put(bPot ? "pot" : "caisse", P, 0, R.R(0, 360), bPot ? 1.35f : 1.05f); ++Got;
 				if (!bPot && R.Chance(0.5f)) Put("pot", { P.X + R.R(-12, 12), P.Y + R.R(-12, 12) }, 84.f, R.R(0, 360), 0.6f);
+			}
+		}
+
+		void FBuilder::Furniture()
+		{
+			// Les meubles de chaque étage. Mur : adossé au fond, là où la caméra ne passe pas derrière. Bord : adossé partout.
+			// Libre : au milieu, on tourne autour. Ce qui dépasse 1,7 m est toujours au fond.
+			enum EWhere { Mur, Bord, Libre };
+			struct FPiece { const char* Name; int Count; EWhere Where; float Rad, Side, H, Depth, Scale; };
+			const FPiece All[5][6] = {
+				{ { "tuyau", 2, Mur, 50, 45, 150, 20, 1.15f }, { "barque", 1, Libre, 56, 72, 90, 0, 1.15f }, { "tonneaux", 3, Bord, 58, 32, 100, 10, 1.f } },
+				{ { "cercueil", 2, Mur, 45, 30, 200, 15, 1.f }, { "statue", 2, Mur, 52, 0, 180, 0, 1.1f }, { "chandelier", 3, Libre, 38, 0, 110, 0, 1.05f }, { "cercueil", 1, Mur, 45, 30, 200, 15, 1.f } },
+				{ { "four", 2, Mur, 62, 38, 200, 12, 1.2f }, { "wagonnet", 2, Libre, 58, 55, 100, 0, 1.1f }, { "ratelier", 2, Mur, 45, 48, 150, 15, 1.1f } },
+				{ { "bibliotheque", 3, Mur, 42, 58, 210, 15, 1.05f }, { "horloge", 1, Mur, 45, 0, 200, 15, 1.05f }, { "table", 1, Libre, 62, 62, 90, 0, 1.15f }, { "fauteuil", 3, Bord, 52, 0, 110, 0, 1.1f }, { "statue", 1, Mur, 52, 0, 180, 0, 1.1f } },
+				{ { "nid", 1, Libre, 108, 0, 60, 0, 1.1f }, { "baliste", 2, Libre, 66, 55, 90, 0, 1.15f }, { "cloche", 1, Libre, 78, 0, 100, 0, 1.1f }, { "ratelier", 1, Mur, 45, 48, 150, 15, 1.1f }, { "tonneaux", 1, Bord, 58, 32, 100, 10, 1.f } } };
+			for (const FPiece& F : All[int(M.Kind)]) for (int n = 0; n < F.Count; ++n) for (int t = 0; t < 160; ++t)
+			{
+				if (F.Where == Libre)
+				{
+					// le visage du côté de la caméra : c'est là qu'est la plaisanterie
+					const FPt C = Polar(R.R(0, 2 * Pi), M.Rad * std::sqrt(R.R(0.03f, 0.75f)));
+					const float Yaw = 180 + R.R(-50, 50);
+					if (!(F.Side > 0 ? Twin(C, Yaw, F.Side, F.Rad, F.H, false) : Post(C, F.Rad, F.H))) continue;
+					Put(F.Name, C, 0, Yaw, F.Scale);
+					break;
+				}
+				const float A = F.Where == Mur ? R.R(-1.2f, 1.2f) : R.R(-1.75f, 1.75f), D = M.Rad - F.Rad - 4;
+				if (Hides(A, 75.f + F.Rad + F.Side)) continue; // jamais devant un tableau ou une porte
+				FPt P = Polar(A, D);
+				if (!(F.Side > 0 ? Twin(P, Deg(A) + 90, F.Side, F.Rad, F.H, true) : Lean(A, F.Rad, F.H, P))) continue;
+				Put(F.Name, Polar(A, D + F.Depth), 0, Deg(A) + 180, F.Scale);
+				break;
 			}
 		}
 

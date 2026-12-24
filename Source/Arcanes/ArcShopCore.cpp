@@ -109,6 +109,12 @@ namespace ArcShop
 				if (Gap({ I.X, I.Y }, { X + MerchantAt().X, Y }) < MerchantR + 45.f) Score -= 120.f;
 				for (int i = 0; i < Stands; ++i) if (Gap({ I.X, I.Y }, { X + StandAt(i).X, Y + StandAt(i).Y }) < 75.f) Score -= 60.f;
 			}
+			// un pilier ou un meuble au milieu de l'étal ne gêne pas le passage, mais il le cache et l'encombre
+			for (const auto& Q : M.Posts)
+			{
+				const float Dx = Q.X - X, Dy = std::abs(Q.Y - Y);
+				if (Dx > -230.f && Dx < 330.f && Dy < 330.f) Score -= 500.f;
+			}
 			Tries.push_back({ P, Score });
 		}
 		std::sort(Tries.begin(), Tries.end(), [](const FTry& A, const FTry& B) { return A.Score != B.Score ? A.Score > B.Score : A.P.X != B.P.X ? A.P.X < B.P.X : A.P.Y < B.P.Y; });

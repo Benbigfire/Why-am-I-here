@@ -121,30 +121,29 @@ void AArcHUD::DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoos
 		const float Size = FMath::Clamp(92.f * Cm, 58.f * U, 150.f * U) * (bWatched ? 1.18f : 1.f) * Shop->StandPop(s);
 		Icon(RelicIcon(D->Id), P.X, P.Y, Size, D->Color, bAll ? 0.35f : 1.f);
 
+		// l'étiquette au-dessus : dessous, elle couvrirait le client arrêté devant
+		const float Tw = 88.f * U, Th = 34.f * U, Ty = P.Y - Size * 0.5f - 20.f * U;
+		Piece(TEXT("touche_large"), P.X - Tw * 0.5f, Ty - Th * 0.5f, Tw, Th);
+		if (bAll) Say(Clients > 1 ? TEXT("À vous") : TEXT("À toi"), P.X, Ty, 21.f * U, ShopNight, 0.5f);
+		else
+		{
+			Icon(TEXT("T_Piece"), P.X - 25.f * U, Ty, 27.f * U, ShopGold);
+			Say(FString::FromInt(D->Price), P.X + 13.f * U, Ty, 23.f * U, bRich ? ShopNight : ShopRed, 0.5f);
+		}
+
 		// qui l'a déjà : une bille à la couleur de chaque joueur
 		float Dx = P.X - (Owners - 1) * 11.f * U;
 		for (const AArcHero* H : Heroes)
 		{
 			if (!H || Clients < 2 || !H->GetRelics()->Has(D->Id)) continue;
-			Piece(TEXT("bille"), Dx - 8.f * U, P.Y - Size * 0.5f - 18.f * U, 16.f * U, 16.f * U, H->GetPlayerColor());
+			Piece(TEXT("bille"), Dx - 8.f * U, Ty - 38.f * U, 16.f * U, 16.f * U, H->GetPlayerColor());
 			Dx += 22.f * U;
-		}
-
-		// l'étiquette, au pied du tonneau
-		if (!ToView(Shop->StandLocation(s) + FVector(-48.f, 0, 6.f), P, 45.f * U)) continue;
-		const float Tw = 88.f * U, Th = 34.f * U;
-		Piece(TEXT("touche_large"), P.X - Tw * 0.5f, P.Y - Th * 0.5f, Tw, Th);
-		if (bAll) Say(Clients > 1 ? TEXT("À vous") : TEXT("À toi"), P.X, P.Y, 21.f * U, ShopNight, 0.5f);
-		else
-		{
-			Icon(TEXT("T_Piece"), P.X - 25.f * U, P.Y, 27.f * U, ShopGold);
-			Say(FString::FromInt(D->Price), P.X + 13.f * U, P.Y, 23.f * U, bRich ? ShopNight : ShopRed, 0.5f);
 		}
 	}
 
 	const FString Line = Shop->GetLine();
 	FVector P;
-	if (!Line.IsEmpty() && ToView(Shop->MerchantLocation() + FVector(60.f, 0, 300.f), P, 200.f * U)) Say(Line, P.X, P.Y, 25.f * U, ShopBone, 0.5f, true, 420.f * U);
+	if (!Line.IsEmpty() && ToView(Shop->MerchantLocation() + FVector(120.f, 0, 420.f), P, 200.f * U)) Say(Line, P.X, P.Y, 25.f * U, ShopBone, 0.5f, true, 420.f * U);
 
 	for (int32 i = 0; i < N; ++i)
 	{

@@ -75,7 +75,6 @@ AArcDragonBreath* AArcDragonBreath::Start(AArcBossDragon* InDragon, const ArcVor
 		}
 		F->Warning = Fx;
 	}
-	ArcSound::Play(InDragon, EArcSfx::Warn, InDragon->GetActorLocation(), 0.8f);
 
 	// même ordre que ArcVorgath::EPuff ; lueur basse : plus forte, elle efface les plis de la pâte
 	F->Series.Add(F->Pieces(TEXT("boum"), FLinearColor(1.f, 0.95f, 0.75f), 1.1f));
@@ -138,6 +137,7 @@ void AArcDragonBreath::Tick(float DeltaSeconds)
 	const float Fade = FMath::Clamp(T / 0.15f, 0.f, 1.f) * FMath::Clamp((Breath.Sweep() + 0.3f - T) / 0.3f, 0.f, 1.f);
 	Light->SetWorldLocation(FMath::Lerp(Mouth, FVector(E.X, E.Y, Breath.Ground), 0.6f) + FVector(0, 0, 220));
 	Light->SetIntensity((UArcDeck::IsFast() ? 0.f : 110.f) * Fade * (0.9f + 0.1f * FMath::Sin(T * 47.f)));
+	if (NextRoar <= 0.f && ArcSound::Cue(this, TEXT("dragon_feu"), Mouth)) NextRoar = 1000.f; // l'enregistrement dure tout le jet
 	if (T >= NextRoar && T < Breath.Sweep())
 	{
 		// un grondement continu : le même son grave, relancé avant qu'il ne retombe

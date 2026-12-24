@@ -57,6 +57,7 @@ void UArcMonsterAnim::OnRep_Act()
 	if (Age > ActRep.Windup + 0.5f) return;
 	Animator.Play(ArcMAnim::EAct(uint8(ActRep.Act)), ActRep.Windup, Age);
 	bCue = true;
+	if (const AArcMonster* M = Cast<AArcMonster>(GetOwner())) ArcVoix::Act(*M, ActRep.Act, ActRep.Windup - Age);
 }
 
 bool UArcMonsterAnim::HasCue(float Dt) const
@@ -155,6 +156,7 @@ void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
 	ArcMAnim::FInput In;
 	ReadState(Dt, Scale, In);
 	Animator.Update(In);
+	ArcVoix::Live(*M, Voice, In.Boss, Dt);
 	bWasDead = M->IsDead();
 	bCue = false;
 }

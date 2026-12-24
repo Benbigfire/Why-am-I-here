@@ -93,6 +93,9 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		GConfig->GetString(MenuSection, TEXT("Adresse"), Address, GGameUserSettingsIni);
 		GConfig->GetFloat(MenuSection, TEXT("Son"), Volume, GGameUserSettingsIni);
+		GConfig->GetFloat(MenuSection, TEXT("Musique"), MusicVolume, GGameUserSettingsIni);
+		int32 Steps = ArcSound::GetStepStyle();
+		if (GConfig->GetInt(MenuSection, TEXT("Pas"), Steps, GGameUserSettingsIni)) ArcSound::SetStepStyle(Steps);
 		GConfig->GetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 		int32 Stop = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("ImageParImage"), Stop, GGameUserSettingsIni))
@@ -102,6 +105,8 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 	}
 	Volume = FMath::Clamp(Volume, 0.f, 1.f);
 	ArcSound::SetMaster(Volume);
+	MusicVolume = FMath::Clamp(MusicVolume, 0.f, 1.f);
+	ArcSound::SetMusicVolume(MusicVolume);
 	if (FSlateApplication::IsInitialized())
 	{
 		Input = MakeShared<FArcMenuInput>(this);
@@ -359,6 +364,8 @@ void UArcMenu::Rebuild()
 	{
 		const IConsoleVariable* Stop = StopMotionVar();
 		Items.Add({ A::Volume, TEXT("Son"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(Volume * 100.f)) });
+		Items.Add({ A::Music, TEXT("Musique"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(MusicVolume * 100.f)) });
+		Items.Add({ A::Steps, TEXT("Bruits de pas"), ArcSound::StepStyleName(ArcSound::GetStepStyle()) });
 		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Graphics, TEXT("Graphismes") });
@@ -523,6 +530,22 @@ void UArcMenu::Activate(int32 Direction)
 		Rebuild();
 		break;
 	}
+	case EArcMenuAction::Music:
+	{
+		int32 Step = FMath::RoundToInt32(MusicVolume * 4.f) + (Direction < 0 ? -1 : 1);
+		if (Direction == 0) Step %= 5;
+		MusicVolume = FMath::Clamp(Step, 0, 4) * 0.25f;
+		ArcSound::SetMusicVolume(MusicVolume);
+		Rebuild();
+		break;
+	}
+	case EArcMenuAction::Steps:
+	{
+		ArcSound::SetStepStyle(ArcSound::GetStepStyle() + (Direction < 0 ? -1 : 1));
+		ArcSound::Cue2D(PC, ArcSound::StepCue(), 2.f); // le nouveau pas s'entend tout de suite
+		Rebuild();
+		break;
+	}
 	case EArcMenuAction::AutoCast:
 		bAutoCast = !bAutoCast;
 		if (const UArcCouch* Couch = UArcCouch::Get(PC))
@@ -612,6 +635,8 @@ void UArcMenu::SaveOptions() const
 	const IConsoleVariable* Stop = StopMotionVar();
 	GConfig->SetString(MenuSection, TEXT("Adresse"), *Address, GGameUserSettingsIni);
 	GConfig->SetFloat(MenuSection, TEXT("Son"), Volume, GGameUserSettingsIni);
+	GConfig->SetFloat(MenuSection, TEXT("Musique"), MusicVolume, GGameUserSettingsIni);
+	GConfig->SetInt(MenuSection, TEXT("Pas"), ArcSound::GetStepStyle(), GGameUserSettingsIni);
 	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);

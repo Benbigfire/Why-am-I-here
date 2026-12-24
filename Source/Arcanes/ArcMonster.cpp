@@ -1,6 +1,7 @@
 ﻿#include "ArcMonster.h"
 #include "ArcModel.h"
 #include "ArcMonsterAnim.h"
+#include "ArcVoix.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
@@ -494,6 +495,7 @@ void AArcMonster::ReadPack(AArcCharacterBase* Hero)
 	StartleLeft = 0.45f;
 	AttackCd = FMath::Max(AttackCd, 0.8f);
 	FloatText(TEXT("!"), FLinearColor(1.f, 0.85f, 0.25f), true);
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastCue(TEXT("alerte"), GetActorLocation());
 }
 
 void AArcMonster::Walk(float Dt)
@@ -623,5 +625,6 @@ void AArcMonster::OnDied(AArcCharacterBase* Killer)
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastBurst(GetActorLocation(), 90.f + Def(Kind).Radius, Def(Kind).Color);
+		if (const TCHAR* Cue = ArcVoix::DeathCue(Kind)) GS->MulticastCue(Cue, GetActorLocation());
 	}
 }

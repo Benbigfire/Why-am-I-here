@@ -65,7 +65,9 @@ class Partition:
             subprocess.run(['fluidsynth', '-niq', '-r', str(SR), '-g', str(gain), '-o', 'synth.reverb.room-size=0.55', '-o', 'synth.reverb.level=0.45', '-O', 'float', '-T', 'raw', '-F', d + '/a.raw', BANQUE, d + '/a.mid'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             x = np.fromfile(d + '/a.raw', np.float32).reshape(-1, 2).astype(np.float64)
         f = lambda t: int(t * 60 / s.bpm * SR)
-        if boucle: x = x[f(boucle):f(2 * boucle)]
+        if boucle:
+            # le choeur du synthétiseur ne retombe pas sur ses pieds : la toute fin se fond dans ce qui précède le début
+            d, m = f(boucle), SR // 25; g = np.linspace(0, 1, m)[:, None]; y = x[d:f(2 * boucle)].copy(); y[-m:] = y[-m:] * (1 - g) + x[d - m:d] * g; x = y
         else:
             n = min(len(x), f(s.fin) + int(queue * SR)); x = x[:n]; m = int(queue * SR * .8); x[-m:] *= np.linspace(1, 0, m)[:, None] ** 1.5
         x = mastering(x, bool(boucle)); w = wave.open(os.path.join(ICI, '..', f'MUS_{nom}.wav'), 'wb'); w.setparams((2, 2, SR, 0, 'NONE', '')); w.writeframes((x * 32767).astype('<i2').tobytes()); w.close()

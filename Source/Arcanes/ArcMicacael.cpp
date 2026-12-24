@@ -22,6 +22,7 @@ namespace Mica
 	// ----- Réglages -----
 	constexpr float NutellaChance = 0.2f;   // une fois sur cinq, c'est du chocolat
 	constexpr float NutellaHeal = 0.15f;    // part de la vie du héros
+	constexpr float QuestionTime = 1.4f;    // « Merde ou Nutella ? » ; furieux, il ne demande plus
 	constexpr float FuryAt = 0.5f;          // part de vie où il mue
 	constexpr float ScreamWarning = 1.7f;   // assez pour sortir du cercle en courant depuis son centre
 	constexpr float MoltTime = 2.2f;
@@ -117,6 +118,7 @@ void AArcBossMicacael::StartMove(EArcMicaMove M)
 {
 	Current = M;
 	bWhirling = false;
+	bAsking = false;
 	SpeedMul = bFurious ? 1.45f : 1.f;
 	UpdateGrit();
 	if (M == EArcMicaMove::Marche) Pause = bFurious ? 0.35f : 0.8f;
@@ -221,7 +223,8 @@ void AArcBossMicacael::ThinkAI(float Dt)
 		// il continue de se promener en lançant
 		Face(PreyAt, Dt, 6.f);
 		if (Dist > 400.f) Approach(PreyAt, Dt, 0.45f);
-		if (MoveLeft <= 0.f)
+		if (MoveLeft <= 0.f && bAsking) Answer();
+		else if (MoveLeft <= 0.f)
 		{
 			Throw();
 			StartMove(EArcMicaMove::Marche);
@@ -266,9 +269,19 @@ void AArcBossMicacael::ThinkAI(float Dt)
 void AArcBossMicacael::StartThrow()
 {
 	StartMove(EArcMicaMove::Lance);
+	ThrowCd = bFurious ? 3.f : 4.5f;
+	if (bFurious) { Answer(); return; }
+	bAsking = true;
+	MoveLeft = Mica::QuestionTime;
+	Say(TEXT("Merde... ou Nutella ?"), Mica::Gold);
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastCue(TEXT("mica_question"), GetActorLocation());
+}
+
+void AArcBossMicacael::Answer()
+{
+	bAsking = false;
 	bNutella = FMath::FRand() < Mica::NutellaChance;
 	MoveLeft = bFurious ? 0.6f : 0.8f;
-	ThrowCd = bFurious ? 3.f : 4.5f;
 	Anim->ServerPlay(bNutella ? EArcMonsterAct::MicaNutella : EArcMonsterAct::MicaMerde, MoveLeft);
 	// le mot annonce ce qui arrive : on a le temps de fuir, ou de courir dessous
 	Say(bNutella ? TEXT("NUTELLA !") : bFurious ? TEXT("MEEERDE !!!") : TEXT("MERDE !"), bNutella ? Mica::Gold : Mica::Stink);
@@ -365,7 +378,6 @@ void AArcBossMicacael::LandScream()
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastRing(Here, ScreamRadius, ArcLisible::Danger);
-		GS->MulticastSound(EArcSfx::Roar, Here, 0.8f, false);
 	}
 }
 
@@ -558,6 +570,7 @@ void AArcBombe::Tick(float DeltaSeconds)
 void AArcBombe::Land()
 {
 	bLanded = true;
+	if (AArcGameState* State = ArcRules::GS(this)) State->MulticastCue(bChocolate ? TEXT("mica_splat") : TEXT("bombe_eclate"), End);
 	if (bChocolate)
 	{
 		SetLifeSpan(8.f);

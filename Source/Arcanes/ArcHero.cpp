@@ -14,6 +14,7 @@
 #include "ArcPlayerState.h"
 #include "ArcGameMode.h"
 #include "ArcSound.h"
+#include "ArcVoix.h"
 #include "ArcIntro.h"
 #include "ArcAim.h"
 #include "ArcModel.h"
@@ -775,6 +776,7 @@ void AArcHero::TryDodge()
 	if (D.IsNearlyZero()) D = GetActorForwardVector();
 	StartDash(D, 1700.f, 0.22f);
 	bHasMoveTarget = false;
+	ArcSound::Cue(this, TEXT("roulade"), GetActorLocation());
 	ServerDodge(D);
 }
 
@@ -1007,6 +1009,7 @@ void AArcHero::OnDied(AArcCharacterBase* Killer)
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastFeed(FString::Printf(TEXT("%s est tombé"), *GetDisplayName()), FLinearColor(1.f, 0.4f, 0.35f));
+		GS->MulticastCue(TEXT("heros_tombe"), GetActorLocation());
 	}
 }
 
@@ -1055,6 +1058,7 @@ void AArcHero::ReleaseCast()
 	const FArcAbility A = CastAbility;
 	AArcCharacterBase* Target = CastTarget.Get();
 	if (Target && (Target->IsDead() || !IsEnemyOf(Target))) Target = nullptr;
+	ArcVoix::Release(*this, A);
 	// La cible visée a bougé pendant le geste : la visée la suit, sinon la préparation ferait rater des coups bien visés.
 	FVector Aim = CastAim;
 	if (Target) Aim += (Target->GetActorLocation() - CastTargetFrom).GetClampedToMaxSize(400.f);
@@ -1411,8 +1415,8 @@ void AArcHero::Tick(float DeltaSeconds)
 		StepTimer -= DeltaSeconds;
 		if (StepTimer <= 0.f)
 		{
-			StepTimer = 0.36f;
-			ArcSound::Play(this, EArcSfx::Step, GetActorLocation() - FVector(0, 0, 90), IsLocallyControlled() ? 0.4f : 0.25f);
+			StepTimer = FMath::Clamp(200.f / float(GetVelocity().Size2D()), 0.24f, 0.55f); // une foulée de 2 m
+			ArcSound::Step(this, GetActorLocation() - FVector(0, 0, 90), IsInWater(), IsLocallyControlled() ? 1.f : 0.6f);
 		}
 	}
 

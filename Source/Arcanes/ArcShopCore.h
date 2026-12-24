@@ -18,11 +18,11 @@ namespace ArcShop
 	ArcMap::FPt StandAt(int I);
 	ArcMap::FPt MerchantAt();
 
-	/** Où poser le magasin : au sec, dégagé, près de l'escalier sans gêner le groupe qui s'y réunit. */
+	/** Où poser le magasin : dans la salle du boss, au sec, dégagé, près des marches qui mènent au grand escalier. */
 	ArcMap::FPt FindPlace(const ArcMap::FMap& M);
 	/** Vrai si tout le magasin tient ici avec de quoi circuler autour. */
 	bool Fits(const ArcMap::FMap& M, ArcMap::FPt P);
-	/** Vrai si le butin, le coffre et chaque socle restent accessibles depuis l'escalier, magasin posé. */
+	/** Vrai si le butin, l'entrée de la salle et chaque socle restent accessibles depuis l'escalier, magasin posé. */
 	bool KeepsOpen(const ArcMap::FMap& M, ArcMap::FPt P);
 
 	// ----- Les pièces : chaque héros reçoit la même somme, personne ne se dispute le butin -----
@@ -30,8 +30,8 @@ namespace ArcShop
 	// Payer chaque monstre faisait presque doubler la bourse en haut de la tour (7 ou 8 reliques au lieu de 5).
 	constexpr int CoinKill = 0;    // un monstre, quel que soit celui qui l'a battu
 	constexpr int CoinBig = 0;     // un ogre
-	constexpr int CoinRound = 30;  // une manche terminée
-	constexpr int CoinBoss = 50;   // le maître de l'étage
+	constexpr int CoinRound = 20;  // une salle terminée
+	constexpr int CoinBoss = 60;   // le maître de l'étage
 	constexpr int CoinChest = 10;  // le coffre marqué d'un X
 
 	constexpr int PriceSmall = 140; // une par étage environ : la première est à la portée de tous dès le premier magasin

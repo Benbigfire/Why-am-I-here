@@ -107,7 +107,7 @@ AArcShop* AArcShop::Open(UWorld* W)
 	}
 
 	const ArcMap::FPt P = ArcShop::FindPlace(AArcArena::Plan());
-	const FTransform T(FVector(P.X, P.Y, 0.f));
+	const FTransform T(FVector(P.X, P.Y, AArcArena::Plan().FloorAt(P.X, P.Y)));
 	AArcShop* S = W->SpawnActorDeferred<AArcShop>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!S) return nullptr;
 	for (const int I : ArcShop::PickStock(Prices, Skip, unsigned(G->MapSeed), G->Floor)) S->Stock.Add(All[I].Id);

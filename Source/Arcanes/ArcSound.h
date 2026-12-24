@@ -12,6 +12,7 @@
 
 class UAudioComponent;
 class UReverbEffect;
+struct FStreamableHandle;
 class USceneComponent;
 
 UENUM()
@@ -59,7 +60,7 @@ namespace ArcSound
 	/** Version enregistrée d'un son de code. Faux : jouer le son de code. */
 	bool Recorded(const UObject* WorldContext, EArcSfx Sfx, const FVector* At, float Volume, float Pitch);
 	/** Charge tous les sons en arrière-plan : aucun accroc au premier coup. */
-	TSharedPtr<struct FStreamableHandle> Preload();
+	TSharedPtr<FStreamableHandle> Preload();
 	float GetMaster();
 
 	/** Musique de fond : volume choisi dans les options, 0 à 1. */

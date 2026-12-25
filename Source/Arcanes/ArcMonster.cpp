@@ -1,4 +1,4 @@
-﻿#include "ArcMonster.h"
+#include "ArcMonster.h"
 #include "ArcBalanceCore.h"
 #include "ArcBossCore.h"
 #include "ArcModel.h"
@@ -197,9 +197,9 @@ float AArcMonster::BossPower() const
 void AArcMonster::RetuneBoss()
 {
 	BossVersion = ArcBalance::BossVersion;
-	const float Life = BossLifeOf(Kind), Left = Health / FMath::Max(1.f, MaxHealth);
-	HealthMul *= Life / BossBaseLife; // garde ce qui vient du nombre de joueurs et de la tour
-	BossBaseLife = Life;
+	const float NewLife = BossLifeOf(Kind), Left = Health / FMath::Max(1.f, MaxHealth);
+	HealthMul *= NewLife / BossBaseLife; // garde ce qui vient du nombre de joueurs et de la tour
+	BossBaseLife = NewLife;
 	MaxHealth = FMath::Max(1.f, FMath::RoundToFloat(Def(Kind).Health * HealthMul));
 	Health = FMath::Max(1.f, MaxHealth * Left);
 	Armor = BossArmorOf(Kind);

@@ -88,7 +88,8 @@ def aile(sx,c,s=1.,m=None):
     for i,a in enumerate((20,42,64,86)):
         l=(.72-.07*i)*s; x,z=pol(l,a); x2,z2=pol(l*.5,a-8); bow([(c[0],.1-.04*i,c[1]),(c[0]+sx*x2,.1-.04*i,c[1]+z2),(c[0]+sx*x,.1-.04*i,c[1]+z)],[.09*s,.13*s,.02],[A,B][i%2],wob=.02)
 def gobelin(x,z,s,y=-.1,ko=False):
-    G=clay('#6fae3a','#93cf52','#4c8428'); sph((x,y,z),(.5*s,.42*s,.44*s),G,wob=.03)
+    G=clay('#869bbb','#a6b8d4','#62769a')  # l'argile gris-bleu des petits ennemis (Art/source/sobre.py)
+    sph((x,y,z),(.5*s,.42*s,.44*s),G,wob=.03)
     for q in(-1,1): bow([(x+q*.4*s,y,z+.05*s),(x+q*.68*s,y,z+.2*s),(x+q*.92*s,y,z+.34*s)],[.15*s,.11*s,.01],G)
     if ko:
         for q in(-1,1):

@@ -191,7 +191,7 @@ def _():
     n_('morsure',loc=(.24,.5,.52),s=.5,rot=-12); n_('morsure',loc=(-.3,.1,.02),s=.56,rot=0); n_('morsure',loc=(.22,-.4,-.52),s=.6,rot=12)
 @amel('glouton',SANG)
 def _():
-    n_('morsure',loc=(-.12,.1,0),s=.95); zombie_(.6,.06,.52,y=-.5); plus(.62,-.68,.36,sangC())
+    n_('morsure',loc=(-.12,.1,0),s=.95); gobelin(.62,.04,.5,y=-.5,ko=True); plus(.62,-.68,.36,sangC())
 @amel('livre_fugueur',VERT)
 def _():
     n_('morsure',loc=(.2,0,.12),s=.74,rot=-10)

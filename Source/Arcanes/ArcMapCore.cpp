@@ -447,8 +447,8 @@ namespace ArcMap
 
 		void FBuilder::Places()
 		{
-			// Point au sec, dégagé de Rad, le plus près possible de Want, dans la même salle
-			auto Spot = [&](FPt Want, float Rad)
+			// Point au sec, dégagé de Rad, le plus près possible de Want, dans la même salle ; à plus de Clear de sa porte
+			auto Spot = [&](FPt Want, float Rad, float Clear = 0)
 			{
 				const int Room = M.RoomAt(Want.X, Want.Y);
 				FPt Best = Want; float BestD = 1e9f;
@@ -456,7 +456,7 @@ namespace ArcMap
 				{
 					const FPt P{ X, Y };
 					const float D = Dist(P, Want);
-					if (D < BestD && M.RoomAt(X, Y) == Room && !Kept(P, Rad * 0.8f) && M.Free(X, Y, Rad) && Dry(P, Rad)) { Best = P; BestD = D; }
+					if (D < BestD && M.RoomAt(X, Y) == Room && (Clear <= 0 || Dist(P, M.Gates[Room].P) > Clear) && !Kept(P, Rad * 0.8f) && M.Free(X, Y, Rad) && Dry(P, Rad)) { Best = P; BestD = D; }
 				}
 				return Best;
 			};
@@ -467,9 +467,9 @@ namespace ArcMap
 			Keep.push_back({ M.Stairs, 400.f });
 			for (int k = 0; k <= BossRoom; ++k)
 			{
-				// le butin tombe près de la sortie : c'est par là qu'on va
+				// le butin tombe sur le chemin de la porte, assez loin d'elle pour que son étiquette (à 4,2 m d'un héros) ne la cache pas
 				const FGate& G = M.Gates[k];
-				M.Prize[k] = Spot(Add(G.P, Polar(G.Yaw * Pi / 180, 1), 800.f), 150.f);
+				M.Prize[k] = Spot(Add(G.P, Polar(G.Yaw * Pi / 180, 1), 1150.f), 150.f, 1050.f);
 				Keep.push_back({ M.Prize[k], 190.f });
 			}
 			M.Prize[StairRoom] = M.Stairs;

@@ -86,6 +86,8 @@ public:
 	/** Devant la petite porte par où l'on quitte cette salle. */
 	static FVector GateSpot(int32 Gate);
 	static bool AtGate(int32 Gate, const FVector& P);
+	/** De la porte vers la salle, unitaire. */
+	static FVector GateSide(int32 Gate);
 	/** Contre les murs de la salle du boss, tournés vers la salle : le balcon du peintre et ses toiles (0 cavalier, 1 Cri, 2 vagues, 3 portrait). */
 	static FTransform BalconySpot();
 	static FTransform CanvasSpot(int32 I);

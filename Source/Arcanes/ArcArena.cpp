@@ -659,6 +659,7 @@ FVector AArcArena::GateSpot(int32 Gate)
 {
 	return ToVector(CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)].Front);
 }
+FVector AArcArena::GateSide(int32 Gate) { return FRotator(0.f, CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)].Yaw, 0.f).Vector(); }
 bool AArcArena::AtGate(int32 Gate, const FVector& P) { return RoomAt(P) == Gate && FVector::Dist2D(P, GateSpot(Gate)) < ArcMap::GateR; }
 FVector AArcArena::TreasureSpot(int32) { return ToVector(CurrentMap().Chest); }
 FVector AArcArena::StairsSpot(int32) { return ToVector(CurrentMap().Exit); }

@@ -1,6 +1,8 @@
 // Étiquette du butin : le nom, l'effet en une ligne, et ce que l'objet remplace. Une seule par héros, rien pour le reste.
 #include "ArcHUD.h"
 #include "ArcAbilities.h"
+#include "ArcArena.h"
+#include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcLootPlace.h"
 #include "ArcPickup.h"
@@ -37,6 +39,9 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 	};
 	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) if (!It->IsDead()) Body(It->GetActorLocation(), 105.f, 95.f, 60.f);
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) if (It->Kind == EArcPickupKind::Chest) Body(It->GetActorLocation(), It->bOpen ? 130.f : 60.f, 60.f, 90.f);
+	// la petite porte ouverte aussi : c'est par là qu'on sort
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	if (G && G->OpenGate >= 0) Body(AArcArena::GateSpot(G->OpenGate) - AArcArena::GateSide(G->OpenGate) * 160.f + FVector(0, 0, 100.f), 150.f, 100.f, 120.f);
 	for (const AArcHero* H : Heroes)
 	{
 		if (!H || H->IsDead()) continue;

@@ -71,7 +71,8 @@ int main(int Argc, char** Argv)
 	const int Count = Argc > 2 ? atoi(Argv[2]) : 40;
 	const float Fov[3][2] = { { 40, 34 }, { 45, 40 }, { 45, 55 } };
 	int Bad[2][3] = {}, Films = 0, Tight = 0, Backs = 0; float Worst[2][3] = {};
-	for (int s = 0; s < Count; ++s) for (int e = 1; e <= Floors; ++e)
+	const int e = 1; // l'intro ne se joue qu'au premier étage
+	for (int s = 0; s < Count; ++s)
 	{
 		FMap M; Generate(M, s, e); ++Films;
 		const std::vector<FSolid> All = Solids(M);
@@ -108,8 +109,8 @@ int main(int Argc, char** Argv)
 		}
 	}
 	for (int v = 0; v < 2; ++v) for (int k = 0; k < 3; ++k)
-		printf("%s, plan %d%s : image bouchee (plus du quart a moins de 1,5 m) dans %d films sur %d, au pire %.0f %%\n", v ? "nouveau" : "ancien ", k + 1, k == 2 ? " et zoom arriere" : "", Bad[v][k], Films, 100 * Worst[v][k]);
+		printf("%s, plan %d%s : image bouchee (plus du quart a moins de 1,5 m) dans %d films sur %d, au pire %.0f %%\n", v ? "nouveau" : "ancien ", k + 1, k == 2 ? " et zoom arriere" : "", Bad[v][k], Count, 100 * Worst[v][k]);
 	printf("trajets serres (moins de 90 cm de libre) ou de dos : %d\n", Tight);
-	printf("tas filmes de dos ou presque (plus de 70 degres) : %d sur %d\n", Backs, 3 * Films);
+	printf("tas filmes de dos ou presque (plus de 70 degres) : %d sur %d\n", Backs, 3 * Count);
 	return Backs + Bad[1][0] + Bad[1][1] + Bad[1][2] ? 1 : 0;
 }

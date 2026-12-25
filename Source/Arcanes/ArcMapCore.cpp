@@ -1028,8 +1028,9 @@ namespace ArcMap
 			B.Dressing();
 			B.Spawning();
 			if (!B.Valid()) continue;
-			// l'intro doit pouvoir filmer les trois premiers tas de face, sans rien devant
+			// au premier étage, l'intro doit pouvoir filmer les trois premiers tas de face, sans rien devant
 			bool bFilm = true;
+			if (Floor > 1) return;
 			for (int k = 0; k < 3 && bFilm; ++k) bFilm = ArcIntroCore::Around(Out, Out.Piles[k], ArcIntroCore::Turns[k]).bClear;
 			if (bFilm) return;
 		}

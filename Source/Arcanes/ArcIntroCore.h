@@ -34,7 +34,7 @@ namespace ArcIntroCore
 			if (M.RoomAt(I.X, I.Y) != Room || std::abs(I.X) > M.Hx + 100 || std::abs(I.Y) > M.Hy + 100) continue;
 			const bool bSmall = Is("champignons") || Is("bougies") || Is("pot") || Is("crane");
 			const float S = std::max(I.SX, I.SY);
-			Out.push_back({ I.X, I.Y, (bSmall ? 45.f : Is("tas_de_cranes") ? 70.f : 120.f) * S, I.Z - Z + (bSmall ? 65.f : Is("tas_de_cranes") ? 100.f : 250.f) * I.SZ });
+			Out.push_back({ I.X, I.Y, (bSmall ? 45.f : Is("tas_de_cranes") ? 70.f : 150.f) * S, I.Z - Z + (bSmall ? 65.f : Is("tas_de_cranes") ? 100.f : 250.f) * I.SZ });
 		}
 		return Out;
 	}
@@ -55,7 +55,7 @@ namespace ArcIntroCore
 			// entre l'objectif et le tas ; vers la fin, ce qui est derrière lui ne gêne plus
 			const float T = std::clamp(((B.X - Eye.X) * Dx + (B.Y - Eye.Y) * Dy) / (L * L), 0.f, 1.f);
 			const float Side = std::hypot(Eye.X + Dx * T - B.X, Eye.Y + Dy * T - B.Y), Ray = (Eye.Z - Floor) * (1 - T) + 25 * T;
-			if (T < 0.95f && Side < B.R + 15 && Ray < B.H) return -1;
+			if (T < 0.95f && Side < B.R + 40 && Ray < B.H) return -1;
 		}
 		return Best;
 	}

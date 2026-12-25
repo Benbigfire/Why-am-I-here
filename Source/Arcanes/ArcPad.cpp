@@ -10,8 +10,10 @@
 #include "Misc/FileHelper.h"
 
 #if PLATFORM_WINDOWS
+#define Arc ArcDeWindows // Windows a une fonction Arc, qui heurte notre espace de noms
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <windows.h>
+#undef Arc
 #include "Windows/HideWindowsPlatformTypes.h"
 #undef GetEnvironmentVariable // windows.h en fait une macro, qui casserait FPlatformMisc
 #endif

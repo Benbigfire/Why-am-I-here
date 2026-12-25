@@ -150,6 +150,40 @@
    ],
    "fichier": "sorts/T_Sort_cri.png"
   },
+  "bond": {
+   "nom": "Bond écrasant",
+   "classe": "guerrier",
+   "emplacement": 4,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_bond.png"
+  },
+  "harpon": {
+   "nom": "Harpon",
+   "classe": "guerrier",
+   "emplacement": 4,
+   "effets": [
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_harpon.png"
+  },
+  "represailles": {
+   "nom": "Représailles",
+   "classe": "guerrier",
+   "emplacement": 4,
+   "effets": [
+    "Shielded"
+   ],
+   "fichier": "sorts/T_Sort_represailles.png"
+  },
+  "coup_de_grace": {
+   "nom": "Coup de grâce",
+   "classe": "guerrier",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_coup_de_grace.png"
+  },
   "trait": {
    "nom": "Trait arcanique",
    "classe": "mage",
@@ -241,6 +275,45 @@
     "Heal"
    ],
    "fichier": "sorts/T_Sort_sanctuaire.png"
+  },
+  "surf": {
+   "nom": "Surf",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Wet",
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_surf.png"
+  },
+  "bulles": {
+   "nom": "Bulles",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Wet",
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_bulles.png"
+  },
+  "ange": {
+   "nom": "Ange gardien",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_ange.png"
+  },
+  "arme_benie": {
+   "nom": "Arme bénie",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Haste",
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_arme_benie.png"
   },
   "tir": {
    "nom": "Tir",
@@ -484,6 +557,13 @@
     "Shocked"
    ],
    "fichier": "sorts/T_Sort_tonnerre.png"
+  },
+  "hasard": {
+   "nom": "Un sort au hasard (départ)",
+   "classe": "toutes",
+   "emplacement": -1,
+   "effets": [],
+   "fichier": "sorts/T_Sort_hasard.png"
   }
  },
  "ameliorations": {
@@ -534,6 +614,54 @@
   "cri_givre": {
    "sort": "cri",
    "fichier": "ameliorations/T_Amel_cri_givre.png"
+  },
+  "seisme": {
+   "sort": "bond",
+   "fichier": "ameliorations/T_Amel_seisme.png"
+  },
+  "double_bond": {
+   "sort": "bond",
+   "fichier": "ameliorations/T_Amel_double_bond.png"
+  },
+  "meteore": {
+   "sort": "bond",
+   "fichier": "ameliorations/T_Amel_meteore.png"
+  },
+  "trois_crochets": {
+   "sort": "harpon",
+   "fichier": "ameliorations/T_Amel_trois_crochets.png"
+  },
+  "crochets_barbeles": {
+   "sort": "harpon",
+   "fichier": "ameliorations/T_Amel_crochets_barbeles.png"
+  },
+  "grappin": {
+   "sort": "harpon",
+   "fichier": "ameliorations/T_Amel_grappin.png"
+  },
+  "defi": {
+   "sort": "represailles",
+   "fichier": "ameliorations/T_Amel_defi.png"
+  },
+  "revanche": {
+   "sort": "represailles",
+   "fichier": "ameliorations/T_Amel_revanche.png"
+  },
+  "sang_pour_sang": {
+   "sort": "represailles",
+   "fichier": "ameliorations/T_Amel_sang_pour_sang.png"
+  },
+  "sentence": {
+   "sort": "coup_de_grace",
+   "fichier": "ameliorations/T_Amel_sentence.png"
+  },
+  "exemple": {
+   "sort": "coup_de_grace",
+   "fichier": "ameliorations/T_Amel_exemple.png"
+  },
+  "fendoir": {
+   "sort": "coup_de_grace",
+   "fichier": "ameliorations/T_Amel_fendoir.png"
   },
   "arc_fourchu": {
    "sort": "chaine",
@@ -634,6 +762,54 @@
   "bastion": {
    "sort": "sanctuaire",
    "fichier": "ameliorations/T_Amel_bastion.png"
+  },
+  "grande_houle": {
+   "sort": "surf",
+   "fichier": "ameliorations/T_Amel_grande_houle.png"
+  },
+  "double_vague": {
+   "sort": "surf",
+   "fichier": "ameliorations/T_Amel_double_vague.png"
+  },
+  "surf_givre": {
+   "sort": "surf",
+   "fichier": "ameliorations/T_Amel_surf_givre.png"
+  },
+  "nuee_bulles": {
+   "sort": "bulles",
+   "fichier": "ameliorations/T_Amel_nuee_bulles.png"
+  },
+  "bulles_fragiles": {
+   "sort": "bulles",
+   "fichier": "ameliorations/T_Amel_bulles_fragiles.png"
+  },
+  "bulles_lumiere": {
+   "sort": "bulles",
+   "fichier": "ameliorations/T_Amel_bulles_lumiere.png"
+  },
+  "ange_jumeau": {
+   "sort": "ange",
+   "fichier": "ameliorations/T_Amel_ange_jumeau.png"
+  },
+  "bonne_nouvelle": {
+   "sort": "ange",
+   "fichier": "ameliorations/T_Amel_bonne_nouvelle.png"
+  },
+  "ange_vengeur": {
+   "sort": "ange",
+   "fichier": "ameliorations/T_Amel_ange_vengeur.png"
+  },
+  "lumiere_vive": {
+   "sort": "arme_benie",
+   "fichier": "ameliorations/T_Amel_lumiere_vive.png"
+  },
+  "ferveur": {
+   "sort": "arme_benie",
+   "fichier": "ameliorations/T_Amel_ferveur.png"
+  },
+  "arme_orage": {
+   "sort": "arme_benie",
+   "fichier": "ameliorations/T_Amel_arme_orage.png"
   },
   "salve_givre": {
    "sort": "givre",

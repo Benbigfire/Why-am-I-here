@@ -2,7 +2,7 @@
 
 Images en pâte à modeler, PNG transparents. `icones.json` contient la même liste pour le code.
 
-Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boule_feu` ou `python source/portraits.py T_Portrait_mage`.
+Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boule_feu` ou `python source/portraits.py T_Portrait_mage`. Les huit sorts ajoutés au guerrier et au clerc, leurs cartes et le sort au hasard : `python source/renforts.py bond`.
 
 ## Effets
 
@@ -39,6 +39,10 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Tourbillon | guerrier | Bleeding | `sorts/T_Sort_tourbillon.png` |
 | Marteau lancé | guerrier | Stunned | `sorts/T_Sort_marteau.png` |
 | Cri de guerre | guerrier | Stunned, Frenzy | `sorts/T_Sort_cri.png` |
+| Bond écrasant | guerrier | Push | `sorts/T_Sort_bond.png` |
+| Harpon | guerrier | Stunned | `sorts/T_Sort_harpon.png` |
+| Représailles | guerrier | Shielded | `sorts/T_Sort_represailles.png` |
+| Coup de grâce | guerrier | - | `sorts/T_Sort_coup_de_grace.png` |
 | Trait arcanique | mage | - | `sorts/T_Sort_trait.png` |
 | Éclair en chaîne | mage | Shocked | `sorts/T_Sort_chaine.png` |
 | Nuage d'orage | mage | Wet, Shocked | `sorts/T_Sort_orage.png` |
@@ -49,6 +53,10 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Prière de soin | clerc | Heal | `sorts/T_Sort_priere.png` |
 | Marteau sacré | clerc | Stunned, Marked | `sorts/T_Sort_marteau_sacre.png` |
 | Sanctuaire | clerc | Heal | `sorts/T_Sort_sanctuaire.png` |
+| Surf | clerc | Wet, Heal | `sorts/T_Sort_surf.png` |
+| Bulles | clerc | Wet, Stunned | `sorts/T_Sort_bulles.png` |
+| Ange gardien | clerc | Heal | `sorts/T_Sort_ange.png` |
+| Arme bénie | clerc | Haste, Heal | `sorts/T_Sort_arme_benie.png` |
 | Tir | archer | - | `sorts/T_Sort_tir.png` |
 | Flèche de givre | archer | Chilled, Frozen | `sorts/T_Sort_givre.png` |
 | Flèche explosive | archer | Burning | `sorts/T_Sort_explosive.png` |
@@ -77,6 +85,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Souffle de Vorgath | relique | Burning | `sorts/T_Sort_souffle.png` |
 | Glas de givre | relique | Chilled | `sorts/T_Sort_glas.png` |
 | Orbe du tonnerre | relique | Shocked | `sorts/T_Sort_tonnerre.png` |
+| Un sort au hasard (départ) | toutes | - | `sorts/T_Sort_hasard.png` |
 
 ## Améliorations et variantes
 
@@ -88,6 +97,10 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Tourbillon | `ameliorations/T_Amel_tempete_lames.png`, `ameliorations/T_Amel_lames_folles.png`, `ameliorations/T_Amel_cyclone.png` |
 | Marteau lancé | `ameliorations/T_Amel_ricochet.png`, `ameliorations/T_Amel_retour.png`, `ameliorations/T_Amel_marteau_foudre.png` |
 | Cri de guerre | `ameliorations/T_Amel_ralliement.png`, `ameliorations/T_Amel_soif_sang.png`, `ameliorations/T_Amel_cri_givre.png` |
+| Bond écrasant | `ameliorations/T_Amel_seisme.png`, `ameliorations/T_Amel_double_bond.png`, `ameliorations/T_Amel_meteore.png` |
+| Harpon | `ameliorations/T_Amel_trois_crochets.png`, `ameliorations/T_Amel_crochets_barbeles.png`, `ameliorations/T_Amel_grappin.png` |
+| Représailles | `ameliorations/T_Amel_defi.png`, `ameliorations/T_Amel_revanche.png`, `ameliorations/T_Amel_sang_pour_sang.png` |
+| Coup de grâce | `ameliorations/T_Amel_sentence.png`, `ameliorations/T_Amel_exemple.png`, `ameliorations/T_Amel_fendoir.png` |
 | Éclair en chaîne | `ameliorations/T_Amel_arc_fourchu.png`, `ameliorations/T_Amel_surcharge.png`, `ameliorations/T_Amel_arc_givre.png` |
 | Nuage d'orage | `ameliorations/T_Amel_deluge.png`, `ameliorations/T_Amel_nuage_chasseur.png`, `ameliorations/T_Amel_nuage_fidele.png` |
 | Boule de feu | `ameliorations/T_Amel_sol_ardent.png`, `ameliorations/T_Amel_eclats_feu.png`, `ameliorations/T_Amel_soleil_lent.png` |
@@ -96,6 +109,10 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Prière de soin | `ameliorations/T_Amel_purification.png`, `ameliorations/T_Amel_armure_foi.png`, `ameliorations/T_Amel_resurrection.png`, `ameliorations/T_Amel_priere_vengeresse.png` |
 | Marteau sacré | `ameliorations/T_Amel_trio_sacre.png`, `ameliorations/T_Amel_jugement.png`, `ameliorations/T_Amel_orbite.png` |
 | Sanctuaire | `ameliorations/T_Amel_sanctuaire_errant.png`, `ameliorations/T_Amel_dernier_jugement.png`, `ameliorations/T_Amel_bastion.png` |
+| Surf | `ameliorations/T_Amel_grande_houle.png`, `ameliorations/T_Amel_double_vague.png`, `ameliorations/T_Amel_surf_givre.png` |
+| Bulles | `ameliorations/T_Amel_nuee_bulles.png`, `ameliorations/T_Amel_bulles_fragiles.png`, `ameliorations/T_Amel_bulles_lumiere.png` |
+| Ange gardien | `ameliorations/T_Amel_ange_jumeau.png`, `ameliorations/T_Amel_bonne_nouvelle.png`, `ameliorations/T_Amel_ange_vengeur.png` |
+| Arme bénie | `ameliorations/T_Amel_lumiere_vive.png`, `ameliorations/T_Amel_ferveur.png`, `ameliorations/T_Amel_arme_orage.png` |
 | Flèche de givre | `ameliorations/T_Amel_salve_givre.png`, `ameliorations/T_Amel_echo_givre.png`, `ameliorations/T_Amel_trait_orage.png` |
 | Flèche explosive | `ameliorations/T_Amel_grappe.png`, `ameliorations/T_Amel_napalm.png`, `ameliorations/T_Amel_aspirante.png` |
 | Flèche d'huile | `ameliorations/T_Amel_trois_nappes.png`, `ameliorations/T_Amel_incendiaire.png`, `ameliorations/T_Amel_venin.png` |

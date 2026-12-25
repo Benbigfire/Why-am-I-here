@@ -195,6 +195,7 @@ void AArcGameMode::RefreshOil()
 {
 	for (const FVector& P : AArcArena::OilSpots())
 	{
+		if (GS() && AArcArena::RoomAt(P) != GS()->Room) continue; // les autres salles auront la leur quand on y entrera
 		bool bHas = false;
 		for (TActorIterator<AArcZone> It(GetWorld()); It; ++It)
 		{
@@ -218,6 +219,7 @@ void AArcGameMode::StartRound(int32 N)
 	bWaitingNext = false;
 	G->Room = AArcArena::RoomOf(N);
 	G->OpenGate = -1;
+	G->bPassage = false;
 	AArcArena::LockRoom(G->Room);
 	GatherHeroes();
 	RefreshOil();
@@ -407,7 +409,7 @@ void AArcGameMode::EndRound()
 	bWaitingNext = true;
 	G->Phase = EArcPhase::Intermission;
 	const bool bBossNext = G->Room + 1 == ArcMap::BossRoom;
-	G->MulticastAnnounce(FString::Printf(TEXT("Salle %d terminée"), G->Room + 1), bBossNext ? TEXT("Ramassez le butin : le boss est en haut des marches") : TEXT("Ramassez le butin, puis montez les marches"), FLinearColor(1.f, 0.85f, 0.4f));
+	G->MulticastAnnounce(FString::Printf(TEXT("Salle %d terminée"), G->Room + 1), bBossNext ? TEXT("Ramassez le butin : le boss est derrière la porte") : TEXT("Ramassez le butin, puis passez la porte"), FLinearColor(1.f, 0.85f, 0.4f));
 
 	UArcRelicBag::PayAll(GetWorld(), ArcShop::CoinRound);
 
@@ -418,10 +420,9 @@ void AArcGameMode::EndRound()
 		DropRandomItem(AArcArena::LootCenter(G->Room) + FRotator(0.f, i * 360.f / N, 0.f).Vector() * (N > 1 ? 130.f : 0.f), false);
 	}
 	G->OpenGate = G->Room;
-	AArcArena::LockRoom(-1);
 	G->PhaseEnd = 0.0;
-	ClimbEnd = 0.0;
-	NextPhase = Arc::Now(this) + 15.0; // essais automatiques seulement, où personne ne monte
+	DoorEnd = 0.0;
+	NextPhase = Arc::Now(this) + 15.0; // essais automatiques seulement, où personne ne va à la porte
 	G->MulticastPillar(AArcArena::GateSpot(G->OpenGate), 90.f, FLinearColor(1.f, 0.8f, 0.35f));
 	for (AArcHero* H : Heroes())
 	{
@@ -435,16 +436,14 @@ void AArcGameMode::EndRound()
 			H->Heal(H->GetMaxHealth() * 0.4f);
 		}
 	}
-	// salle terminée : un niveau et ses cartes pour tout le monde, même ceux qui viennent de se relever
-	for (AArcHero* H : Heroes()) H->ServerLevelUp();
+	// le niveau et ses cartes attendent la porte (UpdatePassage) : on ne choisit rien au milieu de la salle
 }
 
-void AArcGameMode::UpdateClimb()
+void AArcGameMode::UpdateDoor()
 {
 	AArcGameState* G = GS();
 	const double T = Arc::Now(this);
-	const FVector Gate = AArcArena::GateSpot(G->OpenGate);
-	int32 Needed = 0, In = 0;
+	int32 Needed = 0, There = 0;
 	for (AArcHero* H : Heroes())
 	{
 		if (H->IsDead())
@@ -453,25 +452,67 @@ void AArcGameMode::UpdateClimb()
 			continue;
 		}
 		++Needed;
-		const FVector L = H->GetActorLocation();
-		if (AArcArena::RoomAt(L) == G->OpenGate + 1 && FVector::Dist2D(L, Gate) > 170.f) ++In; // pas sous la grille
+		if (AArcArena::AtGate(G->OpenGate, H->GetActorLocation())) ++There;
 	}
-	if (In > 0 && ClimbEnd <= 0.0) ClimbEnd = T + 20.0;
-	if (In == 0) ClimbEnd = 0.0;
-	G->PhaseEnd = ClimbEnd;
+	if (There > 0 && DoorEnd <= 0.0) DoorEnd = T + 20.0;
+	if (There == 0) DoorEnd = 0.0;
+	G->PhaseEnd = DoorEnd;
+	G->OnStairs = uint8(There);
+	G->NeededOnStairs = uint8(Needed);
 	const bool bTest = UArcMenu::IsTestRun() && T >= NextPhase;
-	if (Needed > 0 && (In >= Needed || (ClimbEnd > 0.0 && T >= ClimbEnd) || bTest)) StartRound(G->Round + 1);
+	if (Needed > 0 && (There >= Needed || (DoorEnd > 0.0 && T >= DoorEnd) || bTest)) StartPassage();
 }
 
-void AArcGameMode::GatherHeroes()
+void AArcGameMode::StartPassage()
+{
+	AArcGameState* G = GS();
+	G->bPassage = true;
+	G->PhaseEnd = 0.0;
+	G->ForceNetUpdate();
+	bCrossed = false;
+	PassageAt = Arc::Now(this) + 0.45; // le temps que l'image devienne noire (AArcHUD)
+}
+
+void AArcGameMode::UpdatePassage()
+{
+	AArcGameState* G = GS();
+	const double T = Arc::Now(this);
+	if (!bCrossed)
+	{
+		if (T < PassageAt) return;
+		bCrossed = true;
+		PassageAt = T + 0.3;
+		const bool bLevel = G->OpenGate < ArcMap::BossRoom; // un niveau par salle de combat, aucun au boss
+		G->Room = G->OpenGate + 1;
+		G->OpenGate = -1;
+		AArcArena::LockRoom(G->Room);
+		// la salle d'avant ne sert plus : on n'y revient pas
+		for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+		if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
+		for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) if (AArcArena::RoomAt(It->GetActorLocation()) < G->Room) It->Destroy();
+		GatherHeroes(true);
+		if (bLevel) for (AArcHero* H : Heroes()) H->ServerLevelUp(); // le jeu s'arrête ici, jusqu'au dernier choix
+		return;
+	}
+	if (T < PassageAt) return;
+	for (AArcHero* H : Heroes())
+	{
+		if (!H->IsChoosing()) continue;
+		if (T < PassageAt + 6.0) return;
+		H->ChooseForMe(); // le temps du jeu passe : aucun joueur derrière ce choix, c'est un robot d'essai
+	}
+	G->bPassage = false;
+	if (G->Room == ArcMap::StairRoom) OpenStairs();
+	else StartRound(G->Round + 1);
+}
+
+void AArcGameMode::GatherHeroes(bool bAll)
 {
 	const AArcGameState* G = GS();
 	for (AArcHero* H : Heroes())
 	{
-		const FVector L = H->GetActorLocation();
-		const bool bUnderGate = G->Room > 0 && FVector::Dist2D(L, AArcArena::GateSpot(G->Room - 1)) < 120.f; // elle se referme
-		if (H->IsDead() || (AArcArena::RoomAt(L) == G->Room && !bUnderGate)) continue;
-		H->TeleportTo(AArcArena::HeroSpawn(H->PlayerSlot, G->Room), H->GetActorRotation());
+		if (H->IsDead() || (!bAll && AArcArena::RoomAt(H->GetActorLocation()) == G->Room)) continue;
+		H->TeleportTo(AArcArena::HeroSpawn(H->PlayerSlot, G->Room), FRotator::ZeroRotator); // dos à la caméra : la porte suivante est au fond
 		H->ClientResetMove();
 	}
 }
@@ -522,6 +563,7 @@ void AArcGameMode::ResetRun()
 		G->Floor = 1;
 		G->Room = 0;
 		G->OpenGate = -1;
+		G->bPassage = false;
 		G->MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);
 		G->RebuildArena();
 	}
@@ -567,6 +609,12 @@ void AArcGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (G->bPassage)
+	{
+		UpdatePassage();
+		return;
+	}
+
 	if (G->Phase == EArcPhase::Descent)
 	{
 		UpdateDescent(DeltaSeconds);
@@ -581,7 +629,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 			NextPhase = FMath::Max(NextPhase, T + 12.0);
 			G->PhaseEnd = NextPhase;
 		}
-		if (G->OpenGate >= 0) UpdateClimb();
+		if (G->OpenGate >= 0) UpdateDoor();
 		else if (T >= NextPhase) StartRound(G->Round + 1);
 		return;
 	}
@@ -734,7 +782,7 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FRotator(0.f, (i + 0.5f) * 360.f / N, 0.f).Vector() * 140.f, 50.f), EArcPickupKind::Item, Relic);
 		}
 		Queue.Reset();
-		OpenStairs();
+		OpenLastDoor();
 		return;
 	}
 
@@ -852,16 +900,21 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	}
 	else if (Cmd == TEXT("magasin"))
 	{
-		// de quoi tout essayer, et tout le monde devant l'étal
+		// de quoi tout essayer : la dernière salle de l'étage, comme après le boss
+		if (!G) return;
+		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
+		Queue.Reset();
+		G->Boss = nullptr;
+		G->bPassage = false;
+		G->Round = G->Floor * RoundsPerFloor;
+		G->Room = ArcMap::StairRoom;
+		G->OpenGate = -1;
+		AArcArena::LockRoom(G->Room);
+		for (AArcHero* Each : Heroes()) if (Each->IsDead()) Each->Revive(ReturnPoint(Each->PlayerSlot, Each));
+		RespawnAt.Reset();
+		GatherHeroes(true);
 		UArcRelicBag::PayAll(W, 1000);
-		if (AArcShop* Shop = AArcShop::Open(W))
-		{
-			for (AArcHero* Each : Heroes())
-			{
-				Each->TeleportTo(Shop->GetActorLocation() + FVector(-330.f, (Each->PlayerSlot - 1.5f) * 110.f, 100.f), FRotator::ZeroRotator);
-				Each->ClientResetMove();
-			}
-		}
+		OpenStairs();
 	}
 	else if (Cmd == TEXT("etage") && G)
 	{
@@ -888,7 +941,7 @@ void AArcGameMode::SpawnTreasure()
 	}
 }
 
-void AArcGameMode::OpenStairs()
+void AArcGameMode::OpenLastDoor()
 {
 	AArcGameState* G = GS();
 	if (!G) return;
@@ -901,27 +954,37 @@ void AArcGameMode::OpenStairs()
 	for (AArcMonster* M : Left) M->Kill(nullptr);
 	Queue.Reset();
 
-	const bool bTop = AArcArena::Theme(G->Floor).Kind == 4;
-	G->Phase = EArcPhase::Descent;
-	G->PhaseEnd = Arc::Now(this) + (bTop ? 12.0 : 0.0); // durée du classement au sommet
-	G->bStairsOpen = true;
+	G->Phase = EArcPhase::Intermission;
+	G->PhaseEnd = 0.0;
 	bWaitingNext = true;
-	DescendHold = 0.f;
-	// la dernière grille s'ouvre sur la cage du grand escalier
+	DoorEnd = 0.0;
+	NextPhase = Arc::Now(this) + 15.0; // essais automatiques seulement
 	G->OpenGate = ArcMap::BossRoom;
-	AArcArena::LockRoom(-1);
-	const FVector At = AArcArena::StairsSpot(G->Floor);
-	FActorSpawnParameters P;
-	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (Stairs) Stairs->Destroy();
-	Stairs = GetWorld()->SpawnActor<AArcStairs>(AArcStairs::StaticClass(), FTransform(At), P);
 	for (AArcHero* H : Heroes())
 	{
 		if (H->IsDead()) H->Revive(ReturnPoint(H->PlayerSlot, H));
 		else H->Heal(H->GetMaxHealth());
 	}
 	RespawnAt.Reset();
-	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Passez voir le marchand, puis montez tous ensemble le grand escalier, jusqu'à la porte (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
+	G->MulticastPillar(AArcArena::GateSpot(G->OpenGate), 90.f, FLinearColor(1.f, 0.8f, 0.35f));
+	G->MulticastAnnounce(TEXT("La dernière porte est ouverte"), TEXT("Ramassez le butin : le marchand vous attend derrière"), FLinearColor(1.f, 0.85f, 0.4f));
+}
+
+void AArcGameMode::OpenStairs()
+{
+	AArcGameState* G = GS();
+	if (!G) return;
+	const bool bTop = AArcArena::Theme(G->Floor).Kind == 4;
+	G->Phase = EArcPhase::Descent;
+	G->PhaseEnd = Arc::Now(this) + (bTop ? 12.0 : 0.0); // durée du classement au sommet
+	G->bStairsOpen = true;
+	bWaitingNext = true;
+	DescendHold = 0.f;
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (Stairs) Stairs->Destroy();
+	Stairs = GetWorld()->SpawnActor<AArcStairs>(AArcStairs::StaticClass(), FTransform(AArcArena::StairsSpot(G->Floor)), P);
+	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus"), TEXT("Passez voir le marchand, puis montez tous ensemble jusqu'à la porte"), FLinearColor(0.45f, 0.85f, 1.f));
 	AArcShop::Open(GetWorld());
 }
 
@@ -978,6 +1041,7 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 	G->OnStairs = 0;
 	G->Room = 0;
 	G->OpenGate = -1;
+	G->bPassage = false;
 	G->RebuildArena();
 	AArcArena::LockRoom(0);
 

@@ -401,6 +401,12 @@ void AArcHUD::DrawHUD()
 			Canvas->ClipX * 0.5f, Canvas->ClipY - (BossBar.IsVisible() ? 412.f : 252.f) * U, C, SmallPx, 1.f * U, true);
 	}
 
+	// on passe une porte : le noir se fait, les cartes viennent par-dessus, puis la salle suivante apparaît
+	const AArcGameState* GState = GetWorld()->GetGameState<AArcGameState>();
+	const float RealDt = GetWorld()->DeltaRealTimeSeconds; // le temps du jeu s'arrête pendant les choix
+	PassageFade = FMath::Clamp(PassageFade + (GState && GState->bPassage ? RealDt / 0.4f : -RealDt / 0.5f), 0.f, 1.f);
+	if (PassageFade > 0.f) DrawRect(FLinearColor(0.006f, 0.004f, 0.01f, PassageFade), 0, 0, Canvas->ClipX, Canvas->ClipY);
+
 	if (Chooser) DrawMenus(Chooser); // par-dessus tout le reste
 
 	// fondu au noir après la descente d'un escalier
@@ -504,7 +510,8 @@ void AArcHUD::DrawTop(float Dt)
 	{
 		const int32 Left = FMath::Max(0, FMath::CeilToInt(float(G->PhaseEnd - Arc::Now(this))));
 		const int32 Next = AArcArena::RoomOf(G->Round + 1) + 1;
-		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La grille est ouverte  ·  montez les marches");
+		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La porte est ouverte");
+		else if (G->OpenGate >= 0) Line = FString::Printf(TEXT("%d / %d à la porte  ·  %d s"), G->OnStairs, G->NeededOnStairs, Left);
 		else Line = FString::Printf(TEXT("Salle %d dans %d s"), Next, Left);
 		break;
 	}
@@ -713,10 +720,10 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	const FVector2D MeP = Me ? ToMap(Me->GetActorLocation()) : FVector2D(X0 + Size * 0.5f, Y0 + Size * 0.5f);
 
 	// le X du trésor et le chemin en pointillés
-	if (!G->bTreasureFound)
+	if (!G->bTreasureFound && AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor)) >= G->Room) // une salle quittée ne se rouvre pas
 	{
 		const FVector2D XP = ToMap(AArcArena::TreasureSpot(G->Floor));
-		// le chemin seulement quand on peut y aller : les grilles des autres salles sont fermées
+		// le chemin seulement quand on peut y aller : les autres salles sont derrière leurs portes
 		if (Me && AArcArena::RoomAt(Me->GetActorLocation()) == AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor))) DashedLine(MeP, XP, FLinearColor(0.45f, 0.1f, 0.05f, 0.75f), 1.6f * K, 5.f * K, 4.f * K);
 		const float S = 7.f * Km;
 		const FLinearColor Red(0.7f, 0.08f, 0.04f);
@@ -724,7 +731,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		DrawLine(XP.X - S, XP.Y + S, XP.X + S, XP.Y - S, Red, 3.f * K);
 	}
 
-	// la grille ouverte vers la salle suivante
+	// la porte ouverte vers la salle suivante
 	if (Me && G->OpenGate >= 0 && !G->bStairsOpen)
 	{
 		const FVector2D GP = ToMap(AArcArena::GateSpot(G->OpenGate));

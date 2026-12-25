@@ -17,7 +17,7 @@ static void Recs(const char* K, const std::vector<FRect>& V) { printf("\"%s\":["
 static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 {
 	printf("{\"items\":[");
-	for (size_t i = 0; i < M.Items.size(); ++i) { const FItem& I = M.Items[i]; printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%d]", i ? ",\n" : "", I.Name, I.X, I.Y, I.Z, I.Yaw, I.SX, I.SY, I.SZ, int(I.Tint)); }
+	for (size_t i = 0; i < M.Items.size(); ++i) { const FItem& I = M.Items[i]; printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%d,%d]", i ? ",\n" : "", I.Name, I.X, I.Y, I.Z, I.Yaw, I.SX, I.SY, I.SZ, int(I.Tint), I.Room == ByPlace ? M.RoomAt(I.X, I.Y) : I.Room); }
 	printf("],\n\"cells\":[");
 	for (int i = 0; i < N; ++i) { printf("%s\"", i ? "," : ""); for (int j = 0; j < N; ++j) putchar(" .~="[int(M.Cells[i][j])]); printf("\""); }
 	printf("],\n");
@@ -71,7 +71,7 @@ static bool Hidden(const FMap& M, FPt P)
 			const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, L = Dx * Dx + Dy * Dy, K = std::min(1.f, std::max(0.f, ((X - W.A.X) * Dx + (Y - W.A.Y) * Dy) / L));
 			if (W.Z + W.H > Foot + 120 + T * Rise && std::hypot(X - W.A.X - Dx * K, Y - W.A.Y - Dy * K) < W.T) return true;
 		}
-		for (const FRim& R : M.Rim) if (R.Z + R.H > Foot + 120 + T * Rise && std::hypot(R.C.X - X, R.C.Y - Y) < 60) return true;
+		for (const FRim& R : M.Rim) if (R.Room == M.RoomAt(P.X, P.Y) && R.Z + R.H > Foot + 120 + T * Rise && std::hypot(R.C.X - X, R.C.Y - Y) < 60) return true;
 	}
 	return false;
 }
@@ -96,9 +96,9 @@ int main(int Argc, char** Argv)
 		FNav Nav; Nav.Build(M);
 		for (int k = 0; k < 15; ++k)
 		{
-			M.Only = k < 10 ? k % 5 : -1; // en combat, tout le monde est enfermé dans la même salle ; ensuite on traverse l'étage
+			M.Only = k % 5; // tout le monde est enfermé dans la même salle
 			const float R = k % 3 == 0 ? 32.f : k % 3 == 1 ? 42.f : 75.f;
-			const FPt A = M.Safe({ U(-Half, Half), U(-Half, Half) }, R), B = M.Safe({ U(-Half, Half), U(-Half, Half) }, 34.f);
+			const FPt A = M.Safe({ U(-Half, Half), U(-Half, Half) }, R), B = k < 10 ? M.Safe({ U(-Half, Half), U(-Half, Half) }, 34.f) : M.Gates[M.Only].Front; // les derniers vont à la porte
 			if (!M.Free(A.X, A.Y, R)) ++Bad;
 			const float Reach = R > 60.f ? 255.f : 145.f; // portée des coups : gobelin, ogre
 			auto Walk = [&](bool bNav)

@@ -9,7 +9,7 @@ J = json.load(open(js.split(',')[0])); reset(); R.seed(4)
 FEU = ['#ff8430', '#ff9a4c', '#ff6a26', '#ffa040', '#ff7a30'][th]
 CIEL = ['#6a9bd0', '#9cc4ff', '#a07c8c', '#a090c8', '#8fb0ff'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (1.05, .82, .74), (1.1, .92, .95), (.9, .97, 1.15)][th]
 FOG = [(.08, .11, .16), (.25, .32, .45), (.25, .09, .04), (.12, .09, .16), (.12, .17, .3)][th]  # Th.Fog dans ArcArena.cpp
-BRUME = tuple(.8 * (c + .3 * FOG[0] + .59 * FOG[1] + .11 * FOG[2]) for c in FOG)
+BRUME = tuple((.8 if th == 4 else .4) * (c + .3 * FOG[0] + .59 * FOG[1] + .11 * FOG[2]) for c in FOG)
 TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1), (1, 1, 1), (1, 1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG), 6: BRUME}
 P = lambda x, y, z=0: (y / 100, x / 100, z / 100)
 
@@ -39,7 +39,13 @@ def pose(nom, x, y, z, yaw, sx, sy, sz, t):
     e = empty(nom, None, P(x, y, z), (0, 0, 180 - yaw)); e.scale = (sx, sy, sz)
     for me, d in modele(nom, t):
         o = D.objects.new(nom, me); bpy.context.scene.collection.objects.link(o); o.parent = e; o.location = d
-for i in J['items']: pose(*i)
+# comme en jeu, on ne voit que la salle où l'on est (-2 : visible de partout) ; les autres vues montrent tout l'étage
+SALLE = int(float(sys.argv[7])) if vue == 'salle' else -1
+ici = lambda x, y: SALLE < 0 or any(b[0] - 1 <= x <= b[1] + 1 and b[2] - 1 <= y <= b[3] + 1 for b in [J['salles'][SALLE]])
+for i in J['items']:
+    if SALLE < 0 or i[9] in (SALLE, -2): pose(*i[:9])
+for c in ('ground', 'water'): J[c] = [r for r in J[c] if ici((r[0] + r[1]) / 2, (r[2] + r[3]) / 2)]
+for c in ('metal', 'fires', 'candles', 'windows', 'oil'): J[c] = [p for p in J[c] if ici(p[0], p[1])]
 def pave(r, z0, z1, m): box(((r[2] + r[3]) / 200, (r[0] + r[1]) / 200, (z0 + z1) / 200), ((r[3] - r[2]) / 100, (r[1] - r[0]) / 100, (z1 - z0) / 100), m, bevel=0)
 noir = mat('#0a0b0e', .95, wear=0, bump=0)
 box((0, 0, (-40 if vue == 'salle' else -1.2) if th != 4 else -70), (300, 300, .1), mat('#030406', 1, wear=0, bump=0), bevel=0)
@@ -47,15 +53,15 @@ if th != 4:
     pass
 else:
     # le sommet : la tour s'arrête là, le vide autour
-    box((0, 0, -30), (J['hy'] / 50 + 2.2, J['hx'] / 50 + 2.2, 59.9), noir, bevel=0)
+    if vue != 'salle': box((0, 0, -30), (J['hy'] / 50 + 2.2, J['hx'] / 50 + 2.2, 59.9), noir, bevel=0)
     m = D.materials.new('nuages'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Roughness'].default_value = 1
     g = N.new('ShaderNodeNewGeometry'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = .055; n.inputs['Detail'].default_value = 5; r = N.new('ShaderNodeValToRGB')
     r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (*lin('#070a14'), 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (*lin('#48608c'), 1)
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     box((0, 0, -40), (400, 400, .1), m, bevel=0)
 # chaque salle à sa hauteur, l'eau 24 cm plus bas
-for r in J['ground']: pave(r, -60, r[4] - 7, noir)
-for r in J['water']: pave(r, -60, r[4] - 24, noir)
+for r in J['ground']: pave(r, r[4] - 70, r[4] - 7, noir)
+for r in J['water']: pave(r, r[4] - 70, r[4] - 24, noir)
 # les carreaux d'eau de 1 m se raccordent tous les 2 m, comme dans ArcWater.cpp
 import bpy as _b
 a_ = set(D.objects); _b.ops.import_scene.gltf(filepath=os.path.join(ART, 'decor', 'eau.glb')); n_ = set(D.objects) - a_; EAUX = {}
@@ -71,7 +77,14 @@ for x, y, z in J['metal']: plight(P(x - 30, y, z + 310), '#6ad0ff', 60, .2)
 for x, y, z in J['fires']: pose('brasero', x, y, z, 180, 1.15, 1.15, 1.15, 0); plight(P(x, y, z + 225), FEU, 900, .2)
 for x, y, z in J['candles']: plight(P(x - 75, y - 60, z + 70), FEU, 14, .06)
 for x, y, z in J.get('windows', []): plight(P(x, y, z + 130), '#8fb4ff', 26, .3)
-for k, (x, y, z, yaw) in enumerate(J['gates']): pose('herse', x, y, z - (165 if k == J.get('ouverte', -1) else 0), yaw, 1, 1, 1, 4)
+for k, (x, y, z, yaw) in enumerate(J['gates']):
+    if SALLE >= 0 and k != SALLE: continue
+    c, n = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); ouvre = 100 if k == J.get('ouverte', -1) else 0
+    # le battant tourne autour de son bord gauche (AArcArena::MoveDoors)
+    u, v = -69 + 69 * math.cos(math.radians(ouvre)), 69 * math.sin(math.radians(ouvre))
+    pose('porte', x + c * (10 + v) - n * u, y + n * (10 + v) + c * u, z, yaw - ouvre, .85, 1, .86, 1)
+    if ouvre:
+        o = box(P(x + c * 6, y + n * 6, z + 100), (1.4, .05, 2.), mat('#ffc860', emit=2.2), bevel=0); o.rotation_euler[2] = -math.radians(yaw - 180); plight(P(x + c * 170, y + n * 170, z + 190), '#ffc460', 500, .3)
 for x, y, z, c, e in J.get('lueurs', []): plight(P(x, y, z), c, e, .3)  # ajoutées à la main pour un aperçu : la lave du maître de forge
 if J.get('ouverte') == 'porte':
     # l'étage est gagné : la porte du grand escalier s'emplit de lumière (ArcStairs.cpp)

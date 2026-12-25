@@ -13,12 +13,13 @@ namespace ArcCouchFrame
 	constexpr float MarginX = 0.97f;      // part de l'image où la salle tient, de -1 à 1
 	constexpr float MarginTop = 0.97f;
 	constexpr float MarginLow = 0.84f;    // les sorts et les panneaux des joueurs occupent le bas
-	constexpr float Lowered = 0.4f;       // place de la salle quand l'image est plus haute qu'elle : 0 en haut, 1 en bas
+	constexpr float Lowered = 0.7f;       // place de la salle quand l'image est plus haute qu'elle : 0 en haut, 1 en bas ; le vide devant elle reste sous les panneaux des joueurs
 	constexpr float WallShown = 200.f;    // hauteur visible du mur du fond
 	constexpr float Closer = 0.5f;        // 0 : toute la salle ; 1 : la vue proche du groupe
 	constexpr float CloseDist = 0.66f;    // recul de la vue proche, en part de celui qui montre toute la salle
 	constexpr float HeroPad = 200.f;      // place gardée autour de chaque héros dans la vue proche
 	constexpr float HeroHead = 230.f;
+	constexpr float HeroSide = 120.f;     // de son centre au bout de son arme : personne n'est coupé par un côté de l'image
 	constexpr float BannerLow = 0.84f;    // le bandeau du haut de l'écran descend jusque-là : les têtes restent dessous
 	constexpr float HeroRoom = 700.f;     // place gardée autour de chaque héros quand le groupe est entre deux salles
 
@@ -122,38 +123,48 @@ namespace ArcCouchFrame
 		return F;
 	}
 
-	/** Lève la vue si un héros, au fond ou en haut des marches, passe sous le bandeau ; recule si le bas du groupe se perd. LowEdge : jusqu'où leurs pieds descendent. */
+	/** Lève la vue si un héros, au fond ou en haut des marches, passe sous le bandeau ; glisse de côté, puis recule juste assez, si l'un d'eux touche un bord. LowEdge : jusqu'où leurs pieds descendent. */
 	inline FFrame UnderBanner(FFrame F, const FPoint* Heroes, int N, float Aspect, FAngle View = {}, float LowEdge = MarginLow)
 	{
-		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = std::tan(Rad(FovDeg) * 0.5f) / Aspect;
-		for (int Step = 0; Step < 30; ++Step)
+		if (N <= 0) return F;
+		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), TanH = std::tan(Rad(FovDeg) * 0.5f), T = TanH / Aspect;
+		const FPoint From = Turn(F.Center, View.Yaw);
+		FPoint To = From;
+		// comme dans Fit : à cette distance, chaque tête, chaque pied et chaque côté borne la place de la caméra
+		auto Try = [&](float Dist)
 		{
-			// comme dans Fit, chaque tête et chaque pied borne la place de la caméra
-			float Lo = -1e9f, Hi = 1e9f;
-			const float X = Turn(F.Center, View.Yaw).X;
+			float Lo = -1e9f, Hi = 1e9f, Y0 = -1e9f, Y1 = 1e9f;
 			for (int i = 0; i < N; ++i)
 			{
 				const float QX = Turn(Heroes[i], View.Yaw).X, Foot = Heroes[i].Z - F.Center.Z, Head = Foot + HeroHead, Top = BannerLow * T, Low = LowEdge * T;
-				Lo = std::fmax(Lo, QX - (Top * (F.Dist - Head * S) - Head * C) / (S - Top * C));
-				Hi = std::fmin(Hi, QX + (Low * (F.Dist - Foot * S) + Foot * C) / (S + Low * C));
+				Lo = std::fmax(Lo, QX - (Top * (Dist - Head * S) - Head * C) / (S - Top * C));
+				Hi = std::fmin(Hi, QX + (Low * (Dist - Foot * S) + Foot * C) / (S + Low * C));
 			}
-			if (Lo > Hi) { F.Dist *= 1.03f; continue; }
-			const float Move = std::fmin(std::fmax(X, Lo), Hi) - X;
-			const FPoint D = Turn({ Move, 0.f, 0.f }, -View.Yaw);
-			F.Center.X += D.X; F.Center.Y += D.Y;
-			// en avançant, un héros peut sortir par le côté
-			bool bWide = true;
+			To.X = std::fmin(std::fmax(From.X, Lo), Hi);
 			for (int i = 0; i < N; ++i)
 			{
-				float SX, SY;
-				ToScreen(Heroes[i], F, Aspect, SX, SY, View);
-				bWide &= std::fabs(SX) < MarginX;
-				ToScreen({ Heroes[i].X, Heroes[i].Y, Heroes[i].Z + HeroHead }, F, Aspect, SX, SY, View);
-				bWide &= std::fabs(SX) < MarginX;
+				const FPoint Q = Turn(Heroes[i], View.Yaw);
+				const float Wide = TanH * MarginX * (Dist - (Q.Z + HeroHead - F.Center.Z) * S + (Q.X - To.X) * C) - HeroSide;
+				Y0 = std::fmax(Y0, Q.Y - Wide);
+				Y1 = std::fmin(Y1, Q.Y + Wide);
 			}
-			if (bWide) break;
-			F.Dist *= 1.03f;
+			To.Y = Y0 > Y1 ? (Y0 + Y1) * 0.5f : std::fmin(std::fmax(From.Y, Y0), Y1);
+			return Lo <= Hi && Y0 <= Y1;
+		};
+		if (!Try(F.Dist))
+		{
+			// le recul au plus juste, sans palier : la caméra ne saute pas quand le groupe s'écarte
+			float Bad = F.Dist, Good = F.Dist * 1.03f;
+			for (int k = 0; k < 40 && !Try(Good); ++k) { Bad = Good; Good *= 1.03f; }
+			for (int k = 0; k < 10; ++k)
+			{
+				const float Mid = (Bad + Good) * 0.5f;
+				(Try(Mid) ? Good : Bad) = Mid;
+			}
+			Try(F.Dist = Good);
 		}
+		const FPoint Back = Turn({ To.X, To.Y, 0.f }, -View.Yaw);
+		F.Center.X = Back.X; F.Center.Y = Back.Y;
 		return F;
 	}
 }

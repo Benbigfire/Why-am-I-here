@@ -25,6 +25,8 @@ public:
 
 	/** Le peintre de ce combat se présente : les toiles redeviennent pleines. */
 	void Follow(AArcPeintre* P);
+	/** On ne la voit que depuis la salle du boss. */
+	void Show(bool bOn);
 
 private:
 	UPROPERTY()

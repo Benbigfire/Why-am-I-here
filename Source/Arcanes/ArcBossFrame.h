@@ -74,9 +74,10 @@ namespace ArcBossFrame
 			bool bWide = true;
 			for (int i = 0; i < N && Move > 0.f; ++i) for (int k = 0; k < 2; ++k)
 			{
+				const FPoint Q = Turn(Heroes[i], View.Yaw), Edge = Turn({ Q.X, Q.Y + (Q.Y < Turn(F.Center, View.Yaw).Y ? -HeroSide : HeroSide), 0.f }, -View.Yaw);
 				float SX, SY;
-				ToScreen({ Heroes[i].X, Heroes[i].Y, Heroes[i].Z + k * HeroHead }, F, Aspect, SX, SY, View);
-				bWide &= std::fabs(SX) < MarginX;
+				ToScreen({ Edge.X, Edge.Y, Heroes[i].Z + k * HeroHead }, F, Aspect, SX, SY, View);
+				bWide &= std::fabs(SX) < MarginX + 0.001f; // OverBar s'arrête pile sur cette marge
 			}
 			if ((Lo <= std::fmax(X, Hi) && bWide) || F.Dist >= From.Dist * MaxBack)
 			{

@@ -32,4 +32,5 @@ private:
 	/** Où étaient les héros à l'image d'avant, et depuis combien de temps la caméra a été posée d'un coup. */
 	TArray<FVector> Last;
 	float Age = 0.f;
+	int32 LastRoom = -1;
 };

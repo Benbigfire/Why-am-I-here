@@ -136,7 +136,6 @@ void FArcGraphics::Apply() const
 
 	SetVar(TEXT("r.DynamicGlobalIlluminationMethod"), bRichLight ? 1.f : 0.f);
 	SetVar(TEXT("r.ReflectionMethod"), bRichLight ? 1.f : 0.f);
-	SetVar(TEXT("r.Shadow.Virtual.Enable"), Shadows >= 2 ? 1.f : 0.f);
 	SetVar(TEXT("r.Shadow.CSM.MaxCascades"), Shadows >= 2 ? 4.f : 1.f);
 	SetVar(TEXT("r.Shadow.MaxCSMResolution"), Shadows >= 2 ? 2048.f : 1024.f);
 	SetVar(TEXT("r.VolumetricFog"), Q >= 2 ? 1.f : 0.f);

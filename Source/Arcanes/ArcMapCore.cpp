@@ -39,16 +39,14 @@ namespace ArcMap
 			return std::hypot(P.X - A.X - Dx * T, P.Y - A.Y - Dy * T);
 		}
 
-		constexpr float Door = 420.f; // passage entre deux salles
-		constexpr float WallT = 42.f; // demi-épaisseur d'un mur
+				constexpr float WallT = 42.f; // demi-épaisseur d'un mur
 
 		float Angle(FPt P) { return std::atan2(P.Y, P.X); }
 		FPt Add(FPt A, FPt D, float L) { return { A.X + D.X * L, A.Y + D.Y * L }; }
 
-		constexpr float RampLen = 240.f;    // longueur des petites marches
 		constexpr float GrandLen = 950.f;   // longueur du grand escalier, palier compris
 		constexpr float GrandFlat = 370.f;  // son palier, devant la porte de l'étage suivant : un groupe de quatre y tient
-		constexpr float TowerTop = 1500.f;  // haut des grands murs du fond et des côtés, qui ferment la vue
+		constexpr float WallTop = 1180.f;   // haut des grands murs du fond et des côtés au-dessus du sol, qui ferment la vue
 		constexpr float TallRow = 400.f;
 		constexpr float StudioTall = 2.25f; // murs du fond chez le peintre, en hauteurs de mur : ils portent un balcon
 
@@ -57,8 +55,8 @@ namespace ArcMap
 			FMap& M;
 			FRng R;
 			struct FKeep { FPt P; float R; };
-			struct FSide { FPt A, B, In; int Room; };
-			std::vector<FSide> Outer; // tour de l'enceinte ; In : vers l'intérieur
+			struct FSide { FPt A, B, In; int Room; bool bShared; };
+			std::vector<FSide> Sides; // les murs de chaque salle, salle après salle ; In : vers elle
 			std::vector<FKeep> Keep;  // places à laisser dégagées (arrivées, escalier, coffre, butin, passages)
 			std::vector<FPt> Basins;  // fontaines
 			std::vector<FPt> Outlets; // arrivées d'eau dans le mur
@@ -72,7 +70,7 @@ namespace ArcMap
 			ECell Get(int i, int j) const { return In(i, j) ? M.Cells[i][j] : ECell::Vide; }
 			float Zed(FPt P) const { return M.RoomZ(M.RoomAt(P.X, P.Y)); }
 			/** Z compte à partir du sol de la salle. */
-			void Put(const char* Name, FPt P, float Z, float Yaw, float S, ETint T = ETint::Blanc) { M.Items.push_back({ Name, P.X, P.Y, Z + Zed(P), Yaw, S, S, S, T }); }
+			void Put(const char* Name, FPt P, float Z, float Yaw, float S, ETint T = ETint::Blanc) { M.Items.push_back({ Name, P.X, P.Y, Z + Zed(P), Yaw, S, S, S, T, M.RoomAt(P.X, P.Y) }); }
 
 			FPt Center(int Room) const { const FRect& B = M.Box[Room]; return { (B.X0 + B.X1) / 2, (B.Y0 + B.Y1) / 2 }; }
 			/** Point au hasard dans une salle. */
@@ -169,24 +167,22 @@ namespace ArcMap
 				return true;
 			}
 
-			/** Mur droit posé à la hauteur Z, monté sur un soutènement de Under. High : hauteur au-dessus du sol du haut. */
-			void Span(FPt A, FPt B, float T, float Z, float Under, float High)
+			/** Mur droit à l'intérieur d'une salle, haut de High au-dessus de son sol. */
+			void Span(int Room, FPt A, FPt B, float T, float High)
 			{
-				const float L = Dist(A, B);
+				const float L = Dist(A, B), Z = M.RoomZ(Room);
 				if (L < 20) return;
 				const FPt D{ (B.X - A.X) / L, (B.Y - A.Y) / L };
 				const float Yaw = Deg(std::atan2(D.X, -D.Y));
 				const float Face = std::cos(Yaw * Pi / 180) > 0 ? Yaw + 180 : Yaw; // tournée vers la caméra
-				M.Inner.push_back({ A, B, T, Under + High, Z });
+				M.Inner.push_back({ A, B, T, High, Z });
 				const int K = std::max(1, int(std::lround(L / 200)));
 				for (int k = 0; k < K; ++k)
 				{
 					const FPt P = Add(A, D, L * (k + 0.5f) / K);
-					M.Items.push_back({ "mur", P.X, P.Y, Z - 30, Face, L / K / 200 * 1.03f, T / WallT * 1.05f, (Under + High + 30) / 240 + (Under > 0 ? 0.f : R.R(-0.04f, 0.04f)), ETint::Pierre });
+					M.Items.push_back({ "mur", P.X, P.Y, Z - 30, Face, L / K / 200 * 1.03f, T / WallT * 1.05f, (High + 30) / 240 + R.R(-0.04f, 0.04f), ETint::Pierre, Room });
 				}
 			}
-			/** Hauteur d'un mur vu du sud : haut s'il file vers le fond, muret s'il barre la vue. */
-			static float Tall(FPt D) { return (0.92f - 0.52f * std::clamp((std::abs(D.Y) - 0.3f) / 0.5f, 0.f, 1.f)) * 240 - 30; }
 			void Blob(FPt C, float Rad)
 			{
 				for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) if (Dist(Mid(i, j), C) < Rad + 70 && M.Cells[i][j] == ECell::Sol) M.Cells[i][j] = ECell::Eau;
@@ -256,16 +252,30 @@ namespace ArcMap
 				const FPt P = Mid(i, j); // toute case qui touche le sol, plus le dessous des murs
 				M.Cells[i][j] = M.OuterGap(std::max(0.f, std::abs(P.X) - 50), std::max(0.f, std::abs(P.Y) - 50)) > -20 ? ECell::Sol : ECell::Vide;
 			}
-			// L'enceinte, coins coupés ; au droit d'un angle, les pierres débordent un peu pour se rejoindre
-			const float X = M.Hx, Y = M.Hy, C = M.Cut, S = 0.70711f;
-			Outer = {
-				{ { Xa, -Y }, { Xb, -Y }, { 0, 1 }, 0 }, { { Xb, -Y }, { X - C, -Y }, { 0, 1 }, StairRoom },
-				{ { X - C, -Y }, { X, C - Y }, { -S, S }, StairRoom }, { { X, C - Y }, { X, Sy }, { -1, 0 }, StairRoom },
-				{ { X, Sy }, { X, Y - C }, { -1, 0 }, BossRoom }, { { X, Y - C }, { X - C, Y }, { -S, -S }, BossRoom },
-				{ { X - C, Y }, { Xb, Y }, { 0, -1 }, BossRoom }, { { Xb, Y }, { Xa, Y }, { 0, -1 }, 3 },
-				{ { Xa, Y }, { C - X, Y }, { 0, -1 }, 2 }, { { C - X, Y }, { -X, Y - C }, { S, -S }, 2 },
-				{ { -X, Y - C }, { -X, Ym }, { 1, 0 }, 2 }, { { -X, Ym }, { -X, C - Y }, { 1, 0 }, 1 },
-				{ { -X, C - Y }, { C - X, -Y }, { S, S }, 1 }, { { C - X, -Y }, { Xa, -Y }, { 0, 1 }, 1 } };
+			// Les murs de chaque salle, coins coupés sur le tour de la tour. Une cloison a deux faces : une pour chaque salle qu'elle sépare.
+			for (int Room = 0; Room < Rooms; ++Room)
+			{
+				const FRect& B = M.Box[Room];
+				const FPt Corner[4] = { { B.X0, B.Y0 }, { B.X1, B.Y0 }, { B.X1, B.Y1 }, { B.X0, B.Y1 } };
+				std::vector<FPt> Ring;
+				for (int k = 0; k < 4; ++k)
+				{
+					const FPt C = Corner[k];
+					if (M.OuterGap(C.X, C.Y) > -1) { Ring.push_back(C); continue; }
+					const FPt Along{ C.X - std::copysign(M.Cut, C.X), C.Y }, Across{ C.X, C.Y - std::copysign(M.Cut, C.Y) };
+					// côtés 0 et 2 : on arrive en suivant X ; côtés 1 et 3 : en suivant Y
+					Ring.push_back(k % 2 ? Along : Across); Ring.push_back(k % 2 ? Across : Along);
+				}
+				for (size_t k = 0; k < Ring.size(); ++k)
+				{
+					const FPt A = Ring[k], E = Ring[(k + 1) % Ring.size()];
+					const float L = Dist(A, E);
+					const FPt In{ -(E.Y - A.Y) / L, (E.X - A.X) / L };
+					const bool bShared = M.OuterGap((A.X + E.X) / 2, (A.Y + E.Y) / 2) > 1;
+					const float Off = bShared ? WallT : 0.f;
+					Sides.push_back({ Add(A, In, Off), Add(E, In, Off), In, Room, bShared });
+				}
+			}
 
 			M.Boss = Center(BossRoom);
 			Doors();
@@ -312,48 +322,38 @@ namespace ArcMap
 
 		void FBuilder::Doors()
 		{
+			// Les cloisons : personne ne les franchit ; ce qu'on en voit est posé avec les murs de chaque salle (Enclosure)
 			const float Xa = M.Box[0].X0, Xb = M.Box[0].X1, Ym = M.Box[0].Y1, Sy = M.Box[BossRoom].Y0;
-			struct FDoor { FPt A, B; float Lo, Hi; FPt Up; }; // la cloison, où le passage peut tomber, le sens de la marche
-			const FDoor All[Rooms - 1] = {
-				{ { Xa, -M.Hy - 20 }, { Xa, Ym }, 900, 2200, { -1, 0 } },
-				{ { -M.Hx - 20, Ym }, { Xa, Ym }, 800, 1300, { 0, 1 } },
-				{ { Xa, Ym }, { Xa, M.Hy + 20 }, 800, 2000, { 1, 0 } },
-				{ { Xb, Ym }, { Xb, M.Hy + 20 }, 900, 2100, { 1, 0 } },
-				{ { Xb, Sy }, { M.Hx + 20, Sy }, 600, 900, { 0, -1 } } };
-			for (int k = 0; k < Rooms - 1; ++k)
+			for (const FWall& W : { FWall{ { Xa, -M.Hy - 20 }, { Xa, M.Hy + 20 }, WallT, 60, 0, true }, FWall{ { Xb, -M.Hy - 20 }, { Xb, M.Hy + 20 }, WallT, 60, 0, true },
+				FWall{ { -M.Hx - 20, Ym }, { Xb, Ym }, WallT, 60, 0, true }, FWall{ { Xb, Sy }, { M.Hx + 20, Sy }, WallT, 60, 0, true } }) M.Inner.push_back(W);
+			for (int k = 0; k <= BossRoom; ++k)
 			{
-				const FDoor& W = All[k];
-				const FPt Up = W.Up, D{ -Up.Y, Up.X }, Along{ (W.B.X - W.A.X) / Dist(W.A, W.B), (W.B.Y - W.A.Y) / Dist(W.A, W.B) };
-				const bool bStudio = M.Kind == EKind::Galerie && k == BossRoom - 1; // chez le peintre, on arrive par la droite
-				float At = R.R(bStudio ? W.Hi - 100 : W.Lo, W.Hi);
-				if (M.Kind == EKind::Forge && k == BossRoom - 1) At = Center(BossRoom).Y - Ym; // chez le forgeron, on entre face à l'enclume
-				if (M.Kind == EKind::Forge && k == BossRoom) At = W.Hi; // et l'on sort entre deux bassins
-				const FPt P = Add(W.A, Along, At);
-				const float Z = M.RoomZ(k), High = Tall(D);
-				Span(W.A, Add(P, Along, -Door / 2), WallT, Z, StepH, High);
-				Span(Add(P, Along, Door / 2), W.B, WallT, Z, StepH, High);
-				M.Gates[k] = { P, Deg(Angle(Up)), Z + StepH };
-				// petites marches du côté bas, entre deux rampes de pierre
-				const FPt Top = Add(P, Up, -WallT), Foot = Add(P, Up, -WallT - RampLen);
-				M.Ramps.push_back({ Foot, Up, RampLen, Door / 2 + 20, Z, Z + StepH });
-				for (int s = -1; s <= 1; s += 2) Span(Add(Top, D, s * (Door / 2 + 20)), Add(Foot, D, s * (Door / 2 + 20)), 20, Z, 0, StepH + 25);
-				// deux bornes à crâne de chaque côté du passage
+				// On sort par le fond, face à la caméra. Chez le peintre et le maître de forge, le fond est pris : par la gauche.
+				const bool bBoss = k == BossRoom, bLeft = bBoss && (M.Kind == EKind::Galerie || M.Kind == EKind::Forge);
+				FPt In;
+				const FPt P = OnWall(k, bLeft ? Gauche : Fond, bLeft ? R.R(0.26f, 0.36f) : bBoss ? R.R(0.28f, 0.6f) : R.R(0.3f, 0.7f), In);
+				const float Z = M.RoomZ(k), Yaw = Deg(Angle(In));
+				M.Gates[k] = { P, Yaw, Z, Add(P, In, 170) };
+				M.Items.push_back({ "arche", P.X - In.X * 6, P.Y - In.Y * 6, Z, Yaw, 0.56f, 0.9f, 0.86f, ETint::Pierre, k });
+				Keep.push_back({ Add(P, In, 60), 170.f });
+				Keep.push_back({ M.Gates[k].Front, 250.f });
+				// On entre par le devant, entre deux bornes à crâne : on avance donc toujours vers le haut de l'image
+				const int To = k + 1;
+				float T = R.R(0.35f, 0.65f);
+				if (To == BossRoom && M.Kind == EKind::Galerie) T = (Ym + 2050 - Sy) / (M.Hy - Sy); // chez le peintre, on arrive par la droite
+				if (To == BossRoom && M.Kind == EKind::Forge) T = 0.5f;                             // chez le forgeron, face à l'enclume
+				if (To == StairRoom) T = 0.5f;
+				const FPt F = OnWall(To, Devant, T, In), D{ -In.Y, In.X };
 				for (int s = -1; s <= 1; s += 2)
 				{
-					const FPt Q = Add(P, D, s * (Door / 2 + 30));
-					M.Items.push_back({ "pilier", Q.X, Q.Y, Z, Deg(Angle(Up)), 0.85f, 0.85f, (StepH + 122) / 339, ETint::Pierre });
-					M.Items.push_back({ "crane", Q.X, Q.Y, Z + StepH + 120, 180 + s * R.R(5, 25), 0.75f, 0.75f, 0.75f, ETint::Blanc });
+					const FPt Q = Add(Add(F, In, -20), D, s * 200.f);
+					M.Items.push_back({ "pilier", Q.X, Q.Y, M.RoomZ(To), 180, 0.8f, 0.8f, 0.34f, ETint::Pierre, To });
+					M.Items.push_back({ "crane", Q.X, Q.Y, M.RoomZ(To) + 114, 180 + s * R.R(5, 25), 0.75f, 0.75f, 0.75f, ETint::Blanc, To });
 				}
-				Keep.push_back({ P, 210.f });
-				Keep.push_back({ Add(Foot, Up, 40), 170.f });
-				Keep.push_back({ Add(Foot, Up, -190), 230.f });
-				M.Enter[k + 1] = Add(P, Up, 430);
-				Keep.push_back({ M.Enter[k + 1], 250.f });
+				M.Enter[To] = Add(F, In, 360);
+				Keep.push_back({ Add(F, In, 100), 200.f });
+				Keep.push_back({ M.Enter[To], 250.f });
 			}
-			// Les murs sans passage : la salle 1 est au pied de ses voisines
-			Span({ Xa, Ym }, { Xb, Ym }, WallT, 0, M.RoomZ(3), Tall({ 1, 0 }));
-			Span({ Xb, -M.Hy - 20 }, { Xb, Sy }, WallT, 0, M.RoomZ(StairRoom), 40);
-			Span({ Xb, Sy }, { Xb, Ym }, WallT, 0, M.RoomZ(BossRoom), Tall({ 0, 1 }));
 			M.Enter[0] = { Xb - 650, -M.Hy + 750 };
 			Keep.push_back({ M.Enter[0], 250.f });
 			// Le grand escalier monte vers l'enceinte, une rampe de chaque côté
@@ -361,8 +361,8 @@ namespace ArcMap
 			M.Ramps.push_back({ { GrandFoot, B }, { 1, 0 }, GrandLen - GrandFlat, 480, Z, Z + GrandRise, GrandFlat + 40 });
 			for (int s = -1; s <= 1; s += 2)
 			{
-				Span({ GrandFoot, B + s * 500 }, { M.Hx - GrandFlat, B + s * 500 }, 20, Z, GrandRise * 0.5f, 40);
-				Span({ M.Hx - GrandFlat, B + s * 500 }, { M.Hx + 20, B + s * 500 }, 20, Z, GrandRise, 50); // le long du palier
+				Span(StairRoom, { GrandFoot, B + s * 500 }, { M.Hx - GrandFlat, B + s * 500 }, 20, GrandRise * 0.5f + 40);
+				Span(StairRoom, { M.Hx - GrandFlat, B + s * 500 }, { M.Hx + 20, B + s * 500 }, 20, GrandRise + 50); // le long du palier
 				// derrière les rampes, des recoins où personne ne va
 				const float End = M.Hy + B - WallT; // du milieu de l'escalier à l'enceinte
 				const int K = std::max(1, int(std::ceil((End - 520) / 100)));
@@ -394,17 +394,17 @@ namespace ArcMap
 			// La salle du peintre, d'après le dessin de Benjamin : le portrait au fond, le cavalier sur le pan coupé de gauche,
 			// le balcon et le Cri sur celui de droite, les vagues d'ennemis sur le mur de devant.
 			const FRect& B = M.Box[BossRoom];
-			const float L = 480.f, S = 0.70711f, Z = M.RoomZ(BossRoom), GateY = M.Gates[BossRoom - 1].P.Y;
+			const float L = 480.f, S = 0.70711f, Z = M.RoomZ(BossRoom), EnterY = M.Enter[BossRoom].Y;
 			auto At = [&](FPt P, FPt In, float Up) { return FCanvas{ P.X, P.Y, Deg(Angle(In)), Z + Up }; };
 			const FPt Left = Add({ B.X1 - L / 2, B.Y0 + L / 2 }, { -S, S }, WallT), Right{ B.X1 - M.Cut / 2, B.Y1 - M.Cut / 2 };
 			M.Canvas[0] = At(Left, { -S, S }, 0);
 			M.Canvas[1] = At(Right, { -S, -S }, 0);
-			M.Canvas[2] = At({ B.X0 + WallT, (B.Y0 + GateY - 240) / 2 }, { 1, 0 }, 0);
+			M.Canvas[2] = At({ B.X0 + WallT, (B.Y0 + EnterY - 240) / 2 }, { 1, 0 }, 0);
 			M.Canvas[3] = At({ B.X1, (B.Y0 + L + B.Y1 - M.Cut) / 2 }, { -1, 0 }, 0);
 			M.Balcony = At(Right, { -S, -S }, 380);
 			if (M.Kind != EKind::Galerie) return;
 			// le pan coupé de gauche, et rien derrière
-			Span({ B.X1 + 20, B.Y0 + L + 20 }, { B.X1 - L - 20, B.Y0 - 20 }, WallT, Z, 0, StudioTall * 240 - 30);
+			Span(BossRoom, { B.X1 + 20, B.Y0 + L + 20 }, { B.X1 - L - 20, B.Y0 - 20 }, WallT, StudioTall * 240 - 30);
 			for (float D = 80; D < L * S; D += 80) M.Inner.push_back({ { B.X1, B.Y0 + L - D / S }, { B.X1 - L + D / S, B.Y0 }, 45, 100, Z });
 			for (const FCanvas& C : M.Canvas)
 			{
@@ -467,7 +467,6 @@ namespace ArcMap
 			};
 			M.Hero = M.Enter[0];
 			M.Stairs = { M.Hx - GrandLen - 530, Center(StairRoom).Y };
-			M.Enter[StairRoom] = M.Stairs;
 			M.ExitX = GrandFlat / 2; M.ExitY = 480;
 			M.Exit = { M.Hx - M.ExitX, M.Stairs.Y };
 			Keep.push_back({ M.Stairs, 400.f });
@@ -475,7 +474,7 @@ namespace ArcMap
 			{
 				// le butin tombe près de la sortie : c'est par là qu'on va
 				const FGate& G = M.Gates[k];
-				M.Prize[k] = Spot(Add(G.P, Polar(G.Yaw * Pi / 180, 1), -750.f), 150.f);
+				M.Prize[k] = Spot(Add(G.P, Polar(G.Yaw * Pi / 180, 1), 800.f), 150.f);
 				Keep.push_back({ M.Prize[k], 190.f });
 			}
 			M.Prize[StairRoom] = M.Stairs;
@@ -497,82 +496,83 @@ namespace ArcMap
 
 		void FBuilder::Enclosure()
 		{
-			// Enceinte : haute là où l'on voit sa face, simple muret devant la caméra ; au sommet, une palissade.
+			// Les murs de chaque salle : hauts là où l'on voit leur face, simple muret devant la caméra ; au sommet, une palissade.
 			const bool bTop = M.Kind == EKind::Sommet;
 			struct FSlot { FPt P; float Yaw; const char* What; };
 			std::vector<FSlot> Slots;
 			auto Height = [](float C) { const float T = std::clamp((C + 0.75f) / 1.0f, 0.f, 1.f); return 0.32f + 0.8f * T * T * (3 - 2 * T); };
-			struct FPart { FPt P; float Yaw, W, H, Z; int Slot; };
+			struct FPart { FPt P; float Yaw, W, H, Z; int Slot, Room; };
 			std::vector<FPart> Parts;
-			for (size_t n = 0; n < Outer.size(); ++n)
+			for (const FSide& E : Sides)
 			{
-				const FSide& E = Outer[n];
 				const FPt D{ (E.B.X - E.A.X) / Dist(E.A, E.B), (E.B.Y - E.A.Y) / Dist(E.A, E.B) };
-				auto Turns = [&](const FSide& O) { return std::abs(O.In.X * E.In.X + O.In.Y * E.In.Y) < 0.9f; };
-				const float Pre = Turns(Outer[(n + Outer.size() - 1) % Outer.size()]) ? 35.f : 0.f, Post = Turns(Outer[(n + 1) % Outer.size()]) ? 35.f : 0.f;
-				const FPt A = Add(E.A, D, -Pre);
-				const float L = Dist(E.A, E.B) + Pre + Post, C = -E.In.X, Yaw = Deg(Angle(E.In));
+				const FPt A = Add(E.A, D, -35.f); // aux angles, les pierres débordent un peu pour se rejoindre
+				const float L = Dist(E.A, E.B) + 70.f, C = -E.In.X, Yaw = Deg(Angle(E.In));
 				const int K = std::max(1, int(std::lround(L / 200)));
 				const bool bCage = E.Room == StairRoom && C > 0.9f, bShow = M.Kind == EKind::Galerie && E.Room == BossRoom && C > 0.5f;
 				const float Z = M.RoomZ(E.Room) + (bCage ? GrandRise : 0.f), H = bShow ? StudioTall : Height(C), W = L / K; // bShow : le mur du peintre
 				for (int k = 0; k < K; ++k)
 				{
 					const FPt F = Add(A, D, L * (k + 0.5f) / K), Q = Add(F, E.In, -WallT);
-					M.Rim.push_back({ Q, Yaw, bTop ? (C < -0.3f ? 105.f : 175.f) : H * 240 - 30, W + 12, Z });
+					M.Rim.push_back({ Q, Yaw, bTop ? (C < -0.3f ? 105.f : 175.f) : H * 240 - 30, W + 12, Z, E.Room, E.bShared });
 					// devant la caméra, la façade de la tour descend sous le muret et se perd dans le noir ; assez en avant pour cacher le bord du sol
 					if (C < -0.5f) for (int Row = 0; Row < 4; ++Row)
 					{
 						const bool bEnd = k == 0 || k == K - 1;
 						const FPt V = Add(Q, E.In, (Row ? -110.f : -72.f) - (bEnd ? 1.5f : 0.f)); // en haut, un rebord large qui touche le muret
-						M.Items.push_back({ Row == 1 && k % 6 == 3 && !bEnd ? "mur_fenetre" : "mur", V.X, V.Y, Z + 5 - 345.f * (Row + 1), Yaw + 180, W / 200 * 1.03f + (bEnd ? 0.5f : 0.f), Row ? 1.05f : 2.15f, 1.45f, Row < 2 ? ETint::Pierre : ETint::Sombre });
+						M.Items.push_back({ Row == 1 && k % 6 == 3 && !bEnd ? "mur_fenetre" : "mur", V.X, V.Y, Z + 5 - 345.f * (Row + 1), Yaw + 180, W / 200 * 1.03f + (bEnd ? 0.5f : 0.f), Row ? 1.05f : 2.15f, 1.45f, Row < 2 ? ETint::Pierre : ETint::Sombre, E.Room });
 					}
 					int S = -1;
-					bool bBusy = C < -0.05f || bTop || bShow || E.Room == StairRoom;
-					for (const FWall& I : M.Inner) bBusy |= SegDist(F, I.A, I.B) < 130;
+					bool bBusy = C < -0.05f || bTop || bShow || E.Room == StairRoom || k == 0 || k == K - 1;
+					for (const FWall& I : M.Inner) bBusy |= !I.bShared && SegDist(F, I.A, I.B) < 130;
+					if (E.Room <= BossRoom) bBusy |= Dist(F, M.Gates[E.Room].P) < 260;
 					for (const FPt& O : Outlets) bBusy |= Dist(O, F) < 250;
 					if (!bBusy) { S = int(Slots.size()); Slots.push_back({ Add(F, E.In, 6), Yaw, nullptr }); }
-					Parts.push_back({ Q, Yaw, W, H, Z, S });
+					Parts.push_back({ Q, Yaw, W, H, Z, S, E.Room });
 					if (bTop)
 					{
 						const FPt V = Add(F, E.In, -60);
-						M.Items.push_back({ "palissade", V.X, V.Y, Z + (C < -0.3f ? -95.f : C < 0.2f ? -25.f : 20.f), Yaw + R.R(-2, 2), W / 200 * 1.04f, 1.f, R.R(0.94f, 1.08f), ETint::Blanc });
-						if (k % 6 == 3 && C > 0.f) M.Items.push_back({ "banniere", F.X, F.Y, Z + 50, Yaw, 1.15f, 1.15f, 1.15f, ETint::Blanc });
+						M.Items.push_back({ "palissade", V.X, V.Y, Z + (C < -0.3f ? -95.f : C < 0.2f ? -25.f : 20.f), Yaw + R.R(-2, 2), W / 200 * 1.04f, 1.f, R.R(0.94f, 1.08f), ETint::Blanc, E.Room });
+						if (k % 6 == 3 && C > 0.f && (E.Room > BossRoom || Dist(F, M.Gates[E.Room].P) > 260)) M.Items.push_back({ "banniere", F.X, F.Y, Z + 50, Yaw, 1.15f, 1.15f, 1.15f, ETint::Blanc, E.Room });
 					}
 				}
 				if (bCage)
 				{
 					// la porte de l'étage suivant, à deux battants sous une arche ; ArcStairs l'éclaire quand on peut sortir
-					M.Items.push_back({ "arche", M.Hx + 10, M.Exit.Y, Z, Yaw, 1.05f, 1.f, 0.95f, ETint::Pierre });
-					for (int s = -1; s <= 1; s += 2) M.Items.push_back({ "porte", M.Hx - 6, M.Exit.Y + s * 66.f, Z, Yaw, 0.8f, 1.f, 0.95f, ETint::Pierre });
+					M.Items.push_back({ "arche", M.Hx + 10, M.Exit.Y, Z, Yaw, 1.05f, 1.f, 0.95f, ETint::Pierre, E.Room });
+					for (int s = -1; s <= 1; s += 2) M.Items.push_back({ "porte", M.Hx - 6, M.Exit.Y + s * 66.f, Z, Yaw, 0.8f, 1.f, 0.95f, ETint::Pierre, E.Room });
 				}
 				if (C > -0.1f && (!bTop || bCage)) for (int k = 0, Big = std::max(1, int(std::lround(L / 400))); k < Big; ++k)
 				{
-					// Derrière, la tour monte plus haut que l'image : où que soit la caméra, on ne voit jamais le vide au-dessus d'un mur.
+					// Derrière, le mur monte plus haut que l'image : où que soit la caméra, on ne voit jamais le vide au-dessus d'un mur.
 					// Sur les côtés, ces murs descendent en gradins vers le devant.
 					const FPt F = Add(A, D, L * (k + 0.5f) / Big);
 					if (bCage && std::abs(F.Y - M.Exit.Y) > 400) // sous le mur du palier, de chaque côté des marches
-						M.Items.push_back({ "mur", F.X - E.In.X * WallT, F.Y - E.In.Y * WallT, Z - GrandRise - 30, Yaw, L / Big / 200 * 1.03f, 1.05f, 1.2f, ETint::Pierre });
+						M.Items.push_back({ "mur", F.X - E.In.X * WallT, F.Y - E.In.Y * WallT, Z - GrandRise - 30, Yaw, L / Big / 200 * 1.03f, 1.05f, 1.2f, ETint::Pierre, E.Room });
 					if (bTop) continue; // à ciel ouvert
 					const float From = Z - 55 + H * 240;
-					for (int Row = 0; From + Row * TallRow < TowerTop && Row < 2 + int((F.X + M.Hx - M.Cut) / 250); ++Row)
-						M.Items.push_back({ "mur", F.X - E.In.X * (WallT + 8 + 6 * Row), F.Y - E.In.Y * (WallT + 8 + 6 * Row), From + Row * TallRow, Yaw, L / Big / 200 * 1.03f, 1.1f, TallRow / 240 * 1.03f, ETint::Sombre });
+					for (int Row = 0; From + Row * TallRow < M.RoomZ(E.Room) + WallTop && Row < 2 + int((F.X - M.Box[E.Room].X0) / 250); ++Row)
+						M.Items.push_back({ "mur", F.X - E.In.X * (WallT + 8 + 6 * Row), F.Y - E.In.Y * (WallT + 8 + 6 * Row), From + Row * TallRow, Yaw, L / Big / 200 * 1.03f, 1.1f, TallRow / 240 * 1.03f, ETint::Sombre, E.Room });
 				}
 			}
-			// Autour, une mer de nuages en pâte. Au sommet elle fait tout le tour ; plus bas, elle garnit le devant et ses deux coins.
+			// Autour, une mer de nuages en pâte. Au sommet elle fait tout le tour ; plus bas, elle garnit le dessous, le devant et ses deux coins.
 			// Un nuage immense et plat dessous : entre deux autres, on voit encore de la brume, jamais du noir.
-			M.Items.push_back({ "nuage", 0, 0, -1500, 0, 200, 200, 5, ETint::Brume });
+			M.Items.push_back({ "nuage", 0, 0, -1500, 0, 200, 200, 5, ETint::Brume, Always });
+			// et sous les salles voisines, qu'on ne dessine pas : devant le muret d'une salle du milieu, c'est là que le regard tombe
+			auto Low = [&](float X, float Y) { const float S = R.R(6.5f, 8.f); M.Items.push_back({ "nuage", X + R.R(-150, 150), Y + R.R(-150, 150), -1010 + R.R(-60, 60), R.R(0, 360), S, S, S * 0.6f, ETint::Brume, Always }); };
+			for (float X = -M.Hx; X <= M.Hx; X += 850) for (float Y = -M.Hy; Y <= M.Hy; Y += 830) Low(X, Y);
 			for (float Out = 500, Size = 7.f; Out < (bTop ? 13000.f : 2600.f); Out += Size * 120, Size *= 1.32f)
 			{
 				const float Ax = M.Hx + Out, Ay = M.Hy + Out, Gap = Size * 125;
 				auto Puff = [&](float X, float Y)
 				{
 					const float Cx = X + R.R(-0.2f, 0.2f) * Gap, Cy = Y + R.R(-0.2f, 0.2f) * Gap, Cz = -600 - Size * 25 + R.R(-60, 60);
-					M.Items.push_back({ "nuage", Cx, Cy, Cz, R.R(0, 360), Size, Size, Size * 0.6f, ETint::Brume });
+					M.Items.push_back({ "nuage", Cx, Cy, Cz, R.R(0, 360), Size, Size, Size * 0.6f, ETint::Brume, Always });
 					// de près, des bourrelets sur le dessus : un nuage, pas un galet
 					if (Size < 8) for (int i = 0; i < 3; ++i)
 					{
 						const float T = (R.R(0, 120) + i * 120) * Pi / 180, S = Size * R.R(0.4f, 0.6f);
-						M.Items.push_back({ "nuage", Cx + std::cos(T) * Size * 48, Cy + std::sin(T) * Size * 48, Cz + Size * 12, R.R(0, 360), S, S, S * 0.75f, ETint::Brume });
+						M.Items.push_back({ "nuage", Cx + std::cos(T) * Size * 48, Cy + std::sin(T) * Size * 48, Cz + Size * 12, R.R(0, 360), S, S, S * 0.75f, ETint::Brume, Always });
 					}
 				};
 				for (float Y = -Ay; Y < Ay + Gap / 2; Y += Gap) { if (Out < 2600) Puff(-Ax, Y); if (bTop) Puff(Ax, Y); }
@@ -581,10 +581,10 @@ namespace ArcMap
 			// Un sac de décors propre à l'étage, tiré au sort sans répéter deux voisins
 			struct FBag { const char* Name; int Count; };
 			const FBag Bags[5][9] = { // tableau_4 à 6 : les photos de la maison (Art/importer_photos.py)
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "porte", 3 }, { "banniere", 5 }, { "chaines", 4 } },
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "porte", 2 }, { "banniere", 3 }, { "tableau_1", 2 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "porte", 2 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "trophee", 4 }, { "porte", 1 }, { "tableau_1", 2 }, { "tableau_2", 3 }, { "tableau_3", 2 }, { "mur_fenetre", 6 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "banniere", 5 }, { "chaines", 4 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "banniere", 3 }, { "tableau_1", 2 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "trophee", 4 }, { "tableau_1", 2 }, { "tableau_2", 3 }, { "tableau_3", 2 }, { "mur_fenetre", 6 } },
 				{ { "banniere", 3 }, { "trophee", 2 } } };
 			for (const FBag& B : Bags[int(M.Kind)]) for (int n = 0; n < B.Count; ++n) for (int t = 0; t < 60; ++t)
 			{
@@ -602,30 +602,19 @@ namespace ArcMap
 			{
 				const char* What = P.Slot >= 0 ? Slots[P.Slot].What : nullptr;
 				const bool bWindow = What && What[0] == 'm', bLow = bTop;
-				M.Items.push_back({ bWindow ? What : "mur", P.P.X, P.P.Y, P.Z - 30, P.Yaw, P.W / 200 * 1.03f, 1.05f, bLow ? 0.28f : P.H + (bWindow ? 0.f : R.R(-0.04f, 0.04f)), ETint::Pierre });
+				M.Items.push_back({ bWindow ? What : "mur", P.P.X, P.P.Y, P.Z - 30, P.Yaw, P.W / 200 * 1.03f, 1.05f, bLow ? 0.28f : P.H + (bWindow ? 0.f : R.R(-0.04f, 0.04f)), ETint::Pierre, P.Room });
 				if (!What) continue;
 				const FPt F = Slots[P.Slot].P;
 				const float Yaw = P.Yaw;
 				Hung.push_back(F);
 				const FPt Out = Polar(Yaw * Pi / 180, 1);
 				if (bWindow) M.Windows.push_back(Add(F, Out, 124));
-				else if (What[0] == 'p') { Put(What, F, 0, Yaw, 1.05f, ETint::Pierre); Keep.push_back({ Add(F, Out, 54), 110 }); }
 				else if (What[0] == 'b') Put(What, F, 62, Yaw, 1.15f);
 				else if (What[0] == 'c') Put(What, F, 0, Yaw, 1.15f);
 				else if (What[1] == 'r') Put(What, F, 0, Yaw, 1.3f);
 				else Put(What, F, 150, Yaw + R.R(-1.f, 1.f), 1.5f);
 			}
 			for (const FPt& O : Outlets) Put("bouche", { O.X, O.Y + (O.Y < 0 ? 4.f : -4.f) }, 0, O.Y < 0 ? 90.f : 270.f, 1.7f, ETint::Pierre);
-			// Le haut mur de la cage d'escalier se voit de toute la salle 1
-			const char* Pics[] = { "tableau_4", "tableau_5", "tableau_6" };
-			const char* Big[] = { "banniere", bTop ? "tableau_1" : Pics[R.I(0, 2)], "banniere" };
-			for (int k = 0; k < 3; ++k)
-			{
-				const FPt P{ M.Box[0].X1 - WallT - 6, -M.Hy + 550 + k * 850 + R.R(-60, 60) };
-				const bool bPic = Big[k][0] == 't';
-				Put(Big[k], P, bPic ? 170.f : Big[k][0] == 'c' ? 0.f : 90.f, 180, bPic ? 1.6f : 1.3f);
-				Hung.push_back(P);
-			}
 		}
 
 		void FBuilder::Obstacles()
@@ -874,6 +863,7 @@ namespace ArcMap
 			for (int k = 0; k < Rooms; ++k)
 			{
 				const FPt E = M.Enter[k], L = M.Prize[k];
+				if (k <= BossRoom && (!M.Free(M.Gates[k].Front.X, M.Gates[k].Front.Y, 160.f) || !Dry(M.Gates[k].Front, 160.f))) return false;
 				if (M.RoomAt(E.X, E.Y) != k || M.RoomAt(L.X, L.Y) != k || !M.Free(E.X, E.Y, 190.f) || !Dry(E, 150.f) || !M.Free(L.X, L.Y, 120.f) || !Dry(L, 100.f)) return false;
 			}
 			if (!M.Free(M.Chest.X, M.Chest.Y, 120.f) || !Dry(M.Chest, 100.f) || !M.Free(M.Stairs.X, M.Stairs.Y, 300.f)) return false;
@@ -884,24 +874,27 @@ namespace ArcMap
 
 		bool FBuilder::Linked() const
 		{
-			// Tout ce qui tient quelque part doit pouvoir rejoindre tout le reste, du gobelin à l'ogre
+			// Dans une salle, tout ce qui tient quelque part doit pouvoir rejoindre tout le reste, du gobelin à l'ogre
 			auto Whole = [&](int K, float Rad)
 			{
 				const float S = 2 * Half / K;
 				std::vector<unsigned char> F(K * K);
-				int Total = 0, Start = -1;
+				int Total = 0, Seen = 0;
 				for (int a = 0; a < K * K; ++a)
 				{
 					F[a] = M.Free((a / K + 0.5f) * S - Half, (a % K + 0.5f) * S - Half, Rad);
 					Total += F[a];
 				}
-				Start = int((M.Hero.X + Half) / S) * K + int((M.Hero.Y + Half) / S);
-				if (!F[Start]) return false;
-				std::vector<int> Q{ Start }; F[Start] = 0; int Seen = 0;
-				while (!Q.empty())
+				for (const FPt& From : M.Enter)
 				{
-					const int a = Q.back(); Q.pop_back(); ++Seen;
-					for (int d : { -K, K, -1, 1 }) { const int b = a + d; if (b >= 0 && b < K * K && F[b]) { F[b] = 0; Q.push_back(b); } }
+					const int Start = int((From.X + Half) / S) * K + int((From.Y + Half) / S);
+					if (!F[Start]) return false;
+					std::vector<int> Q{ Start }; F[Start] = 0;
+					while (!Q.empty())
+					{
+						const int a = Q.back(); Q.pop_back(); ++Seen;
+						for (int d : { -K, K, -1, 1 }) { const int b = a + d; if (b >= 0 && b < K * K && F[b]) { F[b] = 0; Q.push_back(b); } }
+					}
 				}
 				return Seen == Total;
 			};

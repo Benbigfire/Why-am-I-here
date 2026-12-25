@@ -18,11 +18,11 @@ namespace ArcShop
 	ArcMap::FPt StandAt(int I);
 	ArcMap::FPt MerchantAt();
 
-	/** Où poser le magasin : dans la salle du boss, au sec, dégagé, près des marches qui mènent au grand escalier. */
+	/** Où poser le magasin : dans la dernière salle, au sec, dégagé, à côté du grand escalier. */
 	ArcMap::FPt FindPlace(const ArcMap::FMap& M);
 	/** Vrai si tout le magasin tient ici avec de quoi circuler autour. */
 	bool Fits(const ArcMap::FMap& M, ArcMap::FPt P);
-	/** Vrai si le butin, l'entrée de la salle et chaque socle restent accessibles depuis l'escalier, magasin posé. */
+	/** Vrai si l'entrée de la salle et chaque socle restent accessibles depuis l'escalier, magasin posé. */
 	bool KeepsOpen(const ArcMap::FMap& M, ArcMap::FPt P);
 
 	// ----- Les pièces : chaque héros reçoit la même somme, personne ne se dispute le butin -----

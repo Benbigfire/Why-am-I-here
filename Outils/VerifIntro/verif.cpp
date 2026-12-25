@@ -18,6 +18,7 @@ static std::vector<FSolid> Solids(const FMap& M)
 	std::vector<FSolid> Out;
 	for (const FItem& I : M.Items)
 	{
+		if (I.Room != Always && (I.Room == ByPlace ? M.RoomAt(I.X, I.Y) : I.Room) != 0) continue; // l'intro reste dans la première salle
 		const auto It = Sizes.find(I.Name);
 		if (It == Sizes.end() || !strncmp(I.Name, "pave_", 5) || !strcmp(I.Name, "nuage")) continue;
 		const FBox& B = It->second;
@@ -99,10 +100,11 @@ int main(int Argc, char** Argv)
 					Max = std::max(Max, Blocked(All, Mix(From[v], To[v]), Look, Fov[k][0] + (Fov[k][1] - Fov[k][0]) * T, 150));
 				}
 				// puis le grand zoom arrière, depuis la fin du troisième plan
+				const float Cx = (M.Box[0].X0 + M.Box[0].X1) / 2, Cy = (M.Box[0].Y0 + M.Box[0].Y1) / 2;
 				if (k == 2) for (int i = 0; i <= 20; ++i)
 				{
 					const float T = i / 20.f, U = T * T * (3 - 2 * T); auto Mix = [&](const FSpot& X, const FSpot& Y) { return FSpot{ X.X + (Y.X - X.X) * U, X.Y + (Y.Y - X.Y) * U, X.Z + (Y.Z - X.Z) * U }; };
-					Max = std::max(Max, Blocked(All, Mix(To[v], { -3000, 3000, 6900 }), Mix(Look, { 0, 0, -150 }), 55 + 7 * U, 150));
+					Max = std::max(Max, Blocked(All, Mix(To[v], { Cx - 3300, Cy, 3900 }), Mix(Look, { Cx, Cy, 0 }), 55 + 7 * U, 150));
 				}
 				Bad[v][k] += Max > 0.25f; Worst[v][k] = std::max(Worst[v][k], Max);
 			}

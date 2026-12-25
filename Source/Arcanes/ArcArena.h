@@ -58,9 +58,9 @@ public:
 	static int32 RoomOf(int32 Round);
 	/** Salle de ce point (0 à 4, ou 5 : la cage du grand escalier). */
 	static int32 RoomAt(const FVector& P);
-	/** Salle fermée : Safe n'en sort plus. -1 : l'étage est ouvert. */
+	/** Salle en cours : Safe n'en sort plus. -1 : aucune (cinématique d'ouverture). */
 	static void LockRoom(int32 Room);
-	/** Salle fermée en ce moment, -1 si une grille est ouverte. */
+	/** Salle en cours, -1 pendant la cinématique d'ouverture. */
 	static int32 LockedRoom();
 	static bool Holds(int32 Room, const FVector& P, float Radius);
 	/** Hauteur du sol sec sous ce point, marches comprises. */
@@ -83,8 +83,9 @@ public:
 	/** Où tombe le butin d'une salle, près de sa sortie. */
 	static FVector LootCenter(int32 Room);
 	static FVector BossSpot();
-	/** Grille entre une salle et la suivante, au niveau du haut des marches. */
+	/** Devant la petite porte par où l'on quitte cette salle. */
 	static FVector GateSpot(int32 Gate);
+	static bool AtGate(int32 Gate, const FVector& P);
 	/** Contre les murs de la salle du boss, tournés vers la salle : le balcon du peintre et ses toiles (0 cavalier, 1 Cri, 2 vagues, 3 portrait). */
 	static FTransform BalconySpot();
 	static FTransform CanvasSpot(int32 I);
@@ -107,18 +108,31 @@ public:
 private:
 	UInstancedStaticMeshComponent* MakeISM(const TCHAR* Shape, const FLinearColor& Color, bool bCollide = true);
 	void Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, float Y0, float Y1, float Z0, float Z1);
-	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White, bool bShadow = true);
+	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White, bool bShadow = true, int32 FromRoom = -1);
 	void Fire(const FVector& At, bool bShadow);
 	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker);
 	void BuildGeometry();
-	void BuildGates();
-	void MoveGates(float DeltaSeconds);
+	void BuildDoors();
+	void MoveDoors(float DeltaSeconds);
+	/** Ne montre que cette salle ; ses murs sont aussi les seuls à arrêter les tirs. */
+	void ShowRoom(int32 Room);
 	void BuildThemeDecor();
 	void BuildLighting();
 	void SpawnWaters();
 
+	/** Le dessous des pavés, salle par salle. */
 	UPROPERTY()
-	TObjectPtr<UInstancedStaticMeshComponent> Dark;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Dark;
+
+	/** Les hauts murs entre deux salles, salle par salle : vus de l'autre côté, ce sont de simples murets. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoomWalls;
+
+	/** Ce qu'on ne voit que depuis une salle. */
+	TMultiMap<int32, TWeakObjectPtr<USceneComponent>> RoomViews;
+	TWeakObjectPtr<class UArcGalerie> Galerie;
+	int32 ShownRoom = -1;
+	float SortWait = 0.f;
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Stone;
@@ -143,14 +157,17 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UArcModel>> Braziers;
 
-	/** Grilles : un obstacle et des barreaux qui s'enfoncent dans le sol quand la salle est nettoyée. */
+	/** Petites portes : un battant qui tourne autour de son bord, et la lumière derrière lui quand la salle est nettoyée. */
 	UPROPERTY()
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> GateStops;
+	TArray<TObjectPtr<USceneComponent>> DoorLeaves;
 
 	UPROPERTY()
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> GateBars;
+	TArray<TObjectPtr<UStaticMeshComponent>> DoorGlows;
 
-	TArray<float> GateUp; // 1 : fermée
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> DoorLights;
+
+	TArray<float> DoorOpen; // 0 : fermée
 	bool bClay = false;
 
 	UPROPERTY()

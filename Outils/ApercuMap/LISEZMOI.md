@@ -12,6 +12,7 @@ La génération est dans `Source/Arcanes/ArcMapCore.cpp`, sans aucune dépendanc
 
 `scene.txt` place des personnages : `nom x y regarde_x regarde_y [z anneau|- échelle]`, une ligne chacun, en centimètres Unreal.
 
-Un étage est une boucle de 5 salles rectangulaires (4 combats, puis le boss), chacune 80 cm plus haut que la précédente, puis la cage du
-grand escalier. `verif` fait marcher des monstres enfermés dans chaque salle, puis un ogre d'une salle à l'autre, et
-vérifie qu'aucune marche n'est trop haute. Dans `map.json`, ajouter `"ouverte": 0` baisse la première grille sur l'image.
+Un étage est une suite de salles rectangulaires fermées (4 combats, le boss, puis le marchand et le grand escalier), qu'on
+quitte par une petite porte. `verif` fait marcher des monstres dans chaque salle, puis jusqu'à sa porte, et vérifie qu'aucune
+marche n'est trop haute. Dans `map.json`, ajouter `"ouverte": 0` ouvre la porte de la première salle sur l'image.
+La vue `salle` ne montre que cette salle, comme en jeu ; les autres vues montrent tout l'étage.

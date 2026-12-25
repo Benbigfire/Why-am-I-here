@@ -119,6 +119,10 @@ void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, fl
 		bJump = true;
 		for (int32 i = 0; i < Heroes.Num(); ++i) bJump &= FVector::DistSquared2D(Heroes[i], Last[i]) > FMath::Square(800.f);
 	}
+	// de l'autre côté d'une porte, aussi : les deux salles ne se touchent pas pour le joueur
+	const int32 Room = AArcArena::RoomAt(Heroes[0]);
+	bJump |= Room != LastRoom;
+	LastRoom = Room;
 	Last = Heroes;
 	Age += DeltaSeconds;
 	if (bJump)

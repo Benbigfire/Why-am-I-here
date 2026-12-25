@@ -13,7 +13,7 @@ namespace ArcCouchFrame
 	constexpr float MarginX = 0.97f;      // part de l'image où la salle tient, de -1 à 1
 	constexpr float MarginTop = 0.97f;
 	constexpr float MarginLow = 0.84f;    // les sorts et les panneaux des joueurs occupent le bas
-	constexpr float Lowered = 0.4f;       // place de la salle quand l'image est plus haute qu'elle : 0 en haut, 1 en bas
+	constexpr float Lowered = 0.7f;       // place de la salle quand l'image est plus haute qu'elle : 0 en haut, 1 en bas ; plus haut, la façade sous le muret prenait la moitié de l'image
 	constexpr float WallShown = 200.f;    // hauteur visible du mur du fond
 	constexpr float Closer = 0.5f;        // 0 : toute la salle ; 1 : la vue proche du groupe
 	constexpr float CloseDist = 0.66f;    // recul de la vue proche, en part de celui qui montre toute la salle

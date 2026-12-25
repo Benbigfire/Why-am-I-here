@@ -39,12 +39,18 @@ private:
 	/** Le maître de l'étage : la Matriarche au fond, Vorgath au sommet, un gardien entre les deux. */
 	void StartBoss();
 	void EndRound();
-	/** Grille ouverte : la manche suivante commence quand le groupe est dans la salle suivante. */
-	void UpdateClimb();
-	/** Place dans la salle en cours les héros vivants qui n'y sont pas. */
-	void GatherHeroes();
+	/** Porte ouverte : on attend le groupe devant elle. */
+	void UpdateDoor();
+	/** Le groupe passe la porte : noir, salle suivante, choix des améliorations, puis le combat reprend. */
+	void StartPassage();
+	void UpdatePassage();
+	/** Place dans la salle en cours les héros qui n'y sont pas, ou tous. */
+	void GatherHeroes(bool bAll = false);
 	void Defeat();
 	void ResetRun();
+	/** Boss vaincu : la porte vers la dernière salle s'ouvre. */
+	void OpenLastDoor();
+	/** La dernière salle : le marchand, puis le grand escalier. */
 	void OpenStairs();
 	void UpdateDescent(float DeltaSeconds);
 	void GoToFloor(int32 NewFloor);
@@ -71,7 +77,9 @@ private:
 	bool bWantLurker = false; // très rare : un monstre de cette manche ira se cacher
 	float LurkerAlone = 0.f;
 	double NextPhase = 0.0;
-	double ClimbEnd = 0.0; // les retardataires sont amenés dans la salle suivante (0 : personne n'y est encore)
+	double DoorEnd = 0.0; // les retardataires passent avec les autres (0 : personne n'est encore à la porte)
+	double PassageAt = 0.0;
+	bool bCrossed = false; // porte passée, le groupe est déjà dans la salle suivante
 	bool bWaitingNext = true;
 	bool bRestartAsked = false;
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;

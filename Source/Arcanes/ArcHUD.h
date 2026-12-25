@@ -178,6 +178,7 @@ private:
 	double LastTime = 0.0;
 	float HelpAge = 0.f;
 	float FloorFade = 0.f;
+	float PassageFade = 0.f; // image noire pendant qu'on passe une porte
 
 	// brouillard de la carte : cases déjà vues par le groupe
 	TArray<uint8> Revealed;

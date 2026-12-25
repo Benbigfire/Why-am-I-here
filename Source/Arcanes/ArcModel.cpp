@@ -14,6 +14,8 @@
 
 static TAutoConsoleVariable<int32> CVarArcStopMotion(TEXT("arc.StopMotion"), 0,
 	TEXT("Personnages animés image par image, façon stop motion : 1 = activé, 0 = fluide (touche P en jeu)."));
+static TAutoConsoleVariable<float> CVarArcHeroHead(TEXT("arc.TeteHeros"), 1.22f,
+	TEXT("Taille de la tête des héros jouables, chapeau et visage compris (1 = d'origine). Les zombies et les champions n'y touchent pas."));
 static TAutoConsoleVariable<float> CVarArcStopMotionFps(TEXT("arc.StopMotionFps"), 20.f,
 	TEXT("Nombre de poses par seconde en stop motion."));
 
@@ -91,6 +93,7 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 	M->RegisterComponent();
 	M->BodyMID = UMaterialInstanceDynamic::Create(Mat, M);
 	M->WeaponMID = UMaterialInstanceDynamic::Create(Mat, M);
+	M->bBigHead = UArcHeroAnim::IsHeroModel(Model);
 	M->Age = FMath::FRand() * 10.f; // les monstres d'un groupe ne respirent pas ensemble
 
 	for (const FArcPieceDef& D : PieceDefs)
@@ -129,6 +132,7 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 	M->Size = FMath::Clamp(Top / 220.f, 0.5f, 1.6f);
 	M->SetFace(EArcFace::Neutre);
 	M->HeroAnim = UArcHeroAnim::For(Owner, Model);
+	if (M->bBigHead) M->Pose(TEXT("tete"), FRotator::ZeroRotator);
 	if (M->HeroAnim) M->PoseHero(0.f); // corps reconstruit en plein geste : pas d'image au repos
 	return M;
 }
@@ -163,9 +167,19 @@ void UArcModel::Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offs
 	if (!C) return;
 	// Rot et Offset sont donnés dans le repère du personnage (+X avant, +Y droite), puis ramenés dans celui du maillage.
 	const FQuat& Q = MeshToActor();
+	FVector Home = Pivots.FindRef(FName(Name));
+	FVector Size3 = Scale;
+	if (bBigHead && FCString::Strcmp(Name, TEXT("tete")) == 0)
+	{
+		// Le visage et le chapeau sont attachés à la tête : ils grandissent avec elle. Le pivot monte un peu, pour que le menton
+		// n'entre pas dans les épaules.
+		const float Head = FMath::Clamp(CVarArcHeroHead.GetValueOnGameThread(), 0.5f, 2.f);
+		Home.Z += 27.f * (Head - 1.f);
+		Size3 *= Head;
+	}
 	// en un seul appel : chaque déplacement recalcule aussi toutes les pièces attachées dessous
-	C->SetRelativeLocationAndRotation(Pivots.FindRef(FName(Name)) + Q.UnrotateVector(Offset), Q.Inverse() * Rot.Quaternion() * Q);
-	C->SetRelativeScale3D(Scale);
+	C->SetRelativeLocationAndRotation(Home + Q.UnrotateVector(Offset), Q.Inverse() * Rot.Quaternion() * Q);
+	C->SetRelativeScale3D(Size3);
 }
 
 void UArcModel::PoseHero(float Dt)

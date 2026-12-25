@@ -13,7 +13,7 @@ sans aucune dépendance au moteur. Les trois héros sont simulés : c'est une ap
 
 Le rendu demande three (`npm i three`), playwright avec Chromium, et ffmpeg.
 
-Réglages : phases, rythme, portées et lave en haut de `ArcForgeCore.h` ; dégâts des coups en haut de `ArcForgeron.cpp` ;
+Réglages : phases, rythme, portées et lave en haut de `ArcForgeCore.h` ; dégâts des coups dans `ArcBossCore.h` ;
 dégâts de la lave et de l'onde en haut de `ArcLave.cpp`. Une alerte changée suit toute seule dans l'animation et au sol.
 
 Modèles : `Art/source/forge.py` (`python forge.py maitre_forge,maitre_forge_feu`), puis `Art/source/manifest.py` et `Art/generer_pivots.py`.

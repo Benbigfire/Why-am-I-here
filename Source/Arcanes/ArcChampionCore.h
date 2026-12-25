@@ -19,7 +19,7 @@ namespace ArcChampion
 		float CountFirst = 0.2f;    // champions par manche, en moyenne, à la deuxième manche
 		float CountLast = 3.1f;     // et à la dernière avant le dragon
 	};
-	inline constexpr FTuning Game{};
+	inline FTuning Game{}; // ArcReglages y écrit les choix de Benjamin
 
 	constexpr int LastRound = 19;    // dernière manche avant le dragon
 	constexpr int OgreFromRound = 9; // un ogre est déjà gros : son champion attend le troisième étage

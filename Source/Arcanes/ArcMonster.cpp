@@ -94,10 +94,23 @@ namespace
 	}
 }
 
+static FArcMonsterDef& DefOf(EArcMonsterKind K)
+{
+	static TArray<FArcMonsterDef> Defs = BuildDefs();
+	return Defs[FMath::Clamp(int32(K), 0, Defs.Num() - 1)];
+}
+
 const FArcMonsterDef& AArcMonster::Def(EArcMonsterKind K)
 {
-	static const TArray<FArcMonsterDef> Defs = BuildDefs();
-	return Defs[FMath::Clamp(int32(K), 0, Defs.Num() - 1)];
+	return DefOf(K);
+}
+
+void AArcMonster::Regler(EArcMonsterKind K, float Health, float Speed, float Damage)
+{
+	FArcMonsterDef& D = DefOf(K);
+	D.Health = Health;
+	D.Speed = Speed;
+	D.Damage = Damage;
 }
 
 bool AArcMonster::ParseKind(const FString& S, EArcMonsterKind& Out)
@@ -166,10 +179,11 @@ void AArcMonster::BeginPlay()
 		bBones = D.bBones;
 		bAquatic = D.bAquatic;
 		Armor = D.bMetal ? 0.3f : 0.f;
-		if (bBoss && Kind != EArcMonsterKind::Pieuvre)
+		if (bBoss)
 		{
 			const bool bCanvas = Kind == EArcMonsterKind::Cavalier || Kind == EArcMonsterKind::Cri || Kind == EArcMonsterKind::Copie;
-			Armor = FMath::Max(Armor, bCanvas ? ArcBalance::CanvasArmor : ArcBalance::BossArmor); // l'armure du cavalier vaut déjà un peu plus
+			const int32 Floor = Kind == EArcMonsterKind::Micacael ? 1 : Kind == EArcMonsterKind::Forgeron ? 2 : Kind == EArcMonsterKind::Peintre ? 3 : Kind == EArcMonsterKind::Dragon ? 4 : 0;
+			Armor = FMath::Max(Armor, bCanvas ? ArcBalance::CanvasArmor : ArcBalance::BossArmor[Floor]); // l'armure du cavalier vaut déjà un peu plus
 		}
 		AttackCd = FMath::FRandRange(0.5f, 1.5f);
 		SpecialCd = FMath::FRandRange(3.f, 6.f);

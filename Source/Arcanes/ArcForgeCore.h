@@ -1,6 +1,6 @@
 // Le maître de forge : ses décisions, la forme de ses attaques, ses trois changements de phase et la lave de son arène.
 // Aucune dépendance à Unreal : Outils/ApercuForge joue et filme le combat avec exactement le même code.
-// Tous les réglages du combat sont ici, sauf les dégâts (en haut de ArcForgeron.cpp).
+// Tous les réglages du combat sont ici, sauf les dégâts (ArcBossCore.h).
 //
 // Repère Unreal, en centimètres et en degrés : lacet 0 = +X, lacet 90 = +Y.
 #pragma once
@@ -14,7 +14,7 @@ namespace ArcForge
 
 	// ----- Phases (demande de Benjamin) -----
 	constexpr int Changes = 3;
-	constexpr float PhaseAt[Changes] = { 0.75f, 0.5f, 0.25f }; // part de vie où il part vers son enclume
+	inline float PhaseAt[Changes] = { 0.75f, 0.5f, 0.25f }; // part de vie où il part vers son enclume
 	constexpr float DamageUntil[Changes] = { 0.f, 0.1f, 0.1f }; // dégâts reçus tant qu'il ne l'a pas frappée : intouchable, puis 90 % de moins
 	constexpr int BlowsAt[Changes] = { 1, 1, 3 };               // coups de marteau sur l'enclume
 	constexpr float BlowWarn = 1.05f, NextBlow = 0.8f;          // le premier coup, puis les suivants
@@ -22,9 +22,9 @@ namespace ArcForge
 	constexpr float WalkMax = 7.f;                              // au-delà, il frappe d'où il est (jamais bloqué)
 
 	// ----- Lave -----
-	constexpr float LavaLife = 13.f;        // une flaque brûle 13 s, puis refroidit
-	constexpr float LavaEvery = 20.f;       // les bassins jaillissent toutes les 20 s
-	constexpr int DropsPerVat = 4;          // flaques par bassin et par jaillissement
+	inline float LavaLife = 13.f;        // une flaque brûle 13 s, puis refroidit
+	inline float LavaEvery = 20.f;       // les bassins jaillissent toutes les 20 s
+	inline int DropsPerVat = 4;          // flaques par bassin et par jaillissement
 	constexpr float PoolMin = 115.f, PoolMax = 150.f;
 	constexpr float DropFlight = 1.5f;      // temps en l'air : c'est aussi l'annonce au sol
 	constexpr float VatZ = 44.f;            // surface de la lave dans un bassin plein
@@ -33,20 +33,21 @@ namespace ArcForge
 	constexpr int MaxPools = 40;            // brûlantes à la fois ; au-delà, la plus ancienne fige
 
 	// ----- Rythme et déplacement -----
-	constexpr float WalkSpeed = 300.f, FireSpeed = 528.f; // un héros court à 560-620 ; en feu : 455, plus 16 % (demande de Benjamin)
-	constexpr float Pause = 1.0f, FirePause = 0.45f;       // entre deux attaques
-	constexpr float FireRate = 1.12f;                      // en feu, tout son rythme d'attaque accélère encore de 12 % (demande de Benjamin)
-	constexpr float FireHaste = 0.72f / FireRate;          // en feu, ses alertes sont plus courtes
+	inline float WalkSpeed = 300.f, FireSpeed = 528.f; // un héros court à 560-620 ; en feu : 455, plus 16 % (demande de Benjamin)
+	inline float Pause = 1.0f, FirePause = 0.45f;       // entre deux attaques
+	inline float FireRate = 1.12f;                      // en feu, tout son rythme d'attaque accélère encore de 12 % (demande de Benjamin)
+	inline float FireHaste() { return 0.72f / FireRate; }  // en feu, ses alertes sont plus courtes
+	inline int SweepsInRow = 2;                            // balayages à la suite, un côté puis l'autre
 	constexpr float Close = 270.f;
 	constexpr float Body = 95.f;
 	constexpr float HeadTop = 385.f;                       // le haut de sa tête, flammes comprises : la caméra le garde à l'image
 
 	// ----- Attaques -----
-	constexpr float SweepRange = 572.f, SweepHalf = 78.f, SweepWarn = 1.05f, SweepRest = 0.75f;
-	constexpr float SlamAhead = 340.f, SlamRadius = 300.f, SlamWarn = 1.2f, SlamRest = 1.1f, SlamEvery = 6.5f;
+	inline float SweepRange = 572.f, SweepHalf = 78.f, SweepWarn = 1.05f, SweepRest = 0.75f;
+	inline float SlamAhead = 340.f, SlamRadius = 300.f, SlamWarn = 1.2f, SlamRest = 1.1f, SlamEvery = 6.5f;
 	constexpr float WaveReach = 1066.f, WaveSpeed = 760.f, WaveThick = 70.f;
-	constexpr float KickWarn = 1.15f, KickReach = 273.f, KickRest = 1.1f, KickEvery = 26.f; // super rare
-	constexpr float KickNear = 380.f, KickFar = 1300.f, KickChance = 0.25f;
+	inline float KickWarn = 1.15f, KickReach = 273.f, KickRest = 1.1f, KickEvery = 26.f; // super rare
+	inline float KickNear = 380.f, KickFar = 1300.f, KickChance = 0.25f;
 
 	// ----- Suivi : pendant qu'il arme son coup, il corrige un peu sa visée, puis elle se fige pour laisser le temps d'esquiver -----
 	constexpr float FollowPart = 0.6f;      // part de l'alerte pendant laquelle il suit

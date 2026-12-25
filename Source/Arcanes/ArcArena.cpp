@@ -1,4 +1,5 @@
 #include "ArcArena.h"
+#include "ArcJeuCore.h"
 #include "Arcanes.h"
 #include "ArcClay.h"
 #include "ArcGalerie.h"
@@ -180,6 +181,7 @@ void AArcArena::Light(const FVector& At, const FLinearColor& Color, float Intens
 	Flames.Add(L);
 	FlameBase.Add(Intensity);
 	FlameFlicker.Add(Flicker);
+	FlameOfFloor.Add(&Color == &Th.Flame); // les autres ont une couleur à elles
 }
 
 void AArcArena::BuildGeometry()
@@ -413,58 +415,68 @@ void AArcArena::BuildThemeDecor()
 	}
 }
 
+/** Ce que Benjamin règle : à la construction de l'étage, puis dès qu'un réglage change pendant la partie. */
+void AArcArena::ApplyLight()
+{
+	LightVersion = ArcLumiere::Version;
+	const FArcFloorTheme T = Theme(Floor);
+	Th.Flame = T.Flame; Th.Moon = T.Moon; Th.Sky = T.Sky; Th.Fog = T.Fog;
+	Moon->SetIntensity(T.MoonIntensity * 1.35f * ArcLumiere::Moon); // le milieu des salles est loin des braseros : la lune et le ciel l'éclairent
+	Moon->SetLightColor(T.Moon);
+	Sky->SetIntensity(1.6f * ArcLumiere::Sky);
+	Sky->SetLightColor(T.Sky);
+	Fog->SetFogDensity(T.FogDensity * 0.55f * ArcLumiere::Fog); // la caméra est presque deux fois plus loin : la même brume à l'image
+	Fog->SetFogInscatteringColor(T.Fog);
+	PP->Settings.BloomIntensity = ArcLumiere::Bloom;
+	PP->Settings.VignetteIntensity = ArcLumiere::Vignette;
+	PP->Settings.AutoExposureBias = ArcLumiere::Exposure;
+	PP->Settings.ColorSaturation = FVector4(ArcLumiere::Saturation, ArcLumiere::Saturation, ArcLumiere::Saturation, 1.f);
+	for (int32 i = 0; i < Flames.Num(); ++i) if (Flames[i] && FlameOfFloor[i]) Flames[i]->SetLightColor(T.Flame);
+}
+
 void AArcArena::BuildLighting()
 {
 	// Lune froide et brume bleutée ; la chaleur vient des braseros. La lumière soutient l'action sans la dominer.
-	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(this);
+	Moon = NewObject<UDirectionalLightComponent>(this);
 	Moon->SetMobility(EComponentMobility::Movable);
 	Moon->SetupAttachment(RootComponent);
-	Moon->SetIntensity(Th.MoonIntensity * 1.35f); // le milieu des salles est loin des braseros : la lune et le ciel l'éclairent
-	Moon->SetLightColor(Th.Moon);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
 	if (UArcDeck::IsFast()) Moon->SetDynamicShadowDistanceMovableLight(6500.f); // la salle et sa voisine, pas toute la tour ; ombres plus nettes
 	Moon->SetShadowAmount(0.65f); // l'ombre d'un mur ne doit pas faire un trou noir dans le sol
-	Moon->RegisterComponent();
 
-	USkyLightComponent* Sky = NewObject<USkyLightComponent>(this);
+	Sky = NewObject<USkyLightComponent>(this);
 	Sky->SetMobility(EComponentMobility::Movable);
 	Sky->SetupAttachment(RootComponent);
 	Sky->SourceType = ESkyLightSourceType::SLS_CapturedScene;
-	Sky->SetIntensity(1.6f);
-	Sky->SetLightColor(Th.Sky);
 	Sky->SetLowerHemisphereColor(FLinearColor(0.05f, 0.06f, 0.08f));
-	Sky->RegisterComponent();
 
-	UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
+	Fog = NewObject<UExponentialHeightFogComponent>(this);
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetRelativeLocation(FVector(0, 0, -200));
-	Fog->SetFogDensity(Th.FogDensity * 0.55f); // la caméra est presque deux fois plus loin : la même brume à l'image
 	Fog->SetFogHeightFalloff(0.35f);
-	Fog->SetFogInscatteringColor(Th.Fog);
 	Fog->SetVolumetricFog(true);
-	Fog->RegisterComponent();
 
-	UPostProcessComponent* PP = NewObject<UPostProcessComponent>(this);
+	PP = NewObject<UPostProcessComponent>(this);
 	PP->SetupAttachment(RootComponent);
 	PP->bUnbound = true;
 	PP->Settings.bOverride_BloomIntensity = true;
-	PP->Settings.BloomIntensity = 0.75f;
 	PP->Settings.bOverride_VignetteIntensity = true;
-	PP->Settings.VignetteIntensity = 0.55f;
 	// Exposition fixe : sinon l'adaptation automatique éclaircit le donjon jusqu'à le rendre pâle.
 	PP->Settings.bOverride_AutoExposureMinBrightness = true;
 	PP->Settings.AutoExposureMinBrightness = 1.f;
 	PP->Settings.bOverride_AutoExposureMaxBrightness = true;
 	PP->Settings.AutoExposureMaxBrightness = 1.f;
 	PP->Settings.bOverride_AutoExposureBias = true;
-	PP->Settings.AutoExposureBias = 0.f;
 	// Pas de flou de mouvement : il efface les empreintes de la pâte sur tout ce qui bouge vite.
 	PP->Settings.bOverride_MotionBlurAmount = true;
 	PP->Settings.MotionBlurAmount = 0.f;
 	PP->Settings.bOverride_ColorSaturation = true;
-	PP->Settings.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.f);
+	ApplyLight();
 	PP->RegisterComponent();
+	Sky->RegisterComponent();
+	Fog->RegisterComponent();
+	Moon->RegisterComponent();
 
 	// Les braseros éclairent la map ; seuls les deux premiers de chaque salle projettent des ombres (coût : on ne voit qu'une salle ou deux).
 	// En éclairage allégé (Steam Deck) aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
@@ -545,6 +557,7 @@ void AArcArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
+	if (LightVersion != ArcLumiere::Version && PP) ApplyLight();
 	MoveDoors(DeltaSeconds);
 	// la flamme garde ses 20 poses par seconde ; la lumière, elle, varie à chaque image, sans marches
 	PoseWait -= DeltaSeconds;
@@ -562,7 +575,7 @@ void AArcArena::Tick(float DeltaSeconds)
 		{
 			// lent, faible, et jamais deux feux ensemble : plusieurs lumières rapides se recouvraient et tout le sol papillotait
 			const float F = 0.05f * FMath::Sin(Time * (2.1f + 0.13f * (i % 7)) + i * 2.4f) + 0.025f * FMath::Sin(Time * (5.3f + 0.21f * (i % 5)) + i * 4.1f);
-			Flames[i]->SetIntensity(FlameBase[i] * (0.9f + F * FlameFlicker[i]));
+			Flames[i]->SetIntensity(ArcLumiere::Torches * FlameBase[i] * (0.9f + F * FlameFlicker[i]));
 		}
 	}
 }
@@ -687,47 +700,37 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Stone = FLinearColor(0.32f, 0.36f, 0.42f); R.Wall = FLinearColor(0.12f, 0.14f, 0.2f);
 		R.Moss = FLinearColor(0.7f, 0.76f, 0.82f); R.Wood = FLinearColor(0.25f, 0.22f, 0.22f);
 		R.Bone = FLinearColor(0.85f, 0.88f, 0.9f);
-		R.Fog = FLinearColor(0.25f, 0.32f, 0.45f); R.Flame = FLinearColor(1.f, 0.6f, 0.28f);
-		R.Moon = FLinearColor(0.75f, 0.85f, 1.f); R.Sky = FLinearColor(0.6f, 0.72f, 1.f);
-		R.FogDensity = 0.05f; R.MoonIntensity = 4.f;
 		break;
 	case 2: // Forge noyée : roche brûlée, braises, brume rouge
 		R.Name = TEXT("La Forge noyée");
 		R.Stone = FLinearColor(0.16f, 0.11f, 0.09f); R.Wall = FLinearColor(0.08f, 0.05f, 0.04f);
 		R.Moss = FLinearColor(0.18f, 0.16f, 0.15f); R.Wood = FLinearColor(0.2f, 0.12f, 0.07f);
 		R.Bone = FLinearColor(0.7f, 0.6f, 0.48f);
-		R.Fog = FLinearColor(0.25f, 0.09f, 0.04f); R.Flame = FLinearColor(1.f, 0.4f, 0.1f);
-		R.Moon = FLinearColor(1.f, 0.72f, 0.58f); R.Sky = FLinearColor(0.6f, 0.42f, 0.36f);
-		R.FogDensity = 0.03f; R.MoonIntensity = 3.f;
 		break;
 	case 3: // Galerie des portraits : tapis, bougies, lune par les grillages
 		R.Name = TEXT("La Galerie des portraits");
 		R.Stone = FLinearColor(0.2f, 0.17f, 0.18f); R.Wall = FLinearColor(0.12f, 0.09f, 0.11f);
 		R.Moss = FLinearColor(0.2f, 0.18f, 0.2f); R.Wood = FLinearColor(0.3f, 0.18f, 0.1f);
 		R.Bone = FLinearColor(0.82f, 0.75f, 0.62f);
-		R.Fog = FLinearColor(0.12f, 0.09f, 0.16f); R.Flame = FLinearColor(1.f, 0.62f, 0.27f);
-		R.Moon = FLinearColor(0.7f, 0.65f, 1.f); R.Sky = FLinearColor(0.6f, 0.55f, 0.85f);
-		R.FogDensity = 0.03f; R.MoonIntensity = 3.f;
 		break;
 	case 4: // Sommet : à ciel ouvert, pleine lune
 		R.Name = TEXT("Le Sommet de la tour");
 		R.Stone = FLinearColor(0.18f, 0.19f, 0.23f); R.Wall = FLinearColor(0.1f, 0.1f, 0.13f);
 		R.Moss = FLinearColor(0.15f, 0.18f, 0.18f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
 		R.Bone = FLinearColor(0.85f, 0.8f, 0.7f);
-		R.Fog = FLinearColor(0.12f, 0.17f, 0.3f); R.Flame = FLinearColor(1.f, 0.5f, 0.18f);
-		R.Moon = FLinearColor(0.7f, 0.8f, 1.f); R.Sky = FLinearColor(0.5f, 0.62f, 1.f);
-		R.FogDensity = 0.02f; R.MoonIntensity = 5.f;
 		break;
 	default: // Égouts engloutis
 		R.Name = TEXT("Les Égouts engloutis");
 		R.Stone = FLinearColor(0.15f, 0.15f, 0.16f); R.Wall = FLinearColor(0.09f, 0.085f, 0.09f);
 		R.Moss = FLinearColor(0.11f, 0.16f, 0.07f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
 		R.Bone = FLinearColor(0.78f, 0.72f, 0.6f);
-		R.Fog = FLinearColor(0.08f, 0.11f, 0.16f); R.Flame = FLinearColor(1.f, 0.55f, 0.2f);
-		R.Moon = FLinearColor(0.62f, 0.72f, 1.f); R.Sky = FLinearColor(0.55f, 0.65f, 0.9f);
-		R.FogDensity = 0.035f; R.MoonIntensity = 3.f;
 		break;
 	}
+	// la lumière de chaque étage est dans ArcJeuCore.h : Benjamin peut la changer dans Unreal
+	const ArcLumiere::FEtage& E = ArcLumiere::Etages[R.Kind];
+	auto Color = [](const float (&C)[3]) { return FLinearColor(C[0], C[1], C[2]); };
+	R.Fog = Color(E.FogColor); R.Flame = Color(E.Flame); R.Moon = Color(E.MoonColor); R.Sky = Color(E.SkyColor);
+	R.FogDensity = E.FogDensity; R.MoonIntensity = E.MoonForce;
 	return R;
 }
 

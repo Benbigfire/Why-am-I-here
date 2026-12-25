@@ -1,5 +1,6 @@
 #include "ArcLave.h"
 #include "ArcArena.h"
+#include "ArcBossCore.h"
 #include "ArcCharacterBase.h"
 #include "ArcClay.h"
 #include "ArcDeck.h"
@@ -17,17 +18,10 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
-/** Nommé : les fichiers sont compilés ensemble. */
+/** Nommé : les fichiers sont compilés ensemble. Les dégâts sont dans ArcBossCore.h. */
 namespace Lave
 {
 	const FLinearColor Ember(1.f, 0.42f, 0.06f);
-
-	// ----- Réglages -----
-	constexpr float BurnEvery = 0.5f;
-	constexpr float BurnDamage = 9.f;     // à chaque demi-seconde les pieds dedans
-	constexpr float WindDamage = 8.f, WindPush = 900.f;
-	constexpr float FireDamage = 20.f, FirePush = 350.f;
-	constexpr float JumpOver = 90.f;      // au-dessus de l'onde, elle passe dessous
 
 	enum EPiece { Flaque, Croute, Goutte, Bassin, Jet, Flamme, Vent, Nombre };
 }

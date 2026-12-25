@@ -35,7 +35,7 @@ namespace ArcForge
 
 	float WarnOf(EMove M, bool bFire)
 	{
-		const float K = bFire ? FireHaste : 1.f;
+		const float K = bFire ? FireHaste() : 1.f;
 		return IsSweep(M) ? SweepWarn * K : M == EMove::Ecrase ? SlamWarn * K : M == EMove::Pied ? KickWarn / (bFire ? FireRate : 1.f) : M == EMove::Enclume ? BlowWarn : M == EMove::Colere ? RageWarn : 0.f;
 	}
 
@@ -164,8 +164,9 @@ namespace ArcForge
 		Strike = {}; Strike.Here = Here; Strike.Yaw = Aim;
 		if (KickCd <= 0.f && Dist > KickNear && Dist < KickFar)
 		{
-			KickCd = Rnd() < KickChance ? KickEvery : 5.f; // le plus souvent il y renonce, et on ne s'y attend jamais
-			if (KickCd == KickEvery)
+			const bool bKick = Rnd() < KickChance; // le plus souvent il y renonce, et on ne s'y attend jamais
+			KickCd = bKick ? KickEvery : 5.f;
+			if (bKick)
 			{
 				const FPt To = M.Safe(Ahead(Prey, Aim + 180.f, 150.f), Body);
 				LeapFrom = Here; LeapTo = To;
@@ -189,7 +190,7 @@ namespace ArcForge
 			Strike.M = bLastG ? EMove::BalaieD : EMove::BalaieG; bLastG = !bLastG;
 			Begin(Strike.M, WarnOf(Strike.M, bFire), O);
 			Rest = SweepRest * (bFire ? 0.6f / FireRate : 1.f);
-			Combo = Combo > 0 ? 0 : 1;
+			++Combo;
 		}
 	}
 
@@ -268,9 +269,10 @@ namespace ArcForge
 			O.Yaw = T < 1.f ? Heading(LeapFrom, LeapTo) : Strike.Yaw;
 		}
 		if (!bHit && Age >= Warn) { bHit = true; O.bHit = true; }
-		if (Age >= Warn + Rest || (Combo == 1 && IsSweep(Move) && Age >= Warn + 0.35f / (bFire ? FireRate : 1.f)))
+		const bool bMore = Combo > 0 && Combo < SweepsInRow && IsSweep(Move);
+		if (Age >= Warn + Rest || (bMore && Age >= Warn + 0.35f / (bFire ? FireRate : 1.f)))
 		{
-			const bool bAgain = Combo == 1 && IsSweep(Move) && bPrey && Gap(Here, Prey) < SweepRange - 30.f;
+			const bool bAgain = bMore && bPrey && Gap(Here, Prey) < SweepRange - 30.f;
 			Move = EMove::Marche;
 			Wait = bAgain ? 0.f : bFire ? FirePause / FireRate : Pause;
 			if (!bAgain) Combo = 0;

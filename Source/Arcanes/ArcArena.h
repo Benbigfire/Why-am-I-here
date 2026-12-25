@@ -120,6 +120,7 @@ private:
 	void ShowRoom(int32 Room);
 	void BuildThemeDecor();
 	void BuildLighting();
+	void ApplyLight();
 	void SpawnWaters();
 
 	/** Le dessous des pavés, salle par salle. */
@@ -175,11 +176,26 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Flames;
 
+	UPROPERTY()
+	TObjectPtr<class UDirectionalLightComponent> Moon;
+
+	UPROPERTY()
+	TObjectPtr<class USkyLightComponent> Sky;
+
+	UPROPERTY()
+	TObjectPtr<class UExponentialHeightFogComponent> Fog;
+
+	UPROPERTY()
+	TObjectPtr<class UPostProcessComponent> PP;
+
+	int32 LightVersion = 0;
+
 	FArcFloorTheme Th;
 	FRandomStream Rng;
 
 	TArray<float> FlameBase;
 	TArray<float> FlameFlicker;
+	TArray<bool> FlameOfFloor;
 	float PoseWait = 0.f;
 	float Time = 0.f;
 };

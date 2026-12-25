@@ -63,6 +63,8 @@ public:
 	AArcMonster();
 
 	static const FArcMonsterDef& Def(EArcMonsterKind K);
+	/** Change la vie, la vitesse et les dégâts d'une espèce : ArcReglages y met les choix de Benjamin. Vaut pour ceux qui apparaissent ensuite. */
+	static void Regler(EArcMonsterKind K, float Health, float Speed, float Damage);
 	static bool ParseKind(const FString& S, EArcMonsterKind& Out);
 	/** Serveur : fait apparaître un monstre, avec bonus de manche. */
 	static AArcMonster* SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float HealthMul = 1.f, float DamageMul = 1.f, ArcPack::EMood Mood = ArcPack::EMood::Chasse, TSubclassOf<AArcMonster> Class = nullptr);

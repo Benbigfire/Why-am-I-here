@@ -208,7 +208,7 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 			}
 			return;
 		}
-		Duration *= 0.4f;
+		Duration *= ArcBalance::BossHold;
 		SteadyUntil = T + Duration + ArcBalance::BossSteady;
 	}
 	// pour un ennemi, le logo au-dessus de lui suffit

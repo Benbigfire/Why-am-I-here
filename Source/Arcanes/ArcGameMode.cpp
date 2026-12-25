@@ -1,5 +1,5 @@
 #include "ArcGameMode.h"
-#include "ArcBalanceCore.h"
+#include "ArcJeuCore.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
@@ -133,13 +133,13 @@ FVector AArcGameMode::ReturnPoint(int32 Slot, const AArcHero* Self) const
 float AArcGameMode::HealthScale() const
 {
 	const int32 R = GS() ? GS()->Round : 1;
-	return ArcBalance::FoeHealth(R, NumHeroes(false));
+	return ArcBalance::FoeHealth(R, NumHeroes(false)) * ArcJeu::FoeLife;
 }
 
 float AArcGameMode::DamageScale() const
 {
 	const int32 R = GS() ? GS()->Round : 1;
-	return ArcBalance::FoeDamage(R);
+	return ArcBalance::FoeDamage(R) * ArcJeu::FoeDamage;
 }
 
 TArray<AArcHero*> AArcGameMode::Heroes() const
@@ -230,7 +230,7 @@ void AArcGameMode::StartRound(int32 N)
 		return;
 	}
 	G->Phase = EArcPhase::Fight;
-	const int32 Count = ArcBalance::FoeCount(N, NumHeroes(false));
+	const int32 Count = ArcJeu::FoeCount(N, NumHeroes(false));
 	Queue.Reset();
 	for (int32 i = 0; i < Count; ++i) Queue.Add(RollKind());
 	if (ArcBalance::HasOgre(N)) Queue.Add(EArcMonsterKind::Ogre);
@@ -250,10 +250,8 @@ void AArcGameMode::StartBoss()
 	UWorld* W = GetWorld();
 	G->Phase = EArcPhase::Boss;
 	Queue.Reset();
-	// Points de vie voulus pour un héros seul, étage par étage ; +45 % par joueur de plus, +60 % à chaque nouvelle tour.
-	const float Lives[] = { 8400.f, 8400.f, 13600.f, 4200.f, 24600.f }; // étage 4 : la mesure des toiles du peintre, qui a son propre multiplicateur (Peintre::LifeBoost)
 	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
-	const float Life = Lives[FMath::Clamp(Kind, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5));
+	const float Life = ArcBalance::BossLife(Kind, NumHeroes(false), (FMath::Max(1, G->Floor) - 1) / 5);
 	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };
 	const float DM = ArcBalance::BossDamage(G->Round) * ArcBalance::BossMight(Kind); // les coups des boss montent deux fois moins vite que ceux des monstres
 	AArcMonster* B = nullptr;
@@ -317,7 +315,7 @@ void AArcGameMode::StartBoss()
 	G->Boss = B;
 	G->BossName = B ? B->GetDisplayName() : FString();
 	// quelques sbires pour l'ambiance
-	for (int32 i = 0; i < 4 + NumHeroes(false); ++i) Queue.Add(EArcMonsterKind::Gobelin);
+	for (int32 i = 0; i < ArcBalance::BossMinions + NumHeroes(false); ++i) Queue.Add(EArcMonsterKind::Gobelin);
 	SpawnCd = 4.f;
 }
 
@@ -329,7 +327,7 @@ void AArcGameMode::SpawnFromQueue()
 	{
 		if (!It->IsDead() && !It->IsServant()) ++Alive;
 	}
-	const int32 Burst = FMath::Min3(ArcBalance::Burst(NumHeroes(false)), Queue.Num(), FMath::Max(0, ArcBalance::MaxAlive(GS() ? GS()->Round : 1, NumHeroes(false)) - Alive));
+	const int32 Burst = FMath::Min3(ArcBalance::Burst(NumHeroes(false)), Queue.Num(), FMath::Max(0, ArcJeu::MaxAlive(GS() ? GS()->Round : 1, NumHeroes(false)) - Alive));
 	const int32 Room = GS() ? GS()->Room : 0;
 	const TArray<FVector> Land = AArcArena::MonsterSpawns(Room);
 	const TArray<FVector> Water = AArcArena::WaterSpawns(Room);
@@ -413,8 +411,8 @@ void AArcGameMode::EndRound()
 
 	UArcRelicBag::PayAll(GetWorld(), ArcShop::CoinRound);
 
-	// butin : un objet par héros, près de la sortie
-	const int32 N = FMath::Max(1, NumHeroes(false));
+	// butin : un objet par héros (ou plus, au choix de Benjamin), près de la sortie
+	const int32 N = FMath::Max(1, NumHeroes(false)) * ArcJeu::RoomItems;
 	for (int32 i = 0; i < N; ++i)
 	{
 		DropRandomItem(AArcArena::LootCenter(G->Room) + FRotator(0.f, i * 360.f / N, 0.f).Vector() * (N > 1 ? 130.f : 0.f), false);
@@ -433,7 +431,7 @@ void AArcGameMode::EndRound()
 		}
 		else
 		{
-			H->Heal(H->GetMaxHealth() * 0.4f);
+			H->Heal(H->GetMaxHealth() * ArcJeu::RoomHeal);
 		}
 	}
 	// le niveau et ses cartes attendent la porte (UpdatePassage) : on ne choisit rien au milieu de la salle
@@ -662,7 +660,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 		AController* C = H->GetController();
 		if (!C) continue;
 		double* At = RespawnAt.Find(C);
-		if (!At) { RespawnAt.Add(C, T + 12.0); continue; }
+		if (!At) { RespawnAt.Add(C, T + ArcJeu::RespawnTime); continue; }
 		if (T >= *At)
 		{
 			H->Revive(ReturnPoint(H->PlayerSlot, H));

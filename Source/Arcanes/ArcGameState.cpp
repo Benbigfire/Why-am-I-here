@@ -5,6 +5,7 @@
 #include "ArcEssaiAth.h"
 #include "ArcHUD.h"
 #include "ArcArena.h"
+#include "ArcReglages.h"
 #include "ArcCharacterBase.h"
 #include "ArcWater.h"
 #include "ArcElements.h"
@@ -52,6 +53,7 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 void AArcGameState::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
+	UArcReglages::AppliquerTout(); // sur chaque machine : les annonces au sol et les animations s'en servent aussi
 	if (!HasAuthority()) return; // les clients reçoivent la graine
 	// avant l'arrivée du premier joueur : son point de réveil dépend du plan
 	MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);

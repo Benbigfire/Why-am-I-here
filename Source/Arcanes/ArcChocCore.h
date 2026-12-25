@@ -26,7 +26,7 @@ namespace ArcChoc
 	constexpr FRule Small{ 0.f, 0.40f, 1.1f, 1.f, 1.f, 1.f, 1.f };
 	constexpr FRule Big{ 0.12f, 0.55f, 1.8f, 2.f, 1.5f, 1.5f, 0.10f };
 	constexpr FRule Hero{ 0.04f, 0.25f, 2.5f, 1.f, 1.f, 0.6f, 0.20f };
-	constexpr FRule Boss{ 0.12f, 1.60f, 7.f, 1.5f, 2.f, 4.f, 0.02f }; // Steady : la valeur de ArcBalance::BossSteady
+	inline FRule Boss{ 0.12f, 1.60f, 7.f, 1.5f, 2.f, 4.f, 0.02f }; // Steady : la valeur de ArcBalance::BossSteady
 
 	constexpr float BigRadius = 42.f;     // à partir de cette carrure, un ennemi est « gros » (armure, ogre, champions)
 	constexpr float ParryShare = 0.03f;   // une parade parfaite contre un boss : le quart de sa jauge

@@ -16,20 +16,28 @@ namespace ArcBalance
 	constexpr float SpellPower = 1.f / 0.35f;
 
 	/** Après un étourdissement, un gel ou une danse, un boss y résiste pendant ce temps (s) : Benjamin veut 5 à 7 secondes, pour qu'on ne répète pas les mêmes sorts. */
-	constexpr float BossSteady = 7.f;
+	inline float BossSteady = 7.f;
 
 	/**
 	 * Force des coups d'un boss, selon l'étage dans la tour (0 à 4) : Benjamin veut 2 à 3 fois plus, sauf la pieuvre, le tout premier, trop forte pour lui : 30 % de moins.
 	 * La forge et Vorgath frappaient déjà le plus fort : 2 fois, pour qu'aucun coup ne tue d'un seul coup un héros en pleine vie.
 	 * Elle passe par DamageMul, une seule fois : ne pas la remettre dans les dégâts d'un coup, ReceiveHit l'applique déjà.
 	 */
-	inline float BossMight(int Kind) { return Kind <= 0 ? 0.7f : Kind == 2 || Kind == 4 ? 2.f : 2.5f; }
+	inline float Might[5] = { 0.7f, 2.5f, 2.f, 2.5f, 2.f };
+	inline float BossMight(int Kind) { return Might[std::clamp(Kind, 0, 4)]; }
 
-	/** Rayons d'attaque des boss (demande de Benjamin : +30 %). Pas la pieuvre ; les toiles du peintre ont leur propre Bigger. */
-	constexpr float BossReach = 1.3f;
+	/** Vie de chaque boss pour un héros seul, étage par étage. Étage 4 : ses toiles ont la leur (Peintre, dans ArcBossCore.h), que BossLife ne fait que multiplier. */
+	inline float Lives[5] = { 8400.f, 8400.f, 13600.f, 1.f, 24600.f };
+	inline float LifePerMate = 0.45f, LifePerTower = 0.6f; // en plus par joueur, et à chaque nouvelle tour
+	inline float BossLife(int Kind, int Heroes, int Tower)
+	{
+		return Lives[std::clamp(Kind, 0, 4)] * (1.f + LifePerMate * std::max(0, Heroes - 1)) * (1.f + LifePerTower * Tower);
+	}
+	inline int BossMinions = 4;            // gobelins qui l'accompagnent, plus un par héros
+	inline float BossHold = 0.4f;          // un boss reste étourdi, gelé ou dansant cette part de la durée normale
 
 	/** Part des dégâts qu'un boss ne reçoit pas ; les toiles du peintre résistent davantage. Rien pour la pieuvre. */
-	constexpr float BossArmor = 0.15f, CanvasArmor = 0.27f;
+	inline float BossArmor[5] = { 0.f, 0.15f, 0.15f, 0.15f, 0.15f }, CanvasArmor = 0.27f;
 
 	/**
 	 * Les coups de boss qui tombent ensemble sur un héros (poing et bombes, marteau et lave) ne s'additionnent pas : pendant BlowWindow
@@ -62,7 +70,7 @@ namespace ArcBalance
 		float AliveFirst = 10.f;    // ennemis debout en même temps, pour un héros seul, à la première salle
 		float AliveLast = 13.f;     // et à la dernière
 	};
-	inline constexpr FTuning Game{};
+	inline FTuning Game{}; // ArcReglages y écrit les choix de Benjamin
 
 	/**
 	 * Profondeur dans la tour, sur l'échelle de réglage de toutes les courbes : l'étage F va de 4F-3 (première salle)

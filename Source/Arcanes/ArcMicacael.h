@@ -56,6 +56,7 @@ private:
 	void Answer();
 	void Throw();
 	void StartPunch(AArcCharacterBase* Prey);
+	bool IsSmash() const;
 	void LandPunch();
 	void StartScream();
 	void LandScream();
@@ -107,8 +108,6 @@ public:
 
 	/** Serveur. */
 	static void Launch(UWorld* W, const FVector& A, const FVector& B, float InFlight, bool bInChocolate, float InDamage, AArcCharacterBase* By);
-
-	static constexpr float StinkRadius = 247.f;
 
 private:
 	void Land();

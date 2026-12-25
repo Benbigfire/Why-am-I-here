@@ -31,6 +31,7 @@ protected:
 	virtual bool HoldsFirm() const override { return Super::HoldsFirm() || !bSurfaced; }
 
 private:
+	float GroupLife() const;
 	void SummonTentacle(AArcCharacterBase* Near);
 	void SetSurfaced(bool b);
 

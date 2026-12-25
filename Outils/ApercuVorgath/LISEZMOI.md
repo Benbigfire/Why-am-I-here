@@ -18,5 +18,5 @@ Le rendu demande three (`npm i three`), playwright avec Chromium, et ffmpeg.
 dans la salle voisine, si Vorgath reste planté plus de 3 secondes au sol, ou si la caméra perd un héros, ou le cache derrière la barre de vie, en montrant la tête du dragon (`Source/Arcanes/ArcBossFrame.h`).
 Un mot de plus à `film` garde l'ancienne caméra, pour comparer.
 
-Réglages : en haut de `ArcVorgathCore.h` (temps au sol, vitesses, portées, alertes). Les dégâts sont dans `ArcBosses.cpp`
+Réglages : en haut de `ArcVorgathCore.h` (temps au sol, vitesses, portées, alertes). Les dégâts sont dans `ArcBossCore.h`
 (`Strike` et `TickBreath`). Une alerte changée ici suit toute seule dans l'animation et dans l'annonce au sol.

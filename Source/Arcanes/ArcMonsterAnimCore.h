@@ -6,6 +6,8 @@
 // Angles en degrés : Pitch > 0 penche vers l'avant, Yaw > 0 tourne vers sa droite, Roll > 0 penche vers sa droite.
 #pragma once
 
+#include <vector>
+
 namespace ArcMAnim
 {
 	/** Même ordre que EArcMonsterKind ; Danseur, à la fin, n'est pas une espèce : c'est le serviteur de la Danse macabre. */
@@ -132,13 +134,50 @@ namespace ArcMAnim
 		float DeathTime = 2.5f;      // durée avant la disparition du corps
 	};
 
+	/**
+	 * Une pose ajoutée par-dessus un geste. At : moment, en parts de l'élan (0 : début, 1 : impact, 2 : fin).
+	 * Entre deux poses du même morceau, il passe en douceur de l'une à l'autre ; il part de sa place et y revient tout seul.
+	 */
+	struct FKey
+	{
+		float At = 0.5f;
+		EPiece Piece = EPiece::Corps;
+		float Pitch = 0.f, Yaw = 0.f, Roll = 0.f;
+		float X = 0.f, Y = 0.f, Z = 0.f;
+		float Size = 1.f;
+	};
+
+	/** Ce que Benjamin a changé à un geste (page Animations des paramètres). Tel quel, il ne change rien. */
+	struct FStyle
+	{
+		float Reach = 1.f;    // ampleur du geste
+		float Back = 1.f;     // vitesse du retour, après l'impact
+		int Face = -1;        // expression pendant le geste ; -1 : celle prévue
+		std::vector<FKey> Keys;
+	};
+
+	/** Ce geste a-t-il été fait pour ce corps ? */
+	bool Belongs(EAct Act, EKind Kind);
+	/** Un même corps sait-il faire ces deux gestes ? */
+	bool SameOwner(EAct A, EAct B);
+
+	/** Le geste joué à la place d'un autre (Aucun : lui-même), et sa façon. ArcReglages y écrit les choix de Benjamin. */
+	struct FGesture { EAct Played = EAct::Aucun; FStyle Style; };
+	constexpr int NbActs = int(EAct::ForgeColere) + 1, NbKinds = int(EKind::Danseur) + 1;
+	inline FGesture Gestures[NbActs];
+	/** L'attaque normale est la même action pour tous les petits ennemis : une façon par espèce. */
+	inline FStyle Attacks[NbKinds];
+	/** Geste que le boss répète en boucle, pour l'essayer (Aucun : rien). */
+	inline EAct Rehearsed = EAct::Aucun;
+	inline float RehearsedWindup = 1.f;
+
 	class FAnimator
 	{
 	public:
 		/** Seed : un nombre par individu, pour que deux gobelins ne bougent jamais ensemble. */
 		void Init(EKind InKind, unsigned int Seed);
 		/** Démarre une action. Windup = temps avant l'impact ; Age = temps déjà écoulé (retard du réseau). */
-		void Play(EAct Act, float Windup, float Age = 0.f);
+		void Play(EAct Act, float Windup, float Age = 0.f, const FStyle& InStyle = FStyle());
 		/** Coup reçu. Strength de 0 à 1. */
 		void Hurt(float Strength);
 		void Update(const FInput& In);
@@ -169,6 +208,8 @@ namespace ArcMAnim
 
 		void Simulate(const FInput& In);
 		void Evaluate(const FInput& In);
+		void Gesture(const FInput& In);
+		void Restyle(const FInput& In);
 		void Finish();
 		FLayer& L(EPiece P) { return Layers[int(P)]; }
 		FStrike Strike(EAct Act, float Hold, float Recover) const;
@@ -215,6 +256,8 @@ namespace ArcMAnim
 		float FallFrom = 0.f;
 		EAct Act = EAct::Aucun;
 		float ActAge = 0.f, ActWindup = 0.5f;
+		FStyle Style;
+		bool bNoGag = false;   // pendant la mesure d'un geste : pas de petites manies
 		float HurtAge = 100.f, HurtPower = 0.f;
 		float StunAge = 0.f, StunW = 0.f, DanceAge = 0.f, DanceW = 0.f, SleepW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
 		EBoss Boss = EBoss::Normal;

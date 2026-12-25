@@ -1,4 +1,5 @@
 #include "ArcPeintre.h"
+#include "ArcBossCore.h"
 #include "ArcGalerie.h"
 #include "ArcMonsterAnim.h"
 #include "ArcArena.h"
@@ -11,27 +12,10 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 
-/** Nommé : les fichiers sont compilés ensemble. */
+/** Nommé : les fichiers sont compilés ensemble. Les réglages sont dans ArcBossCore.h. */
 namespace Peintre
 {
 	const FLinearColor Ink(1.f, 0.72f, 0.3f);
-
-	// ----- Réglages demandés par Benjamin -----
-	constexpr float ThirdOfOctopus = 1.f / 3.f;  // le cavalier et le Cri : le tiers de la vie de la pieuvre
-	constexpr float CopyOfOctopus = 0.7f;        // sa copie : 70 %
-	constexpr float LifeBoost = 2.f;             // après sa partie du 24 décembre : le double de vie pour tout le combat
-	constexpr float OwnLife = 74.f;              // lui : 74 points de vie (avant LifeBoost), quel que soit le groupe
-	constexpr int32 HitMin = 1, HitMax = 3;      // et des coups de 1 à 3
-
-	constexpr float HelloTime = 2.2f;
-	constexpr float AngryTime = 2.6f;
-	constexpr float BetweenWaves = 1.8f;
-	constexpr float LeapWarning = 0.9f;
-	constexpr float LeapTime = ArcMAnim::LeapTime;
-	constexpr float Bigger = 1.3f;               // ses coups aussi : 30 % plus gros
-	constexpr float KickRange = 170.f * Bigger, KickAngle = 70.f;
-	constexpr float StrokeRange = 190.f * Bigger, StrokeAngle = 90.f;
-	constexpr float StrikeWarning = 0.5f;
 
 	const FLinearColor& JetColor(int32 Canvas)
 	{
@@ -53,7 +37,7 @@ void AArcPeintre::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AArcPeintre, Since);
 }
 
-AArcPeintre* AArcPeintre::Open(UWorld* W, float InOctopusLife, float InBossDamage, float InFoeHealth, float InFoeDamage, int32 InHeroes)
+AArcPeintre* AArcPeintre::Open(UWorld* W, float InGroupLife, float InBossDamage, float InFoeHealth, float InFoeDamage, int32 InHeroes)
 {
 	const FArcMonsterDef& D = Def(EArcMonsterKind::Peintre);
 	const FTransform Balcony = AArcArena::BalconySpot();
@@ -62,10 +46,10 @@ AArcPeintre* AArcPeintre::Open(UWorld* W, float InOctopusLife, float InBossDamag
 	const FTransform T(Balcony.GetRotation(), Balcony.GetLocation() + Room * 110.f + FVector(0, 0, 30.f + D.HalfHeight));
 	AArcPeintre* P = W->SpawnActorDeferred<AArcPeintre>(AArcPeintre::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!P) return nullptr;
-	P->HealthMul = Peintre::OwnLife * Peintre::LifeBoost / D.Health;
+	P->HealthMul = Peintre::OwnLife / D.Health;
 	P->DamageMul = 1.f;
 	P->bBoss = true;
-	P->OctopusLife = InOctopusLife;
+	P->GroupLife = InGroupLife;
 	P->BossMul = InBossDamage;
 	P->FoeHealthMul = InFoeHealth;
 	P->FoeDamageMul = InFoeDamage;
@@ -280,11 +264,11 @@ void AArcPeintre::Wake()
 		SpawnWave(0);
 		return;
 	}
-	struct FWho { EArcMonsterKind K; UClass* Class; const TCHAR* Name; float Part; };
+	struct FWho { EArcMonsterKind K; UClass* Class; const TCHAR* Name; float Life; };
 	const FWho All[] = {
-		{ EArcMonsterKind::Cavalier, AArcCavalier::StaticClass(), TEXT("Le Cavalier"), Peintre::ThirdOfOctopus },
-		{ EArcMonsterKind::Cri, AArcCri::StaticClass(), TEXT("Le Cri"), Peintre::ThirdOfOctopus },
-		{ EArcMonsterKind::Copie, AArcCopie::StaticClass(), TEXT("Autoportrait du peintre"), Peintre::CopyOfOctopus },
+		{ EArcMonsterKind::Cavalier, AArcCavalier::StaticClass(), TEXT("Le Cavalier"), Peintre::RiderLife },
+		{ EArcMonsterKind::Cri, AArcCri::StaticClass(), TEXT("Le Cri"), Peintre::CriLife },
+		{ EArcMonsterKind::Copie, AArcCopie::StaticClass(), TEXT("Autoportrait du peintre"), Peintre::CopyLife },
 	};
 	const FWho& Who = All[FMath::Min(int32(Canvas), 2)];
 	const FArcMonsterDef& D = Def(Who.K);
@@ -292,7 +276,7 @@ void AArcPeintre::Wake()
 	const FTransform T(C.GetRotation(), FVector(At.X, At.Y, C.GetLocation().Z + D.HalfHeight + 10.f));
 	AArcPeinture* M = W->SpawnActorDeferred<AArcPeinture>(Who.Class, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!M) return;
-	M->HealthMul = OctopusLife * Who.Part * Peintre::LifeBoost / D.Health;
+	M->HealthMul = GroupLife * Who.Life / D.Health;
 	M->DamageMul = BossMul;
 	M->bBoss = true;
 	M->FinishSpawning(T);
@@ -310,14 +294,14 @@ void AArcPeintre::SpawnWave(int32 N)
 	const int32 More = Heroes - 1;
 	if (N == 0)
 	{
-		Add(EArcMonsterKind::Squelette, 2 + More / 2);
-		Add(EArcMonsterKind::Gobelin, 6 + 2 * More);
+		Add(EArcMonsterKind::Squelette, Peintre::Archers + More / 2);
+		Add(EArcMonsterKind::Gobelin, Peintre::Goblins + 2 * More);
 	}
 	else
 	{
-		Add(EArcMonsterKind::Mutant, 1 + More / 2);
-		Add(EArcMonsterKind::Follet, 2 + More / 2);
-		Add(EArcMonsterKind::Armure, 2 + More);
+		Add(EArcMonsterKind::Mutant, Peintre::Mutants + More / 2);
+		Add(EArcMonsterKind::Follet, Peintre::Wisps + More / 2);
+		Add(EArcMonsterKind::Armure, Peintre::Armors + More);
 	}
 	WaveIndex = N;
 	NextWave = 0.f;
@@ -382,7 +366,7 @@ void AArcPeintre::Brawl(float Dt)
 		H.Push = bKick ? 420.f : 0.f;
 		HitSector(StrikeYaw, bKick ? Peintre::KickRange : Peintre::StrokeRange, bKick ? Peintre::KickAngle : Peintre::StrokeAngle, H);
 		if (!bKick) if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSlash(GetActorLocation(), FRotator(0, StrikeYaw, 0).Vector(), Peintre::StrokeRange, Peintre::StrokeAngle, ArcPeint::Palette()[FMath::RandRange(0, 4)]);
-		Rest = 0.7f;
+		Rest = Peintre::StrikeRest;
 		return;
 	}
 	AArcCharacterBase* P = Prey(Dt);

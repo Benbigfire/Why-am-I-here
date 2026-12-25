@@ -6,7 +6,7 @@
 #include "ArcPerks.h"
 #include "ArcCharacterBase.h"
 #include "ArcAbilities.h"
-#include "ArcBalanceCore.h"
+#include "ArcJeuCore.h"
 #include "ArcRoomView.h"
 #include "ArcHero.generated.h"
 
@@ -238,7 +238,7 @@ private:
 	/** Applique une carte, sans refaire le kit. */
 	void TakeOffer(FName Packed);
 	void OffersChanged();
-	float DamageScale() const { return ArcBalance::LevelDamage(Level); }
+	float DamageScale() const { return ArcBalance::LevelDamage(Level) * ArcJeu::HeroDamage; }
 	FVector ClampToRange(const FVector& Aim, float Range) const;
 	void FaceTowards(const FVector& Point);
 

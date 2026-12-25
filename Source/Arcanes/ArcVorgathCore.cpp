@@ -422,7 +422,7 @@ namespace ArcVorgath
 	{
 		Rng = Seed * 2654435761u + 7u;
 		Last = EMove::Rien;
-		Busy = 0.f; Pace = 0.f; GoalCd = 0.f; Idle = 0.f;
+		Busy = 0.f; Pace = 0.f; GoalCd = 0.f; Idle = 0.f; Row = 0;
 		Wait = LandPause;
 		BreathCd = LandPause + 2.5f; // d'abord il marche
 		bWalking = true;
@@ -431,7 +431,7 @@ namespace ArcVorgath
 
 	void FBrain::Cancel()
 	{
-		Busy = 0.f; Pace = 0.f;
+		Busy = 0.f; Pace = 0.f; Row = 0;
 		Wait = std::max(Wait, 0.5f);
 	}
 
@@ -551,7 +551,10 @@ namespace ArcVorgath
 				Last = O.Start;
 				const bool bBreath = IsBreath(O.Start);
 				Busy = WarnOf(O.Start) + (bBreath ? ArcMAnim::BreathTime + BreathRest : O.Start == EMove::Morsure ? BiteRest : O.Start == EMove::Queue ? TailRest : ClawRest);
-				Wait = bHurt ? PauseHurt : Pause;
+				Row = bBreath ? 0 : Row + 1;
+				const bool bMore = !bBreath && Row < BlowsInRow;
+				Wait = bMore ? RowPause : bHurt ? PauseHurt : Pause;
+				if (!bMore) Row = 0;
 				if (bBreath) BreathCd = Busy + (bHurt ? BreathEveryHurt : BreathEvery);
 				Pace = 0.f;
 				return O;

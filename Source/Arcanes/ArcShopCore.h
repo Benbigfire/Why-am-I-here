@@ -30,9 +30,9 @@ namespace ArcShop
 	// Payer chaque monstre faisait presque doubler la bourse en haut de la tour (7 ou 8 reliques au lieu de 5).
 	constexpr int CoinKill = 0;    // un monstre, quel que soit celui qui l'a battu
 	constexpr int CoinBig = 0;     // un ogre
-	constexpr int CoinRound = 20;  // une salle terminée
-	constexpr int CoinBoss = 60;   // le maître de l'étage
-	constexpr int CoinChest = 10;  // le coffre marqué d'un X
+	inline int CoinRound = 20;     // une salle terminée
+	inline int CoinBoss = 60;      // le maître de l'étage
+	inline int CoinChest = 10;     // le coffre marqué d'un X
 
 	// Un objet qu'on porte déjà se recycle : cinq bottes en double valent à peu près une petite relique.
 	constexpr int RecycleItem = 30;

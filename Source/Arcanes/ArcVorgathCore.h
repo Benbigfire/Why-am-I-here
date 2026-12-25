@@ -13,16 +13,19 @@ namespace ArcVorgath
 	using ArcMap::FPt;
 
 	// ----- Rythme du combat -----
-	constexpr float GroundTime = 26.f;      // temps au sol : c'est là qu'on le blesse (il y passe les trois quarts du combat)
-	constexpr float SkyMin = 5.f, SkyMax = 7.f;
-	constexpr float TiredMul = 1.3f;        // dégâts reçus à bout de souffle
+	inline float GroundTime = 26.f;      // temps au sol : c'est là qu'on le blesse (il y passe les trois quarts du combat)
+	inline float SkyMin = 5.f, SkyMax = 7.f;
+	inline float TiredMul = 1.3f;        // dégâts reçus à bout de souffle
 	constexpr float LandPause = 1.6f;       // le temps d'accourir
-	constexpr float Pause = 1.1f;           // entre deux attaques ; il marche pendant ce temps
-	constexpr float PauseHurt = 0.7f;       // sous la moitié de sa vie
+	inline float Pause = 1.1f;           // entre deux attaques ; il marche pendant ce temps
+	inline float PauseHurt = 0.7f;       // sous la moitié de sa vie
+
+	inline int BlowsInRow = 1;              // coups de gueule, de griffes ou de queue à la suite, avant de souffler
+	inline float RowPause = 0.12f;          // entre deux coups d'une même suite
 
 	// ----- Déplacement au sol -----
-	constexpr float WalkSpeed = 330.f;      // un héros court à 560-620
-	constexpr float TrotSpeed = 480.f;      // sa proie est loin
+	inline float WalkSpeed = 330.f;      // un héros court à 560-620
+	inline float TrotSpeed = 480.f;      // sa proie est loin
 	constexpr float TrotFrom = 900.f;
 	constexpr float TurnRate = 100.f;       // degrés par seconde
 	constexpr float Body = 200.f;           // rayon de sa capsule
@@ -30,18 +33,18 @@ namespace ArcVorgath
 	constexpr float Close = 440.f;          // il s'arrête quand sa gueule touche sa proie
 
 	// ----- Attaques au contact -----
-	constexpr float BiteAhead = 420.f, BiteRadius = 390.f, BiteWarn = 0.8f, BiteRest = 0.6f;
-	constexpr float ClawRange = 832.f, ClawAngle = 110.f, ClawSide = 28.f, ClawWarn = 0.75f, ClawRest = 0.45f;
-	constexpr float TailRadius = 806.f, TailWarn = 1.1f, TailRest = 0.7f;
+	inline float BiteAhead = 420.f, BiteRadius = 390.f, BiteWarn = 0.8f, BiteRest = 0.6f;
+	inline float ClawRange = 832.f, ClawAngle = 110.f, ClawSide = 28.f, ClawWarn = 0.75f, ClawRest = 0.45f;
+	inline float TailRadius = 806.f, TailWarn = 1.1f, TailRest = 0.7f;
 
 	// ----- Souffles : un seul jet, qui parcourt toute la zone annoncée -----
-	constexpr float BreathWarn = 1.1f, BreathRest = 1.4f; // après, il reprend son souffle sans bouger : c'est le moment de frapper
-	constexpr float BreathRange = 1625.f, BreathNear = 150.f, BreathAngle = 100.f;
+	inline float BreathWarn = 1.1f, BreathRest = 1.4f; // après, il reprend son souffle sans bouger : c'est le moment de frapper
+	inline float BreathRange = 1625.f, BreathNear = 150.f, BreathAngle = 100.f;
 	constexpr float BreathRoom = 460.f;     // il ne crache pas le nez contre un mur
 	constexpr float BreathIdle = 1.2f;      // proie hors d'atteinte derrière un obstacle : il crache au lieu d'attendre
-	constexpr float BreathEvery = 7.f, BreathEveryHurt = 5.f;
-	constexpr float SkyWarn = 1.3f, SkyLength = 1400.f, SkyWidth = 442.f;
-	constexpr float LandRadius = 780.f;     // la chute, quand il se pose
+	inline float BreathEvery = 7.f, BreathEveryHurt = 5.f;
+	inline float SkyWarn = 1.3f, SkyLength = 1400.f, SkyWidth = 442.f;
+	inline float LandRadius = 780.f;     // la chute, quand il se pose
 
 	enum class EMove : unsigned char { Rien, Morsure, GriffeG, GriffeD, Queue, BalaieG, BalaieD };
 
@@ -155,6 +158,7 @@ namespace ArcVorgath
 
 		EMove Last = EMove::Rien;
 		float Busy = 0.f, Wait = 0.f, BreathCd = 0.f, Pace = 0.f, GoalCd = 0.f;
+		int Row = 0;            // coups déjà donnés dans la suite en cours
 		float Idle = 0.f;       // depuis combien de temps il ne peut ni avancer ni frapper
 		FPt Goal;
 		FGround Ground;

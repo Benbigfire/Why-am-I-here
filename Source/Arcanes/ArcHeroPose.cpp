@@ -785,7 +785,7 @@ namespace ArcHeroPose
 				M.At(0.12f, Freine).Face(Neutre).Rot(Corps, -4, 6, 3).Pos(BrasD, 2, 2, 14);
 				for (int I = 0; I < 6; ++I)
 				{
-					const float T = 0.30f + 0.5f * I, K = 0.45f + 0.16f * I, S = I % 2 ? -1.f : 1.f; // les temps d'ArcAbilities : BeatTime
+					const float T = 0.30f + 0.5f * I, K = 0.45f + 0.16f * I, S = I % 2 ? -1.f : 1.f; // les temps d'ArcAbilities : BeatTime (à sept notes ; avec plus de notes, le saut final tombe juste aussi)
 					M.At(T, Accelere);
 					if (I == 0) M.Hit();
 					if (I == 3) M.Face(Attaque);

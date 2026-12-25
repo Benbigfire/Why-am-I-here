@@ -23,7 +23,9 @@ struct FArcAbility
 	int32 Hits = 1;          // nombre de frappes (tourbillon x3...)
 	float Crescendo = 0.f;   // boléro : force gagnée à chaque frappe ; la dernière est le grand coup
 	float FinalBlow = 1.f;   // boléro : le grand coup, en plus du crescendo
-	static constexpr float BeatTime = 0.5f; // un temps de la musique (Art/musique/source/musiques.py : à 120)
+	/** Boléro : secondes entre deux frappes, calées sur la musique (Art/musique/source/musiques.py). Le grand coup tombe toujours à 3 s :
+	    un morceau ne dure jamais plus de 4 s, donc des notes de plus se jouent plus vite. */
+	float BeatTime() const { return 3.f / FMath::Max(1, Hits - 1); }
 
 	// Projectile
 	float Speed = 3000.f;

@@ -30,7 +30,7 @@ namespace ArcMusicData
 		{ TEXT("danse_macabre"), TEXT("macabre") },  // Saint-Saëns, Danse macabre
 		{ TEXT("berceuse"), TEXT("berceuse") },      // Brahms, la Berceuse
 		{ TEXT("bolero"), TEXT("bolero") },          // Grieg, l'antre du roi de la montagne, sur un rythme de boléro (Ravel : droits disputés)
-		{ TEXT("bolero_long"), TEXT("bolero_long") }, // le même, deux temps de plus : le grand coup tombe toujours juste
+		{ TEXT("bolero_long"), TEXT("bolero_long") }, // le même, deux temps de plus, joués plus vite : le grand coup tombe toujours juste
 		{ TEXT("echo"), TEXT("canon") },             // Pachelbel, le Canon en ré : une voix répond à l'autre
 	};
 	/** Un écho ne rejoue ni un déplacement (il jetterait le musicien au contact), ni les pouvoirs du livre, ni un autre écho. */
@@ -45,7 +45,8 @@ namespace ArcMusicData
 			return false;
 		}
 	}
-	constexpr float SoloLevel = 0.85f;
+	/** Volume de tous les morceaux du musicien. Benjamin, 2026-12-25 : 65 % moins fort (c'était 0.85). Les simples notes d'attaque ont le leur (MulticastNote). */
+	constexpr float SoloLevel = 0.3f;
 	/** Demi-tons au-dessus de la note enregistrée. Soutien : do majeur sans note qui frotte. Attaque : la mineur, avec le triton. */
 	const int32 Sweet[] = { 0, 4, 7, 9, 12 }, Sour[] = { 0, 3, 6, 7, 12 };
 	constexpr int32 NumNotes = 5;

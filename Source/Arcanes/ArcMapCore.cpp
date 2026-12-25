@@ -580,16 +580,18 @@ namespace ArcMap
 			// Un sac de décors propre à l'étage, tiré au sort sans répéter deux voisins
 			struct FBag { const char* Name; int Count; };
 			const FBag Bags[5][9] = { // tableau_4 à 6 : les photos de la maison (Art/importer_photos.py)
-				{ { "porte", 3 }, { "banniere", 5 }, { "chaines", 4 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
-				{ { "porte", 2 }, { "banniere", 3 }, { "tableau_1", 2 }, { "chaines", 4 }, { "mur_fenetre", 6 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
-				{ { "porte", 2 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
-				{ { "trophee", 4 }, { "porte", 1 }, { "tableau_1", 2 }, { "tableau_2", 3 }, { "tableau_3", 2 }, { "mur_fenetre", 6 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "porte", 3 }, { "banniere", 5 }, { "chaines", 4 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "porte", 2 }, { "banniere", 3 }, { "tableau_1", 2 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "porte", 2 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "trophee", 4 }, { "porte", 1 }, { "tableau_1", 2 }, { "tableau_2", 3 }, { "tableau_3", 2 }, { "mur_fenetre", 6 } },
 				{ { "banniere", 3 }, { "trophee", 2 } } };
 			for (const FBag& B : Bags[int(M.Kind)]) for (int n = 0; n < B.Count; ++n) for (int t = 0; t < 60; ++t)
 			{
 				if (Slots.empty()) break;
 				FSlot& S = Slots[R.Next() % Slots.size()];
 				if (S.What) continue;
+				// une photo va d'abord sur un mur qui fait face à la caméra : de côté, on ne la verrait pas
+				if (t < 50 && B.Name[0] == 't' && B.Name[1] == 'a' && B.Name[8] >= '4' && std::cos(S.Yaw * Pi / 180) > -0.6f) continue;
 				bool bTwin = false;
 				for (const FSlot& O : Slots) if (O.What && Dist(O.P, S.P) < 260 && O.What[0] == B.Name[0] && O.What[1] == B.Name[1]) bTwin = true;
 				if (bTwin && t < 50) continue;
@@ -614,7 +616,8 @@ namespace ArcMap
 			}
 			for (const FPt& O : Outlets) Put("bouche", { O.X, O.Y + (O.Y < 0 ? 4.f : -4.f) }, 0, O.Y < 0 ? 90.f : 270.f, 1.7f, ETint::Pierre);
 			// Le haut mur de la cage d'escalier se voit de toute la salle 1
-			const char* Big[] = { "banniere", M.Kind == EKind::Egouts || M.Kind == EKind::Forge ? "chaines" : "tableau_1", "banniere" };
+			const char* Pics[] = { "tableau_4", "tableau_5", "tableau_6" };
+			const char* Big[] = { "banniere", bTop ? "tableau_1" : Pics[R.I(0, 2)], "banniere" };
 			for (int k = 0; k < 3; ++k)
 			{
 				const FPt P{ M.Box[0].X1 - WallT - 6, -M.Hy + 550 + k * 850 + R.R(-60, 60) };

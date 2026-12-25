@@ -19,7 +19,7 @@ def masque(path,bas=-.12):
     d.polygon([P(x*r,z*r) for x,z in HEX],fill=255); w=.866*r; d.rectangle([*P(-1.1,1.1),*P(1.1,bas)],fill=255)
     im.putalpha(ImageChops.multiply(im.getchannel('A'),M.resize((n,n),Image.LANCZOS))); im.save(path)
 #        échelle, x, z des yeux, lacet, teinte
-HER={'guerrier':(1.42,.03,-1.42,-14,'#b8b0c8'),'mage':(1.42,-.02,-1.5,14,'#a070ff'),'clerc':(1.5,.03,-1.44,-14,'#6090ff'),'archer':(1.42,-.02,-1.42,14,'#80ff70'),'necromancien':(1.42,.02,-1.5,-14,'#40ff80'),'musicien':(1.36,.02,-1.36,-14,'#ffb050')}
+HER={'guerrier':(1.42,.03,-1.42,-14,'#b8b0c8'),'mage':(1.42,-.02,-1.5,14,'#a070ff'),'clerc':(1.5,.03,-1.44,-14,'#6090ff'),'archer':(1.42,-.02,-1.42,14,'#80ff70'),'necromancien':(1.42,.02,-1.5,-14,'#40ff80'),'musicien':(1.36,.02,-1.36,-14,'#50d8ff')}
 EX={'':'neutre','_touche':'touche','_content':'content','_mort':'mort'}
 def portrait(h,e):
     s,x,z,yaw,t=HER[h]; FC.SHOW=EX[e]; lights(t,1.05,1.2); r=(necro if h=='necromancien' else chars).__dict__[h]((x,0,z),yaw,s); r['head'].rotation_euler.x+=math.radians(-6)

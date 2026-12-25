@@ -16491,973 +16491,6 @@
    ]
   },
   {
-   "fichier": "parures/tenues_guerrier.glb",
-   "triangles_affiches": 2900,
-   "hauteur_totale_m": 0,
-   "objets": [
-    {
-     "nom": "tete_charge_1",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_charge_1",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_charge_1",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_charge_2",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_charge_2",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_charge_2",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_charge_3",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_charge_3",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_charge_3",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_charge_4",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_charge_4",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_charge_4",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_charge_5",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_charge_5",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_charge_5",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_tourbillon_1",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_tourbillon_1",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_tourbillon_1",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_tourbillon_2",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_tourbillon_2",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_tourbillon_2",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_tourbillon_3",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_tourbillon_3",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_tourbillon_3",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_tourbillon_4",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_tourbillon_4",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_tourbillon_4",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_tourbillon_5",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_tourbillon_5",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_tourbillon_5",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_marteau_1",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_marteau_1",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_marteau_1",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_marteau_2",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_marteau_2",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_marteau_2",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_marteau_3",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_marteau_3",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_marteau_3",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_marteau_4",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_marteau_4",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_marteau_4",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_marteau_5",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_marteau_5",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_marteau_5",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_cri_1",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_cri_1",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_cri_1",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_cri_2",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_cri_2",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_cri_2",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_cri_3",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_cri_3",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_cri_3",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_cri_4",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_cri_4",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_cri_4",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "tete_cri_5",
-     "parent": "tete",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      1.3234
-     ],
-     "triangles": 2900,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "corps_cri_5",
-     "parent": "corps",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 2700,
-     "visible_au_depart": false
-    },
-    {
-     "nom": "bouclier_cri_5",
-     "parent": "bouclier",
-     "pivot_parent_m": [
-      0,
-      0,
-      0
-     ],
-     "pivot_monde_m": [
-      0.6212,
-      -0.3376,
-      0.5942
-     ],
-     "triangles": 1099,
-     "visible_au_depart": false
-    }
-   ]
-  },
-  {
    "fichier": "parures/tenues_mage.glb",
    "triangles_affiches": 2900,
    "hauteur_totale_m": 0,
@@ -19394,6 +18427,973 @@
       0.0
      ],
      "triangles": 2700,
+     "visible_au_depart": false
+    }
+   ]
+  },
+  {
+   "fichier": "parures/tenues_guerrier.glb",
+   "triangles_affiches": 2900,
+   "hauteur_totale_m": 0,
+   "objets": [
+    {
+     "nom": "tete_charge_1",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_charge_1",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_charge_1",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_charge_2",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_charge_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_charge_2",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_charge_3",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_charge_3",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_charge_3",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_charge_4",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_charge_4",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_charge_4",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_charge_5",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_charge_5",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_charge_5",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_tourbillon_1",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_tourbillon_1",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_tourbillon_1",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_tourbillon_2",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_tourbillon_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_tourbillon_2",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_tourbillon_3",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_tourbillon_3",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_tourbillon_3",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_tourbillon_4",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_tourbillon_4",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_tourbillon_4",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_tourbillon_5",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_tourbillon_5",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_tourbillon_5",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_marteau_1",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_marteau_1",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_marteau_1",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_marteau_2",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_marteau_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_marteau_2",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_marteau_3",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_marteau_3",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_marteau_3",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_marteau_4",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_marteau_4",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_marteau_4",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_marteau_5",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_marteau_5",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_marteau_5",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_cri_1",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_cri_1",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_cri_1",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_cri_2",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_cri_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_cri_2",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_cri_3",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_cri_3",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_cri_3",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_cri_4",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_cri_4",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_cri_4",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "tete_cri_5",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 2900,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "corps_cri_5",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2700,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bouclier_cri_5",
+     "parent": "bouclier",
+     "pivot_parent_m": [
+      0,
+      0,
+      0
+     ],
+     "pivot_monde_m": [
+      0.6212,
+      -0.3376,
+      0.5942
+     ],
+     "triangles": 1099,
      "visible_au_depart": false
     }
    ]

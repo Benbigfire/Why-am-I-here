@@ -1,4 +1,4 @@
-﻿// Les réglages que Benjamin change lui-même, sans code : dans Unreal, Modifier > Paramètres du projet > Why Am I Here.
+// Les réglages que Benjamin change lui-même, sans code : dans Unreal, Modifier > Paramètres du projet > Why Am I Here.
 //
 //   - une page par sujet ; chaque valeur de départ est celle du jeu, et la bulle d'aide la rappelle ;
 //   - Appliquer() écrit la page dans les variables des fichiers *Core.h, que le reste du jeu lit : un changement vaut tout de suite, même en jouant ;
@@ -14,7 +14,7 @@
 #include "ArcReglages.generated.h"
 
 /** Ce que toutes les pages ont en commun. */
-UCLASS(Abstract)
+UCLASS(Abstract, config = Game, defaultconfig)
 class ARCANES_API UArcReglages : public UDeveloperSettings
 {
 	GENERATED_BODY()
@@ -62,7 +62,7 @@ protected:
 };
 
 /** Vie, force, résistance et vitesse : le haut de la page de chaque boss. */
-UCLASS(Abstract)
+UCLASS(Abstract, config = Game, defaultconfig)
 class ARCANES_API UArcReglagesBoss : public UArcReglages
 {
 	GENERATED_BODY()

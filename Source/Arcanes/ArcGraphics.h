@@ -8,7 +8,7 @@
 struct FArcGraphics
 {
 	int32 Quality = 3;     // 0 légère, 1 moyenne, 2 haute, 3 maximale
-	int32 Resolution = 0;  // 0 automatique : baisse quand le jeu ralentit ; sinon pourcentage de l'écran
+	int32 Resolution = 0;  // 0 automatique : sur PC, celle qu'Unreal choisit selon l'écran ; sur la Deck, elle baisse quand le jeu ralentit. Sinon pourcentage de l'écran
 	int32 Shadows = 3;     // 0 aucune, 1 simples, 2 belles, 3 maximales
 	bool bRichLight = true; // la lumière rebondit sur les murs (Lumen), coûteux
 	int32 MaxFps = 0;      // 0 sans limite
@@ -17,7 +17,7 @@ struct FArcGraphics
 
 	/** Relit les choix enregistrés et les applique. À appeler après ArcDeck. */
 	void Load();
-	/** Ajuste les autres réglages à une qualité d'ensemble. */
+	/** Ajuste les autres réglages à une qualité d'ensemble. Sur PC, la résolution reste au joueur. */
 	void SetQuality(int32 NewQuality);
 	/** Applique et enregistre tout. */
 	void Commit() const;
@@ -31,4 +31,5 @@ private:
 	void Apply() const;
 	void ApplyPace() const;
 	void SavePace() const;
+	void LogState() const;
 };

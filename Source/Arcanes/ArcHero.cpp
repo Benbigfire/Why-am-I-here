@@ -71,7 +71,8 @@ AArcHero::AArcHero()
 	M->RotationRate = FRotator(0, 900, 0);
 	M->bConstrainToPlane = false;
 	M->MaxAcceleration = 3000.f;
-	M->BrakingDecelerationWalking = 3000.f;
+	M->GroundFriction = WalkFriction;
+	M->BrakingDecelerationWalking = WalkBrake;
 }
 
 void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -798,7 +799,7 @@ void AArcHero::TryDodge()
 	}
 	D = D.GetSafeNormal();
 	if (D.IsNearlyZero()) D = GetActorForwardVector();
-	StartDash(D, 1700.f, 0.22f);
+	StartDash(D, DodgeRange / DodgeTime, DodgeTime);
 	bHasMoveTarget = false;
 	ArcSound::Cue(this, TEXT("roulade"), GetActorLocation());
 	ServerDodge(D);
@@ -877,7 +878,7 @@ void AArcHero::ServerDodge_Implementation(FVector Dir)
 {
 	if (!CanAct()) return;
 	CancelCast();
-	StartDash(Dir.GetSafeNormal2D(), 1700.f, 0.22f);
+	StartDash(Dir.GetSafeNormal2D(), DodgeRange / DodgeTime, DodgeTime);
 	InvulnUntil = Arc::Now(this) + 0.3;
 	Relics->OnDodge(Dir);
 }
@@ -924,7 +925,14 @@ void AArcHero::StartLeap(const FArcAbility& A, const FVector& To)
 
 void AArcHero::Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip)
 {
-	if (!HasAuthority() || Dir.IsNearlyZero() || Dist < 80.f || !IsSafeMove(GetActorLocation() + Dir * Dist)) return;
+	if (!HasAuthority() || Dir.IsNearlyZero()) return;
+	// un bassin ou un vide sur le chemin : il s'arrête un peu avant le bord
+	const FVector Me = GetActorLocation();
+	if (!IsSafeMove(Me + Dir * Dist))
+	{
+		do Dist -= 40.f; while (Dist >= 80.f && !IsSafeMove(Me + Dir * (Dist + 60.f)));
+	}
+	if (Dist < 80.f) return;
 	const float Speed = 3200.f;
 	StartDash(Dir, Speed, Dist / Speed);
 	if (!IsLocallyControlled()) ClientDash(Dir, Speed, Dist / Speed);
@@ -1327,6 +1335,19 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			++OilShots;
 			bIgnite = (OilShots % A.IgniteEvery) == 0;
 		}
+		if (A.Id == TEXT("bulles"))
+		{
+			// une bulle par ennemi, celui qu'on vise d'abord ; celles en trop partent en éventail et cherchent seules
+			const TArray<AArcCharacterBase*> Foes = ArcPerks::InFront(*this, Dir, A.Speed * A.Life * 0.8f, AimTarget);
+			for (int32 i = 0; i < FMath::Max(1, A.Count); ++i)
+			{
+				AArcCharacterBase* C = Foes.IsValidIndex(i) ? Foes[i] : nullptr;
+				FVector D = C ? (C->GetActorLocation() - Origin).GetSafeNormal() : Dir.RotateAngleAxis((i - (A.Count - 1) * 0.5f) * A.SpreadDeg, FVector::UpVector);
+				if (D.IsNearlyZero()) D = Dir;
+				AArcProjectile::Launch(W, A, Origin, D, this, DS, bIgnite, C, 0.f);
+			}
+			break;
+		}
 		for (int32 i = 0; i < FMath::Max(1, A.Count); ++i)
 		{
 			const float Off = (i - (A.Count - 1) * 0.5f) * A.SpreadDeg;
@@ -1599,11 +1620,14 @@ void AArcHero::Tick(float DeltaSeconds)
 	// Charge / roulade : vitesse imposée des deux côtés (serveur et joueur local)
 	if (DashLeft > 0.f)
 	{
-		DashLeft -= DeltaSeconds;
+		// la dernière image ne compte que pour sa part : la course a la même longueur à 30 comme à 190 images par seconde
+		constexpr float Over = 1e-4f;
+		const float Part = FMath::Min(1.f, DashLeft / FMath::Max(Over, DeltaSeconds));
+		DashLeft = DashLeft <= Over ? 0.f : FMath::Max(Over, DashLeft - DeltaSeconds);
 		UCharacterMovementComponent* M = GetCharacterMovement();
 		// un bond monte puis redescend de deux mètres, quelle que soit la distance
 		const float Up = LeapTime > 0.f ? 4.f * 200.f / LeapTime * (2.f * FMath::Clamp(DashLeft / LeapTime, 0.f, 1.f) - 1.f) : M->Velocity.Z;
-		M->Velocity = FVector(DashDir.X * DashSpeed, DashDir.Y * DashSpeed, Up);
+		M->Velocity = FVector(DashDir.X * DashSpeed * Part, DashDir.Y * DashSpeed * Part, Up);
 		SetActorRotation(FRotator(0, DashDir.Rotation().Yaw, 0));
 		if (HasAuthority() && bDashHits)
 		{
@@ -1650,9 +1674,12 @@ void AArcHero::Tick(float DeltaSeconds)
 			bDashHits = false;
 			bLeap = false;
 			LeapTime = 0.f;
-			M->Velocity = FVector(M->Velocity.X * 0.2f, M->Velocity.Y * 0.2f, M->Velocity.Z);
+			M->Velocity = FVector(0, 0, M->Velocity.Z);
 		}
 	}
+	// le frottement du sol raccourcirait la course, et plus encore quand les images sont longues
+	GetCharacterMovement()->GroundFriction = DashLeft > 0.f ? 0.f : WalkFriction;
+	GetCharacterMovement()->BrakingDecelerationWalking = DashLeft > 0.f ? 0.f : WalkBrake;
 
 	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()))
 	{

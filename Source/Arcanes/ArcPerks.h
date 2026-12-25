@@ -47,6 +47,8 @@ namespace ArcPerks
 	void Bolt(AArcHero& H, const FArcAbility& A, FVector From, AArcCharacterBase* First, float Dmg, TSet<AArcCharacterBase*>& Hit);
 	void DashEnd(AArcHero& H, const FArcAbility& A, int32 NumHit);
 
+	/** Ennemis visibles devant le héros, chacun une fois : First, puis les plus proches. */
+	TArray<AArcCharacterBase*> InFront(AArcHero& H, const FVector& Dir, float Reach, AArcCharacterBase* First);
 	/** Harpon : ramène les ennemis visés, ou tire le héros vers un boss (ou vers n'importe qui, avec le grappin). */
 	void Hook(AArcHero& H, const FArcAbility& A, const FVector& Dir, AArcCharacterBase* Aimed);
 	/** Posture : début, dégâts encaissés, coup de l'attaque de base, puis fin (appelé à chaque image). */

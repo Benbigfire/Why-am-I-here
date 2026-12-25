@@ -395,6 +395,23 @@ namespace ArcPerks
 		}
 	}
 
+	TArray<AArcCharacterBase*> InFront(AArcHero& H, const FVector& Dir, float Reach, AArcCharacterBase* First)
+	{
+		UWorld* W = H.GetWorld();
+		const FVector Me = H.GetActorLocation(), Eye = Me + FVector(0, 0, 30.f);
+		const FCollisionQueryParams P(SCENE_QUERY_STAT(ArcFrontLos), false, &H);
+		const FCollisionObjectQueryParams O(ECC_WorldStatic);
+		TArray<AArcCharacterBase*> Out;
+		if (First) Out.Add(First);
+		for (AArcCharacterBase* C : EnemiesNear(&H, W, Me, Reach))
+		{
+			const FVector L = C->GetActorLocation();
+			if (C == First || !C->IsWorthTargeting() || FVector::DotProduct((L - Me).GetSafeNormal2D(), Dir) < 0.3f) continue;
+			if (C->bBoss || !W->LineTraceTestByObjectType(Eye, L, O, P)) Out.Add(C); // sinon, derrière un mur
+		}
+		return Out;
+	}
+
 	void Hook(AArcHero& H, const FArcAbility& A, const FVector& Dir, AArcCharacterBase* Aimed)
 	{
 		UWorld* W = H.GetWorld();

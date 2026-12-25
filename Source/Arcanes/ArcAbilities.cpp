@@ -49,7 +49,7 @@ namespace
 
 			FArcAbility A1 = Make(TEXT("charge"), TEXT("Charge"), EArcForm::Dash, 7, 25, 28, TEXT("Fonce et étourdit ce qu'il percute."));
 			A1.Windup = 0.22f;
-			A1.Range = 1000; A1.Stun = 1.f; A1.Radius = 220; A1.Color = FLinearColor(0.9f, 0.8f, 0.6f);
+			A1.Range = 920; A1.Stun = 1.f; A1.Radius = 220; A1.Color = FLinearColor(0.9f, 0.8f, 0.6f);
 
 			FArcAbility A2 = Make(TEXT("tourbillon"), TEXT("Tourbillon"), EArcForm::Nova, 8, 30, 30, TEXT("Lames tournoyantes : saignement."));
 			A2.Windup = 0.28f;

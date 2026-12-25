@@ -55,7 +55,8 @@ void AArcAnge::BeginPlay()
 {
 	Super::BeginPlay();
 	if (GetNetMode() == NM_DedicatedServer) return;
-	// une figurine de 45 cm : robe, tête, auréole et deux ailes
+	// une figurine de 75 cm, pour rester lisible à la distance de la caméra : robe, tête, auréole et deux ailes
+	SetActorScale3D(FVector(1.7f));
 	const FLinearColor Creme(0.95f, 0.9f, 0.78f), Peau(0.9f, 0.62f, 0.45f);
 	ArcClay::Add(this, Look, TEXT("goutte"), FVector(0, 0, -8.f), FRotator::ZeroRotator, FVector(0.42f, 0.42f, 0.5f), Creme, 0.35f);
 	ArcClay::Add(this, Look, TEXT("boule"), FVector(2.f, 0, 16.f), FRotator::ZeroRotator, FVector(0.2f), Peau, 0.15f);
@@ -70,7 +71,7 @@ void AArcAnge::BeginPlay()
 FVector AArcAnge::Place(const AArcHero& H) const
 {
 	const float T = ArcClay::Step(Age);
-	const FVector Off(-55.f, Side ? -75.f : 75.f, 95.f + 9.f * FMath::Sin(T * 2.6f + 3.f * Side));
+	const FVector Off(-45.f, Side ? -120.f : 120.f, 100.f + 9.f * FMath::Sin(T * 2.6f + 3.f * Side));
 	return H.GetActorLocation() + FRotator(0, H.GetActorRotation().Yaw, 0).RotateVector(Off);
 }
 

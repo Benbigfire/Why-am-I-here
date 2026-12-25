@@ -113,7 +113,7 @@ public:
 	FArcPerkState PerkState;
 	/** Distance à laquelle les ennemis s'en prennent d'abord à lui (0 : comme à tout le monde). */
 	float GetLure() const { return PerkState.Stance.Perk.Lure; }
-	/** Tiré par son harpon ; frappe ce qu'il traverse, sauf Skip, déjà touché. Ne bouge pas s'il tomberait. */
+	/** Tiré par son harpon ; frappe ce qu'il traverse, sauf Skip, déjà touché. S'arrête au bord s'il tomberait. */
 	void Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip);
 
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
@@ -241,7 +241,10 @@ private:
 	/** Vrai si quelqu'un a été touché. */
 	bool MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
 	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
+	/** Course en ligne droite : exactement Speed * Duration cm, sans mur sur le chemin. */
 	void StartDash(const FVector& Dir, float Speed, float Duration);
+	static constexpr float WalkFriction = 8.f, WalkBrake = 3000.f;  // remis après chaque course
+	static constexpr float DodgeRange = 340.f, DodgeTime = 0.22f;   // roulade
 	/** Bond en cloche vers ce point (serveur et joueur local) ; l'atterrissage frappe, dans Tick. */
 	void StartLeap(const FArcAbility& A, const FVector& To);
 	static float DashTime(const FArcAbility& A) { return A.ZoneDuration > 0.f ? A.ZoneDuration : 0.3f; }

@@ -230,7 +230,13 @@ struct FFight
 		{
 			bool bIgn = A.IgniteEvery > 0 && ++Oil % A.IgniteEvery == 0;
 			for (int i = 0; i < std::max(1, A.Count); ++i) Launch(A, Me, Turned(Dir, (i - (A.Count - 1) * 0.5f) * A.SpreadDeg + R(-1.5f, 1.5f)), {}, bIgn);
-			if (!A.Perk.bOrbit) Shots[Shots.size() - 1 - A.Count / 2].Aimed = Target;
+			if (A.Id.S == "bulles")
+			{
+				// une bulle par ennemi, celui qu'on vise d'abord
+				std::vector<int> Who{ Target }; for (int i : Near(Me, A.Speed * A.Life * 0.8f)) if (i != Target && Dot((Foes[i].At - Me).Unit(), Dir) > 0.3f) Who.push_back(i);
+				for (int i = 0; i < A.Count && i < int(Who.size()); ++i) Shots[Shots.size() - A.Count + i].Aimed = Who[i];
+			}
+			else if (!A.Perk.bOrbit) Shots[Shots.size() - 1 - A.Count / 2].Aimed = Target;
 			if (A.Perk.bOrbit) for (int i = 0; i < A.Count; ++i) Shots[Shots.size() - 1 - i].Deg = 360.f * i / A.Count;
 			break;
 		}

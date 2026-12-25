@@ -1,0 +1,92 @@
+{
+"T_Boss_forge_bout": [
+-15.5,
+-23.5,
+35.5,
+47.0
+],
+"T_Boss_forge_cadre": [
+-321.5,
+-38.0,
+737.0,
+81.0
+],
+"T_Boss_forge_furie_attaque": [
+-90.0,
+-95.0,
+175.5,
+175.0
+],
+"T_Boss_forge_furie_mort": [
+-90.0,
+-95.0,
+175.5,
+175.0
+],
+"T_Boss_forge_furie_neutre": [
+-90.0,
+-95.0,
+175.5,
+175.0
+],
+"T_Boss_forge_furie_peur": [
+-90.0,
+-95.0,
+175.5,
+175.0
+],
+"T_Boss_forge_furie_touche": [
+-90.0,
+-95.0,
+175.5,
+175.0
+],
+"T_Boss_forge_grain": [
+-13.0,
+-13.5,
+26.5,
+26.0
+],
+"T_Boss_forge_marteau": [
+-31.5,
+-91.0,
+63.0,
+95.5
+],
+"T_Boss_forge_tete_attaque": [
+-90.0,
+-63.5,
+175.5,
+143.5
+],
+"T_Boss_forge_tete_mort": [
+-90.0,
+-63.5,
+175.5,
+143.5
+],
+"T_Boss_forge_tete_neutre": [
+-90.0,
+-63.5,
+175.5,
+143.5
+],
+"T_Boss_forge_tete_peur": [
+-90.0,
+-63.5,
+175.5,
+143.5
+],
+"T_Boss_forge_tete_touche": [
+-90.0,
+-63.5,
+175.5,
+143.5
+],
+"T_Boss_forge_vie": [
+-315.0,
+-17.0,
+630.0,
+34.0
+]
+}

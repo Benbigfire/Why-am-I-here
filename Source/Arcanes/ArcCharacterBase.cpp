@@ -1,11 +1,16 @@
 #include "ArcCharacterBase.h"
+#include "ArcArena.h"
+#include "ArcBalanceCore.h"
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcRules.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
+#include "ArcDeck.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -61,6 +66,7 @@ void AArcCharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AArcCharacterBase, bSwimAlways);
 	DOREPLIFETIME(AArcCharacterBase, bStormborn);
 	DOREPLIFETIME(AArcCharacterBase, Armor);
+	DOREPLIFETIME(AArcCharacterBase, Shaken);
 }
 
 void AArcCharacterBase::BeginPlay()
@@ -71,6 +77,7 @@ void AArcCharacterBase::BeginPlay()
 	StatusLight->SetIntensityUnits(ELightUnits::Candelas);
 	StatusLight->SetAttenuationRadius(500.f);
 	StatusLight->SetCastShadows(false);
+	Arc::SoftLight(StatusLight);
 	StatusLight->SetIntensity(0.f);
 	StatusLight->RegisterComponent();
 }
@@ -140,7 +147,8 @@ bool AArcCharacterBase::HasStatus(EArcStatus S) const
 
 bool AArcCharacterBase::CanAct() const
 {
-	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen);
+	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen) && !HasStatus(EArcStatus::Dancing) && !HasStatus(EArcStatus::Asleep)
+		&& !HasStatus(EArcStatus::Staggered) && !HasStatus(EArcStatus::Flung);
 }
 
 bool AArcCharacterBase::IsConductive() const
@@ -178,8 +186,7 @@ void AArcCharacterBase::FloatText(const FString& Text, const FLinearColor& Color
 void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 {
 	if (!HasAuthority() || bDead || Duration <= 0.f) return;
-	if (bBoss && (S == EArcStatus::Stunned || S == EArcStatus::Frozen)) Duration *= 0.4f;
-	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed)) return;
+	if (bControlImmune && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Slowed || S == EArcStatus::Dancing || S == EArcStatus::Asleep)) return;
 	if (S == EArcStatus::Wet && bFireCreature)
 	{
 		Douse();
@@ -188,11 +195,48 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 	if (S == EArcStatus::Burning && (bFireCreature || bFireImmune || HasStatus(EArcStatus::Shielded))) return;
 	if (S == EArcStatus::Frozen && bFireCreature) return;
 	if (S == EArcStatus::Poisoned && bBones) return;
-	if ((S == EArcStatus::Stunned || S == EArcStatus::Frozen) && !HasStatus(S))
+	if (bBoss && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing))
+	{
+		// Une seule règle pour tous les boss : arrêté un court moment, puis plus du tout pendant BossSteady, quel que soit l'effet et le héros.
+		const double T = GetWorld()->GetTimeSeconds();
+		if (T < SteadyUntil)
+		{
+			if (T >= NextSteadyText && CanAct())
+			{
+				NextSteadyText = SteadyUntil; // dit une seule fois : l'écran reste clair
+				FloatText(TEXT("Résiste"), FLinearColor(0.75f, 0.75f, 0.8f));
+			}
+			return;
+		}
+		Duration *= 0.4f;
+		SteadyUntil = T + Duration + ArcBalance::BossSteady;
+	}
+	// pour un ennemi, le logo au-dessus de lui suffit
+	if (Team == EArcTeam::Heroes && (S == EArcStatus::Stunned || S == EArcStatus::Frozen || S == EArcStatus::Dancing) && !HasStatus(S))
 	{
 		FloatText(Arc::StatusName(S), Arc::StatusColor(S));
 	}
 	Status->Add(S, Duration);
+}
+
+void AArcCharacterBase::FallAsleep(float Duration, float Blow, float Blast, float BlastRadius, AArcCharacterBase* Singer)
+{
+	if (!HasAuthority() || bDead) return;
+	if (bBoss)
+	{
+		// entre le chanteur et le boss : la tête d'un géant peut être hors de l'image, et ses chiffres de dégâts y sont
+		AArcGameState* GS = ArcRules::GS(this);
+		if (!Singer || !GS) return;
+		const FVector To = GetActorLocation() - Singer->GetActorLocation();
+		const FVector At = Singer->GetActorLocation() + To.GetSafeNormal2D() * FMath::Min(220.f, float(To.Size2D())) + FVector(0, 0, 150.f);
+		GS->MulticastText(At, TEXT("Ne dort pas"), Arc::StatusColor(EArcStatus::Asleep), true);
+		return;
+	}
+	SleepBlow = Blow;
+	SleepBlast = Blast;
+	SleepBlastRadius = BlastRadius;
+	SleepSinger = Singer;
+	AddStatus(EArcStatus::Asleep, Duration);
 }
 
 void AArcCharacterBase::Douse()
@@ -203,6 +247,7 @@ void AArcCharacterBase::Douse()
 	NextDouse = T + 1.0;
 
 	const float Amount = FMath::RoundToFloat(bBoss ? MaxHealth * 0.15f : FMath::Max(40.f, MaxHealth * 0.8f));
+	AArcPlayerState::CreditDamage(LastHitBy.Get(), this, FMath::Min(Health, Amount));
 	if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
 	++HurtCounter;
 	OnRep_Hurt();
@@ -295,6 +340,17 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		AddStatus(EArcStatus::Poisoned, 5.f);
 		break;
 
+	case EArcElement::Wind:
+		// il sèche, attise ce qui brûle, et chahute ce qui vole
+		if (HasStatus(EArcStatus::Wet) && !bInWater) Status->Remove(EArcStatus::Wet);
+		if (HasStatus(EArcStatus::Burning)) AddStatus(EArcStatus::Burning, Status->Remaining(EArcStatus::Burning) + 2.f);
+		if (bHovering && !bBoss && BaseSpeed > 0.f && Source) // une tentacule est ancrée : lancée en l'air, elle traverserait le sol
+		{
+			const FVector Away = (GetActorLocation() - Source->GetActorLocation()).GetSafeNormal2D();
+			LaunchCharacter(Away * 650.f + FVector(0, 0, 60.f), true, true);
+		}
+		break;
+
 	default:
 		break;
 	}
@@ -317,15 +373,28 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		FloatText(TEXT("Brisé"), Arc::StatusColor(EArcStatus::Frozen), true);
 		if (GS) GS->MulticastBurst(GetActorLocation(), 160.f, Arc::StatusColor(EArcStatus::Frozen));
 	}
+	// un poison ou une brûlure ne réveille pas : il faut un vrai coup
+	const bool bWoken = H.Damage > 0.f && !H.bDot && HasStatus(EArcStatus::Asleep);
+	if (bWoken)
+	{
+		M *= SleepBlow;
+		Status->Remove(EArcStatus::Asleep);
+		FloatText(TEXT("Debout !"), Arc::StatusColor(EArcStatus::Asleep), true);
+	}
 	if (H.Element == EArcElement::Lightning && IsConductive()) M *= 1.5f;
 	if (H.Element == EArcElement::Fire && (HasStatus(EArcStatus::Wet) || bInWater)) M *= 0.5f;
 	if (H.Element == EArcElement::Fire && (bFireCreature || bFireImmune)) M = 0.f;
 	if (H.Element == EArcElement::Poison && bBones) M = 0.f;
 	M *= IncomingDamageMul(H);
+	if (Source) M *= ResistFrom(*Source);
 
-	const float Amount = FMath::RoundToFloat(H.Damage * M);
+	float Raw = FMath::RoundToFloat(H.Damage * M);
+	const bool bTogether = Raw > 0.f && Source && Source->bBoss && Team == EArcTeam::Heroes && !IsServant() && !H.bDot;
+	if (bTogether) Raw = BossBlows.Keep(Arc::Now(this), Raw);
+	const float Amount = Endure(Raw);
 	if (Amount > 0.f)
 	{
+		AArcPlayerState::CreditDamage(Source, this, FMath::Min(Health, Amount));
 		if (!bGodMode) Health = FMath::Max(0.f, Health - Amount);
 		if (Source) LastHitBy = Source;
 		if (!H.bDot)
@@ -335,10 +404,9 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		}
 		const bool bHeroVictim = Team == EArcTeam::Heroes;
 		FLinearColor Col = bHeroVictim ? FLinearColor(1.f, 0.3f, 0.25f) : (H.Element != EArcElement::None ? Arc::ElementColor(H.Element) : FLinearColor(1.f, 0.9f, 0.7f));
-		if (GS && (!H.bDot || Amount >= 3.f))
+		if (GS && !IsServant() && !H.bDot) // les dégâts sur la durée se lisent sur la barre et la pastille, pas en pluie de petits chiffres
 		{
-			GS->MulticastText(GetActorLocation() + FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), GetVisualHeight() * 0.5f),
-				FString::FromInt(int32(Amount)), Col, Amount >= 40.f);
+			GS->MulticastDamage(this, GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), Amount, Col, Source, H.bDot);
 		}
 		if (Source && Source->HasStatus(EArcStatus::Frenzy))
 		{
@@ -370,39 +438,189 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		{
 			NextFlinch = T + 0.3;
 			const float Weight = FMath::Clamp(34.f / GetCapsuleComponent()->GetScaledCapsuleRadius(), 0.3f, 1.1f);
-			GetCharacterMovement()->AddImpulse(D * (H.bHeavy ? 420.f : 280.f) * Weight, true);
+			GetCharacterMovement()->AddImpulse(D * (H.bHeavy ? 620.f : 380.f) * Weight, true);
 		}
 	}
 
-	// La foudre saute d'un conducteur à l'autre, et électrifie l'eau où l'on se tient.
+	// Un vrai coup dérange le geste de la victime.
+	if (Amount > 0.f && !H.bDot && !H.bNoStagger && Source && Source->IsEnemyOf(this) && Health > 0.f) ShakePosture(Amount / FMath::Max(1.f, MaxHealth), H.bHeavy);
+
+	// La foudre saute d'un conducteur à l'autre, et son courant court dans l'eau où l'on se tient.
 	if (H.Element == EArcElement::Lightning && !H.bNoChain)
 	{
 		ArcRules::LightningChain(this, Source, H.Damage);
-		if (bInWater && IsValid(CurrentWater)) CurrentWater->Electrify(Source, H.Damage);
+		if (AArcElements* El = AArcElements::Get(GetWorld()); El && (bInWater || El->IsWet(FVector(GetActorLocation().X, GetActorLocation().Y, GetFeetZ())))) El->Shock(GetActorLocation(), 60.f, H.Damage, Source);
 	}
 
 	if (Health <= 0.f && !bDead)
 	{
 		Kill(Source ? Source : LastHitBy.Get());
 	}
-	if (Source && Source != this && Amount > 0.f && !H.bDot) Source->OnDealtHit(this, H, Amount, bDead);
+	if (H.Blast > 0.f) Fling(H.From, H.Blast); // après la mort éventuelle : le corps part aussi
+	// il ne dort plus : la chaîne passe une seule fois par chacun
+	if (bWoken && SleepBlast > 0.f && SleepSinger.IsValid()) ArcRules::Explode(GetWorld(), ArcRules::GroundPoint(GetWorld(), GetActorLocation()), SleepBlastRadius, SleepBlast, EArcElement::None, SleepSinger.Get());
+	if (Source && Source != this && Amount > 0.f && !H.bDot)
+	{
+		Source->OnDealtHit(this, H, Amount, bDead);
+		if (!bDead) OnHurt(Source);
+	}
 	return Amount;
 }
 
-void AArcCharacterBase::Heal(float Amount, bool bShowText)
+// ------------------------------------------------------------------------------------------------
+// Équilibre et corps projetés (réglages : ArcChocCore.h)
+// ------------------------------------------------------------------------------------------------
+
+const ArcChoc::FRule& AArcCharacterBase::PostureRule() const
 {
-	if (!HasAuthority() || bDead || Amount <= 0.f) return;
+	if (bBoss) return ArcChoc::Boss;
+	if (Team == EArcTeam::Heroes) return ArcChoc::Hero;
+	return GetCapsuleComponent()->GetScaledCapsuleRadius() >= ArcChoc::BigRadius ? ArcChoc::Big : ArcChoc::Small;
+}
+
+void AArcCharacterBase::ShakePosture(float Share, bool bHeavy)
+{
+	if (!HasAuthority() || bDead || IsServant()) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	const ArcChoc::FRule& R = PostureRule();
+	const bool bFull = Posture.Hit(T, Share, bHeavy, IsArming(), R);
+	if (!bFull || T < SteadyUntil || HoldsFirm() || !CanAct()) return; // une jauge pleine attend le prochain coup
+	Posture.Empty();
+	SteadyUntil = T + R.Time + (bBoss ? ArcBalance::BossSteady : R.Steady);
+	Status->Add(EArcStatus::Staggered, R.Time);
+	OnStaggered();
+	if (bBoss)
+	{
+		NextSteadyText = T + R.Time;
+		FloatText(TEXT("Déséquilibré !"), FLinearColor(1.f, 0.85f, 0.4f), true);
+	}
+}
+
+void AArcCharacterBase::Fling(const FVector& From, float Speed)
+{
+	if (!HasAuthority() || Team != EArcTeam::Monsters || bBoss || bControlImmune || BaseSpeed <= 0.f || HasStatus(EArcStatus::Frozen)) return;
+	const double T = GetWorld()->GetTimeSeconds();
+	if (!bDead && (bFlung || T < NextFling)) return;
+	FVector D = (GetActorLocation() - From).GetSafeNormal2D();
+	if (D.IsNearlyZero()) D = FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector();
+	Speed *= ArcChoc::Weight(GetCapsuleComponent()->GetScaledCapsuleRadius());
+
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	if (!bFlung)
+	{
+		FlungFriction = M->GroundFriction;
+		FlungBrake = M->BrakingDecelerationWalking;
+	}
+	M->GroundFriction = ArcChoc::SlideFriction;
+	M->BrakingDecelerationWalking = ArcChoc::SlideBrake;
+	bFlung = true;
+	bFlungDown = bFlungHit = false;
+	FlungAge = WallHit = 0.f;
+	FlungRoom = KeptRoom = AArcArena::RoomAt(GetActorLocation());
+	KeptAt = GetActorLocation();
+	Status->Add(EArcStatus::Flung, ArcChoc::FlingMax + ArcChoc::DownTime + ArcChoc::RiseTime);
+	LaunchCharacter(D * Speed + FVector(0, 0, ArcChoc::Lift(Speed)), true, true);
+	if (!bDead) OnStaggered();
+}
+
+void AArcCharacterBase::MoveBlockedBy(const FHitResult& Impact)
+{
+	Super::MoveBlockedBy(Impact);
+	if (!bFlung || bFlungDown || bFlungHit || FMath::Abs(Impact.ImpactNormal.Z) > 0.5f || Cast<APawn>(Impact.GetActor())) return;
+	// noté seulement : on est au milieu du calcul du déplacement, la suite se fait dans TickFling
+	const FVector N = FVector(Impact.ImpactNormal).GetSafeNormal2D(), V = GetCharacterMovement()->Velocity * FVector(1, 1, 0);
+	const float Into = -float(FVector::DotProduct(V, N));
+	if (Into < ArcChoc::WallSpeed) return;
+	bFlungHit = true;
+	WallHit = Into;
+	WallNormal = N;
+	WallAlong = V + N * Into;
+}
+
+void AArcCharacterBase::TickFling(float Dt)
+{
+	if (!bFlung) return;
+	FlungAge += Dt;
+	if (WallHit > 0.f)
+	{
+		const float Speed = WallHit;
+		WallHit = 0.f;
+		LaunchCharacter(WallNormal * Speed * ArcChoc::WallBounce + WallAlong * ArcChoc::WallSlide + FVector(0, 0, ArcChoc::WallHop), true, true);
+		if (!bDead)
+		{
+			FArcHit H;
+			H.Damage = MaxHealth * ArcChoc::WallShare(Speed);
+			H.bHeavy = true;
+			H.bNoStagger = true;
+			ReceiveHit(H, LastHitBy.Get());
+		}
+	}
+	else if (!bFlungDown && FlungAge > 0.1f && (!GetCharacterMovement()->IsFalling() || FlungAge > ArcChoc::FlingMax))
+	{
+		bFlungDown = true;
+		Status->Remove(EArcStatus::Flung);
+		Status->Add(EArcStatus::Flung, ArcChoc::DownTime + ArcChoc::RiseTime);
+	}
+	else if (bFlungDown && !bDead && !HasStatus(EArcStatus::Flung)) EndFling();
+}
+
+void AArcCharacterBase::KeepInRoom()
+{
+	// les boss et les tentacules ont leurs propres déplacements
+	if (Team != EArcTeam::Monsters || bBoss || BaseSpeed <= 0.f) return;
+	const int32 Room = bFlung ? FlungRoom : AArcArena::LockedRoom();
+	if (Room < 0) return;
+	const FVector L = GetActorLocation();
+	const float Low = AArcArena::FloorHeight(L) + GetSimpleCollisionHalfHeight();
+	if (AArcArena::Holds(Room, L, bFlung ? GetSimpleCollisionRadius() : 0.f) && L.Z > Low - 60.f) // l'eau est 32 cm plus bas
+	{
+		KeptRoom = Room;
+		KeptAt = L;
+		return;
+	}
+	if (KeptRoom != Room) return; // pas encore entré : il sort d'une toile, ou il vient d'une autre salle
+	const FVector V = GetCharacterMovement()->Velocity;
+	SetActorLocation(FVector(KeptAt.X, KeptAt.Y, FMath::Max(L.Z, AArcArena::FloorHeight(KeptAt) + GetSimpleCollisionHalfHeight() - 40.f)), false, nullptr, ETeleportType::TeleportPhysics);
+	GetCharacterMovement()->Velocity = FVector(0, 0, FMath::Max(0.0, V.Z));
+	const float Speed = float(V.Size2D());
+	if (bFlung && !bFlungDown && !bFlungHit && Speed >= ArcChoc::WallSpeed)
+	{
+		// le seuil se comporte comme un mur : TickFling le fait rebondir
+		bFlungHit = true;
+		WallHit = Speed;
+		WallNormal = -V.GetSafeNormal2D();
+		WallAlong = FVector::ZeroVector;
+	}
+}
+
+void AArcCharacterBase::EndFling()
+{
+	bFlung = false;
+	NextFling = GetWorld()->GetTimeSeconds() + ArcChoc::FlingSteady;
+	GetCharacterMovement()->GroundFriction = FlungFriction;
+	GetCharacterMovement()->BrakingDecelerationWalking = FlungBrake;
+	// retombé hors de la map ou dans un recoin : le point libre voisin, comme pour un monstre coincé
+	const FVector L = GetActorLocation();
+	if (AArcArena::IsInside(L)) return;
+	const FVector Out = AArcArena::Safe(L, GetSimpleCollisionRadius() + 15.f);
+	SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(L.Z, AArcArena::FloorHeight(Out) + GetSimpleCollisionHalfHeight() + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+float AArcCharacterBase::Heal(float Amount, bool bShowText)
+{
+	if (!HasAuthority() || bDead || Amount <= 0.f) return 0.f;
 	const float Before = Health;
 	Health = FMath::Min(MaxHealth, Health + Amount);
 	if (bShowText && Health - Before >= 1.f)
 	{
 		FloatText(FString::Printf(TEXT("+%d"), int32(Health - Before)), FLinearColor(0.45f, 1.f, 0.45f));
 	}
+	return Health - Before;
 }
 
 void AArcCharacterBase::Kill(AArcCharacterBase* Killer)
 {
-	if (!HasAuthority() || bDead) return;
+	if (!HasAuthority() || bDead || CheatDeath()) return;
 	bDead = true;
 	Health = 0.f;
 	Status->Clear();
@@ -434,13 +652,19 @@ void AArcCharacterBase::OnRep_Hurt()
 {
 	UWorld* W = GetWorld();
 	LastHurtLocal = W ? W->GetTimeSeconds() : 0.0;
+	// un éclat par coup, avec un petit temps mort : dix coups à la seconde ne font pas dix étoiles
+	if (W && Team == EArcTeam::Monsters && LastHurtLocal >= NextHitFx && GetNetMode() != NM_DedicatedServer)
+	{
+		NextHitFx = LastHurtLocal + 0.18;
+		AArcFx::Hit(W, GetActorLocation(), GetSimpleCollisionRadius() * 1.6f, HitClay(), Health <= 0.f);
+	}
 	// Arrêt sur impact : le monstre touché se fige un instant, le coup paraît plus lourd. Jamais les héros ni les boss.
 	if (W && Team == EArcTeam::Monsters && !bBoss && !bDead && LastHurtLocal >= NextFreeze)
 	{
 		NextFreeze = LastHurtLocal + 0.25;
 		CustomTimeDilation = 0.05f;
 		FTimerHandle H;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { CustomTimeDilation = 1.f; }), 0.05f, false);
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this]() { CustomTimeDilation = 1.f; }), 0.075f, false);
 	}
 }
 
@@ -448,7 +672,7 @@ void AArcCharacterBase::UpdateHurtPunch()
 {
 	if (!Visual || Team != EArcTeam::Monsters || GetNetMode() == NM_DedicatedServer) return;
 	// Écrasement bref du corps au moment du choc, sur la racine : marche avec n'importe quel modèle.
-	const float T = float(GetWorld()->GetTimeSeconds() - LastHurtLocal) / 0.18f;
+	const float T = float(GetWorld()->GetTimeSeconds() - LastHurtLocal) / 0.24f;
 	if (T >= 1.f)
 	{
 		if (bPunched) Visual->SetRelativeScale3D(FVector::OneVector);
@@ -456,7 +680,7 @@ void AArcCharacterBase::UpdateHurtPunch()
 		return;
 	}
 	bPunched = true;
-	const float K = (bBoss ? 0.04f : 0.16f) * (1.f - T) * FMath::Cos(T * 5.f);
+	const float K = (bBoss ? 0.05f : 0.26f) * (1.f - T) * FMath::Cos(T * 5.f);
 	Visual->SetRelativeScale3D(FVector(1.f + K, 1.f + K, 1.f - K));
 }
 
@@ -474,6 +698,11 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateHurtPunch();
+	if (HasAuthority())
+	{
+		KeepInRoom();
+		TickFling(DeltaSeconds);
+	}
 
 	if (bDead)
 	{
@@ -487,6 +716,18 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (HasAuthority())
+	{
+		// Dernier filet : passé sous le sol, on revient au point libre voisin au lieu de tomber sans fin.
+		const FVector L = GetActorLocation();
+		if (L.Z < AArcArena::FloorHeight(L) - 300.f)
+		{
+			const FVector Out = AArcArena::Safe(L, GetSimpleCollisionRadius() + 15.f);
+			UE_LOG(LogTemp, Warning, TEXT("FILET %s sous le sol en %s"), *GetName(), *L.ToCompactString());
+			GetCharacterMovement()->StopMovementImmediately();
+			SetActorLocation(FVector(Out.X, Out.Y, AArcArena::FloorHeight(Out) + GetSimpleCollisionHalfHeight() + 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	}
 	UpdateWater(DeltaSeconds);
 	if (HasAuthority() || IsLocallyControlled())
 	{
@@ -496,6 +737,7 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 	if (HasAuthority())
 	{
 		ServerStatusTick(DeltaSeconds);
+		if (bBoss) Shaken = uint8(FMath::RoundToInt(255.f * FMath::Clamp(Posture.Pct(GetWorld()->GetTimeSeconds(), ArcChoc::Boss), 0.f, 1.f)));
 	}
 	UpdateTint(DeltaSeconds);
 }
@@ -507,11 +749,20 @@ void AArcCharacterBase::UpdateMovementSpeed()
 	if (HasStatus(EArcStatus::Chilled)) K *= 0.6f;
 	if (HasStatus(EArcStatus::Slowed)) K *= 0.5f;
 	if (HasStatus(EArcStatus::Frenzy)) K *= 1.15f;
+	if (HasStatus(EArcStatus::Haste)) K *= 1.18f;
 	if (bInWater && !bDeep && !bAquatic) K *= 0.75f;
 	if (bSinking) K *= 0.35f;
 	if (!CanAct()) K = 0.f;
 	M->MaxWalkSpeed = BaseSpeed * K;
 	M->MaxFlySpeed = bHovering ? BaseSpeed * K : BaseSpeed * K * (bAquatic ? 1.2f : 0.55f);
+}
+
+void AArcCharacterBase::SetBase(FMovementBaseInterfaceData* Under, const FName BoneName, bool bNotifyActor)
+{
+	// Le décor est construit par chaque machine : l'invité ne reconnaît pas le sol de l'hôte et jetait ses corrections de position.
+	// Rien ne bouge sous les pieds ici, seule une créature compte encore comme appui.
+	const bool bCreature = Under && Under->IsValid() && Cast<APawn>(Under->GetMovementBaseObjectOwner());
+	Super::SetBase(bCreature ? Under : nullptr, bCreature ? BoneName : FName(), bNotifyActor);
 }
 
 void AArcCharacterBase::UpdateWater(float Dt)
@@ -530,7 +781,7 @@ void AArcCharacterBase::UpdateWater(float Dt)
 		bDeep = (CurrentWater->SurfaceZ - Floor) > 140.f;
 		if (bHovering && Floor > CurrentWater->SurfaceZ) CurrentWater = nullptr; // au-dessus d'un pont ou d'une plaque de glace
 	}
-	bInWater = CurrentWater && Feet < CurrentWater->SurfaceZ + (bHovering ? 40.f : -5.f);
+	bInWater = CurrentWater && Feet < CurrentWater->SurfaceZ + (bHovering ? 40.f : 8.f); // la vasque tient les pieds juste au-dessus de la surface ; un pont ou la glace, plus haut
 	bHeadUnder = bInWater && (Loc.Z + Half * 0.6f) < CurrentWater->SurfaceZ;
 
 	if (bInWater && !bWasInWater && W && W->GetNetMode() != NM_DedicatedServer)
@@ -548,7 +799,7 @@ void AArcCharacterBase::UpdateWater(float Dt)
 		{
 			M->SetMovementMode(MOVE_Falling); // étourdie au-dessus de l'eau : elle tombe dedans
 		}
-		else if (M->MovementMode == MOVE_Walking || (M->MovementMode == MOVE_Falling && CurrentWater && !bAboveWater))
+		else if ((M->MovementMode == MOVE_Walking && !HasStatus(EArcStatus::Flung)) || (M->MovementMode == MOVE_Falling && CurrentWater && !bAboveWater))
 		{
 			M->SetMovementMode(MOVE_Flying); // repoussée puis retombée : elle reprend son vol
 		}
@@ -628,7 +879,6 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 		if (!HasStatus(EArcStatus::Wet) || Status->Remaining(EArcStatus::Wet) < 3.f) AddStatus(EArcStatus::Wet, 4.f);
 		if (bDead) return; // créature de feu éteinte
 		if (HasStatus(EArcStatus::Burning)) Status->Remove(EArcStatus::Burning);
-		if (CurrentWater && CurrentWater->IsToxic()) AddStatus(EArcStatus::Poisoned, 2.f);
 	}
 	if (bHeadUnder && !bAquatic)
 	{
@@ -652,17 +902,17 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 	if (Dps > 0.f)
 	{
 		FArcHit H;
-		H.Damage = Dps * 0.5f;
+		H.Damage = Endure(Dps * 0.5f);
 		H.bDot = true;
 		// pas d'élément ici : le feu déjà appliqué ne doit pas se ré-appliquer
 		(void)El;
 		AArcCharacterBase* Src = LastHitBy.Get();
 		// le dégât sur la durée ignore l'armure et les multiplicateurs du lanceur
+		AArcPlayerState::CreditDamage(Src, this, FMath::Min(Health, H.Damage));
 		if (!bGodMode) Health = FMath::Max(0.f, Health - H.Damage);
 		if (AArcGameState* GS = ArcRules::GS(this))
 		{
-			GS->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), FString::FromInt(FMath::RoundToInt(H.Damage)),
-				FLinearColor(0.9f, 0.6f, 0.4f) * 0.9f, false);
+			GS->MulticastDamage(this, GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.5f), H.Damage, FLinearColor(0.9f, 0.6f, 0.4f) * 0.9f, Src, true);
 		}
 		if (Health <= 0.f) Kill(Src);
 	}
@@ -676,11 +926,11 @@ void AArcCharacterBase::UpdateTint(float Dt)
 	float Glow = 0.f;
 	FLinearColor LightCol = FLinearColor::Black;
 	float LightI = 0.f;
-	const float Flick = 0.6f + 0.4f * FMath::Sin(TintPhase * 22.f);
+	const float Flick = 0.85f + 0.15f * FMath::Sin(TintPhase * 8.f); // plus vite et plus fort, un groupe en feu devenait un stroboscope
 
 	if (HasStatus(EArcStatus::Frozen)) { Over = FLinearColor(0.75f, 0.95f, 1.f, 0.85f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
-	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 4.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 60.f * Flick; }
-	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 6.f * Flick; LightCol = Over; LightI = 70.f * Flick; }
+	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 2.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 35.f * Flick; }
+	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 2.5f * Flick; LightCol = Over; LightI = 35.f * Flick; }
 	else if (HasStatus(EArcStatus::Poisoned)) { Over = FLinearColor(0.4f, 1.f, 0.2f, 0.4f); Glow = 1.f; LightCol = Over; LightI = 8.f; }
 	else if (HasStatus(EArcStatus::Oiled)) { Over = FLinearColor(0.25f, 0.16f, 0.05f, 0.55f); }
 	else if (HasStatus(EArcStatus::Frenzy)) { Over = FLinearColor(1.f, 0.1f, 0.05f, 0.35f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
@@ -688,7 +938,9 @@ void AArcCharacterBase::UpdateTint(float Dt)
 
 	const bool bWet = HasStatus(EArcStatus::Wet);
 	const double Now = GetWorld()->GetTimeSeconds();
-	const float HurtK = FMath::Clamp(1.f - float(Now - LastHurtLocal) / 0.12f, 0.f, 1.f);
+	// Éclat d'un coup reçu : bref, et pas plus de trois par seconde. Sous des coups répétés, un ogre restait blanc, sans relief.
+	if (Now - LastHurtLocal < 0.06 && Now - FlashAt > 0.33) FlashAt = Now;
+	const float HurtK = FMath::Clamp(1.f - float(Now - FlashAt) / 0.12f, 0.f, 1.f);
 
 	for (FArcTintPart& P : Tints)
 	{
@@ -696,12 +948,12 @@ void AArcCharacterBase::UpdateTint(float Dt)
 		FLinearColor C = P.Base;
 		if (bWet) C *= 0.6f;
 		C = FMath::Lerp(C, FLinearColor(Over.R, Over.G, Over.B), Over.A);
-		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.8f);
-		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 5.f);
+		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.75f);
+		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 1.2f);
 	}
 	if (StatusLight)
 	{
 		StatusLight->SetLightColor(LightCol);
-		StatusLight->SetIntensity(LightI);
+		StatusLight->SetIntensity(UArcDeck::IsFast() ? 0.f : LightI); // éclairage allégé : la teinte du corps suffit
 	}
 }

@@ -1,0 +1,36 @@
+// La vue du jeu, seul ou à plusieurs : la caméra se pose devant la salle et suit le groupe à moitié, sans jamais perdre un héros.
+// Entre deux salles, elle recule juste assez pour garder tout le groupe à l'image. Calculs dans ArcCouchFrame.h.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ArcBossFrame.h"
+
+struct ARCANES_API FArcRoomView
+{
+	/** Point visé et recul de la caméra, adoucis. */
+	FVector Center = FVector::ZeroVector;
+	float Dist = 0.f;
+
+	/** Heroes : ceux que cette image doit montrer. */
+	void Update(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds);
+
+	/** Le même cadrage, tout de suite. */
+	static FArcRoomView Frame(const UWorld* World, const TArray<FVector>& Heroes);
+	static FRotator Rotation();
+	/** Stick poussé sur l'écran (droite, haut) -> direction au sol, dans le même ordre (monde +Y, monde +X). */
+	static FVector2D StickToWorld(const FVector2D& S);
+	FVector Eye() const { return Center - Rotation().Vector() * Dist; }
+
+private:
+	/** Contre un boss : les héros au-dessus de sa barre de vie, et sa tête à l'image. */
+	void FrameBoss(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want);
+
+	/** Passage à la vue du boss, puis à celle qui montre aussi sa tête. */
+	ArcBossFrame::FLift Bar, Head;
+	FVector BossHead = FVector::ZeroVector;
+	bool bPlaced = false;
+	/** Où étaient les héros à l'image d'avant, et depuis combien de temps la caméra a été posée d'un coup. */
+	TArray<FVector> Last;
+	float Age = 0.f;
+	int32 LastRoom = -1;
+};

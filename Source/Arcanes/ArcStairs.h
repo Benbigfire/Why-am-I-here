@@ -1,4 +1,4 @@
-﻿// Escalier vers l'étage suivant : apparaît quand le boss de l'étage tombe.
+﻿// Escalier vers l'étage suivant : la porte en haut du grand escalier, ouverte quand le boss de l'étage tombe.
 // Tout le groupe vivant doit se tenir dessus quelques secondes pour descendre.
 #pragma once
 
@@ -7,6 +7,7 @@
 #include "ArcStairs.generated.h"
 
 class UPointLightComponent;
+class UStaticMeshComponent;
 
 UCLASS()
 class ARCANES_API AArcStairs : public AActor
@@ -20,7 +21,10 @@ public:
 
 private:
 	UPROPERTY()
-	TObjectPtr<USceneComponent> Spin = nullptr;
+	TArray<TObjectPtr<UStaticMeshComponent>> Pebbles; // elles font le tour du palier
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Sparks; // elles montent : c'est par là
 
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light = nullptr;

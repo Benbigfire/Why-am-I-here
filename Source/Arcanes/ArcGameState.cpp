@@ -1,4 +1,5 @@
 #include "ArcGameState.h"
+#include "ArcVoix.h"
 #include "ArcFx.h"
 #include "ArcVitrine.h"
 #include "ArcEssaiAth.h"
@@ -6,6 +7,7 @@
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
 #include "ArcWater.h"
+#include "ArcElements.h"
 #include "ArcSound.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -37,10 +39,14 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, Floor);
 	DOREPLIFETIME(AArcGameState, bTreasureFound);
 	DOREPLIFETIME(AArcGameState, bStairsOpen);
+	DOREPLIFETIME(AArcGameState, Room);
+	DOREPLIFETIME(AArcGameState, OpenGate);
+	DOREPLIFETIME(AArcGameState, bPassage);
 	DOREPLIFETIME(AArcGameState, OnStairs);
 	DOREPLIFETIME(AArcGameState, NeededOnStairs);
 	DOREPLIFETIME(AArcGameState, ChoiceSeconds);
 	DOREPLIFETIME(AArcGameState, MapSeed);
+	DOREPLIFETIME(AArcGameState, Elements);
 }
 
 void AArcGameState::PostInitializeComponents()
@@ -57,6 +63,12 @@ void AArcGameState::BeginPlay()
 	Super::BeginPlay();
 	// Le décor statique est construit sur chaque machine (pas répliqué). L'eau et les zones viennent du serveur.
 	RebuildArena();
+	if (HasAuthority())
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Elements = GetWorld()->SpawnActor<AArcElements>(AArcElements::StaticClass(), FTransform::Identity, P);
+	}
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		FActorSpawnParameters P;
@@ -115,6 +127,12 @@ void AArcGameState::MulticastRing_Implementation(FVector Loc, float Radius, FLin
 	ArcSound::Play(this, EArcSfx::Thump, Loc, 0.6f);
 }
 
+void AArcGameState::MulticastWhirl_Implementation(FVector Loc, float Radius, FLinearColor Color, bool bBlades)
+{
+	AArcFx::Whirl(GetWorld(), Loc, Radius, Color, bBlades);
+	ArcSound::Play(this, EArcSfx::Thump, Loc, 0.6f);
+}
+
 void AArcGameState::MulticastSlash_Implementation(FVector Loc, FVector_NetQuantizeNormal Dir, float Range, float AngleDeg, FLinearColor Color)
 {
 	AArcFx::Slash(GetWorld(), Loc, Dir, Range, AngleDeg, Color);
@@ -139,6 +157,11 @@ void AArcGameState::MulticastTelegraph_Implementation(FVector Loc, float Radius,
 	AArcFx::Telegraph(GetWorld(), Loc, Radius, Life, Color);
 }
 
+void AArcGameState::MulticastEraseTelegraph_Implementation(FVector Loc)
+{
+	AArcFx::EraseTelegraph(GetWorld(), Loc);
+}
+
 void AArcGameState::MulticastTelegraphLine_Implementation(FVector A, FVector B, float Width, float Life)
 {
 	AArcFx::TelegraphLine(GetWorld(), A, B, Width, Life);
@@ -161,6 +184,12 @@ void AArcGameState::MulticastText_Implementation(FVector Loc, const FString& Tex
 	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.AddWorldText(Loc, Text, Color, bBig); });
 }
 
+void AArcGameState::MulticastDamage_Implementation(AArcCharacterBase* Victim, FVector Loc, float Amount, FLinearColor Color, AArcCharacterBase* By, bool bDot)
+{
+	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.AddDamage(Victim, Loc, Amount, Color, By, bDot); });
+	if (!bDot) ArcVoix::Hurt(Victim, Loc, Amount);
+}
+
 void AArcGameState::MulticastAnnounce_Implementation(const FString& Title, const FString& Sub, FLinearColor Color)
 {
 	ForLocalHUDs(GetWorld(), [&](AArcHUD& H) { H.Announce(Title, Sub, Color); });
@@ -176,4 +205,9 @@ void AArcGameState::MulticastSound_Implementation(EArcSfx Sfx, FVector Loc, floa
 {
 	if (b2D) ArcSound::Play2D(this, Sfx, Volume);
 	else ArcSound::Play(this, Sfx, Loc, Volume);
+}
+
+void AArcGameState::MulticastCue_Implementation(FName Name, FVector Loc, float Volume)
+{
+	ArcSound::Cue(this, *Name.ToString(), Loc, Volume);
 }

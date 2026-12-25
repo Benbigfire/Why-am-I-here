@@ -1,11 +1,17 @@
 #include "ArcArena.h"
+#include "Arcanes.h"
+#include "ArcClay.h"
+#include "ArcGalerie.h"
 #include "ArcMapCore.h"
 #include "ArcTypes.h"
 #include "ArcModel.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ArcWater.h"
+#include "ArcPickup.h"
+#include "ArcDeck.h"
 #include "ArcGameState.h"
+#include "ArcSound.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -14,10 +20,10 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 
 namespace
 {
-	constexpr float Bottom = -800.f;
 
 	// Plan de l'étage en cours. Le même tirage donne la même map sur toutes les machines.
 	ArcMap::FMap GMap;
@@ -32,12 +38,14 @@ namespace
 		return GMap;
 	}
 
-	FVector ToVector(const ArcMap::FPt& P, float Z = 0.f) { return FVector(P.X, P.Y, Z); }
+	/** Up : au-dessus du sol sec à cet endroit. */
+	FVector ToVector(const ArcMap::FPt& P, float Up = 0.f) { return FVector(P.X, P.Y, GMap.FloorAt(P.X, P.Y) + Up); }
 
-	TArray<FVector> ToVectors(const std::vector<ArcMap::FPt>& V, float Z)
+	/** Room : seulement ceux de cette salle (-1 : tous). */
+	TArray<FVector> ToVectors(const std::vector<ArcMap::FPt>& V, float Up, int32 Room = -1)
 	{
 		TArray<FVector> R;
-		for (const ArcMap::FPt& P : V) R.Add(ToVector(P, Z));
+		for (const ArcMap::FPt& P : V) if (Room < 0 || GMap.RoomAt(P.X, P.Y) == Room) R.Add(ToVector(P, Up));
 		return R;
 	}
 }
@@ -45,7 +53,6 @@ namespace
 AArcArena::AArcArena()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.TickInterval = 0.05f;
 	bReplicates = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
@@ -78,24 +85,58 @@ void AArcArena::Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, floa
 	ISM->AddInstance(FTransform(FRotator::ZeroRotator, C, S), true);
 }
 
-void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint)
+void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint, bool bShadow, int32 FromRoom)
 {
-	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*(FString(Name) + Tint.ToFColor(false).ToHex())));
+	// Rien de visible ne reçoit l'ombre du sol ni celle des grands murs : les dessiner pour la lune doublait leur coût.
+	const int32 Room = FromRoom == ArcMap::ByPlace ? RoomAt(At) : FromRoom;
+	const FString Piece(Name);
+	// Cadres à photo : les photos restent hors du dépôt. Sans elles, un tableau ordinaire prend la place.
+	const int32 Pic = Piece.StartsWith(TEXT("tableau_")) ? FCString::Atoi(Name + 8) : 0;
+	UMaterialInterface* Photo = nullptr;
+	if (Pic >= 4)
+	{
+		Photo = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Arc/Photos/M_Photo_%d.M_Photo_%d"), Pic, Pic), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Photo || !UArcModel::Mesh(Piece, TEXT("photo"))) { Decor(*FString::Printf(TEXT("tableau_%d"), Pic - 3), At, Yaw, Scale, Tint, bShadow, FromRoom); return; }
+	}
+	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
+	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : on ne dessine que celle où l'on est (ShowRoom)
 	if (!I)
 	{
-		UStaticMesh* M = UArcModel::Mesh(Name, TEXT("corps"));
+		const bool bCloud = FCString::Strcmp(Name, TEXT("nuage")) == 0;
+		UStaticMesh* M = bCloud ? ArcClay::Mesh(Name) : UArcModel::Mesh(Name, TEXT("corps"));
 		if (!M) return;
 		I = NewObject<UInstancedStaticMeshComponent>(this);
 		I->SetStaticMesh(M);
 		I->SetMobility(EComponentMobility::Movable);
 		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		I->SetCastShadow(bShadow);
+		UArcDeck::Simplify(I);
 		I->SetupAttachment(RootComponent);
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), I);
-		Arc::SetColor(MID, Tint, 0.f);
+		Arc::SetColor(MID, Tint, bCloud ? 1.f : 0.f); // la brume luit autant que la lune l'éclaire : ni ombre dure ni grain, sinon on croit voir des rochers
 		I->SetMaterial(0, MID);
+		// les nuages et les grands murs qui ferment la vue n'ont pas à assombrir les salles
+		if (bCloud || !bShadow) I->SetCastShadow(false);
 		I->RegisterComponent();
+		if (Room >= 0) RoomViews.Add(Room, I);
 	}
-	I->AddInstance(FTransform(FRotator(0.f, Yaw - 90.f, 0.f), At, Scale), true); // les modèles regardent vers +Y
+	const FTransform Place(FRotator(0.f, Yaw - 90.f, 0.f), At, Scale); // les modèles regardent vers +Y
+	I->AddInstance(Place, true);
+	if (!Photo) return;
+	TObjectPtr<UInstancedStaticMeshComponent>& Canvas = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("photo_%d_%d"), Pic, Room)));
+	if (!Canvas)
+	{
+		Canvas = NewObject<UInstancedStaticMeshComponent>(this);
+		Canvas->SetStaticMesh(UArcModel::Mesh(Piece, TEXT("photo")));
+		Canvas->SetMobility(EComponentMobility::Movable);
+		Canvas->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Canvas->SetCastShadow(false);
+		Canvas->SetupAttachment(RootComponent);
+		Canvas->SetMaterial(0, Photo);
+		Canvas->RegisterComponent();
+		if (Room >= 0) RoomViews.Add(Room, Canvas);
+	}
+	Canvas->AddInstance(Place, true);
 }
 
 void AArcArena::Fire(const FVector& At, bool bShadow)
@@ -106,16 +147,23 @@ void AArcArena::Fire(const FVector& At, bool bShadow)
 		Model->SetRelativeLocation(At);
 		Arc::SetColor(Model->BodyMID, FLinearColor::White, 0.f);
 		Braziers.Add(Model);
+		// La lumière est juste au-dessus : la vasque dessinait un disque noir au pied de chaque brasero.
+		TArray<USceneComponent*> Parts;
+		Model->GetChildrenComponents(true, Parts);
+		for (USceneComponent* S : Parts)
+		{
+			if (UPrimitiveComponent* C = Cast<UPrimitiveComponent>(S)) C->SetCastShadow(false);
+		}
 	}
 	else
 	{
 		Arc::AddPart(this, RootComponent, TEXT("Cube"), At + FVector(0, 0, 55), FVector(0.8f, 0.8f, 1.1f), FRotator::ZeroRotator, Th.Wall);
 		Arc::AddPart(this, RootComponent, TEXT("Cone"), At + FVector(0, 0, 150), FVector(0.7f, 0.7f, 0.9f), FRotator::ZeroRotator, Th.Flame, 12.f)->SetCastShadow(false);
 	}
-	Light(At + FVector(0, 0, 200), Th.Flame, 140.f, 1300.f, bShadow);
+	Light(At + FVector(0, 0, 230), Th.Flame, 140.f, UArcDeck::IsFast() ? 1000.f : 1300.f, bShadow, 1.f);
 }
 
-void AArcArena::Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow)
+void AArcArena::Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker)
 {
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 	L->SetupAttachment(RootComponent);
@@ -126,9 +174,12 @@ void AArcArena::Light(const FVector& At, const FLinearColor& Color, float Intens
 	L->SetAttenuationRadius(Radius);
 	L->SetLightColor(Color);
 	L->SetCastShadows(bShadow);
+	L->SetSpecularScale(0.4f); // sinon chaque lumière laisse un point blanc qui glisse sur la pâte
 	L->RegisterComponent();
+	if (Flicker <= 0.f) return; // lune, relais : lumière fixe
 	Flames.Add(L);
 	FlameBase.Add(Intensity);
+	FlameFlicker.Add(Flicker);
 }
 
 void AArcArena::BuildGeometry()
@@ -137,7 +188,23 @@ void AArcArena::BuildGeometry()
 	const FMap& M = CurrentMap();
 	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
-	Dark = MakeISM(TEXT("Cube"), Th.Wall * 0.25f);
+	if (bClay && UArcDeck::IsFast() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"))->GetNumLODs() < 2)
+	{
+		UE_LOG(LogArcanes, Warning, TEXT("Modèles sans version allégée : lancer Art/alleger.py, sinon la Steam Deck perd en fluidité"));
+	}
+
+	for (int32 k = 0; k < Rooms; ++k)
+	{
+		UInstancedStaticMeshComponent* Under = MakeISM(TEXT("Cube"), Th.Wall * 0.25f);
+		Under->SetCastShadow(false); // sous les pavés
+		Dark.Add(Under);
+		RoomViews.Add(k, Under);
+		UInstancedStaticMeshComponent* Walls = MakeISM(TEXT("Cube"), FLinearColor::Black);
+		Walls->SetVisibility(false);
+		Walls->SetCollisionEnabled(ECollisionEnabled::NoCollision); // ShowRoom
+		RoomWalls.Add(Walls);
+	}
+	auto Under = [&](const FRect& R) { return Dark[M.RoomAt((R.X0 + R.X1) * 0.5f, (R.Y0 + R.Y1) * 0.5f)].Get(); };
 	Stone = MakeISM(TEXT("Cube"), Th.Stone);
 	Blocker = MakeISM(TEXT("Cube"), FLinearColor::Black);
 	Blocker->SetVisibility(false);
@@ -151,62 +218,184 @@ void AArcArena::BuildGeometry()
 	BarrierRound->SetVisibility(false);
 	BarrierRound->SetCollisionObjectType(ECC_WorldDynamic);
 
-	// ----- Sol à 0, fond de l'eau à -32, et rien d'autre : chaque étage est plat -----
-	if (M.Kind == EKind::Sommet)
-	{
-		// en haut de la tour, le vide commence derrière la palissade
-		const float D = (M.Rad + 110.f) / 50.f;
-		MakeISM(TEXT("Cylinder"), Th.Wall * 0.25f)->AddInstance(FTransform(FRotator::ZeroRotator, FVector(0, 0, BedZ - 1500.f), FVector(D, D, 30.f)), true);
-	}
-	else Box(Dark, -Half - 3000, Half + 3000, -Half - 3000, Half + 3000, Bottom, BedZ);
+	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 24 cm plus bas -----
+	// autour et dessous, le vide : devant la caméra, on voit la tranche du sol (ArcMapCore, Enclosure)
 	for (const FRect& R : M.Ground)
 	{
-		if (bClay) Box(Dark, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, -7); // joints sombres entre les pavés
-		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 0);
+		if (bClay) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
+		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	}
-	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, 0);
+	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour
+	for (const FRect& R : M.Water) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z + BedZ);
+	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
+	auto Slab = [&](UInstancedStaticMeshComponent* ISM, const FPt& C, float Yaw, float Long, float Wide, float Top)
+	{
+		const float Deep = Top - (BedZ - 5);
+		ISM->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(C.X, C.Y, Top - Deep * 0.5f), FVector(Long / 100.f, Wide / 100.f, Deep / 100.f)), true);
+	};
+	for (const FRamp& R : M.Ramps)
+	{
+		// les marches sont un décor : on monte une pente douce, puis un palier jusqu'à la grille
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(R.Dir.Y, R.Dir.X)), Rise = R.Z1 - R.Z0;
+		const FRotator Tilt(FMath::RadiansToDegrees(FMath::Atan2(Rise, R.Len)), Yaw, 0.f);
+		const FVector Mid(R.Foot.X + R.Dir.X * R.Len * 0.5f, R.Foot.Y + R.Dir.Y * R.Len * 0.5f, (R.Z0 + R.Z1) * 0.5f);
+		const float Thick = 60.f;
+		(bClay ? Blocker : Stone)->AddInstance(FTransform(Tilt, Mid - Tilt.RotateVector(FVector::UpVector) * Thick * 0.5f, FVector(FMath::Sqrt(R.Len * R.Len + Rise * Rise) / 100.f, R.Side / 50.f, Thick / 100.f)), true);
+		const float Flat = R.Flat > 0.f ? R.Flat : 46.f; // le palier
+		const FPt Top{ R.Foot.X + R.Dir.X * (R.Len + Flat * 0.5f - 1.f), R.Foot.Y + R.Dir.Y * (R.Len + Flat * 0.5f - 1.f) };
+		Slab(bClay ? Blocker : Stone, Top, Yaw, Flat, R.Side * 2.f, R.Z1);
+	}
 
+	// Barrière plus haute que tout héros projeté coup sur coup ; au sommet, elle s'arrête sous Vorgath, qui tourne à 13 m du sol.
+	const float BarrierTall = M.Kind == EKind::Sommet ? 1240.f : 3000.f;
 	// ----- Murs : une barrière pour les personnages ; les hauts arrêtent aussi les tirs, on vise par-dessus les murets -----
-	auto Wall = [&](const FPt& C, float Yaw, float Thick, float Long, float High)
+	auto Wall = [&](const FPt& C, float Yaw, float Thick, float Long, float High, float Z)
 	{
 		const FRotator R(0.f, Yaw, 0.f);
 		const FVector S(Thick / 100.f, Long / 100.f, 1.f);
-		Barrier->AddInstance(FTransform(R, FVector(C.X, C.Y, 430.f), FVector(S.X, S.Y, 9.4f)), true);
-		if (High > ShotH || !bClay) (bClay ? Blocker : Stone)->AddInstance(FTransform(R, FVector(C.X, C.Y, High * 0.5f), FVector(S.X, S.Y, High / 100.f)), true);
+		Barrier->AddInstance(FTransform(R, FVector(C.X, C.Y, Z - 40.f + BarrierTall * 0.5f), FVector(S.X, S.Y, BarrierTall / 100.f)), true);
+		if (High > ShotH || !bClay) (bClay ? Blocker : Stone)->AddInstance(FTransform(R, FVector(C.X, C.Y, Z + High * 0.5f), FVector(S.X, S.Y, High / 100.f)), true);
 	};
-	for (const FRim& R : M.Rim) Wall(R.C, R.Yaw, 84.f, 212.f, R.H);
+	for (const FRim& R : M.Rim)
+	{
+		if (!R.bShared) Wall(R.C, R.Yaw, 84.f, R.Long, R.H, R.Z);
+		// une cloison : elle arrête déjà les personnages (Inner) ; les tirs, seulement du côté où elle est haute
+		else if (R.H > ShotH) RoomWalls[R.Room]->AddInstance(FTransform(FRotator(0.f, R.Yaw, 0.f), FVector(R.C.X, R.C.Y, R.Z + R.H * 0.5f), FVector(0.84f, R.Long / 100.f, R.H / 100.f)), true);
+	}
 	for (const FWall& W : M.Inner)
 	{
 		const float Long = FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y));
-		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H);
+		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H, W.Z);
 	}
 
 	// ----- Décor -----
-	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f };
+	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f, (Th.Fog * (Th.Kind == 4 ? 1.6f : 0.8f)).Desaturate(0.5f) }; // la brume, sombre sous les salles : le regard reste sur les héros
 	for (const FItem& I : M.Items)
 	{
 		FLinearColor Tint = Tints[int32(I.Tint)];
 		if (Th.Kind == 1 && I.Tint == ETint::Blanc) Tint = Th.Clay();
-		Decor(ANSI_TO_TCHAR(I.Name), FVector(I.X, I.Y, I.Z), I.Yaw, FVector(I.SX, I.SY, I.SZ), Tint);
+		Decor(ANSI_TO_TCHAR(I.Name), FVector(I.X, I.Y, I.Z), I.Yaw, FVector(I.SX, I.SY, I.SZ), Tint, I.Tint != ETint::Sombre, I.Room);
 	}
 	for (const FPost& P : M.Posts)
 	{
-		BarrierRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, 450), FVector(P.R / 50.f, P.R / 50.f, 9.f)), true);
+		const float Z = M.FloorAt(P.X, P.Y);
+		BarrierRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, Z + 450.f), FVector(P.R / 50.f, P.R / 50.f, 9.f)), true);
 		// Seuls les vrais piliers arrêtent les tirs ; on tire par-dessus les caisses et les braseros.
-		if (P.H > ShotH) BlockerRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
-		if (!bClay) Stone->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
+		if (P.H > ShotH) BlockerRound->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, Z + P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
+		if (!bClay) Stone->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, Z + P.H * 0.5f), FVector(P.R / 50.f, P.R / 50.f, P.H / 100.f)), true);
 	}
 
 	// ----- Relais de foudre -----
 	AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
 	if (GS) GS->MetalPoints.Reset();
 	const FLinearColor Spark(0.4f, 0.8f, 1.f);
+	const bool bCoil = bClay && UArcModel::Mesh(TEXT("relais"), TEXT("corps")); // posé avec le décor, sa boule comprise
 	for (const FPt& P : M.Metal)
 	{
-		Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 200), FVector(0.6f), FRotator::ZeroRotator, Spark, 4.f)->SetCastShadow(false);
-		Light(ToVector(P, 245), Spark, 30.f, 600.f, false);
+		if (!bCoil) Arc::AddPart(this, RootComponent, TEXT("Sphere"), ToVector(P, 200), FVector(0.6f), FRotator::ZeroRotator, Spark, 2.f)->SetCastShadow(false);
+		Light(ToVector(P, 310), Spark, 26.f, 600.f, false, 0.f); // assez loin de la boule pour ne pas la brûler
 		if (GS) GS->MetalPoints.Add(ToVector(P));
 	}
+}
+
+void AArcArena::BuildDoors()
+{
+	// L'arche est dans le décor (ArcMapCore, Doors). Ici, le battant, et la lumière qui dit « c'est ouvert ».
+	constexpr float Half = 69.f; // demi-largeur du battant
+	const ArcMap::FMap& M = CurrentMap();
+	const FLinearColor Warm(1.f, 0.72f, 0.3f);
+	UStaticMesh* Mesh = bClay ? UArcModel::Mesh(TEXT("porte"), TEXT("corps")) : nullptr;
+	for (int32 k = 0; k < ArcMap::Rooms - 1; ++k)
+	{
+		const ArcMap::FGate& G = M.Gates[k];
+		const FRotator R(0.f, G.Yaw, 0.f);
+		const FVector At(G.P.X, G.P.Y, G.Z);
+		USceneComponent* Hinge = NewObject<USceneComponent>(this);
+		Hinge->SetupAttachment(RootComponent);
+		Hinge->SetRelativeLocationAndRotation(At + R.RotateVector(FVector(10.f, -Half, 0.f)), R);
+		Hinge->RegisterComponent();
+		if (Mesh)
+		{
+			UStaticMeshComponent* Leaf = NewObject<UStaticMeshComponent>(this);
+			Leaf->SetStaticMesh(Mesh);
+			Leaf->SetMobility(EComponentMobility::Movable);
+			Leaf->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Leaf->SetupAttachment(Hinge);
+			Leaf->SetRelativeTransform(FTransform(FRotator(0.f, -90.f, 0.f), FVector(0.f, Half, 0.f), FVector(0.85f, 1.f, 0.86f))); // les modèles regardent vers +Y
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), Leaf);
+			Arc::SetColor(MID, Th.ClayStone(), 0.f);
+			Leaf->SetMaterial(0, MID);
+			Leaf->RegisterComponent();
+		}
+		else Arc::AddPart(this, Hinge, TEXT("Cube"), FVector(0.f, Half, 100.f), FVector(0.1f, 1.38f, 2.f), FRotator::ZeroRotator, Th.Wood);
+		UStaticMeshComponent* Glow = Arc::AddPart(this, RootComponent, TEXT("Cube"), At + R.RotateVector(FVector(5.f, 0.f, 98.f)), FVector(0.05f, 1.34f, 1.94f), R, Warm, 2.f);
+		Glow->SetCastShadow(false);
+		Glow->SetVisibility(false);
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(RootComponent);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetRelativeLocation(At + R.RotateVector(FVector(170.f, 0.f, 190.f)));
+		L->SetIntensityUnits(ELightUnits::Candelas);
+		L->SetIntensity(0.f);
+		L->SetAttenuationRadius(900.f);
+		L->SetLightColor(Warm);
+		L->SetCastShadows(false);
+		L->SetSpecularScale(0.4f);
+		L->RegisterComponent();
+		DoorLeaves.Add(Hinge);
+		DoorGlows.Add(Glow);
+		DoorLights.Add(L);
+		DoorOpen.Add(0.f);
+		RoomViews.Add(k, Hinge);
+		RoomViews.Add(k, Glow);
+	}
+}
+
+void AArcArena::MoveDoors(float DeltaSeconds)
+{
+	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
+	if (!GS) return;
+	if (GFloor == Floor && GSeed == Seed && GS->Floor == Floor)
+	{
+		LockRoom(GS->Room); // les invités apprennent ici dans quelle salle on est
+		if (ShownRoom != GS->Room) ShowRoom(GS->Room);
+	}
+	// Ce qui est posé par terre dans une autre salle ne doit pas flotter dans le vide : le coffre pas encore atteint, un bassin.
+	SortWait -= DeltaSeconds;
+	if (SortWait <= 0.f && ShownRoom >= 0)
+	{
+		SortWait = 0.2f;
+		const auto Sort = [this](AActor* A) { const bool bAway = RoomAt(A->GetActorLocation()) != ShownRoom; if (A->IsHidden() != bAway) A->SetActorHiddenInGame(bAway); };
+		for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) Sort(*It);
+		for (TActorIterator<AArcWater> It(GetWorld()); It; ++It) Sort(*It);
+	}
+	for (int32 k = 0; k < DoorOpen.Num(); ++k)
+	{
+		const float Goal = GS->OpenGate == k ? 1.f : 0.f;
+		if (DoorOpen[k] == Goal) continue;
+		if (DoorOpen[k] == 0.f) ArcSound::Play(this, EArcSfx::Thump, GateSpot(k), 1.f);
+		DoorOpen[k] = Goal > 0.f ? FMath::FInterpConstantTo(DoorOpen[k], Goal, DeltaSeconds, 1.4f) : 0.f; // elle se referme dans le noir, quand tout le monde est passé
+		const float Swing = FMath::InterpEaseOut(0.f, 1.f, DoorOpen[k], 2.f);
+		DoorLeaves[k]->SetRelativeRotation(FRotator(0.f, CurrentMap().Gates[k].Yaw - 100.f * Swing, 0.f));
+		DoorGlows[k]->SetVisibility(DoorOpen[k] > 0.f);
+		DoorLights[k]->SetIntensity(90.f * Swing);
+	}
+}
+
+void AArcArena::ShowRoom(int32 Room)
+{
+	ShownRoom = Room;
+	SortWait = 0.f;
+	for (const TPair<int32, TWeakObjectPtr<USceneComponent>>& V : RoomViews)
+	{
+		USceneComponent* C = V.Value.Get();
+		if (!C) continue;
+		// les lampes par la visibilité : rien d'autre ne la change ; le reste par « caché en jeu », sans toucher à ce qui s'allume et s'éteint
+		if (Cast<ULightComponent>(C)) C->SetVisibility(V.Key == Room);
+		else C->SetHiddenInGame(V.Key != Room, true);
+	}
+	if (Galerie.IsValid()) Galerie->Show(Room == ArcMap::BossRoom);
+	for (int32 k = 0; k < RoomWalls.Num(); ++k) RoomWalls[k]->SetCollisionEnabled(k == Room ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
 
 void AArcArena::BuildThemeDecor()
@@ -219,8 +408,7 @@ void AArcArena::BuildThemeDecor()
 		const float X = Rng.FRandRange(-ArcMap::Half, ArcMap::Half), Y = Rng.FRandRange(-ArcMap::Half, ArcMap::Half);
 		if (M.At(X, Y) != ArcMap::ECell::Sol || !M.Free(X, Y, 30.f) || M.WallGap(X, Y) > 70.f) continue;
 		const float H = Rng.FRandRange(0.5f, 1.2f);
-		Arc::AddPart(this, RootComponent, TEXT("Cone"), FVector(X, Y, 50 * H), FVector(0.3f, 0.3f, H),
-			FRotator(Rng.FRandRange(-15, 15), 0, Rng.FRandRange(-15, 15)), FLinearColor(0.6f, 0.85f, 1.f), 2.5f)->SetCastShadow(false);
+		ArcClay::Add(this, RootComponent, TEXT("cristaux"), FVector(X, Y, M.FloorAt(X, Y)), FRotator(0, Rng.FRandRange(0, 360), 0), FVector(H), FLinearColor(0.4f, 0.68f, 0.9f), 0.25f)->SetCastShadow(false);
 		++Placed;
 	}
 }
@@ -231,10 +419,11 @@ void AArcArena::BuildLighting()
 	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(this);
 	Moon->SetMobility(EComponentMobility::Movable);
 	Moon->SetupAttachment(RootComponent);
-	Moon->SetIntensity(Th.MoonIntensity);
+	Moon->SetIntensity(Th.MoonIntensity * 1.35f); // le milieu des salles est loin des braseros : la lune et le ciel l'éclairent
 	Moon->SetLightColor(Th.Moon);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
+	if (UArcDeck::IsFast()) Moon->SetDynamicShadowDistanceMovableLight(6500.f); // la salle et sa voisine, pas toute la tour ; ombres plus nettes
 	Moon->SetShadowAmount(0.65f); // l'ombre d'un mur ne doit pas faire un trou noir dans le sol
 	Moon->RegisterComponent();
 
@@ -242,7 +431,7 @@ void AArcArena::BuildLighting()
 	Sky->SetMobility(EComponentMobility::Movable);
 	Sky->SetupAttachment(RootComponent);
 	Sky->SourceType = ESkyLightSourceType::SLS_CapturedScene;
-	Sky->SetIntensity(1.2f);
+	Sky->SetIntensity(1.6f);
 	Sky->SetLightColor(Th.Sky);
 	Sky->SetLowerHemisphereColor(FLinearColor(0.05f, 0.06f, 0.08f));
 	Sky->RegisterComponent();
@@ -250,7 +439,7 @@ void AArcArena::BuildLighting()
 	UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetRelativeLocation(FVector(0, 0, -200));
-	Fog->SetFogDensity(Th.FogDensity);
+	Fog->SetFogDensity(Th.FogDensity * 0.55f); // la caméra est presque deux fois plus loin : la même brume à l'image
 	Fog->SetFogHeightFalloff(0.35f);
 	Fog->SetFogInscatteringColor(Th.Fog);
 	Fog->SetVolumetricFog(true);
@@ -260,7 +449,7 @@ void AArcArena::BuildLighting()
 	PP->SetupAttachment(RootComponent);
 	PP->bUnbound = true;
 	PP->Settings.bOverride_BloomIntensity = true;
-	PP->Settings.BloomIntensity = 1.2f;
+	PP->Settings.BloomIntensity = 0.75f;
 	PP->Settings.bOverride_VignetteIntensity = true;
 	PP->Settings.VignetteIntensity = 0.55f;
 	// Exposition fixe : sinon l'adaptation automatique éclaircit le donjon jusqu'à le rendre pâle.
@@ -277,13 +466,19 @@ void AArcArena::BuildLighting()
 	PP->Settings.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.f);
 	PP->RegisterComponent();
 
-	// Les braseros éclairent la map ; seuls les six premiers projettent des ombres (coût).
+	// Les braseros éclairent la map ; seuls les deux premiers de chaque salle projettent des ombres (coût : on ne voit qu'une salle ou deux).
+	// En éclairage allégé (Steam Deck) aucun : chacun redessine tout ce qui l'entoure, dans six directions, à chaque image.
+	const bool bFast = UArcDeck::IsFast();
+	const int32 MaxShadows = bFast ? 0 : 2;
 	const ArcMap::FMap& M = CurrentMap();
-	int32 Shadows = 0;
-	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows++ < 6);
-	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 70) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false);
+	int32 Shadows[ArcMap::Rooms] = {};
+	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows[M.RoomAt(P.X, P.Y)]++ < MaxShadows);
+	if (bFast) return; // les bougies et les grillages brillent encore, sans éclairer autour
+	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 90) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false, 0.5f);
 	// clair de lune au pied des grillages
-	for (const ArcMap::FPt& P : M.Windows) Light(ToVector(P, 130), FLinearColor(0.45f, 0.6f, 1.f), 14.f, 500.f, false);
+	for (const ArcMap::FPt& P : M.Windows) Light(ToVector(P, 130), FLinearColor(0.45f, 0.6f, 1.f), 14.f, 500.f, false, 0.f);
+	// le grand fourneau du maître de forge rougeoie sur toute sa salle
+	if (Th.Kind == 2) Light(FVector(M.Furnace.X - 230.f, M.Furnace.Y, ArcMap::FMap::RoomZ(ArcMap::BossRoom) + 230.f), FLinearColor(1.f, 0.4f, 0.1f), 55.f, 1500.f, false, 0.25f);
 }
 
 void AArcArena::SpawnWaters()
@@ -309,13 +504,13 @@ void AArcArena::SpawnWaters()
 	for (int32 k = 0; k < Group.Num(); ++k)
 	{
 		const ArcMap::FRect& D = Rects[k];
-		const FTransform T(FVector((D.X0 + D.X1) * 0.5f, (D.Y0 + D.Y1) * 0.5f, ArcMap::WaterZ));
+		const FTransform T(FVector((D.X0 + D.X1) * 0.5f, (D.Y0 + D.Y1) * 0.5f, D.Z + ArcMap::WaterZ));
 		AArcWater* Wt = W->SpawnActorDeferred<AArcWater>(AArcWater::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!Wt) continue;
 		Wt->Min = FVector2D(D.X0, D.Y0);
 		Wt->Max = FVector2D(D.X1, D.Y1);
-		Wt->SurfaceZ = ArcMap::WaterZ;
-		Wt->FloorZ = ArcMap::BedZ;
+		Wt->SurfaceZ = D.Z + ArcMap::WaterZ;
+		Wt->FloorZ = D.Z + ArcMap::BedZ;
 		Wt->Group = Group[k];
 		Wt->FinishSpawning(T);
 	}
@@ -328,25 +523,46 @@ void AArcArena::BeginPlay()
 	Th = Theme(Floor);
 	Rng.Initialize(7919 * Floor + Seed);
 	BuildGeometry();
+	BuildDoors();
 	BuildThemeDecor();
+	if (Th.Kind == 3) Galerie = UArcGalerie::Build(this);
 	BuildLighting();
 	SpawnWaters();
+	// le reste (braseros, lampes, cristaux) se voit depuis la salle où il est posé
+	TSet<USceneComponent*> Known;
+	for (const TPair<int32, TWeakObjectPtr<USceneComponent>>& V : RoomViews) Known.Add(V.Value.Get());
+	for (const TObjectPtr<USceneComponent>& C : RootComponent->GetAttachChildren())
+	{
+		if (!C || Known.Contains(C) || C->IsA<UInstancedStaticMeshComponent>() || C->IsA<UDirectionalLightComponent>() || C->IsA<USkyLightComponent>()
+			|| C->IsA<UExponentialHeightFogComponent>() || C->IsA<UPostProcessComponent>() || C->IsA<UArcGalerie>()) continue;
+		RoomViews.Add(RoomAt(C->GetComponentLocation()), C);
+	}
+	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
+	ShowRoom(GS ? GS->Room : 0);
 }
 
 void AArcArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
-	for (UArcModel* B : Braziers)
+	MoveDoors(DeltaSeconds);
+	// la flamme garde ses 20 poses par seconde ; la lumière, elle, varie à chaque image, sans marches
+	PoseWait -= DeltaSeconds;
+	if (PoseWait <= 0.f)
 	{
-		if (B) B->Flicker(Time);
+		PoseWait = 0.05f;
+		for (UArcModel* B : Braziers)
+		{
+			if (B) B->Flicker(Time);
+		}
 	}
 	for (int32 i = 0; i < Flames.Num(); ++i)
 	{
 		if (Flames[i])
 		{
-			const float F = 0.85f + 0.1f * FMath::Sin(Time * 9.f + i * 1.3f) + 0.05f * FMath::Sin(Time * 23.f + i);
-			Flames[i]->SetIntensity(FlameBase[i] * F);
+			// lent, faible, et jamais deux feux ensemble : plusieurs lumières rapides se recouvraient et tout le sol papillotait
+			const float F = 0.05f * FMath::Sin(Time * (2.1f + 0.13f * (i % 7)) + i * 2.4f) + 0.025f * FMath::Sin(Time * (5.3f + 0.21f * (i % 5)) + i * 4.1f);
+			Flames[i]->SetIntensity(FlameBase[i] * (0.9f + F * FlameFlicker[i]));
 		}
 	}
 }
@@ -364,12 +580,30 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	ArcMap::Generate(GMap, uint32(InSeed), InFloor);
 	GNav.Build(GMap);
 	GRects.Reset();
-	for (const ArcMap::FRect& R : GMap.Ground) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 0 });
+	for (int32 i = 0; i < ArcMap::N; ++i) for (int32 j = 0; j < ArcMap::N; ++j)
+	{
+		// le sol par rangées de cases dont le centre est dans l'enceinte
+		auto Floored = [i](int32 J) { return GMap.At((i + 0.5f) * ArcMap::Cell - ArcMap::Half, (J + 0.5f) * ArcMap::Cell - ArcMap::Half) != ArcMap::ECell::Vide; };
+		if (!Floored(j)) continue;
+		const int32 First = j;
+		while (j + 1 < ArcMap::N && Floored(j + 1)) ++j;
+		const float X0 = i * ArcMap::Cell - ArcMap::Half;
+		GRects.Add({ X0, X0 + ArcMap::Cell, First * ArcMap::Cell - ArcMap::Half, (j + 1) * ArcMap::Cell - ArcMap::Half, 0 });
+	}
 	for (const ArcMap::FRect& R : GMap.Water) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 1 });
 	for (const ArcMap::FRect& R : GMap.Bridges) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 4 });
+	for (const ArcMap::FRamp& R : GMap.Ramps)
+	{
+		// trois traits par volée de marches
+		for (int32 k = 0; k < 3; ++k) for (float S = -R.Side + 20.f; S < R.Side; S += 40.f)
+		{
+			const float T = R.Len * (k + 0.5f) / 3.f, X = R.Foot.X + R.Dir.X * T - R.Dir.Y * S, Y = R.Foot.Y + R.Dir.Y * T + R.Dir.X * S;
+			GRects.Add({ X - 20.f, X + 20.f, Y - 20.f, Y + 20.f, 4 });
+		}
+	}
 	for (const ArcMap::FWall& W : GMap.Inner)
 	{
-		// les cloisons sont de biais : une ligne de petits carrés sur la mini-carte
+		// une cloison : une ligne de petits carrés sur la mini-carte
 		const int32 K = FMath::Max(1, FMath::CeilToInt((FMath::Abs(W.B.X - W.A.X) + FMath::Abs(W.B.Y - W.A.Y)) / 70.f));
 		for (int32 k = 0; k <= K; ++k)
 		{
@@ -384,28 +618,58 @@ bool AArcArena::IsInside(const FVector& P) { return CurrentMap().Walkable(P.X, P
 
 FVector AArcArena::Safe(const FVector& P, float Radius)
 {
-	return ToVector(CurrentMap().Safe({ float(P.X), float(P.Y) }, Radius), P.Z);
+	const ArcMap::FPt S = CurrentMap().Safe({ float(P.X), float(P.Y) }, Radius);
+	return FVector(S.X, S.Y, P.Z);
 }
 
 FVector AArcArena::Steer(const FVector& From, const FVector& To, float Radius)
 {
 	CurrentMap();
-	return ToVector(GNav.Steer({ float(From.X), float(From.Y) }, { float(To.X), float(To.Y) }, Radius), From.Z);
+	const ArcMap::FPt S = GNav.Steer({ float(From.X), float(From.Y) }, { float(To.X), float(To.Y) }, Radius);
+	return FVector(S.X, S.Y, From.Z);
 }
 
-TArray<FVector> AArcArena::MonsterSpawns() { return ToVectors(CurrentMap().Spawns, 0.f); }
-TArray<FVector> AArcArena::WaterSpawns() { return ToVectors(CurrentMap().WaterSpawns, ArcMap::WaterZ); }
+const ArcMap::FMap& AArcArena::Plan() { return CurrentMap(); }
+
+ArcMap::FNav& AArcArena::Nav()
+{
+	CurrentMap();
+	return GNav;
+}
+
+int32 AArcArena::RoomOf(int32 Round) { return (FMath::Max(1, Round) - 1) % (ArcMap::Fights + 1); }
+int32 AArcArena::RoomAt(const FVector& P) { return CurrentMap().RoomAt(P.X, P.Y); }
+void AArcArena::LockRoom(int32 Room) { CurrentMap(); GMap.Only = Room; }
+int32 AArcArena::LockedRoom() { return CurrentMap().Only; }
+bool AArcArena::Holds(int32 Room, const FVector& P, float Radius) { return CurrentMap().Holds(Room, P.X, P.Y, Radius); }
+float AArcArena::FloorHeight(const FVector& P) { return CurrentMap().FloorAt(P.X, P.Y); }
+TArray<FVector> AArcArena::MonsterSpawns(int32 Room) { return ToVectors(CurrentMap().Spawns, 0.f, Room); }
+TArray<FVector> AArcArena::WaterSpawns(int32 Room) { return ToVectors(CurrentMap().WaterSpawns, ArcMap::WaterZ, Room); }
 TArray<FVector> AArcArena::OilSpots() { return ToVectors(CurrentMap().Oil, 0.f); }
 TArray<FVector> AArcArena::SkullPiles() { return ToVectors(CurrentMap().Piles, 0.f); }
 const TArray<FArcMapRect>& AArcArena::MapRects() { CurrentMap(); return GRects; }
 FVector AArcArena::PoolCenter() { return ToVector(CurrentMap().Pool, ArcMap::WaterZ); }
-FVector AArcArena::LootCenter() { return ToVector(CurrentMap().Loot); }
-FVector AArcArena::TreasureSpot(int32) { return ToVector(CurrentMap().Chest); }
-FVector AArcArena::StairsSpot(int32) { return ToVector(CurrentMap().Stairs); }
-
-FVector AArcArena::HeroSpawn(int32 Index)
+FVector AArcArena::LootCenter(int32 Room) { return ToVector(CurrentMap().Prize[FMath::Clamp(Room, 0, ArcMap::Rooms - 1)]); }
+FVector AArcArena::BossSpot() { return ToVector(CurrentMap().Boss); }
+namespace
 {
-	return ToVector(CurrentMap().Hero, 150.f) + FVector(Index / 2 ? 100.f : -100.f, Index % 2 ? 100.f : -100.f, 0.f);
+	FTransform OnWall(const ArcMap::FCanvas& C) { return FTransform(FRotator(0.f, C.Yaw, 0.f), FVector(C.X, C.Y, C.Z)); }
+}
+FTransform AArcArena::BalconySpot() { return OnWall(CurrentMap().Balcony); }
+FTransform AArcArena::CanvasSpot(int32 I) { return OnWall(CurrentMap().Canvas[FMath::Clamp(I, 0, 3)]); }
+FVector AArcArena::GateSpot(int32 Gate)
+{
+	return ToVector(CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)].Front);
+}
+FVector AArcArena::GateSide(int32 Gate) { return FRotator(0.f, CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)].Yaw, 0.f).Vector(); }
+bool AArcArena::AtGate(int32 Gate, const FVector& P) { return RoomAt(P) == Gate && FVector::Dist2D(P, GateSpot(Gate)) < ArcMap::GateR; }
+FVector AArcArena::TreasureSpot(int32) { return ToVector(CurrentMap().Chest); }
+FVector AArcArena::StairsSpot(int32) { return ToVector(CurrentMap().Exit); }
+bool AArcArena::AtExit(const FVector& P) { return CurrentMap().AtExit(P.X, P.Y); }
+
+FVector AArcArena::HeroSpawn(int32 Index, int32 Room)
+{
+	return ToVector(CurrentMap().Enter[FMath::Clamp(Room, 0, ArcMap::Rooms - 1)], 150.f) + FVector(Index / 2 ? 100.f : -100.f, Index % 2 ? 100.f : -100.f, 0.f);
 }
 
 // ------------------------------------------------------------------------------------------------

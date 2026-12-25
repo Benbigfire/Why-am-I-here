@@ -35,6 +35,7 @@ private:
 	float Time = 0.f;
 	int32 Beat = -1;
 	int32 RuleStep = 0;
+	bool bDouseSeen = false;
 	void CheckRules(const class AArcHero* H);
 	UPROPERTY()
 	TObjectPtr<class AArcMonster> Wisp;

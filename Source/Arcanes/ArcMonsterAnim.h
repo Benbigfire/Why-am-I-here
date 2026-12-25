@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "ArcMonsterAnimCore.h"
+#include "ArcVoix.h"
 #include "ArcMonsterAnim.generated.h"
 
 class AArcMonster;
@@ -32,7 +33,30 @@ enum class EArcMonsterAct : uint8
 	MicaEcrase,
 	MicaCri,
 	MicaMue,
-	MicaTourbillon
+	MicaTourbillon,
+	CavCharge,
+	CavConeG,
+	CavConeD,
+	CavChute,
+	CriHurle,
+	PeintrePinceau,
+	PeintreMachoire,
+	PeintreJet,
+	PeintreProtege,
+	PeintreAnime,
+	PeintreColere,
+	PeintreSaut,
+	PeintrePied,
+	DragonGriffeG,
+	DragonGriffeD,
+	DragonBalaieG,
+	DragonBalaieD,
+	ForgeBalaieG,
+	ForgeBalaieD,
+	ForgeEcrase,
+	ForgePied,
+	ForgeEnclume,
+	ForgeColere
 };
 
 USTRUCT()
@@ -102,10 +126,12 @@ private:
 	TObjectPtr<USceneComponent> RootComp;
 
 	ArcMAnim::FAnimator Animator;
+	ArcVoix::FState Voice;
 	bool bReady = false;
 	bool bCue = false;
 	bool bWasDead = false;
 	float LastHealth = 0.f;
 	float FallDist = 0.f;
+	float LastYaw = 0.f;
 	float ModelScale = 1.f;
 };

@@ -1,8 +1,14 @@
 ﻿#include "ArcStairs.h"
+#include "ArcClay.h"
 #include "ArcTypes.h"
 #include "ArcSound.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+
+namespace
+{
+	constexpr float DoorX = 148.f; // du milieu du palier à la porte, devant sa poignée
+}
 
 AArcStairs::AArcStairs()
 {
@@ -10,8 +16,6 @@ AArcStairs::AArcStairs()
 	bReplicates = true;
 	bAlwaysRelevant = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	Spin = CreateDefaultSubobject<USceneComponent>(TEXT("Spin"));
-	Spin->SetupAttachment(RootComponent);
 }
 
 void AArcStairs::BeginPlay()
@@ -19,37 +23,22 @@ void AArcStairs::BeginPlay()
 	Super::BeginPlay();
 	if (GetNetMode() == NM_DedicatedServer) return;
 
-	const FLinearColor Frame(0.22f, 0.2f, 0.19f);
 	const FLinearColor Glow(0.35f, 0.85f, 1.f);
-	// encadrement de pierre
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(0, 170, 15), FVector(3.8f, 0.4f, 0.3f), FRotator::ZeroRotator, Frame);
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(0, -170, 15), FVector(3.8f, 0.4f, 0.3f), FRotator::ZeroRotator, Frame);
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(170, 0, 15), FVector(0.4f, 3.0f, 0.3f), FRotator::ZeroRotator, Frame);
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(-170, 0, 15), FVector(0.4f, 3.0f, 0.3f), FRotator::ZeroRotator, Frame);
-	// marches qui s'enfoncent dans le noir (de plus en plus sombres)
-	for (int32 i = 0; i < 5; ++i)
-	{
-		const float K = 1.f - i * 0.2f;
-		const float W = 3.0f - i * 0.15f;
-		Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(-120 + i * 55.f, 0, 3 - i * 0.4f), FVector(0.55f, W, 0.03f), FRotator::ZeroRotator, Frame * (0.6f * K));
-	}
-	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(120, 0, 1), FVector(0.9f, 3.0f, 0.02f), FRotator::ZeroRotator, FLinearColor(0.005f, 0.005f, 0.01f));
-	// anneau runique qui tourne et colonne de lumière visible de loin
-	for (int32 i = 0; i < 8; ++i)
-	{
-		const float A = i * PI / 4.f;
-		Arc::AddPart(this, Spin, TEXT("Cube"), FVector(FMath::Cos(A) * 300.f, FMath::Sin(A) * 300.f, 4), FVector(0.5f, 0.12f, 0.03f), FRotator(0, FMath::RadiansToDegrees(A) + 90.f, 0), Glow, 8.f)->SetCastShadow(false);
-	}
-	Arc::AddPart(this, RootComponent, TEXT("Cylinder"), FVector(0, 0, 900), FVector(0.5f, 0.5f, 18.f), FRotator::ZeroRotator, Glow, 5.f)->SetCastShadow(false);
+	// Les marches, le palier et la porte sont dans le décor (ArcMapCore). Ici, ce qui dit « c'est ouvert » :
+	// la porte s'emplit de lumière, des galets font le tour du palier, des billes de pâte en montent.
+	Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(DoorX, 0.f, 112.f), FVector(0.06f, 2.5f, 2.2f), FRotator::ZeroRotator, Glow, 1.f)->SetCastShadow(false);
+	for (int32 i = 0; i < 12; ++i) Pebbles.Add(ArcClay::Add(this, RootComponent, TEXT("boule"), FVector::ZeroVector, FRotator::ZeroRotator, FVector(0.5f, 0.22f, 0.12f), Glow, 1.2f));
+	for (int32 i = 0; i < 10; ++i) Sparks.Add(ArcClay::Add(this, RootComponent, TEXT("boule"), FVector::ZeroVector, FRotator::ZeroRotator, FVector(0.01f), Glow, 1.4f));
 
 	Light = NewObject<UPointLightComponent>(this);
 	Light->SetupAttachment(RootComponent);
-	Light->SetRelativeLocation(FVector(0, 0, 120));
+	Light->SetRelativeLocation(FVector(0, 0, 220));
 	Light->SetIntensityUnits(ELightUnits::Candelas);
 	Light->SetIntensity(120.f);
 	Light->SetAttenuationRadius(1400.f);
 	Light->SetLightColor(Glow);
 	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
 	Light->RegisterComponent();
 
 	ArcSound::Play(this, EArcSfx::Summon, GetActorLocation(), 1.f);
@@ -59,6 +48,18 @@ void AArcStairs::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
-	if (Spin) Spin->SetRelativeRotation(FRotator(0, Age * 25.f, 0));
-	if (Light) Light->SetIntensity(100.f + 40.f * FMath::Sin(Age * 3.f));
+	for (int32 i = 0; i < Pebbles.Num(); ++i)
+	{
+		// un ovale couché le long du palier
+		const float A = i * 2.f * PI / Pebbles.Num() + Age * 0.35f;
+		const FVector At(FMath::Cos(A) * 130.f, FMath::Sin(A) * 420.f, 4.f);
+		Pebbles[i]->SetRelativeLocationAndRotation(At, FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(FMath::Cos(A) * 420.f, -FMath::Sin(A) * 130.f)), 0.f));
+	}
+	for (int32 i = 0; i < Sparks.Num(); ++i)
+	{
+		const float K = FMath::Frac(Age * 0.28f + i * 0.1f), A = i * 2.4f + Age * 0.5f;
+		Sparks[i]->SetRelativeLocation(FVector(FMath::Cos(A) * 100.f, FMath::Sin(A) * 300.f, 20.f + 260.f * K));
+		Sparks[i]->SetRelativeScale3D(FVector(FMath::Max(0.01f, 0.26f * FMath::Sin(K * PI))));
+	}
+	if (Light) Light->SetIntensity(110.f + 15.f * FMath::Sin(Age * 2.f));
 }

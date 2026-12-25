@@ -4,11 +4,13 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "ArcSound.h"
+#include "ArcLisible.h"
 #include "ArcGameState.generated.h"
 
 class AArcCharacterBase;
 class AArcArena;
 class AArcAmbience;
+class AArcElements;
 
 UENUM()
 enum class EArcPhase : uint8
@@ -65,7 +67,19 @@ public:
 	UPROPERTY(Replicated)
 	bool bStairsOpen = false;
 
-	/** Héros réunis sur l'escalier / héros vivants (pour l'ATH). */
+	/** Salle en cours (0 à 3 : combats, 4 : boss, 5 : marchand et grand escalier). On ne voit que celle-là. */
+	UPROPERTY(Replicated)
+	int32 Room = 0;
+
+	/** Salle dont la petite porte est ouverte (-1 : fermée, on se bat). */
+	UPROPERTY(Replicated)
+	int32 OpenGate = -1;
+
+	/** Le groupe passe la porte : image noire, chacun choisit son amélioration, puis tout le monde entre. */
+	UPROPERTY(Replicated)
+	bool bPassage = false;
+
+	/** Héros réunis en haut de l'escalier ou devant la porte / héros vivants (pour l'ATH). */
 	UPROPERTY(Replicated)
 	uint8 OnStairs = 0;
 
@@ -91,12 +105,20 @@ public:
 	UPROPERTY()
 	TObjectPtr<AArcAmbience> Ambience = nullptr;
 
+	/** Eau, feu, courant et vent au sol. */
+	UPROPERTY(Replicated)
+	TObjectPtr<AArcElements> Elements = nullptr;
+
 	// ----- Effets (serveur -> tout le monde) -----
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastBurst(FVector Loc, float Radius, FLinearColor Color);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastRing(FVector Loc, float Radius, FLinearColor Color);
+
+	/** Frappe d'un héros autour de lui (AArcFx::Whirl). */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastWhirl(FVector Loc, float Radius, FLinearColor Color, bool bBlades);
 
 	/** Coup d'arme : croissant de pâte devant l'attaquant. */
 	UFUNCTION(NetMulticast, Unreliable)
@@ -110,10 +132,14 @@ public:
 	void MulticastBeam(FVector A, FVector B, FLinearColor Color, bool bZigzag);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastTelegraph(FVector Loc, float Radius, float Life, FLinearColor Color = FLinearColor(1.f, 0.15f, 0.05f));
+	void MulticastTelegraph(FVector Loc, float Radius, float Life, FLinearColor Color = ArcLisible::Danger);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastTelegraphLine(FVector A, FVector B, float Width, float Life);
+
+	/** Attaque interrompue : son annonce s'efface. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastEraseTelegraph(FVector Loc);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastSplash(FVector Loc, float Radius);
@@ -124,6 +150,10 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastText(FVector Loc, const FString& Text, FLinearColor Color, bool bBig);
 
+	/** Dégâts reçus : chaque écran garde ceux de ses joueurs. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastDamage(class AArcCharacterBase* Victim, FVector Loc, float Amount, FLinearColor Color, class AArcCharacterBase* By, bool bDot);
+
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastAnnounce(const FString& Title, const FString& Sub, FLinearColor Color);
 
@@ -132,4 +162,8 @@ public:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastSound(EArcSfx Sfx, FVector Loc, float Volume, bool b2D);
+
+	/** Un son enregistré, par son nom (Art/sons, ArcSonsTable.inl). Un nom inconnu ne fait rien. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastCue(FName Name, FVector Loc, float Volume = 1.f);
 };

@@ -1,6 +1,9 @@
 #include "ArcGameMode.h"
+#include "ArcBalanceCore.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcHero.h"
+#include "ArcNecro.h"
 #include "ArcHUD.h"
 #include "ArcMenu.h"
 #include "ArcCouch.h"
@@ -8,11 +11,18 @@
 #include "Engine/LocalPlayer.h"
 #include "ArcPlayerController.h"
 #include "ArcArena.h"
+#include "ArcMapCore.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcForgeron.h"
+#include "ArcPeintre.h"
+#include "ArcChampion.h"
 #include "ArcPickup.h"
 #include "ArcRules.h"
+#include "ArcShop.h"
+#include "ArcShopCore.h"
 #include "ArcZone.h"
+#include "ArcElements.h"
 #include "ArcWater.h"
 #include "ArcStatusComponent.h"
 #include "ArcAbilities.h"
@@ -26,8 +36,7 @@
 
 namespace
 {
-	/** Trois manches, puis le maître de l'étage. */
-	constexpr int32 RoundsPerFloor = 4;
+	using ArcBalance::RoundsPerFloor;
 }
 
 AArcGameMode::AArcGameMode()
@@ -39,6 +48,7 @@ AArcGameMode::AArcGameMode()
 	PlayerControllerClass = AArcPlayerController::StaticClass();
 	HUDClass = AArcHUD::StaticClass();
 	GameStateClass = AArcGameState::StaticClass();
+	PlayerStateClass = AArcPlayerState::StaticClass();
 	bStartPlayersAsSpectators = false;
 }
 
@@ -64,11 +74,14 @@ void AArcGameMode::StartPlay()
 
 void AArcGameMode::PostLogin(APlayerController* NewPlayer)
 {
-	// couch coop : « Joueur 2 » plutôt que le nom du PC, le même pour tous
-	if (const ULocalPlayer* LP = NewPlayer ? NewPlayer->GetLocalPlayer() : nullptr)
+	// « Joueur 1 » plutôt que le nom du PC suivi d'un code, seul comme à plusieurs : le premier numéro libre
+	if (NewPlayer && GameState)
 	{
-		const int32 Index = GetGameInstance()->GetLocalPlayers().IndexOfByKey(LP);
-		if (Index > 0) ChangeName(NewPlayer, FString::Printf(TEXT("Joueur %d"), Index + 1), false);
+		FString Name;
+		int32 Number = 0;
+		do Name = FString::Printf(TEXT("Joueur %d"), ++Number);
+		while (GameState->PlayerArray.ContainsByPredicate([&Name](const APlayerState* P) { return P && P->GetPlayerName() == Name; }));
+		ChangeName(NewPlayer, Name, false);
 	}
 	Super::PostLogin(NewPlayer);
 	if (AArcGameState* G = GS())
@@ -95,7 +108,7 @@ void AArcGameMode::RestartPlayer(AController* NewPlayer)
 
 FVector AArcGameMode::ReturnPoint(int32 Slot, const AArcHero* Self) const
 {
-	const FVector Home = AArcArena::HeroSpawn(Slot);
+	const FVector Home = AArcArena::HeroSpawn(Slot, GS() ? GS()->Room : 0);
 	const UArcCouch* Couch = UArcCouch::Get(this);
 	if (!Couch || !Couch->IsActive()) return Home;
 	for (const AArcHero* H : Heroes())
@@ -120,13 +133,13 @@ FVector AArcGameMode::ReturnPoint(int32 Slot, const AArcHero* Self) const
 float AArcGameMode::HealthScale() const
 {
 	const int32 R = GS() ? GS()->Round : 1;
-	return (1.f + 0.16f * (R - 1)) * (1.f + 0.3f * FMath::Max(0, NumHeroes(false) - 1));
+	return ArcBalance::FoeHealth(R, NumHeroes(false));
 }
 
 float AArcGameMode::DamageScale() const
 {
 	const int32 R = GS() ? GS()->Round : 1;
-	return 1.f + 0.06f * (R - 1);
+	return ArcBalance::FoeDamage(R);
 }
 
 TArray<AArcHero*> AArcGameMode::Heroes() const
@@ -148,7 +161,7 @@ int32 AArcGameMode::NumHeroes(bool bAliveOnly) const
 
 EArcMonsterKind AArcGameMode::RollKind() const
 {
-	const int32 R = GS() ? GS()->Round : 1;
+	const float R = ArcBalance::Depth(GS() ? GS()->Round : 1);
 	const int32 Theme = AArcArena::Theme(GS() ? GS()->Floor : 1).Kind;
 	struct FW { EArcMonsterKind K; int32 MinRound; float W; };
 	const FW Table[] = {
@@ -182,6 +195,7 @@ void AArcGameMode::RefreshOil()
 {
 	for (const FVector& P : AArcArena::OilSpots())
 	{
+		if (GS() && AArcArena::RoomAt(P) != GS()->Room) continue; // les autres salles auront la leur quand on y entrera
 		bool bHas = false;
 		for (TActorIterator<AArcZone> It(GetWorld()); It; ++It)
 		{
@@ -203,6 +217,11 @@ void AArcGameMode::StartRound(int32 N)
 	G->Round = N;
 	G->BestRound = FMath::Max(G->BestRound, N);
 	bWaitingNext = false;
+	G->Room = AArcArena::RoomOf(N);
+	G->OpenGate = -1;
+	G->bPassage = false;
+	AArcArena::LockRoom(G->Room);
+	GatherHeroes();
 	RefreshOil();
 
 	if (N % RoundsPerFloor == 0)
@@ -211,12 +230,18 @@ void AArcGameMode::StartRound(int32 N)
 		return;
 	}
 	G->Phase = EArcPhase::Fight;
-	const int32 Count = FMath::Min(8 + N * 4, 44) + 3 * FMath::Max(0, NumHeroes(false) - 1); // plafonné : la tour compte 20 manches
+	const int32 Count = ArcBalance::FoeCount(N, NumHeroes(false));
 	Queue.Reset();
 	for (int32 i = 0; i < Count; ++i) Queue.Add(RollKind());
-	if (N % RoundsPerFloor == RoundsPerFloor - 1 || N >= 7) Queue.Add(EArcMonsterKind::Ogre);
+	if (ArcBalance::HasOgre(N)) Queue.Add(EArcMonsterKind::Ogre);
+	RoomFoes = Queue.Num();
 	SpawnCd = 0.5f;
-	G->MulticastAnnounce(FString::Printf(TEXT("Manche %d"), N), FString::Printf(TEXT("%d ennemis approchent"), Queue.Num()), FLinearColor(0.9f, 0.85f, 0.75f));
+	bWantLurker = N > 1 && FMath::FRand() < 0.12f;
+	LurkerAlone = 0.f;
+	// chaque champion prend la place de deux ennemis : la manche ne grossit pas
+	ChampionsLeft = FMath::Min(AArcChampion::RollCount(FMath::RoundToInt32(ArcBalance::Depth(N))), Queue.Num() / 4);
+	Queue.RemoveAt(0, ChampionsLeft);
+	G->MulticastAnnounce(FString::Printf(TEXT("Salle %d"), G->Room + 1), FString::Printf(TEXT("%d ennemis approchent"), RoomFoes), FLinearColor(0.9f, 0.85f, 0.75f));
 }
 
 void AArcGameMode::StartBoss()
@@ -226,13 +251,12 @@ void AArcGameMode::StartBoss()
 	G->Phase = EArcPhase::Boss;
 	Queue.Reset();
 	// Points de vie voulus pour un héros seul, étage par étage ; +45 % par joueur de plus, +60 % à chaque nouvelle tour.
-	const float Lives[] = { 6000.f, 6000.f, 9000.f, 12000.f, 14000.f };
+	const float Lives[] = { 8400.f, 8400.f, 13600.f, 4200.f, 24600.f }; // étage 4 : la mesure des toiles du peintre, qui a son propre multiplicateur (Peintre::LifeBoost)
 	const int32 Kind = AArcArena::Theme(G->Floor).Kind;
 	const float Life = Lives[FMath::Clamp(Kind, 0, 4)] * (1.f + 0.45f * FMath::Max(0, NumHeroes(false) - 1)) * (1.f + 0.6f * ((FMath::Max(1, G->Floor) - 1) / 5));
 	auto HealthFor = [Life](EArcMonsterKind K) { return Life / AArcMonster::Def(K).Health; };
-	const float DM = 1.f + 0.03f * (G->Round - 1); // les coups des boss montent deux fois moins vite que ceux des monstres
+	const float DM = ArcBalance::BossDamage(G->Round) * ArcBalance::BossMight(Kind); // les coups des boss montent deux fois moins vite que ceux des monstres
 	AArcMonster* B = nullptr;
-	FString Name;
 	if (Kind == 0)
 	{
 		const FArcMonsterDef& D = AArcMonster::Def(EArcMonsterKind::Pieuvre);
@@ -249,7 +273,7 @@ void AArcGameMode::StartBoss()
 	{
 		// remonté des égouts, un étage au-dessus de la Matriarche
 		const float Half = AArcMonster::Def(EArcMonsterKind::Micacael).HalfHeight;
-		const FTransform T(FRotator(0, -90, 0), AArcArena::Safe(AArcArena::StairsSpot(G->Floor), 90.f) + FVector(0, 0, Half + 10.f));
+		const FTransform T(FRotator(0, -90, 0), AArcArena::BossSpot() + FVector(0, 0, Half + 10.f));
 		AArcBossMicacael* Mi = W->SpawnActorDeferred<AArcBossMicacael>(AArcBossMicacael::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 		Mi->HealthMul = HealthFor(EArcMonsterKind::Micacael);
 		Mi->DamageMul = DM;
@@ -258,9 +282,18 @@ void AArcGameMode::StartBoss()
 		B = Mi;
 		G->MulticastAnnounce(TEXT("Micacaël"), TEXT("« Merde » : fuyez ! « Nutella » : attrapez !"), FLinearColor(0.85f, 0.55f, 0.25f));
 	}
+	else if (Kind == 3)
+	{
+		// il met lui-même en jeu ce qui sort de ses toiles, et choisit la barre de vie à montrer ; ni barre ni sbires à lui tant qu'il est là-haut
+		AArcPeintre::Open(W, Life, DM, HealthScale(), DamageScale(), NumHeroes(false));
+		G->Boss = nullptr;
+		G->BossName = FString();
+		G->MulticastAnnounce(TEXT("Le Peintre"), TEXT("Hors d'atteinte : battez ses toiles"), FLinearColor(1.f, 0.72f, 0.3f));
+		return;
+	}
 	else if (Kind == 4)
 	{
-		const FTransform T(FRotator::ZeroRotator, FVector(1700, 0, 1500));
+		const FTransform T(FRotator::ZeroRotator, AArcArena::BossSpot() + FVector(0, 0, 1500));
 		AArcBossDragon* Dr = W->SpawnActorDeferred<AArcBossDragon>(AArcBossDragon::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		Dr->HealthMul = HealthFor(EArcMonsterKind::Dragon);
 		Dr->DamageMul = DM;
@@ -271,20 +304,18 @@ void AArcGameMode::StartBoss()
 	}
 	else
 	{
-		// gardien de l'étage : un habitant du donjon, bien plus coriace
-		struct FGuard { EArcMonsterKind K; const TCHAR* Name; const TCHAR* Hint; };
-		const FGuard Guards[] = {
-			{ EArcMonsterKind::Ogre, TEXT("Le Maître de forge"), TEXT("Reculez quand il lève sa masse") },
-			{ EArcMonsterKind::Ogre, TEXT("Le Conservateur"), TEXT("Ne touchez pas aux tableaux") },
-		};
-		const FGuard& D = Guards[FMath::Clamp(Kind - 2, 0, 1)];
-		B = AArcMonster::SpawnMonster(W, D.K, AArcArena::Safe(AArcArena::StairsSpot(G->Floor), 90.f), HealthFor(D.K), DM);
-		if (B) B->bBoss = true;
-		Name = D.Name;
-		G->MulticastAnnounce(Name, D.Hint, AArcArena::Theme(G->Floor).Flame);
+		const float Half = AArcMonster::Def(EArcMonsterKind::Forgeron).HalfHeight;
+		const FTransform T(FRotator(0, 180, 0), AArcArena::BossSpot() + FVector(0, 0, Half + 10.f));
+		AArcBossForgeron* Fo = W->SpawnActorDeferred<AArcBossForgeron>(AArcBossForgeron::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		Fo->HealthMul = HealthFor(EArcMonsterKind::Forgeron);
+		Fo->DamageMul = DM;
+		Fo->bBoss = true;
+		Fo->FinishSpawning(T);
+		B = Fo;
+		G->MulticastAnnounce(TEXT("Le Maître de forge"), TEXT("Esquivez son marteau, et gardez de l'eau sur vous"), AArcArena::Theme(G->Floor).Flame);
 	}
 	G->Boss = B;
-	G->BossName = !Name.IsEmpty() ? Name : B ? B->GetDisplayName() : FString();
+	G->BossName = B ? B->GetDisplayName() : FString();
 	// quelques sbires pour l'ambiance
 	for (int32 i = 0; i < 4 + NumHeroes(false); ++i) Queue.Add(EArcMonsterKind::Gobelin);
 	SpawnCd = 4.f;
@@ -296,11 +327,12 @@ void AArcGameMode::SpawnFromQueue()
 	int32 Alive = 0;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead()) ++Alive;
+		if (!It->IsDead() && !It->IsServant()) ++Alive;
 	}
-	const int32 Burst = FMath::Min3(5 + NumHeroes(false), Queue.Num(), FMath::Max(0, 40 - Alive));
-	const TArray<FVector> Land = AArcArena::MonsterSpawns();
-	const TArray<FVector> Water = AArcArena::WaterSpawns();
+	const int32 Burst = FMath::Min3(ArcBalance::Burst(NumHeroes(false)), Queue.Num(), FMath::Max(0, ArcBalance::MaxAlive(GS() ? GS()->Round : 1, NumHeroes(false)) - Alive));
+	const int32 Room = GS() ? GS()->Room : 0;
+	const TArray<FVector> Land = AArcArena::MonsterSpawns(Room);
+	const TArray<FVector> Water = AArcArena::WaterSpawns(Room);
 	// une arrivée à l'écart des héros : la map est petite, on ne veut pas de monstre qui surgit sur eux
 	auto Pick = [this](const TArray<FVector>& From)
 	{
@@ -316,18 +348,58 @@ void AArcGameMode::SpawnFromQueue()
 		}
 		return Best;
 	};
-	const FVector Base = Pick(Land);
+	// par petits groupes de trois, chacun par son entrée : jamais toute la vague en un seul paquet
+	const bool bFight = GS() && GS()->Phase == EArcPhase::Fight;
+	FVector Base = FVector::ZeroVector;
 	for (int32 i = 0; i < Burst; ++i)
 	{
+		if (i % 3 == 0) Base = Pick(Land);
 		const EArcMonsterKind K = Queue.Pop();
 		const bool bAqua = AArcMonster::Def(K).bAquatic && Water.Num() > 0;
 		FVector P = bAqua ? Pick(Water) : Base;
 		P += FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0);
 		P = AArcArena::Safe(P, AArcMonster::Def(K).Radius + 5.f);
+		ArcPack::EMood Mood = bFight && FMath::FRand() < 0.12f ? ArcPack::EMood::Distrait : ArcPack::EMood::Chasse;
+		if (bWantLurker && bFight && !bAqua && K != EArcMonsterKind::Ogre)
+		{
+			bWantLurker = false;
+			Mood = ArcPack::EMood::Cache;
+			std::vector<ArcPack::FPrey> Preys;
+			for (AArcHero* H : Heroes()) if (!H->IsDead()) Preys.push_back({ 0, { float(H->GetActorLocation().X), float(H->GetActorLocation().Y) } });
+			const ArcMap::FPt Spot = ArcPack::HideSpot(AArcArena::Plan(), Preys, AArcMonster::Def(K).Radius, uint32(FMath::Rand()));
+			P = FVector(Spot.X, Spot.Y, AArcArena::FloorHeight(FVector(Spot.X, Spot.Y, 0.f)));
+		}
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
-		AArcMonster::SpawnMonster(GetWorld(), K, P, HealthScale(), DamageScale());
-		if (GS()) GS()->MulticastPillar(P, 50.f, FLinearColor(0.6f, 0.2f, 0.9f));
+		// répartis sur toute la manche ; un ennemi sur deux environ est d'une espèce qui a son champion
+		if (bFight && ChampionsLeft > 0 && Mood != ArcPack::EMood::Cache && AArcChampion::CanBe(K, FMath::RoundToInt32(ArcBalance::Depth(GS()->Round))) && FMath::FRand() * FMath::Max(1.f, 0.45f * (Queue.Num() + 1)) < ChampionsLeft)
+		{
+			--ChampionsLeft;
+			AArcChampion::Spawn(GetWorld(), K, P, HealthScale(), DamageScale());
+			continue;
+		}
+		AArcMonster::SpawnMonster(GetWorld(), K, P, HealthScale(), DamageScale(), Mood);
+		if (GS() && Mood != ArcPack::EMood::Cache) GS()->MulticastPillar(P, 50.f, FLinearColor(0.6f, 0.2f, 0.9f));
 	}
+}
+
+void AArcGameMode::HurryLurker(float DeltaSeconds)
+{
+	AArcMonster* Lurker = nullptr;
+	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead() || It->IsServant()) continue;
+		if (!It->IsHiding()) return; // il reste du monde à battre
+		Lurker = *It;
+	}
+	if (!Lurker || Queue.Num() > 0) return;
+	const float Before = LurkerAlone;
+	LurkerAlone += DeltaSeconds;
+	if (Before < 10.f && LurkerAlone >= 10.f)
+	{
+		Lurker->bLurking = false; // visible sur la carte
+		if (AArcGameState* G = GS()) G->MulticastAnnounce(TEXT("Il en manque un..."), TEXT("Il se cache : regardez la carte"), FLinearColor(1.f, 0.85f, 0.4f));
+	}
+	if (LurkerAlone >= 40.f) Lurker->ComeOut();
 }
 
 void AArcGameMode::EndRound()
@@ -336,16 +408,22 @@ void AArcGameMode::EndRound()
 	if (!G) return;
 	bWaitingNext = true;
 	G->Phase = EArcPhase::Intermission;
-	NextPhase = Arc::Now(this) + 12.0;
-	G->PhaseEnd = NextPhase;
-	G->MulticastAnnounce(FString::Printf(TEXT("Manche %d terminée"), G->Round), TEXT("Ramassez le butin"), FLinearColor(1.f, 0.85f, 0.4f));
+	const bool bBossNext = G->Room + 1 == ArcMap::BossRoom;
+	G->MulticastAnnounce(FString::Printf(TEXT("Salle %d terminée"), G->Room + 1), bBossNext ? TEXT("Ramassez le butin : le boss est derrière la porte") : TEXT("Ramassez le butin, puis passez la porte"), FLinearColor(1.f, 0.85f, 0.4f));
 
-	// butin : un objet par héros au centre du quartier de départ
+	UArcRelicBag::PayAll(GetWorld(), ArcShop::CoinRound);
+
+	// butin : un objet par héros, près de la sortie
 	const int32 N = FMath::Max(1, NumHeroes(false));
 	for (int32 i = 0; i < N; ++i)
 	{
-		DropRandomItem(AArcArena::LootCenter() + FVector(i * 220.f, 0, 0), false);
+		DropRandomItem(AArcArena::LootCenter(G->Room) + FRotator(0.f, i * 360.f / N, 0.f).Vector() * (N > 1 ? 130.f : 0.f), false);
 	}
+	G->OpenGate = G->Room;
+	G->PhaseEnd = 0.0;
+	DoorEnd = 0.0;
+	NextPhase = Arc::Now(this) + 15.0; // essais automatiques seulement, où personne ne va à la porte
+	G->MulticastPillar(AArcArena::GateSpot(G->OpenGate), 90.f, FLinearColor(1.f, 0.8f, 0.35f));
 	for (AArcHero* H : Heroes())
 	{
 		if (H->IsDead())
@@ -357,6 +435,85 @@ void AArcGameMode::EndRound()
 		{
 			H->Heal(H->GetMaxHealth() * 0.4f);
 		}
+	}
+	// le niveau et ses cartes attendent la porte (UpdatePassage) : on ne choisit rien au milieu de la salle
+}
+
+void AArcGameMode::UpdateDoor()
+{
+	AArcGameState* G = GS();
+	const double T = Arc::Now(this);
+	int32 Needed = 0, There = 0;
+	for (AArcHero* H : Heroes())
+	{
+		if (H->IsDead())
+		{
+			H->Revive(ReturnPoint(H->PlayerSlot, H));
+			continue;
+		}
+		++Needed;
+		if (AArcArena::AtGate(G->OpenGate, H->GetActorLocation())) ++There;
+	}
+	if (There > 0 && DoorEnd <= 0.0) DoorEnd = T + 20.0;
+	if (There == 0) DoorEnd = 0.0;
+	G->PhaseEnd = DoorEnd;
+	G->OnStairs = uint8(There);
+	G->NeededOnStairs = uint8(Needed);
+	const bool bTest = UArcMenu::IsTestRun() && T >= NextPhase;
+	if (Needed > 0 && (There >= Needed || (DoorEnd > 0.0 && T >= DoorEnd) || bTest)) StartPassage();
+}
+
+void AArcGameMode::StartPassage()
+{
+	AArcGameState* G = GS();
+	G->bPassage = true;
+	G->PhaseEnd = 0.0;
+	G->ForceNetUpdate();
+	bCrossed = false;
+	PassageAt = Arc::Now(this) + 0.45; // le temps que l'image devienne noire (AArcHUD)
+}
+
+void AArcGameMode::UpdatePassage()
+{
+	AArcGameState* G = GS();
+	const double T = Arc::Now(this);
+	if (!bCrossed)
+	{
+		if (T < PassageAt) return;
+		bCrossed = true;
+		PassageAt = T + 0.3;
+		const bool bLevel = G->OpenGate < ArcMap::BossRoom; // un niveau par salle de combat, aucun au boss
+		G->Room = G->OpenGate + 1;
+		G->OpenGate = -1;
+		AArcArena::LockRoom(G->Room);
+		// la salle d'avant ne sert plus : on n'y revient pas
+		for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+		if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
+		for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) if (AArcArena::RoomAt(It->GetActorLocation()) < G->Room) It->Destroy();
+		GatherHeroes(true);
+		if (bLevel) for (AArcHero* H : Heroes()) H->ServerLevelUp(); // le jeu s'arrête ici, jusqu'au dernier choix
+		return;
+	}
+	if (T < PassageAt) return;
+	for (AArcHero* H : Heroes())
+	{
+		if (!H->IsChoosing()) continue;
+		if (T < PassageAt + 6.0) return;
+		H->ChooseForMe(); // le temps du jeu passe : aucun joueur derrière ce choix, c'est un robot d'essai
+	}
+	G->bPassage = false;
+	if (G->Room == ArcMap::StairRoom) OpenStairs();
+	else StartRound(G->Round + 1);
+}
+
+void AArcGameMode::GatherHeroes(bool bAll)
+{
+	const AArcGameState* G = GS();
+	for (AArcHero* H : Heroes())
+	{
+		if (H->IsDead() || (!bAll && AArcArena::RoomAt(H->GetActorLocation()) == G->Room)) continue;
+		H->TeleportTo(AArcArena::HeroSpawn(H->PlayerSlot, G->Room), FRotator::ZeroRotator); // dos à la caméra : la porte suivante est au fond
+		H->ClientResetMove();
 	}
 }
 
@@ -376,22 +533,37 @@ void AArcGameMode::Defeat()
 	AArcGameState* G = GS();
 	if (!G || G->Phase == EArcPhase::Defeat) return;
 	G->Phase = EArcPhase::Defeat;
+	// PhaseEnd : l'écran de défaite s'ouvre (UArcMenu::WatchDefeat) et attend un choix.
+	// NextPhase : essais automatiques seulement, où personne ne choisit.
+	G->PhaseEnd = Arc::Now(this) + 2.0;
 	NextPhase = Arc::Now(this) + 7.0;
+	bRestartAsked = false;
+}
+
+void AArcGameMode::SkipIntroWait()
+{
+	AArcGameState* G = GS();
+	if (!G || G->Round > 0 || !bWaitingNext) return;
+	NextPhase = FMath::Min(NextPhase, Arc::Now(this) + 10.0);
 	G->PhaseEnd = NextPhase;
-	G->MulticastAnnounce(TEXT("Le groupe est tombé"), FString::Printf(TEXT("Manche atteinte : %d"), G->Round), FLinearColor(1.f, 0.35f, 0.3f));
 }
 
 void AArcGameMode::ResetRun()
 {
 	AArcGameState* G = GS();
+	bRestartAsked = false;
 	Queue.Reset();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+	if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
 	if (G)
 	{
 		// la nouvelle map d'abord : le point de réveil des héros en dépend
 		G->Floor = 1;
+		G->Room = 0;
+		G->OpenGate = -1;
+		G->bPassage = false;
 		G->MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);
 		G->RebuildArena();
 	}
@@ -400,12 +572,14 @@ void AArcGameMode::ResetRun()
 	{
 		APlayerController* PC = It->Get();
 		if (!PC) continue;
+		if (AArcPlayerState* S = PC->GetPlayerState<AArcPlayerState>()) S->ResetScore();
 		if (APawn* P = PC->GetPawn()) P->Destroy();
 		RestartPlayer(PC);
 	}
 	RespawnAt.Reset();
 	BossesBeaten = 0;
 	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
+	AArcShop::Close(GetWorld());
 	if (G)
 	{
 		G->Round = 0;
@@ -431,7 +605,13 @@ void AArcGameMode::Tick(float DeltaSeconds)
 
 	if (G->Phase == EArcPhase::Defeat)
 	{
-		if (T >= NextPhase) ResetRun();
+		if (bRestartAsked || (UArcMenu::IsTestRun() && T >= NextPhase)) ResetRun();
+		return;
+	}
+
+	if (G->bPassage)
+	{
+		UpdatePassage();
 		return;
 	}
 
@@ -443,7 +623,14 @@ void AArcGameMode::Tick(float DeltaSeconds)
 
 	if (bWaitingNext)
 	{
-		if (T >= NextPhase) StartRound(G->Round + 1);
+		// personne n'a encore choisi son héros : la première manche attend, sinon on meurt devant l'écran de choix
+		if (G->Round == 0 && NumHeroes(false) > 0 && !Heroes().ContainsByPredicate([](const AArcHero* H) { return !H->NeedsClassChoice(); }))
+		{
+			NextPhase = FMath::Max(NextPhase, T + 12.0);
+			G->PhaseEnd = NextPhase;
+		}
+		if (G->OpenGate >= 0) UpdateDoor();
+		else if (T >= NextPhase) StartRound(G->Round + 1);
 		return;
 	}
 
@@ -457,9 +644,16 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	int32 Alive = 0;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead() && It->Kind != EArcMonsterKind::Tentacule) ++Alive;
+		if (!It->IsDead() && !It->IsServant() && It->Kind != EArcMonsterKind::Tentacule) ++Alive;
 	}
 	G->EnemiesLeft = Alive + Queue.Num();
+	if (G->Phase == EArcPhase::Fight)
+	{
+		HurryLurker(DeltaSeconds);
+		// la barre d'expérience montre l'avancée dans la salle
+		RoomFoes = FMath::Max(RoomFoes, G->EnemiesLeft);
+		for (AArcHero* H : Heroes()) H->SetRoomProgress(1.f - float(G->EnemiesLeft) / FMath::Max(1, RoomFoes));
+	}
 
 	// résurrection des héros tombés pendant la manche
 	for (AArcHero* H : Heroes())
@@ -497,12 +691,14 @@ void AArcGameMode::UpdateChoicePause()
 	// sur le même canapé, on se presse entre nous : la limite de temps ne sert qu'en ligne
 	const bool bCoop = GetNumPlayers() > (Couch ? FMath::Max(1, Couch->Controllers().Num()) : 1);
 	TArray<AArcHero*> Choosing;
-	if (!AArcIntro::IsPlaying(GetWorld()) && !UArcMenu::IsOpen(this))
+	// en ligne, le menu pause de l'hôte n'arrête pas le choix des autres
+	const bool bMenu = UArcMenu::IsOpen(this) && GetNetMode() == NM_Standalone;
+	if (!AArcIntro::IsPlaying(GetWorld()) && !bMenu)
 	{
 		for (AArcHero* H : Heroes())
 		{
 			// les cartes occupent toute l'image commune : le choix du héros arrête aussi le jeu
-			const bool bPicking = H->IsChoosing() || (bCouch && H->NeedsClassChoice());
+			const bool bPicking = H->IsChoosing() || H->IsReading() || (bCouch && H->NeedsClassChoice());
 			if (bPicking && !H->bBotAim && Cast<APlayerController>(H->GetController())) Choosing.Add(H);
 		}
 	}
@@ -529,7 +725,11 @@ void AArcGameMode::UpdateChoicePause()
 	if (bChoicePause && bCoop && Real >= ChoiceEnd)
 	{
 		ChoiceEnd = Real + CoopSeconds; // s'il reste des niveaux à choisir, on repart pour un tour
-		for (AArcHero* H : Choosing) H->ChooseForMe();
+		for (AArcHero* H : Choosing)
+		{
+			H->ChooseForMe();
+			H->StopReading();
+		}
 	}
 }
 
@@ -537,14 +737,15 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 {
 	AArcGameState* G = GS();
 	UWorld* W = GetWorld();
+	if (Victim && Victim->IsServant()) return; // ni expérience, ni pièces, ni chute au score
 	AArcMonster* M = Cast<AArcMonster>(Victim);
-	if (!M) return; // les héros reviennent via Tick
-
-	// expérience partagée : la coop ne se dispute pas les éliminations
-	for (AArcHero* H : Heroes())
+	if (!M)
 	{
-		if (!H->IsDead()) H->AddXP(M->GetXP());
+		if (AArcPlayerState* S = AArcPlayerState::Of(Victim)) S->AddFall();
+		return; // les héros reviennent via Tick
 	}
+	if (AArcPlayerState* S = AArcPlayerState::Of(Killer)) S->AddKill();
+	UArcNecro::Corpse(*M);
 
 	const FVector At = M->GetActorLocation();
 	if (M->Kind == EArcMonsterKind::Tentacule)
@@ -554,7 +755,9 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		return;
 	}
 
-	if (M->bBoss)
+	UArcRelicBag::PayAll(W, M->EndsFight() ? ArcShop::CoinBoss : M->bBoss || M->Kind == EArcMonsterKind::Ogre ? ArcShop::CoinBig : ArcShop::CoinKill);
+
+	if (M->EndsFight())
 	{
 		++BossesBeaten;
 		const bool bDragon = M->Kind == EArcMonsterKind::Dragon;
@@ -566,29 +769,30 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 		}
 		for (TActorIterator<AArcMonster> It(W); It; ++It)
 		{
-			if (It->Kind == EArcMonsterKind::Tentacule && !It->IsDead()) It->Kill(nullptr);
+			if (It->Kind == EArcMonsterKind::Tentacule && !It->IsDead() && !It->IsServant()) It->Kill(nullptr);
 		}
-		const FVector LootAt = bDragon ? ArcRules::GroundPoint(W, At) : AArcArena::LootCenter();
+		const FVector LootAt = bDragon ? ArcRules::GroundPoint(W, At) : AArcArena::LootCenter(ArcMap::BossRoom);
 		const FName Weapon = bDragon ? FName(TEXT("croc_vorgath")) : FName(TEXT("trident"));
 		const FName Relic = bDragon ? FName(TEXT("relique_souffle")) : FName(TEXT("relique_tentacules"));
 		const int32 N = FMath::Max(1, NumHeroes(false));
 		if (bGuard) for (int32 i = 0; i < N; ++i) DropRandomItem(At + FVector(i * 160.f, 0, 0), FMath::FRand() < 0.35f);
 		else for (int32 i = 0; i < N; ++i)
 		{
-			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FVector(i * 200.f, -150, 0), 50.f), EArcPickupKind::Item, Weapon);
-			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FVector(i * 200.f, 150, 0), 50.f), EArcPickupKind::Item, Relic);
+			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FRotator(0.f, i * 360.f / N, 0.f).Vector() * 140.f, 50.f), EArcPickupKind::Item, Weapon);
+			AArcPickup::Drop(W, AArcArena::Safe(LootAt + FRotator(0.f, (i + 0.5f) * 360.f / N, 0.f).Vector() * 140.f, 50.f), EArcPickupKind::Item, Relic);
 		}
 		Queue.Reset();
-		OpenStairs();
+		OpenLastDoor();
 		return;
 	}
+
+	if (M->bBoss) return; // une toile du peintre : c'est lui qui laisse les soins
 
 	// butin ordinaire
 	const float R = FMath::FRand();
 	if (R < 0.2f) AArcPickup::Drop(W, At, EArcPickupKind::HealthOrb);
 	else if (R < 0.42f) AArcPickup::Drop(W, At, EArcPickupKind::EssenceOrb);
-	const float ItemChance = M->Kind == EArcMonsterKind::Ogre ? 0.35f : 0.02f;
-	if (FMath::FRand() < ItemChance) DropRandomItem(At, false);
+	if (FMath::FRand() < M->GetItemChance()) DropRandomItem(At, false);
 }
 
 void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim)
@@ -600,6 +804,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	if (Cmd == TEXT("dieu") && H)
 	{
 		H->bGodMode = !H->bGodMode;
+		if (Arg == TEXT("tous")) for (AArcHero* Each : Heroes()) Each->bGodMode = H->bGodMode;
 		if (G) G->MulticastFeed(H->bGodMode ? TEXT("Mode dieu activé") : TEXT("Mode dieu désactivé"), FLinearColor::Yellow);
 	}
 	else if (Cmd == TEXT("monstre"))
@@ -615,6 +820,12 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		AArcMonster::SpawnMonster(W, K, P, HealthScale(), DamageScale());
 	}
+	else if (Cmd == TEXT("champion"))
+	{
+		EArcMonsterKind K = EArcMonsterKind::Gobelin;
+		AArcMonster::ParseKind(Arg, K);
+		AArcChampion::Spawn(W, K, AArcArena::Safe(Aim, AArcMonster::Def(K).Radius + 5.f), HealthScale(), DamageScale());
+	}
 	else if (Cmd == TEXT("statut") && H)
 	{
 		EArcStatus S;
@@ -628,20 +839,30 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	}
 	else if (Cmd == TEXT("niveau") && H)
 	{
-		H->ServerLevelUp();
+		if (Arg == TEXT("tous")) for (AArcHero* Each : Heroes()) Each->ServerLevelUp();
+		else H->ServerLevelUp();
+	}
+	else if (Cmd == TEXT("stuff"))
+	{
+		for (AArcHero* Each : Heroes()) Each->DebugKit(Arg.IsEmpty() ? 10 : FCString::Atoi(*Arg));
 	}
 	else if (Cmd == TEXT("manche"))
 	{
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		if (G) G->Boss = nullptr;
+		// après la salle du boss, la suivante est à l'étage du dessus
+		if (G && Arg.IsEmpty() && G->Round > 0 && G->Round % RoundsPerFloor == 0) GoToFloor(G->Floor + 1);
 		const int32 N = Arg.IsEmpty() ? (G ? G->Round + 1 : 1) : FMath::Max(1, FCString::Atoi(*Arg));
 		StartRound(N);
+		for (AArcHero* Each : Heroes()) if (Each->IsDead()) Each->Revive(ReturnPoint(Each->PlayerSlot, Each)); // relancé depuis l'écran de défaite
+		RespawnAt.Reset();
 	}
 	else if (Cmd == TEXT("tuer"))
 	{
+		Queue.Reset(); // ceux qui attendaient leur tour aussi
 		for (TActorIterator<AArcMonster> It(W); It; ++It)
 		{
-			if (!It->IsDead()) It->Kill(H);
+			if (!It->IsDead() && !It->IsServant()) It->Kill(H);
 		}
 	}
 	else if (Cmd == TEXT("objet") && H)
@@ -654,20 +875,50 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		Queue.Reset();
 		const FString Who = Arg.ToLower();
-		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : 0;
+		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : Who == TEXT("forge") ? 2 : Who == TEXT("peintre") ? 3 : 0;
 		if (!G) return;
-		// chaque grand boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel
-		if (AArcArena::Theme(G->Floor).Kind != Home) GoToFloor(Home + 1);
+		// sans héros choisi, le combat commencerait devant l'écran de choix
+		for (AArcHero* Each : Heroes()) if (Each->NeedsClassChoice()) Each->SetClass(ArcData::Classes()[AArcHero::FreeClass(W, FMath::RandRange(0, ArcData::Classes().Num() - 1), Each)].Id);
+		// chaque boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel. Déjà au bon étage, on y retourne
+		// quand même : cela relève et soigne les héros, et enlève l'escalier, le marchand et ce qui traîne du combat d'avant
+		GoToFloor(AArcArena::Theme(G->Floor).Kind != Home ? Home + 1 : G->Floor);
 		G->Round = G->Floor * RoundsPerFloor;
 		bWaitingNext = false;
+		G->Room = ArcMap::BossRoom;
+		G->OpenGate = -1;
+		AArcArena::LockRoom(G->Room);
+		GatherHeroes();
 		StartBoss();
+	}
+	else if (Cmd == TEXT("parure") && H)
+	{
+		H->DebugWear(Arg);
 	}
 	else if (Cmd == TEXT("classe") && H)
 	{
 		H->SetClass(FName(*Arg.ToLower()));
 	}
+	else if (Cmd == TEXT("magasin"))
+	{
+		// de quoi tout essayer : la dernière salle de l'étage, comme après le boss
+		if (!G) return;
+		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
+		Queue.Reset();
+		G->Boss = nullptr;
+		G->bPassage = false;
+		G->Round = G->Floor * RoundsPerFloor;
+		G->Room = ArcMap::StairRoom;
+		G->OpenGate = -1;
+		AArcArena::LockRoom(G->Room);
+		for (AArcHero* Each : Heroes()) if (Each->IsDead()) Each->Revive(ReturnPoint(Each->PlayerSlot, Each));
+		RespawnAt.Reset();
+		GatherHeroes(true);
+		UArcRelicBag::PayAll(W, 1000);
+		OpenStairs();
+	}
 	else if (Cmd == TEXT("etage") && G)
 	{
+		G->Round = G->Floor * RoundsPerFloor; // la suivante sera la première salle du nouvel étage
 		GoToFloor(G->Floor + 1);
 	}
 }
@@ -690,7 +941,7 @@ void AArcGameMode::SpawnTreasure()
 	}
 }
 
-void AArcGameMode::OpenStairs()
+void AArcGameMode::OpenLastDoor()
 {
 	AArcGameState* G = GS();
 	if (!G) return;
@@ -698,28 +949,43 @@ void AArcGameMode::OpenStairs()
 	TArray<AArcMonster*> Left;
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsDead()) Left.Add(*It);
+		if (!It->IsDead() && !It->IsServant()) Left.Add(*It);
 	}
 	for (AArcMonster* M : Left) M->Kill(nullptr);
 	Queue.Reset();
 
-	const bool bTop = AArcArena::Theme(G->Floor).Kind == 4;
-	G->Phase = EArcPhase::Descent;
-	G->bStairsOpen = true;
+	G->Phase = EArcPhase::Intermission;
+	G->PhaseEnd = 0.0;
 	bWaitingNext = true;
-	DescendHold = 0.f;
-	const FVector At = AArcArena::StairsSpot(G->Floor);
-	FActorSpawnParameters P;
-	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (Stairs) Stairs->Destroy();
-	Stairs = GetWorld()->SpawnActor<AArcStairs>(AArcStairs::StaticClass(), FTransform(At), P);
+	DoorEnd = 0.0;
+	NextPhase = Arc::Now(this) + 15.0; // essais automatiques seulement
+	G->OpenGate = ArcMap::BossRoom;
 	for (AArcHero* H : Heroes())
 	{
 		if (H->IsDead()) H->Revive(ReturnPoint(H->PlayerSlot, H));
 		else H->Heal(H->GetMaxHealth());
 	}
 	RespawnAt.Reset();
-	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus est ouvert"), TEXT("Ramassez le butin, puis réunissez tout le groupe sur l'escalier (carte : M)"), FLinearColor(0.45f, 0.85f, 1.f));
+	G->MulticastPillar(AArcArena::GateSpot(G->OpenGate), 90.f, FLinearColor(1.f, 0.8f, 0.35f));
+	G->MulticastAnnounce(TEXT("La dernière porte est ouverte"), TEXT("Ramassez le butin : le marchand vous attend derrière"), FLinearColor(1.f, 0.85f, 0.4f));
+}
+
+void AArcGameMode::OpenStairs()
+{
+	AArcGameState* G = GS();
+	if (!G) return;
+	const bool bTop = AArcArena::Theme(G->Floor).Kind == 4;
+	G->Phase = EArcPhase::Descent;
+	G->PhaseEnd = Arc::Now(this) + (bTop ? 12.0 : 0.0); // durée du classement au sommet
+	G->bStairsOpen = true;
+	bWaitingNext = true;
+	DescendHold = 0.f;
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (Stairs) Stairs->Destroy();
+	Stairs = GetWorld()->SpawnActor<AArcStairs>(AArcStairs::StaticClass(), FTransform(AArcArena::StairsSpot(G->Floor)), P);
+	G->MulticastAnnounce(bTop ? TEXT("La tour est à vous") : TEXT("L'escalier vers l'étage du dessus"), TEXT("Passez voir le marchand, puis montez tous ensemble jusqu'à la porte"), FLinearColor(0.45f, 0.85f, 1.f));
+	AArcShop::Open(GetWorld());
 }
 
 void AArcGameMode::UpdateDescent(float DeltaSeconds)
@@ -737,7 +1003,7 @@ void AArcGameMode::UpdateDescent(float DeltaSeconds)
 		}
 		++Needed;
 		const FVector L = H->GetActorLocation();
-		if (FVector::Dist2D(L, At) < 380.f && FMath::Abs(L.Z - At.Z) < 300.f) ++On;
+		if (AArcArena::AtExit(L) && FMath::Abs(L.Z - At.Z) < 300.f) ++On;
 	}
 	G->OnStairs = uint8(On);
 	G->NeededOnStairs = uint8(Needed);
@@ -757,8 +1023,10 @@ void AArcGameMode::ClearFloor()
 	Queue.Reset();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) It->Destroy();
+	if (AArcElements* El = AArcElements::Get(GetWorld())) El->ClearAll();
 	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) It->Destroy();
 	if (Stairs) { Stairs->Destroy(); Stairs = nullptr; }
+	AArcShop::Close(GetWorld());
 }
 
 void AArcGameMode::GoToFloor(int32 NewFloor)
@@ -771,7 +1039,11 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 	G->bTreasureFound = false;
 	G->bStairsOpen = false;
 	G->OnStairs = 0;
+	G->Room = 0;
+	G->OpenGate = -1;
+	G->bPassage = false;
 	G->RebuildArena();
+	AArcArena::LockRoom(0);
 
 	for (AArcHero* H : Heroes())
 	{

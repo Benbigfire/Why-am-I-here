@@ -1,14 +1,21 @@
 #include "ArcModel.h"
+#include "ArcDeck.h"
+#include "ArcHero.h"
 #include "ArcHeroAnim.h"
 #include "ArcMonsterAnim.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/AssetManager.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 
 static TAutoConsoleVariable<int32> CVarArcStopMotion(TEXT("arc.StopMotion"), 0,
 	TEXT("Personnages animés image par image, façon stop motion : 1 = activé, 0 = fluide (touche P en jeu)."));
+static TAutoConsoleVariable<float> CVarArcHeroHead(TEXT("arc.TeteHeros"), 1.22f,
+	TEXT("Taille de la tête des héros jouables, chapeau et visage compris (1 = d'origine). Les zombies et les champions n'y touchent pas."));
 static TAutoConsoleVariable<float> CVarArcStopMotionFps(TEXT("arc.StopMotionFps"), 20.f,
 	TEXT("Nombre de poses par seconde en stop motion."));
 
@@ -49,6 +56,31 @@ UMaterialInterface* UArcModel::Clay()
 	return LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Modeles/M_Argile.M_Argile"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 
+TSharedPtr<FStreamableHandle> UArcModel::Preload(const TCHAR* Model)
+{
+	TArray<FSoftObjectPath> Paths;
+	auto Want = [&](const TCHAR* Piece)
+	{
+		const FString Package = FString::Printf(TEXT("/Game/Arc/Modeles/%s/SM_%s"), Model, Piece);
+		if (FPackageName::DoesPackageExist(Package)) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("%s.SM_%s"), *Package, Piece)));
+	};
+	for (const FArcPieceDef& D : PieceDefs)
+	{
+		if (FCString::Strcmp(D.Model, Model) != 0) continue;
+		if (FCString::Strcmp(D.Piece, TEXT("visage")) != 0) Want(D.Piece);
+		else for (const TCHAR* F : FaceNames) Want(F);
+	}
+	return Paths.Num() > 0 ? UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths) : nullptr;
+}
+
+void UArcModel::ForEachDef(const TCHAR* Model, TFunctionRef<void(const TCHAR* Piece, const TCHAR* Parent, const FVector& Pivot)> Fn)
+{
+	for (const FArcPieceDef& D : PieceDefs)
+	{
+		if (FCString::Strcmp(D.Model, Model) == 0) Fn(D.Piece, D.Parent, D.Pivot);
+	}
+}
+
 UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR* Model, float InScale)
 {
 	UMaterialInterface* Mat = Clay();
@@ -61,6 +93,7 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 	M->RegisterComponent();
 	M->BodyMID = UMaterialInstanceDynamic::Create(Mat, M);
 	M->WeaponMID = UMaterialInstanceDynamic::Create(Mat, M);
+	M->bBigHead = UArcHeroAnim::IsHeroModel(Model);
 	M->Age = FMath::FRand() * 10.f; // les monstres d'un groupe ne respirent pas ensemble
 
 	for (const FArcPieceDef& D : PieceDefs)
@@ -78,9 +111,11 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
 		C->SetStaticMesh(SM);
+		if (!bFace && !Owner->IsA<AArcHero>()) UArcDeck::Simplify(C); // les héros et les visages gardent leur finesse
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);
+		C->SetReceivesDecals(false); // l'eau et la suie du sol ne montent pas sur les pieds
 		C->SetupAttachment(Under);
 		C->SetRelativeLocation(D.Pivot);
 		C->SetMaterial(0, FCString::Strcmp(D.Piece, TEXT("arme")) == 0 ? M->WeaponMID : M->BodyMID);
@@ -97,6 +132,7 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 	M->Size = FMath::Clamp(Top / 220.f, 0.5f, 1.6f);
 	M->SetFace(EArcFace::Neutre);
 	M->HeroAnim = UArcHeroAnim::For(Owner, Model);
+	if (M->bBigHead) M->Pose(TEXT("tete"), FRotator::ZeroRotator);
 	if (M->HeroAnim) M->PoseHero(0.f); // corps reconstruit en plein geste : pas d'image au repos
 	return M;
 }
@@ -131,9 +167,19 @@ void UArcModel::Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offs
 	if (!C) return;
 	// Rot et Offset sont donnés dans le repère du personnage (+X avant, +Y droite), puis ramenés dans celui du maillage.
 	const FQuat& Q = MeshToActor();
-	C->SetRelativeRotation(Q.Inverse() * Rot.Quaternion() * Q);
-	C->SetRelativeLocation(Pivots.FindRef(FName(Name)) + Q.UnrotateVector(Offset));
-	C->SetRelativeScale3D(Scale);
+	FVector Home = Pivots.FindRef(FName(Name));
+	FVector Size3 = Scale;
+	if (bBigHead && FCString::Strcmp(Name, TEXT("tete")) == 0)
+	{
+		// Le visage et le chapeau sont attachés à la tête : ils grandissent avec elle. Le pivot monte un peu, pour que le menton
+		// n'entre pas dans les épaules.
+		const float Head = FMath::Clamp(CVarArcHeroHead.GetValueOnGameThread(), 0.5f, 2.f);
+		Home.Z += 27.f * (Head - 1.f);
+		Size3 *= Head;
+	}
+	// en un seul appel : chaque déplacement recalcule aussi toutes les pièces attachées dessous
+	C->SetRelativeLocationAndRotation(Home + Q.UnrotateVector(Offset), Q.Inverse() * Rot.Quaternion() * Q);
+	C->SetRelativeScale3D(Size3);
 }
 
 void UArcModel::PoseHero(float Dt)

@@ -1,6 +1,6 @@
 // Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
-// Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, A roulade ; le héros vise tout seul,
-// le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique.
+// Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
+// le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique, vers la droite ouvre la fiche (C au clavier).
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
 #pragma once
 
@@ -19,11 +19,15 @@ class ARCANES_API AArcPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	/** Referme la fiche de ce joueur. Faux si elle ne l'était pas. */
+	bool CloseSheet();
+
 	AArcPlayerController();
 
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	AArcHero* GetHero() const;
 	bool IsUsingGamepad() const { return bGamepadAim; }
@@ -36,24 +40,29 @@ public:
 
 	/** Carte en surbrillance quand on choisit à la manette. */
 	int32 GetPadCard() const { return PadCard; }
-	void ResetPadCard() { PadCard = 0; bStickNav = bStickHeld; } // le stick doit d'abord revenir au centre
+	void ResetPadCard(int32 At = 0) { PadCard = At; bStickNav = bStickHeld; } // le stick doit d'abord revenir au centre
 
 	// ----- Commandes console (touche ² ou `) -----
 	UFUNCTION(Exec) void Arc_Aide();
 	UFUNCTION(Exec) void Arc_Dieu();
 	UFUNCTION(Exec) void Arc_Monstre(const FString& Kind);
+	UFUNCTION(Exec) void Arc_Champion(const FString& Kind);
 	UFUNCTION(Exec) void Arc_Statut(const FString& Name);
 	UFUNCTION(Exec) void Arc_Element(const FString& Name);
 	UFUNCTION(Exec) void Arc_Niveau();
 	UFUNCTION(Exec) void Arc_Manche(int32 Round);
+	UFUNCTION(Exec) void Arc_Debug();
+	UFUNCTION(Exec) void Arc_Stuff(int32 Level);
 	UFUNCTION(Exec) void Arc_Tuer();
 	UFUNCTION(Exec) void Arc_Objet(const FString& Id);
 	UFUNCTION(Exec) void Arc_Boss(const FString& Which);
 	UFUNCTION(Exec) void Arc_Classe(const FString& Id);
+	UFUNCTION(Exec) void Arc_Parure(const FString& List);
 	UFUNCTION(Exec) void Arc_Heberger();
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
 	UFUNCTION(Exec) void Arc_Intro();
 	UFUNCTION(Exec) void Arc_Etage();
+	UFUNCTION(Exec) void Arc_Magasin();
 	UFUNCTION(Exec) void Arc_Couch();
 	UFUNCTION(Exec) void Arc_CouchTest();
 	UFUNCTION(Exec) void Arc_Auto();
@@ -75,15 +84,25 @@ private:
 	void OnStickAim(const FInputActionValue& V);
 	void OnZoom(const FInputActionValue& V);
 	void OnDodge(const FInputActionValue& V);
+	void OnDodgeStop(const FInputActionValue& V);
 	void CastSlot(int32 Slot);
 	void Pick(int32 Index);
 	void OnQ() { CastSlot(1); }
 	void OnW() { CastSlot(2); }
-	void OnE() { CastSlot(3); }
+	void OnE();
 	void OnRelic() { CastSlot(4); }
+	/** Bouclier du guerrier ; à la manette, LT reste la relique pour les autres classes. */
+	void OnGuardStart(const FInputActionValue& V);
+	void OnGuardStop(const FInputActionValue& V);
+	void OnPadGuardStart(const FInputActionValue& V);
 	void MovePadCard(int32 Step);
-	void OnPadLeft() { MovePadCard(-1); }
-	void OnPadRight() { MovePadCard(1); }
+	void OnPadLeft() { IsMyMenuOpen() ? MovePadCard(-1) : TurnPadSheet(-1); }
+	void OnPadRight() { IsMyMenuOpen() ? MovePadCard(1) : TurnPadSheet(1); }
+	void TurnPadSheet(int32 Step) { NotePad(); TurnSheet(Step); } // en pause, les touches affichées ne changeraient pas toutes seules
+	/** Fiche du personnage : ouvrir, tourner la page, fermer. */
+	void TurnSheet(int32 Step);
+	void OnSheet();
+	bool IsMySheetOpen() const;
 	void OnPadUp();
 	/** Les cartes affichées attendent le choix de ce joueur. */
 	bool IsMyMenuOpen() const;
@@ -91,6 +110,8 @@ private:
 	void OnPick2() { Pick(1); }
 	void OnPick3() { Pick(2); }
 	void OnPick4() { Pick(3); }
+	void OnPick5() { Pick(4); }
+	void OnPick6() { Pick(5); }
 	void OnDbgGod() { Debug(TEXT("dieu")); }
 	void OnDbgMonster() { Debug(TEXT("monstre")); }
 	void OnDbgLevel() { Debug(TEXT("niveau")); }
@@ -103,6 +124,8 @@ private:
 	void ToggleMap();
 	void ToggleStopMotion();
 	void OnSkip();
+	/** Start ou Échap : passe la cinématique, sinon menu pause. */
+	void OnPause();
 	void OnCouch() { if (!InIntro()) Arc_Couch(); }
 	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
 	class AArcHUD* GetSharedHUD() const;

@@ -1,9 +1,14 @@
 #include "ArcPlayerController.h"
+#include "ArcSkill.h"
 #include "ArcHero.h"
+#include "ArcRelics.h"
+#include "ArcArena.h"
+#include "ArcMapCore.h"
 #include "ArcHUD.h"
 #include "ArcCouch.h"
 #include "ArcGameMode.h"
 #include "ArcFx.h"
+#include "ArcGalerie.h"
 #include "ArcIntro.h"
 #include "ArcMenu.h"
 #include "ArcAimRange.h"
@@ -85,6 +90,13 @@ void AArcPlayerController::OnSkip()
 	if (AArcIntro* I = AArcIntro::Get(GetWorld())) I->Skip();
 }
 
+void AArcPlayerController::OnPause()
+{
+	if (AArcIntro::Get(GetWorld())) OnSkip();
+	else if (!UArcMenu::IsOpen(this) && CloseSheet()) return; // Échap ferme d'abord ce qu'on lit
+	else if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenPause();
+}
+
 void AArcPlayerController::ToggleStopMotion()
 {
 	IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("arc.StopMotion"));
@@ -152,11 +164,15 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* S2 = MakeAction(TEXT("SortW"));
 	UInputAction* S3 = MakeAction(TEXT("SortE"));
 	UInputAction* S5 = MakeAction(TEXT("Relique"));
+	UInputAction* Guard = MakeAction(TEXT("Parade"));
+	UInputAction* PadGuard = MakeAction(TEXT("ParadeManette"));
 	UInputAction* Dodge = MakeAction(TEXT("Roulade"));
 	UInputAction* P1 = MakeAction(TEXT("Choix1"));
 	UInputAction* P2 = MakeAction(TEXT("Choix2"));
 	UInputAction* P3 = MakeAction(TEXT("Choix3"));
 	UInputAction* P4 = MakeAction(TEXT("Choix4"));
+	UInputAction* P5 = MakeAction(TEXT("Choix5"));
+	UInputAction* P6 = MakeAction(TEXT("Choix6"));
 	UInputAction* StickMove = MakeAction(TEXT("StickDeplacer"), true);
 	UInputAction* StickAim = MakeAction(TEXT("StickViser"), true);
 	UInputAction* ZoomA = MakeAction(TEXT("Zoom"), false, true);
@@ -171,7 +187,9 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* DMica = MakeAction(TEXT("DbgMicacael"));
 	UInputAction* DFloor = MakeAction(TEXT("DbgEtage"));
 	UInputAction* Skip = MakeAction(TEXT("Passer"));
+	UInputAction* PauseA = MakeAction(TEXT("Pause"));
 	UInputAction* MapA = MakeAction(TEXT("Carte"));
+	UInputAction* SheetA = MakeAction(TEXT("Fiche"));
 	UInputAction* StopM = MakeAction(TEXT("StopMotion"));
 	UInputAction* CouchA = MakeAction(TEXT("CouchCoop"));
 
@@ -182,7 +200,9 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A); MapKey(S1, EKeys::Gamepad_FaceButton_Left);
 	MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z); MapKey(S2, EKeys::Gamepad_FaceButton_Top);
 	MapKey(S3, EKeys::E); MapKey(S3, EKeys::Gamepad_FaceButton_Right);
-	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder); MapKey(S5, EKeys::Gamepad_LeftTrigger);
+	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder);
+	MapKey(Guard, EKeys::S); MapKey(Guard, EKeys::MiddleMouseButton); MapKey(Guard, EKeys::ThumbMouseButton);
+	MapKey(PadGuard, EKeys::Gamepad_LeftTrigger);
 	MapKey(Dodge, EKeys::SpaceBar); MapKey(Dodge, EKeys::Gamepad_FaceButton_Bottom);
 	MapKey(P1, EKeys::One);
 	MapKey(P2, EKeys::Two);
@@ -192,12 +212,15 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(PadR, EKeys::Gamepad_DPad_Right);
 	MapKey(PadU, EKeys::Gamepad_DPad_Up);
 	// le jeu est en pause pendant le choix d'une capacité
-	for (UInputAction* A : { P1, P2, P3, P4, Attack, PadAttack, PadL, PadR, Dodge, StickMove }) A->bTriggerWhenPaused = true;
+	for (UInputAction* A : { P1, P2, P3, P4, P5, P6, Attack, PadAttack, Guard, PadGuard, PadL, PadR, Dodge, StickMove, S3 }) A->bTriggerWhenPaused = true;
 	MapKey(P4, EKeys::Four);
+	MapKey(P5, EKeys::Five);
+	MapKey(P6, EKeys::Six);
 	MapKey(StickMove, EKeys::Gamepad_Left2D, true);
 	MapKey(StickAim, EKeys::Gamepad_Right2D, true);
 	MapKey(ZoomA, EKeys::MouseWheelAxis);
 	MapKey(Dbg, EKeys::F2);
+	Dbg->bTriggerWhenPaused = true; // aussi pendant le choix des cartes
 	MapKey(DGod, EKeys::F3);
 	MapKey(DMon, EKeys::F4);
 	MapKey(DLvl, EKeys::F5);
@@ -210,8 +233,12 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(StopM, EKeys::P);
 	MapKey(CouchA, EKeys::J); MapKey(CouchA, EKeys::Gamepad_Special_Left);
 	CouchA->bTriggerWhenPaused = true; // une manette éteinte pendant son choix de carte bloquerait tout le monde
-	MapKey(Skip, EKeys::Escape); MapKey(Skip, EKeys::Enter);
-	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_Special_Right);
+	MapKey(Skip, EKeys::Enter);
+	MapKey(PauseA, EKeys::Escape); MapKey(PauseA, EKeys::Gamepad_Special_Right);
+	PauseA->bTriggerWhenPaused = true; // aussi pendant le choix des cartes
+	MapKey(SheetA, EKeys::C); MapKey(SheetA, EKeys::Right);
+	SheetA->bTriggerWhenPaused = true; // lire sa fiche pendant qu'un autre choisit
+	MapKey(MapA, EKeys::M); MapKey(MapA, EKeys::Tab); MapKey(MapA, EKeys::Gamepad_DPad_Down);
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
 	{
@@ -236,11 +263,21 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(S2, ETriggerEvent::Started, this, &AArcPlayerController::OnW);
 	EIC->BindAction(S3, ETriggerEvent::Started, this, &AArcPlayerController::OnE);
 	EIC->BindAction(S5, ETriggerEvent::Started, this, &AArcPlayerController::OnRelic);
+	for (ETriggerEvent End : { ETriggerEvent::Completed, ETriggerEvent::Canceled })
+	{
+		EIC->BindAction(Guard, End, this, &AArcPlayerController::OnGuardStop);
+		EIC->BindAction(PadGuard, End, this, &AArcPlayerController::OnGuardStop);
+	}
+	EIC->BindAction(Guard, ETriggerEvent::Started, this, &AArcPlayerController::OnGuardStart);
+	EIC->BindAction(PadGuard, ETriggerEvent::Started, this, &AArcPlayerController::OnPadGuardStart);
 	EIC->BindAction(Dodge, ETriggerEvent::Started, this, &AArcPlayerController::OnDodge);
+	EIC->BindAction(Dodge, ETriggerEvent::Completed, this, &AArcPlayerController::OnDodgeStop);
 	EIC->BindAction(P1, ETriggerEvent::Started, this, &AArcPlayerController::OnPick1);
 	EIC->BindAction(P2, ETriggerEvent::Started, this, &AArcPlayerController::OnPick2);
 	EIC->BindAction(P3, ETriggerEvent::Started, this, &AArcPlayerController::OnPick3);
 	EIC->BindAction(P4, ETriggerEvent::Started, this, &AArcPlayerController::OnPick4);
+	EIC->BindAction(P5, ETriggerEvent::Started, this, &AArcPlayerController::OnPick5);
+	EIC->BindAction(P6, ETriggerEvent::Started, this, &AArcPlayerController::OnPick6);
 	EIC->BindAction(StickMove, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickMove);
 	EIC->BindAction(StickMove, ETriggerEvent::Completed, this, &AArcPlayerController::OnStickMoveStop);
 	EIC->BindAction(StickAim, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickAim);
@@ -256,8 +293,10 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(DMica, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgMica);
 	EIC->BindAction(DFloor, ETriggerEvent::Started, this, &AArcPlayerController::OnDbgFloor);
 	EIC->BindAction(Skip, ETriggerEvent::Started, this, &AArcPlayerController::OnSkip);
+	EIC->BindAction(PauseA, ETriggerEvent::Started, this, &AArcPlayerController::OnPause);
 	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
 	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
+	EIC->BindAction(SheetA, ETriggerEvent::Started, this, &AArcPlayerController::OnSheet);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
 }
 
@@ -270,16 +309,29 @@ bool AArcPlayerController::CursorGround(FVector& Out) const
 	FCollisionObjectQueryParams O(ECC_WorldStatic);
 	if (GetWorld()->LineTraceSingleByObjectType(Hit, Origin, Origin + Dir * 30000.f, O, Q))
 	{
-		Out = Hit.ImpactPoint;
-		return true;
+		// Seulement ce qui est dans sa salle : devant le bord, le rayon tombe sur une salle voisine qu'on ne voit pas, ou dessous.
+		const int32 Room = GetPawn() ? AArcArena::RoomAt(GetPawn()->GetActorLocation()) : -1;
+		const float Slack = AArcArena::IsInside(Hit.ImpactPoint) ? 45.f : 3.f; // l'eau est 32 cm plus bas que le sol
+		if (Room < 0 || (AArcArena::RoomAt(Hit.ImpactPoint) == Room && Hit.ImpactPoint.Z > ArcMap::FMap::RoomZ(Room) - Slack))
+		{
+			Out = Hit.ImpactPoint;
+			return true;
+		}
 	}
 	// sinon, plan horizontal aux pieds du héros
-	const float PlaneZ = GetPawn() ? GetPawn()->GetActorLocation().Z - 90.f : 0.f;
+	const float PlaneZ = GetPawn() ? AArcArena::FloorHeight(GetPawn()->GetActorLocation()) : 0.f;
 	if (FMath::Abs(Dir.Z) < 1e-3f) return false;
 	const float T = (PlaneZ - Origin.Z) / Dir.Z;
 	if (T <= 0) return false;
 	Out = Origin + Dir * T;
 	return true;
+}
+
+void AArcPlayerController::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	// PlayerTick ne passe pas en pause, et le mode de jeu, qui bat quatre fois par seconde, s'arrête avec elle : la limite de 45 s ne finirait jamais
+	if (AArcGameMode* GM = IsLocalController() && GetWorld()->IsPaused() ? GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr) GM->UpdateChoicePause();
 }
 
 void AArcPlayerController::PlayerTick(float DeltaTime)
@@ -306,7 +358,7 @@ void AArcPlayerController::PlayerTick(float DeltaTime)
 	}
 	else if (bGamepadAim)
 	{
-		// Le stick droit vise dans sa direction ; écran = monde (caméra regarde vers +X).
+		// Le stick droit vise dans sa direction, déjà ramenée au monde (X : +Y, Y : +X).
 		FVector2D S = AimStick;
 		if (!bStickAim)
 		{
@@ -381,6 +433,26 @@ void AArcPlayerController::OnPadAttackStart(const FInputActionValue& V)
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
 }
 
+void AArcPlayerController::OnGuardStart(const FInputActionValue& V)
+{
+	if (InIntro() || IsMyMenuOpen() || GetWorld()->IsPaused()) return;
+	if (AArcHero* H = GetHero()) ArcSkill::Press(*H);
+}
+
+void AArcPlayerController::OnGuardStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) ArcSkill::Release(*H);
+}
+
+void AArcPlayerController::OnPadGuardStart(const FInputActionValue& V)
+{
+	const AArcHero* H = GetHero();
+	if (!H || GetWorld()->IsPaused()) return;
+	NotePad();
+	if (ArcSkill::Has(*H)) OnGuardStart(V);
+	else OnRelic();
+}
+
 bool AArcPlayerController::IsMyMenuOpen() const
 {
 	const AArcHUD* HUD = GetSharedHUD();
@@ -392,7 +464,57 @@ void AArcPlayerController::MovePadCard(int32 Step)
 	if (InIntro() || !IsMyMenuOpen()) return;
 	NotePad();
 	const int32 N = GetSharedHUD()->NumCards();
-	if (N > 0) PadCard = (FMath::Clamp(PadCard, 0, N - 1) + Step + N) % N;
+	if (N <= 0) return;
+	const AArcHUD* HUD = GetSharedHUD();
+	int32 At = FMath::Clamp(PadCard, 0, N - 1);
+	for (int32 i = 0; i < N; ++i)
+	{
+		At = (At + Step + N) % N;
+		if (!HUD->CardTakenBy(At)) break; // on saute les héros déjà pris
+	}
+	PadCard = At;
+}
+
+void AArcPlayerController::TurnSheet(int32 Step)
+{
+	if (InIntro() || IsMyMenuOpen() || UArcMenu::IsOpen(this)) return;
+	// la fiche arrête le jeu : jamais là où elle ne serait pas dessinée
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (AArcPeintreCine::Get(GetWorld()) || (Couch && Couch->IsLobbyOpen())) return;
+	if (AArcHUD* HUD = GetSharedHUD()) HUD->TurnSheet(GetHero(), Step);
+}
+
+void AArcPlayerController::OnSheet()
+{
+	// ouverte au clavier : ses touches sont celles du clavier, et la pause fige ce choix
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (!Couch || !Couch->IsPadOnly(GetLocalPlayer()))
+	{
+		bGamepadAim = false;
+		LastMouse = FMath::Max(double(GetWorld()->GetTimeSeconds()), LastPad + 0.001);
+	}
+	TurnSheet(1);
+}
+
+bool AArcPlayerController::IsMySheetOpen() const
+{
+	const AArcHUD* HUD = GetSharedHUD();
+	return HUD && HUD->IsSheetOpen(GetHero());
+}
+
+bool AArcPlayerController::CloseSheet()
+{
+	if (!IsMySheetOpen()) return false;
+	GetSharedHUD()->CloseSheet(GetHero());
+	return true;
+}
+
+void AArcPlayerController::OnE()
+{
+	if (WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right) && CloseSheet()) return; // B : retour
+	if (!GetWorld()->IsPaused()) CastSlot(3);
+	// sur le canapé, un autre choisit son héros : ce bouton rend le mien et me redonne la main
+	else if (AArcHero* H = GetHero(); H && !InIntro() && GetSharedHUD() && GetSharedHUD()->IsMenuOpen() && !IsMyMenuOpen()) H->ReleaseClass();
 }
 
 void AArcPlayerController::OnPadUp()
@@ -419,6 +541,7 @@ void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 	const FVector2D S = V.Get<FVector2D>();
 	LastPad = GetWorld()->GetTimeSeconds();
 	bStickHeld = true;
+	if (UArcMenu::IsOpen(this)) return; // le stick choisit dans le menu ; en ligne, le jeu continue derrière
 	if (IsMyMenuOpen())
 	{
 		if (FMath::Abs(S.X) < 0.3f) bStickNav = false;
@@ -428,7 +551,7 @@ void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 			MovePadCard(S.X > 0.f ? 1 : -1);
 		}
 	}
-	if (AArcHero* H = GetHero()) H->SetStickMove(S);
+	if (AArcHero* H = GetHero()) H->SetStickMove(FArcRoomView::StickToWorld(S));
 }
 
 void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
@@ -441,7 +564,7 @@ void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
 void AArcPlayerController::OnStickAim(const FInputActionValue& V)
 {
 	const FVector2D S = V.Get<FVector2D>();
-	AimStick = FVector2D(S.X, -S.Y); // Unreal livre le stick droit avec la verticale inversée (stick gauche : non)
+	AimStick = FArcRoomView::StickToWorld(FVector2D(S.X, -S.Y)); // Unreal livre le stick droit avec la verticale inversée (stick gauche : non)
 	LastStickAim = GetWorld()->GetTimeSeconds();
 	LastPad = LastStickAim;
 }
@@ -459,8 +582,20 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		Pick(PadCard);
 		return;
 	}
-	if (GetWorld()->IsPaused()) return;
-	if (AArcHero* H = GetHero()) H->TryDodge();
+	AArcHero* H = GetHero();
+	if (GetWorld()->IsPaused())
+	{
+		// en lisant sa fiche, on compare : on peut recycler ou acheter sans la refermer. Sur le canapé, elle cache la fiche de la relique : pas d'achat à l'aveugle
+		const UArcCouch* Couch = UArcCouch::Get(this);
+		if (H && IsMySheetOpen()) H->GetRelics()->PressBuy(!(Couch && Couch->IsActive()));
+		return;
+	}
+	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
+}
+
+void AArcPlayerController::OnDodgeStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->GetRelics()->ReleaseBuy();
 }
 
 void AArcPlayerController::CastSlot(int32 Slot)
@@ -476,6 +611,7 @@ void AArcPlayerController::Pick(int32 Index)
 	if (const AArcHUD* HUD = GetSharedHUD())
 	{
 		if (!HUD->MenuReady() || !HUD->MenuIsFor(H)) return; // pas de choix par accident en plein combat, ni pendant le tour d'un autre
+		if (H->NeedsClassChoice() && HUD->CardTakenBy(Index)) return;
 	}
 	if (H->NeedsClassChoice()) H->ChooseClass(Index);
 	else H->ChooseOffer(Index);
@@ -483,7 +619,7 @@ void AArcPlayerController::Pick(int32 Index)
 
 void AArcPlayerController::ToggleDebug()
 {
-	if (AArcHUD* HUD = GetSharedHUD()) HUD->bShowArcDebug = !HUD->bShowArcDebug;
+	if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenDebug(); // ouvert, il se referme lui-même avec F2
 }
 
 void AArcPlayerController::Debug(FString Cmd, FString Arg)
@@ -503,14 +639,16 @@ void AArcPlayerController::ServerDebug_Implementation(const FString& Cmd, const 
 void AArcPlayerController::Arc_Aide()
 {
 	const TCHAR* Lines[] = {
-		TEXT("Arc_Heberger | Arc_Rejoindre <ip> | Arc_Classe guerrier/mage/clerc/archer"),
-		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/micacael/dragon"),
+		TEXT("Arc_Heberger | Arc_Rejoindre <ip> | Arc_Classe guerrier/mage/clerc/archer/necromancien/musicien"),
+		TEXT("Arc_Dieu | Arc_Niveau | Arc_Manche <n> | Arc_Tuer | Arc_Boss pieuvre/micacael/forge/peintre/dragon"),
 		TEXT("Arc_Monstre gobelin/squelette/armure/follet/mutant/anguille/ogre"),
 		TEXT("Arc_Statut mouille/feu/gele/etourdi/huile/elec/poison/aucun | Arc_Element feu/froid/foudre/eau/huile/poison"),
 		TEXT("Arc_Objet <id> (trident, croc_vorgath, cuirasse, ecailles, noye, robe_orage, relique_tentacules...)"),
+		TEXT("Arc_Stuff 10 : tout le groupe au niveau 10, avec du stuff au hasard | F2 ou Arc_Debug : menu debug"),
+		TEXT("Arc_Parure belier+elan+feu : porter des améliorations et un élément, pour voir le modèle"),
 		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène et se bat seul"),
-		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (croix vers le haut) | arc.AutoAim 0 : viser soi-même"),
-		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | M ou Tab : grande carte"),
+		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (flèche du haut) | arc.AutoAim 0 : viser soi-même"),
+		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | Arc_Magasin : ouvrir le magasin, avec 1000 pièces | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)
 	{
@@ -521,14 +659,18 @@ void AArcPlayerController::Arc_Aide()
 
 void AArcPlayerController::Arc_Dieu() { Debug(TEXT("dieu")); }
 void AArcPlayerController::Arc_Monstre(const FString& Kind) { Debug(TEXT("monstre"), Kind); }
+void AArcPlayerController::Arc_Champion(const FString& Kind) { Debug(TEXT("champion"), Kind); }
 void AArcPlayerController::Arc_Statut(const FString& Name) { Debug(TEXT("statut"), Name); }
 void AArcPlayerController::Arc_Element(const FString& Name) { Debug(TEXT("element"), Name); }
 void AArcPlayerController::Arc_Niveau() { Debug(TEXT("niveau")); }
 void AArcPlayerController::Arc_Manche(int32 Round) { Debug(TEXT("manche"), FString::FromInt(Round)); }
+void AArcPlayerController::Arc_Debug() { ToggleDebug(); }
+void AArcPlayerController::Arc_Stuff(int32 Level) { Debug(TEXT("stuff"), FString::FromInt(Level)); }
 void AArcPlayerController::Arc_Tuer() { Debug(TEXT("tuer")); }
 void AArcPlayerController::Arc_Objet(const FString& Id) { Debug(TEXT("objet"), Id); }
 void AArcPlayerController::Arc_Boss(const FString& Which) { Debug(TEXT("boss"), Which); }
 void AArcPlayerController::Arc_Classe(const FString& Id) { Debug(TEXT("classe"), Id); }
+void AArcPlayerController::Arc_Parure(const FString& List) { Debug(TEXT("parure"), List); }
 
 void AArcPlayerController::Arc_Heberger()
 {
@@ -548,6 +690,7 @@ void AArcPlayerController::Arc_Intro()
 }
 
 void AArcPlayerController::Arc_Etage() { Debug(TEXT("etage")); }
+void AArcPlayerController::Arc_Magasin() { Debug(TEXT("magasin")); }
 
 void AArcPlayerController::Arc_Couch()
 {

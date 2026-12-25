@@ -1,5 +1,7 @@
 ﻿#include "ArcIntro.h"
 #include "ArcArena.h"
+#include "ArcIntroCore.h"
+#include "ArcRoomView.h"
 #include "ArcGameState.h"
 #include "ArcSound.h"
 #include "Camera/CameraActor.h"
@@ -98,30 +100,39 @@ void AArcIntro::BeginPlay()
 
 void AArcIntro::BuildShots()
 {
-	const TArray<FVector> Piles = AArcArena::SkullPiles();
-	const FVector P0 = Piles[0], P1 = Piles[1], P2 = Piles[2];
-	const FVector Pool = AArcArena::PoolCenter();
+	AArcArena::LockRoom(-1); // la caméra se promène dans toute la salle, murs compris
+	const ArcMap::FMap& M = AArcArena::Plan();
+	// les tas sont au milieu du décor : le trajet autour de chacun est choisi pour que rien ne bouche l'image (Outils/VerifIntro)
+	FVector P[3], From[3], To[3];
+	for (int32 k = 0; k < 3; ++k)
+	{
+		const ArcMap::FPt& Pile = M.Piles[k];
+		const ArcIntroCore::FPath Path = ArcIntroCore::Around(M, Pile, ArcIntroCore::Turns[k]);
+		P[k] = FVector(Pile.X, Pile.Y, ArcMap::FMap::RoomZ(M.RoomAt(Pile.X, Pile.Y)));
+		From[k] = FVector(Path.From.X, Path.From.Y, Path.From.Z);
+		To[k] = FVector(Path.To.X, Path.To.Y, Path.To.Z);
+	}
 
 	// centre du groupe de héros (point de réveil)
 	FVector Heroes = (AArcArena::HeroSpawn(0) + AArcArena::HeroSpawn(3)) * 0.5f;
-	Heroes.Z = 0.f;
-	// caméra finale = même cadrage que la caméra de jeu (bras de 20 m incliné à 56°)
-	const FVector GameCam = Heroes + FVector(-FMath::Cos(FMath::DegreesToRadians(56.f)) * 2000.f, 0.f, FMath::Sin(FMath::DegreesToRadians(56.f)) * 2000.f);
-	const FVector High(-2300.f, 2300.f, 5200.f);
-	// au ras du sol, la caméra reste dans la salle
-	auto In = [](const FVector& P) { return AArcArena::Safe(P, 40.f); };
+	Heroes.Z = AArcArena::FloorHeight(Heroes);
+	// caméra finale = même cadrage que la caméra de jeu
+	const FArcRoomView Game = FArcRoomView::Frame(GetWorld(), { Heroes });
+	// la première salle seule, posée sur ses murs au-dessus des nuages : on ne découvre les autres qu'en passant leurs portes
+	const ArcMap::FRect& B = M.Box[0];
+	const FVector Middle((B.X0 + B.X1) * 0.5f, (B.Y0 + B.Y1) * 0.5f, 0.f), High = Middle + FVector(-3300.f, 0.f, 3900.f);
 
 	Shots = {
 		// 1. Au ras du sol, lent travelling le long d'un tas de crânes
-		{ 0.f, 6.f, In(P0 + FVector(-520, -320, 55)), In(P0 + FVector(-240, 170, 40)), P0 + FVector(0, 0, 25), P0 + FVector(30, 40, 20), 40.f, 34.f },
+		{ 0.f, 6.f, From[0], To[0], P[0] + FVector(0, 0, 25), P[0] + FVector(0, 0, 20), 40.f, 34.f },
 		// 2. Un second charnier, la caméra tourne autour
-		{ 6.f, 11.f, In(P1 + FVector(380, -380, 130)), In(P1 + FVector(-380, -300, 90)), P1 + FVector(0, 0, 15), P1 + FVector(0, 0, 25), 45.f, 40.f },
-		// 3. Des crânes au bord du bassin, le regard glisse vers l'eau noire
-		{ 11.f, 16.f, In(P2 + FVector(260, 300, 70)), P2 + FVector(220, 260, 320), P2 + FVector(0, 0, 20), Pool, 45.f, 55.f },
-		// 4. Grand zoom arrière : toute l'arène, perdue dans le noir
-		{ 16.f, 22.5f, P2 + FVector(220, 260, 320), High, Pool, FVector(0, 0, -150), 55.f, 62.f },
+		{ 6.f, 11.f, From[1], To[1], P[1] + FVector(0, 0, 15), P[1] + FVector(0, 0, 25), 45.f, 40.f },
+		// 3. On s'élève au-dessus des derniers crânes, sans les quitter des yeux (plus haut, on verrait le vide devant la salle)
+		{ 11.f, 16.f, From[2], To[2], P[2] + FVector(0, 0, 20), P[2], 45.f, 55.f },
+		// 4. Grand zoom arrière : toute la salle, perdue dans les nuages
+		{ 16.f, 22.5f, To[2], High, P[2], Middle, 55.f, 62.f },
 		// 5. La caméra redescend sur les héros étendus au sol, qui se réveillent
-		{ 22.5f, ArcIntroText::Length, High, GameCam, FVector(0, 0, -150), Heroes, 62.f, 55.f },
+		{ 22.5f, ArcIntroText::Length, High, Game.Eye(), Middle, Game.Center, 62.f, 55.f },
 	};
 }
 

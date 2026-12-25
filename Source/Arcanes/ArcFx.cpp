@@ -1,8 +1,11 @@
 ﻿// Moteur des effets : crée les pièces, les anime, et aiguille chaque appel vers la bonne famille.
 #include "ArcFx.h"
+#include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/GameStateBase.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 AArcFx::AArcFx()
@@ -24,6 +27,13 @@ AArcFx* AArcFx::Spawn(UWorld* W, const FVector& Loc, float InLife)
 	return F;
 }
 
+float AArcFx::Density(const UWorld* W)
+{
+	const AGameStateBase* G = W ? W->GetGameState() : nullptr;
+	const int32 Players = G ? G->PlayerArray.Num() : 1; // en couch coop aussi, chacun a le sien
+	return Players <= 1 ? 1.f : Players == 2 ? 0.6f : 0.4f;
+}
+
 FArcFxPart& AArcFx::Add(const TCHAR* Piece, const FVector& Pos, const FVector& Scale, const FLinearColor& Color, float Glow, float PartLife, float Delay)
 {
 	FArcFxPart& P = Parts.AddDefaulted_GetRef();
@@ -42,14 +52,21 @@ FArcFxPart& AArcFx::Add(const TCHAR* Piece, const FVector& Pos, const FVector& S
 
 void AArcFx::AddLight(const FLinearColor& Color, float Radius, float Intensity, const FVector& Pos)
 {
+	// beaucoup d'éclairs de lumière à la fois, et tout l'écran clignote : à plusieurs, on en garde quelques-uns
+	int32 Lit = 0;
+	for (TActorIterator<AArcFx> It(GetWorld()); It; ++It) Lit += It->Light ? 1 : 0;
+	const float Share = Density(GetWorld());
+	if (Lit >= FMath::CeilToInt32(6.f * Share)) return;
 	Light = NewObject<UPointLightComponent>(this);
 	Light->SetupAttachment(Root);
 	Light->SetRelativeLocation(Pos);
 	Light->SetIntensityUnits(ELightUnits::Candelas);
+	Intensity *= Share;
 	Light->SetIntensity(Intensity);
 	Light->SetAttenuationRadius(Radius);
 	Light->SetLightColor(Color);
 	Light->SetCastShadows(false);
+	Arc::SoftLight(Light);
 	Light->RegisterComponent();
 	LightPeak = Intensity;
 }
@@ -76,6 +93,7 @@ float AArcFx::AddWave(const TCHAR* Piece, float Radius, float Height, const FLin
 
 void AArcFx::AddCrumbs(int32 N, float Speed, float Size, const FLinearColor& Color, float Glow, float PartLife)
 {
+	N = FMath::CeilToInt32(N * Density(GetWorld()));
 	for (int32 i = 0; i < N; ++i)
 	{
 		const FVector Dir = (FMath::VRand() * FVector(1, 1, 0.5f) + FVector(0, 0, 0.7f)).GetSafeNormal();

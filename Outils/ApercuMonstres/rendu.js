@@ -28,7 +28,7 @@ function pose(m,f,lift){ const R=delta(f.p[0]); R.t.y+=lift; // composition des 
     const p=e.par||R; e.s.copy(p.s).multiply(d.s); e.q.copy(p.q).multiply(d.q); e.t.copy(e.rest).add(d.t).multiply(p.s).applyQuaternion(p.q).add(p.t);
     if(e.name.startsWith('visage_'))e.o.visible=e.name===f.f;
     e.o.matrix.compose(e.t,e.q,e.s); } }
-const VIEW={gobelin:2.8,squelette:3.1,armure:3.7,follet:2.6,mutant:3,anguille:3.3,ogre:6,tentacule:8.5,pieuvre:7,dragon:14,micacael:5.6,micacael_volant:6.4};
+const VIEW={gobelin:2.8,squelette:3.1,armure:3.7,follet:2.6,mutant:3,anguille:3.3,ogre:6,tentacule:8.5,pieuvre:7,dragon:14,micacael:5.6,micacael_volant:6.4,cavalier:6.6,chevalier:4,cri:3.9,peintre_copie:4.4,peintre:3.4,maitre_forge:6.4,maitre_forge_feu:7,danseuse_morte:2.3,danseur_mort:2.5};
 const scenes={};
 async function scene(k,back){ const key=k+back; if(scenes[key])return scenes[key]; const S=new T.Scene(); S.background=new T.Color('#0a1a22'); const v=VIEW[k], m=await model(k);
   const holder=new T.Group(); holder.add(m.root); holder.rotation.y=(back?0:-.55); S.add(holder);

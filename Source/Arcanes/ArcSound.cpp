@@ -1,7 +1,7 @@
 #include "ArcSound.h"
+#include "Sound/SoundBase.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Sound/SoundAttenuation.h"
-#include "Sound/ReverbEffect.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -59,6 +59,22 @@ namespace ArcSynth
 			Lp2 += A2 * (Lp - Lp2);
 			const float Band = LowHz > 1.f ? (Lp - Lp2) : Lp;
 			B.S[i] += Band * Amp(T);
+		}
+	}
+
+	/** Corde pincée : un bruit bref qui tourne en boucle et s'adoucit (Karplus et Strong). Bright : du pouce (Hz bas) au médiator. */
+	void Pluck(FSynth& B, float Hz, float Decay, float Bright, float Gain)
+	{
+		TArray<float> Loop;
+		Loop.SetNumZeroed(FMath::RoundToInt32(SR / Hz - 0.5f)); // la moyenne ajoute une demi-case
+		float Lp = 0.f, Mean = 0.f;
+		for (float& V : Loop) { Lp += LPCoef(Bright) * (B.Noise() - Lp); V = Lp; Mean += V / Loop.Num(); }
+		float Peak = 0.01f;
+		for (float& V : Loop) { V -= Mean; Peak = FMath::Max(Peak, FMath::Abs(V)); }
+		for (int32 i = 0, k = 0; i < B.Num(); ++i, k = (k + 1) % Loop.Num())
+		{
+			B.S[i] += Loop[k] / Peak * Gain * FMath::Exp(-i / (Decay * SR));
+			Loop[k] = 0.499f * (Loop[k] + Loop[(k + 1) % Loop.Num()]);
 		}
 	}
 
@@ -337,6 +353,59 @@ namespace ArcSynth
 			AddNoise(B, 0.05f, 0.2f, 1500.f, 6000.f, [](float T) { return 0.35f * Env(T, 0.005f, 0.05f); });
 			return ToPCM(B, 0.85f);
 		}
+		// Une seule note : « tchoum ». Le coup sur la caisse, puis la corde.
+		case EArcSfx::Guitar:
+		{
+			FSynth B(0.6f, 32);
+			Pluck(B, 261.6f, 0.17f, 2600.f, 1.f);
+			AddTone(B, 0.f, 0.1f, [](float T) { return 95.f + 60.f * FMath::Exp(-T * 50.f); }, [](float T) { return 0.5f * Env(T, 0.001f, 0.025f); });
+			return ToPCM(B, 0.6f);
+		}
+		// La même main, en colère : corde claquée, saturée, avec le frottement d'un demi-ton.
+		case EArcSfx::GuitarBite:
+		{
+			FSynth B(0.5f, 33);
+			Pluck(B, 220.f, 0.12f, 6500.f, 1.f);
+			Pluck(B, 233.1f, 0.05f, 6500.f, 0.45f);
+			for (float& V : B.S) V = FMath::Tanh(V * 3.5f) * 0.7f;
+			AddNoise(B, 0.f, 0.05f, 900.f, 6000.f, [](float T) { return 0.9f * Env(T, 0.0005f, 0.009f); });
+			AddTone(B, 0.f, 0.12f, [](float T) { return 70.f + 110.f * FMath::Exp(-T * 45.f); }, [](float T) { return 0.8f * Env(T, 0.001f, 0.03f); });
+			return ToPCM(B, 0.6f);
+		}
+		// Calé sur ArcCoffre : il se retient, le couvercle saute à 0,24 s et bute vers 0,4 s, les pièces tintent.
+		case EArcSfx::ChestOpen:
+		{
+			FSynth B(1.5f, 34);
+			AddNoise(B, 0.f, 0.03f, 900.f, 5000.f, [](float T) { return 0.9f * Env(T, 0.0005f, 0.006f); });
+			AddTone(B, 0.f, 0.06f, [](float T) { return 420.f - 1500.f * T; }, [](float T) { return 0.35f * Env(T, 0.001f, 0.014f); });
+			// le bois : de petits à-coups de plus en plus serrés
+			for (int32 k = 0; k < 9; ++k)
+			{
+				const float At = 0.05f + 0.3f * FMath::Sqrt(k / 9.f);
+				const float F0 = 230.f + 22.f * k + B.R.FRandRange(-12.f, 12.f);
+				AddTone(B, At, 0.05f, [F0](float T) { return F0 + 500.f * T; }, [](float T) { return 0.22f * Env(T, 0.002f, 0.012f); });
+				AddNoise(B, At, 0.03f, 500.f, 1800.f, [](float T) { return 0.35f * Env(T, 0.001f, 0.007f); });
+			}
+			AddTone(B, 0.4f, 0.3f, [](float T) { return 78.f + 70.f * FMath::Exp(-T * 40.f); }, [](float T) { return 0.9f * Env(T, 0.001f, 0.055f); });
+			AddNoise(B, 0.4f, 0.12f, 150.f, 1400.f, [](float T) { return 0.8f * Env(T, 0.001f, 0.022f); });
+			// deux notes rondes, puis les pièces
+			const float Notes[] = { 783.99f, 1174.66f };
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const float F = Notes[k];
+				AddTone(B, 0.42f + k * 0.11f, 0.9f, [F](float) { return F; }, [](float T) { return 0.32f * Env(T, 0.004f, 0.22f); });
+				AddTone(B, 0.42f + k * 0.11f, 0.5f, [F](float) { return F * 2.f; }, [](float T) { return 0.08f * Env(T, 0.004f, 0.1f); });
+			}
+			for (int32 k = 0; k < 7; ++k)
+			{
+				const float At = 0.5f + k * 0.085f + B.R.FRandRange(0.f, 0.05f);
+				const float F = B.R.FRandRange(2300.f, 3300.f), G = 0.17f * (1.f - k * 0.09f);
+				AddTone(B, At, 0.25f, [F](float) { return F; }, [G](float T) { return G * Env(T, 0.0008f, 0.045f); });
+				AddTone(B, At, 0.2f, [F](float) { return F * 1.53f; }, [G](float T) { return 0.6f * G * Env(T, 0.0008f, 0.03f); });
+			}
+			Echo(B, 0.35f);
+			return ToPCM(B, 0.6f);
+		}
 		default:
 			break;
 		}
@@ -366,6 +435,20 @@ namespace ArcSynth
 			A.AttenuationShape = EAttenuationShape::Sphere;
 			A.AttenuationShapeExtents = FVector(2600.f, 0.f, 0.f); // la caméra est à ~20 m du héros
 			A.FalloffDistance = 4500.f;
+		}
+		return Att;
+	}
+
+	/** La musique baisse avec la distance, mais garde sa stéréo : elle ne vient pas d'un point. */
+	USoundAttenuation* MusicAttenuation()
+	{
+		static USoundAttenuation* Att = nullptr;
+		if (!Att)
+		{
+			Att = NewObject<USoundAttenuation>(GetTransientPackage(), TEXT("ArcMusicAttenuation"));
+			Att->AddToRoot();
+			Att->Attenuation = Attenuation()->Attenuation;
+			Att->Attenuation.bSpatialize = false;
 		}
 		return Att;
 	}
@@ -406,9 +489,11 @@ namespace ArcSound
 		Master = FMath::Clamp(Volume, 0.f, 1.f);
 	}
 
+	float GetMaster() { return Master; }
+
 	void Play(const UObject* WorldContext, EArcSfx Sfx, const FVector& At, float Volume, float Pitch)
 	{
-		if (Master <= 0.f) return;
+		if (Master <= 0.f || Recorded(WorldContext, Sfx, &At, Volume, Pitch)) return;
 		Volume *= Master;
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
@@ -420,7 +505,7 @@ namespace ArcSound
 
 	void Play2D(const UObject* WorldContext, EArcSfx Sfx, float Volume, float Pitch)
 	{
-		if (Master <= 0.f) return;
+		if (Master <= 0.f || Recorded(WorldContext, Sfx, nullptr, Volume, Pitch)) return;
 		Volume *= Master;
 		UWorld* W = nullptr;
 		if (!ArcSynth::CanPlay(WorldContext, Sfx, W)) return;
@@ -428,41 +513,14 @@ namespace ArcSound
 		UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, Wave, Volume, Pitch);
 		if (AC) AC->StopDelayed(Wave->Duration + 0.1f);
 	}
-}
 
-// ------------------------------------------------------------------------------------------------
-// Ambiance
-// ------------------------------------------------------------------------------------------------
-
-AArcAmbience::AArcAmbience()
-{
-	// Volontairement aucun son qui revient tout seul (nappe, gouttes, grondements, vent, enclume) : c'était pénible en jeu.
-	PrimaryActorTick.bCanEverTick = false;
-	bReplicates = false;
-	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-}
-
-void AArcAmbience::BeginPlay()
-{
-	Super::BeginPlay();
-	// Réverbération de grande salle de pierre : longue queue, aigus absorbés.
-	Reverb = NewObject<UReverbEffect>(this);
-	Reverb->Density = 1.f;
-	Reverb->Diffusion = 1.f;
-	Reverb->Gain = 0.5f;
-	Reverb->GainHF = 0.5f;
-	Reverb->DecayTime = 3.4f;
-	Reverb->DecayHFRatio = 0.55f;
-	Reverb->ReflectionsGain = 1.2f;
-	Reverb->ReflectionsDelay = 0.04f;
-	Reverb->LateGain = 1.6f;
-	Reverb->LateDelay = 0.06f;
-	Reverb->AirAbsorptionGainHF = 0.994f;
-	UGameplayStatics::ActivateReverbEffect(this, Reverb, TEXT("ArcDonjon"), 10.f, 0.7f, 1.5f);
-}
-
-void AArcAmbience::EndPlay(const EEndPlayReason::Type Reason)
-{
-	UGameplayStatics::DeactivateReverbEffect(this, TEXT("ArcDonjon"));
-	Super::EndPlay(Reason);
+	UAudioComponent* Music(const TCHAR* Name, USceneComponent* At, float Volume)
+	{
+		const UWorld* W = At ? At->GetWorld() : nullptr;
+		if (!W || W->GetNetMode() == NM_DedicatedServer) return nullptr;
+		USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Arc/Musique/MUS_%s.MUS_%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!S) return nullptr;
+		Duck(FMath::Min(S->GetDuration(), 60.f)); // deux musiques à la fois : du bruit
+		return UGameplayStatics::SpawnSoundAttached(S, At, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, Volume * Master, 1.f, 0.f, ArcSynth::MusicAttenuation());
+	}
 }

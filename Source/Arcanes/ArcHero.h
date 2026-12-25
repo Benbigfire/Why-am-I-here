@@ -3,20 +3,30 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcPerks.h"
 #include "ArcCharacterBase.h"
 #include "ArcAbilities.h"
+#include "ArcBalanceCore.h"
+#include "ArcRoomView.h"
 #include "ArcHero.generated.h"
 
 class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UArcRelicBag;
+class UArcNecro;
 
 UCLASS()
 class ARCANES_API AArcHero : public AArcCharacterBase
 {
 	GENERATED_BODY()
 
+	friend class AArcEssaiAth; // propose les cartes de son choix
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
+	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
+	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
+	friend class UArcMusic;   // la guitare change l'attaque de base
+	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
 	AArcHero();
@@ -47,6 +57,12 @@ public:
 	void RequestCast(int32 Slot);
 	/** Secousse de caméra en cours (droite, haut), reprise par la caméra du couch coop. */
 	FVector2D GetShakeOffset() const { return ShakeOffset; }
+	class UArcGuard* GetGuard() const { return Guard; }
+	UArcNecro* GetNecro() const { return Necro; }
+	/** Assez de ressource, et assez de vie pour les sorts qui en coûtent (jamais mortels). */
+	bool CanPay(const FArcAbility& A) const { return Resource >= A.Cost && (A.LifeCost <= 0.f || Health > A.LifeCost * MaxHealth + 1.f); }
+	class UArcMusic* GetMusic() const { return Music; }
+	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
 	bool IsCasting() const { return CastLeft > 0.f; }
@@ -58,19 +74,43 @@ public:
 	void TryDodge();
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
+	/** Le héros d'un autre joueur qui a déjà pris cette classe, nul si elle est libre pour For. Rien n'est mémorisé : une classe
+	 *  se libère dès que son joueur part ou en change. Plus de joueurs que de classes : elles redeviennent toutes libres. */
+	static const AArcHero* ClassTakenBy(const UWorld* W, FName Class, const AArcHero* For);
+	/** Première classe libre à partir de From, dans l'ordre des cartes. */
+	static int32 FreeClass(const UWorld* W, int32 From, const AArcHero* For);
+	/** Changer d'avis : rendre sa classe tant qu'un autre joueur choisit encore la sienne et que la première manche n'a pas commencé. */
+	bool CanReleaseClass() const;
+	void ReleaseClass();
 	void Zoom(float Delta);
-	/** Couch coop : champ de la caméra de ce héros quand l'écran est coupé entre Players joueurs (1 = plein écran). */
-	void SetSplitView(int32 Players);
 
 	// ----- Serveur -----
-	void AddXP(int32 Amount);
 	void Equip(FName ItemId);
-	void ServerLevelUp() { AddXP(XPToNext()); }
+	/** Rend une part de la ressource (rage, mana, foi, concentration). */
+	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
+	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
+	void ServerLevelUp();
+	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
+	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
 	void SetClass(FName NewClass);
+	/** Essais : habille le héros d'améliorations et d'un élément, « belier+elan+feu » ; la classe suit. */
+	void DebugWear(const FString& List);
+	/** Essais : comme après une vraie partie jusqu'à ce niveau, avec des cartes, des objets et trois reliques au hasard. */
+	void DebugKit(int32 NewLevel);
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
+	/** Même limite de temps, pour la fiche : elle se referme chez ce joueur. */
+	void StopReading();
 	void SetPlayerSlot(uint8 InSlot) { PlayerSlot = InSlot; RebuildKit(); }
+
+	// ----- Serveur : pouvoirs des améliorations (ArcPerks) -----
+	/** Relevé par un sort, à la moitié de sa vie. */
+	void ReviveWeak(const FVector& At) { Revive(At); Health = MaxHealth * 0.5f; }
+	/** Change le moment où un sort est prêt, chez le joueur aussi. */
+	void SetReady(int32 Slot, double At);
+	float GetDamageScale() const { return DamageScale(); }
+	FArcPerkState PerkState;
 
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
 	UFUNCTION(Client, Reliable)
@@ -78,6 +118,8 @@ public:
 
 	// ----- Lecture (ATH) -----
 	const FArcKit& GetKit() const { return Kit; }
+	/** Pièces et reliques du marchand. */
+	UArcRelicBag* GetRelics() const { return Relics; }
 	const FArcClassDef* GetClassDef() const { return ArcData::FindClass(ClassId); }
 	float GetCooldownLeft(int32 Slot) const;
 	float GetResource() const { return Resource; }
@@ -88,15 +130,21 @@ public:
 	const TArray<FName>& GetOffers() const { return Offers; }
 	/** Une carte de capacité est à choisir (connu de tous les joueurs). */
 	bool IsChoosing() const { return bChoosing && bClassChosen; }
+	/** Ce joueur lit sa fiche : le jeu attend, comme pour un choix (connu de tous les joueurs). */
+	bool IsReading() const { return bReading; }
+	UFUNCTION(Server, Reliable)
+	void ServerSetReading(bool bOn);
 	int32 NumSpells() const { return Spells.Num(); }
 	FArcCard DescribeOffer(int32 Index) const;
 	/** Dégâts affichés = dégâts réels du héros. */
 	float ShownDamageScale() const { return DamageScale() * Kit.DamageMul; }
 	const TArray<FName>& GetEquipped() const { return Equipped; }
+	const TArray<FName>& GetUpgrades() const { return Upgrades; }
 	bool NeedsClassChoice() const { return !bClassChosen; }
-	FLinearColor GetPlayerColor() const;
+	FLinearColor GetPlayerColor() const { return SlotColor(PlayerSlot); }
+	static FLinearColor SlotColor(uint8 Slot);
 	FVector GetAimPoint() const { return AimPoint; }
-	int32 XPToNext() const { return 50 + 35 * (Level - 1); }
+	int32 XPToNext() const { return 100; } // en pour cent de la salle
 
 	/** Banc d'essai (ArcAimRange) : visée simulée et compteur de projectiles au but. */
 	bool bBotAim = false;
@@ -106,10 +154,17 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	uint8 PlayerSlot = 0;
 
+	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source) override;
+
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	// reliques du marchand : ArcRelics.cpp
+	virtual float OutgoingDamageMul(EArcElement El) const override;
+	virtual void OnHurt(AArcCharacterBase* Source) override;
+	virtual bool CheatDeath() override;
 	virtual void UpdateMovementSpeed() override;
+	virtual bool HoldsFirm() const override; // en pleine charge ou en vol sur le livre
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) override;
 
 private:
@@ -119,6 +174,9 @@ private:
 	/** Retour de coup, seulement chez le joueur qui a frappé. */
 	UFUNCTION(Client, Unreliable)
 	void ClientHitFeedback(bool bHeavy, bool bKilled);
+
+	UFUNCTION(Client, Reliable)
+	void ClientSetReady(int32 Slot, double At);
 
 	/** Visée assistée : corrige discrètement la visée et désigne l'ennemi aidé (peut être nul). */
 	AArcCharacterBase* AssistAim(const FArcAbility& A, FVector& InOutAim);
@@ -142,6 +200,7 @@ private:
 	/** Petit pas vers un ennemi juste hors de portée de mêlée. */
 	void MeleeStep(const FArcAbility& A, const AArcCharacterBase* AimTarget);
 	void UpdateShake(float Dt);
+	void UpdateView(float Dt);
 
 	UFUNCTION(Server, Reliable)
 	void ServerDodge(FVector Dir);
@@ -151,6 +210,9 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void ServerChooseClass(FName NewClass);
+
+	UFUNCTION(Server, Reliable)
+	void ServerReleaseClass();
 
 	UFUNCTION()
 	void OnRep_Kit();
@@ -167,12 +229,16 @@ private:
 	void CancelCast();
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
+	void MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
 	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
-	void NovaHit(const FArcAbility& A, float DmgScale);
+	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
 	void StartDash(const FVector& Dir, float Speed, float Duration);
+	void OfferPending();
 	void RollOffers();
+	/** Applique une carte, sans refaire le kit. */
+	void TakeOffer(FName Packed);
 	void OffersChanged();
-	float DamageScale() const { return 1.f + 0.05f * (Level - 1); }
+	float DamageScale() const { return ArcBalance::LevelDamage(Level); }
 	FVector ClampToRange(const FVector& Aim, float Range) const;
 	void FaceTowards(const FVector& Point);
 
@@ -181,6 +247,18 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UArcGuard> Guard;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcNecro> Necro;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UArcMusic> Music;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcRelicBag> Relics;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BodyParts;
@@ -210,6 +288,12 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bChoosing = false;
+
+	UPROPERTY(Replicated)
+	bool bReading = false;
+
+	UFUNCTION(Client, Reliable)
+	void ClientStopReading();
 
 	UPROPERTY(Replicated)
 	int32 Level = 1;
@@ -265,6 +349,8 @@ private:
 	double BufferedUntil = 0.0;
 	float Trauma = 0.f; // secousse de caméra, 0 à 1
 	FVector2D ShakeOffset = FVector2D::ZeroVector;
+	FArcRoomView RoomView;
+	float ZoomIn = 0.f; // 0 : toute la salle, 1 : tout près du héros
 	bool bAttackHeld = false;
 	bool bAutoAim = false;
 	bool bAutoCast = false;

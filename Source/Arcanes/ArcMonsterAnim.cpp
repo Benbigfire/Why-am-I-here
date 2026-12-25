@@ -1,14 +1,18 @@
 #include "ArcMonsterAnim.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
+#include "ArcForgeron.h"
+#include "ArcPeintures.h"
 #include "ArcMonster.h"
 #include "ArcRules.h"
+#include "ArcStatusComponent.h"
 #include "ArcWater.h"
 #include "Components/SceneComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 
-static_assert(uint8(EArcMonsterAct::MicaTourbillon) == uint8(ArcMAnim::EAct::MicaTourbillon), "EArcMonsterAct doit suivre ArcMAnim::EAct");
-static_assert(uint8(EArcMonsterKind::Micacael) == uint8(ArcMAnim::EKind::Micacael), "EArcMonsterKind doit suivre ArcMAnim::EKind");
+static_assert(uint8(EArcMonsterAct::ForgeColere) == uint8(ArcMAnim::EAct::ForgeColere), "EArcMonsterAct doit suivre ArcMAnim::EAct");
+static_assert(uint8(EArcMonsterKind::Forgeron) == uint8(ArcMAnim::EKind::Forgeron), "EArcMonsterKind doit suivre ArcMAnim::EKind");
 
 UArcMonsterAnim::UArcMonsterAnim()
 {
@@ -56,6 +60,7 @@ void UArcMonsterAnim::OnRep_Act()
 	if (Age > ActRep.Windup + 0.5f) return;
 	Animator.Play(ArcMAnim::EAct(uint8(ActRep.Act)), ActRep.Windup, Age);
 	bCue = true;
+	if (const AArcMonster* M = Cast<AArcMonster>(GetOwner())) ArcVoix::Act(*M, ActRep.Act, ActRep.Windup - Age);
 }
 
 bool UArcMonsterAnim::HasCue(float Dt) const
@@ -71,10 +76,21 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 	const float K = 1.f / FMath::Max(0.1f, Scale);
 	In.Dt = Dt;
 	In.Speed = M->GetVelocity().Size2D() * K;
+	const float Yaw = M->GetActorRotation().Yaw;
+	if (Dt > 0.001f) In.Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / Dt;
+	LastYaw = Yaw;
 	In.bInWater = M->IsInWater();
 	In.bDead = M->IsDead();
 	In.bFrozen = M->HasStatus(EArcStatus::Frozen);
-	In.bStunned = M->HasStatus(EArcStatus::Stunned);
+	In.bStunned = M->HasStatus(EArcStatus::Stunned) || M->HasStatus(EArcStatus::Staggered);
+	In.bFlung = M->HasStatus(EArcStatus::Flung);
+	In.bAirborne = M->GetCharacterMovement()->IsFalling();
+	In.FlungLeft = M->GetStatus()->Remaining(EArcStatus::Flung);
+	const FVector Fly = M->GetActorRotation().UnrotateVector(M->GetVelocity());
+	In.FlyX = float(Fly.X);
+	In.FlyY = float(Fly.Y);
+	In.bDancing = M->HasStatus(EArcStatus::Dancing);
+	In.bAsleep = M->HasStatus(EArcStatus::Asleep);
 	In.bBurning = M->HasStatus(EArcStatus::Burning) && !M->bBoss;
 	In.bShocked = M->HasStatus(EArcStatus::Shocked);
 	In.HealthPct = M->GetHealthPct();
@@ -99,6 +115,12 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 		In.Boss = Mi->IsFurious() ? ArcMAnim::EBoss::Colere : ArcMAnim::EBoss::Normal;
 		In.bStunned |= Mi->GetMove() == EArcMicaMove::Sonne; // la tête lui tourne après ses tourbillons
 	}
+	else if (const AArcBossForgeron* Fo = Cast<AArcBossForgeron>(M)) In.Boss = Fo->IsOnFire() ? ArcMAnim::EBoss::Colere : ArcMAnim::EBoss::Normal;
+	else if (const AArcCavalier* Ca = Cast<AArcCavalier>(M))
+	{
+		In.Boss = Ca->IsOnFoot() ? ArcMAnim::EBoss::APied : Ca->GetMove() == EArcCavMove::Fatigue ? ArcMAnim::EBoss::Fatigue : ArcMAnim::EBoss::Normal;
+		In.bStunned |= Ca->GetMove() == EArcCavMove::Etourdi; // il s'est assommé avec sa lance
+	}
 	else if (const AArcBossOctopus* O = Cast<AArcBossOctopus>(M))
 	{
 		In.Boss = O->IsSurfaced() ? ArcMAnim::EBoss::Surface : ArcMAnim::EBoss::Immergee;
@@ -106,6 +128,12 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 		{
 			In.WaterLevel = (W->SurfaceZ - M->GetFeetZ()) * K;
 		}
+	}
+	else if (M->Kind == EArcMonsterKind::Dragon) In.Boss = ArcMAnim::EBoss::Sol; // serviteur : il reste posé
+	else if (M->Kind == EArcMonsterKind::Pieuvre)
+	{
+		In.Boss = ArcMAnim::EBoss::Surface; // sortie du sol jusqu'à la taille
+		In.WaterLevel = 20.f;
 	}
 }
 
@@ -119,8 +147,9 @@ void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
 	{
 		// Attendu ici plutôt que dans BeginPlay : le type du monstre est alors arrivé chez tous les joueurs.
 		bReady = true;
-		Animator.Init(ArcMAnim::EKind(uint8(M->Kind)), M->GetUniqueID());
+		Animator.Init(M->IsDancer() ? ArcMAnim::EKind::Danseur : ArcMAnim::EKind(uint8(M->Kind)), M->GetUniqueID());
 		LastHealth = M->GetHealth();
+		LastYaw = M->GetActorRotation().Yaw;
 	}
 
 	// Coup reçu : lu sur la vie, déjà répliquée. Le poison et le feu grignotent sans faire sursauter.
@@ -138,6 +167,7 @@ void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
 	ArcMAnim::FInput In;
 	ReadState(Dt, Scale, In);
 	Animator.Update(In);
+	ArcVoix::Live(*M, Voice, In.Boss, Dt);
 	bWasDead = M->IsDead();
 	bCue = false;
 }
@@ -149,7 +179,7 @@ void UArcMonsterAnim::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	if (!bReady || !RootComp || !M) return;
 	const ArcMAnim::FPieceDelta& R = Animator.GetPose().Pieces[0];
 	RootComp->SetRelativeLocationAndRotation(
-		FVector(0.f, 0.f, -AArcMonster::Def(M->Kind).HalfHeight) + FVector(R.X, R.Y, R.Z) * ModelScale,
+		FVector(0.f, 0.f, -AArcMonster::Def(M->Kind).HalfHeight * M->GetBodySize()) + FVector(R.X, R.Y, R.Z) * ModelScale,
 		FQuat(R.QX, R.QY, R.QZ, R.QW));
 	RootComp->SetRelativeScale3D(FVector(R.SX, R.SY, R.SZ));
 }

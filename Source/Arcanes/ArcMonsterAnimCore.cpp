@@ -187,21 +187,27 @@ namespace ArcMAnim
 		HurtAge += Dt;
 		if (In.bFrozen && Dead < 0.f) return; // statue : seul le coup reçu continue de vibrer
 
+		SimulateFling(In);
 		Time += Dt;
 		Life += Dt;
 		if (Act != EAct::Aucun)
 		{
 			ActAge += Dt;
-			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : 2.5f)) Act = EAct::Aucun;
-			if (In.bStunned && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
+			const bool bBreath = Act == EAct::DragonBalaieG || Act == EAct::DragonBalaieD;
+			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : bBreath ? BreathTime + 1.6f : 2.5f)) Act = EAct::Aucun;
+			if ((In.bStunned || In.bDancing || In.bAsleep || In.bFlung) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
 		}
 		const float K = Sat(Dt * 9.f);
 		Move += ((In.Speed > 25.f ? 1.f : 0.f) - Move) * K;
+		TurnW += ((std::fabs(In.Turn) > 12.f ? 1.f : 0.f) - TurnW) * K;
 		StunW += ((In.bStunned ? 1.f : 0.f) - StunW) * K;
 		BurnW += ((In.bBurning ? 1.f : 0.f) - BurnW) * K;
 		ShockW += ((In.bShocked ? 1.f : 0.f) - ShockW) * Sat(Dt * 16.f);
 		Water += ((In.bInWater ? 1.f : 0.f) - Water) * Sat(Dt * 4.f);
 		StunAge = In.bStunned ? StunAge + Dt : 0.f;
+		DanceW += ((In.bDancing ? 1.f : 0.f) - DanceW) * K;
+		SleepW += ((In.bAsleep ? 1.f : 0.f) - SleepW) * Sat(Dt * (In.bAsleep ? 4.f : 14.f)); // il glisse dans le sommeil, il en sort d'un bond
+		DanceAge = In.bDancing || DanceW > 0.01f ? DanceAge + Dt : 0.f;
 
 		if (In.Boss != Boss) { Boss = In.Boss; BossAge = 0.f; }
 		else BossAge += Dt;
@@ -218,9 +224,18 @@ namespace ArcMAnim
 		case EKind::Ogre: StrideLen = 280.f; MaxC = 1.25f; break;
 		case EKind::Anguille: StrideLen = 260.f; MaxC = 2.1f; break;
 		case EKind::Micacael: StrideLen = 230.f; MaxC = 1.5f; break;
+		case EKind::Cavalier: StrideLen = Boss == EBoss::APied ? 95.f : 430.f; MaxC = Boss == EBoss::APied ? 1.5f : 3.f; break;
+		case EKind::Cri: StrideLen = 190.f; MaxC = 3.1f; break;
+		case EKind::Dragon: StrideLen = 300.f; MaxC = 1.7f; break;
+		case EKind::Copie: StrideLen = 235.f; MaxC = 1.9f; break;
+		case EKind::Peintre: StrideLen = 150.f; MaxC = 3.f; break;
+		case EKind::Forgeron: StrideLen = 260.f; MaxC = 1.9f; break;
+		case EKind::Danseur: StrideLen = 150.f; MaxC = 3.2f; break;
 		default: break;
 		}
-		Phase = Fract(Phase + MinOf(In.Speed / StrideLen, MaxC) * (1.f + BurnW * 0.35f) * Dt);
+		float Steps = In.Speed / StrideLen;
+		if (Kind == EKind::Dragon) Steps = Steps > 0.9f * TurnW ? Steps : 0.9f * TurnW; // il piétine en pivotant
+		Phase = Fract(Phase + MinOf(Steps, MaxC) * (1.f + BurnW * 0.35f) * Dt);
 
 		const float FlapHz = Boss == EBoss::Monte ? 1.9f : (Boss == EBoss::Plonge ? 0.4f : (Boss == EBoss::Sol ? 0.25f : 1.05f));
 		FlapPhase = Fract(FlapPhase + FlapHz * Dt);
@@ -244,7 +259,9 @@ namespace ArcMAnim
 		if (Dead >= 0.f) Face = Dead < 0.12f ? EFace::Touche : EFace::Mort;
 		else if (HurtAge < 0.32f) Face = EFace::Touche;
 		else if (In.bFrozen) Face = EFace::Peur;
-		else if (In.bStunned) Face = EFace::Touche;
+		else if (In.bStunned || bFling) Face = EFace::Touche;
+		else if (In.bDancing) Face = EFace::Content; // il ne peut pas s'en empêcher
+		else if (In.bAsleep) Face = EFace::Content; // les yeux fermés, il sourit
 		else if (bBusy) Face = EFace::Attaque;
 		else if (In.bBurning) Face = EFace::Peur;
 		else if (bGloat) Face = EFace::Content; // fier de son coup
@@ -264,12 +281,17 @@ namespace ArcMAnim
 		case EKind::Pieuvre: Pieuvre(In); break;
 		case EKind::Dragon: Dragon(In); break;
 		case EKind::Micacael: Micacael(In); break;
+		case EKind::Cavalier: Cavalier(In); break;
+		case EKind::Cri: Cri(In); break;
+		case EKind::Copie: case EKind::Peintre: Peintre(In); break;
+		case EKind::Forgeron: Forgeron(In); break;
+		case EKind::Danseur: Danseur(In); break;
 		}
 
 		if (Dead < 0.f)
 		{
 			// La caméra est haute : tout le monde lève un peu le menton pour montrer son visage.
-			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f, -16.f };
+			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f, -16.f, -10.f, -14.f, -14.f, -14.f, -15.f, -24.f };
 			L(EPiece::Tete).Pitch += LookUp[int(Kind)];
 			if (Kind == EKind::Follet) L(EPiece::Corps).Pitch -= 24.f;
 			if (Kind == EKind::Mutant) L(EPiece::Corps).Pitch -= 13.f;
@@ -281,6 +303,31 @@ namespace ArcMAnim
 				const float A = StunAge * 7.f;
 				L(EPiece::Tete).Rot(14.f * std::sin(A) * StunW, 0.f, 14.f * std::cos(A) * StunW);
 				L(EPiece::Corps).Rot(5.f * std::sin(A - 0.8f) * StunW, 0.f, 6.f * std::cos(A - 0.8f) * StunW);
+			}
+			// Danse : il saute en rythme, se déhanche et lève les bras l'un après l'autre.
+			if (DanceW > 0.01f)
+			{
+				const float Side = std::sin(DanceAge * Tau * 1.1f), Hop = std::fabs(std::cos(DanceAge * Tau * 1.1f));
+				L(EPiece::Racine).Move(0.f, 9.f * Side * DanceW, 16.f * Hop * DanceW);
+				L(EPiece::Racine).Rot(0.f, 32.f * std::sin(DanceAge * Tau * 0.55f) * DanceW, 0.f);
+				L(EPiece::Corps).Rot(0.f, 0.f, 13.f * Side * DanceW);
+				L(EPiece::Corps).Squash(1.f + (0.10f * Hop - 0.05f) * DanceW);
+				L(EPiece::Tete).Rot(0.f, 0.f, -20.f * Side * DanceW);
+				L(EPiece::BrasG).Move(0.f, 0.f, (14.f + 22.f * Side) * DanceW);
+				L(EPiece::BrasD).Move(0.f, 0.f, (14.f - 22.f * Side) * DanceW);
+				L(EPiece::JambeG).Move(0.f, 0.f, 10.f * Max0(Side) * DanceW);
+				L(EPiece::JambeD).Move(0.f, 0.f, 10.f * Max0(-Side) * DanceW);
+			}
+			// Endormi : tassé sur lui-même, la tête tombe, tout le corps respire lentement.
+			if (SleepW > 0.01f)
+			{
+				const float Breath = std::sin(Time * 2.1f);
+				L(EPiece::Corps).Squash(1.f - (0.20f - 0.07f * Breath) * SleepW);
+				L(EPiece::Corps).Rot(9.f * SleepW, 0.f, 7.f * SleepW);
+				L(EPiece::Tete).Move(0.f, 0.f, (-7.f + 3.f * Breath) * SleepW);
+				L(EPiece::Tete).Rot((17.f - 5.f * Breath) * SleepW, 0.f, 26.f * SleepW);
+				L(EPiece::BrasG).Move(0.f, 0.f, -12.f * SleepW);
+				L(EPiece::BrasD).Move(0.f, 0.f, -12.f * SleepW);
 			}
 			// Électrifié : il vibre de partout, bras en l'air.
 			if (ShockW > 0.01f)
@@ -294,7 +341,7 @@ namespace ArcMAnim
 			// Gelé et frappé : la statue grelotte.
 			if (In.bFrozen) L(EPiece::Racine).Move(0.f, 4.f * Wobble(HurtAge, 90.f, 9.f), 0.f);
 			// Naissance : une boule de pâte qui se déplie d'un coup.
-			const bool bPops = Kind != EKind::Tentacule && Kind != EKind::Pieuvre && Kind != EKind::Dragon;
+			const bool bPops = Kind != EKind::Tentacule && Kind != EKind::Pieuvre && Kind != EKind::Dragon && Kind != EKind::Danseur;
 			if (bPops && Life < 0.9f)
 			{
 				const float G = Ramp(Life, 0.f, 0.16f);
@@ -302,7 +349,85 @@ namespace ArcMAnim
 				L(EPiece::Racine).Squash(1.f - 0.55f * std::cos(Life * 21.f) * std::exp(-Life * 5.5f));
 			}
 		}
+		FlingLayer(); // en dernier : la culbute commande, même sur les gestes de la mort
 		Finish();
+	}
+
+	/** Un corps mou lancé en l'air : il tourne sur lui-même, s'écrase à plat, puis se redresse. Un mort reste où il tombe. */
+	void FAnimator::SimulateFling(const FInput& In)
+	{
+		const float Dt = In.Dt;
+		const bool bDead = Dead >= 0.f;
+		if (In.bFlung && (!bFling || (In.bAirborne && !bFlingAir && FlingGround > 0.05f)))
+		{
+			if (!bFling) FlingTurn = FSpring();
+			bFling = bFlingAir = true;
+			FlingAge = FlingGround = 0.f;
+			bFlingRoll = std::fabs(In.FlyY) > std::fabs(In.FlyX) * 1.3f;
+			// vers l'arrière, il bascule sur le dos ; vers l'avant, tête la première
+			const float Way = bFlingRoll ? In.FlyY : In.FlyX;
+			FlingRate = (Way < 0.f ? -1.f : 1.f) * (430.f + 220.f * SeedA);
+		}
+		if (!bFling) return;
+		if (!In.bFlung && !bDead)
+		{
+			bFling = false;
+			FlingW = 0.f;
+			return;
+		}
+		FlingAge += Dt;
+		// le mode de déplacement arrive parfois une image après le statut
+		if (bFlingAir && !In.bAirborne && FlingAge > 0.12f)
+		{
+			bFlingAir = false;
+			Jelly.V -= 9.f; // il s'écrase
+			Hat.V += 260.f;
+		}
+		if (bFlingAir)
+		{
+			FlingTurn.V = FlingRate;
+			FlingTurn.X += FlingRate * Dt;
+			FlingW += (1.f - FlingW) * Sat(Dt * 18.f);
+			return;
+		}
+		FlingGround += Dt;
+		// à plat : le quart de tour le plus proche dans le sens de la culbute, sans repasser debout
+		const float Lying = 180.f * std::floor(FlingTurn.X / 180.f) + 90.f;
+		FlingTurn.Step(Lying, 190.f, 15.f, Dt);
+		if (!bDead && In.FlungLeft < 0.35f) FlingW = Sat(In.FlungLeft / 0.35f);
+		else FlingW = 1.f;
+	}
+
+	void FAnimator::FlingLayer()
+	{
+		if (!bFling || FlingW <= 0.001f) return;
+		// hauteur du milieu du corps, et demi-épaisseur une fois couché ; même ordre que EKind
+		static const float Middle[] = { 48.f, 80.f, 88.f, 42.f, 62.f, 78.f, 130.f };
+		static const float Flat[] = { 24.f, 18.f, 34.f, 36.f, 40.f, 26.f, 66.f };
+		const bool bKnown = int(Kind) < 7;
+		const float Mid = bKnown ? Middle[int(Kind)] : 70.f, Thick = bKnown ? Flat[int(Kind)] : 28.f;
+		const float W = Ramp(FlingW, 0.f, 1.f);
+		// il se relève par le plus court chemin
+		const float Turn = FlingTurn.X;
+		const float Near = Turn - 360.f * std::floor((Turn + 180.f) / 360.f);
+		const float Angle = bFlingAir ? Turn : Near * W;
+		const float Down = bFlingAir ? 0.f : Ramp(FlingGround, 0.f, 0.08f) * W;
+
+		FLayer& R = L(EPiece::Racine);
+		R.X = R.Y = R.Yaw = 0.f;
+		R.PivotZ = Mid;
+		R.Pitch = bFlingRoll ? 0.f : Angle;
+		R.Roll = bFlingRoll ? Angle : 0.f;
+		R.Z = (Thick - Mid) * std::fabs(std::sin(Angle / 360.f * Tau)) * Down;
+		// bras et jambes ballants : vifs en l'air, un dernier sursaut au sol
+		const float Limp = W * (bFlingAir ? 1.f : std::exp(-FlingGround * 5.f));
+		const float A = FlingAge * 15.f + SeedB * 6.f;
+		L(EPiece::BrasG).Rot(38.f * std::sin(A) * Limp, 0.f, 62.f * W);
+		L(EPiece::BrasD).Rot(38.f * std::sin(A + 1.9f) * Limp, 0.f, -62.f * W);
+		L(EPiece::JambeG).Rot(42.f * std::sin(A * 0.8f + 0.6f) * Limp, 0.f, 12.f * W);
+		L(EPiece::JambeD).Rot(42.f * std::sin(A * 0.8f + 3.4f) * Limp, 0.f, -12.f * W);
+		L(EPiece::Tete).Rot(20.f * std::sin(A * 0.9f + 1.f) * Limp, 0.f, 16.f * std::sin(A * 0.7f) * Limp);
+		if (!bFlingAir) L(EPiece::Corps).Squash(1.f - 0.32f * Wobble(FlingGround, 24.f, 7.f) * W);
 	}
 
 	void FAnimator::Finish()
@@ -459,6 +584,85 @@ namespace ArcMAnim
 		HurtLayer(1.f, 1.15f);
 		Pot.Move(0.f, 0.f, MinOf(Hat.X, 42.f));
 		Pot.Rot(HatTilt.X * 0.5f, 0.f, HatTilt.X);
+	}
+
+	/**
+	 * Danseur mort : il danse sans arrêt, en marchant comme au repos, et frappe d'une pirouette.
+	 * La mesure part de sa sortie de terre : ceux qui se lèvent ensemble dansent ensemble.
+	 */
+	void FAnimator::Danseur(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& Skirt = L(EPiece::Milieu);
+		FLayer& Jaw = L(EPiece::Machoire); FLayer& TopHat = L(EPiece::Couronne);
+		if (Dead >= 0.f)
+		{
+			// Une dernière révérence, puis les os lâchent et la jupe retombe dessus.
+			const float T = Dead;
+			const float Bow = Bump(T, 0.f, 0.9f), Down = Ramp(T, 0.6f, 0.95f);
+			B.Rot(48.f * Bow + 12.f * Down, 0.f, 0.f);
+			B.Move(0.f, 0.f, -30.f * Down);
+			AG.Rot(0.f, 0.f, 70.f * Bow); AD.Rot(-60.f * Bow, 0.f, 0.f);
+			AG.Move(0.f, -16.f * Down, -14.f * Down); AD.Move(0.f, 16.f * Down, -14.f * Down);
+			H.Move(14.f * Down, 0.f, 26.f * Bump(T, 0.6f, 1.f) - 22.f * Down);
+			H.Rot(0.f, 0.f, 150.f * Ramp(T, 0.65f, 1.2f));
+			Jaw.Rot(26.f * Down, 0.f, 0.f);
+			TopHat.Move(18.f * Bow, 0.f, 40.f * Bump(T, 0.5f, 1.1f));
+			Skirt.SX *= 1.f + 0.3f * Down; Skirt.SY *= 1.f + 0.3f * Down; Skirt.SZ *= 1.f - 0.4f * Down;
+			L(EPiece::JambeG).Rot(0.f, 0.f, -80.f * Down); L(EPiece::JambeD).Rot(0.f, 0.f, 80.f * Down);
+			Melt(In, 0.6f);
+			return;
+		}
+		if (Face == EFace::Neutre) Face = EFace::Content; // c'est la fête
+
+		const FStrike S = Strike(EAct::Attaque, 0.1f, 0.28f);
+		const float W = 1.f - MinOf(1.f, S.Arm + S.Hit) * 0.85f; // la danse s'efface pendant le coup
+		const float Beat = Life * Tau * 1.15f;
+		const float Side = std::sin(Beat), Hop = std::fabs(std::cos(Beat));
+		Biped({15.f, 16.f, 6.f, 4.f, 6.f, 8.f}, Move);
+
+		// Pas de base : il saute d'un pied sur l'autre et se déhanche, les bras l'un après l'autre.
+		R.Move(0.f, 7.f * Side * W, 13.f * Hop * W);
+		B.Rot(0.f, 0.f, 12.f * Side * W);
+		B.Squash(1.f + (0.09f * Hop - 0.05f) * W);
+		H.Rot(0.f, 0.f, -19.f * Side * W);
+		L(EPiece::JambeG).Move(0.f, 0.f, 13.f * Max0(Side) * W);
+		L(EPiece::JambeD).Move(0.f, 0.f, 13.f * Max0(-Side) * W);
+		AG.Rot(0.f, 0.f, (26.f + 30.f * Side) * W);
+		AD.Rot(0.f, 0.f, -(26.f - 30.f * Side) * W);
+		Skirt.Rot(0.f, 0.f, -10.f * Side * W);
+		Jaw.Rot(9.f * Hop * W, 0.f, 0.f);
+
+		// Toutes les quatre mesures, un tour complet : la jupe s'ouvre, les bras montent.
+		const float Bar = Fract(Life * 1.15f / 4.f + 0.25f);
+		const float Twirl = Move < 0.5f || Bar < 0.3f ? Ramp(Bar, 0.f, 0.3f) : 0.f;
+		const float Open = Bump(Bar, 0.f, 0.36f) * W;
+		if (Bar < 0.3f) R.Rot(0.f, 360.f * Twirl * (W > 0.6f ? 1.f : 0.f), 0.f);
+		AG.Rot(0.f, 0.f, 45.f * Open); AD.Rot(0.f, 0.f, -45.f * Open);
+
+		// Coup : il se ramasse et se tord, puis part en pirouette, jupe et maracas à l'horizontale.
+		R.Rot(0.f, -70.f * S.Arm, 0.f);
+		if (S.After >= 0.f) R.Rot(0.f, 360.f * Ramp(S.After, 0.f, 0.34f), 0.f);
+		R.Move(-12.f * S.Arm + 34.f * S.Hit, 0.f, 16.f * S.Hit);
+		B.Squash(1.f - 0.18f * S.Arm + 0.08f * S.Hit);
+		AG.Rot(0.f, 0.f, -10.f * S.Arm + 40.f * S.Hit);
+		AD.Rot(-60.f * S.Arm, 0.f, 10.f * S.Arm - 40.f * S.Hit);
+		H.Rot(-8.f * S.Hit, 40.f * S.Arm, 0.f);
+
+		const float Flare = Open > S.Hit ? Open : S.Hit;
+		Skirt.SX *= 1.f + 0.3f * Flare; Skirt.SY *= 1.f + 0.3f * Flare; Skirt.SZ *= 1.f - 0.28f * Flare;
+		TopHat.Move(0.f, 0.f, 9.f * Max0(-std::cos(Beat * 2.f)) * W + 14.f * Flare);
+		TopHat.Rot(0.f, 0.f, 8.f * Side * W);
+
+		// Naissance : il sort de terre en vrille et retombe sur ses pieds.
+		if (Life < 0.75f)
+		{
+			const float G = Ramp(Life, 0.05f, 0.42f);
+			R.Move(0.f, 0.f, -135.f * (1.f - G) + 34.f * Bump(Life, 0.34f, 0.72f));
+			R.Rot(0.f, -540.f * (1.f - Ramp(Life, 0.05f, 0.6f)), 0.f);
+			AG.Rot(0.f, 0.f, 60.f * (1.f - Ramp(Life, 0.4f, 0.75f))); AD.Rot(0.f, 0.f, -60.f * (1.f - Ramp(Life, 0.4f, 0.75f)));
+		}
+		HurtLayer(1.f, 1.1f);
 	}
 
 	/** Squelette : pantin raide ; sa tête tourne toute seule, il lance son os. */
@@ -1071,10 +1275,20 @@ namespace ArcMAnim
 		Q1.Rot(4.f * std::sin(F - 1.4f) * Air, WagA * std::sin(Wag), 0.f);
 		Q2.Rot(6.f * std::sin(F - 2.1f) * Air, WagA * 1.2f * std::sin(Wag - 0.8f), 0.f);
 		Q3.Rot(8.f * std::sin(F - 2.8f) * Air - 6.f * Gr, WagA * 1.5f * std::sin(Wag - 1.6f), 0.f);
-		// il piétine quand il pivote ou glisse au sol
-		const float Tread = Gr * Move;
-		FL.Move(0.f, 0.f, 16.f * Max0(std::sin(Time * 9.f)) * Tread); BR.Move(0.f, 0.f, 16.f * Max0(std::sin(Time * 9.f)) * Tread);
-		FR.Move(0.f, 0.f, 16.f * Max0(-std::sin(Time * 9.f)) * Tread); BL.Move(0.f, 0.f, 16.f * Max0(-std::sin(Time * 9.f)) * Tread);
+		// Marche : les pattes en diagonale vont ensemble, le corps roule d'une épaule à l'autre, la tête suit en retard.
+		const float Gait = Gr * Move, Pivot = Gr * TurnW * (1.f - Move), P = Phase * Tau;
+		auto Leg = [&](FLayer& A, float Off)
+		{
+			const float Up = Max0(std::cos(P + Off));
+			A.Rot(-30.f * std::sin(P + Off) * Gait, 0.f, 0.f);
+			A.Move(0.f, 0.f, 34.f * Up * Gait + 24.f * Up * Pivot);
+		};
+		Leg(FL, 0.f); Leg(BR, 0.35f); Leg(FR, 0.5f * Tau); Leg(BL, 0.5f * Tau + 0.35f);
+		B.Move(0.f, 0.f, 9.f * std::fabs(std::sin(P)) * Gait);
+		B.Rot(2.f * std::sin(P * 2.f) * Gait, 3.f * std::sin(P) * Gait, 4.5f * std::sin(P + 0.4f) * (Gait + 0.5f * Pivot));
+		N.Rot((10.f + 5.f * std::sin(P * 2.f - 0.7f)) * Gait, -5.f * std::sin(P - 0.4f) * Gait, 0.f); // cou tendu vers sa proie
+		H.Rot((-9.f - 4.f * std::sin(P * 2.f - 1.5f)) * Gait, 0.f, -3.f * std::sin(P) * Gait);
+		Wings(3.f * std::sin(P * 2.f - 0.9f) * Gait, 0.f, 4.f * std::sin(P * 2.f - 1.6f) * Gait, 0.f);
 
 		if (Boss == EBoss::Plonge) Face = HurtAge < 0.32f ? Face : EFace::Attaque;
 		if (Boss == EBoss::Sol && BossAge < 1.3f)
@@ -1125,6 +1339,50 @@ namespace ArcMAnim
 				H.Rot(9.f * std::sin(S.After * 14.f) * D, 0.f, 13.f * std::cos(S.After * 14.f) * D);
 			}
 		}
+		for (int J = 0; J < 2; ++J)
+		{
+			// Coup de griffes : il se dresse, patte ouverte sur le côté, puis fauche devant lui de tout son poids.
+			const float Side = J ? 1.f : -1.f;
+			const FStrike S = Strike(J ? EAct::DragonGriffeD : EAct::DragonGriffeG, 0.14f, 0.45f);
+			FLayer& Paw = J ? FR : FL; FLayer& Stay = J ? FL : FR;
+			B.Rot(-15.f * S.Arm + 9.f * S.Hit, Side * (17.f * S.Arm - 26.f * S.Hit), Side * (-9.f * S.Arm + 10.f * S.Hit));
+			B.Move(-20.f * S.Arm + 45.f * S.Hit, 0.f, 26.f * S.Arm);
+			Paw.Rot(-88.f * S.Arm - 58.f * S.Hit, Side * (34.f * S.Arm - 52.f * S.Hit), Side * (-26.f * S.Arm));
+			Paw.Move(18.f * S.Arm + 55.f * S.Hit, Side * 20.f * S.Arm, 34.f * S.Arm);
+			Paw.Scale(1.f + 0.2f * S.Arm + 0.24f * S.Hit); // la patte grossit : le coup se lit de loin
+			Stay.Rot(14.f * S.Arm - 8.f * S.Hit, 0.f, 0.f); Stay.Move(0.f, 0.f, -22.f * S.Arm);
+			BL.Rot(14.f * S.Arm - 9.f * S.Hit, 0.f, 0.f); BR.Rot(14.f * S.Arm - 9.f * S.Hit, 0.f, 0.f);
+			N.Rot(6.f * S.Arm - 10.f * S.Hit, Side * (12.f * S.Arm + 14.f * S.Hit), 0.f);
+			H.Rot(0.f, Side * 10.f * S.Arm, Side * 8.f * S.Arm);
+			Wings(20.f * S.Arm + 8.f * S.Hit, -22.f * S.Arm, 12.f * S.Arm, 0.f);
+			Q1.Rot(0.f, Side * (-14.f * S.Arm + 22.f * S.Hit), 0.f);
+			B.Squash(1.f + 0.05f * S.Arm - 0.06f * Wobble(S.After, 24.f, 7.f));
+		}
+		for (int J = 0; J < 2; ++J)
+		{
+			// Grand souffle : il se remplit d'air, tête du côté où le feu va commencer, puis tout l'avant du corps suit le jet jusqu'au bout.
+			const float Side = J ? 1.f : -1.f;
+			const EAct Which = J ? EAct::DragonBalaieD : EAct::DragonBalaieG;
+			const FStrike S = Strike(Which, BreathTime, 0.35f);
+			if (Act != Which) continue;
+			const float Aim = Side * BreathHalf * (S.After < 0.f ? -(S.Arm + S.Hit) : 2.f * Sat(S.After / BreathTime) - 1.f) * (S.After < 0.f ? 1.f : S.Hit);
+			B.Rot(-6.f * S.Arm + 3.f * S.Hit, 0.26f * Aim, 0.f);
+			N.Rot(-30.f * S.Arm + 34.f * S.Hit, 0.42f * Aim, 0.f);
+			H.Rot(-6.f * S.Arm - 14.f * S.Hit + 2.f * std::sin(Time * 70.f) * S.Hit, 0.32f * Aim, 0.f);
+			B.Scale(1.f + 0.09f * S.Arm);
+			B.Squash(1.f + 0.05f * S.Arm - 0.05f * S.Hit);
+			B.Move(-20.f * S.Arm - 12.f * S.Hit, 0.f, 0.f); // il recule sous la poussée
+			Q1.Rot(0.f, -0.3f * Aim, 0.f); Q2.Rot(0.f, -0.3f * Aim, 0.f);
+			Wings(18.f * S.Hit, -14.f * S.Hit, 10.f * S.Hit, 0.f);
+			if (S.After >= 0.f && S.After < BreathTime) Face = HurtAge < 0.2f ? Face : EFace::Attaque;
+			// à bout de souffle : tête basse, flancs qui battent
+			const float Tired = Bump(S.After, BreathTime + 0.1f, BreathTime + 1.55f), Pant = std::sin(S.After * 13.f);
+			N.Rot((24.f + 3.f * Pant) * Tired, 0.f, 0.f);
+			H.Rot(6.f * Tired, 0.f, 0.f);
+			B.Squash(1.f + 0.045f * Pant * Tired);
+			B.Move(0.f, 0.f, -16.f * Tired);
+			if (S.After > BreathTime + 0.2f && HurtAge >= 0.32f) Face = EFace::Peur;
+		}
 		{
 			// Souffle au sol : grande inspiration qui gonfle le ventre, puis il balaie de gauche à droite.
 			const FStrike S = Strike(EAct::DragonSouffleSol, 0.75f, 0.5f);
@@ -1142,8 +1400,9 @@ namespace ArcMAnim
 		}
 		{
 			// Souffle du ciel : même chose, tête vers le bas.
-			const FStrike S = Strike(EAct::DragonSouffleCiel, 0.5f, 0.6f);
-			N.Rot(-24.f * S.Arm + 44.f * S.Hit, 0.f, 0.f);
+			const FStrike S = Strike(EAct::DragonSouffleCiel, SkyBreathTime, 0.5f);
+			// le jet commence près de lui et s'éloigne : la tête se relève avec lui
+			N.Rot(-24.f * S.Arm + (58.f - 30.f * Sat(S.After / SkyBreathTime)) * S.Hit, 0.f, 0.f);
 			H.Rot(-5.f * S.Arm + 12.f * S.Hit + 2.5f * std::sin(Time * 70.f) * S.Hit, 0.f, 0.f);
 			B.Rot(-9.f * S.Arm + 7.f * S.Hit, 0.f, 0.f);
 			B.Scale(1.f + 0.06f * S.Arm);
@@ -1348,5 +1607,492 @@ namespace ArcMAnim
 		}
 		if (!bFly) H.Rot(-0.65f * U.Pitch, 0.f, 0.f); // le menton compense : on voit son visage même quand il se penche
 		HurtLayer(1.f, 0.35f);
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Le peintre et ses toiles
+	// ---------------------------------------------------------------------------------------------
+
+	/** Le cavalier : corps = cheval, cou = son encolure, milieu = le chevalier en selle. À pied, le modèle n'a plus que le chevalier. */
+	void FAnimator::Cavalier(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& Lance = L(EPiece::Arme);
+		const float T = Time, P = Phase * Tau;
+		if (Boss == EBoss::APied)
+		{
+			if (Dead >= 0.f)
+			{
+				// un dernier sanglot, à genoux, puis il tombe le nez dans ses larmes
+				const float Knees = Ramp(Dead, 0.f, 0.3f), Fall = Ramp(Dead, 0.75f, 1.05f);
+				R.Move(0.f, 0.f, -26.f * Knees * (1.f - Fall));
+				R.Rot(84.f * Fall + 6.f * Wobble(Dead - 1.05f, 20.f, 6.f), 0.f, 0.f);
+				R.Move(0.f, 0.f, 26.f * Fall);
+				B.Squash(1.f + 0.05f * std::sin(Dead * 22.f) * Knees * (1.f - Fall));
+				H.Rot(26.f * Knees - 30.f * Fall, 0.f, 0.f);
+				AG.Rot(-120.f * Knees + 60.f * Fall, 0.f, 0.f);
+				AD.Rot(-35.f * Knees, 0.f, -30.f * Fall); Lance.Rot(70.f * Knees, 0.f, 0.f);
+				Melt(In, 0.8f);
+				return;
+			}
+			// Il traîne les pieds, secoué de sanglots, une main sur les yeux ; sa lance racle derrière lui.
+			Biped({17.f, 10.f, 13.f, 4.f, 8.f, 7.f}, Move);
+			Breathe(0.015f, 1.6f, 1.f - Move);
+			const float Sob = std::pow(Max0(std::sin(T * 6.5f)), 3.f) * Max0(0.35f + 0.65f * std::sin(T * 1.1f));
+			const float Calm = Act == EAct::Aucun ? 1.f : 0.f;
+			B.Squash(1.f + 0.075f * Sob);
+			B.Rot(7.f, 0.f, 0.f);
+			H.Rot(9.f - 15.f * Sob, 0.f, 6.f * std::sin(T * 1.3f));
+			AG.Rot((-118.f + 13.f * std::sin(T * 9.f)) * Calm * (1.f - StunW), 0.f, 24.f * Calm * (1.f - StunW));
+			AD.Rot(-14.f, 0.f, 0.f);
+			Lance.Rot(38.f, 0.f, 0.f);
+			// Le grand coup de lance, à l'aveuglette : il part de sa droite et finit loin à gauche.
+			const FStrike S = Strike(EAct::CavConeD, 0.2f, 0.5f);
+			B.Rot(-8.f * S.Arm + 12.f * S.Hit, 62.f * S.Arm - 70.f * S.Hit, 0.f);
+			AD.Rot(-55.f * S.Arm - 62.f * S.Hit, 0.f, 0.f);
+			AG.Rot(-40.f * S.Arm - 30.f * S.Hit, 0.f, 0.f);
+			Lance.Rot(95.f * S.Arm + 98.f * S.Hit, 0.f, 0.f);
+			H.Rot(0.f, -45.f * S.Arm + 45.f * S.Hit, 0.f);
+			B.Squash(1.f - 0.10f * Wobble(S.After, 24.f, 7.f));
+			if (StunW > 0.01f)
+			{
+				// assommé : il vacille, les bras ballants
+				R.Rot(0.f, 0.f, 9.f * std::sin(StunAge * 5.f) * StunW);
+				R.Move(9.f * std::cos(StunAge * 5.f) * StunW, 12.f * std::sin(StunAge * 5.f) * StunW, 0.f);
+				Lance.Rot(-30.f * StunW, 0.f, 24.f * StunW);
+			}
+			if (Face == EFace::Content) Face = EFace::Neutre; // il ne se réjouit plus de rien
+			HurtLayer(1.f, 0.8f);
+			return;
+		}
+
+		FLayer& Neck = L(EPiece::Cou); FLayer& U = L(EPiece::Milieu); FLayer& Tail = L(EPiece::Queue1);
+		FLayer& FG = L(EPiece::JambeAvG); FLayer& FD = L(EPiece::JambeAvD); FLayer& RG = L(EPiece::JambeArG); FLayer& RD = L(EPiece::JambeArD);
+		if (Dead >= 0.f)
+		{
+			// (on l'achève en selle : tout le monde bascule sur le côté)
+			const float Fall = Ramp(Dead, 0.2f, 0.7f);
+			R.Rot(-14.f * Bump(Dead, 0.f, 0.4f), 0.f, 80.f * Fall); R.Move(0.f, 0.f, 45.f * Fall);
+			Neck.Rot(-30.f * Bump(Dead, 0.f, 0.6f), 0.f, 0.f);
+			U.Rot(0.f, 0.f, 20.f * Fall); AG.Rot(-130.f * Fall, 0.f, 0.f); AD.Rot(-100.f * Fall, 0.f, 0.f);
+			FG.Rot(-40.f * Fall, 0.f, 0.f); RD.Rot(35.f * Fall, 0.f, 0.f);
+			Melt(In, 0.8f);
+			return;
+		}
+		const float I = 1.f - Move;
+		const float Run = Move * Ramp(In.Speed, 500.f, 850.f); // 0 au trot, 1 au grand galop
+		const float Trot = Move * (1.f - Run);
+		const float Tired = Boss == EBoss::Fatigue ? Ramp(BossAge, 0.f, 0.35f) : 0.f;
+		// trot : les diagonales vont ensemble ; galop : les avants, puis les arrières
+		auto Leg = [&](FLayer& A, float Off, float GOff)
+		{
+			const float C = std::sin(P + Off), G = std::sin(P + GOff);
+			A.Rot(-30.f * C * Trot - 52.f * G * Run, 0.f, 0.f);
+			A.Move(0.f, 0.f, 13.f * Max0(std::cos(P + Off)) * Trot + 20.f * Max0(std::cos(P + GOff)) * Run);
+		};
+		Leg(FG, 0.f, 0.f); Leg(RD, 0.f, 2.6f); Leg(FD, 0.5f * Tau, 0.45f); Leg(RG, 0.5f * Tau, 3.05f);
+		R.Move(0.f, 0.f, 7.f * std::fabs(std::sin(P)) * Trot + 24.f * Max0(std::sin(P + 0.9f)) * Run);
+		B.Rot(9.f * std::sin(P + 0.2f) * Run + 2.f * std::sin(P * 2.f) * Trot, 0.f, 2.5f * std::sin(P) * Trot);
+		B.Squash(1.f + 0.03f * std::sin(P * 2.f) * Move);
+		Breathe(0.012f, 1.5f, I);
+		Neck.Rot(5.f * std::sin(P * 2.f - 0.8f) * Trot + (15.f + 9.f * std::sin(P - 0.7f)) * Run + 4.f * Noise(0.6f, 2.f) * I, 6.f * Noise(0.5f, 4.f) * I, 0.f);
+		Tail.Rot(-16.f * Move - 34.f * Run, 14.f * std::sin(T * 2.1f), 6.f * std::sin(P) * Move);
+		// le chevalier rebondit sur sa selle avec un temps de retard
+		U.Move(0.f, 0.f, 8.f * Max0(std::sin(P - 0.6f)) * Move);
+		U.Rot(-4.f * std::sin(P * 2.f - 0.9f) * Trot, 0.f, -3.f * std::sin(P - 0.5f) * Trot);
+		H.Rot(4.f * std::sin(P * 2.f - 1.6f) * Move, 9.f * Noise(0.6f, 1.f) * I, 0.f);
+		AG.Rot(-38.f + 5.f * std::sin(P * 2.f) * Move, 0.f, 0.f);  // les rênes
+		AD.Rot(-22.f, 0.f, 0.f);
+		Lance.Rot(26.f - 4.f * std::sin(P * 2.f - 1.f) * Move, 0.f, 0.f);
+		if (I > 0.5f && Act == EAct::Aucun && Tired < 0.1f)
+		{
+			const float G = Gag(5.5f, 0.9f, 0.3f);
+			if (G >= 0.f) Neck.Rot(-16.f * Bump(G, 0.f, 0.5f), 0.f, 9.f * std::sin(G * 40.f) * Bump(G, 0.1f, 1.f)); // il s'ébroue
+		}
+		// La charge : il se cabre un peu, gratte le sol, baisse la lance... puis la garde couchée tout le galop.
+		const FStrike C = Strike(EAct::CavCharge, 1.5f, 0.5f);
+		const float Level = C.Arm > C.Hit ? C.Arm : C.Hit;
+		const float Rear = Bump(Act == EAct::CavCharge ? ActAge / ActWindup : -1.f, 0.f, 0.55f);
+		R.Rot(-21.f * Rear, 0.f, 0.f); R.Move(-20.f * Rear, 0.f, 16.f * Rear);
+		FG.Rot(-62.f * Rear, 0.f, 0.f); FD.Rot(-48.f * Rear, 0.f, 0.f);
+		if (C.Arm > 0.f && Rear <= 0.f) FD.Rot(28.f * std::sin(ActAge * 22.f), 0.f, 0.f);
+		Neck.Rot(-24.f * Rear + 20.f * C.Arm * (1.f - Rear), 0.f, 0.f);
+		U.Rot(17.f * Level, 0.f, 0.f);
+		AD.Rot(-26.f * Level, 0.f, 0.f);
+		Lance.Rot(76.f * Level, -5.f * Level, 0.f);
+		H.Rot(-12.f * Level, 0.f, 0.f);
+		// Coup de lance d'un seul côté : tout le buste tourne sur la selle, le cheval s'écarte.
+		for (int J = 0; J < 2; ++J)
+		{
+			const float Side = J ? 1.f : -1.f;
+			const FStrike S = Strike(J ? EAct::CavConeD : EAct::CavConeG, 0.18f, 0.5f);
+			U.Rot(-9.f * S.Arm + 7.f * S.Hit, Side * (-24.f * S.Arm + 92.f * S.Hit), Side * 8.f * S.Hit);
+			AD.Rot(-48.f * S.Arm - 45.f * S.Hit, 0.f, 0.f);
+			Lance.Rot(55.f * S.Arm + 72.f * S.Hit, 0.f, 0.f);
+			H.Rot(0.f, Side * (52.f * S.Arm - 28.f * S.Hit), 0.f);
+			B.Rot(0.f, Side * -7.f * S.Hit, Side * (-5.f * S.Arm + 6.f * S.Hit));
+			Neck.Rot(-8.f * S.Arm, Side * -18.f * S.Hit, 0.f);
+			B.Squash(1.f - 0.05f * Wobble(S.After, 24.f, 7.f));
+		}
+		if (Tired > 0.f)
+		{
+			// Il souffle : la tête du cheval pend, ses flancs battent, le chevalier s'affale sur l'encolure.
+			const float Pant = std::sin(BossAge * 9.f);
+			B.Squash(1.f + 0.055f * Pant * Tired);
+			Neck.Rot((40.f + 6.f * Pant) * Tired, 0.f, 0.f);
+			U.Rot((19.f + 4.f * Pant) * Tired, 0.f, 0.f);
+			H.Rot(14.f * Tired, 0.f, 5.f * std::sin(BossAge * 2.f) * Tired);
+			FG.Rot(0.f, 0.f, 9.f * Tired); FD.Rot(0.f, 0.f, -9.f * Tired); RG.Rot(0.f, 0.f, 7.f * Tired); RD.Rot(0.f, 0.f, -7.f * Tired);
+			Lance.Rot(22.f * Tired, 0.f, 0.f);
+			if (HurtAge >= 0.32f) Face = EFace::Peur;
+		}
+		if (Act == EAct::CavChute)
+		{
+			// Les jambes s'écartent d'un coup, il tombe sur le ventre, tangue, puis s'aplatit en peinture sous le chevalier ahuri.
+			const float K = Sat(ActAge / ActWindup);
+			const float Splay = Ramp(K, 0.12f, 0.3f), Flat = Ramp(K, 0.55f, 1.f);
+			R.Rot(0.f, 0.f, 6.f * std::sin(K * 26.f) * (1.f - Flat) * Splay);
+			R.Move(0.f, 0.f, 18.f * Bump(K, 0.f, 0.2f) - 62.f * Splay + 7.f * Wobble(ActAge - 0.6f, 20.f, 5.f));
+			FG.Rot(-28.f * Splay, 0.f, 78.f * Splay); FD.Rot(-28.f * Splay, 0.f, -78.f * Splay);
+			RG.Rot(28.f * Splay, 0.f, 78.f * Splay); RD.Rot(28.f * Splay, 0.f, -78.f * Splay);
+			Neck.Rot(-26.f * Bump(K, 0.f, 0.3f) + 58.f * Ramp(K, 0.3f, 0.5f), 0.f, 12.f * Ramp(K, 0.35f, 0.5f));
+			Tail.Rot(40.f * Splay, 0.f, 0.f);
+			B.SZ *= Mix(1.f, 0.3f, Flat); B.SX *= Mix(1.f, 1.25f, Flat); B.SY *= Mix(1.f, 1.25f, Flat);
+			// lui ne s'aplatit pas avec sa monture
+			U.SZ /= Mix(1.f, 0.3f, Flat); U.SX /= Mix(1.f, 1.25f, Flat); U.SY /= Mix(1.f, 1.25f, Flat);
+			AG.Rot(-105.f * Splay, 0.f, 25.f * Splay); AD.Rot(-60.f * Splay, 0.f, -20.f * Splay);
+			H.Rot(10.f * Splay, 13.f * std::sin(ActAge * 9.f) * Splay, 0.f);
+			Face = EFace::Peur;
+		}
+		HurtLayer(1.f, 0.3f);
+	}
+
+	/** Le Cri : une robe qui ondule comme le ciel derrière lui, et deux mains qui ne quittent presque jamais ses joues. */
+	void FAnimator::Cri(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& M = L(EPiece::Milieu);
+		const float T = Time, P = Phase * Tau;
+		if (Dead >= 0.f)
+		{
+			// il s'étire tout en hauteur, la bouche grande ouverte, puis se vide comme un ballon
+			const float Up = Bump(Dead, 0.f, 0.8f), Down = Ramp(Dead, 0.7f, 1.15f);
+			B.Squash(1.f + 0.55f * Up);
+			R.Rot(-14.f * Up, 60.f * Down, 12.f * std::sin(Dead * 18.f) * Up);
+			B.SZ *= Mix(1.f, 0.3f, Down); B.SX *= Mix(1.f, 1.3f, Down); B.SY *= Mix(1.f, 1.3f, Down);
+			H.Rot(-20.f * Up + 40.f * Down, 0.f, 24.f * Down);
+			H.Scale(1.f + 0.25f * Up);
+			AG.Rot(-20.f * Up, 0.f, 50.f * Up); AD.Rot(-20.f * Up, 0.f, -50.f * Up);
+			Melt(In, 0.8f);
+			return;
+		}
+		const float I = 1.f - Move;
+		// tout son corps est une vague : le bas, la taille et la tête ondulent avec du retard
+		const float W = std::sin(T * 3.2f), W2 = std::sin(T * 3.2f - 1.f), W3 = std::sin(T * 3.2f - 2.f);
+		B.Rot(0.f, 0.f, 6.f * W * I); M.Rot(0.f, 0.f, 9.f * W2 * I); H.Rot(0.f, 8.f * Noise(1.1f, 1.f) * I, -11.f * W3 * I);
+		Breathe(0.025f, 3.1f, I);
+		// Il court en panique, penché en avant, la tête ballottée.
+		R.Move(0.f, 0.f, 13.f * std::fabs(std::sin(P)) * Move);
+		B.Rot(17.f * Move, 9.f * std::cos(P) * Move, 10.f * std::sin(P) * Move);
+		B.Squash(1.f + (0.13f * std::fabs(std::sin(P)) - 0.07f) * Move);
+		M.Rot(0.f, -10.f * std::cos(P) * Move, -8.f * std::sin(P - 0.6f) * Move);
+		H.Rot(-10.f * Move, 0.f, (13.f * std::sin(P - 1.2f) - HeadLag.X) * Move);
+		// les mains quittent les joues un instant pour battre l'air
+		const float Flail = Move * Sat(std::sin(T * 1.7f + SeedA * 6.f) * 3.f - 1.2f);
+		AG.Rot(-50.f * Flail * (1.f + 0.4f * std::sin(P * 2.f)), 0.f, 46.f * Flail); AD.Rot(-50.f * Flail * (1.f - 0.4f * std::sin(P * 2.f)), 0.f, -46.f * Flail);
+		L(EPiece::JambeG).Move(26.f * std::cos(P) * Move, 0.f, 20.f * Max0(-std::sin(P)) * Move);
+		L(EPiece::JambeD).Move(-26.f * std::cos(P) * Move, 0.f, 20.f * Max0(std::sin(P)) * Move);
+		// Le cri existentiel : il se ratatine en aspirant, puis s'étire vers l'avant, la tête énorme, en vibrant.
+		const FStrike S = Strike(EAct::CriHurle, 0.5f, 0.35f);
+		const float Shake = std::sin(T * 80.f);
+		B.Squash(1.f - 0.20f * S.Arm + 0.24f * S.Hit);
+		B.Rot(-19.f * S.Arm + 25.f * S.Hit, 0.f, 1.6f * Shake * (S.Arm * S.Arm + S.Hit));
+		M.Rot(-10.f * S.Arm + 9.f * S.Hit, 0.f, 0.f);
+		H.Rot(-12.f * S.Arm - 14.f * S.Hit, 0.f, 4.f * Shake * S.Hit);
+		H.Scale(1.f - 0.09f * S.Arm + 0.42f * S.Hit);
+		AG.Rot(0.f, 0.f, -5.f * S.Arm + 12.f * S.Hit); AD.Rot(0.f, 0.f, 5.f * S.Arm - 12.f * S.Hit);
+		R.Move(-12.f * S.Arm + 14.f * S.Hit, 1.5f * Shake * S.Hit, 0.f);
+		if (S.Hit > 0.3f) Face = EFace::Attaque;
+		else if (Face == EFace::Content) Face = EFace::Neutre; // jamais content
+		HurtLayer(1.f, 0.9f);
+	}
+
+	/** Le peintre et sa copie : mêmes gestes. Pinceau dans la main droite, palette dans la gauche. */
+	void FAnimator::Peintre(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& Brush = L(EPiece::Arme); FLayer& Beret = L(EPiece::Casserole);
+		const bool bCopy = Kind == EKind::Copie;
+		const float T = Time, P = Phase * Tau;
+		if (Dead >= 0.f)
+		{
+			// Mort de théâtre : la main sur le front, il chancelle, tourne sur lui-même et s'effondre. Le béret retombe en dernier.
+			const float D = Dead;
+			const float Act1 = Bump(D, 0.f, 1.f), Fall = Ramp(D, 0.8f, 1.15f);
+			R.Rot(-10.f * Act1, 300.f * Ramp(D, 0.25f, 0.95f), 10.f * std::sin(D * 9.f) * Act1);
+			R.Rot(-84.f * Fall - 5.f * Wobble(D - 1.15f, 18.f, 6.f), 0.f, 0.f); R.Move(0.f, 0.f, 34.f * Fall);
+			AG.Rot(-155.f * Act1 - 90.f * Fall, 0.f, -18.f * Act1 + 50.f * Fall); AD.Rot(-60.f * Act1 - 90.f * Fall, 0.f, -40.f * Act1 - 40.f * Fall);
+			H.Rot(-26.f * Act1, 0.f, 0.f);
+			Beret.Move(0.f, 0.f, 120.f * Bump(D, 0.6f, 1.45f)); Beret.Rot(0.f, 200.f * Ramp(D, 0.6f, 1.45f), 0.f);
+			Melt(In, 0.7f);
+			return;
+		}
+		const float I = 1.f - Move;
+		if (bCopy) Biped({34.f, 22.f, 9.f, 8.f, 7.f, 8.f}, Move); else Biped({24.f, 17.f, 14.f, 9.f, 6.f, 8.f}, Move);
+		Breathe(0.02f, 1.8f, I);
+		Beret.Move(0.f, 0.f, MinOf(Hat.X, 34.f)); Beret.Rot(0.f, 0.f, HatTilt.X * 0.9f);
+		AG.Rot(-30.f + 12.f * std::cos(P) * Move, 0.f, 3.f * std::sin(T * 1.7f)); // la palette, bien à plat
+		AD.Rot(-34.f - 16.f * std::cos(P) * Move, 0.f, -3.f * std::sin(T * 1.7f));
+		Brush.Rot(10.f, 0.f, 0.f);
+		H.Rot(0.f, 11.f * Noise(0.6f, 1.f) * I, 3.f * std::sin(T * 1.1f));
+		if (I > 0.5f && Act == EAct::Aucun)
+		{
+			const float G = Gag(5.f, 1.9f, 0.2f);
+			if (G >= 0.f)
+			{
+				// il ferme un œil et mesure les héros avec son pinceau, bras tendu
+				const float E = Ramp(G, 0.f, 0.18f) * (1.f - Ramp(G, 0.82f, 1.f));
+				AD.Rot(-52.f * E, -14.f * E, 0.f); AD.Move(0.f, 0.f, 7.f * std::sin(G * 26.f) * E);
+				Brush.Rot(-14.f * E, 0.f, 0.f);
+				H.Rot(-6.f * E, 9.f * E, 13.f * E);
+				B.Rot(-7.f * E, 0.f, 0.f);
+			}
+		}
+		{
+			// Grand coup de pinceau : de derrière l'épaule droite jusqu'à gauche.
+			const FStrike S = Strike(EAct::PeintrePinceau, 0.14f, 0.35f);
+			B.Rot(-9.f * S.Arm + 16.f * S.Hit, 50.f * S.Arm - 58.f * S.Hit, 0.f);
+			AD.Rot(-72.f * S.Arm - 58.f * S.Hit, 24.f * S.Arm - 26.f * S.Hit, 0.f);
+			Brush.Rot(-30.f * S.Arm + 74.f * S.Hit, 0.f, 0.f);
+			H.Rot(0.f, -40.f * S.Arm + 42.f * S.Hit, 0.f);
+			R.Move(-9.f * S.Arm + 26.f * S.Hit, 0.f, 0.f);
+			B.Squash(1.f + 0.06f * S.Arm - 0.10f * S.Hit - 0.08f * Wobble(S.After, 25.f, 8.f));
+		}
+		{
+			// Mâchoires : le pinceau tourne en l'air, de plus en plus vite, puis les deux mains claquent.
+			const FStrike S = Strike(EAct::PeintreMachoire, 0.25f, 0.4f);
+			const float A = ActAge * (9.f + 7.f * ActAge);
+			AD.Rot(-88.f * S.Arm + 20.f * std::sin(A) * S.Arm - 66.f * S.Hit, 22.f * std::cos(A) * S.Arm - 34.f * S.Hit, 0.f);
+			AG.Rot(-40.f * S.Arm - 40.f * S.Hit, 34.f * S.Hit, 24.f * S.Arm);
+			Brush.Rot(40.f * S.Arm + 60.f * S.Hit, 0.f, 0.f);
+			B.Rot(-8.f * S.Arm + 15.f * S.Hit, 0.f, 3.f * std::sin(A) * S.Arm);
+			B.Squash(1.f + 0.05f * S.Arm - 0.12f * S.Hit);
+		}
+		{
+			// Le jet qui tombe : bras au ciel, puis il l'abat.
+			const FStrike S = Strike(EAct::PeintreJet, 0.2f, 0.4f);
+			AD.Rot(-142.f * S.Arm - 34.f * S.Hit, 0.f, 10.f * S.Arm);
+			Brush.Rot(-10.f * S.Arm + 65.f * S.Hit, 0.f, 0.f);
+			B.Rot(-14.f * S.Arm + 20.f * S.Hit, 0.f, 0.f);
+			H.Rot(-14.f * S.Arm + 8.f * S.Hit, 0.f, 0.f);
+			R.Move(0.f, 0.f, 15.f * S.Arm);
+			B.Squash(1.f + 0.10f * S.Arm - 0.14f * S.Hit);
+		}
+		if (Act == EAct::PeintreProtege && ActAge < ActWindup + 0.3f)
+		{
+			// Une pirouette, pinceau tendu : la bulle est peinte autour de lui.
+			const float K = Ramp(ActAge, 0.f, ActWindup);
+			R.Rot(0.f, 360.f * K, 0.f); R.Move(0.f, 0.f, 18.f * Bump(ActAge, 0.f, ActWindup));
+			const float E = Bump(ActAge, 0.f, ActWindup + 0.3f);
+			AD.Rot(-55.f * E, 0.f, -48.f * E); AG.Rot(-20.f * E, 0.f, 40.f * E); Brush.Rot(38.f * E, 0.f, 0.f);
+			Face = EFace::Content;
+		}
+		{
+			// Il réveille une toile : le pinceau plonge dans la palette, y tourne, puis fouette l'air de tout son corps.
+			const FStrike S = Strike(EAct::PeintreAnime, 0.45f, 0.7f);
+			const bool bOn = Act == EAct::PeintreAnime;
+			const float K = bOn ? Sat(ActAge / ActWindup) : 0.f;
+			const float Dip = Bump(K, 0.f, 0.55f), Back = bOn && ActAge < ActWindup ? Ramp(K, 0.5f, 0.85f) * S.Arm : 0.f;
+			AD.Rot((-28.f + 9.f * std::sin(T * 24.f)) * Dip, (-46.f + 9.f * std::cos(T * 24.f)) * Dip, 0.f);
+			AG.Rot(-24.f * Dip, 26.f * Dip, 0.f);
+			Brush.Rot(58.f * Dip, 0.f, 0.f);
+			H.Rot(17.f * Dip, 0.f, 0.f);
+			B.Rot(-21.f * Back + 27.f * S.Hit, 42.f * Back - 34.f * S.Hit, 0.f);
+			AD.Rot(-148.f * Back - 62.f * S.Hit, 0.f, 0.f);
+			Brush.Rot(-28.f * Back + 74.f * S.Hit, 0.f, 0.f);
+			AG.Rot(30.f * S.Hit, 0.f, 34.f * S.Hit);
+			H.Rot(-10.f * Back - 16.f * S.Hit, -30.f * Back + 28.f * S.Hit, 0.f);
+			R.Move(-8.f * Back + 14.f * S.Hit, 0.f, 24.f * Bump(K, 0.75f, 1.f));
+			B.Squash(1.f + 0.13f * Back - 0.10f * S.Hit - 0.08f * Wobble(S.After, 20.f, 5.f));
+			if (bOn && Dip > 0.f) Face = EFace::Content;
+		}
+		if (Act == EAct::PeintreColere && ActAge < TantrumTime + 0.3f)
+		{
+			// Il trépigne, moulinant des deux bras, et le béret saute à chaque coup de talon.
+			const float E = Ramp(ActAge, 0.f, 0.15f) * (1.f - Ramp(ActAge, TantrumTime, TantrumTime + 0.3f));
+			const float S1 = std::sin(ActAge * 17.f), Up = std::fabs(S1);
+			R.Move(0.f, 0.f, 13.f * Up * E);
+			L(EPiece::JambeG).Move(0.f, 0.f, 21.f * Max0(S1) * E); L(EPiece::JambeD).Move(0.f, 0.f, 21.f * Max0(-S1) * E);
+			AG.Rot((-105.f + 40.f * S1) * E, 0.f, 22.f * E); AD.Rot((-105.f - 40.f * S1) * E, 0.f, -22.f * E);
+			B.Squash(1.f + (0.09f * Up - 0.05f) * E); B.Rot(9.f * E, 0.f, 6.f * S1 * E);
+			H.Rot(-13.f * E, 0.f, 11.f * std::sin(ActAge * 23.f) * E);
+			Beret.Move(0.f, 0.f, 20.f * Up * E);
+			if (HurtAge >= 0.32f) Face = EFace::Attaque;
+		}
+		if (Act == EAct::PeintreSaut)
+		{
+			// Il prend son élan, plonge en étoile de mer, et se reçoit très mal.
+			const float Fly0 = Max0(ActWindup - LeapTime);
+			const float Crouch = Bump(ActAge, 0.f, Fly0), Air = Bump(ActAge, Fly0 - 0.05f, ActWindup + 0.05f), After = ActAge - ActWindup;
+			B.Squash(1.f - 0.26f * Crouch + 0.13f * Air);
+			B.Rot(18.f * Crouch, 0.f, 0.f);
+			AG.Rot(48.f * Crouch - 145.f * Air, 0.f, 42.f * Air); AD.Rot(48.f * Crouch - 145.f * Air, 0.f, -42.f * Air);
+			L(EPiece::JambeG).Rot(0.f, 0.f, 38.f * Air); L(EPiece::JambeD).Rot(0.f, 0.f, -38.f * Air);
+			R.Rot(22.f * Air, 0.f, 0.f);
+			Beret.Move(0.f, 0.f, 46.f * Air);
+			if (After > 0.f)
+			{
+				const float Flat = 1.f - Ramp(After, 0.45f, 0.9f);
+				B.Squash(1.f - 0.45f * Flat + 0.2f * Wobble(After - 0.5f, 18.f, 5.f));
+				H.Rot(12.f * std::sin(After * 13.f) * Flat, 0.f, 15.f * std::cos(After * 13.f) * Flat);
+				Face = EFace::Touche;
+			}
+			else if (Air > 0.f) Face = EFace::Attaque;
+		}
+		{
+			// Coup de pied : beaucoup d'élan pour très peu de choses.
+			const FStrike S = Strike(EAct::PeintrePied, 0.12f, 0.4f);
+			L(EPiece::JambeD).Rot(52.f * S.Arm - 82.f * S.Hit, 0.f, 0.f); L(EPiece::JambeD).Move(-22.f * S.Arm + 44.f * S.Hit, 0.f, 13.f * S.Arm + 34.f * S.Hit);
+			B.Rot(12.f * S.Arm - 24.f * S.Hit, 14.f * S.Arm - 20.f * S.Hit, 0.f);
+			AG.Rot(-30.f * S.Arm, 0.f, 46.f * S.Hit); AD.Rot(-10.f * S.Arm, 0.f, -46.f * S.Hit);
+			R.Move(-8.f * S.Arm + 16.f * S.Hit, 0.f, 9.f * S.Hit);
+			R.Rot(0.f, 0.f, 9.f * Wobble(S.After, 14.f, 4.f));
+		}
+		HurtLayer(1.f, bCopy ? 0.45f : 1.f);
+	}
+
+	/** Le maître de forge : lourd, tout dans le poids du marteau. Sa tête de marteau est en travers : pour abattre une table, il tourne le manche d'un quart de tour. */
+	void FAnimator::Forgeron(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& Ham = L(EPiece::Arme);
+		FLayer& Goggles = L(EPiece::Lunette);
+		// Down : le manche, compté depuis la position dressée, vers l'avant ; Flat : 1 quand une table regarde le sol
+		auto Hold = [&](float Down, float Flat) { Ham.Rot(Down * (1.f - Flat), 90.f * Flat, -Down * Flat); };
+		if (Dead >= 0.f)
+		{
+			// Le marteau lui échappe et tombe sur son pied : il sautille, puis bascule en arrière de tout son poids.
+			const float T = Dead, K = Sat((T - 1.f) / 0.4f), Fall = K * K;
+			const float Hop = T > 0.3f && T < 1.05f ? std::fabs(std::sin((T - 0.3f) / 0.75f * Tau)) : 0.f;
+			const float Ouch = Bump(T, 0.22f, 1.1f);
+			const float Bounce = T > 1.4f ? 6.f * std::fabs(std::sin((T - 1.4f) * 11.f)) * std::exp(-(T - 1.4f) * 4.5f) : 0.f;
+			R.Rot(-86.f * Fall + Bounce, 0.f, 8.f * std::sin(T * 12.f) * Ouch);
+			R.Move(0.f, 0.f, 26.f * Hop * (1.f - K) + 95.f * Fall);
+			B.Squash(1.f - 0.14f * Wobble(T - 0.24f, 24.f, 7.f) - 0.16f * Wobble(T - 1.4f, 20.f, 5.f));
+			B.Rot(26.f * Ouch * (1.f - K), 0.f, 0.f);
+			L(EPiece::JambeD).Move(38.f * Ouch, 0.f, 62.f * Ouch); L(EPiece::JambeD).Rot(-35.f * Ouch, 0.f, 0.f);
+			AG.Rot(-58.f * Ouch - 8.f * Fall, 0.f, -26.f * Ouch + 62.f * Fall);
+			AD.Rot(-52.f * Ouch - 8.f * Fall, 0.f, 18.f * Ouch - 55.f * Fall);
+			const float Slip = Ramp(T, 0.02f, 0.24f); // le marteau glisse le long de la jambe et reste couché là
+			Ham.Rot(100.f * Slip + 50.f * Fall, 0.f, 0.f); Ham.Move(20.f * Slip, -30.f * Slip, -70.f * Slip * (1.f - Fall));
+			H.Rot(-16.f * Ouch + 14.f * Wobble(T - 1.4f, 16.f, 4.f), 0.f, 12.f * std::sin(T * 20.f) * Ouch);
+			Goggles.Rot(34.f * Ramp(T, 1.35f, 1.5f), 0.f, 0.f); Goggles.Move(6.f * Ramp(T, 1.35f, 1.5f), 0.f, -20.f * Ramp(T, 1.35f, 1.5f)); // elles lui retombent sur le nez
+			Melt(In, 0.7f);
+			return;
+		}
+		const bool bFire = Boss == EBoss::Colere;
+		// au repos, le marteau s'écarte de l'épaule : d'en haut, il ne cache jamais le visage
+		const bool bSwings = Act != EAct::Aucun && Act != EAct::ForgePied;
+		const float Rest = bSwings ? 1.f - Ramp(ActAge, 0.f, 0.2f) + Ramp(ActAge, ActWindup + 0.6f, ActWindup + 1.f) : 1.f;
+		Ham.Rot(-14.f * Rest, 0.f, (bFire ? 34.f : 22.f) * Rest);
+		const float I = 1.f - Move, P = Phase * Tau;
+		Biped(bFire ? FGait{ 52.f, 40.f, 17.f, 15.f, 10.f, 13.f } : FGait{ 40.f, 32.f, 9.f, 11.f, 9.f, 9.f }, Move);
+		const float Step = std::exp(-Fract(Phase * 2.f) * 7.f) * Move;
+		B.Squash(1.f - 0.08f * Step);
+		H.Move(0.f, 0.f, -10.f * Step);
+		Breathe(bFire ? 0.04f : 0.022f, bFire ? 4.6f : 1.6f, I);
+		AG.Rot((bFire ? 34.f : 22.f) * std::cos(P) * Move, 0.f, 7.f * Move + 2.f * std::sin(Time * 1.5f));
+		AD.Rot(-10.f * std::cos(P) * Move, 0.f, -2.f * std::sin(Time * 1.5f));
+		Goggles.Rot(HatTilt.X * 0.25f, 0.f, HatTilt.X * 0.3f);
+		H.Rot(0.f, 12.f * Noise(0.5f, 1.f) * I, bFire ? 5.f * Noise(5.f, 2.f) : 0.f);
+		if (I > 0.5f && Act == EAct::Aucun && !bFire)
+		{
+			const float G = Gag(8.f, 2.f, 0.3f);
+			if (G >= 0.f)
+			{
+				// il a chaud : il s'évente avec sa manique
+				const float E = Ramp(G, 0.f, 0.18f) * (1.f - Ramp(G, 0.82f, 1.f));
+				AG.Rot((-112.f + 17.f * std::sin(G * 46.f)) * E, 0.f, -20.f * E);
+				H.Rot(-9.f * E, 9.f * E, 6.f * E);
+				if (Face == EFace::Neutre) Face = EFace::Content;
+			}
+		}
+
+		// Balayages : tout le corps se tord, le marteau tendu passe d'un côté à l'autre au ras des têtes
+		if (Act == EAct::ForgeBalaieG || Act == EAct::ForgeBalaieD)
+		{
+			const float Side = Act == EAct::ForgeBalaieG ? 1.f : -1.f; // de quel côté il arme (1 : sa droite)
+			const float T = ActAge, W = ActWindup;
+			const float Arm = Ramp(T, 0.f, W * 0.6f), Out = 1.f - Ramp(T, W + 0.32f, W + 0.8f), E = Arm * Out;
+			const float Sw = Ramp(T, W - 0.13f, W + 0.13f);
+			const float Yaw = Side * Mix(82.f + 5.f * Ramp(T, W * 0.6f, W - 0.13f), -88.f, Sw) * E;
+			const float Rush = Bump(T, W - 0.13f, W + 0.2f);
+			R.Rot(0.f, Yaw * 0.45f, 0.f); B.Rot(13.f * E, Yaw * 0.55f, -Side * 9.f * Mix(1.f, -1.f, Sw) * E);
+			R.Move(-16.f * E * (1.f - Sw) + 42.f * Sw * Out, 0.f, 0.f);
+			H.Rot(-9.f * E, -Yaw * 0.62f * (1.f - Rush), 0.f); // il garde les yeux sur sa proie
+			AD.Rot(-50.f * E, 0.f, -10.f * E);
+			Hold(152.f * E, 0.f);
+			AG.Rot((-30.f - 20.f * Rush) * E, 0.f, 58.f * E);
+			B.Squash(1.f + 0.07f * Arm * (1.f - Sw) * Out - 0.08f * Rush);
+			B.Rot(0.f, 1.6f * std::sin(Time * 34.f) * Arm * (1.f - Sw), 0.f);
+			L(EPiece::JambeD).Move(-Side * 22.f * E, 0.f, 0.f); L(EPiece::JambeG).Move(Side * 22.f * E, 0.f, 0.f);
+		}
+
+		// Le grand coup, et sur l'enclume le même geste en plus court
+		const bool bAnvil = Act == EAct::ForgeEnclume;
+		if (bAnvil || Act == EAct::ForgeEcrase)
+		{
+			const FStrike S = Strike(Act, bAnvil ? 0.16f : 0.45f, bAnvil ? 0.35f : 0.55f);
+			const float Q = std::sin(Time * 32.f) * S.Arm, All = S.Arm > S.Hit ? S.Arm : S.Hit;
+			B.Rot(-19.f * S.Arm + (bAnvil ? 20.f : 33.f) * S.Hit, 0.f, 1.5f * Q);
+			B.Squash(1.f + 0.13f * S.Arm - 0.17f * S.Hit - 0.12f * Wobble(S.After, 22.f, 6.f));
+			R.Move(-18.f * S.Arm + (bAnvil ? 8.f : 34.f) * S.Hit, 0.f, S.Hit > 0.f && S.After < 0.f ? 28.f : 10.f * S.Arm);
+			AD.Rot(-172.f * S.Arm - (bAnvil ? 84.f : 60.f) * S.Hit, 0.f, 9.f * S.Arm + 22.f * S.Hit);
+			AG.Rot(-160.f * S.Arm - 52.f * S.Hit, 0.f, -14.f * S.Arm + (bAnvil ? 34.f : 24.f) * S.Hit);
+			Hold(162.f * S.Arm + (bAnvil ? 148.f : 140.f) * S.Hit, Sat(All * 1.6f));
+			H.Rot(-16.f * S.Arm - (bAnvil ? 12.f : 24.f) * S.Hit, 0.f, 0.f);
+			L(EPiece::JambeD).Move(28.f * S.Hit, 0.f, 26.f * S.Arm);
+			if (bAnvil) Goggles.Move(3.f * S.Arm, 0.f, -11.f * S.Arm); // les lunettes d'abord : on est un professionnel
+			if (!bAnvil && S.After > 0.16f && S.After < 0.55f)
+			{
+				const float Tug = std::fabs(std::sin((S.After - 0.16f) / 0.39f * Tau));
+				B.Rot(-8.f * Tug, 0.f, 4.f * Tug); B.Squash(1.f + 0.06f * Tug);
+			}
+		}
+
+		// Le coup de pied : il se tasse, bondit, et son énorme semelle part à hauteur de visage
+		if (Act == EAct::ForgePied)
+		{
+			const float T = ActAge, W = ActWindup, U = T / W;
+			const float Crouch = Bump(U, 0.f, ForgeLeapFrom + 0.05f), Air = Sat((U - ForgeLeapFrom) / (ForgeLeapTo - ForgeLeapFrom));
+			const float Kick = T < W - 0.08f ? 0.f : T < W ? (T - W + 0.08f) / 0.08f : 1.f - Ramp(T, W + 0.45f, W + 0.85f);
+			const float Cock = Ramp(U, ForgeLeapFrom + 0.15f, 0.93f) * (1.f - Kick) * (T < W ? 1.f : 0.f);
+			R.Move(0.f, 0.f, 250.f * 4.f * Air * (1.f - Air));
+			B.Squash(1.f - 0.30f * Crouch + 0.14f * Bump(Air, 0.f, 1.f) - 0.12f * Wobble(T - W * ForgeLeapTo, 24.f, 8.f));
+			R.Rot(22.f * Crouch + 16.f * Bump(Air, 0.f, 0.7f) - 8.f * Cock, 0.f, 0.f);
+			B.Rot(-10.f * Cock - 29.f * Kick, 14.f * Kick, 0.f);
+			H.Rot(18.f * Kick, 0.f, 9.f * Kick);
+			L(EPiece::JambeD).Move(-62.f * Cock + 172.f * Kick, 14.f * Kick, 48.f * Cock + 150.f * Kick);
+			L(EPiece::JambeD).Rot(48.f * Cock - 66.f * Kick, 0.f, 0.f);
+			L(EPiece::JambeG).Rot(26.f * Bump(Air, 0.f, 1.f), 0.f, 0.f);
+			AG.Rot(-70.f * Bump(Air, 0.f, 1.f) + 24.f * Kick, 0.f, 62.f * Kick + 40.f * Crouch);
+			AD.Rot(-40.f * Bump(Air, 0.f, 1.f) + 34.f * Kick, 0.f, -42.f * Kick);
+			if (T > W + 0.15f && T < W + 1.f) Face = EFace::Content;
+		}
+
+		// La lave lui tombe dessus : il écarte les bras et tremble de rire et de rage
+		if (Act == EAct::ForgeColere)
+		{
+			const float T = ActAge, W = ActWindup;
+			const float K = Ramp(T, 0.f, W * 0.35f) * (1.f - Ramp(T, W + 0.4f, W + 1.f)), Grow = Ramp(T, W * 0.4f, W);
+			const float J = std::sin(Time * 62.f) * K;
+			B.Rot(-17.f * K, 0.f, 2.6f * J); R.Move(0.f, 2.f * J, 0.f);
+			H.Rot(-24.f * K, 0.f, 6.f * std::sin(Time * 21.f) * K);
+			AG.Rot(-30.f * K, 0.f, 104.f * K); AD.Rot(-30.f * K, 0.f, -96.f * K);
+			Ham.Rot(30.f * K, 0.f, 118.f * K); // brandi bien droit, à bout de bras
+			B.Squash(1.f + 0.05f * std::sin(Time * 17.f) * K);
+			if (T < W) R.Scale(1.f + 0.13f * Grow); // puis le modèle en feu, plus grand, prend sa place
+		}
+		HurtLayer(1.f, 0.3f);
 	}
 }

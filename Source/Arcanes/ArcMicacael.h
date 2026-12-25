@@ -40,6 +40,7 @@ protected:
 	virtual void BuildBody() override;
 	virtual void ThinkAI(float Dt) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	virtual bool IsArming() const override { return Current == EArcMicaMove::Lance || Current == EArcMicaMove::Poings; }
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 
 private:
@@ -52,6 +53,7 @@ private:
 	void Approach(const FVector& Goal, float Dt, float Strength);
 	void Say(const FString& Words, const FLinearColor& Color) const;
 	void StartThrow();
+	void Answer();
 	void Throw();
 	void StartPunch(AArcCharacterBase* Prey);
 	void LandPunch();
@@ -74,8 +76,8 @@ private:
 	float ThrowCd = 1.5f;
 	float ScreamCd = 7.f;
 	float WhirlCd = 2.f;
-	float Steady = 0.f;        // résiste aux étourdissements tant que c'est positif
 	bool bNutella = false;
+	bool bAsking = false; // il a posé sa question et n'a pas encore choisi
 	int32 PunchIndex = 0;
 	FVector PunchAt = FVector::ZeroVector;
 	float PunchRadius = 200.f;
@@ -106,7 +108,7 @@ public:
 	/** Serveur. */
 	static void Launch(UWorld* W, const FVector& A, const FVector& B, float InFlight, bool bInChocolate, float InDamage, AArcCharacterBase* By);
 
-	static constexpr float StinkRadius = 190.f;
+	static constexpr float StinkRadius = 247.f;
 
 private:
 	void Land();

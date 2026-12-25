@@ -22,6 +22,9 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Coule | `Drowning` | `#6F88FF` | `effets/T_Effet_Drowning.png` |
 | Bouclier | `Shielded` | `#35D0B8` | `effets/T_Effet_Shielded.png` |
 | Frénésie | `Frenzy` | `#FF4C93` | `effets/T_Effet_Frenzy.png` |
+| Rythme | `Haste` | `#FFE9A8` | `effets/T_Effet_Haste.png` |
+| Danse | `Dancing` | `#FF9AE0` | `effets/T_Effet_Dancing.png` |
+| Endormi | `Asleep` | `#A8A8FF` | `effets/T_Effet_Asleep.png` |
 | Soin | `Heal` | `#4FD983` | `effets/T_Effet_Heal.png` |
 | Recul | `Push` | `#F0DFC0` | `effets/T_Effet_Push.png` |
 
@@ -51,10 +54,69 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Flèche explosive | archer | Burning | `sorts/T_Sort_explosive.png` |
 | Flèche d'huile | archer | Oiled | `sorts/T_Sort_huile.png` |
 | Pluie de flèches | archer | - | `sorts/T_Sort_pluie.png` |
+| Accord entraînant | musicien | Haste | `sorts/T_Sort_accord.png` |
+| Notes piquantes | musicien | - | `sorts/T_Sort_notes.png` |
+| Danse endiablée | musicien | Dancing | `sorts/T_Sort_danse.png` |
+| Piñata | musicien | Heal | `sorts/T_Sort_pinata.png` |
+| Grito | musicien | Marked, Push | `sorts/T_Sort_grito.png` |
+| Fiesta | musicien | Frenzy, Haste | `sorts/T_Sort_fiesta.png` |
+| Danse macabre | musicien | Dancing | `sorts/T_Sort_danse_macabre.png` |
+| Écho | musicien | - | `sorts/T_Sort_echo.png` |
+| Berceuse | musicien | Asleep | `sorts/T_Sort_berceuse.png` |
+| Boléro | musicien | Push | `sorts/T_Sort_bolero.png` |
+| Rayon de vie | necromancien | Heal | `sorts/T_Sort_drain.png` |
+| Levée des morts | necromancien | - | `sorts/T_Sort_relever.png` |
+| Lance de sang | necromancien | Bleeding, Heal | `sorts/T_Sort_lance_sang.png` |
+| Mare de sang | necromancien | Heal | `sorts/T_Sort_mare_sang.png` |
+| Sacrifice | necromancien | - | `sorts/T_Sort_sacrifice.png` |
+| Le livre croque | necromancien | Heal | `sorts/T_Sort_morsure.png` |
+| Vol sur le livre | necromancien | Heal | `sorts/T_Sort_vol_livre.png` |
+| Festin des titans | necromancien | Heal | `sorts/T_Sort_festin.png` |
+| Ordre aux serviteurs (LT) | necromancien | - | `sorts/T_Sort_commander.png` |
 | Appel des Profondeurs | relique | Wet, Stunned | `sorts/T_Sort_tentacules.png` |
 | Souffle de Vorgath | relique | Burning | `sorts/T_Sort_souffle.png` |
 | Glas de givre | relique | Chilled | `sorts/T_Sort_glas.png` |
 | Orbe du tonnerre | relique | Shocked | `sorts/T_Sort_tonnerre.png` |
+
+## Améliorations et variantes
+
+Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/ameliorations.py echo_givre`.
+
+| Sort | Images |
+|---|---|
+| Charge | `ameliorations/T_Amel_belier.png`, `ameliorations/T_Amel_elan.png`, `ameliorations/T_Amel_charge_ardente.png` |
+| Tourbillon | `ameliorations/T_Amel_tempete_lames.png`, `ameliorations/T_Amel_lames_folles.png`, `ameliorations/T_Amel_cyclone.png` |
+| Marteau lancé | `ameliorations/T_Amel_ricochet.png`, `ameliorations/T_Amel_retour.png`, `ameliorations/T_Amel_marteau_foudre.png` |
+| Cri de guerre | `ameliorations/T_Amel_ralliement.png`, `ameliorations/T_Amel_soif_sang.png`, `ameliorations/T_Amel_cri_givre.png` |
+| Éclair en chaîne | `ameliorations/T_Amel_arc_fourchu.png`, `ameliorations/T_Amel_surcharge.png`, `ameliorations/T_Amel_arc_givre.png` |
+| Nuage d'orage | `ameliorations/T_Amel_deluge.png`, `ameliorations/T_Amel_nuage_chasseur.png`, `ameliorations/T_Amel_nuage_fidele.png` |
+| Boule de feu | `ameliorations/T_Amel_sol_ardent.png`, `ameliorations/T_Amel_eclats_feu.png`, `ameliorations/T_Amel_soleil_lent.png` |
+| Pas de foudre | `ameliorations/T_Amel_sillage.png`, `ameliorations/T_Amel_double_pas.png`, `ameliorations/T_Amel_pas_braise.png` |
+| Vague | `ameliorations/T_Amel_raz_maree.png`, `ameliorations/T_Amel_ressac.png`, `ameliorations/T_Amel_vague_lumiere.png` |
+| Prière de soin | `ameliorations/T_Amel_purification.png`, `ameliorations/T_Amel_armure_foi.png`, `ameliorations/T_Amel_resurrection.png`, `ameliorations/T_Amel_priere_vengeresse.png` |
+| Marteau sacré | `ameliorations/T_Amel_trio_sacre.png`, `ameliorations/T_Amel_jugement.png`, `ameliorations/T_Amel_orbite.png` |
+| Sanctuaire | `ameliorations/T_Amel_sanctuaire_errant.png`, `ameliorations/T_Amel_dernier_jugement.png`, `ameliorations/T_Amel_bastion.png` |
+| Flèche de givre | `ameliorations/T_Amel_salve_givre.png`, `ameliorations/T_Amel_echo_givre.png`, `ameliorations/T_Amel_trait_orage.png` |
+| Flèche explosive | `ameliorations/T_Amel_grappe.png`, `ameliorations/T_Amel_napalm.png`, `ameliorations/T_Amel_aspirante.png` |
+| Flèche d'huile | `ameliorations/T_Amel_trois_nappes.png`, `ameliorations/T_Amel_incendiaire.png`, `ameliorations/T_Amel_venin.png` |
+| Pluie de flèches | `ameliorations/T_Amel_averse_errante.png`, `ameliorations/T_Amel_pluie_chasse.png`, `ameliorations/T_Amel_pluie_feu.png` |
+| Danse endiablée | `ameliorations/T_Amel_bis.png`, `ameliorations/T_Amel_danse_errante.png`, `ameliorations/T_Amel_chenille.png` |
+| Piñata | `ameliorations/T_Amel_bonbons.png`, `ameliorations/T_Amel_deux_pinatas.png`, `ameliorations/T_Amel_pinata_piment.png` |
+| Grito | `ameliorations/T_Amel_courage.png`, `ameliorations/T_Amel_echo_montagne.png`, `ameliorations/T_Amel_a_tue_tete.png` |
+| Fiesta | `ameliorations/T_Amel_buffet.png`, `ameliorations/T_Amel_fanfare.png`, `ameliorations/T_Amel_piste_folle.png` |
+| Danse macabre | `ameliorations/T_Amel_cortege.png`, `ameliorations/T_Amel_chant_coq.png`, `ameliorations/T_Amel_bal_vampires.png` |
+| Écho | `ameliorations/T_Amel_oreille_fine.png`, `ameliorations/T_Amel_double_reponse.png`, `ameliorations/T_Amel_a_toi.png` |
+| Berceuse | `ameliorations/T_Amel_sommeil_plomb.png`, `ameliorations/T_Amel_doux_reves.png`, `ameliorations/T_Amel_cauchemar.png` |
+| Boléro | `ameliorations/T_Amel_reprise.png`, `ameliorations/T_Amel_coup_final.png`, `ameliorations/T_Amel_bolero_ardent.png` |
+| Levée des morts | `ameliorations/T_Amel_legion.png`, `ameliorations/T_Amel_heros_dechu.png`, `ameliorations/T_Amel_archers_os.png` |
+| Lance de sang | `ameliorations/T_Amel_trident_sang.png`, `ameliorations/T_Amel_soif_sans_fin.png`, `ameliorations/T_Amel_lance_os.png` |
+| Mare de sang | `ameliorations/T_Amel_mare_fidele.png`, `ameliorations/T_Amel_geyser_sang.png`, `ameliorations/T_Amel_mare_peste.png` |
+| Sacrifice | `ameliorations/T_Amel_eclats_os.png`, `ameliorations/T_Amel_retour_tombe.png`, `ameliorations/T_Amel_offrande.png` |
+| Le livre croque | `ameliorations/T_Amel_triple_croc.png`, `ameliorations/T_Amel_glouton.png`, `ameliorations/T_Amel_livre_fugueur.png` |
+| Vol sur le livre | `ameliorations/T_Amel_vol_long.png`, `ameliorations/T_Amel_pique.png`, `ameliorations/T_Amel_vol_peste.png` |
+| Festin des titans | `ameliorations/T_Amel_grand_appetit.png`, `ameliorations/T_Amel_longue_digestion.png`, `ameliorations/T_Amel_titan_matriarche.png`, `ameliorations/T_Amel_titan_micacael.png`, `ameliorations/T_Amel_titan_forge.png`, `ameliorations/T_Amel_titan_conservateur.png`, `ameliorations/T_Amel_titan_vorgath.png` |
+| Glas de givre | `ameliorations/T_Amel_double_glas.png` |
+| Orbe du tonnerre | `ameliorations/T_Amel_double_tonnerre.png` |
 
 ## Bonus
 

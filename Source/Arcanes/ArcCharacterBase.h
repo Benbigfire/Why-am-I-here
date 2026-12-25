@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "ArcTypes.h"
+#include "ArcChocCore.h"
+#include "ArcBalanceCore.h"
 #include "ArcCharacterBase.generated.h"
 
 class UArcStatusComponent;
@@ -13,6 +15,7 @@ class AArcWater;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UArcModel;
+class AArcHero;
 
 USTRUCT()
 struct FArcTintPart
@@ -37,12 +40,24 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	using ACharacter::SetBase;
+	virtual void SetBase(FMovementBaseInterfaceData* Under, const FName BoneName = NAME_None, bool bNotifyActor = true) override;
 
 	// ----- Combat (serveur) -----
 	virtual float ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source);
 	void ApplyElement(EArcElement El, AArcCharacterBase* Source);
 	void AddStatus(EArcStatus S, float Duration);
-	void Heal(float Amount, bool bShowText = true);
+	/** Endort (sauf un boss). Le premier coup direct réveille : multiplié par Blow, il fait aussi éclater le dormeur si Blast > 0. */
+	void FallAsleep(float Duration, float Blow, float Blast, float BlastRadius, AArcCharacterBase* Singer);
+	/** Un choc qui compte pour Share de sa vie : il peut perdre l'équilibre, et le geste qu'il préparait. */
+	void ShakePosture(float Share, bool bHeavy);
+	/** Projette ce corps loin de From (les ennemis ordinaires, vivants ou tués par l'explosion). */
+	void Fling(const FVector& From, float Speed);
+	virtual void MoveBlockedBy(const FHitResult& Impact) override;
+	/** Jauge d'équilibre d'un boss, de 0 à 1 (connue de tous les joueurs). */
+	float GetShaken() const { return Shaken / 255.f; }
+	/** Rend la vie vraiment gagnée. */
+	float Heal(float Amount, bool bShowText = true);
 	void Kill(AArcCharacterBase* Killer);
 
 	bool HasStatus(EArcStatus S) const;
@@ -52,6 +67,11 @@ public:
 	bool IsEnemyOf(const AArcCharacterBase* Other) const;
 	/** Visée automatique : faux quand frapper ne sert presque à rien (boss sous l'eau ou dans le ciel). */
 	virtual bool IsWorthTargeting() const { return true; }
+	/** Serviteur du nécromancien : du camp des héros, mais ni un joueur ni une proie de choix. */
+	virtual bool IsServant() const { return false; }
+	/** Petit danseur mort de la Danse macabre : le corps d'un gobelin pour les règles, ses gestes et ses bruits à lui. */
+	virtual bool IsDancer() const { return false; }
+	virtual AArcHero* GetMaster() const { return nullptr; }
 	EArcTeam GetTeam() const { return Team; }
 	float GetHealth() const { return Health; }
 	float GetMaxHealth() const { return MaxHealth; }
@@ -66,6 +86,8 @@ public:
 
 	/** Hauteur visuelle pour les barres de vie et les textes. */
 	virtual float GetVisualHeight() const;
+	/** Couleur des morceaux de pâte qu'un coup lui arrache. */
+	virtual FLinearColor HitClay() const { return FLinearColor(0.8f, 0.6f, 0.45f); }
 	FVector GetCenter() const;
 	virtual FString GetDisplayName() const { return TEXT("?"); }
 	/** Distance horizontale au sol des pieds. */
@@ -114,10 +136,24 @@ public:
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) {}
 	virtual float IncomingDamageMul(const FArcHit& Hit) const { return 1.f; }
+	/** Part des dégâts reçus de cet attaquant-là. */
+	virtual float ResistFrom(const AArcCharacterBase& Source) const { return 1.f; }
+	/** Serveur : vie vraiment perdue sur ces dégâts, brûlure et poison compris. */
+	virtual float Endure(float Amount) { return Amount; }
 	/** Serveur : ce personnage vient de toucher quelqu'un (retour de coup pour le joueur). */
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) {}
 	virtual float OutgoingDamageMul(EArcElement El) const;
+	/** Serveur : quelqu'un vient de blesser ce personnage. */
+	virtual void OnHurt(AArcCharacterBase* Source) {}
+	/** Serveur : vrai si ce personnage échappe à la mort cette fois-ci (il a repris de la vie lui-même). */
+	virtual bool CheatDeath() { return false; }
 	virtual void UpdateMovementSpeed();
+	/** Serveur : une attaque se prépare, un coup reçu maintenant pèse plus lourd. */
+	virtual bool IsArming() const { return false; }
+	/** Serveur : rien ne peut lui faire perdre l'équilibre en ce moment. */
+	virtual bool HoldsFirm() const { return bControlImmune; }
+	/** Serveur : il vient de perdre l'équilibre, ou d'être projeté. */
+	virtual void OnStaggered() {}
 
 	/** Enregistre un morceau de corps pour la teinte des statuts. */
 	void RegisterTint(UMaterialInstanceDynamic* MID, const FLinearColor& Base, float Glow = 0.f);
@@ -172,14 +208,23 @@ protected:
 	uint8 HurtCounter = 0;
 
 	double LastHurtLocal = -10.0;
+	double FlashAt = -10.0;
 	float DeathAge = 0.f;
 
 private:
+	/** Serveur : coups de boss reçus presque en même temps. */
+	ArcBalance::FBlows BossBlows;
+
 	void UpdateWater(float Dt);
 	/** Serveur : une créature de feu touchée par l'eau s'éteint et perd presque toute sa vie. */
 	void Douse();
 	void TryMantle();
 	void ServerStatusTick(float Dt);
+	const ArcChoc::FRule& PostureRule() const;
+	void TickFling(float Dt);
+	void EndFling();
+	/** Serveur : un ennemi entré dans la salle du combat n'en sort plus, ni par une porte, ni par-dessus un mur, ni sous le sol. */
+	void KeepInRoom();
 	void UpdateTint(float Dt);
 	void UpdateHurtPunch();
 
@@ -197,5 +242,31 @@ private:
 	bool bPunched = false;
 	double NextFlinch = 0.0;
 	double NextFreeze = 0.0;
+	double NextHitFx = 0.0;
 	double NextDouse = 0.0;
+	double SteadyUntil = 0.0;    // boss : résiste aux étourdissements, gels et danses jusque-là
+	double NextSteadyText = 0.0;
+	ArcChoc::FPosture Posture;
+	/** Jauge d'équilibre d'un boss, sur 255. */
+	UPROPERTY(Replicated)
+	uint8 Shaken = 0;
+
+	// Corps projeté (serveur) : les autres machines voient le statut Flung et la position
+	bool bFlung = false;
+	bool bFlungDown = false;     // retombé
+	bool bFlungHit = false;      // a déjà heurté un mur pendant ce vol
+	float FlungAge = 0.f;
+	float WallHit = 0.f;         // vitesse contre le mur touché à cette image, 0 sinon
+	FVector WallNormal = FVector::ZeroVector;
+	FVector WallAlong = FVector::ZeroVector;
+	double NextFling = 0.0;
+	int32 FlungRoom = -1;        // la salle d'où il est parti
+	int32 KeptRoom = -1;         // la salle où KeptAt est bon
+	FVector KeptAt = FVector::ZeroVector;
+	float FlungFriction = 8.f;   // réglages de marche à rendre quand il se relève
+	float FlungBrake = 2048.f;
+	float SleepBlow = 1.f;       // sommeil : voir FallAsleep
+	float SleepBlast = 0.f;
+	float SleepBlastRadius = 0.f;
+	TWeakObjectPtr<AArcCharacterBase> SleepSinger;
 };

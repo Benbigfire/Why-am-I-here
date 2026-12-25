@@ -8,8 +8,8 @@
 
 namespace ArcMAnim
 {
-	/** Même ordre que EArcMonsterKind. */
-	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael };
+	/** Même ordre que EArcMonsterKind ; Danseur, à la fin, n'est pas une espèce : c'est le serviteur de la Danse macabre. */
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron, Danseur };
 
 	/** Même ordre que les objets visage_* des .glb. */
 	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
@@ -18,7 +18,7 @@ namespace ArcMAnim
 	{
 		Aucun,
 		Attaque,           // attaque normale du monstre ; l'impact tombe à la fin de l'armement
-		Pouvoir,           // le mutant empoisonne l'eau, l'anguillard l'électrifie (effet immédiat)
+		Pouvoir,           // l'anguillard lâche un courant dans l'eau (effet immédiat)
 		PieuvreInvoque,    // elle lève les bras et fait sortir un tentacule
 		PieuvreEncre,      // elle gonfle puis lâche son encre
 		PieuvreCrache,     // crachat d'encre
@@ -33,14 +33,47 @@ namespace ArcMAnim
 		MicaEcrase,        // les deux poings en même temps
 		MicaCri,           // il se remplit d'air puis hurle
 		MicaMue,           // il gonfle jusqu'à éclater : passage en phase 2 à l'impact
-		MicaTourbillon     // après l'armement, il tourne pendant WhirlTime secondes
+		MicaTourbillon,    // après l'armement, il tourne pendant WhirlTime secondes
+		CavCharge,         // le cheval gratte le sol, tête basse, lance couchée ; la charge part à l'impact
+		CavConeG,          // coup de lance à gauche
+		CavConeD,          // ... à droite, et devant lui quand il est à pied
+		CavChute,          // le cheval s'écroule ; à l'impact il a disparu
+		CriHurle,          // il prend son souffle, mains sur les joues, puis hurle
+		PeintrePinceau,    // grand coup de pinceau
+		PeintreMachoire,   // le pinceau dessine un cercle, et claque
+		PeintreJet,        // il lève le pinceau et l'abat
+		PeintreProtege,    // il peint une bulle autour de lui
+		PeintreAnime,      // il puise dans sa palette et lance un jet vers une toile
+		PeintreColere,     // il trépigne pendant TantrumTime secondes
+		PeintreSaut,       // il prend son élan, saute du balcon ; il touche le sol à l'impact
+		PeintrePied,       // coup de pied
+		DragonGriffeG,     // grand coup de patte avant, de sa gauche vers le milieu
+		DragonGriffeD,
+		DragonBalaieG,     // un seul jet qui balaie de droite à gauche pendant BreathTime secondes
+		DragonBalaieD,     // ... de gauche à droite
+		ForgeBalaieG,      // le marteau balaie devant lui, de sa droite vers sa gauche ; l'impact tombe au milieu du geste
+		ForgeBalaieD,      // ... de sa gauche vers sa droite
+		ForgeEcrase,       // marteau levé vers le ciel, puis abattu sur un point
+		ForgePied,         // il bondit à côté d'un héros et lui met un coup de pied en pleine face
+		ForgeEnclume,      // un coup sur l'enclume
+		ForgeColere        // la lave lui tombe dessus ; à l'impact il est en feu
 	};
 
 	/** Situation des boss (Normal pour tous les autres). */
-	enum class EBoss : unsigned char { Normal, Immergee, Surface, Ciel, Plonge, Sol, Monte, Colere };
+	enum class EBoss : unsigned char { Normal, Immergee, Surface, Ciel, Plonge, Sol, Monte, Colere, Fatigue, APied };
 
 	/** Durée des tourbillons de Micacaël, la même pour les dégâts et pour l'image. */
 	constexpr float WhirlTime = 3.2f;
+	/** Souffles de Vorgath : durée du jet au sol et depuis le ciel, et angle qu'il balaie de part et d'autre. */
+	constexpr float BreathTime = 1.5f;
+	constexpr float SkyBreathTime = 1.1f;
+	constexpr float BreathHalf = 43.f;
+	/** Durée de la colère du peintre, et temps qu'il passe en l'air à la fin de son saut. */
+	constexpr float TantrumTime = 1.9f;
+	constexpr float LeapTime = 0.9f;
+
+	/** Le bond du maître de forge : il quitte le sol à LeapFrom de l'armement et retombe à LeapTo. */
+	constexpr float ForgeLeapFrom = 0.45f, ForgeLeapTo = 0.86f;
 
 	enum class EPiece : unsigned char
 	{
@@ -78,10 +111,13 @@ namespace ArcMAnim
 	{
 		float Dt = 0.f;
 		float Speed = 0.f;           // vitesse horizontale, cm/s
+		float Turn = 0.f;            // vitesse à laquelle il pivote, degrés/s (dragon)
 		bool bInWater = false;
 		bool bDead = false;
 		bool bFrozen = false;
 		bool bStunned = false;
+		bool bDancing = false;
+		bool bAsleep = false;
 		bool bBurning = false;
 		bool bShocked = false;
 		bool bTargetInSight = true;  // faux : il s'ennuie et fait ses petites manies
@@ -89,6 +125,10 @@ namespace ArcMAnim
 		EBoss Boss = EBoss::Normal;
 		float GroundDist = 0.f;      // hauteur des pieds au-dessus du sol (chute du dragon à sa mort)
 		float WaterLevel = 0.f;      // surface de l'eau par rapport au bas de la capsule (pieuvre)
+		bool bFlung = false;         // projeté par une explosion : il culbute, retombe, puis se relève
+		bool bAirborne = false;
+		float FlungLeft = 0.f;       // secondes avant qu'il soit de nouveau debout
+		float FlyX = 0.f, FlyY = 0.f; // vitesse dans son propre repère (avant, droite), cm/s
 		float DeathTime = 2.5f;      // durée avant la disparition du corps
 	};
 
@@ -140,6 +180,8 @@ namespace ArcMAnim
 		void HurtLayer(float W, float Power);
 		void Melt(const FInput& In, float Length);
 		void Breathe(float Amount, float Speed, float W);
+		void SimulateFling(const FInput& In);
+		void FlingLayer();
 
 		void Gobelin(const FInput& In);
 		void Squelette(const FInput& In);
@@ -152,6 +194,11 @@ namespace ArcMAnim
 		void Pieuvre(const FInput& In);
 		void Dragon(const FInput& In);
 		void Micacael(const FInput& In);
+		void Cavalier(const FInput& In);
+		void Cri(const FInput& In);
+		void Peintre(const FInput& In);
+		void Forgeron(const FInput& In);
+		void Danseur(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;
 		FPose Pose;
@@ -163,17 +210,25 @@ namespace ArcMAnim
 		float SeedA = 0.f, SeedB = 0.f;
 		float Phase = 0.f;     // cycle de marche, en tours
 		float Move = 0.f;      // 0 immobile, 1 en marche
+		float TurnW = 0.f;     // dragon : 1 quand il pivote sur place
 		float Dead = -1.f;     // temps depuis la mort, < 0 vivant
 		float FallFrom = 0.f;
 		EAct Act = EAct::Aucun;
 		float ActAge = 0.f, ActWindup = 0.5f;
 		float HurtAge = 100.f, HurtPower = 0.f;
-		float StunAge = 0.f, StunW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
+		float StunAge = 0.f, StunW = 0.f, DanceAge = 0.f, DanceW = 0.f, SleepW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
 		EBoss Boss = EBoss::Normal;
 		float BossAge = 0.f;
 		float Emerge = 0.f;    // pieuvre : 0 sous l'eau, 1 en surface
 		float AirW = 1.f;      // dragon : 1 en vol, 0 posé
 		float FlapPhase = 0.f;
 		FSpring Hat, HatTilt, HeadLag, Jelly;
+
+		// Corps projeté
+		bool bFling = false, bFlingAir = false, bFlingRoll = false; // bFlingRoll : il tourne sur le côté au lieu de basculer
+		float FlingAge = 0.f, FlingGround = 0.f; // depuis le départ, depuis la retombée
+		float FlingW = 0.f;      // 1 pendant la culbute, revient à 0 quand il se relève
+		float FlingRate = 0.f;   // degrés/s, le signe suit la direction du vol
+		FSpring FlingTurn;       // angle de la culbute
 	};
 }

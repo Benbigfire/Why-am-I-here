@@ -1,9 +1,11 @@
-﻿// Monstres : une table de types (ArcMonster.cpp) + une IA simple (poursuite, alerte au sol, frappe).
-// Les mutants des égouts agissent sur l'eau : le mutant toxique empoisonne les canaux, l'anguillard les électrifie.
+﻿// Monstres : une table de types (ArcMonster.cpp) + leurs coups (alerte au sol puis frappe).
+// Qui va où, qui a vu qui : ArcPackCore, que UArcPack fait tourner pour toute la horde.
+// Les mutants des égouts agissent sur l'eau : l'anguillard y lâche un courant. Le mutant crache une boue toxique, qui ne prend qu'au sec.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "ArcCharacterBase.h"
+#include "ArcPackCore.h"
 #include "ArcMonster.generated.h"
 
 UENUM()
@@ -13,13 +15,18 @@ enum class EArcMonsterKind : uint8
 	Squelette,
 	Armure,
 	Follet,
-	Mutant,     // mutant toxique : crache du poison, empoisonne l'eau
-	Anguille,   // anguillard : électrifie l'eau où il nage
+	Mutant,     // mutant toxique : crache du poison
+	Anguille,   // anguillard : lâche un courant dans l'eau où il nage
 	Ogre,
 	Tentacule,  // membre de la Matriarche
 	Pieuvre,    // boss
 	Dragon,     // boss
-	Micacael    // boss
+	Micacael,   // boss
+	Cavalier,   // peintures du peintre (ArcPeintures.h)
+	Cri,
+	Copie,
+	Peintre,    // boss
+	Forgeron    // boss
 };
 
 struct FArcMonsterDef
@@ -58,7 +65,7 @@ public:
 	static const FArcMonsterDef& Def(EArcMonsterKind K);
 	static bool ParseKind(const FString& S, EArcMonsterKind& Out);
 	/** Serveur : fait apparaître un monstre, avec bonus de manche. */
-	static AArcMonster* SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float HealthMul = 1.f, float DamageMul = 1.f);
+	static AArcMonster* SpawnMonster(UWorld* W, EArcMonsterKind K, const FVector& At, float HealthMul = 1.f, float DamageMul = 1.f, ArcPack::EMood Mood = ArcPack::EMood::Chasse, TSubclassOf<AArcMonster> Class = nullptr);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
@@ -69,7 +76,31 @@ public:
 	EArcMonsterKind Kind = EArcMonsterKind::Gobelin;
 
 	float HealthMul = 1.f;
-	int32 GetXP() const { return Def(Kind).XP; }
+	/** Serveur : ses tirs ne laissent pas de flaque (renforts de la pieuvre). */
+	bool bNoPuddle = false;
+	/** Taille du corps par rapport à son espèce (serviteurs). */
+	virtual float GetBodySize() const { return 1.f; }
+	/** Temps avant que le coup armé ne parte, 0 si rien ne se prépare (serveur). */
+	float GetWindupLeft() const { return WindupLeft; }
+	virtual int32 GetXP() const { return Def(Kind).XP; }
+	virtual float GetItemChance() const { return Kind == EArcMonsterKind::Ogre ? 0.35f : 0.02f; }
+
+	/** Un monstre caché ne se vise pas tout seul et n'est pas sur la carte : il faut le trouver. */
+	UPROPERTY(Replicated)
+	bool bLurking = false;
+	virtual bool IsWorthTargeting() const override { return !bLurking; }
+	/** Sa mort termine le combat de boss (faux pour les toiles du peintre : il en réveille une autre). */
+	virtual bool EndsFight() const { return bBoss; }
+	virtual FLinearColor HitClay() const override { return Def(Kind).Color; }
+	/** Serveur : reste dans son coin, trouvé ou non sur la carte. */
+	bool IsHiding() const { return Pack.T.Mood == ArcPack::EMood::Cache; }
+	/** Serveur : il sort de sa cachette et rejoint le combat. */
+	void ComeOut() { Pack.bCalled = true; }
+
+	/** Serveur : place dans la horde, tenue par UArcPack. */
+	ArcPack::FBody Pack;
+	virtual bool FillPack();
+	void ReadPack(AArcCharacterBase* Hero);
 
 protected:
 	virtual void BuildBody();
@@ -77,16 +108,24 @@ protected:
 	virtual void PerformAttack();
 	virtual float FlyAmount() const { return 0.f; }
 	virtual void OnDied(AArcCharacterBase* Killer) override;
+	virtual bool IsArming() const override { return WindupLeft > 0.f; }
+	virtual void OnStaggered() override;
+	/** Serveur : l'annonce au sol d'un coup interruptible est posée en At, le coup part dans Seconds. Arrêté avant, elle s'efface (Tick). */
+	void Announced(const FVector& At, float Seconds);
+	/** Serveur : ce coup ne viendra plus. */
+	void DropWarning();
 	AArcCharacterBase* FindTarget(float MaxDist = 6000.f) const;
 	/** Hauteur de vol des petits ennemis volants : à portée d'épée au-dessus du sol, plus haut au-dessus de l'eau. */
 	float HoverZ() const;
+	/** Rejoint la place donnée par la horde. */
+	void Walk(float Dt);
 	void Face(const FVector& P, float Dt, float Rate = 8.f);
 
 	TWeakObjectPtr<AArcCharacterBase> Target;
 	float AttackCd = 1.f;
-	/** Chemin : prochain point à rejoindre, et de quoi repérer un monstre qui n'avance plus. */
-	FVector SteerAim = FVector::ZeroVector;
-	float SteerCd = 0.f;
+	/** Le sursaut quand il aperçoit un héros. */
+	float StartleLeft = 0.f;
+	/** De quoi repérer un monstre qui n'avance plus. */
 	FVector StuckFrom = FVector::ZeroVector;
 	float StuckTime = 0.f;
 
@@ -100,6 +139,9 @@ protected:
 	float StrikeAge = 10.f;  // temps depuis la dernière frappe (animation)
 	bool bWasWinding = false;
 	FVector LockedTarget = FVector::ZeroVector;
+	/** Où est posée l'annonce du coup en cours, et quand il part. */
+	FVector WarnAt = FVector::ZeroVector;
+	double WarnUntil = 0.0;
 	float SpecialCd = 4.f;
 	float BobPhase = 0.f;
 	float Life = 0.f;

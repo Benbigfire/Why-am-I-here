@@ -71,6 +71,21 @@
    "couleur": "#FF4C93",
    "fichier": "effets/T_Effet_Frenzy.png"
   },
+  "Haste": {
+   "nom": "Rythme",
+   "couleur": "#FFE9A8",
+   "fichier": "effets/T_Effet_Haste.png"
+  },
+  "Dancing": {
+   "nom": "Danse",
+   "couleur": "#FF9AE0",
+   "fichier": "effets/T_Effet_Dancing.png"
+  },
+  "Asleep": {
+   "nom": "Endormi",
+   "couleur": "#A8A8FF",
+   "fichier": "effets/T_Effet_Asleep.png"
+  },
   "Heal": {
    "nom": "Soin",
    "couleur": "#4FD983",
@@ -269,6 +284,170 @@
    "effets": [],
    "fichier": "sorts/T_Sort_pluie.png"
   },
+  "accord": {
+   "nom": "Accord entraînant",
+   "classe": "musicien",
+   "emplacement": 0,
+   "effets": [
+    "Haste"
+   ],
+   "fichier": "sorts/T_Sort_accord.png"
+  },
+  "notes": {
+   "nom": "Notes piquantes",
+   "classe": "musicien",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_notes.png"
+  },
+  "danse": {
+   "nom": "Danse endiablée",
+   "classe": "musicien",
+   "emplacement": 1,
+   "effets": [
+    "Dancing"
+   ],
+   "fichier": "sorts/T_Sort_danse.png"
+  },
+  "pinata": {
+   "nom": "Piñata",
+   "classe": "musicien",
+   "emplacement": 2,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_pinata.png"
+  },
+  "grito": {
+   "nom": "Grito",
+   "classe": "musicien",
+   "emplacement": 3,
+   "effets": [
+    "Marked",
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_grito.png"
+  },
+  "fiesta": {
+   "nom": "Fiesta",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Frenzy",
+    "Haste"
+   ],
+   "fichier": "sorts/T_Sort_fiesta.png"
+  },
+  "danse_macabre": {
+   "nom": "Danse macabre",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Dancing"
+   ],
+   "fichier": "sorts/T_Sort_danse_macabre.png"
+  },
+  "echo": {
+   "nom": "Écho",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_echo.png"
+  },
+  "berceuse": {
+   "nom": "Berceuse",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Asleep"
+   ],
+   "fichier": "sorts/T_Sort_berceuse.png"
+  },
+  "bolero": {
+   "nom": "Boléro",
+   "classe": "musicien",
+   "emplacement": 4,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_bolero.png"
+  },
+  "drain": {
+   "nom": "Rayon de vie",
+   "classe": "necromancien",
+   "emplacement": 0,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_drain.png"
+  },
+  "relever": {
+   "nom": "Levée des morts",
+   "classe": "necromancien",
+   "emplacement": 1,
+   "effets": [],
+   "fichier": "sorts/T_Sort_relever.png"
+  },
+  "lance_sang": {
+   "nom": "Lance de sang",
+   "classe": "necromancien",
+   "emplacement": 2,
+   "effets": [
+    "Bleeding",
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_lance_sang.png"
+  },
+  "mare_sang": {
+   "nom": "Mare de sang",
+   "classe": "necromancien",
+   "emplacement": 3,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_mare_sang.png"
+  },
+  "sacrifice": {
+   "nom": "Sacrifice",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_sacrifice.png"
+  },
+  "morsure": {
+   "nom": "Le livre croque",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_morsure.png"
+  },
+  "vol_livre": {
+   "nom": "Vol sur le livre",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_vol_livre.png"
+  },
+  "festin": {
+   "nom": "Festin des titans",
+   "classe": "necromancien",
+   "emplacement": 4,
+   "effets": [
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_festin.png"
+  },
+  "commander": {
+   "nom": "Ordre aux serviteurs (LT)",
+   "classe": "necromancien",
+   "emplacement": -1,
+   "effets": [],
+   "fichier": "sorts/T_Sort_commander.png"
+  },
   "tentacules": {
    "nom": "Appel des Profondeurs",
    "classe": "relique",
@@ -310,51 +489,403 @@
  "ameliorations": {
   "belier": {
    "sort": "charge",
-   "fichier": "sorts/T_Sort_charge.png"
+   "fichier": "ameliorations/T_Amel_belier.png"
+  },
+  "elan": {
+   "sort": "charge",
+   "fichier": "ameliorations/T_Amel_elan.png"
+  },
+  "charge_ardente": {
+   "sort": "charge",
+   "fichier": "ameliorations/T_Amel_charge_ardente.png"
   },
   "tempete_lames": {
    "sort": "tourbillon",
-   "fichier": "sorts/T_Sort_tourbillon.png"
+   "fichier": "ameliorations/T_Amel_tempete_lames.png"
+  },
+  "lames_folles": {
+   "sort": "tourbillon",
+   "fichier": "ameliorations/T_Amel_lames_folles.png"
+  },
+  "cyclone": {
+   "sort": "tourbillon",
+   "fichier": "ameliorations/T_Amel_cyclone.png"
+  },
+  "ricochet": {
+   "sort": "marteau",
+   "fichier": "ameliorations/T_Amel_ricochet.png"
+  },
+  "retour": {
+   "sort": "marteau",
+   "fichier": "ameliorations/T_Amel_retour.png"
   },
   "marteau_foudre": {
    "sort": "marteau",
-   "fichier": "sorts/T_Sort_marteau.png"
+   "fichier": "ameliorations/T_Amel_marteau_foudre.png"
   },
-  "arc_continu": {
+  "ralliement": {
+   "sort": "cri",
+   "fichier": "ameliorations/T_Amel_ralliement.png"
+  },
+  "soif_sang": {
+   "sort": "cri",
+   "fichier": "ameliorations/T_Amel_soif_sang.png"
+  },
+  "cri_givre": {
+   "sort": "cri",
+   "fichier": "ameliorations/T_Amel_cri_givre.png"
+  },
+  "arc_fourchu": {
    "sort": "chaine",
-   "fichier": "sorts/T_Sort_chaine.png"
+   "fichier": "ameliorations/T_Amel_arc_fourchu.png"
+  },
+  "surcharge": {
+   "sort": "chaine",
+   "fichier": "ameliorations/T_Amel_surcharge.png"
+  },
+  "arc_givre": {
+   "sort": "chaine",
+   "fichier": "ameliorations/T_Amel_arc_givre.png"
   },
   "deluge": {
    "sort": "orage",
-   "fichier": "sorts/T_Sort_orage.png"
+   "fichier": "ameliorations/T_Amel_deluge.png"
+  },
+  "nuage_chasseur": {
+   "sort": "orage",
+   "fichier": "ameliorations/T_Amel_nuage_chasseur.png"
+  },
+  "nuage_fidele": {
+   "sort": "orage",
+   "fichier": "ameliorations/T_Amel_nuage_fidele.png"
   },
   "sol_ardent": {
    "sort": "boule_feu",
-   "fichier": "sorts/T_Sort_boule_feu.png"
+   "fichier": "ameliorations/T_Amel_sol_ardent.png"
+  },
+  "eclats_feu": {
+   "sort": "boule_feu",
+   "fichier": "ameliorations/T_Amel_eclats_feu.png"
+  },
+  "soleil_lent": {
+   "sort": "boule_feu",
+   "fichier": "ameliorations/T_Amel_soleil_lent.png"
+  },
+  "sillage": {
+   "sort": "pas_foudre",
+   "fichier": "ameliorations/T_Amel_sillage.png"
+  },
+  "double_pas": {
+   "sort": "pas_foudre",
+   "fichier": "ameliorations/T_Amel_double_pas.png"
+  },
+  "pas_braise": {
+   "sort": "pas_foudre",
+   "fichier": "ameliorations/T_Amel_pas_braise.png"
   },
   "raz_maree": {
    "sort": "vague",
-   "fichier": "sorts/T_Sort_vague.png"
+   "fichier": "ameliorations/T_Amel_raz_maree.png"
+  },
+  "ressac": {
+   "sort": "vague",
+   "fichier": "ameliorations/T_Amel_ressac.png"
+  },
+  "vague_lumiere": {
+   "sort": "vague",
+   "fichier": "ameliorations/T_Amel_vague_lumiere.png"
   },
   "purification": {
    "sort": "priere",
-   "fichier": "sorts/T_Sort_priere.png"
+   "fichier": "ameliorations/T_Amel_purification.png"
   },
-  "marteau_percant": {
+  "armure_foi": {
+   "sort": "priere",
+   "fichier": "ameliorations/T_Amel_armure_foi.png"
+  },
+  "resurrection": {
+   "sort": "priere",
+   "fichier": "ameliorations/T_Amel_resurrection.png"
+  },
+  "priere_vengeresse": {
+   "sort": "priere",
+   "fichier": "ameliorations/T_Amel_priere_vengeresse.png"
+  },
+  "trio_sacre": {
    "sort": "marteau_sacre",
-   "fichier": "sorts/T_Sort_marteau_sacre.png"
+   "fichier": "ameliorations/T_Amel_trio_sacre.png"
+  },
+  "jugement": {
+   "sort": "marteau_sacre",
+   "fichier": "ameliorations/T_Amel_jugement.png"
+  },
+  "orbite": {
+   "sort": "marteau_sacre",
+   "fichier": "ameliorations/T_Amel_orbite.png"
+  },
+  "sanctuaire_errant": {
+   "sort": "sanctuaire",
+   "fichier": "ameliorations/T_Amel_sanctuaire_errant.png"
+  },
+  "dernier_jugement": {
+   "sort": "sanctuaire",
+   "fichier": "ameliorations/T_Amel_dernier_jugement.png"
+  },
+  "bastion": {
+   "sort": "sanctuaire",
+   "fichier": "ameliorations/T_Amel_bastion.png"
   },
   "salve_givre": {
    "sort": "givre",
-   "fichier": "sorts/T_Sort_givre.png"
+   "fichier": "ameliorations/T_Amel_salve_givre.png"
+  },
+  "echo_givre": {
+   "sort": "givre",
+   "fichier": "ameliorations/T_Amel_echo_givre.png"
+  },
+  "trait_orage": {
+   "sort": "givre",
+   "fichier": "ameliorations/T_Amel_trait_orage.png"
+  },
+  "grappe": {
+   "sort": "explosive",
+   "fichier": "ameliorations/T_Amel_grappe.png"
   },
   "napalm": {
    "sort": "explosive",
-   "fichier": "sorts/T_Sort_explosive.png"
+   "fichier": "ameliorations/T_Amel_napalm.png"
+  },
+  "aspirante": {
+   "sort": "explosive",
+   "fichier": "ameliorations/T_Amel_aspirante.png"
+  },
+  "trois_nappes": {
+   "sort": "huile",
+   "fichier": "ameliorations/T_Amel_trois_nappes.png"
   },
   "incendiaire": {
    "sort": "huile",
-   "fichier": "sorts/T_Sort_huile.png"
+   "fichier": "ameliorations/T_Amel_incendiaire.png"
+  },
+  "venin": {
+   "sort": "huile",
+   "fichier": "ameliorations/T_Amel_venin.png"
+  },
+  "averse_errante": {
+   "sort": "pluie",
+   "fichier": "ameliorations/T_Amel_averse_errante.png"
+  },
+  "pluie_chasse": {
+   "sort": "pluie",
+   "fichier": "ameliorations/T_Amel_pluie_chasse.png"
+  },
+  "pluie_feu": {
+   "sort": "pluie",
+   "fichier": "ameliorations/T_Amel_pluie_feu.png"
+  },
+  "bis": {
+   "sort": "danse",
+   "fichier": "ameliorations/T_Amel_bis.png"
+  },
+  "danse_errante": {
+   "sort": "danse",
+   "fichier": "ameliorations/T_Amel_danse_errante.png"
+  },
+  "chenille": {
+   "sort": "danse",
+   "fichier": "ameliorations/T_Amel_chenille.png"
+  },
+  "bonbons": {
+   "sort": "pinata",
+   "fichier": "ameliorations/T_Amel_bonbons.png"
+  },
+  "deux_pinatas": {
+   "sort": "pinata",
+   "fichier": "ameliorations/T_Amel_deux_pinatas.png"
+  },
+  "pinata_piment": {
+   "sort": "pinata",
+   "fichier": "ameliorations/T_Amel_pinata_piment.png"
+  },
+  "courage": {
+   "sort": "grito",
+   "fichier": "ameliorations/T_Amel_courage.png"
+  },
+  "echo_montagne": {
+   "sort": "grito",
+   "fichier": "ameliorations/T_Amel_echo_montagne.png"
+  },
+  "a_tue_tete": {
+   "sort": "grito",
+   "fichier": "ameliorations/T_Amel_a_tue_tete.png"
+  },
+  "buffet": {
+   "sort": "fiesta",
+   "fichier": "ameliorations/T_Amel_buffet.png"
+  },
+  "fanfare": {
+   "sort": "fiesta",
+   "fichier": "ameliorations/T_Amel_fanfare.png"
+  },
+  "piste_folle": {
+   "sort": "fiesta",
+   "fichier": "ameliorations/T_Amel_piste_folle.png"
+  },
+  "cortege": {
+   "sort": "danse_macabre",
+   "fichier": "ameliorations/T_Amel_cortege.png"
+  },
+  "chant_coq": {
+   "sort": "danse_macabre",
+   "fichier": "ameliorations/T_Amel_chant_coq.png"
+  },
+  "bal_vampires": {
+   "sort": "danse_macabre",
+   "fichier": "ameliorations/T_Amel_bal_vampires.png"
+  },
+  "oreille_fine": {
+   "sort": "echo",
+   "fichier": "ameliorations/T_Amel_oreille_fine.png"
+  },
+  "double_reponse": {
+   "sort": "echo",
+   "fichier": "ameliorations/T_Amel_double_reponse.png"
+  },
+  "a_toi": {
+   "sort": "echo",
+   "fichier": "ameliorations/T_Amel_a_toi.png"
+  },
+  "sommeil_plomb": {
+   "sort": "berceuse",
+   "fichier": "ameliorations/T_Amel_sommeil_plomb.png"
+  },
+  "doux_reves": {
+   "sort": "berceuse",
+   "fichier": "ameliorations/T_Amel_doux_reves.png"
+  },
+  "cauchemar": {
+   "sort": "berceuse",
+   "fichier": "ameliorations/T_Amel_cauchemar.png"
+  },
+  "reprise": {
+   "sort": "bolero",
+   "fichier": "ameliorations/T_Amel_reprise.png"
+  },
+  "coup_final": {
+   "sort": "bolero",
+   "fichier": "ameliorations/T_Amel_coup_final.png"
+  },
+  "bolero_ardent": {
+   "sort": "bolero",
+   "fichier": "ameliorations/T_Amel_bolero_ardent.png"
+  },
+  "legion": {
+   "sort": "relever",
+   "fichier": "ameliorations/T_Amel_legion.png"
+  },
+  "heros_dechu": {
+   "sort": "relever",
+   "fichier": "ameliorations/T_Amel_heros_dechu.png"
+  },
+  "archers_os": {
+   "sort": "relever",
+   "fichier": "ameliorations/T_Amel_archers_os.png"
+  },
+  "trident_sang": {
+   "sort": "lance_sang",
+   "fichier": "ameliorations/T_Amel_trident_sang.png"
+  },
+  "soif_sans_fin": {
+   "sort": "lance_sang",
+   "fichier": "ameliorations/T_Amel_soif_sans_fin.png"
+  },
+  "lance_os": {
+   "sort": "lance_sang",
+   "fichier": "ameliorations/T_Amel_lance_os.png"
+  },
+  "mare_fidele": {
+   "sort": "mare_sang",
+   "fichier": "ameliorations/T_Amel_mare_fidele.png"
+  },
+  "geyser_sang": {
+   "sort": "mare_sang",
+   "fichier": "ameliorations/T_Amel_geyser_sang.png"
+  },
+  "mare_peste": {
+   "sort": "mare_sang",
+   "fichier": "ameliorations/T_Amel_mare_peste.png"
+  },
+  "eclats_os": {
+   "sort": "sacrifice",
+   "fichier": "ameliorations/T_Amel_eclats_os.png"
+  },
+  "retour_tombe": {
+   "sort": "sacrifice",
+   "fichier": "ameliorations/T_Amel_retour_tombe.png"
+  },
+  "offrande": {
+   "sort": "sacrifice",
+   "fichier": "ameliorations/T_Amel_offrande.png"
+  },
+  "triple_croc": {
+   "sort": "morsure",
+   "fichier": "ameliorations/T_Amel_triple_croc.png"
+  },
+  "glouton": {
+   "sort": "morsure",
+   "fichier": "ameliorations/T_Amel_glouton.png"
+  },
+  "livre_fugueur": {
+   "sort": "morsure",
+   "fichier": "ameliorations/T_Amel_livre_fugueur.png"
+  },
+  "vol_long": {
+   "sort": "vol_livre",
+   "fichier": "ameliorations/T_Amel_vol_long.png"
+  },
+  "pique": {
+   "sort": "vol_livre",
+   "fichier": "ameliorations/T_Amel_pique.png"
+  },
+  "vol_peste": {
+   "sort": "vol_livre",
+   "fichier": "ameliorations/T_Amel_vol_peste.png"
+  },
+  "grand_appetit": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_grand_appetit.png"
+  },
+  "longue_digestion": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_longue_digestion.png"
+  },
+  "titan_matriarche": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_matriarche.png"
+  },
+  "titan_micacael": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_micacael.png"
+  },
+  "titan_forge": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_forge.png"
+  },
+  "titan_conservateur": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_conservateur.png"
+  },
+  "titan_vorgath": {
+   "sort": "festin",
+   "fichier": "ameliorations/T_Amel_titan_vorgath.png"
+  },
+  "double_glas": {
+   "sort": "glas",
+   "fichier": "ameliorations/T_Amel_double_glas.png"
+  },
+  "double_tonnerre": {
+   "sort": "tonnerre",
+   "fichier": "ameliorations/T_Amel_double_tonnerre.png"
   },
   "vigueur": {
    "nom": "Vigueur",
@@ -405,6 +936,20 @@
    "touche": "portraits/T_Portrait_archer_touche.png",
    "content": "portraits/T_Portrait_archer_content.png",
    "mort": "portraits/T_Portrait_archer_mort.png"
+  },
+  "necromancien": {
+   "couleur": "#38C878",
+   "neutre": "portraits/T_Portrait_necromancien.png",
+   "touche": "portraits/T_Portrait_necromancien_touche.png",
+   "content": "portraits/T_Portrait_necromancien_content.png",
+   "mort": "portraits/T_Portrait_necromancien_mort.png"
+  },
+  "musicien": {
+   "couleur": "#F0A030",
+   "neutre": "portraits/T_Portrait_musicien.png",
+   "touche": "portraits/T_Portrait_musicien_touche.png",
+   "content": "portraits/T_Portrait_musicien_content.png",
+   "mort": "portraits/T_Portrait_musicien_mort.png"
   }
  },
  "geometrie": {

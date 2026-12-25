@@ -5,7 +5,9 @@
 #include "ArcCouch.h"
 #include "ArcAbilities.h"
 #include "ArcGameState.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
+#include "ArcSkill.h"
 #include "ArcStatusComponent.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -40,12 +42,6 @@ namespace
 		Out.A = 1.f;
 		return Out;
 	}
-
-	FString UiSeconds(float S)
-	{
-		if (FMath::IsNearlyEqual(S, FMath::RoundToFloat(S), 0.05f)) return FString::Printf(TEXT("%.0f %s"), S, S < 1.5f ? TEXT("seconde") : TEXT("secondes"));
-		return FString::Printf(TEXT("%.1f %s"), S, S < 2.f ? TEXT("seconde") : TEXT("secondes")).Replace(TEXT("."), TEXT(","));
-	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -56,7 +52,7 @@ UTexture2D* AArcHUD::Tex(FName Name)
 {
 	if (const TObjectPtr<UTexture2D>* Found = Textures.Find(Name)) return *Found;
 	UTexture2D* T = nullptr;
-	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu") })
+	for (const TCHAR* Dir : { TEXT("Icones"), TEXT("ATH"), TEXT("Menu"), TEXT("Boss") })
 	{
 		const FString N = Name.ToString();
 		T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Arc/%s/%s.%s"), Dir, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -69,9 +65,51 @@ UTexture2D* AArcHUD::Tex(FName Name)
 void AArcHUD::Tile(UTexture2D* T, float X, float Y, float W, float H, const FLinearColor& C, const FBox2D& Uv)
 {
 	if (!T || !T->GetResource() || W <= 0.f || H <= 0.f) return;
-	FCanvasTileItem It(FVector2D(X, Y), T->GetResource(), FVector2D(W, H), Uv.Min, Uv.Max, C);
+	FCanvasTileItem It(FVector2D(Shift.X(X), Shift.Y(Y)), T->GetResource(), FVector2D(W * Shift.S, H * Shift.S), Uv.Min, Uv.Max, C);
 	It.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(It);
+}
+
+void AArcHUD::DrawRect(const FLinearColor& C, float X, float Y, float W, float H)
+{
+	Super::DrawRect(C, Shift.X(X), Shift.Y(Y), W * Shift.S, H * Shift.S);
+}
+
+void AArcHUD::DrawLine(float X0, float Y0, float X1, float Y1, const FLinearColor& C, float Thick)
+{
+	Super::DrawLine(Shift.X(X0), Shift.Y(Y0), Shift.X(X1), Shift.Y(Y1), C, Thick * Shift.S);
+}
+
+ArcAth::FScreen AArcHUD::AthScreen() const
+{
+	ArcAth::FScreen Sc;
+	Sc.Wide = ArcAth::High * Canvas->ClipX / Canvas->ClipY; // pas U : les panneaux et les fiches le changent en route
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	Sc.bCouch = Couch && Couch->IsActive();
+	Sc.Seats = Sc.bCouch && !Couch->IsSplit() ? FMath::Max(1, Couch->Controllers().Num()) : 1;
+	return Sc;
+}
+
+ArcAth::FPlace AArcHUD::PlaceOf(ArcAth::EPiece What, int32 Seat) const
+{
+	ArcAth::FPlace P = ArcAth::Place(What, ArcAth::Layout().Of[What], AthScreen(), Seat);
+	const float Full = Canvas->ClipY / ArcAth::High;
+	P.Tx *= Full;
+	P.Ty *= Full;
+	return P;
+}
+
+FBox2D AArcHUD::BoxOf(ArcAth::EPiece What, int32 Seat) const
+{
+	const ArcAth::FRect R = ArcAth::Box(What, AthScreen(), Seat);
+	const float Full = Canvas->ClipY / ArcAth::High;
+	return FBox2D(FVector2D(R.X0, R.Y0) * Full, FVector2D(R.X1, R.Y1) * Full);
+}
+
+float AArcHUD::KeepInside(float Cx, float Half) const
+{
+	const float Left = Shift.BackX(0.f) + Half, Right = Shift.BackX(Canvas->ClipX) - Half;
+	return Left > Right ? (Left + Right) * 0.5f : FMath::Clamp(Cx, Left, Right);
 }
 
 void AArcHUD::Piece(const TCHAR* Name, float X, float Y, float W, float H, const FLinearColor& C, float V0, float V1)
@@ -125,6 +163,11 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Menu.ttf");
 		return IFileManager::Get().FileExists(*Own) ? Own : Heavy;
 	}();
+	// agrandi ou réduit par le joueur : la police change de corps, le texte reste net
+	X = Shift.X(X);
+	CenterY = Shift.Y(CenterY);
+	Px *= Shift.S;
+	MaxW *= Shift.S;
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	FSlateFontInfo Font(bLight ? Light : bMenuFont ? Menu : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
 	FVector2D Size(Measure->Measure(S, Font));
@@ -142,7 +185,7 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 	It.Font = GEngine->GetMediumFont(); // sans lui, Unreal ne dessine rien ; la police affichée reste Font
 	It.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(It);
-	return Size;
+	return Size / Shift.S;
 }
 
 float AArcHUD::Paragraph(const FString& S, float CenterX, float Y, float W, float Px, const FLinearColor& C, int32 MaxLines, float Align)
@@ -191,6 +234,16 @@ void AArcHUD::Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FL
 
 void AArcHUD::Key(const FString& S, float Cx, float Cy, float Scale)
 {
+	const TCHAR* Drawn = nullptr;
+	const TCHAR* Spelled = nullptr;
+	if (ArcPad::Symbol(S, Drawn, Spelled))
+	{
+		// croix, rond, carré, triangle ; en toutes lettres tant que les images ne sont pas importées
+		const float D = 46.f * Scale * U;
+		if (Tex(FName(*(FString(TEXT("T_Ath_")) + Drawn)))) Piece(Drawn, Cx - D * 0.5f, Cy - D * 0.5f, D, D);
+		else Key(Spelled, Cx, Cy, Scale);
+		return;
+	}
 	const bool bWide = S.Len() > 2;
 	const float W = (bWide ? 78.f : 44.f) * Scale * U, H = 38.f * Scale * U;
 	Piece(bWide ? TEXT("touche_large") : TEXT("touche"), Cx - W * 0.5f, Cy - H * 0.5f, W, H);
@@ -210,6 +263,12 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 	if (Def)
 	{
 		// le visage réagit : coup reçu, niveau gagné, mort
+		if (PortraitsOf != Def->Id)
+		{
+			// tous les visages d'avance : chargé au moment de s'en servir, le premier laissait le cadre vide
+			PortraitsOf = Def->Id;
+			for (const TCHAR* M : { TEXT(""), TEXT("_mort"), TEXT("_touche"), TEXT("_content") }) Tex(FName(*(TEXT("T_Portrait_") + Def->Id.ToString() + M)));
+		}
 		if (Me->GetLevel() > LastLevel && LastLevel > 0) HappyLeft = 2.f;
 		LastLevel = Me->GetLevel();
 		HappyLeft = FMath::Max(0.f, HappyLeft - Dt);
@@ -237,28 +296,35 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 	Say(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Me->GetHealth()), FMath::CeilToInt(Me->GetMaxHealth())), Bx + 150 * U, By + 24 * U, 25.f * U, UiBone, 0.5f, true);
 
 	const float Ey = By + 54.f * U;
-	Piece(TEXT("barre_xp"), Bx, Ey, 300.f * U, 34.f * U);
-	Fill(Bx + 7 * U, Ey + 6 * U, 286.f * U, 22.f * U, Me->GetXPPct(), UiLime);
-	Say(FString::Printf(TEXT("%d / %d XP"), Me->GetXP(), Me->XPToNext()), Bx + 150 * U, Ey + 17 * U, 19.f * U, UiBone, 0.5f, true);
+	Piece(TEXT("barre_xp"), Bx, Ey, 300.f * U, 20.f * U);
+	Fill(Bx + 5 * U, Ey + 4 * U, 290.f * U, 12.f * U, Me->GetXPPct(), UiLime);
 
 	Piece(TEXT("niveau"), 184.f * U, 158.f * U, 66.f * U, 66.f * U);
 	Say(FString::FromInt(Me->GetLevel()), 217.f * U, 191.f * U, 32.f * U, UiBone, 0.5f, true);
 
-	// effets en cours : logo, nom, une bille par seconde restante
-	float Sy = Ey + 62.f * U;
+	// sous les reliques, toujours là : la touche qui dit ce qu'on porte et ce que font ses sorts
+	if (!IsSheetOpen(Me))
+	{
+		const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
+		Key(PC && PC->IsUsingGamepad() ? TEXT(">") : TEXT("C"), 276.f * U, 176.f * U, 0.66f);
+		Say(TEXT("Ta fiche"), 297.f * U, 176.f * U, 19.f * U, UiSoft, 0.f, true);
+	}
+
+	// effets en cours : un logo et ses secondes, côte à côte
+	float Sy = Ey + 52.f * U;
+	float Sx = 58.f * U;
 	if (UArcStatusComponent* St = Me->GetStatus())
 	{
 		for (const FArcStatusEntry& E : St->GetAll())
 		{
 			const float Rem = St->Remaining(E.Type);
-			if (Rem <= 0.f || (E.Type == EArcStatus::Wet && Me->IsInWater())) continue;
+			if (Rem <= 0.f || !Arc::HasIcon(E.Type) || (E.Type == EArcStatus::Wet && Me->IsInWater())) continue;
 			const FLinearColor C = Arc::StatusUiColor(E.Type);
-			Icon(FName(*Arc::StatusIcon(E.Type)), 58.f * U, Sy, 46.f * U, C);
-			Say(Arc::StatusName(E.Type), 88.f * U, Sy - 11 * U, 21.f * U, C, 0.f, true);
-			const int32 Left = FMath::CeilToInt32(Rem);
-			Balls(89.f * U, Sy + 13 * U, 13.f * U, FMath::Min(Left, 10), FMath::Min(Left, 10), C);
-			Sy += 54.f * U;
+			Icon(FName(*Arc::StatusIcon(E.Type)), Sx, Sy, 46.f * U, C);
+			Say(FString::FromInt(FMath::CeilToInt32(Rem)), Sx + 17 * U, Sy + 17 * U, 21.f * U, UiBone, 0.5f, true);
+			Sx += 54.f * U;
 		}
+		if (Sx > 60.f * U) Sy += 48.f * U;
 	}
 	if (Me->IsInDeepWater())
 	{
@@ -290,10 +356,17 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 
 	if (bPad)
 	{
-		Key(TEXT("A"), Mx - 338 * U, Cy + 72.f * U);
-		Say(TEXT("Roulade"), Mx - 338 * U, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
-		if (Me->IsAutoCasting()) Say(TEXT("Sorts automatiques"), Mx, Cy - 116 * U, 23.f * U, UiGold, 0.5f, true);
+		const float Rx = Mx - (ArcSkill::Has(*Me) ? 488.f : 338.f) * U; // la compétence de classe prend la place voisine
+		if (HelpAge < 30.f)
+		{
+			// le temps de l'apprendre
+			Key(ArcPad::Key(PC, TEXT("A")), Rx, Cy + 72.f * U);
+			Say(TEXT("Roulade"), Rx, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
+		}
+		if (Me->IsAutoCasting()) Say(TEXT("AUTO"), Mx + 204 * U, Cy - 87 * U, 19.f * U, UiGold, 0.f, true);
 	}
+
+	DrawGuard(Me, Mx - 363 * U, Cy, 74.f * U, bPad, 72.f * U, 1.f);
 
 	ReadyPop.SetNumZeroed(ArcData::NumSlots);
 	WasReady.SetNumZeroed(ArcData::NumSlots);
@@ -310,7 +383,7 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 		}
 		const FArcAbility& A = K.Abilities[i];
 		const float Cd = Me->GetCooldownLeft(i);
-		const bool bNoRes = Me->GetResource() < A.Cost;
+		const bool bNoRes = !Me->CanPay(A);
 		const bool bReady = Cd <= 0.f;
 		if (bReady && !WasReady[i] && A.Cooldown > 1.f) ReadyPop[i] = 1.f; // le sort revient : la case fait un petit bond
 		WasReady[i] = bReady;
@@ -343,177 +416,6 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 			const int32 At = E.IndexOfByPredicate([](const FArcEffectInfo& X) { return X.Icon != TEXT("Heal"); });
 			if (At != INDEX_NONE) Icon(E[At].Icon, Cx + 46 * U, Cy - 44 * U, 46.f * U, E[At].Color);
 		}
-		Key(bPad ? Pads[i] : Keys[i], Cx, Cy + 72.f * U);
+		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(Keys[i]), Cx, Cy + 72.f * U);
 	}
-}
-
-// ------------------------------------------------------------------------------------------------
-// Cartes
-// ------------------------------------------------------------------------------------------------
-
-void AArcHUD::DrawEffect(const FArcEffectInfo& E, float X, float Y)
-{
-	Piece(TEXT("effet"), X, Y, 364.f * U, 88.f * U);
-	Icon(E.Icon, X + 46 * U, Y + 44 * U, 74.f * U, E.Color);
-	const float Tx = X + 92.f * U, W = 258.f * U;
-	if (E.Seconds > 0.f)
-	{
-		Say(E.Name, Tx, Y + 20 * U, 26.f * U, E.Color, 0.f, false, W);
-		Say(E.Text, Tx, Y + 44 * U, 19.f * U, UiSoft, 0.f, false, W, true);
-		const int32 N = FMath::Clamp(FMath::RoundToInt32(E.Seconds), 1, 10); // une bille = une seconde
-		const float D = N > 8 ? 11.f : 14.f;
-		Balls(Tx + 2 * U, Y + 68 * U, D * U, N, N, E.Color);
-		Say(UiSeconds(E.Seconds), Tx + (12 + N * D * 1.28f) * U, Y + 68 * U, 18.f * U, UiBone, 0.f, false, W - (12 + N * D * 1.28f) * U, true);
-	}
-	else
-	{
-		Say(E.Name, Tx, Y + 21 * U, 26.f * U, E.Color, 0.f, false, W);
-		Paragraph(E.Text, Tx, Y + 45 * U, W, 18.f * U, UiSoft, 2, 0.f);
-	}
-}
-
-void AArcHUD::DrawCard(const FArcCard& C, float X, float Y, bool bHover, const FString& KeyName, FName Badge)
-{
-	const float W = 440.f * U, Mx = X + W * 0.5f;
-	if (bHover) Piece(TEXT("carte_or"), X - 14 * U, Y - 14 * U, 468.f * U, 748.f * U);
-	Piece(TEXT("carte"), X, Y, W, 720.f * U);
-	Piece(TEXT("illustration"), X + 24 * U, Y + 24 * U, 392.f * U, 200.f * U, UiPlate(C.Color));
-	const bool bPortrait = C.Icon.ToString().StartsWith(TEXT("T_Portrait_"));
-	Icon(C.Icon, Mx, Y + 124 * U, (bPortrait ? 268.f : 186.f) * U, C.Color);
-	if (!Badge.IsNone()) Icon(Badge, Mx + 84 * U, Y + 176 * U, 84.f * U, C.Color);
-
-	Piece(TEXT("texte"), X + 20 * U, Y + 240 * U, 400.f * U, 402.f * U);
-	Say(C.Name, Mx, Y + 280 * U, 38.f * U, UiBone, 0.5f, false, 366.f * U);
-	Say(C.Kind, Mx, Y + 314 * U, 22.f * U, UiGold, 0.5f, false, 366.f * U);
-	if (C.Numbers.IsEmpty() && C.Effects.Num() == 0) Paragraph(C.Desc, Mx, Y + 440 * U, 340.f * U, 34.f * U, UiBone, 3, 0.5f); // simple bonus : une phrase, en grand
-	else Paragraph(C.Desc, Mx, Y + 350 * U, 362.f * U, 23.f * U, UiSoft, 2, 0.5f);
-	Say(C.Numbers, Mx, Y + 412 * U, 23.f * U, UiBone, 0.5f, false, 366.f * U);
-	const int32 N = FMath::Min(2, C.Effects.Num());
-	for (int32 i = 0; i < N; ++i) DrawEffect(C.Effects[i], X + 38 * U, Y + (N == 1 ? 484.f : 438.f + i * 98.f) * U);
-	if (!KeyName.IsEmpty()) Key(KeyName, Mx, Y + 680 * U, 1.15f);
-}
-
-int32 AArcHUD::DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top)
-{
-	const AArcPlayerController* PC = MenuController();
-	const bool bPad = PC && PC->IsUsingGamepad();
-	const int32 N = Cards.Num();
-	// quatre cartes tiennent aussi sur un écran 16:9 : elles sont alors un peu plus petites
-	const float Full = N * 440.f + (N - 1) * 50.f;
-	const float Fit = FMath::Min(1.f, (Canvas->ClipX / U - 60.f) / Full);
-	const float OldU = U;
-	U *= Fit;
-	const float Y0 = Top * OldU + (1.f - Fit) * 360.f * OldU;
-
-	float Mx = -1.f, My = -1.f;
-	if (PlayerOwner && !bPad) PlayerOwner->GetMousePosition(Mx, My);
-	int32 Over = INDEX_NONE;
-	HoverLift.SetNumZeroed(N);
-	const float Age = float(FPlatformTime::Seconds() - MenuSince);
-	if (bPad) Over = FMath::Clamp(PC->GetPadCard(), 0, FMath::Max(0, N - 1));
-	for (int32 i = 0; i < N; ++i)
-	{
-		const float X = Canvas->ClipX * 0.5f + (-Full * 0.5f + i * 490.f) * U;
-		if (Mx >= X && Mx <= X + 440 * U && My >= Y0 && My <= Y0 + 720 * U) Over = i;
-		if (ForcedCard == i) Over = i;
-	}
-	for (int32 i = 0; i < N; ++i)
-	{
-		const float X = Canvas->ClipX * 0.5f + (-Full * 0.5f + i * 490.f) * U;
-		HoverLift[i] = FMath::FInterpTo(HoverLift[i], Over == i ? 1.f : 0.f, MenuDt, 14.f);
-		// arrivée : chaque carte monte et dépasse un peu avant de se poser
-		const float T = FMath::Clamp((Age - i * 0.07f) / 0.38f, 0.f, 1.f);
-		const float Back = 1.f + 2.2f * FMath::Pow(T - 1.f, 3.f) + 1.2f * FMath::Pow(T - 1.f, 2.f);
-		const float Y = Y0 + (1.f - Back) * 760.f * U - HoverLift[i] * 16.f * U;
-		DrawCard(Cards[i], X, Y, Over == i, !bPad ? FString::FromInt(i + 1) : Over == i ? FString(TEXT("A")) : FString(), Badges.IsValidIndex(i) ? Badges[i] : NAME_None);
-	}
-	U = OldU;
-	return Over;
-}
-
-void AArcHUD::DrawMenus(AArcHero* Me)
-{
-	const double Real = FPlatformTime::Seconds();
-	MenuDt = MenuLast > 0.0 ? FMath::Min(0.1f, float(Real - MenuLast)) : 0.f;
-	MenuLast = Real;
-	const TArray<FName>& Offers = Me->GetOffers();
-	const bool bClass = Me->NeedsClassChoice();
-	const bool bOpen = bClass || Offers.Num() > 0;
-	if (bOpen && (!bMenuOpen || Offers != MenuOffers || bClass != bMenuClass || MenuOwner.Get() != Me))
-	{
-		MenuOwner = Me;
-		MenuSince = Real;
-		if (AArcPlayerController* Chooser = MenuController()) Chooser->ResetPadCard();
-		MenuOffers = Offers;
-		bMenuClass = bClass;
-		MenuCards.Reset();
-		MenuBadges.Reset();
-		if (bClass)
-		{
-			for (const FArcClassDef& C : ArcData::Classes())
-			{
-				FArcCard Card;
-				Card.Name = C.Name;
-				Card.Kind = FString::Printf(TEXT("%.0f vie, %.0f %s"), C.Health, C.Resource, *C.ResourceName.ToLower());
-				Card.Desc = C.Desc;
-				Card.Numbers = TEXT("Tes deux premiers sorts");
-				Card.Icon = FName(*(TEXT("T_Portrait_") + C.Id.ToString()));
-				Card.Color = C.Color;
-				for (const FName& Id : C.Start)
-				{
-					if (const FArcAbility* A = ArcData::FindSpell(C.Id, Id)) Card.Effects.Add({ FName(*(TEXT("T_Sort_") + Id.ToString())), A->Name, A->Desc, A->Color, 0.f });
-				}
-				MenuCards.Add(Card);
-			}
-		}
-		else
-		{
-			for (int32 i = 0; i < Offers.Num(); ++i)
-			{
-				MenuCards.Add(Me->DescribeOffer(i));
-				const bool bElement = FArcOffer::Unpack(Offers[i]).Type == EArcOffer::Element;
-				MenuBadges.Add(bElement && MenuCards.Last().Effects.Num() > 0 ? MenuCards.Last().Effects[0].Icon : NAME_None);
-			}
-		}
-	}
-	bMenuOpen = bOpen;
-	HoverCard = INDEX_NONE;
-	const float Mx = Canvas->ClipX * 0.5f;
-	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
-	if (!bOpen)
-	{
-		// un autre joueur choisit : on sait pourquoi le jeu est arrêté
-		TArray<FString> Who;
-		for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) if (*It != Me && It->IsChoosing()) Who.Add(It->GetDisplayName());
-		if (Who.Num() == 0 || !GetWorld()->IsPaused()) return;
-		Piece(TEXT("bandeau"), Mx - 380 * U, 250 * U, 760.f * U, 96.f * U);
-		const FString S = FString::Join(Who, TEXT(", ")) + (Who.Num() > 1 ? TEXT(" choisissent leur capacité") : TEXT(" choisit sa capacité"));
-		Say(S, Mx, 285 * U, 32.f * U, UiBone, 0.5f, false, 700.f * U);
-		if (G && G->ChoiceSeconds > 0) Say(FString::Printf(TEXT("Le jeu reprend dans %d s au plus tard"), G->ChoiceSeconds), Mx, 320 * U, 21.f * U, UiSoft, 0.5f, false, 700.f * U, true);
-		return;
-	}
-
-	const float A = FMath::Clamp(float(Real - MenuSince) * 5.f, 0.f, 1.f);
-	DrawRect(FLinearColor(0.004f, 0.002f, 0.007f, 0.8f * A), 0, 0, Canvas->ClipX, Canvas->ClipY);
-	const UArcCouch* Couch = UArcCouch::Get(this);
-	if (Couch && Couch->IsActive()) Say(Me->GetDisplayName(), Mx, 38 * U, 40.f * U, Me->GetPlayerColor(), 0.5f, true); // chacun son tour
-	Say(bClass ? TEXT("Sélectionne ton héros") : TEXT("Sélectionne ta capacité"), Mx, 96 * U, 68.f * U, UiBone, 0.5f, true);
-	FString Sub;
-	if (!bClass)
-	{
-		Sub = Me->GetLevel() >= ArcData::ThirdSpellLevel && Me->NumSpells() < ArcData::MaxSpells
-			? FString(TEXT("Ton 3e sort est débloqué !")) : FString::Printf(TEXT("Niveau %d"), Me->GetLevel());
-		if (G && G->ChoiceSeconds > 0) Sub += FString::Printf(TEXT("  Encore %d s pour choisir"), G->ChoiceSeconds);
-	}
-	Say(Sub, Mx, 154 * U, 29.f * U, UiGold, 0.5f, true);
-	HoverCard = DrawCards(MenuCards, MenuBadges, 206.f);
-	const AArcPlayerController* PC = MenuController();
-	const FString Help = PC && PC->IsUsingGamepad() ? FString(TEXT("Stick gauche : changer de carte    A : choisir"))
-		: FString::Printf(TEXT("Clique sur une carte ou appuie sur %s"), MenuCards.Num() > 3 ? TEXT("1, 2, 3 ou 4") : TEXT("1, 2 ou 3"));
-	Say(Help, Mx, Canvas->ClipY - 74 * U, 27.f * U, UiBone, 0.5f, true, 0.f, true);
-}
-
-bool AArcHUD::MenuReady() const
-{
-	return !bMenuOpen || FPlatformTime::Seconds() - MenuSince > 0.6;
 }

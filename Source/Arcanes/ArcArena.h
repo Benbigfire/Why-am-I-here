@@ -1,7 +1,8 @@
 // L'étage de la tour, construit en code au lancement (aucune carte à créer).
-// Le plan vient de ArcMapCore (génération sans Unreal, vérifiable avec Outils/ApercuMap) : cinq étages ronds d'une
-// quarantaine de mètres, du bassin de la pieuvre au fond jusqu'au sommet à ciel ouvert où attend le dragon.
-// Chaque étage est plat ; l'eau n'est qu'une marche de 32 cm où tout le monde a pied et peut se battre.
+// Le plan vient de ArcMapCore (génération sans Unreal, vérifiable avec Outils/ApercuMap) : cinq étages, du bassin
+// de la pieuvre au fond jusqu'au sommet à ciel ouvert où attend le dragon. Chaque étage est un anneau de salles plates,
+// chacune quelques marches plus haut que la précédente, le boss dans la dernière ; une grille s'ouvre quand la salle est
+// nettoyée. L'eau n'est qu'une marche de 24 cm où tout le monde a pied et peut se battre.
 // Chaque partie tire sa graine : l'étage change à chaque fois, mais il est identique chez tous les joueurs.
 #pragma once
 
@@ -9,6 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "ArcArena.generated.h"
 
+namespace ArcMap { struct FMap; class FNav; }
 class UInstancedStaticMeshComponent;
 class UArcModel;
 class UPointLightComponent;
@@ -52,19 +54,47 @@ public:
 	/** Demi-côté du carré qui contient la map. */
 	static float MapExtent();
 	static bool IsInside(const FVector& P);
+	/** Salle où se joue une manche (0 à 3 : combats, 4 : boss). */
+	static int32 RoomOf(int32 Round);
+	/** Salle de ce point (0 à 4, ou 5 : la cage du grand escalier). */
+	static int32 RoomAt(const FVector& P);
+	/** Salle en cours : Safe n'en sort plus. -1 : aucune (cinématique d'ouverture). */
+	static void LockRoom(int32 Room);
+	/** Salle en cours, -1 pendant la cinématique d'ouverture. */
+	static int32 LockedRoom();
+	static bool Holds(int32 Room, const FVector& P, float Radius);
+	/** Hauteur du sol sec sous ce point, marches comprises. */
+	static float FloorHeight(const FVector& P);
 	/** Point de la map le plus proche où un corps de ce rayon tient debout (garde Z). */
 	static FVector Safe(const FVector& P, float Radius);
 	/** Où marcher tout de suite pour aller de From à To en contournant murs et piliers. */
 	static FVector Steer(const FVector& From, const FVector& To, float Radius);
 
-	static TArray<FVector> MonsterSpawns();
-	static TArray<FVector> WaterSpawns();
+	/** Plan et chemins de l'étage, pour les calculs de groupe (ArcPackCore). */
+	static const ArcMap::FMap& Plan();
+	static ArcMap::FNav& Nav();
+
+	static TArray<FVector> MonsterSpawns(int32 Room);
+	static TArray<FVector> WaterSpawns(int32 Room);
 	static TArray<FVector> OilSpots();
-	static FVector HeroSpawn(int32 Index);
+	/** Arrivée d'un héros dans une salle. */
+	static FVector HeroSpawn(int32 Index, int32 Room = 0);
 	static FVector PoolCenter();
-	static FVector LootCenter();
+	/** Où tombe le butin d'une salle, près de sa sortie. */
+	static FVector LootCenter(int32 Room);
+	static FVector BossSpot();
+	/** Devant la petite porte par où l'on quitte cette salle. */
+	static FVector GateSpot(int32 Gate);
+	static bool AtGate(int32 Gate, const FVector& P);
+	/** De la porte vers la salle, unitaire. */
+	static FVector GateSide(int32 Gate);
+	/** Contre les murs de la salle du boss, tournés vers la salle : le balcon du peintre et ses toiles (0 cavalier, 1 Cri, 2 vagues, 3 portrait). */
+	static FTransform BalconySpot();
+	static FTransform CanvasSpot(int32 I);
 	static FVector TreasureSpot(int32 Floor);
+	/** En haut du grand escalier, devant la porte de l'étage suivant. */
 	static FVector StairsSpot(int32 Floor);
+	static bool AtExit(const FVector& P);
 	/** Tas de crânes (la cinématique d'ouverture filme les trois premiers). */
 	static TArray<FVector> SkullPiles();
 	static const TArray<FArcMapRect>& MapRects();
@@ -80,16 +110,31 @@ public:
 private:
 	UInstancedStaticMeshComponent* MakeISM(const TCHAR* Shape, const FLinearColor& Color, bool bCollide = true);
 	void Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, float Y0, float Y1, float Z0, float Z1);
-	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White);
+	void Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint = FLinearColor::White, bool bShadow = true, int32 FromRoom = -1);
 	void Fire(const FVector& At, bool bShadow);
-	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow);
+	void Light(const FVector& At, const FLinearColor& Color, float Intensity, float Radius, bool bShadow, float Flicker);
 	void BuildGeometry();
+	void BuildDoors();
+	void MoveDoors(float DeltaSeconds);
+	/** Ne montre que cette salle ; ses murs sont aussi les seuls à arrêter les tirs. */
+	void ShowRoom(int32 Room);
 	void BuildThemeDecor();
 	void BuildLighting();
 	void SpawnWaters();
 
+	/** Le dessous des pavés, salle par salle. */
 	UPROPERTY()
-	TObjectPtr<UInstancedStaticMeshComponent> Dark;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Dark;
+
+	/** Les hauts murs entre deux salles, salle par salle : vus de l'autre côté, ce sont de simples murets. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoomWalls;
+
+	/** Ce qu'on ne voit que depuis une salle. */
+	TMultiMap<int32, TWeakObjectPtr<USceneComponent>> RoomViews;
+	TWeakObjectPtr<class UArcGalerie> Galerie;
+	int32 ShownRoom = -1;
+	float SortWait = 0.f;
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Stone;
@@ -114,6 +159,17 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UArcModel>> Braziers;
 
+	/** Petites portes : un battant qui tourne autour de son bord, et la lumière derrière lui quand la salle est nettoyée. */
+	UPROPERTY()
+	TArray<TObjectPtr<USceneComponent>> DoorLeaves;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> DoorGlows;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> DoorLights;
+
+	TArray<float> DoorOpen; // 0 : fermée
 	bool bClay = false;
 
 	UPROPERTY()
@@ -123,5 +179,7 @@ private:
 	FRandomStream Rng;
 
 	TArray<float> FlameBase;
+	TArray<float> FlameFlicker;
+	float PoseWait = 0.f;
 	float Time = 0.f;
 };

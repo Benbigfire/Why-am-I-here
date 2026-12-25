@@ -113,9 +113,8 @@ def guerrier(sort,k):
     """1 cornes et laine ; 2 laine blanche, cimier, or ; 3 acier laqué de rouge, pointes et ourlets allumés ; 4 et 5 plus grand, plus vif"""
     S=SORTS['guerrier'][sort]; r=chars.guerrier(); b,h,s_=r.body,r.head,r.shield; feu=k>=3; g=max(0,k-3)/2   # g : 0, .5, 1 aux paliers 3, 4, 5
     rouges=morceaux(b,ROUGE); vieille=max(rouges,key=lambda o:milieu(o).y); jupe=min(rouges,key=lambda o:milieu(o).y); plumet=morceaux(h,ROUGE)[0]; dome=max(morceaux(h,IRON),key=lambda o:len(o.data.vertices)); fers=morceaux(b,IRON)
-    os_=[(0,'#8d6f4a',0),(.25,'#c9ae7c',0),(.7,'#ecdcb4',0),(1,'#fff3d2' if S is BRAISE else S[1],0 if S is BRAISE else .15)]
-    chaud=[(0,'#8d6f4a',0),(.3,'#d8c294',0),(.66-.1*g,'#f3e6c4',0),(.8-.1*g,S[2],.4),(.9-.05*g,S[1],.8),(1,S[0],1.1)]
-    for s in(-1,1): corne(h,s,chaud if feu else os_,min(1.12,.86+.08*k))
+    cornes=[(0,'#6e1c18',0),(.42,'#a83a2a',0),(.60,'#b8472f',0),(.74,'#ecdcb4',0),(.82,'#fff3d2',0),(1,S[1],.15)] if not feu else [(0,'#6e1c18',0),(.42,'#a83a2a',0),(.62,'#b8472f',0),(.74-.02*g,'#f3e6c4',0),(.84-.03*g,S[2],.4),(.92-.03*g,S[1],.8),(1,S[0],1.)]   # laquées de rouge, pointe d'os allumée
+    for s in(-1,1): corne(h,s,cornes,min(1.06,.84+.06*k))
     if k==1: laine(b,['#d8c9a8','#c9b792','#e6dabc'])
     elif k==2: laine(b,['#f1e8d2','#e2d5b6','#fbf4e2'])
     else: laine(b,['#8f2420','#74191a','#a92f28'])
@@ -135,7 +134,7 @@ def guerrier(sort,k):
         M=dans(o,h if o is dome else b); peindre(o,lambda p,M=M:fondu([(0,'#7d1c1b',0),(.6,'#a32a24',0),(1,'#c23a2e',0)],((M@p).z+.33)/.72 if o is dome else (M@p).z/.7))
     if k>=2:     # bouclier
         torus((0,0,0),.345,.04,orr(),s_,rot=(90,0,0))
-        torus((0,-.028,0),.30,.010+.003*k,mat(S[1],.4,emit=.5+.15*k),s_,rot=(90,0,0))   # filet à la couleur du sort
+        torus((0,-.028,0),.30,.008+.002*k,mat(S[1],.4,emit=.5+.15*k),s_,rot=(90,0,0))   # filet à la couleur du sort
     return r
 # ---------------------------------------------------------------- MAGE : la magie monte dans ses vêtements
 def mage(sort,k):
@@ -147,9 +146,9 @@ def mage(sort,k):
     tissu(b,[(.385+.03*t,.05),(.36,.14),(.34,.21)],(0,360),langues(8,.07),lambda q:fondu(lisere(S,.15+.08*t,MAUVE,'#5a3aa0'),q),64,9,plis=.0)
     if k>=3: tissu(b,[(.43+.02*k,.36),(.36,.48),(.25,.60)],(0,360),langues(9,.05),lambda q:fondu([(0,'#a184e6',0),(.12,'#7d58cc',0),(1,'#4a3392',0)],q),64,10,plis=.012)   # petite cape mauve
     # bord du chapeau : du liseré à la braise entière
-    M=dans(bord,h); Bo=lisere(S,.08+.06*t,*VIO)
+    M=dans(bord,h); Bo=lisere(S,.06+.04*t,*VIO)
     c0=milieu(bord); peindre(bord,lambda p:fondu(Bo,(.61-math.hypot(p.x,p.y))/.3),1)
-    Po=lisere(S,.12+.05*t,MAUVE,*VIO)
+    Po=lisere(S,.10+.04*t,MAUVE,*VIO)
     peindre(cone,lambda p:fondu(Po,1-((M@p).x+.25+(M@p).z)/1.35))
     if k>=2:
         n=(0,0,2,3,4,5)[k]; c=mat(S[0],emit=1.2)
@@ -179,7 +178,7 @@ def clerc(sort,k):
     halo=max((o for o in h.children if o.type=='MESH' and coul(o)=='#ffb52e'),key=lambda o:o.location.z); oter(halo)
     # l'auréole : plus épaisse, puis à rayons, puis double
     a=empty('au',h,(.03,0,.52),(14,-13,0)); R0=.205+.004*k; w=.024+.001*k
-    peindre(torus((0,0,0),R0,w,fl,a),lambda p:(*lin(S[1]),1.))
+    torus((0,0,0),R0,w,mat('#ffb52e',emit=1.6),a)   # l'anneau reste doré, les rayons prennent la couleur du sort
     if k>=2:
         n=8 if k<4 else 12
         for i in range(n):
@@ -229,9 +228,9 @@ def archer(sort,k):
     P=[(.62*L,.08),(.5,.24),(.38,.44),(.24,.62)]
     if k==1: tissu(b,P,(-30,210),langues(9,.10),lambda q:fondu([(0,'#7a9a4a',0),(.25,V,0),(1,'#35552e',0)],q),54)
     elif k==2: tissu(b,P,(-30,210),langues(9,.12),lambda q:(*lin('#d9a13a'),0) if q<.1 else fondu([(0,S[2],0),(.18,S[2],0),(.22,'#4f7a3e',0),(1,V,0)],q),54)
-    else: tissu(b,P,(-30,210),langues(9,.16),lambda q:fondu(lisere(S,.08+.04*g,'#35582e','#558542','#3f6135'),q),54)
+    else: tissu(b,P,(-30,210),langues(9,.16),lambda q:fondu(lisere(S,.045+.02*g,'#35582e','#558542','#3f6135'),q),54)
     # col de feuilles
-    n=11; C1=[(0,'#4c7038',0),(1,'#a8c25a',0)] if k==1 else [(0,'#4c7038',0),(.75,'#a8c25a',0),(1,S[1],.15)] if k==2 else [(0,'#426a34',0),(.72,'#8fbf52',0),(.9,S[2],.3),(1,S[1],.7+.2*g)]
+    n=11; C1=[(0,'#4c7038',0),(1,'#a8c25a',0)] if k==1 else [(0,'#4c7038',0),(.75,'#a8c25a',0),(1,S[1],.15)] if k==2 else [(0,'#426a34',0),(.72,'#8fbf52',0),(.93,S[2],.3),(1,S[1],.7+.2*g)]
     oter(ech)
     for j in range(2 if k<3 else 3):
         for i in range(n): feuille(b,2*math.pi*(i+.5*j)/n,.60+.035*j,.13,.27-.045*j,math.radians(42-8*j),.062,C1)
@@ -253,18 +252,18 @@ def musicien(sort,k):
     bord=[o for o in c.children if o.type=='MESH' and coul(o)=='#c99a4e']
     if k>=2:
         for o in bord:
-            teint(o,c,lambda q:(*lin('#e6c67a'),0) if math.hypot(q.x,q.y)<.27 else fondu([(0,S[1],.6 if feu else .1),(.08+.04*g,S[2],.2 if feu else 0),(.13+.05*g,'#d9a95a',0),(1,'#b98a42',0)],(.56-math.hypot(q.x,q.y))/.3),1)
+            teint(o,c,lambda q:(*lin('#c99a4e'),0) if math.hypot(q.x,q.y)<.27 else fondu([(0,S[1],.6 if feu else .1),(.06+.02*g,S[2],.2 if feu else 0),(.10+.03*g,'#d9a95a',0),(1,'#b98a42',0)],(.56-math.hypot(q.x,q.y))/.3),1)
         for o in c.children:
             if o.type=='MESH' and coul(o) in('#b8321f','#f2b632','#2f8f4e','#2aa79a') and o not in bord: j=round(o.location.x*50+o.location.y*31); peindre(o,lambda p,j=j:(*lin((S[1],'#e8b040','#b8321f')[j%3]),(.75 if feu else .1) if j%3==0 else 0))
     F=8 if k<4 else 11     # fleurs de papier autour de la calotte
     for i in range(F if k>1 else 5):
-        a=2*math.pi*i/F-math.pi/2 if k>1 else math.radians(-90+(i-2)*36); R1=.30; fc=(S[1] if i%2==0 else '#e8b040' if k>1 else S[2]) ; p=Vector((R1*math.cos(a),R1*math.sin(a),.105)); w=.056+.003*k
+        a=2*math.pi*i/F-math.pi/2 if k>1 else math.radians(-90+(i-2)*36); R1=.30; fc=(S[1] if i%4==0 else ('#b8321f','#f2b632','#2aa79a')[i%3]) ; p=Vector((R1*math.cos(a),R1*math.sin(a),.105)); w=.056+.003*k
         for j in range(5): q=2*math.pi*j/5; u=Vector((-math.sin(a),math.cos(a),0)); o=sph(tuple(p+u*w*.8*math.cos(q)+Vector((0,0,w*.8*math.sin(q)))),(w*.62,w*.62,w*.62),mat(fc,.8),c,seg=7,sub=0); peindre(o,lambda p,fc=fc:(*lin(fc),(.15 if not feu else .6)*(fc==S[1])))
         sph(tuple(p*1.13+Vector((0,0,-.012))),(w*.45,)*3,mat('#ffe08a',.6),c,seg=7,sub=0)
     if k>=2:     # éventail de plumes planté dans le ruban, à l'arrière
-        n=(0,0,3,4,5,6)[k]
+        n=(0,0,3,3,4,4)[k]
         for i in range(n):
-            a=(i-(n-1)/2)*.27; H=.25+.028*k-.05*abs(i-(n-1)/2); d=Vector((math.sin(a),.28,math.cos(a))); p=Vector((.10*math.sin(a)*2,.20,.10)); st=[(0,S[3],0),(.5,S[2],.05),(1,S[1],.15)] if not feu else [(0,S[3],.1),(.35,S[2],.4),(.75,S[1],.8),(1,S[0],1.)]
+            a=(i-(n-1)/2)*.27; H=.25+.028*k-.05*abs(i-(n-1)/2); d=Vector((math.sin(a),.28,math.cos(a))); p=Vector((.10*math.sin(a)*2,.20,.10)); st=[(0,'#8a2417',0),(.45,'#b8321f',0),(.62,'#f2b632',0),(.74,S[2],.05 if not feu else .4),(1,S[1],.15 if not feu else .8)]
             meche(c,[p,p+d*H*.45,p+d*H*.85,p+d*H*1.12],[.028,.058,.06,.012],st,9,8,.55)
     return r
 HEROS={'guerrier':guerrier,'mage':mage,'clerc':clerc,'archer':archer,'necromancien':necromancien,'musicien':musicien}

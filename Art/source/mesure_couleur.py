@@ -48,4 +48,4 @@ if __name__=='__main__':
         print(f'{c} au départ : {classe(c,L0).mean():.0%} de couleur de classe'); tri={}
         for n in T:
             mo,s,k=n.split('_',1)[0],n.split('_',1)[1].rsplit('_',1)[0],int(n[-1])
-            if mo=='corps' and k in(1,3,5): I=image(pieces(c,e,G,T,s,s,k)); L=lab(I); p=garde(L); print(f'  {s:14} palier {k} : garde {p.mean():.0%}, classe {classe(c,L).mean():.0%}, sort {((I[:,3]>.03)&~p).mean():.0%}')
+            if mo=='corps' and k>0: I=image(pieces(c,e,G,T,s,s,k)); L=lab(I); p=garde(L); print(f'  {s:14} palier {k} : garde {p.mean():.0%}, classe {classe(c,L).mean():.0%}, sort {((I[:,3]>.03)&~p).mean():.0%}')

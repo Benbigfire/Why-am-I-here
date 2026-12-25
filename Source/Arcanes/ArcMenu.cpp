@@ -30,6 +30,10 @@
 namespace
 {
 	const TCHAR* MenuSection = TEXT("Arc.Menu");
+	const TCHAR* LayoutSection = TEXT("Arc.Interface");
+	// noms gardés dans le fichier de réglages : ne pas les changer
+	const TCHAR* LayoutKeys[] = { TEXT("Heros"), TEXT("Sorts"), TEXT("Panneaux"), TEXT("Boss"), TEXT("Carte"), TEXT("Etage"), TEXT("Annonce"), TEXT("Journal") };
+	static_assert(UE_ARRAY_COUNT(LayoutKeys) == ArcAth::NumPieces, "un nom par élément");
 	constexpr int32 MaxAddress = 60;
 
 	IConsoleVariable* StopMotionVar()
@@ -55,6 +59,14 @@ public:
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& E) override
 	{
 		return E.GetEffectingButton() == EKeys::LeftMouseButton && Owner.IsValid() && Owner->HandleClick();
+	}
+	virtual bool HandleMouseButtonUpEvent(FSlateApplication& SlateApp, const FPointerEvent& E) override
+	{
+		return E.GetEffectingButton() == EKeys::LeftMouseButton && Owner.IsValid() && Owner->HandleRelease();
+	}
+	virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication& SlateApp, const FPointerEvent& E, const FPointerEvent* Gesture) override
+	{
+		return Owner.IsValid() && Owner->HandleWheel(E.GetWheelDelta());
 	}
 	virtual const TCHAR* GetDebugName() const override { return TEXT("ArcMenu"); }
 
@@ -90,6 +102,7 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Collection.InitializeDependency(UArcDeck::StaticClass()); // les choix du joueur passent après les réglages de la console
 	Graphics.Load();
+	LoadLayout();
 	if (GConfig)
 	{
 		GConfig->GetString(MenuSection, TEXT("Adresse"), Address, GGameUserSettingsIni);
@@ -224,6 +237,12 @@ bool UArcMenu::CanOpen() const
 void UArcMenu::OpenPause()
 {
 	if (CanOpen()) Open(EArcMenuPage::Pause);
+}
+
+void UArcMenu::OpenInterface()
+{
+	OpenPause();
+	if (bOpen) Show(EArcMenuPage::Interface);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -373,6 +392,7 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::PadButtons, TEXT("Boutons de manette"), ArcPad::ChoiceName(ArcPad::GetChoice()) });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Graphics, TEXT("Graphismes") });
+		Items.Add({ A::Interface, TEXT("Interface") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
 		break;
 	}
@@ -390,6 +410,10 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
 		break;
 	}
+	case EArcMenuPage::Interface:
+		Items.Add({ A::LayoutReset, bCanUndo ? TEXT("Annuler") : TEXT("Tout par défaut") });
+		Items.Add({ A::Back, TEXT("Terminé") });
+		break;
 	case EArcMenuPage::Pause:
 		Items.Add({ A::Resume, TEXT("Reprendre") });
 		Items.Add({ A::Options, TEXT("Options") });
@@ -444,6 +468,8 @@ void UArcMenu::Show(EArcMenuPage NewPage)
 {
 	Page = NewPage;
 	bConfirm = false;
+	bDragging = false;
+	bCanUndo = false;
 	Selected = 0;
 	Hovered = INDEX_NONE;
 	Rebuild();
@@ -479,7 +505,7 @@ void UArcMenu::Back()
 	if (Page == Home) return;
 	SaveOptions();
 	Notice.Reset();
-	Show(Page == EArcMenuPage::Graphics ? EArcMenuPage::Options : Home);
+	Show(Page == EArcMenuPage::Graphics || Page == EArcMenuPage::Interface ? EArcMenuPage::Options : Home);
 }
 
 void UArcMenu::Activate(int32 Direction)
@@ -569,6 +595,12 @@ void UArcMenu::Activate(int32 Direction)
 	case EArcMenuAction::Graphics:
 		Show(EArcMenuPage::Graphics);
 		break;
+	case EArcMenuAction::Interface:
+		Show(EArcMenuPage::Interface);
+		break;
+	case EArcMenuAction::LayoutReset:
+		ResetLayout();
+		break;
 	case EArcMenuAction::Quality:
 	case EArcMenuAction::Resolution:
 	case EArcMenuAction::Shadows:
@@ -655,7 +687,157 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetInt(MenuSection, TEXT("Boutons"), ArcPad::GetChoice(), GGameUserSettingsIni);
 	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
+	SaveLayout();
 	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Page « Interface » : déplacer et redimensionner les éléments (calcul : ArcAthCore.h, dessin : ArcHUDInterface.cpp)
+// ------------------------------------------------------------------------------------------------
+
+const TCHAR* UArcMenu::PieceName(int32 Which)
+{
+	switch (Which)
+	{
+	case ArcAth::Heros: return TEXT("Ton héros");
+	case ArcAth::Sorts: return TEXT("Tes sorts");
+	case ArcAth::Panneaux: return TEXT("Panneaux des joueurs");
+	case ArcAth::Boss: return TEXT("Barre de vie du boss");
+	case ArcAth::Carte: return TEXT("Mini-carte et ennemis");
+	case ArcAth::Etage: return TEXT("Étage et salle");
+	case ArcAth::Annonce: return TEXT("Annonces");
+	default: return TEXT("Événements");
+	}
+}
+
+void UArcMenu::LoadLayout() const
+{
+	ArcAth::Layout() = ArcAth::FLayout();
+	if (!GConfig) return;
+	for (int32 i = 0; i < ArcAth::NumPieces; ++i)
+	{
+		// « gauche-droite haut-bas taille » ; une ligne abîmée à la main laisse l'élément à sa place
+		FString Line;
+		TArray<FString> Parts;
+		if (!GConfig->GetString(LayoutSection, LayoutKeys[i], Line, GGameUserSettingsIni) || Line.ParseIntoArrayWS(Parts) != 3) continue;
+		ArcAth::FSet Set;
+		Set.Dx = FMath::Clamp(FCString::Atof(*Parts[0]), -4000.f, 4000.f);
+		Set.Dy = FMath::Clamp(FCString::Atof(*Parts[1]), -4000.f, 4000.f);
+		Set.Size = FCString::Atof(*Parts[2]);
+		if (Set.Size <= 0.f) continue;
+		Set.Size = FMath::Clamp(Set.Size, ArcAth::MinSize, ArcAth::MaxSize);
+		ArcAth::Layout().Of[i] = Set;
+	}
+}
+
+void UArcMenu::SaveLayout() const
+{
+	for (int32 i = 0; i < ArcAth::NumPieces; ++i)
+	{
+		const ArcAth::FSet& Set = ArcAth::Layout().Of[i];
+		// rien d'écrit pour un élément jamais touché : il suivra la place de départ si elle change dans une mise à jour
+		if (Set.IsDefault()) GConfig->RemoveKey(LayoutSection, LayoutKeys[i], GGameUserSettingsIni);
+		else GConfig->SetString(LayoutSection, LayoutKeys[i], *FString::Printf(TEXT("%.1f %.1f %.2f"), Set.Dx, Set.Dy, Set.Size), GGameUserSettingsIni);
+	}
+}
+
+void UArcMenu::PointLayout(const ArcAth::FScreen& Screen, float X, float Y, int32 Over)
+{
+	LayoutScreen = Screen;
+	LayoutMouse = FVector2D(X, Y);
+	HoveredPiece = Over;
+	if (!ArcAth::IsUsed(Piece, Screen.bCouch)) Piece = ArcAth::Boss;
+	if (!bDragging) return;
+	if (!HasFocus()) { bDragging = false; return; } // bouton relâché dans une autre fenêtre
+	ArcAth::FSet Set = DragFrom;
+	Set.Dx += float(LayoutMouse.X - DragMouse.X);
+	Set.Dy += float(LayoutMouse.Y - DragMouse.Y);
+	// près de sa place de départ, il s'y remet tout seul
+	if (FMath::Abs(Set.Dx) < 7.f) Set.Dx = 0.f;
+	if (FMath::Abs(Set.Dy) < 7.f) Set.Dy = 0.f;
+	if (Set.Dx != DragFrom.Dx || Set.Dy != DragFrom.Dy) SetPiece(Set);
+}
+
+void UArcMenu::SetPiece(const ArcAth::FSet& Set)
+{
+	ArcAth::Layout().Of[Piece] = ArcAth::Settle(Piece, Set, LayoutScreen);
+	if (!bCanUndo) return;
+	bCanUndo = false;
+	Rebuild();
+}
+
+void UArcMenu::NextPiece(int32 Way)
+{
+	for (int32 i = 0; i < ArcAth::NumPieces; ++i)
+	{
+		Piece = (Piece + Way + ArcAth::NumPieces) % ArcAth::NumPieces;
+		if (ArcAth::IsUsed(Piece, LayoutScreen.bCouch)) return;
+	}
+}
+
+void UArcMenu::MovePiece(float Dx, float Dy)
+{
+	ArcAth::FSet Set = ArcAth::Layout().Of[Piece];
+	Set.Dx += Dx;
+	Set.Dy += Dy;
+	SetPiece(Set);
+}
+
+void UArcMenu::SizePiece(int32 Steps)
+{
+	ArcAth::FSet Set = ArcAth::Layout().Of[Piece];
+	Set.Size = FMath::RoundToFloat(Set.Size * 20.f + Steps) / 20.f; // par 5 %
+	SetPiece(Set);
+	if (bDragging) { DragFrom = ArcAth::Layout().Of[Piece]; DragMouse = LayoutMouse; }
+}
+
+void UArcMenu::ResetLayout()
+{
+	bDragging = false;
+	if (bCanUndo) ArcAth::Layout() = LayoutBefore;
+	else
+	{
+		LayoutBefore = ArcAth::Layout();
+		ArcAth::Layout() = ArcAth::FLayout();
+	}
+	bCanUndo = !bCanUndo;
+	Rebuild();
+}
+
+bool UArcMenu::HandleRelease()
+{
+	if (!bDragging) return false;
+	bDragging = false;
+	return true;
+}
+
+bool UArcMenu::HandleWheel(float Delta)
+{
+	if (!bOpen || Page != EArcMenuPage::Interface || !HasFocus() || Delta == 0.f) return false;
+	if (!bDragging && HoveredPiece != INDEX_NONE) Piece = HoveredPiece;
+	SizePiece(Delta > 0.f ? 1 : -1);
+	return true;
+}
+
+bool UArcMenu::HandleLayoutKey(const FKeyEvent& E)
+{
+	const FKey K = E.GetKey();
+	const bool bFirst = !E.IsRepeat();
+	Repeats = bFirst ? 0 : Repeats + 1;
+	const float Step = Repeats > 6 ? 30.f : Repeats > 0 ? 15.f : 6.f; // une touche brève : au plus juste
+	if (K == EKeys::Up || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftStick_Up) MovePiece(0.f, -Step);
+	else if (K == EKeys::Down || K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Down) MovePiece(0.f, Step);
+	else if (K == EKeys::Left || K == EKeys::Gamepad_DPad_Left || K == EKeys::Gamepad_LeftStick_Left) MovePiece(-Step, 0.f);
+	else if (K == EKeys::Right || K == EKeys::Gamepad_DPad_Right || K == EKeys::Gamepad_LeftStick_Right) MovePiece(Step, 0.f);
+	else if (K == EKeys::PageUp || K == EKeys::Add || K == EKeys::Gamepad_RightTrigger) SizePiece(1);
+	else if (K == EKeys::PageDown || K == EKeys::Subtract || K == EKeys::Gamepad_LeftTrigger) SizePiece(-1);
+	else if (K == EKeys::Tab || K == EKeys::Gamepad_RightShoulder) NextPiece(K == EKeys::Tab && E.IsShiftDown() ? -1 : 1);
+	else if (K == EKeys::Gamepad_LeftShoulder) NextPiece(-1);
+	else if (K == EKeys::R || K == EKeys::Gamepad_FaceButton_Top) { if (bFirst) SetPiece(ArcAth::FSet()); }
+	else if (K == EKeys::Delete || K == EKeys::Gamepad_FaceButton_Left) { if (bFirst) ResetLayout(); }
+	else if (K == EKeys::Enter || K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Bottom || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::Gamepad_Special_Right) { if (bFirst) Back(); }
+	else return false;
+	return true;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -670,7 +852,18 @@ bool UArcMenu::HasFocus() const
 
 bool UArcMenu::HandleClick()
 {
-	if (!bOpen || Page == EArcMenuPage::Couch || !HasFocus() || !Items.IsValidIndex(Hovered)) return false;
+	if (!bOpen || Page == EArcMenuPage::Couch || !HasFocus()) return false;
+	if (Page == EArcMenuPage::Interface && !Items.IsValidIndex(Hovered))
+	{
+		if (HoveredPiece == INDEX_NONE) return false;
+		// attrapé : il suit la souris jusqu'à ce qu'on relâche
+		Piece = HoveredPiece;
+		DragFrom = ArcAth::Settle(Piece, ArcAth::Layout().Of[Piece], LayoutScreen);
+		DragMouse = LayoutMouse;
+		bDragging = true;
+		return true;
+	}
+	if (!Items.IsValidIndex(Hovered)) return false;
 	if (IsFresh()) return true;
 	Select(Hovered);
 	if (!IsTyping()) Activate(0);
@@ -682,6 +875,7 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	if (!bOpen || Page == EArcMenuPage::Couch || !HasFocus()) return false;
 	const FKey K = E.GetKey();
 	if (K.IsGamepadKey()) ArcPad::Seen(E.GetInputDeviceId()); // le menu garde ces touches pour lui, UArcCouch ne les voit pas
+	if (Page == EArcMenuPage::Interface) return HandleLayoutKey(E);
 	const bool bUp = K == EKeys::Up || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftStick_Up;
 	const bool bDown = K == EKeys::Down || K == EKeys::Tab || K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Down;
 	const bool bLeft = K == EKeys::Left || K == EKeys::Gamepad_DPad_Left || K == EKeys::Gamepad_LeftStick_Left;

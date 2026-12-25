@@ -161,10 +161,10 @@ int main(int Argc, char** Argv)
 				{
 					const FPt B = Where ? Pick(Body) : AnvilSpot(M); FPoint Hs[4]; const int Num = 1 + k % 4;
 					for (int i = 0; i < Num; ++i) { const FPt P = Pick(HeroR); Hs[i] = { P.X, P.Y, Z }; }
-					const FPoint Head{ B.X, B.Y, Z + HeadTop }; const FFrame F0 = Near(Whole, Hs, Num, Aspect), F1 = ArcBossFrame::ShowHead(ArcBossFrame::OverBar(F0, Hs, Num, Aspect), Head, Hs, Num, Aspect); float X, Y; ++All;
+					const FPoint Head{ B.X, B.Y, Z + HeadTop }; const FFrame F0 = Near(Whole, Hs, Num, Aspect), F1 = ArcBossFrame::ShowHead(ArcBossFrame::OverBar(F0, Hs, Num, Aspect, ArcBossFrame::Band(Aspect).Feet), Head, Hs, Num, Aspect, ArcBossFrame::Band(Aspect)); float X, Y; ++All;
 					ToScreen(Head, F0, Aspect, X, Y); Hid[0] += Y > 1;
 					ToScreen(Head, F1, Aspect, X, Y); Hid[1] += Y > 1;
-					for (int i = 0; i < Num; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ Hs[i].X, Hs[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || (Up <= 0 && Y < -ArcBossFrame::FeetLow - 0.01f); }
+					for (int i = 0; i < Num; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ Hs[i].X, Hs[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || (Up <= 0 && Y < -ArcBossFrame::Band(Aspect).Feet - 0.01f); }
 				}
 			}
 			printf("camera %.2f, %s : tete hors de l'image %.1f %% du temps avec la vue ordinaire, %.1f %% maintenant ; %d heros perdus ou derriere la barre\n", Aspect, Where ? "partout  " : "a l'enclume", 100.f * Hid[0] / All, 100.f * Hid[1] / All, Lost); Bad += Lost > 0;

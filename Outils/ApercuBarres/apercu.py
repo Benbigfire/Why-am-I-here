@@ -8,11 +8,11 @@ R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..'); ART=os.env
 b,fond,out=int(sys.argv[1]),sys.argv[2],sys.argv[3]; ts=[float(x) for x in sys.argv[4:]]
 NOM=['','La Matriarche des égouts','Micacaël','Le Maître de forge','Le Conservateur','Vorgath, Fléau de Cendre'][b]
 F=[json.loads(l) for l in subprocess.run(['/tmp/apercu_barres',str(b),str(FPS)],capture_output=True,text=True,check=True).stdout.splitlines()]
-W,H=map(int,os.environ.get('TAILLE','1920x1080').split('x')); U=H/1080; S=min(U,W/960)   # comme AArcHUD::DrawBossBar
-CX,NY=W/2,H-213*U; CY=NY-50*S; SOL=int(os.environ.get('JOUEURS','1')); IM={}
+W,H=map(int,os.environ.get('TAILLE','1920x1080').split('x')); U=H/1080; S=min(U*.65,W/960)   # comme AArcHUD::DrawBossBar
+CX,NY=W/2,H-212*U; CY=H-247*U; SOL=int(os.environ.get('JOUEURS','1')); IM={}
 bg=ImageOps.fit(Image.open(fond).convert('RGB'),(W,H))
 import glob
-pol=[p for p in glob.glob(os.path.join(R,'Content/Arc/Police/Titre.ttf'))+glob.glob('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')][0]; f1=ImageFont.truetype(pol,round(20*U))
+pol=[p for p in glob.glob(os.path.join(R,'Content/Arc/Police/Titre.ttf'))+glob.glob('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')][0]; f1=ImageFont.truetype(pol,round(17.5*U))
 def tint(im,k):
     if k>.995: return im
     g=[round(255*((v/255)**2.2*k)**(1/2.2)) for v in range(256)]; r,gr,bl,a=im.split(); return Image.merge('RGBA',(r.point(g),gr.point(g),bl.point(g),a))
@@ -60,7 +60,7 @@ def ath(C):                                                                     
         texte(C,'Ta fiche',bx+95*u,y+15*u,f1,(243,232,207),1); piece(C,'barre_vie',bx,y+30*u,322*u,36*u); ImageDraw.Draw(C).rectangle((bx+7*u,y+36*u,bx+300*u,y+60*u),fill=(224,56,44)); piece(C,'barre_mana',bx,y+71*u,322*u,14*u)
         for i in range(4): sx=bx+(34+64*i)*u; piece(C,'losange' if i else 'pentagone',sx-32*u,y+90*u,64*u,64*u,1,(.32,.26,.4)); piece(C,'',sx-23*u,y+99*u,46*u,46*u,1,None,ic[i])
 def nom(C,e,p,al):
-    s=NOM+('  ·  '+etat(e) if p>.041 and etat(e) else ''); w=min(W-12*U,len(s)*21*U*.56+56*U); piece(C,'barre_boss',CX-w/2,NY-15*U,w,30*U,al); texte(C,s,CX,NY,f1,(255,225,175),al)
+    s=NOM+('  ·  '+etat(e) if p>.041 and etat(e) else ''); w=min(W-12*U,len(s)*18*U*.56+48*U); piece(C,'barre_boss',CX-w/2,NY-13*U,w,26*U,al); texte(C,s,CX,NY,f1,(255,225,175),al)
 def etat(e):
     x,fu=e&1,e>>1
     return {1:'À découvert' if x else 'Immergée : presque invulnérable',2:'Version extrême' if fu else 'Mi-homme, mi-merde',5:'Au sol : vulnérable !' if x else 'En vol'}.get(b,'')

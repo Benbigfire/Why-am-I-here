@@ -295,7 +295,9 @@ void AArcHUD::DrawSmallSheet(AArcHero* H, FSheet& S, float Cx, float SeatW)
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 	const bool bPad = PC && PC->IsUsingGamepad();
 	const TArray<FArcSheetLine> Lines = SheetLines(*H, bPad);
-	const float Bottom = Canvas->ClipY - 220.f * FMath::Min(U, SeatW / 464.f); // au-dessus du panneau
+	// au-dessus du panneau, même agrandi ; s'il n'est plus en bas, la fiche garde sa place
+	const float PanelTop = float(BoxOf(ArcAth::Panneaux).Min.Y);
+	const float Usual = Canvas->ClipY - 220.f * FMath::Min(U, SeatW / 464.f), Bottom = PanelTop > Canvas->ClipY * 0.6f ? FMath::Min(Usual, PanelTop - 24.f * U) : Usual;
 	const TGuardValue<float> KeepU(U, FMath::Min(bSplitView ? U * 1.6f : U, SeatW / 464.f)); // écran coupé : assez grande pour être lue
 	const float W = FicheSmallW * U, X = Cx - W * 0.5f, Box = (S.Tall > 0.f ? S.Tall : 230.f) * U;
 	const float Top = Bottom - Box + (1.f - S.Slide) * 60.f * U;

@@ -1,4 +1,5 @@
 #include "ArcEssaiAth.h"
+#include "ArcMenu.h"
 #include "ArcAbilities.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -77,6 +78,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 #endif
 	if (Real < Until) return;
 	if (ClassName == TEXT("boss")) Bosses(PC, H);
+	else if (ClassName == TEXT("interface")) Interface(PC, H);
 	else if (ClassName == TEXT("parade")) Parade(PC, H);
 	else if (ClassName == TEXT("icones")) Icons(PC, H);
 	else if (ClassName.StartsWith(TEXT("choix"))) Choices(PC, H);
@@ -407,6 +409,39 @@ void AArcEssaiAth::Bosses(AArcPlayerController* PC, AArcHero* H)
 	case 2: WoundTo(0.45f); Next(3.0); break;
 	case 3: Photo(*(Name + TEXT("_2"))); WoundTo(0.12f); Next(0.9); break;
 	default: if (Boss) Boss->Kill(H); Photo(*(Name + TEXT("_3"))); Next(3.0); break;
+	}
+}
+
+// La page « Interface » et un écran réglé autrement (-ArcEssaiAth=interface). Le fichier de réglages n'est pas touché.
+void AArcEssaiAth::Interface(AArcPlayerController* PC, AArcHero* H)
+{
+	UArcMenu* Menu = UArcMenu::Get(PC);
+	if (!Menu) return;
+	if (H->NeedsClassChoice()) { ArcAth::Layout() = ArcAth::FLayout(); H->ChooseClass(1); H->bGodMode = true; Next(1.0); Step = 0; return; }
+	if (H->GetOffers().Num() > 0) { H->ChooseOffer(0); return; }
+	ArcAth::FLayout& L = ArcAth::Layout();
+	switch (Step)
+	{
+	case 0: Menu->OpenInterface(); Next(2.0); break;
+	case 1:
+		Check(UArcMenu::IsOpen(PC) && Menu->GetPage() == EArcMenuPage::Interface, TEXT("la page Interface s'ouvre"));
+		Photo(TEXT("1_page"));
+		Next(0.5);
+		break;
+	case 2:
+		// le héros en bas à gauche, les sorts réduits à droite, la carte agrandie, la barre du boss en haut
+		L.Of[ArcAth::Heros] = { 0.f, 4000.f, 0.8f };
+		L.Of[ArcAth::Sorts] = { 4000.f, 0.f, 0.75f };
+		L.Of[ArcAth::Carte] = { 0.f, 0.f, 1.3f };
+		L.Of[ArcAth::Boss] = { 0.f, -720.f, 1.2f };
+		Next(0.5);
+		break;
+	case 3: Photo(TEXT("2_page_reglee")); Next(0.5); break;
+	case 4: Menu->CloseForTest(); PC->Arc_Boss(TEXT("forge")); Next(6.0); break;
+	case 5: Check(!UArcMenu::IsOpen(PC), TEXT("la page se ferme")); Photo(TEXT("3_jeu_regle")); Next(0.5); break;
+	case 6: L = ArcAth::FLayout(); Next(3.0); break;
+	case 7: Photo(TEXT("4_jeu_par_defaut")); Next(0.5); break;
+	default: Finish(); break;
 	}
 }
 

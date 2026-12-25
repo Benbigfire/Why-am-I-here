@@ -33,6 +33,8 @@ private:
 	/** Un héros pris est verrouillé pour les autres (-ArcEssaiAth=heros2 à heros4). */
 	void Picks(AArcPlayerController* PC, AArcHero* H);
 	void Bosses(AArcPlayerController* PC, AArcHero* H);
+	/** L'interface réglée par le joueur (-ArcEssaiAth=interface). N'enregistre rien. */
+	void Interface(AArcPlayerController* PC, AArcHero* H);
 	/** Le bouclier du guerrier (-ArcEssaiAth=parade), dans ArcEssaiParade.cpp. */
 	void Parade(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);

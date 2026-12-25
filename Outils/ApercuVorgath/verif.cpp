@@ -246,10 +246,10 @@ int main(int Argc, char** Argv)
 				const FPt D = Pick(Body); const float Yaw = Rnd() * 360; FPoint H[4]; const int N = 1 + k % 4;
 				for (int i = 0; i < N; ++i) { const FPt P = Pick(HeroR); H[i] = { P.X, P.Y, Z }; }
 				const FPoint Head{ D.X + std::cos(Yaw * ::Rad) * HeadAhead, D.Y + std::sin(Yaw * ::Rad) * HeadAhead, Z + HeadTop };
-				const FFrame F0 = Near(Whole, H, N, Aspect), F1 = ArcBossFrame::ShowHead(ArcBossFrame::OverBar(F0, H, N, Aspect), Head, H, N, Aspect); float X, Y; ++All;
+				const FFrame F0 = Near(Whole, H, N, Aspect), F1 = ArcBossFrame::ShowHead(ArcBossFrame::OverBar(F0, H, N, Aspect, ArcBossFrame::Band(Aspect).Feet), Head, H, N, Aspect, ArcBossFrame::Band(Aspect)); float X, Y; ++All;
 				ToScreen(Head, F0, Aspect, X, Y); Hid[0] += Y > 1;
 				ToScreen(Head, F1, Aspect, X, Y); Hid[1] += Y > 1;
-				for (int i = 0; i < N; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ H[i].X, H[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || (Up <= 0 && Y < -ArcBossFrame::FeetLow - 0.01f); }
+				for (int i = 0; i < N; ++i) for (float Up : { 0.f, HeroHead }) { ToScreen({ H[i].X, H[i].Y, Z + Up }, F1, Aspect, X, Y); Lost += std::fabs(X) > 1 || Y > 1 || (Up <= 0 && Y < -ArcBossFrame::Band(Aspect).Feet - 0.01f); }
 				Back = std::max(Back, F1.Dist / F0.Dist); Mean += F1.Dist / F0.Dist;
 			}
 		}

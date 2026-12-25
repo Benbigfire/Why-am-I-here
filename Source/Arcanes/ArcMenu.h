@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcAthCore.h"
 #include "ArcGraphics.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "ArcMenu.generated.h"
@@ -20,6 +21,7 @@ enum class EArcMenuPage : uint8
 	Online,
 	Options,
 	Graphics, // sous-page des options
+	Interface, // sous-page des options : déplacer et redimensionner les éléments
 	Pause,   // en pleine partie
 	Defeat,  // tout le groupe est tombé
 	Debug    // essais : aller à un boss, stuff au hasard...
@@ -43,6 +45,8 @@ enum class EArcMenuAction : uint8
 	PadButtons, // Xbox ou PlayStation à l'écran
 	Fullscreen,
 	Graphics,
+	Interface,
+	LayoutReset, // tout remettre à sa place de départ, ou revenir sur ce choix
 	Quality,
 	Resolution,
 	Shadows,
@@ -93,6 +97,9 @@ public:
 
 	/** Menu pause. Hors réseau, le jeu s'arrête ; en ligne, il continue pour les autres. */
 	void OpenPause();
+	/** Essais automatiques : la pause, directement sur la page « Interface ». */
+	void OpenInterface();
+	void CloseForTest() { if (bOpen) Close(); }
 	/** Ouvre ou referme le menu debug (F2, Arc_Debug). Rien pour un invité en ligne : c'est l'hôte qui décide. */
 	void OpenDebug();
 	/** Appelé par l'ATH à chaque image de jeu : ouvre l'écran de défaite, et le ferme quand une nouvelle partie commence. */
@@ -120,14 +127,32 @@ public:
 	/** Entrée sous la souris (INDEX_NONE : aucune). bMoved : la souris vient de bouger et prend la main sur la sélection. */
 	void SetHovered(int32 Index, bool bMoved);
 
+	// ----- Page « Interface » -----
+	int32 GetPiece() const { return Piece; }
+	int32 GetHoveredPiece() const { return HoveredPiece; }
+	bool IsDragging() const { return bDragging; }
+	/** Appelé par l'ATH à chaque image de cette page : l'écran, la souris (en unités d'ArcAthCore) et l'élément qui est dessous. */
+	void PointLayout(const ArcAth::FScreen& Screen, float X, float Y, int32 Over);
+	static const TCHAR* PieceName(int32 Which);
+
 	// ----- Appelé par le préprocesseur d'entrées -----
 	bool HandleKey(const FKeyEvent& E);
 	bool HandleClick();
+	bool HandleRelease();
+	bool HandleWheel(float Delta);
 
 private:
 	void Show(EArcMenuPage NewPage);
 	void Select(int32 Index);
 	void Activate(int32 Direction);
+	bool HandleLayoutKey(const FKeyEvent& E);
+	void NextPiece(int32 Way);
+	void MovePiece(float Dx, float Dy);
+	void SizePiece(int32 Steps);
+	void SetPiece(const ArcAth::FSet& Set);
+	void ResetLayout();
+	void LoadLayout() const;
+	void SaveLayout() const;
 	void ChangeGraphics(EArcMenuAction Action, int32 Direction);
 	void Back();
 	void Play();
@@ -149,6 +174,15 @@ private:
 	TSharedPtr<class FArcMenuInput> Input;
 	TArray<FArcMenuItem> Items;
 	FArcGraphics Graphics;
+	ArcAth::FScreen LayoutScreen;
+	ArcAth::FLayout LayoutBefore;   // ce que « Tout par défaut » a effacé
+	ArcAth::FSet DragFrom;
+	FVector2D DragMouse = FVector2D::ZeroVector, LayoutMouse = FVector2D::ZeroVector;
+	int32 Piece = ArcAth::Boss;
+	int32 HoveredPiece = INDEX_NONE;
+	int32 Repeats = 0;              // touche gardée enfoncée : l'élément accélère
+	bool bDragging = false;
+	bool bCanUndo = false;
 	EArcMenuPage Page = EArcMenuPage::Root;
 	EArcMenuPage Home = EArcMenuPage::Root; // page où ramène Retour
 	double OpenedAt = 0.0;                  // heure réelle

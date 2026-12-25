@@ -65,9 +65,51 @@ UTexture2D* AArcHUD::Tex(FName Name)
 void AArcHUD::Tile(UTexture2D* T, float X, float Y, float W, float H, const FLinearColor& C, const FBox2D& Uv)
 {
 	if (!T || !T->GetResource() || W <= 0.f || H <= 0.f) return;
-	FCanvasTileItem It(FVector2D(X, Y), T->GetResource(), FVector2D(W, H), Uv.Min, Uv.Max, C);
+	FCanvasTileItem It(FVector2D(Shift.X(X), Shift.Y(Y)), T->GetResource(), FVector2D(W * Shift.S, H * Shift.S), Uv.Min, Uv.Max, C);
 	It.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(It);
+}
+
+void AArcHUD::DrawRect(const FLinearColor& C, float X, float Y, float W, float H)
+{
+	Super::DrawRect(C, Shift.X(X), Shift.Y(Y), W * Shift.S, H * Shift.S);
+}
+
+void AArcHUD::DrawLine(float X0, float Y0, float X1, float Y1, const FLinearColor& C, float Thick)
+{
+	Super::DrawLine(Shift.X(X0), Shift.Y(Y0), Shift.X(X1), Shift.Y(Y1), C, Thick * Shift.S);
+}
+
+ArcAth::FScreen AArcHUD::AthScreen() const
+{
+	ArcAth::FScreen Sc;
+	Sc.Wide = ArcAth::High * Canvas->ClipX / Canvas->ClipY; // pas U : les panneaux et les fiches le changent en route
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	Sc.bCouch = Couch && Couch->IsActive();
+	Sc.Seats = Sc.bCouch && !Couch->IsSplit() ? FMath::Max(1, Couch->Controllers().Num()) : 1;
+	return Sc;
+}
+
+ArcAth::FPlace AArcHUD::PlaceOf(ArcAth::EPiece What, int32 Seat) const
+{
+	ArcAth::FPlace P = ArcAth::Place(What, ArcAth::Layout().Of[What], AthScreen(), Seat);
+	const float Full = Canvas->ClipY / ArcAth::High;
+	P.Tx *= Full;
+	P.Ty *= Full;
+	return P;
+}
+
+FBox2D AArcHUD::BoxOf(ArcAth::EPiece What, int32 Seat) const
+{
+	const ArcAth::FRect R = ArcAth::Box(What, AthScreen(), Seat);
+	const float Full = Canvas->ClipY / ArcAth::High;
+	return FBox2D(FVector2D(R.X0, R.Y0) * Full, FVector2D(R.X1, R.Y1) * Full);
+}
+
+float AArcHUD::KeepInside(float Cx, float Half) const
+{
+	const float Left = Shift.BackX(0.f) + Half, Right = Shift.BackX(Canvas->ClipX) - Half;
+	return Left > Right ? (Left + Right) * 0.5f : FMath::Clamp(Cx, Left, Right);
 }
 
 void AArcHUD::Piece(const TCHAR* Name, float X, float Y, float W, float H, const FLinearColor& C, float V0, float V1)
@@ -121,6 +163,11 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Menu.ttf");
 		return IFileManager::Get().FileExists(*Own) ? Own : Heavy;
 	}();
+	// agrandi ou réduit par le joueur : la police change de corps, le texte reste net
+	X = Shift.X(X);
+	CenterY = Shift.Y(CenterY);
+	Px *= Shift.S;
+	MaxW *= Shift.S;
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	FSlateFontInfo Font(bLight ? Light : bMenuFont ? Menu : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
 	FVector2D Size(Measure->Measure(S, Font));
@@ -138,7 +185,7 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 	It.Font = GEngine->GetMediumFont(); // sans lui, Unreal ne dessine rien ; la police affichée reste Font
 	It.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(It);
-	return Size;
+	return Size / Shift.S;
 }
 
 float AArcHUD::Paragraph(const FString& S, float CenterX, float Y, float W, float Px, const FLinearColor& C, int32 MaxLines, float Align)

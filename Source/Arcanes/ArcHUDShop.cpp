@@ -44,7 +44,7 @@ void AArcHUD::DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt)
 	if (bCouch) return; // ses reliques sont sur sa fiche : quatre rangées de plus cacheraient le jeu
 	// les reliques en rang, serrées s'il y en a beaucoup ; ternies pendant qu'elles se rechargent
 	const TArray<FName>& Owned = Bag->GetOwned();
-	const float Size = (bCouch ? 36.f : 44.f) * U, Room = (bCouch ? 322.f : 330.f) * U;
+	const float Size = (bCouch ? 36.f : 44.f) * U, Room = FMath::Clamp(Shift.BackX(Canvas->ClipX) - 262.f * U, Size, 330.f * U); // près du bord droit, elles se serrent
 	const float Step = Owned.Num() > 1 ? FMath::Min(Size, (Room - Size) / (Owned.Num() - 1)) : Size;
 	const float Rx = bCouch ? Cx - 100.f * U : 254.f * U, Ry = bCouch ? Canvas->ClipY - 218.f * U : 104.f * U;
 	for (int32 i = 0; i < Owned.Num(); ++i)
@@ -118,6 +118,7 @@ void AArcHUD::DrawShop(const TArray<AArcHero*>& Heroes, bool bCouch, bool bChoos
 	for (int32 i = 0; i < N; ++i)
 	{
 		const TGuardValue<float> KeepU(U, bCouch ? FMath::Min(U, Canvas->ClipX / N / 464.f) : U); // suit le panneau, plus petit à quatre
+		const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(bCouch ? ArcAth::Panneaux : ArcAth::Heros, bCouch ? i : 0));
 		if (Heroes[i]) DrawPurse(Heroes[i], CenterOf(i), bCouch, Dt);
 	}
 

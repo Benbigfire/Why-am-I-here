@@ -6,7 +6,7 @@ import faces as FX
 from mathutils import noise
 from mathutils.bvhtree import BVHTree
 OUT=os.environ.get('ARC_ART','/home/user/why-am-i-here/Art/')
-TACHE=5.5; GRAINE=0.  # taille et tirage des taches de couleur (decor.py les change pour les pavés)
+TACHE=5.5; GRAINE=0.; MARBRURE=1.  # taille, tirage et force des taches de couleur (decor.py change les deux premiers pour les pavés, sobre.py la dernière)
 NOM={'root':'racine','body':'corps','head':'tete','handL':'bras_d','handR':'bras_d','footL':'jambe_g','footR':'jambe_d','weapon':'arme','shield':'bouclier','pot':'casserole','jaw':'machoire','crown':'couronne','mid':'milieu','tip':'bout'}
 # l'export est en miroir (x -> -x) : handR (à droite de l'image) devient la vraie main droite du personnage
 NOM.update(handL='bras_g',handR='bras_d')
@@ -56,7 +56,7 @@ def bake(me,mats,ratio,piv,bvh,face,seed):
         if e and not pe or e>.6: col[i]=(r,g,b,e); continue
         N=v.normal; l=(nb[i]/max(1,ct[i])-v.co); cv=l.dot(N)/(l.length+.012)
         wear=max(.62,min(1.45,1-cv*1.1)); q=w*TACHE+Vector((0,GRAINE,0))
-        bl=.5+.5*max(-1,min(1,1.5*noise.noise(q+Vector((seed,0,0)))+.6*noise.noise(q*2.7))); k=.72+.5*bl
+        bl=.5+.5*max(-1,min(1,1.5*noise.noise(q+Vector((seed,0,0)))+.6*noise.noise(q*2.7))); k=.97+(bl-.5)*.5*MARBRURE
         ao=1.
         if bvh and not face:
             h=0
@@ -156,7 +156,9 @@ def export(name,fn,height,budget,sub):
     import os; os.makedirs(OUT+sub,exist_ok=True); glb(f'{OUT}{sub}/{entier}.glb',nodes)
     return {'fichier':f'{sub}/{entier}.glb','triangles_affiches':vis+mx,'hauteur_totale_m':round((zmax-zmin)*sc,2),'objets':man}
 def fabrique(n):
-    import chars,champions,necro
+    import chars,champions,necro,sobre
+    global MARBRURE; MARBRURE=sobre.MARBRURE if n in sobre.PALETTE else 1.
+    if n in sobre.PALETTE: return sobre.sobre(n)
     if n.startswith('danse'): import danseurs; return getattr(danseurs,n)
     return getattr(necro if n.startswith(('zombie_','necro')) else champions if n.endswith('_champion') else chars if hasattr(chars,n) else __import__(n),n)
 if __name__=='__main__':

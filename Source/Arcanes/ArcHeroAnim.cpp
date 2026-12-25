@@ -8,17 +8,31 @@
 
 static_assert(int32(ArcHeroPose::NumFaces) == int32(EArcFace::Count), "mêmes expressions, dans le même ordre");
 
+namespace
+{
+	/** Rang du modèle dans ArcHeroPose::EHero, ou INDEX_NONE si ce n'est pas un héros jouable. */
+	int32 HeroModelIndex(const TCHAR* Model)
+	{
+		static const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer"), TEXT("necromancien"), TEXT("musicien") };
+		static_assert(UE_ARRAY_COUNT(Names) == ArcHeroPose::NumHeros, "un nom de modèle par héros animé");
+		for (int32 i = 0; i < ArcHeroPose::NumHeros; ++i)
+		{
+			if (FCString::Strcmp(Names[i], Model) == 0) return i;
+		}
+		return INDEX_NONE;
+	}
+}
+
+bool UArcHeroAnim::IsHeroModel(const TCHAR* Model)
+{
+	return HeroModelIndex(Model) != INDEX_NONE;
+}
+
 UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 {
 	AArcHero* Hero = Cast<AArcHero>(Owner);
 	if (!Hero) return nullptr;
-	int32 Class = INDEX_NONE;
-	const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer"), TEXT("necromancien"), TEXT("musicien") };
-	static_assert(UE_ARRAY_COUNT(Names) == ArcHeroPose::NumHeros, "un nom de modèle par héros animé");
-	for (int32 i = 0; i < ArcHeroPose::NumHeros; ++i)
-	{
-		if (FCString::Strcmp(Names[i], Model) == 0) Class = i;
-	}
+	const int32 Class = HeroModelIndex(Model);
 	if (Class == INDEX_NONE) return nullptr;
 
 	UArcHeroAnim* A = Hero->FindComponentByClass<UArcHeroAnim>();

@@ -81,6 +81,7 @@ private:
 	TObjectPtr<UArcHeroAnim> HeroAnim;
 
 	TMap<FName, FVector> Pivots;
+	bool bBigHead = false;   // héros jouable : tête agrandie (arc.TeteHeros)
 	EArcFace Face = EArcFace::Count;
 	float Stride = 0.f;
 	float Walk = 0.f;

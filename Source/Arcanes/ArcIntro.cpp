@@ -138,23 +138,6 @@ void AArcIntro::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (bFinished) return;
-	// D'abord quelques images de tout l'étage, sous le voile noir : la carte graphique prépare tout ici
-	// au lieu de saccader au début du zoom arrière. Le film ne commence qu'après.
-	constexpr int32 WarmFrames = 8;
-	if (Warm < WarmFrames && Ending < 0.f && Shots.Num() > 3)
-	{
-		const FShot& Zoom = Shots[3];
-		const FVector Pos = FMath::Lerp(Zoom.From, Zoom.To, Warm < WarmFrames / 2 ? 0.3f : 1.f);
-		const FVector Look = FMath::Lerp(Zoom.LookFrom, Zoom.LookTo, Warm < WarmFrames / 2 ? 0.3f : 1.f);
-		if (Cam)
-		{
-			Cam->SetActorLocationAndRotation(Pos, (Look - Pos).Rotation());
-			Cam->GetCameraComponent()->SetFieldOfView(Zoom.FovTo);
-			if (PC && PC->GetViewTarget() != Cam.Get()) PC->SetViewTarget(Cam.Get());
-		}
-		++Warm;
-		return;
-	}
 	Time += DeltaSeconds;
 
 	// partie déjà lancée (on rejoint des amis en pleine manche) : pas de cinématique

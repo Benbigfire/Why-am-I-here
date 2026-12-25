@@ -58,7 +58,6 @@ private:
 
 	TArray<FShot> Shots;
 	float Time = 0.f;
-	int32 Warm = 0; // images déjà rendues sous le voile noir
 	float Ending = -1.f; // > 0 : fondu de sortie (après Passer)
 	bool bFinished = false;
 

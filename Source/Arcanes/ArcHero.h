@@ -74,6 +74,14 @@ public:
 	void TryDodge();
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
+	/** Le héros d'un autre joueur qui a déjà pris cette classe, nul si elle est libre pour For. Rien n'est mémorisé : une classe
+	 *  se libère dès que son joueur part ou en change. Plus de joueurs que de classes : elles redeviennent toutes libres. */
+	static const AArcHero* ClassTakenBy(const UWorld* W, FName Class, const AArcHero* For);
+	/** Première classe libre à partir de From, dans l'ordre des cartes. */
+	static int32 FreeClass(const UWorld* W, int32 From, const AArcHero* For);
+	/** Changer d'avis : rendre sa classe tant qu'un autre joueur choisit encore la sienne et que la première manche n'a pas commencé. */
+	bool CanReleaseClass() const;
+	void ReleaseClass();
 	void Zoom(float Delta);
 
 	// ----- Serveur -----
@@ -202,6 +210,9 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void ServerChooseClass(FName NewClass);
+
+	UFUNCTION(Server, Reliable)
+	void ServerReleaseClass();
 
 	UFUNCTION()
 	void OnRep_Kit();

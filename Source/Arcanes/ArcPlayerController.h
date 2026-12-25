@@ -40,7 +40,7 @@ public:
 
 	/** Carte en surbrillance quand on choisit à la manette. */
 	int32 GetPadCard() const { return PadCard; }
-	void ResetPadCard() { PadCard = 0; bStickNav = bStickHeld; } // le stick doit d'abord revenir au centre
+	void ResetPadCard(int32 At = 0) { PadCard = At; bStickNav = bStickHeld; } // le stick doit d'abord revenir au centre
 
 	// ----- Commandes console (touche ² ou `) -----
 	UFUNCTION(Exec) void Arc_Aide();

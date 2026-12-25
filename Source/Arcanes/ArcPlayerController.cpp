@@ -456,7 +456,15 @@ void AArcPlayerController::MovePadCard(int32 Step)
 	if (InIntro() || !IsMyMenuOpen()) return;
 	NotePad();
 	const int32 N = GetSharedHUD()->NumCards();
-	if (N > 0) PadCard = (FMath::Clamp(PadCard, 0, N - 1) + Step + N) % N;
+	if (N <= 0) return;
+	const AArcHUD* HUD = GetSharedHUD();
+	int32 At = FMath::Clamp(PadCard, 0, N - 1);
+	for (int32 i = 0; i < N; ++i)
+	{
+		At = (At + Step + N) % N;
+		if (!HUD->CardTakenBy(At)) break; // on saute les héros déjà pris
+	}
+	PadCard = At;
 }
 
 void AArcPlayerController::TurnSheet(int32 Step)
@@ -497,6 +505,8 @@ void AArcPlayerController::OnE()
 {
 	if (WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right) && CloseSheet()) return; // B : retour
 	if (!GetWorld()->IsPaused()) CastSlot(3);
+	// sur le canapé, un autre choisit son héros : ce bouton rend le mien et me redonne la main
+	else if (AArcHero* H = GetHero(); H && !InIntro() && GetSharedHUD() && GetSharedHUD()->IsMenuOpen() && !IsMyMenuOpen()) H->ReleaseClass();
 }
 
 void AArcPlayerController::OnPadUp()
@@ -593,6 +603,7 @@ void AArcPlayerController::Pick(int32 Index)
 	if (const AArcHUD* HUD = GetSharedHUD())
 	{
 		if (!HUD->MenuReady() || !HUD->MenuIsFor(H)) return; // pas de choix par accident en plein combat, ni pendant le tour d'un autre
+		if (H->NeedsClassChoice() && HUD->CardTakenBy(Index)) return;
 	}
 	if (H->NeedsClassChoice()) H->ChooseClass(Index);
 	else H->ChooseOffer(Index);

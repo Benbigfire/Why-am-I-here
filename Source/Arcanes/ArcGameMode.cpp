@@ -830,7 +830,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		const int32 Home = Who == TEXT("dragon") ? 4 : Who == TEXT("micacael") || Who == TEXT("caca") ? 1 : Who == TEXT("forge") ? 2 : Who == TEXT("peintre") ? 3 : 0;
 		if (!G) return;
 		// sans héros choisi, le combat commencerait devant l'écran de choix
-		for (AArcHero* Each : Heroes()) if (Each->NeedsClassChoice()) Each->SetClass(ArcData::Classes()[FMath::RandRange(0, ArcData::Classes().Num() - 1)].Id);
+		for (AArcHero* Each : Heroes()) if (Each->NeedsClassChoice()) Each->SetClass(ArcData::Classes()[AArcHero::FreeClass(W, FMath::RandRange(0, ArcData::Classes().Num() - 1), Each)].Id);
 		// chaque boss a son étage : la pieuvre a besoin de son bassin, le dragon du ciel. Déjà au bon étage, on y retourne
 		// quand même : cela relève et soigne les héros, et enlève l'escalier, le marchand et ce qui traîne du combat d'avant
 		GoToFloor(AArcArena::Theme(G->Floor).Kind != Home ? Home + 1 : G->Floor);

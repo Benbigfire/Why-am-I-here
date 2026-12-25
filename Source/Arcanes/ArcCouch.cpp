@@ -247,7 +247,10 @@ void UArcCouch::DriveBots(float Time)
 		AArcHero* H = PC ? PC->GetHero() : nullptr;
 		if (!H) continue;
 		PC->SetAutoCast(true); // il se bat aussi : la visée et les sorts automatiques s'essaient sans manette
-		if (H->NeedsClassChoice()) H->ChooseClass(i);
+		if (H->NeedsClassChoice())
+		{
+			if (bBotsPickHero) H->ChooseClass(AArcHero::FreeClass(H->GetWorld(), i, H));
+		}
 		else if (bBotsChoose && H->GetOffers().Num() > 0) H->ChooseOffer(0);
 		// grands allers-retours : assez loin pour couper l'écran, puis retour pour le recoller
 		H->SetStickMove(FVector2D(FMath::Sin(Time * 0.25f + i * 2.f), 0.35f * FMath::Cos(Time * 0.4f + i)));

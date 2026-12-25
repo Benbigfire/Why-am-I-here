@@ -249,11 +249,11 @@ void UArcMenu::RunDebug(const FArcMenuItem& It)
 	const AArcHero* H = PC->GetHero();
 	if (Cmd == TEXT("classe"))
 	{
-		// la classe suivante
+		// la classe suivante que personne d'autre ne joue
 		const TArray<FArcClassDef>& All = ArcData::Classes();
 		const FArcClassDef* Now = H && !H->NeedsClassChoice() ? H->GetClassDef() : nullptr;
 		const int32 At = Now ? All.IndexOfByPredicate([Now](const FArcClassDef& C) { return C.Id == Now->Id; }) : INDEX_NONE;
-		Arg = All[(At + 1) % All.Num()].Id.ToString();
+		Arg = All[AArcHero::FreeClass(PC->GetWorld(), At + 1, H)].Id.ToString();
 	}
 	// les réglages du héros gardent le menu ouvert, pour enchaîner avec un boss ; le reste se passe dans la salle
 	const bool bStay = Cmd == TEXT("stuff") || Cmd == TEXT("classe") || Cmd == TEXT("dieu");

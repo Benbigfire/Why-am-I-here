@@ -4,6 +4,7 @@
 #   .\Outils\essai_ath.ps1 -Classes parade           le bouclier du guerrier : bloquer, parer, renvoyer, garde brisee
 #   .\Outils\essai_ath.ps1 -Classes parade -Fps 10   le meme, comme sur une machine qui saccade
 #   .\Outils\essai_ath.ps1 -Classes choix1,choix2,choix4   cartes de capacite et compteur, seul, a deux, a quatre (canape)
+#   .\Outils\essai_ath.ps1 -Classes heros2,heros4    chacun son heros : verrou, changement d'avis, choix au meme instant (canape)
 #   .\Outils\essai_ath.ps1 -Classes icones           les 51 ameliorations sur leur carte, trois par trois
 #   .\Outils\essai_ath.ps1 -Classes fiche1,fiche3,fiche4   la fiche du personnage et l'ecran en plein combat
 #   -Ensemble 2 : deux parties a la fois

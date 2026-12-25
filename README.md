@@ -36,6 +36,8 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **Mage** : Trait arcanique, Éclair en chaîne, Nuage d'orage, Boule de feu, Pas de foudre
   - **Clerc** : Masse bénie, Vague, Prière de soin, Marteau sacré, Sanctuaire
   - **Archer** : Tir, Flèche de givre, Flèche explosive, Flèche d'huile, Pluie de flèches
+- **Chacun son héros** : à plusieurs, sur le même écran ou en ligne, une classe prise se verrouille pour les autres, avec le nom
+  du joueur. Elle se libère s'il part ; sur le même écran, B ou E la rend tant que tout le monde n'a pas choisi.
 - **51 améliorations et variantes**, environ 3 par sort. Une amélioration ajoute un pouvoir et se cumule (la salve se répète
   ailleurs, le marteau revient, un ennemi tué explose) ; une variante change le sort (boule de feu : Soleil lent), une seule par sort.
 - **Choix de capacité** à chaque niveau, proposé à la fin de la manche : 3 grandes cartes (clic ou touches 1, 2, 3), le jeu est en pause pour tout le groupe.

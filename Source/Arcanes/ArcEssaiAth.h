@@ -30,6 +30,8 @@ private:
 	void Icons(AArcPlayerController* PC, AArcHero* H);
 	/** La fiche du personnage (-ArcEssaiAth=fiche1, fiche3, fiche4), dans ArcEssaiFiche.cpp. */
 	void Sheets(AArcPlayerController* PC, AArcHero* H);
+	/** Un héros pris est verrouillé pour les autres (-ArcEssaiAth=heros2 à heros4). */
+	void Picks(AArcPlayerController* PC, AArcHero* H);
 	void Bosses(AArcPlayerController* PC, AArcHero* H);
 	/** Le bouclier du guerrier (-ArcEssaiAth=parade), dans ArcEssaiParade.cpp. */
 	void Parade(AArcPlayerController* PC, AArcHero* H);

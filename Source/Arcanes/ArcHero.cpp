@@ -332,7 +332,7 @@ void AArcHero::DebugKit(int32 NewLevel)
 {
 	if (!HasAuthority()) return;
 	const TArray<FArcClassDef>& All = ArcData::Classes();
-	if (!bClassChosen) SetClass(All[FMath::RandRange(0, All.Num() - 1)].Id);
+	if (!bClassChosen) SetClass(All[FreeClass(GetWorld(), FMath::RandRange(0, All.Num() - 1), this)].Id);
 	const FArcClassDef* C = ArcData::FindClass(ClassId);
 	if (!C) return;
 
@@ -799,8 +799,54 @@ void AArcHero::ChooseClass(int32 Index)
 	if (C.IsValidIndex(Index)) ServerChooseClass(C[Index].Id);
 }
 
+const AArcHero* AArcHero::ClassTakenBy(const UWorld* W, FName Class, const AArcHero* For)
+{
+	const AArcHero* Holder = nullptr;
+	TSet<FName> Taken;
+	for (TActorIterator<AArcHero> It(W); It; ++It)
+	{
+		if (*It == For || It->NeedsClassChoice()) continue;
+		Taken.Add(It->ClassId);
+		if (It->ClassId == Class) Holder = *It;
+	}
+	return Taken.Num() < ArcData::Classes().Num() ? Holder : nullptr;
+}
+
+int32 AArcHero::FreeClass(const UWorld* W, int32 From, const AArcHero* For)
+{
+	const TArray<FArcClassDef>& C = ArcData::Classes();
+	for (int32 i = 0; i < C.Num(); ++i)
+	{
+		const int32 At = (From + i) % C.Num();
+		if (!ClassTakenBy(W, C[At].Id, For)) return At;
+	}
+	return From % C.Num();
+}
+
+bool AArcHero::CanReleaseClass() const
+{
+	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
+	if (!bClassChosen || Level > 1 || !GS || GS->Round > 0) return false;
+	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) if (*It != this && It->NeedsClassChoice()) return true;
+	return false;
+}
+
+void AArcHero::ReleaseClass()
+{
+	if (CanReleaseClass()) ServerReleaseClass();
+}
+
+void AArcHero::ServerReleaseClass_Implementation()
+{
+	if (!CanReleaseClass()) return;
+	bClassChosen = false;
+	OffersChanged();
+}
+
 void AArcHero::ServerChooseClass_Implementation(FName NewClass)
 {
+	// deux joueurs au même instant : l'hôte sert le premier arrivé, l'autre voit la carte se verrouiller et choisit encore
+	if (ClassTakenBy(GetWorld(), NewClass, this)) return;
 	SetClass(NewClass);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{

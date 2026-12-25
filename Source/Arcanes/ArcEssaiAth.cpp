@@ -80,6 +80,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	else if (ClassName == TEXT("parade")) Parade(PC, H);
 	else if (ClassName == TEXT("icones")) Icons(PC, H);
 	else if (ClassName.StartsWith(TEXT("choix"))) Choices(PC, H);
+	else if (ClassName.StartsWith(TEXT("heros"))) Picks(PC, H);
 	else if (ClassName.StartsWith(TEXT("fiche"))) Sheets(PC, H);
 	else if (!bCoop) Solo(PC, H);
 	else if (HasAuthority() && GetNetMode() != NM_Client) Host(PC, H);
@@ -317,6 +318,68 @@ void AArcEssaiAth::Choices(AArcPlayerController* PC, AArcHero* H)
 	}
 }
 
+// Chacun son héros, sur le canapé : verrou, choix refusé, changement d'avis, deux choix au même instant.
+void AArcEssaiAth::Picks(AArcPlayerController* PC, AArcHero* H)
+{
+	UWorld* W = GetWorld();
+	AArcHUD* HUD = Cast<AArcHUD>(PC->GetHUD());
+	TArray<AArcHero*> All;
+	for (TActorIterator<AArcHero> It(W); It; ++It) All.Add(*It);
+	All.Sort([](const AArcHero& A, const AArcHero& B) { return A.PlayerSlot < B.PlayerSlot; });
+	const int32 Wanted = FMath::Clamp(FCString::Atoi(*ClassName.RightChop(5)), 2, 4);
+	if (UArcCouch* Couch = UArcCouch::Get(this)) Couch->bBotsPickHero = Couch->bBotsChoose = false;
+	const auto Id = [](const AArcHero* A) { return A->NeedsClassChoice() || !A->GetClassDef() ? FName() : A->GetClassDef()->Id; };
+	const TArray<FArcClassDef>& Classes = ArcData::Classes();
+	switch (Step)
+	{
+	case 0:
+		if (Players < Wanted) { ++Players; PC->Arc_CouchTest(); Until = FPlatformTime::Seconds() + 0.6; return; }
+		Next(1.5);
+		break;
+	case 1:
+		Check(All.Num() == Wanted, TEXT("tous les joueurs sont la"));
+		if (All.Num() < 2) { Finish(); return; }
+		All[0]->ChooseClass(0);
+		Next(1.0);
+		break;
+	case 2:
+		Check(HUD->MenuIsFor(All[1]) && HUD->CardTakenBy(0) == All[0], TEXT("la carte du joueur 1 est verrouillee pour le joueur 2"));
+		All[1]->ChooseClass(0);
+		Check(All[1]->NeedsClassChoice(), TEXT("un heros deja pris est refuse"));
+		Photo(TEXT("verrou"));
+		Next(0.4);
+		break;
+	case 3:
+		All[0]->ReleaseClass();
+		Next(1.0);
+		break;
+	case 4:
+		Check(All[0]->NeedsClassChoice() && HUD->MenuIsFor(All[0]) && !HUD->CardTakenBy(0), TEXT("changer d'avis libere le heros et redonne la main"));
+		All[0]->ChooseClass(1);
+		All[1]->ChooseClass(1); // la meme image : un seul l'obtient
+		Check(Id(All[0]) == Classes[1].Id && All[1]->NeedsClassChoice(), TEXT("au meme instant, le premier l'obtient"));
+		for (int32 i = 1; i < All.Num() - 1; ++i) All[i]->ChooseClass(AArcHero::FreeClass(W, 0, All[i]));
+		Next(1.2);
+		break;
+	case 5: Photo(TEXT("dernier")); Next(0.4); break;
+	case 6:
+	{
+		All.Last()->ChooseClass(AArcHero::FreeClass(W, 0, All.Last()));
+		TSet<FName> Seen;
+		for (const AArcHero* A : All) Seen.Add(Id(A));
+		Check(Seen.Num() == All.Num() && !Seen.Contains(FName()), TEXT("tous les heros sont differents"));
+		Next(0.6);
+		break;
+	}
+	case 7:
+		Check(!W->IsPaused(), TEXT("le jeu commence quand tous ont choisi"));
+		Check(!All[0]->CanReleaseClass(), TEXT("plus de changement une fois tous prets"));
+		Next(0.1);
+		break;
+	default: Finish(); break;
+	}
+}
+
 // Les barres de vie des boss (-ArcEssaiAth=boss) : pour chacun, une photo à l'arrivée, blessé, presque mort, vaincu.
 void AArcEssaiAth::Bosses(AArcPlayerController* PC, AArcHero* H)
 {
@@ -400,7 +463,19 @@ void AArcEssaiAth::Guest(AArcPlayerController* PC, AArcHero* H)
 	}
 	switch (Step)
 	{
-	case 0: H->ChooseClass(1); Next(0.5); break;
+	case 0:
+		if (Shot == 0)
+		{
+			if (!AArcHero::ClassTakenBy(W, ArcData::Classes()[0].Id, H)) break; // l'hôte n'a pas encore choisi
+			H->ChooseClass(0);
+			Shot = 1;
+			Until = FPlatformTime::Seconds() + 1.0;
+			break;
+		}
+		Check(H->NeedsClassChoice(), TEXT("invite : le heros de l'hote est refuse"));
+		H->ChooseClass(1);
+		Next(0.5);
+		break;
 	case 1: if (H->GetOffers().Num() == 0) break; Next(2.5); break;
 	case 2: Check(W->IsPaused(), TEXT("invite : en pause pendant son choix")); Photo(TEXT("coop_invite_choisit")); Next(0.5); break;
 	case 3: H->ChooseOffer(0); Next(0.1); break;

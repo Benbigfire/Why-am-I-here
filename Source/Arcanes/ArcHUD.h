@@ -61,6 +61,8 @@ public:
 	bool MenuIsFor(const AArcHero* H) const { return !bMenuOpen || MenuOwner.Get() == H; }
 	int32 HoveredCard() const { return HoverCard; }
 	int32 NumCards() const { return MenuCards.Num(); }
+	/** Choix du héros : celui qui joue déjà cette carte, nul si elle est libre. Relu à chaque image. */
+	const AArcHero* CardTakenBy(int32 Index) const;
 	/** Essais automatiques : fait comme si la souris était sur cette carte. */
 	int32 ForcedCard = INDEX_NONE;
 
@@ -223,6 +225,7 @@ private:
 	TArray<float> HoverLift;
 	TArray<FName> MenuOffers;
 	TArray<FArcCard> MenuCards;
+	TArray<FName> MenuClasses; // choix du héros : la classe de chaque carte
 	TArray<FName> MenuBadges;
 
 	// compteur d'ennemis

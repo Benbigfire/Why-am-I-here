@@ -5,6 +5,7 @@
 #include "ArcCouch.h"
 #include "ArcGameState.h"
 #include "ArcMenu.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
@@ -231,7 +232,12 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 
 	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::AutoCast)
 	{
-		Paragraph(TEXT("À la manette, ton héros attaque et lance ses sorts tout seul. En jeu, chacun peut changer avec la croix vers le haut."),
+		Paragraph(TEXT("À la manette, ton héros attaque et lance ses sorts tout seul. En jeu, chacun peut changer avec la flèche du haut."),
+			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+	}
+	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::PadButtons)
+	{
+		Paragraph(ArcPad::GetChoice() == 0 ? TEXT("Le jeu reconnaît la manette de chaque joueur. S'il se trompe, choisis ici.") : TEXT("Les mêmes boutons pour toutes les manettes."),
 			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
 	}
 	if (bInGame)
@@ -252,9 +258,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		}
 		const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 		const bool bPad = PC && PC->IsUsingGamepad();
-		FString Help = bPad ? TEXT("Stick gauche ou croix : changer    A : choisir") : TEXT("Clic, ou flèches et Entrée");
-		if (bPause) Help += bPad ? TEXT("    B : reprendre") : TEXT("    Échap : reprendre");
-		else if (Menu.GetPage() != EArcMenuPage::Defeat) Help += bPad ? TEXT("    B : retour") : TEXT("    Échap : retour");
+		const bool bPs = ArcPad::IsPlayStation(PC);
+		const FString Leave = bPad ? ArcPad::Word(bPs, TEXT("B")) : FString(TEXT("Échap"));
+		FString Help = bPad ? TEXT("Stick gauche ou flèches : changer    ") + ArcPad::Word(bPs, TEXT("A")) + TEXT(" : choisir") : FString(TEXT("Clic, ou flèches et Entrée"));
+		if (bPause) Help += TEXT("    ") + Leave + TEXT(" : reprendre");
+		else if (Menu.GetPage() != EArcMenuPage::Defeat) Help += TEXT("    ") + Leave + TEXT(" : retour");
 		Say(Help, Cx, Canvas->ClipY - 74 * U, 27.f * U, MenuSoft, 0.5f, true, 0.f, true);
 	}
 	if (Menu.GetPage() == EArcMenuPage::Online)
@@ -268,6 +276,7 @@ void AArcHUD::DrawMenuSeats(const UArcCouch& Couch)
 {
 	const TArray<FArcSeat>& Seats = Couch.GetLobbySeats();
 	const float X = MenuX * U, W = MenuW * U;
+	const bool bPs = ArcPad::IsLastPlayStation();
 	bool bKeyboardTaken = false;
 	for (const FArcSeat& S : Seats) bKeyboardTaken |= S.bKeyboard;
 
@@ -282,16 +291,18 @@ void AArcHUD::DrawMenuSeats(const UArcCouch& Couch)
 			Piece(TEXT("bille"), X + 18 * U, Cy - 25 * U, 50.f * U, 50.f * U, MenuSeats[i]);
 			Say(FString::FromInt(i + 1), X + 43 * U, Cy, 32.f * U, MenuBone, 0.5f, true);
 			Say(FString::Printf(TEXT("Joueur %d"), i + 1), X + 88 * U, Cy, 32.f * U, MenuBone, 0.f, true);
-			Say(Seats[i].bKeyboard ? TEXT("Clavier") : TEXT("Manette"), X + W - 24 * U, Cy, 25.f * U, MenuGold, 1.f, true);
+			const bool bSeatPs = !Seats[i].bKeyboard && ArcPad::IsPlayStation(Seats[i].Pad);
+			if (!Seats[i].bKeyboard) Key(ArcPad::Key(bSeatPs, TEXT("Y")), X + W - 196 * U, Cy, 0.62f); // la manette n'est pas la bonne ? un bouton la corrige
+			Say(Seats[i].bKeyboard ? TEXT("Clavier") : bSeatPs ? TEXT("PlayStation") : TEXT("Xbox"), X + W - 24 * U, Cy, 25.f * U, MenuGold, 1.f, true);
 		}
 		else if (i == Seats.Num())
 		{
 			Say(TEXT("Rejoindre"), X + 24 * U, Cy, 30.f * U, MenuBone, 0.f, true);
-			Key(TEXT("A"), X + W - (bKeyboardTaken ? 50.f : 150.f) * U, Cy);
+			Key(ArcPad::Key(bPs, TEXT("A")), X + W - (bKeyboardTaken ? 50.f : 150.f) * U, Cy);
 			if (!bKeyboardTaken) Key(TEXT("Espace"), X + W - 62 * U, Cy);
 		}
 		else Say(TEXT("Place libre"), X + 24 * U, Cy, 27.f * U, MenuSoft, 0.f, true);
 	}
-	Say(Seats.Num() > 1 ? TEXT("Start ou Entrée : jouer") : TEXT("Il faut au moins deux joueurs"), X, 906 * U, 32.f * U, MenuGold, 0.f, true, W);
-	Say(TEXT("B ou Échap : rendre sa place, puis retour"), X, 950 * U, 24.f * U, MenuSoft, 0.f, true, W, true);
+	Say(Seats.Num() > 1 ? ArcPad::Word(bPs, TEXT("Start")) + TEXT(" ou Entrée : jouer") : FString(TEXT("Il faut au moins deux joueurs")), X, 906 * U, 32.f * U, MenuGold, 0.f, true, W);
+	Say(ArcPad::Word(bPs, TEXT("B")) + TEXT(" ou Échap : rendre sa place    ") + ArcPad::Word(bPs, TEXT("Y")) + TEXT(" : changer les boutons"), X, 950 * U, 24.f * U, MenuSoft, 0.f, true, W, true);
 }

@@ -3,6 +3,7 @@
 // À quatre sur la même image, chacun lit et achète de son côté. Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
 #include "ArcHero.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcRelics.h"
 #include "ArcShop.h"
@@ -102,7 +103,7 @@ void AArcHUD::DrawRelicCard(AArcHero* H, float Cx, float Y, const FArcRelicDef& 
 	else
 	{
 		const float Kw = bPad ? 44.f : 78.f;
-		Key(bPad ? TEXT("A") : TEXT("Espace"), Tx + Kw * 0.45f * U, Fy, 0.9f);
+		Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), Tx + Kw * 0.45f * U, Fy, 0.9f);
 		const float Gx = Tx + (Kw + 6.f) * U, Gw = Tw - (Kw + 6.f) * U;
 		Fill(Gx, Fy - 14.f * U, Gw, 28.f * U, 1.f, FLinearColor(0.02f, 0.015f, 0.03f, 0.9f));
 		if (Bag->GetHold() > 0.f) Fill(Gx + 3.f * U, Fy - 11.f * U, Gw - 6.f * U, 22.f * U, Bag->GetHold(), ShopGold);

@@ -5,6 +5,7 @@
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcAbilities.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcSkill.h"
 #include "ArcStatusComponent.h"
@@ -130,13 +131,14 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 			Piece(i == 0 ? TEXT("voile_pentagone") : TEXT("voile"), Sx - R, Sy - R, 2 * R, 2 * R, FLinearColor(0.006f, 0.004f, 0.01f, 0.75f));
 			Say(FString::FromInt(FMath::CeilToInt32(Cd)), Sx, Sy, 27.f * U, CouchBone, 0.5f, true);
 		}
-		Key(bPad ? Pads[i] : Keys[i], Sx, Y + 164 * U, 0.6f);
+		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(Keys[i]), Sx, Y + 164 * U, 0.6f);
 	}
 }
 
 void AArcHUD::DrawCouchLobby(const UArcCouch& Couch)
 {
 	const float Mx = Canvas->ClipX * 0.5f;
+	const bool bPs = ArcPad::IsLastPlayStation();
 	DrawRect(FLinearColor(0.004f, 0.002f, 0.007f, 0.86f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 	Say(TEXT("Qui joue ?"), Mx, 130 * U, 72.f * U, CouchBone, 0.5f, true);
 	Say(TEXT("Une manette par joueur. Un seul peut prendre le clavier et la souris."), Mx, 200 * U, 28.f * U, CouchSoft, 0.5f, true, 0.f, true);
@@ -156,14 +158,21 @@ void AArcHUD::DrawCouchLobby(const UArcCouch& Couch)
 			Piece(TEXT("bille"), Cx - 60 * U, Y + 60 * U, 120.f * U, 120.f * U, CouchSeatColors[i]);
 			Say(FString::FromInt(i + 1), Cx, Y + 120 * U, 70.f * U, CouchBone, 0.5f, true);
 			Say(FString::Printf(TEXT("Joueur %d"), i + 1), Cx, Y + 240 * U, 40.f * U, CouchBone, 0.5f, true, W * 0.86f);
-			Say(Seats[i].bKeyboard ? TEXT("Clavier et souris") : TEXT("Manette"), Cx, Y + 292 * U, 27.f * U, CouchGold, 0.5f, true, W * 0.86f);
+			const bool bSeatPs = !Seats[i].bKeyboard && ArcPad::IsPlayStation(Seats[i].Pad);
+			Say(Seats[i].bKeyboard ? TEXT("Clavier et souris") : bSeatPs ? TEXT("Manette PlayStation") : TEXT("Manette Xbox"), Cx, Y + 292 * U, 27.f * U, CouchGold, 0.5f, true, W * 0.86f);
+			if (!Seats[i].bKeyboard && !Seats[i].bBot)
+			{
+				// la manette n'est pas la bonne ? un bouton la corrige
+				Key(ArcPad::Key(bSeatPs, TEXT("Y")), Cx - 74 * U, Y + 330 * U, 0.62f);
+				Say(bSeatPs ? TEXT("Boutons Xbox") : TEXT("Boutons PlayStation"), Cx - 52 * U, Y + 330 * U, 19.f * U, CouchSoft, 0.f, false, 170.f * U, true);
+			}
 			Say(TEXT("Prêt"), Cx, Y + 380 * U, 34.f * U, CouchLime, 0.5f, true);
 		}
 		else if (i == Seats.Num())
 		{
 			Say(TEXT("Place libre"), Cx, Y + 120 * U, 34.f * U, CouchBone, 0.5f, true);
 			Say(TEXT("Sur ta manette"), Cx, Y + 200 * U, 25.f * U, CouchSoft, 0.5f, true, W * 0.86f);
-			Key(TEXT("A"), Cx, Y + 246 * U, 1.2f);
+			Key(ArcPad::Key(bPs, TEXT("A")), Cx, Y + 246 * U, 1.2f);
 			if (!bKeyboardTaken)
 			{
 				Say(TEXT("Au clavier"), Cx, Y + 320 * U, 25.f * U, CouchSoft, 0.5f, true, W * 0.86f);
@@ -172,6 +181,6 @@ void AArcHUD::DrawCouchLobby(const UArcCouch& Couch)
 		}
 	}
 
-	Say(Seats.Num() > 0 ? TEXT("Start ou Entrée : jouer") : TEXT("Prenez vos places"), Mx, 830 * U, 40.f * U, CouchGold, 0.5f, true);
-	Say(TEXT("B ou Échap : rendre sa place, ou revenir au jeu"), Mx, 890 * U, 26.f * U, CouchSoft, 0.5f, true, 0.f, true);
+	Say(Seats.Num() > 0 ? ArcPad::Word(bPs, TEXT("Start")) + TEXT(" ou Entrée : jouer") : FString(TEXT("Prenez vos places")), Mx, 830 * U, 40.f * U, CouchGold, 0.5f, true);
+	Say(ArcPad::Word(bPs, TEXT("B")) + TEXT(" ou Échap : rendre sa place, ou revenir au jeu"), Mx, 890 * U, 26.f * U, CouchSoft, 0.5f, true, 0.f, true);
 }

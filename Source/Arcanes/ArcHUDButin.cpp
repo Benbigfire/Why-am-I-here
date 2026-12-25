@@ -3,6 +3,7 @@
 #include "ArcAbilities.h"
 #include "ArcHero.h"
 #include "ArcLootPlace.h"
+#include "ArcPad.h"
 #include "ArcPickup.h"
 #include "ArcPlayerController.h"
 #include "ArcRelics.h"
@@ -61,7 +62,7 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 			{
 				const FArcKit K = ArcData::BuildKit(H->GetClassDef() ? H->GetClassDef()->Id : NAME_None, {}, {}, { Def->Id });
 				const FString N = K.Abilities.IsValidIndex(ArcData::RelicSlot) ? ArcData::Numbers(K.Abilities[ArcData::RelicSlot], H->ShownDamageScale()) : FString();
-				Last = FString::Printf(TEXT("Touche %s"), bPad ? TEXT("LB") : TEXT("D")) + (N.IsEmpty() ? FString() : TEXT(" : ") + N);
+				Last = TEXT("Touche ") + (bPad ? ArcPad::Key(PC, TEXT("LB")) : FString(TEXT("D"))) + (N.IsEmpty() ? FString() : TEXT(" : ") + N);
 			}
 			for (const FName& Id : H->GetEquipped())
 			{
@@ -101,7 +102,7 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 		if (Bag->Recyclable() == Near)
 		{
 			const float Kw = bPad ? 44.f : 78.f;
-			Key(bPad ? TEXT("A") : TEXT("Espace"), Left + Kw * 0.45f * U, By, 0.9f);
+			Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), Left + Kw * 0.45f * U, By, 0.9f);
 			const float Gx = Left + (Kw + 6.f) * U, Gw = Fit - (Kw + 6.f + 86.f) * U;
 			Fill(Gx, By - 14.f * U, Gw, 28.f * U, 1.f, FLinearColor(0.02f, 0.015f, 0.03f, 0.9f));
 			if (Bag->GetRecycling() == Near && Bag->GetHold() > 0.f) Fill(Gx + 3.f * U, By - 11.f * U, Gw - 6.f * U, 22.f * U, Bag->GetHold(), LootGold);

@@ -61,6 +61,8 @@ public:
 	/** Toujours faux : la caméra montre toute la salle. L'ATH sait encore dessiner un écran coupé, il ne s'en sert plus. */
 	bool IsSplit() const { return false; }
 	bool IsPadOnly(const ULocalPlayer* Player) const;
+	/** Sa manette, INPUTDEVICEID_NONE s'il n'en a pas encore touché une. */
+	FInputDeviceId PadOf(const ULocalPlayer* Player) const;
 	TArray<AArcPlayerController*> Controllers() const;
 
 	void AddTestPlayer();

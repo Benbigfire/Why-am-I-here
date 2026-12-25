@@ -4,6 +4,7 @@
 #include "ArcIntro.h"
 #include "ArcGalerie.h"
 #include "ArcMenu.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
@@ -81,6 +82,13 @@ bool UArcCouch::IsPadOnly(const ULocalPlayer* Player) const
 		if (S.Player.Get() == Player) return !S.bKeyboard;
 	}
 	return false;
+}
+
+FInputDeviceId UArcCouch::PadOf(const ULocalPlayer* Player) const
+{
+	if (Seats.Num() == 0) return SoloPad;
+	const FArcSeat* S = Seats.FindByPredicate([Player](const FArcSeat& Seat) { return Seat.Player.Get() == Player; });
+	return S ? S->Pad : INPUTDEVICEID_NONE;
 }
 
 TArray<AArcPlayerController*> UArcCouch::Controllers() const
@@ -350,6 +358,10 @@ bool UArcCouch::LobbyKey(const FKeyEvent& E, bool bDown)
 		if (bPad) Draft.Add(S);
 		else Draft.Insert(S, 0); // le clavier est toujours le joueur 1 (voir ApplySeats)
 	}
+	else if (K == EKeys::Gamepad_FaceButton_Top && Mine != INDEX_NONE)
+	{
+		ArcPad::Flip(Dev); // les boutons à l'écran ne sont pas ceux de sa manette
+	}
 	else if (bLeave)
 	{
 		// première pression : on rend sa place ; sans place, on quitte l'écran
@@ -365,8 +377,9 @@ bool UArcCouch::LobbyKey(const FKeyEvent& E, bool bDown)
 
 bool UArcCouch::HandleKey(const FKeyEvent& E, bool bDown)
 {
-	if (bLobby) return LobbyKey(E, bDown);
 	const FKey K = E.GetKey();
+	if (K.IsGamepadKey()) ArcPad::Seen(E.GetInputDeviceId());
+	if (bLobby) return LobbyKey(E, bDown);
 	if (bMenuOpen || !K.IsGamepadKey()) return false;
 
 	const FInputDeviceId Dev = E.GetInputDeviceId();
@@ -405,6 +418,7 @@ bool UArcCouch::HandleAnalog(const FAnalogInputEvent& E)
 {
 	const FKey K = E.GetKey();
 	if (!K.IsGamepadKey()) return false;
+	if (FMath::Abs(E.GetAnalogValue()) > 0.5f) ArcPad::Seen(E.GetInputDeviceId());
 	if (bLobby) return true;
 	if (bMenuOpen) return false;
 	const FInputDeviceId Dev = E.GetInputDeviceId();

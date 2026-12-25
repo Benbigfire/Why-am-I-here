@@ -5,6 +5,7 @@
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcRelics.h"
 #include "ArcSound.h"
@@ -97,6 +98,8 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 		int32 Steps = ArcSound::GetStepStyle();
 		if (GConfig->GetInt(MenuSection, TEXT("Pas"), Steps, GGameUserSettingsIni)) ArcSound::SetStepStyle(Steps);
 		GConfig->GetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
+		int32 Buttons = 0;
+		if (GConfig->GetInt(MenuSection, TEXT("Boutons"), Buttons, GGameUserSettingsIni)) ArcPad::SetChoice(Buttons);
 		int32 Stop = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("ImageParImage"), Stop, GGameUserSettingsIni))
 		{
@@ -367,6 +370,7 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Music, TEXT("Musique"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(MusicVolume * 100.f)) });
 		Items.Add({ A::Steps, TEXT("Bruits de pas"), ArcSound::StepStyleName(ArcSound::GetStepStyle()) });
 		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::PadButtons, TEXT("Boutons de manette"), ArcPad::ChoiceName(ArcPad::GetChoice()) });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Graphics, TEXT("Graphismes") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
@@ -554,6 +558,10 @@ void UArcMenu::Activate(int32 Direction)
 		}
 		Rebuild();
 		break;
+	case EArcMenuAction::PadButtons:
+		ArcPad::SetChoice(ArcPad::GetChoice() + (Direction < 0 ? -1 : 1));
+		Rebuild();
+		break;
 	case EArcMenuAction::StopMotion:
 		if (IConsoleVariable* V = StopMotionVar()) V->Set(V->GetInt() == 0 ? 1 : 0, ECVF_SetByConsole);
 		Rebuild();
@@ -638,6 +646,7 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetFloat(MenuSection, TEXT("Musique"), MusicVolume, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("Pas"), ArcSound::GetStepStyle(), GGameUserSettingsIni);
 	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
+	GConfig->SetInt(MenuSection, TEXT("Boutons"), ArcPad::GetChoice(), GGameUserSettingsIni);
 	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
@@ -666,6 +675,7 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 {
 	if (!bOpen || Page == EArcMenuPage::Couch || !HasFocus()) return false;
 	const FKey K = E.GetKey();
+	if (K.IsGamepadKey()) ArcPad::Seen(E.GetInputDeviceId()); // le menu garde ces touches pour lui, UArcCouch ne les voit pas
 	const bool bUp = K == EKeys::Up || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftStick_Up;
 	const bool bDown = K == EKeys::Down || K == EKeys::Tab || K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Down;
 	const bool bLeft = K == EKeys::Left || K == EKeys::Gamepad_DPad_Left || K == EKeys::Gamepad_LeftStick_Left;

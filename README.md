@@ -81,10 +81,15 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 - **Coop en ligne** jusqu'à 4 joueurs (serveur d'écoute : un joueur héberge, les autres rejoignent).
 - **Manette** : le héros vise tout seul l'ennemi le plus pertinent (un cercle le montre). On bouge, on maintient RT pour
   attaquer et on appuie sur un bouton par sort. Le stick droit permet toujours de viser soi-même.
-  Option **Sorts automatiques** (menu Options, ou croix vers le haut en jeu, pour chaque joueur) : le héros attaque et
+  Option **Sorts automatiques** (menu Options, ou flèche du haut en jeu, pour chaque joueur) : le héros attaque et
   lance aussi ses sorts, il ne reste qu'à bouger et à rouler.
+  Les boutons affichés sont ceux de la manette de chaque joueur, **Xbox ou PlayStation** (croix, rond, carré, triangle, L1, R2).
+  Une manette PlayStation doit passer par Steam, qui dit au jeu laquelle c'est. Si la détection se trompe : menu Options,
+  « Boutons de manette », ou Y / triangle sur l'écran « Qui joue ? » pour sa seule manette.
 
 ## Commandes
+
+Sur PlayStation : A = croix, B = rond, X = carré, Y = triangle, LB = L1, LT = L2, RB = R1, RT = R2, Start = Options, Vue = Create (ou Share).
 
 | Action | Clavier / souris | Manette |
 |---|---|---|
@@ -95,11 +100,11 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
 | Relique | D (ou F) | LB (LT aussi, sauf pour le guerrier) |
 | Roulade | Espace | A |
 | Viser | Souris | Automatique, ou stick droit |
-| Sorts automatiques, oui ou non | | Croix vers le haut |
-| Choisir un héros ou une carte | Clic, ou 1 2 3 4 | Stick gauche ou croix, puis A |
+| Sorts automatiques, oui ou non | | Flèche du haut |
+| Choisir un héros ou une carte | Clic, ou 1 2 3 4 | Stick gauche ou flèches, puis A |
 | Zoom | Molette | |
 | Pause (reprendre, options, menu principal) | Échap | Start (bouton Menu) |
-| Carte (grande / petite) | M ou Tab | Croix vers le bas |
+| Carte (grande / petite) | M ou Tab | Flèche du bas |
 | Passer la cinématique | Espace, Échap ou Entrée | A ou Start |
 | Couch coop : qui joue ? | J | Bouton Vue |
 | Rejoindre une partie en cours | | Start, sur une manette libre |
@@ -195,6 +200,7 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcRelics` | **Données** : les reliques du marchand et leurs effets. |
 | `ArcGameMode` / `ArcGameState` | Manches, boss, étages, trésor, butin, défaite, réseau des effets et des sons. |
 | `ArcCouch` / `ArcCouchFrame` / `ArcHUDCouch` | Couch coop : qui joue avec quelle manette, caméra de groupe et écran coupé, panneaux des joueurs. Cadrage vérifié sans Unreal : `Outils/VerifCouch`. |
+| `ArcPad` / `ArcPadCore` | Boutons à l'écran selon la manette (Xbox ou PlayStation), lue auprès de Windows et de Steam. Lecture vérifiée sans Unreal : `Outils/VerifManette`. Essai : `arc.Boutons 2` (PlayStation) ou `3` (une place sur deux). |
 | `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface (dont la carte au trésor). |
 
 **Ajouter une capacité** : dans `ArcAbilities.cpp`, crée un `FArcAbility` avec une forme existante

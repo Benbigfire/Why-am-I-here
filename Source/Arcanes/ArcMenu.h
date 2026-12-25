@@ -40,6 +40,7 @@ enum class EArcMenuAction : uint8
 	Steps,
 	StopMotion,
 	AutoCast,
+	PadButtons, // Xbox ou PlayStation à l'écran
 	Fullscreen,
 	Graphics,
 	Quality,

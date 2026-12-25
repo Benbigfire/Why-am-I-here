@@ -8,6 +8,7 @@ const OS='#f3e8cf',LAITON='#d39a35',NUIT='#4a3d5c',FOND='#2b2338',BLANC='#f6f1e8
 const R=(x,y,w,h,r)=>`M${x+r} ${y}H${x+w-r}Q${x+w} ${y} ${x+w} ${y+r}V${y+h-r}Q${x+w} ${y+h} ${x+w-r} ${y+h}H${x+r}Q${x} ${y+h} ${x} ${y+h-r}V${y+r}Q${x} ${y} ${x+r} ${y}Z`;
 const poly=(x,y,r,n)=>'M'+[...Array(n)].map((_,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return (x+r*Math.cos(a)).toFixed(1)+' '+(y+r*Math.sin(a)).toFixed(1)}).join('L')+'Z';
 const hexa='M88 0L176 50V152L88 202L0 152V50Z', trou='M88 16L14 58V144L88 186L162 144V58Z';
+const ROND='M20 0A20 20 0 1 1 19.9 0Z',BOUTON='#33304a';
 const los='M74 0L148 74L74 148L0 74Z';
 // nom : [largeur, hauteur, [[chemin, couleur, filtre], ...]]
 const P={
@@ -27,6 +28,11 @@ const P={
   bille:[20,20,[['M10 0A10 10 0 1 1 9.9 0Z',BLANC,'mini']]],
   touche:[44,38,[[R(0,0,44,38,11),OS,'petit']]],
   touche_large:[78,38,[[R(0,0,78,38,11),OS,'petit']]],
+  // boutons PlayStation : pastille sombre, signe à sa couleur
+  touche_ps_croix:[40,40,[[ROND,BOUTON,'petit'],['M6.5 12.5L12.5 6.5L20 14L27.5 6.5L33.5 12.5L26 20L33.5 27.5L27.5 33.5L20 26L12.5 33.5L6.5 27.5L14 20Z','#8fb8ff','mini']]],
+  touche_ps_rond:[40,40,[[ROND,BOUTON,'petit'],['M20 5.5A14.5 14.5 0 1 1 19.9 5.5ZM20 12.5A7.5 7.5 0 1 0 20.1 12.5Z','#ff6a64','mini']]],
+  touche_ps_carre:[40,40,[[ROND,BOUTON,'petit'],[R(7.5,7.5,25,25,3)+R(14,14,12,12,1),'#ff9ad2','mini']]],
+  touche_ps_triangle:[40,40,[[ROND,BOUTON,'petit'],['M20 3.5L35.5 30.5H4.5ZM20 15.5L15.2 24.2H24.8Z','#4be0ae','mini']]],
   carte:[440,720,[[R(0,0,440,720,36),NUIT,'grand']]],
   carte_or:[468,748,[[R(0,0,468,748,46),'#ffc94a','grand']]],
   illustration:[392,200,[[R(0,0,392,200,28),BLANC,'grand']]],

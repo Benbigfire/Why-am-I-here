@@ -3,6 +3,7 @@
 #include "ArcCouch.h"
 #include "ArcMenu.h"
 #include "ArcMonster.h"
+#include "ArcPad.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
 #include "ArcForgeron.h"
@@ -378,8 +379,25 @@ void AArcHUD::DrawHUD()
 	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
-		Txt(bPadHelp ? TEXT("Stick gauche : bouger · RT : attaque · X Y B : sorts · A : roulade · Croix droite : ta fiche · Start : pause")
-			: TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · Échap : pause"),
+		FString PadHelp;
+		if (bPadHelp)
+		{
+			int32 Pads = 0, Sony = 0;
+			for (const AArcPlayerController* P : CouchPCs)
+			{
+				if (!P->IsUsingGamepad()) continue;
+				++Pads;
+				if (ArcPad::IsPlayStation(P)) ++Sony;
+			}
+			const bool bPs = bCouch ? Sony > 0 : ArcPad::IsPlayStation(PC);
+			const auto W = [bPs](const TCHAR* Xbox) { return ArcPad::Word(bPs, Xbox); };
+			// des manettes différentes : chacun lit ses boutons dans son panneau
+			if (bCouch && Sony > 0 && Sony < Pads) PadHelp = TEXT("Stick gauche : bouger · Stick droit : viser · Flèche droite : ta fiche");
+			else PadHelp = TEXT("Stick gauche : bouger · ") + W(TEXT("RT")) + TEXT(" : attaque · ") + W(TEXT("X")) + TEXT(" ") + W(TEXT("Y")) + TEXT(" ") + W(TEXT("B"))
+				+ TEXT(" : sorts · ") + W(TEXT("A")) + TEXT(" : roulade · Flèche droite : ta fiche · ") + W(TEXT("Start")) + TEXT(" : pause");
+		}
+		Txt(bPadHelp ? PadHelp
+			: FString(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · Échap : pause")),
 			Canvas->ClipX * 0.5f, Canvas->ClipY - (BossBar.IsVisible() ? 412.f : 252.f) * U, C, SmallPx, 1.f * U, true);
 	}
 
@@ -552,7 +570,7 @@ void AArcHUD::DrawIntro(AArcIntro* Intro)
 	if (Intro->GetTime() > 1.5f)
 	{
 		FLinearColor C = Dim; C.A = 0.7f;
-		Txt(TEXT("Espace / Échap / A : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
+		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
 	}
 }
 

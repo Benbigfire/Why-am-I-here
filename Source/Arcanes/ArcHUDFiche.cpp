@@ -8,6 +8,7 @@
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcMusic.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcRelics.h"
 #include "ArcSkill.h"
@@ -39,7 +40,7 @@ namespace
 	FArcSheetLine FicheSkill(const AArcHero& H, bool bPad)
 	{
 		FArcSheetLine L;
-		L.Key = bPad ? TEXT("LT") : TEXT("S");
+		L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), TEXT("LT")) : FString(TEXT("S"));
 		const FName Class = H.GetClassDef()->Id;
 		if (Class == TEXT("guerrier"))
 		{
@@ -82,7 +83,7 @@ TArray<FArcSheetLine> AArcHUD::SheetLines(const AArcHero& H, bool bPad)
 		{
 			FArcSheetLine L;
 			L.Icon = FName(*(TEXT("T_Sort_") + A.Id.ToString()));
-			L.Key = bPad ? Pads[i] : Keys[i];
+			L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), Pads[i]) : FString(Keys[i]);
 			L.Name = A.Name;
 			L.Desc = A.Desc;
 			L.Numbers = ArcData::Numbers(A, H.ShownDamageScale());
@@ -312,7 +313,7 @@ void AArcHUD::DrawSmallSheet(AArcHero* H, FSheet& S, float Cx, float SeatW)
 	if (!bStats)
 	{
 		// tout le monde attend : pas besoin de tourner toutes les pages pour sortir
-		Key(bPad ? TEXT("B") : TEXT("Échap"), Ix + Iw * 0.42f, Y + 14.f * U, 0.6f);
+		Key(bPad ? ArcPad::Key(PC, TEXT("B")) : FString(TEXT("Échap")), Ix + Iw * 0.42f, Y + 14.f * U, 0.6f);
 		Say(TEXT("fermer"), Ix + Iw * 0.42f + 32.f * U, Y + 14.f * U, 17.f * U, FicheSoft, 0.f, false, 0.f, true);
 	}
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();

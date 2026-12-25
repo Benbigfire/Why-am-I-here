@@ -639,7 +639,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Stuff 10 : tout le groupe au niveau 10, avec du stuff au hasard | F2 ou Arc_Debug : menu debug"),
 		TEXT("Arc_Parure belier+elan+feu : porter des améliorations et un élément, pour voir le modèle"),
 		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène et se bat seul"),
-		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (croix vers le haut) | arc.AutoAim 0 : viser soi-même"),
+		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (flèche du haut) | arc.AutoAim 0 : viser soi-même"),
 		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | Arc_Magasin : ouvrir le magasin, avec 1000 pièces | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)

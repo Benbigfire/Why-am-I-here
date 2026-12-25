@@ -6,6 +6,7 @@
 #include "ArcCouch.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
@@ -132,7 +133,7 @@ int32 AArcHUD::DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Bad
 		const float T = FMath::Clamp((Age - i * 0.07f) / 0.38f, 0.f, 1.f);
 		const float Back = 1.f + 2.2f * FMath::Pow(T - 1.f, 3.f) + 1.2f * FMath::Pow(T - 1.f, 2.f);
 		const float Y = Y0 + (1.f - Back) * 760.f * U - HoverLift[i] * 16.f * U;
-		DrawCard(Cards[i], X, Y, Over == i, !bPad ? FString::FromInt(i + 1) : Over == i ? FString(TEXT("A")) : FString(), Badges.IsValidIndex(i) ? Badges[i] : NAME_None);
+		DrawCard(Cards[i], X, Y, Over == i, !bPad ? FString::FromInt(i + 1) : Over == i ? ArcPad::Key(PC, TEXT("A")) : FString(), Badges.IsValidIndex(i) ? Badges[i] : NAME_None);
 	}
 	U = OldU;
 	return Over;
@@ -194,7 +195,7 @@ int32 AArcHUD::DrawHeroGrid(const TArray<FArcCard>& Cards)
 			Say(Holder->GetDisplayName(), Cx, Y + 237 * U, 30.f * U, Holder->GetPlayerColor(), 0.5f, true, (W - 40.f) * U);
 			continue;
 		}
-		const FString KeyName = !bPad ? FString::FromInt(i + 1) : Over == i ? FString(TEXT("A")) : FString();
+		const FString KeyName = !bPad ? FString::FromInt(i + 1) : Over == i ? ArcPad::Key(PC, TEXT("A")) : FString();
 		if (!KeyName.IsEmpty()) Key(KeyName, X + W * 0.5f * U, Y + H * U, 1.1f);
 	}
 	U = OldU;
@@ -249,7 +250,7 @@ void AArcHUD::DrawAbout(const FArcCard& C, float X, float Y, float W, bool bPad)
 	else if (C.Type == EArcCardType::Spell) Text = TEXT("Va sur la touche");
 	else if (C.Type == EArcCardType::Swap) Text = TEXT("Remplace ") + C.About;
 	const bool bKey = C.Slot >= 0 && C.Slot < int32(UE_ARRAY_COUNT(Keys));
-	const FString KeyName = bKey ? FString(bPad ? Pads[C.Slot] : Keys[C.Slot]) : FString();
+	const FString KeyName = bKey ? (bPad ? ArcPad::Key(MenuController(), Pads[C.Slot]) : FString(Keys[C.Slot])) : FString();
 	const float Left = C.AboutIcon.IsNone() ? 14.f * U : 50.f * U, Right = bKey ? (KeyName.Len() > 2 ? 72.f : 46.f) * U : 12.f * U;
 	if (!C.AboutIcon.IsNone()) Icon(C.AboutIcon, X + 28 * U, Cy, 42.f * U, C.Color);
 	Say(Text, X + Left + (W - Left - Right) * 0.5f, Cy, 21.f * U, ChoixBone, 0.5f, false, W - Left - Right);
@@ -352,7 +353,7 @@ int32 AArcHUD::DrawOffers(const FLinearColor& Tint, float CenterY, float& OutBot
 		Piece(TEXT("choix_bord"), P.X - B, P.Y - B, W * U + 2 * B, H * U + 2 * B, Edge);
 		const FName Badge = MenuBadges.IsValidIndex(i) ? MenuBadges[i] : NAME_None;
 		DrawTallCard(MenuCards[i], P.X, P.Y, H, Badge, bPad);
-		const FString KeyName = !bPad ? FString::FromInt(i + 1) : Over == i ? FString(TEXT("A")) : FString();
+		const FString KeyName = !bPad ? FString::FromInt(i + 1) : Over == i ? ArcPad::Key(PC, TEXT("A")) : FString();
 		if (!KeyName.IsEmpty()) Key(KeyName, P.X + W * 0.5f * U, P.Y + H * U, 1.1f);
 	}
 	OutBottom = Y0 + H * U;
@@ -492,7 +493,7 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 	const AArcPlayerController* PC = MenuController();
 	FString Keys = TEXT("1");
 	for (int32 i = 2; i <= MenuCards.Num(); ++i) Keys += FString::Printf(TEXT("%s%d"), i == MenuCards.Num() ? TEXT(" ou ") : TEXT(", "), i);
-	const FString Help = PC && PC->IsUsingGamepad() ? FString(TEXT("Stick gauche : changer de carte    A : choisir"))
+	const FString Help = PC && PC->IsUsingGamepad() ? TEXT("Stick gauche : changer de carte    ") + ArcPad::Word(ArcPad::IsPlayStation(PC), TEXT("A")) + TEXT(" : choisir")
 		: FString::Printf(TEXT("Clique sur une carte ou appuie sur %s"), *Keys);
 	float HelpY = Canvas->ClipY - 74 * U;
 	if (bClass)
@@ -508,9 +509,18 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 		HelpY += 46 * U;
 	}
 	Say(Help, Mx, HelpY, 23.f * U, ChoixBone, 0.5f, true, Canvas->ClipX - 20 * U, true);
-	if (bClass && bCouch && Couch->Controllers().ContainsByPredicate([](const AArcPlayerController* P) { return P->GetHero() && P->GetHero()->CanReleaseClass(); }))
+	FString Release; // le bouton de ceux qui ont déjà choisi : « Rond », « B » ou les deux
+	bool bRelease = false;
+	for (const AArcPlayerController* P : bClass && bCouch ? Couch->Controllers() : TArray<AArcPlayerController*>())
 	{
-		Say(TEXT("Déjà choisi ? B à la manette ou E au clavier pour changer de héros"), Mx, HelpY + 34 * U, 21.f * U, ChoixSoft, 0.5f, true, Canvas->ClipX - 20 * U, true);
+		if (!P->GetHero() || !P->GetHero()->CanReleaseClass()) continue;
+		bRelease = true;
+		const FString Button = ArcPad::Word(ArcPad::IsPlayStation(P), TEXT("B"));
+		if (P->IsUsingGamepad() && !Release.Contains(Button, ESearchCase::CaseSensitive)) Release += (Release.IsEmpty() ? TEXT("") : TEXT(" ou ")) + Button;
+	}
+	if (bRelease)
+	{
+		Say(TEXT("Déjà choisi ? ") + (Release.IsEmpty() ? FString() : Release + TEXT(" à la manette ou ")) + TEXT("E au clavier pour changer de héros"), Mx, HelpY + 34 * U, 21.f * U, ChoixSoft, 0.5f, true, Canvas->ClipX - 20 * U, true);
 	}
 }
 

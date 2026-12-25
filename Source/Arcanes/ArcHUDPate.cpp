@@ -5,6 +5,7 @@
 #include "ArcCouch.h"
 #include "ArcAbilities.h"
 #include "ArcGameState.h"
+#include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcSkill.h"
 #include "ArcStatusComponent.h"
@@ -186,6 +187,16 @@ void AArcHUD::Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FL
 
 void AArcHUD::Key(const FString& S, float Cx, float Cy, float Scale)
 {
+	const TCHAR* Drawn = nullptr;
+	const TCHAR* Spelled = nullptr;
+	if (ArcPad::Symbol(S, Drawn, Spelled))
+	{
+		// croix, rond, carré, triangle ; en toutes lettres tant que les images ne sont pas importées
+		const float D = 46.f * Scale * U;
+		if (Tex(FName(*(FString(TEXT("T_Ath_")) + Drawn)))) Piece(Drawn, Cx - D * 0.5f, Cy - D * 0.5f, D, D);
+		else Key(Spelled, Cx, Cy, Scale);
+		return;
+	}
 	const bool bWide = S.Len() > 2;
 	const float W = (bWide ? 78.f : 44.f) * Scale * U, H = 38.f * Scale * U;
 	Piece(bWide ? TEXT("touche_large") : TEXT("touche"), Cx - W * 0.5f, Cy - H * 0.5f, W, H);
@@ -302,7 +313,7 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 		if (HelpAge < 30.f)
 		{
 			// le temps de l'apprendre
-			Key(TEXT("A"), Rx, Cy + 72.f * U);
+			Key(ArcPad::Key(PC, TEXT("A")), Rx, Cy + 72.f * U);
 			Say(TEXT("Roulade"), Rx, Cy + 40.f * U, 23.f * U, UiBone, 0.5f, true);
 		}
 		if (Me->IsAutoCasting()) Say(TEXT("AUTO"), Mx + 204 * U, Cy - 87 * U, 19.f * U, UiGold, 0.f, true);
@@ -358,6 +369,6 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 			const int32 At = E.IndexOfByPredicate([](const FArcEffectInfo& X) { return X.Icon != TEXT("Heal"); });
 			if (At != INDEX_NONE) Icon(E[At].Icon, Cx + 46 * U, Cy - 44 * U, 46.f * U, E[At].Color);
 		}
-		Key(bPad ? Pads[i] : Keys[i], Cx, Cy + 72.f * U);
+		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(Keys[i]), Cx, Cy + 72.f * U);
 	}
 }

@@ -9,7 +9,7 @@ J = json.load(open(js.split(',')[0])); reset(); R.seed(4)
 FEU = ['#ff8430', '#ff9a4c', '#ff6a26', '#ffa040', '#ff7a30'][th]
 CIEL = ['#6a9bd0', '#9cc4ff', '#a07c8c', '#a090c8', '#8fb0ff'][th]; ARG = [(1, 1, 1), (.85, 1.05, 1.35), (1.05, .82, .74), (1.1, .92, .95), (.9, .97, 1.15)][th]
 FOG = [(.08, .11, .16), (.25, .32, .45), (.25, .09, .04), (.12, .09, .16), (.12, .17, .3)][th]  # Th.Fog dans ArcArena.cpp
-BRUME = tuple(.8 * (c + .3 * FOG[0] + .59 * FOG[1] + .11 * FOG[2]) for c in FOG)
+BRUME = tuple((.8 if th == 4 else .4) * (c + .3 * FOG[0] + .59 * FOG[1] + .11 * FOG[2]) for c in FOG)
 TINT = {0: (1, 1, 1), 1: tuple(a * 1.6 for a in ARG), 2: [(.9, 1.5, .6), (3, 3.3, 3.6), (1.3, 1.1, 1), (1, 1, 1), (1, 1, 1)][th], 3: ARG, 4: (1.5, 1.8, 2.5), 5: tuple(a * 1.09 for a in ARG), 6: BRUME}
 P = lambda x, y, z=0: (y / 100, x / 100, z / 100)
 
@@ -60,8 +60,8 @@ else:
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     box((0, 0, -40), (400, 400, .1), m, bevel=0)
 # chaque salle à sa hauteur, l'eau 24 cm plus bas
-for r in J['ground']: pave(r, -60, r[4] - 7, noir)
-for r in J['water']: pave(r, -60, r[4] - 24, noir)
+for r in J['ground']: pave(r, r[4] - 70, r[4] - 7, noir)
+for r in J['water']: pave(r, r[4] - 70, r[4] - 24, noir)
 # les carreaux d'eau de 1 m se raccordent tous les 2 m, comme dans ArcWater.cpp
 import bpy as _b
 a_ = set(D.objects); _b.ops.import_scene.gltf(filepath=os.path.join(ART, 'decor', 'eau.glb')); n_ = set(D.objects) - a_; EAUX = {}

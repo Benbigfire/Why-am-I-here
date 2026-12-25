@@ -48,6 +48,7 @@ namespace ArcMap
 		constexpr float GrandFlat = 370.f;  // son palier, devant la porte de l'étage suivant : un groupe de quatre y tient
 		constexpr float WallTop = 1180.f;   // haut des grands murs du fond et des côtés au-dessus du sol, qui ferment la vue
 		constexpr float TallRow = 400.f;
+		constexpr float EdgeTall = 75.f;     // épaisseur du sol, vue de devant
 		constexpr float StudioTall = 2.25f; // murs du fond chez le peintre, en hauteurs de mur : ils portent un balcon
 
 		struct FBuilder
@@ -337,19 +338,13 @@ namespace ArcMap
 				M.Items.push_back({ "arche", P.X - In.X * 6, P.Y - In.Y * 6, Z, Yaw, 0.56f, 0.9f, 0.86f, ETint::Pierre, k });
 				Keep.push_back({ Add(P, In, 60), 170.f });
 				Keep.push_back({ M.Gates[k].Front, 250.f });
-				// On entre par le devant, entre deux bornes à crâne : on avance donc toujours vers le haut de l'image
+				// On entre par le devant : on avance donc toujours vers le haut de l'image
 				const int To = k + 1;
 				float T = R.R(0.35f, 0.65f);
 				if (To == BossRoom && M.Kind == EKind::Galerie) T = (Ym + 2050 - Sy) / (M.Hy - Sy); // chez le peintre, on arrive par la droite
 				if (To == BossRoom && M.Kind == EKind::Forge) T = 0.5f;                             // chez le forgeron, face à l'enclume
 				if (To == StairRoom) T = 0.5f;
-				const FPt F = OnWall(To, Devant, T, In), D{ -In.Y, In.X };
-				for (int s = -1; s <= 1; s += 2)
-				{
-					const FPt Q = Add(Add(F, In, -20), D, s * 200.f);
-					M.Items.push_back({ "pilier", Q.X, Q.Y, M.RoomZ(To), 180, 0.8f, 0.8f, 0.34f, ETint::Pierre, To });
-					M.Items.push_back({ "crane", Q.X, Q.Y, M.RoomZ(To) + 114, 180 + s * R.R(5, 25), 0.75f, 0.75f, 0.75f, ETint::Blanc, To });
-				}
+				const FPt F = OnWall(To, Devant, T, In);
 				M.Enter[To] = Add(F, In, 360);
 				Keep.push_back({ Add(F, In, 100), 200.f });
 				Keep.push_back({ M.Enter[To], 250.f });
@@ -496,7 +491,7 @@ namespace ArcMap
 
 		void FBuilder::Enclosure()
 		{
-			// Les murs de chaque salle : hauts là où l'on voit leur face, simple muret devant la caméra ; au sommet, une palissade.
+			// Les murs de chaque salle : hauts là où l'on voit leur face, rien du côté de la caméra ; au sommet, une palissade.
 			const bool bTop = M.Kind == EKind::Sommet;
 			struct FSlot { FPt P; float Yaw; const char* What; };
 			std::vector<FSlot> Slots;
@@ -515,12 +510,13 @@ namespace ArcMap
 				{
 					const FPt F = Add(A, D, L * (k + 0.5f) / K), Q = Add(F, E.In, -WallT);
 					M.Rim.push_back({ Q, Yaw, bTop ? (C < -0.3f ? 105.f : 175.f) : H * 240 - 30, W + 12, Z, E.Room, E.bShared });
-					// devant la caméra, la façade de la tour descend sous le muret et se perd dans le noir ; assez en avant pour cacher le bord du sol
-					if (C < -0.5f) for (int Row = 0; Row < 4; ++Row)
+					// Du côté de la caméra, pas de mur : le sol s'arrête net, sur un bord de pierre qui ne dépasse pas (la barrière invisible reste).
+					if (C < -0.5f)
 					{
 						const bool bEnd = k == 0 || k == K - 1;
-						const FPt V = Add(Q, E.In, (Row ? -110.f : -72.f) - (bEnd ? 1.5f : 0.f)); // en haut, un rebord large qui touche le muret
-						M.Items.push_back({ Row == 1 && k % 6 == 3 && !bEnd ? "mur_fenetre" : "mur", V.X, V.Y, Z + 5 - 345.f * (Row + 1), Yaw + 180, W / 200 * 1.03f + (bEnd ? 0.5f : 0.f), Row ? 1.05f : 2.15f, 1.45f, Row < 2 ? ETint::Pierre : ETint::Sombre, E.Room });
+						const FPt V = Add(Q, E.In, -20.f - (bEnd ? 1.5f : 0.f)); // assez large pour cacher le bord des cases
+						M.Items.push_back({ "mur", V.X, V.Y, Z - EdgeTall - 4, Yaw + 180, W / 200 * 1.03f + (bEnd ? 0.12f : 0.f), 2.f, EdgeTall / 240, ETint::Pierre, E.Room });
+						continue;
 					}
 					int S = -1;
 					bool bBusy = C < -0.05f || bTop || bShow || E.Room == StairRoom || k == 0 || k == K - 1;
@@ -558,7 +554,7 @@ namespace ArcMap
 			// Autour, une mer de nuages en pâte. Au sommet elle fait tout le tour ; plus bas, elle garnit le dessous, le devant et ses deux coins.
 			// Un nuage immense et plat dessous : entre deux autres, on voit encore de la brume, jamais du noir.
 			M.Items.push_back({ "nuage", 0, 0, -1500, 0, 200, 200, 5, ETint::Brume, Always });
-			// et sous les salles voisines, qu'on ne dessine pas : devant le muret d'une salle du milieu, c'est là que le regard tombe
+			// et sous les salles voisines, qu'on ne dessine pas : devant le bord d'une salle du milieu, c'est là que le regard tombe
 			auto Low = [&](float X, float Y) { const float S = R.R(6.5f, 8.f); M.Items.push_back({ "nuage", X + R.R(-150, 150), Y + R.R(-150, 150), -1010 + R.R(-60, 60), R.R(0, 360), S, S, S * 0.6f, ETint::Brume, Always }); };
 			for (float X = -M.Hx; X <= M.Hx; X += 850) for (float Y = -M.Hy; Y <= M.Hy; Y += 830) Low(X, Y);
 			for (float Out = 500, Size = 7.f; Out < (bTop ? 13000.f : 2600.f); Out += Size * 120, Size *= 1.32f)

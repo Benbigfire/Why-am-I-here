@@ -127,7 +127,7 @@ void AArcIntro::BuildShots()
 		{ 0.f, 6.f, From[0], To[0], P[0] + FVector(0, 0, 25), P[0] + FVector(0, 0, 20), 40.f, 34.f },
 		// 2. Un second charnier, la caméra tourne autour
 		{ 6.f, 11.f, From[1], To[1], P[1] + FVector(0, 0, 15), P[1] + FVector(0, 0, 25), 45.f, 40.f },
-		// 3. On s'élève au-dessus des derniers crânes, sans les quitter des yeux (plus haut, on verrait le vide par-dessus les murets)
+		// 3. On s'élève au-dessus des derniers crânes, sans les quitter des yeux (plus haut, on verrait le vide devant la salle)
 		{ 11.f, 16.f, From[2], To[2], P[2] + FVector(0, 0, 20), P[2], 45.f, 55.f },
 		// 4. Grand zoom arrière : toute la salle, perdue dans les nuages
 		{ 16.f, 22.5f, To[2], High, P[2], Middle, 55.f, 62.f },

@@ -87,7 +87,7 @@ void AArcArena::Box(UInstancedStaticMeshComponent* ISM, float X0, float X1, floa
 
 void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVector& Scale, const FLinearColor& Tint, bool bShadow, int32 FromRoom)
 {
-	// Rien de visible ne reçoit l'ombre du sol ni celle de la façade : les dessiner pour la lune doublait leur coût.
+	// Rien de visible ne reçoit l'ombre du sol ni celle des grands murs : les dessiner pour la lune doublait leur coût.
 	const int32 Room = FromRoom == ArcMap::ByPlace ? RoomAt(At) : FromRoom;
 	const FString Piece(Name);
 	// Cadres à photo : les photos restent hors du dépôt. Sans elles, un tableau ordinaire prend la place.
@@ -219,14 +219,14 @@ void AArcArena::BuildGeometry()
 	BarrierRound->SetCollisionObjectType(ECC_WorldDynamic);
 
 	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 24 cm plus bas -----
-	// autour et dessous, le vide : devant la caméra, on voit la façade de la tour (ArcMapCore, Enclosure)
+	// autour et dessous, le vide : devant la caméra, on voit la tranche du sol (ArcMapCore, Enclosure)
 	for (const FRect& R : M.Ground)
 	{
-		if (bClay) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z - 7); // joints sombres entre les pavés
+		if (bClay) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	}
 	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour
-	for (const FRect& R : M.Water) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, BedZ - 65, R.Z + BedZ);
+	for (const FRect& R : M.Water) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z + BedZ);
 	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	auto Slab = [&](UInstancedStaticMeshComponent* ISM, const FPt& C, float Yaw, float Long, float Wide, float Top)
 	{
@@ -267,7 +267,7 @@ void AArcArena::BuildGeometry()
 	}
 
 	// ----- Décor -----
-	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f, (Th.Fog * 1.6f).Desaturate(0.5f) };
+	const FLinearColor Tints[] = { FLinearColor::White, Th.ClayStone(), Th.ClayMoss(), Th.Clay(), FLinearColor(1.5f, 1.8f, 2.5f), Th.ClayStone() * 0.68f, (Th.Fog * (Th.Kind == 4 ? 1.6f : 0.8f)).Desaturate(0.5f) }; // la brume, sombre sous les salles : le regard reste sur les héros
 	for (const FItem& I : M.Items)
 	{
 		FLinearColor Tint = Tints[int32(I.Tint)];

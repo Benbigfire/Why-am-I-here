@@ -8,7 +8,7 @@ MARBRURE=.5   # force des taches de couleur de l'argile, par rapport aux autres 
 # Claire et froide, gardée après essai contre plus foncé (se perd sur le sol), charbon, beige, et chacun sa teinte ternie (le gobelin reste vert comme l'archer).
 PALETTE={
  'gobelin':('#869bbb','#6f8a3a',.4),'squelette':('#bccae0','#d9cba6',.4),'armure':('#6f86a8','#6f8599',.4),
- 'mutant':('#7a9a92','#5d6a52',.4),'anguille':('#6a88ac','#2f5a63',.35),'ogre':('#8595b2','#a08074',.4),
+ 'mutant':('#7489a0','#5d6a52',.4),'anguille':('#6a88ac','#2f5a63',.35),'ogre':('#8595b2','#a08074',.4),
 }
 NOIRS={'#07060a','#3a0f16'}   # orbites et bouches : elles portent l'expression
 lum=lambda c:sum(a*b for a,b in zip(lin(c),(.21,.72,.07)))

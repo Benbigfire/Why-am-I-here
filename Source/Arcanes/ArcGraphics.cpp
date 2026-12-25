@@ -46,17 +46,21 @@ void FArcGraphics::Load()
 	UArcDeck::SetFast(Quality == 0 && !GIsEditor);
 	if (!GConfig) return;
 	GConfig->GetBool(GraphicsSection, TEXT("Compteur"), bShowFps, GGameUserSettingsIni);
+	const bool bPace = GConfig->GetInt(GraphicsSection, TEXT("ImagesMax"), MaxFps, GGameUserSettingsIni);
+	GConfig->GetBool(GraphicsSection, TEXT("SynchroVerticale"), bVSync, GGameUserSettingsIni);
+	MaxFps = FMath::Max(0, MaxFps);
 	int32 Saved = 0;
-	if (!GConfig->GetInt(GraphicsSection, TEXT("Qualite"), Saved, GGameUserSettingsIni)) return;
+	if (!GConfig->GetInt(GraphicsSection, TEXT("Qualite"), Saved, GGameUserSettingsIni))
+	{
+		if (bPace) ApplyPace();
+		return;
+	}
 	SetQuality(Saved);
 	GConfig->GetInt(GraphicsSection, TEXT("Resolution"), Resolution, GGameUserSettingsIni);
 	GConfig->GetInt(GraphicsSection, TEXT("Ombres"), Shadows, GGameUserSettingsIni);
 	GConfig->GetBool(GraphicsSection, TEXT("LumiereRiche"), bRichLight, GGameUserSettingsIni);
-	GConfig->GetInt(GraphicsSection, TEXT("ImagesMax"), MaxFps, GGameUserSettingsIni);
-	GConfig->GetBool(GraphicsSection, TEXT("SynchroVerticale"), bVSync, GGameUserSettingsIni);
 	Resolution = Resolution <= 0 ? 0 : FMath::Clamp(Resolution, 50, 100);
 	Shadows = FMath::Clamp(Shadows, 0, 3);
-	MaxFps = FMath::Max(0, MaxFps);
 	Apply();
 }
 
@@ -68,9 +72,33 @@ void FArcGraphics::Commit() const
 	GConfig->SetInt(GraphicsSection, TEXT("Resolution"), Resolution, GGameUserSettingsIni);
 	GConfig->SetInt(GraphicsSection, TEXT("Ombres"), Shadows, GGameUserSettingsIni);
 	GConfig->SetBool(GraphicsSection, TEXT("LumiereRiche"), bRichLight, GGameUserSettingsIni);
+	SavePace();
+}
+
+void FArcGraphics::CommitPace() const
+{
+	ApplyPace();
+	if (GConfig) SavePace();
+}
+
+void FArcGraphics::SavePace() const
+{
 	GConfig->SetInt(GraphicsSection, TEXT("ImagesMax"), MaxFps, GGameUserSettingsIni);
 	GConfig->SetBool(GraphicsSection, TEXT("SynchroVerticale"), bVSync, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void FArcGraphics::ApplyPace() const
+{
+	UGameUserSettings* S = GEngine && !GIsEditor ? GEngine->GetGameUserSettings() : nullptr;
+	if (!S) return;
+	S->SetFrameRateLimit(float(MaxFps));
+	S->SetVSyncEnabled(bVSync);
+	S->ApplyNonResolutionSettings();
+	// en ms, avec un peu de marge ; sans limite, la Deck vise les 90 images par seconde de son écran OLED
+	SetVar(TEXT("r.DynamicRes.FrameTimeBudget"), MaxFps > 0 ? 930.f / MaxFps : UArcDeck::IsDeck() ? 10.8f : 15.5f);
+	const IConsoleVariable* Screen = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+	UE_LOG(LogArcanes, Display, TEXT("Graphismes : limite %d, synchro %d, r.ScreenPercentage = %s (0 : choisie par Unreal)"), MaxFps, bVSync ? 1 : 0, Screen ? *Screen->GetString() : TEXT("?"));
 }
 
 void FArcGraphics::Apply() const
@@ -91,9 +119,7 @@ void FArcGraphics::Apply() const
 	S->SetFoliageQuality(Q);
 	S->SetShadingQuality(FMath::Max(1, Q));
 	S->SetResolutionScaleValueEx(Resolution > 0 ? float(Resolution) : bDeck ? 60.f : 100.f);
-	S->SetFrameRateLimit(float(MaxFps));
-	S->SetVSyncEnabled(bVSync);
-	S->ApplyNonResolutionSettings();
+	ApplyPace();
 
 	SetVar(TEXT("r.DynamicGlobalIlluminationMethod"), bRichLight ? 1.f : 0.f);
 	SetVar(TEXT("r.ReflectionMethod"), bRichLight ? 1.f : 0.f);
@@ -108,8 +134,6 @@ void FArcGraphics::Apply() const
 	// automatique : l'image perd en finesse pendant les gros combats, puis la retrouve. L'ATH reste toujours net.
 	SetVar(TEXT("r.DynamicRes.MinScreenPercentage"), 50.f);
 	SetVar(TEXT("r.DynamicRes.MaxScreenPercentage"), !bDeck ? 100.f : Q == 0 ? 70.f : 80.f);
-	// en ms, avec un peu de marge ; sans limite, la Deck vise les 90 images par seconde de son écran OLED
-	SetVar(TEXT("r.DynamicRes.FrameTimeBudget"), MaxFps > 0 ? 930.f / MaxFps : bDeck ? 10.8f : 15.5f);
 	SetVar(TEXT("r.DynamicRes.OperationMode"), Resolution > 0 ? 0.f : 2.f);
 	UE_LOG(LogArcanes, Display, TEXT("Graphismes : qualité %d, résolution %d, ombres %d, lumière %d, limite %d"), Q, Resolution, Shadows, bRichLight ? 1 : 0, MaxFps);
 }

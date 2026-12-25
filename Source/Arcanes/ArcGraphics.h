@@ -19,12 +19,16 @@ struct FArcGraphics
 	void Load();
 	/** Ajuste les autres réglages à une qualité d'ensemble. */
 	void SetQuality(int32 NewQuality);
-	/** Applique et enregistre. */
+	/** Applique et enregistre tout. */
 	void Commit() const;
+	/** Applique et enregistre la limite d'images et la synchro seules : la qualité et la résolution ne bougent pas. */
+	void CommitPace() const;
 
 	static FString QualityName(int32 Level);
 	static FString ShadowName(int32 Level);
 
 private:
 	void Apply() const;
+	void ApplyPace() const;
+	void SavePace() const;
 };

@@ -624,8 +624,14 @@ void UArcMenu::ChangeGraphics(EArcMenuAction Action, int32 Direction)
 	case EArcMenuAction::Resolution: Graphics.Resolution = Next({ 0, 50, 60, 70, 80, 90, 100 }, Graphics.Resolution); break;
 	case EArcMenuAction::Shadows: Graphics.Shadows = Step(Graphics.Shadows, 4); break;
 	case EArcMenuAction::Light: Graphics.bRichLight = !Graphics.bRichLight; break;
-	case EArcMenuAction::MaxFps: Graphics.MaxFps = Next({ 0, 30, 40, 60, 90, 120 }, Graphics.MaxFps); break;
-	case EArcMenuAction::VSync: Graphics.bVSync = !Graphics.bVSync; break;
+	case EArcMenuAction::MaxFps:
+	case EArcMenuAction::VSync:
+		// « Aucune » tout à droite, après la plus haute : pousser à droite pour plus d'images n'en retire plus
+		if (Action == EArcMenuAction::MaxFps) Graphics.MaxFps = Next({ 30, 40, 60, 90, 120, 144, 165, 180, 240, 0 }, Graphics.MaxFps);
+		else Graphics.bVSync = !Graphics.bVSync;
+		Graphics.CommitPace();
+		Rebuild();
+		return;
 	case EArcMenuAction::ShowFps:
 		// le compteur seul ne remplace pas les réglages automatiques
 		Graphics.bShowFps = !Graphics.bShowFps;

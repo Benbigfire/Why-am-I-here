@@ -3,10 +3,10 @@
 // donc exactement le même code que le jeu. ArcArena ne fait que poser dans le monde ce qui est décrit ici.
 //
 // Repère Unreal, en centimètres : +X = haut de l'écran, +Y = droite de l'écran.
-// Un étage est une boucle de salles rectangulaires : 1 à gauche, 2 et 3 en bas, 4 à droite, le boss en haut à droite,
-// puis la cage du grand escalier. Chaque salle a la forme de l'écran, pour que la caméra la montre en entier d'aussi près
-// que possible (ArcCouchFrame.h). Elle est plate, presque vide au milieu, et une petite volée de marches (StepH) plus
-// haute que la précédente ; l'eau y est une marche de 24 cm plus bas où l'on a pied partout.
+// Un étage est une suite de salles rectangulaires, chacune fermée par ses propres murs : 4 combats, le boss, puis la
+// salle du marchand et du grand escalier. On passe de l'une à l'autre par une petite porte, tout le groupe d'un coup ;
+// on ne voit jamais que la salle où l'on est (FItem::Room). Chaque salle a la forme de l'écran, pour que la caméra la montre en entier d'aussi près
+// que possible (ArcCouchFrame.h). Elle est plate et presque vide au milieu ; l'eau y est une marche de 24 cm plus bas où l'on a pied partout.
 #pragma once
 
 #include <vector>
@@ -34,24 +34,26 @@ namespace ArcMap
 	struct FSpot { float X, Y, Z; };
 	struct FRect { float X0, X1, Y0, Y1, Z = 0; }; // Z : sol de la salle
 
-	/** Un modèle du décor. Yaw = direction vers laquelle il regarde. */
-	struct FItem { const char* Name; float X, Y, Z, Yaw, SX, SY, SZ; ETint Tint; };
+	constexpr int ByPlace = -1, Always = -2;
+	/** Un modèle du décor. Yaw = direction vers laquelle il regarde. Room : la salle d'où on le voit (ByPlace : celle où il est posé ; Always : toutes). */
+	struct FItem { const char* Name; float X, Y, Z, Yaw, SX, SY, SZ; ETint Tint; int Room = ByPlace; };
 
 	/** Obstacle rond (pilier, brasero, caisse) : on glisse autour, rien ne reste accroché dans un angle. */
 	struct FPost { float X, Y, R, H; };
 
 	/** Mur droit entre deux points, d'épaisseur 2 T et de hauteur H. Bas : on tire par-dessus, on ne le franchit pas. */
-	struct FWall { FPt A, B; float T, H, Z; }; // H : au-dessus de Z, le sol du côté bas
+	struct FWall { FPt A, B; float T, H, Z; bool bShared = false; }; // H : au-dessus de Z ; bShared : entre deux salles, chacune y pose ses propres pierres
 	constexpr float ShotH = 120.f;      // plus haut que cela, un mur ou un pilier arrête les tirs
 
-	/** Morceau du mur d'enceinte : Long de large, haut de H au-dessus de Z. */
-	struct FRim { FPt C; float Yaw, H, Long, Z; };
+	/** Morceau du mur d'une salle : Long de large, haut de H au-dessus de Z. bShared : sur une cloison, il ne compte que pour ceux qui sont dans Room. */
+	struct FRim { FPt C; float Yaw, H, Long, Z; int Room; bool bShared; };
 
 	/** Volée de marches : part de Foot vers Dir (unitaire), monte de Z0 à Z1. */
 	struct FRamp { FPt Foot, Dir; float Len, Side, Z0, Z1; float Flat = 0; }; // Flat : palier tout en haut
 
-	/** Grille entre la salle k et la suivante. Yaw : le sens de la marche. */
-	struct FGate { FPt P; float Yaw, Z; };
+	/** Petite porte par où l'on quitte une salle, sur la face de son mur. Yaw : vers la salle. Front : où se tenir pour la passer. */
+	struct FGate { FPt P; float Yaw, Z; FPt Front; };
+	constexpr float GateR = 230.f;      // devant la porte : tout un groupe de quatre y tient
 
 	constexpr float VatR = 205.f;       // rayon d'un bassin de lave, rebord compris
 
@@ -66,7 +68,7 @@ namespace ArcMap
 		float Cut = 0;                 // coins coupés de la tour, en biais
 		FRect Box[Rooms];              // les salles : elles pavent la tour, d'axe en axe des cloisons
 		int Only = -1;                 // salle fermée : Safe ne sort plus de là (-1 : toutes ouvertes)
-		std::vector<FWall> Inner;      // cloisons, coupées aux passages
+		std::vector<FWall> Inner;      // cloisons entre les salles, sans passage
 		std::vector<FRim> Rim;
 		std::vector<FPt> Windows;      // clair de lune sous les grillages
 		std::vector<FItem> Items;
@@ -80,7 +82,7 @@ namespace ArcMap
 		std::vector<FRamp> Ramps;
 		FGate Gates[Rooms - 1];
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
-		FPt Prize[Rooms];              // où tombe le butin de chaque salle
+		FPt Prize[Rooms];              // où tombe le butin de chaque salle, sur le chemin de sa porte
 		FCanvas Balcony, Canvas[4];    // salle du peintre : 0 cavalier, 1 Cri, 2 vagues, 3 portrait ; la place n'est gardée libre que dans la galerie
 		FPt Anvil, Vats[4];            // salle du maître de forge : son enclume, les bassins de lave (devant gauche, devant droite, fond gauche, fond droite)
 		FCanvas Furnace;               // et son fourneau ; vides aux autres étages

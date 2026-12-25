@@ -67,15 +67,19 @@ public:
 	UPROPERTY(Replicated)
 	bool bStairsOpen = false;
 
-	/** Salle en cours (0 à 3 : combats, 4 : boss). */
+	/** Salle en cours (0 à 3 : combats, 4 : boss, 5 : marchand et grand escalier). On ne voit que celle-là. */
 	UPROPERTY(Replicated)
 	int32 Room = 0;
 
-	/** Grille ouverte vers la salle suivante (-1 : tout est fermé, on se bat). */
+	/** Salle dont la petite porte est ouverte (-1 : fermée, on se bat). */
 	UPROPERTY(Replicated)
 	int32 OpenGate = -1;
 
-	/** Héros réunis sur l'escalier / héros vivants (pour l'ATH). */
+	/** Le groupe passe la porte : image noire, chacun choisit son amélioration, puis tout le monde entre. */
+	UPROPERTY(Replicated)
+	bool bPassage = false;
+
+	/** Héros réunis en haut de l'escalier ou devant la porte / héros vivants (pour l'ATH). */
 	UPROPERTY(Replicated)
 	uint8 OnStairs = 0;
 

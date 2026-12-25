@@ -9,17 +9,9 @@ namespace ArcShop
 
 	namespace
 	{
-		constexpr float ExitClear = 330.f;   // place laissée au groupe au pied des marches qui sortent de la salle, et à son entrée
+		constexpr float ExitClear = 330.f;   // place laissée au groupe au pied du grand escalier, et à l'entrée de la salle
 
 		float Gap(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
-
-		/** Au pied des marches qui mènent de la salle du boss au grand escalier. */
-		FPt ExitOf(const FMap& M)
-		{
-			const FGate& G = M.Gates[BossRoom];
-			const float A = G.Yaw * 3.14159265f / 180.f;
-			return { G.P.X - 420.f * std::cos(A), G.P.Y - 420.f * std::sin(A) };
-		}
 
 		bool Dry(const FMap& M, FPt P, float R)
 		{
@@ -50,12 +42,12 @@ namespace ArcShop
 	{
 		const FPt K = MerchantAt();
 		const FPt C{ P.X + K.X, P.Y + K.Y };
-		if (M.RoomAt(C.X, C.Y) != BossRoom) return false;
+		if (M.RoomAt(C.X, C.Y) != StairRoom) return false;
 		if (!M.Free(C.X, C.Y, MerchantR + 15.f) || !Dry(M, C, MerchantR + 15.f)) return false;
 		for (int i = 0; i < Stands; ++i)
 		{
 			const FPt S = StandAt(i);
-			if (M.RoomAt(P.X + S.X - 110.f, P.Y + S.Y) != BossRoom || M.RoomAt(P.X + S.X, P.Y + S.Y) != BossRoom) return false;
+			if (M.RoomAt(P.X + S.X - 110.f, P.Y + S.Y) != StairRoom || M.RoomAt(P.X + S.X, P.Y + S.Y) != StairRoom) return false;
 			// le socle avec un passage autour, et la place du client devant
 			if (!M.Free(P.X + S.X, P.Y + S.Y, StandR + 65.f) || !Dry(M, { P.X + S.X, P.Y + S.Y }, StandR + 40.f)) return false;
 			if (!M.Free(P.X + S.X - 110.f, P.Y + S.Y, 60.f) || !Dry(M, { P.X + S.X - 110.f, P.Y + S.Y }, 60.f)) return false;
@@ -91,27 +83,26 @@ namespace ArcShop
 			}
 		}
 		for (int i = 0; i < Stands; ++i) if (!Seen[At({ P.X + StandAt(i).X - 105.f, P.Y + StandAt(i).Y })]) return false;
-		return Seen[At(M.Loot)] && Seen[At(M.Enter[BossRoom])]; // et de là, toute la tour
+		return Seen[At(M.Enter[StairRoom])] != 0;
 	}
 
 	FPt FindPlace(const FMap& M)
 	{
 		struct FTry { FPt P; float Score; };
 		std::vector<FTry> Tries;
-		const FPt Exit = ExitOf(M), Enter = M.Enter[BossRoom];
+		const FPt Exit = M.Stairs, Enter = M.Enter[StairRoom];
 		for (float X = -Half + 25; X < Half; X += 50) for (float Y = -Half + 25; Y < Half; Y += 50)
 		{
-			if (M.RoomAt(X, Y) != BossRoom) continue;
+			if (M.RoomAt(X, Y) != StairRoom) continue;
 			const FPt P{ X, Y }, Km{ X + MerchantAt().X, Y };
-			float ToExit = Gap(Km, Exit) - MerchantR, ToEnter = Gap(Km, Enter) - MerchantR, ToLoot = Gap(Km, M.Loot);
+			float ToExit = Gap(Km, Exit) - MerchantR, ToEnter = Gap(Km, Enter) - MerchantR;
 			for (int i = 0; i < Stands; ++i)
 			{
 				const FPt S{ X + StandAt(i).X, Y + StandAt(i).Y };
 				ToExit = std::min(ToExit, Gap(S, Exit) - StandR);
 				ToEnter = std::min(ToEnter, Gap(S, Enter) - StandR);
-				ToLoot = std::min(ToLoot, Gap(S, M.Loot));
 			}
-			if (ToExit < ExitClear || ToEnter < ExitClear || ToLoot < 230.f || !Fits(M, P)) continue;
+			if (ToExit < ExitClear || ToEnter < ExitClear || !Fits(M, P)) continue;
 			// au plus près de la sortie, en ligne droite si possible, et sur un sol sans petits objets
 			float Score = -ToExit;
 			const FPt Front{ X - 215.f, Y };
@@ -132,7 +123,7 @@ namespace ArcShop
 		}
 		std::sort(Tries.begin(), Tries.end(), [](const FTry& A, const FTry& B) { return A.Score != B.Score ? A.Score > B.Score : A.P.X != B.P.X ? A.P.X < B.P.X : A.P.Y < B.P.Y; });
 		for (const FTry& T : Tries) if (KeepsOpen(M, T.P)) return T.P;
-		return Tries.empty() ? M.Safe(M.Loot, 200.f) : Tries[0].P;
+		return Tries.empty() ? M.Safe(M.Stairs, 200.f) : Tries[0].P;
 	}
 
 	std::vector<int> PickStock(const std::vector<int>& Prices, const std::vector<bool>& Skip, unsigned Seed, int Floor, int Small)

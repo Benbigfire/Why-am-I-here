@@ -2,6 +2,8 @@
 #include "ArcSkill.h"
 #include "ArcHero.h"
 #include "ArcRelics.h"
+#include "ArcArena.h"
+#include "ArcMapCore.h"
 #include "ArcHUD.h"
 #include "ArcCouch.h"
 #include "ArcGameMode.h"
@@ -307,11 +309,17 @@ bool AArcPlayerController::CursorGround(FVector& Out) const
 	FCollisionObjectQueryParams O(ECC_WorldStatic);
 	if (GetWorld()->LineTraceSingleByObjectType(Hit, Origin, Origin + Dir * 30000.f, O, Q))
 	{
-		Out = Hit.ImpactPoint;
-		return true;
+		// Seulement ce qui est dans sa salle : devant le bord, le rayon tombe sur une salle voisine qu'on ne voit pas, ou dessous.
+		const int32 Room = GetPawn() ? AArcArena::RoomAt(GetPawn()->GetActorLocation()) : -1;
+		const float Slack = AArcArena::IsInside(Hit.ImpactPoint) ? 45.f : 3.f; // l'eau est 32 cm plus bas que le sol
+		if (Room < 0 || (AArcArena::RoomAt(Hit.ImpactPoint) == Room && Hit.ImpactPoint.Z > ArcMap::FMap::RoomZ(Room) - Slack))
+		{
+			Out = Hit.ImpactPoint;
+			return true;
+		}
 	}
 	// sinon, plan horizontal aux pieds du héros
-	const float PlaneZ = GetPawn() ? GetPawn()->GetActorLocation().Z - 90.f : 0.f;
+	const float PlaneZ = GetPawn() ? AArcArena::FloorHeight(GetPawn()->GetActorLocation()) : 0.f;
 	if (FMath::Abs(Dir.Z) < 1e-3f) return false;
 	const float T = (PlaneZ - Origin.Z) / Dir.Z;
 	if (T <= 0) return false;

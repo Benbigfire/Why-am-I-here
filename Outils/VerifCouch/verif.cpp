@@ -26,7 +26,7 @@ int main()
 		const float Aspect = S.W / S.H, TanH = std::tan(Rad(FovDeg) * 0.5f);
 		// un héros debout, vu d'en haut : sa hauteur se tasse
 		auto Pixels = [&](float Dist) { return HeroTall * std::cos(Rad(PitchDeg)) / (Dist * TanH) * S.W * 0.5f; };
-		float Worst = 0.f, Lost = 0.f, Far[ArcMap::Rooms] = {}, Mean[ArcMap::Rooms] = {}, Seen = 0.f, SeenLeast = 1.f; int Groups = 0;
+		float Worst = 0.f, Lost = 0.f, Side = 0.f, Back = 0.f, Far[ArcMap::Rooms] = {}, Mean[ArcMap::Rooms] = {}, Seen = 0.f, SeenLeast = 1.f; int Groups = 0;
 		std::mt19937 Rng(7);
 		for (int Seed = 0; Seed < 40; ++Seed)
 		{
@@ -44,8 +44,24 @@ int main()
 					ToScreen(Q, F, Aspect, X, Y);
 					Worst = std::fmax(Worst, std::fmax(std::fabs(X) - MarginX, std::fmax(Y - MarginTop, -Y - MarginLow)));
 				}
-				// des groupes de 1 à 4 héros n'importe où dans la salle
 				const ArcMap::FRect& B = M.Box[Room];
+				// collés aux deux coins de devant, puis aux quatre : corps et arme à l'image, sans trop reculer
+				std::vector<FPoint> Corners;
+				for (int c = 0; c < 4; ++c)
+				{
+					float Best = 1e9f; FPoint At{ 0, 0, 0 };
+					for (float U = 0; U < 700; U += 20) for (float V = 0; V < 700 && U + V < Best; V += 20)
+					{
+						const float X = c / 2 ? B.X1 - U : B.X0 + U, Y = c % 2 ? B.Y1 - V : B.Y0 + V;
+						if (M.Free(X, Y, 34)) { Best = U + V; At = { X, Y, M.FloorAt(X, Y) }; }
+					}
+					Corners.push_back(At);
+					if (c != 1 && c != 3) continue;
+					const FFrame G = UnderBanner(Near(F, Corners.data(), c + 1, Aspect), Corners.data(), c + 1, Aspect);
+					if (c == 1) Back = std::fmax(Back, G.Dist / F.Dist - 1.f);
+					for (const FPoint& Q : Corners) for (float Up : { 0.f, HeroHead }) for (float W : { -HeroSide, HeroSide }) { float X, Y; ToScreen({ Q.X, Q.Y + W, Q.Z + Up }, G, Aspect, X, Y); Side = std::fmax(Side, std::fabs(X)); }
+				}
+				// des groupes de 1 à 4 héros n'importe où dans la salle
 				auto In = [&](float A0, float A1) { return A0 + (A1 - A0) * (Rng() % 1000) / 999.f; };
 				for (int g = 0; g < 20; ++g)
 				{
@@ -67,6 +83,8 @@ int main()
 		for (int Room = 0; Room < ArcMap::Rooms; ++Room) std::printf("       salle %d : au plus %.1f m, héros de %.0f px ; avec le groupe %.1f m, %.0f px\n", Room + 1, Far[Room] / 100.f, Pixels(Far[Room]), Mean[Room] / 100.f, Pixels(Mean[Room]));
 		std::printf("       sol de la salle à l'image : %.0f %% en moyenne, %.0f %% au moins\n", 100 * Seen / Groups, 100 * SeenLeast);
 		Check(Worst < 0.002f, "vue de loin : toute la salle est à l'image, au-dessus des panneaux");
+		std::printf("       deux héros collés aux coins de devant : recul de %.0f %% au plus sur la vue de toute la salle\n", 100 * Back);
+		Check(Side < 1.f, "héros collés aux coins : aucun n'est coupé par un côté de l'image");
 		Check(Lost <= 0.f, "vue du jeu : aucun héros ne sort de l'image ni ne passe sous le bandeau");
 	}
 	// Contre un boss, sa barre de vie est juste au-dessus des sorts : personne derrière elle, et la tête du boss à l'image.

@@ -284,7 +284,10 @@ void AArcHero::SetClass(FName NewClass)
 	// niveaux gagnés avant d'avoir choisi, et 3e sort si le niveau le permet déjà
 	if (Offers.Num() > 0) { Offers.Reset(); ++PendingLevels; }
 	if (Level >= ArcData::ThirdSpellLevel) PendingLevels = FMath::Max(1, PendingLevels);
-	if (PendingLevels > 0) { --PendingLevels; RollOffers(); }
+	// en plein combat (on rejoint la partie), ils attendent la prochaine porte
+	const AArcGameState* GS = ArcRules::GS(this);
+	const bool bFighting = GS && (GS->Phase == EArcPhase::Fight || GS->Phase == EArcPhase::Boss);
+	if (PendingLevels > 0 && !bFighting) { --PendingLevels; RollOffers(); }
 	OffersChanged();
 }
 

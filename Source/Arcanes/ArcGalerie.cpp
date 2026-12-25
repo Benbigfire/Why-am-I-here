@@ -54,6 +54,12 @@ UArcGalerie* UArcGalerie::Build(AActor* Arena)
 
 void UArcGalerie::Follow(AArcPeintre* P) { Painter = P; }
 
+void UArcGalerie::Show(bool bOn)
+{
+	SetHiddenInGame(!bOn, true);
+	if (bCrowdHidden && Canvases.IsValidIndex(2) && Canvases[2]) Canvases[2]->SetHiddenInGame(true, true); // la Foule attend son film
+}
+
 void UArcGalerie::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);

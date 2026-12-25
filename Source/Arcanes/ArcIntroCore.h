@@ -45,7 +45,7 @@ namespace ArcIntroCore
 		float Best = M.WallGap(Eye.X, Eye.Y);
 		if (M.RoomAt(Eye.X, Eye.Y) != M.RoomAt(Pile.X, Pile.Y)) return -1;
 		const float Floor = M.RoomZ(M.RoomAt(Pile.X, Pile.Y)), Dx = Pile.X - Eye.X, Dy = Pile.Y - Eye.Y, L = std::hypot(Dx, Dy);
-		for (int i = 0; i < 8; ++i) if (M.FloorAt(Eye.X + Dx * i / 8, Eye.Y + Dy * i / 8) > Floor + 1) return -1; // des marches
+		for (int i = 0; i < 8; ++i) if (M.FloorAt(Eye.X + Dx * i / 8, Eye.Y + Dy * i / 8) > Floor + 1 || M.WallGap(Eye.X + Dx * i / 8, Eye.Y + Dy * i / 8) < 25) return -1; // des marches, un mur
 		for (int a = 0; a < 8; ++a) if (M.FloorAt(Eye.X + 90 * std::cos(a * Pi / 4), Eye.Y + 90 * std::sin(a * Pi / 4)) > Floor) return 0;
 		for (const FBulk& B : All)
 		{
@@ -60,14 +60,20 @@ namespace ArcIntroCore
 		return Best;
 	}
 
-	/** Le trajet le plus dégagé autour d'un tas ; on se rapproche s'il n'y a pas la place. */
+	/** Vers où regardent les visages d'un tas, en radians. */
+	inline float Face(const FMap& M, FPt Pile)
+	{
+		for (const ArcMap::FItem& I : M.Items) if (!std::strcmp(I.Name, "tas_de_cranes") && std::hypot(I.X - Pile.X, I.Y - Pile.Y) < 5) return I.Yaw * Pi / 180;
+		return Pi;
+	}
+
+	/** Le trajet le plus dégagé autour d'un tas, du côté des visages ; on se rapproche s'il n'y a pas la place. */
 	inline FPath Around(const FMap& M, FPt Pile, const FTurn& Turn)
 	{
 		const int Room = M.RoomAt(Pile.X, Pile.Y);
 		const float Floor = M.RoomZ(Room);
 		const std::vector<FBulk> All = Bulks(M, Room);
-		const ArcMap::FRect& Box = M.Box[Room];
-		const float Home = std::atan2((Box.Y0 + Box.Y1) / 2 - Pile.Y, (Box.X0 + Box.X1) / 2 - Pile.X); // le milieu de la salle est vide
+		const float Front = Face(M, Pile);
 		FPath Best; float BestScore = -1e9f;
 		for (float Near : { 1.f, 0.85f, 0.7f, 0.55f }) for (float Arc : { 1.f, 0.6f, 0.25f })
 		{
@@ -84,8 +90,9 @@ namespace ArcIntroCore
 					const float T = i / 12.f;
 					Gap = std::min(Gap, Clear(M, All, Pile, { A.X + (B.X - A.X) * T, A.Y + (B.Y - A.Y) * T, A.Z + (B.Z - A.Z) * T }));
 				}
-				const float Score = std::min(Gap, 220.f) + 60 * std::cos(Mid - Home);
-				if (Score > BestScore) { BestScore = Score; Best = { A, B, Gap >= 90 }; }
+				const float Seen = std::min(std::cos(Mid - Half - Front), std::cos(Mid + Half - Front)); // 1 : de face, 0 : de profil
+				const float Score = std::min(Gap, 180.f) + 80 * Seen + (Gap >= 90 ? 200 : 0) - (Seen < 0.35f ? 250 : 0);
+				if (Score > BestScore) { BestScore = Score; Best = { A, B, Gap >= 90 && Seen >= 0.35f }; }
 			}
 			if (Best.bClear) break;
 		}

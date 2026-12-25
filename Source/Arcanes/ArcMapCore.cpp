@@ -1,4 +1,5 @@
 #include "ArcMapCore.h"
+#include "ArcIntroCore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -807,7 +808,10 @@ namespace ArcMap
 			{
 				if (!Spot(0, 190.f, 85.f, P)) continue;
 				M.Piles.push_back(P); Keep.push_back({ P, 90.f });
-				Put("tas_de_cranes", P, 0, R.R(130, 230), 1.05f);
+				// les visages vers le milieu de la salle, d'où l'intro les filme, sans trop tourner le dos à la caméra du jeu (180)
+				const FPt Mid0 = Center(0);
+				const float Turn = std::remainder(Deg(std::atan2(Mid0.Y - P.Y, Mid0.X - P.X)) - 180, 360.f);
+				Put("tas_de_cranes", P, 0, 180 + std::clamp(Turn, -100.f, 100.f) + R.R(-12, 12), 1.05f);
 				M.Candles.push_back(P);
 				Put("bougies", { P.X - 75, P.Y - 60 }, 0, R.R(0, 360), 1.3f);
 				for (int n = 0; n < 5; ++n)
@@ -1023,7 +1027,11 @@ namespace ArcMap
 			B.FloorTiles();
 			B.Dressing();
 			B.Spawning();
-			if (B.Valid()) return;
+			if (!B.Valid()) continue;
+			// l'intro doit pouvoir filmer les trois premiers tas de face, sans rien devant
+			bool bFilm = true;
+			for (int k = 0; k < 3 && bFilm; ++k) bFilm = ArcIntroCore::Around(Out, Out.Piles[k], ArcIntroCore::Turns[k]).bClear;
+			if (bFilm) return;
 		}
 	}
 

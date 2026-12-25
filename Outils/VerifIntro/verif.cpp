@@ -70,7 +70,7 @@ int main(int Argc, char** Argv)
 	fclose(Fp);
 	const int Count = Argc > 2 ? atoi(Argv[2]) : 40;
 	const float Fov[3][2] = { { 40, 34 }, { 45, 40 }, { 45, 55 } };
-	int Bad[2][3] = {}, Films = 0, Tight = 0; float Worst[2][3] = {};
+	int Bad[2][3] = {}, Films = 0, Tight = 0, Backs = 0; float Worst[2][3] = {};
 	for (int s = 0; s < Count; ++s) for (int e = 1; e <= Floors; ++e)
 	{
 		FMap M; Generate(M, s, e); ++Films;
@@ -81,6 +81,8 @@ int main(int Argc, char** Argv)
 			const float Z = M.RoomZ(M.RoomAt(P.X, P.Y));
 			const ArcIntroCore::FPath New = ArcIntroCore::Around(M, P, ArcIntroCore::Turns[k]);
 			Tight += !New.bClear;
+			const float Front = ArcIntroCore::Face(M, P);
+			for (const FSpot& E : { New.From, New.To }) { const float C = std::cos(std::atan2(E.Y - P.Y, E.X - P.X) - Front); if (C < 0.35f) { ++Backs; break; } }
 			// l'ancien trajet : toujours le même décalage, ramené au point libre voisin
 			static const float Old[3][2][3] = { { { -520, -320, 55 }, { -240, 170, 40 } }, { { 380, -380, 130 }, { -380, -300, 90 } }, { { 260, 300, 70 }, { 220, 260, 320 } } };
 			FPt A = M.Safe({ P.X + Old[k][0][0], P.Y + Old[k][0][1] }, 40), C{ P.X + Old[k][1][0], P.Y + Old[k][1][1] };
@@ -107,6 +109,7 @@ int main(int Argc, char** Argv)
 	}
 	for (int v = 0; v < 2; ++v) for (int k = 0; k < 3; ++k)
 		printf("%s, plan %d%s : image bouchee (plus du quart a moins de 1,5 m) dans %d films sur %d, au pire %.0f %%\n", v ? "nouveau" : "ancien ", k + 1, k == 2 ? " et zoom arriere" : "", Bad[v][k], Films, 100 * Worst[v][k]);
-	printf("trajets un peu serres (moins de 90 cm de libre) : %d\n", Tight);
-	return Bad[1][0] + Bad[1][1] + Bad[1][2] ? 1 : 0;
+	printf("trajets serres (moins de 90 cm de libre) ou de dos : %d\n", Tight);
+	printf("tas filmes de dos ou presque (plus de 70 degres) : %d sur %d\n", Backs, 3 * Films);
+	return Backs + Bad[1][0] + Bad[1][1] + Bad[1][2] ? 1 : 0;
 }

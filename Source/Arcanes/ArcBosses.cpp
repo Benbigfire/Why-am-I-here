@@ -1,4 +1,5 @@
 ﻿#include "ArcBosses.h"
+#include "ArcBossCore.h"
 #include "ArcBalanceCore.h"
 #include "ArcMonsterAnim.h"
 #include "ArcStatusComponent.h"
@@ -58,25 +59,9 @@ void AArcBossOctopus::BuildBody()
 	}
 }
 
-/** Premier boss de la tour : Benjamin l'a trouvé trop fort (moins de tentacules côte à côte, moins de flaques de poison). */
-namespace Matriarche
-{
-	constexpr float TentacleGap = 450.f;      // distance entre deux tentacules (son bassin fait 620 de rayon)
-	constexpr float DiveEvery = 5.5f, SurfaceEvery = 8.f; // entre deux invocations
-	constexpr float SurfaceTime = 9.f, DiveTime = 11.f;   // en surface, on la blesse vraiment
-	constexpr float KillShare = 0.06f;        // vie qu'elle perd à chaque tentacule tué : ils sont plus rares, chacun compte plus, sinon le combat s'allonge
-	constexpr float SpitEvery = 2.f;          // un seul crachat à la fois
-	constexpr float AddsEvery = 28.f;
-	constexpr float InkEvery = 22.f;
-	constexpr float InkRadius = 200.f, InkTime = 5.f;     // les flaques
-	constexpr int32 PuddleEvery = 3;          // un crachat sur trois empoisonne et laisse une flaque
-	/** Tentacules debout en même temps : 3 seul, 4 à deux ou trois, 5 à quatre. */
-	inline int32 MaxTentacles(int32 Heroes) { return 3 + Heroes / 2; }
-}
-
 float AArcBossOctopus::IncomingDamageMul(const FArcHit& Hit) const
 {
-	return bSurfaced ? 1.f : 0.2f;
+	return bSurfaced ? 1.f : Matriarche::DiveMul;
 }
 
 void AArcBossOctopus::SetSurfaced(bool b)
@@ -107,6 +92,12 @@ void AArcBossOctopus::OnTentacleKilled()
 	}
 	++KilledThisDive;
 	if (!bSurfaced && KilledThisDive >= KillsToSurface) SetSurfaced(true);
+}
+
+/** Ce que le nombre de joueurs et de tours ajoute à la vie : ses bras et ses renforts en profitent, mais ne suivent pas sa vie à elle. */
+float AArcBossOctopus::GroupLife() const
+{
+	return HealthMul * Def(Kind).Health / FMath::Max(1.f, ArcBalance::Lives[0]);
 }
 
 void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
@@ -161,7 +152,7 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 	{
 		GS->MulticastTelegraph(Best, 220.f, 1.0f);
 	}
-	const float HM = HealthMul;
+	const float HM = GroupLife();
 	const float DM = DamageMul;
 	FTimerHandle T;
 	W->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this, Best, HM, DM]()
@@ -169,14 +160,14 @@ void AArcBossOctopus::SummonTentacle(AArcCharacterBase* Near)
 		Rising.Remove(Best);
 		if (IsDead()) return;
 		const FArcMonsterDef& D = Def(EArcMonsterKind::Tentacule);
-		AArcMonster* Tm = SpawnMonster(GetWorld(), EArcMonsterKind::Tentacule, Best + FVector(0, 0, -D.HalfHeight - 10.f + 120.f), HM * 0.125f, DM);
+		AArcMonster* Tm = SpawnMonster(GetWorld(), EArcMonsterKind::Tentacule, Best + FVector(0, 0, -D.HalfHeight - 10.f + 120.f), HM * Matriarche::TentacleLife / D.Health, DM);
 		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSplash(Best, 260.f);
 		// ceux qui étaient juste au-dessus sont projetés
 		for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), Best, 220.f))
 		{
 			if (!IsEnemyOf(C)) continue;
 			FArcHit H;
-			H.Damage = 18.f * DM;
+			H.Damage = Matriarche::RiseDamage * DM;
 			H.Element = EArcElement::Water;
 			H.Push = 800.f;
 			H.From = Best;
@@ -219,7 +210,7 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	if (TentacleCd <= 0.f)
 	{
 		TentacleCd = (bSurfaced ? Matriarche::SurfaceEvery : Matriarche::DiveEvery) / Rage;
-		const int32 N = FMath::Min(1 + Heroes.Num() / 2 + (GetHealthPct() < 0.5f ? 1 : 0), Matriarche::MaxTentacles(Heroes.Num()) - Alive - Rising.Num());
+		const int32 N = FMath::Min(Matriarche::PerCall + Heroes.Num() / 2 + (GetHealthPct() < 0.5f ? 1 : 0), Matriarche::MaxTentacles(Heroes.Num()) - Alive - Rising.Num());
 		if (N > 0) Anim->ServerPlay(EArcMonsterAct::PieuvreInvoque, 1.f);
 		for (int32 i = 0; i < N; ++i) SummonTentacle(Heroes[FMath::RandRange(0, Heroes.Num() - 1)]);
 	}
@@ -258,11 +249,10 @@ void AArcBossOctopus::ThinkAI(float Dt)
 			SpitCd = Matriarche::SpitEvery / Rage;
 			const bool bPuddle = Spits++ % Matriarche::PuddleEvery == 0;
 			Anim->ServerPlay(EArcMonsterAct::PieuvreCrache, 0.f);
-			AArcCharacterBase* T = Heroes[FMath::RandRange(0, Heroes.Num() - 1)];
 			FArcAbility A;
 			A.Id = TEXT("encre");
-			A.Damage = 16.f;
-			A.Speed = 1200.f;
+			A.Damage = Matriarche::SpitDamage;
+			A.Speed = Matriarche::SpitSpeed;
 			A.Size = 45.f;
 			A.Element = bPuddle ? EArcElement::Poison : EArcElement::None; // les autres : de l'encre noire, sans poison
 			A.Life = 4.f;
@@ -270,9 +260,16 @@ void AArcBossOctopus::ThinkAI(float Dt)
 			A.LeaveKind = EArcZoneKind::Toxic; A.LeaveRadius = Matriarche::InkRadius; A.LeaveDuration = Matriarche::InkTime;
 			A.bLeaveZone = bPuddle;
 			const FVector From = GetActorLocation() + FVector(0, 0, 150);
-			FVector Dir = T->GetActorLocation() - From;
-			Dir.Z = 0;
-			AArcProjectile::Launch(GetWorld(), A, From + Dir.GetSafeNormal() * 300.f - FVector(0, 0, 150), Dir.GetSafeNormal(), this, 1.f);
+			// le premier vise un héros au hasard, les suivants les autres, puis s'ouvrent en éventail
+			const int32 First = FMath::RandRange(0, Heroes.Num() - 1);
+			for (int32 i = 0; i < Matriarche::SpitCount; ++i)
+			{
+				FVector Dir = Heroes[(First + i) % Heroes.Num()]->GetActorLocation() - From;
+				Dir.Z = 0;
+				const int32 Turn = i / Heroes.Num();
+				Dir = Dir.GetSafeNormal().RotateAngleAxis(18.f * ((Turn + 1) / 2) * (Turn % 2 ? 1.f : -1.f), FVector::UpVector);
+				AArcProjectile::Launch(GetWorld(), A, From + Dir * 300.f - FVector(0, 0, 150), Dir, this, 1.f);
+			}
 		}
 	}
 
@@ -280,13 +277,13 @@ void AArcBossOctopus::ThinkAI(float Dt)
 	{
 		AddsCd = Matriarche::AddsEvery;
 		const AArcWater* Home = AArcWater::FindAt(GetWorld(), GetActorLocation());
-		for (int32 i = Helpers; i < 2; ++i) // deux renforts en vie au plus
+		for (int32 i = Helpers; i < Matriarche::AddsMax; ++i) // jamais plus de renforts en vie
 		{
 			for (TActorIterator<AArcWater> It(GetWorld()); It; ++It)
 			{
 				if (FMath::FRand() < 0.3f && !It->IsDeep() && (!Home || It->Group == Home->Group))
 				{
-					AArcMonster* Helper = SpawnMonster(GetWorld(), FMath::RandBool() ? EArcMonsterKind::Mutant : EArcMonsterKind::Anguille, It->RandomPoint(), HealthMul * 0.06f, DamageMul);
+					AArcMonster* Helper = SpawnMonster(GetWorld(), FMath::RandBool() ? EArcMonsterKind::Mutant : EArcMonsterKind::Anguille, It->RandomPoint(), 0.12f * GroupLife(), DamageMul);
 					if (Helper) Helper->bNoPuddle = true;
 					break;
 				}
@@ -504,7 +501,7 @@ void AArcBossDragon::TickBreath(float Dt)
 		if (!Breath.Touches(From, BreathTime, { float(L.X), float(L.Y) }, C->GetSimpleCollisionRadius())) continue;
 		Burnt.Add(C);
 		FArcHit H;
-		H.Damage = Breath.bSky ? 53.f : 56.f;
+		H.Damage = Breath.bSky ? Vorgath::SkyDamage : Vorgath::BreathDamage;
 		H.Element = EArcElement::Fire;
 		H.From = GetActorLocation();
 		C->ReceiveHit(H, this);
@@ -516,7 +513,7 @@ void AArcBossDragon::TickBreath(float Dt)
 		const ArcVorgath::FEmber& E = Fires[BreathStep];
 		const FVector P = ArcRules::GroundPoint(W, FVector(E.P.X, E.P.Y, Breath.Ground));
 		FArcZoneSpec Z;
-		Z.Kind = EArcZoneKind::Fire; Z.Radius = E.R; Z.Duration = 4.f; Z.Dps = 22.f; Z.Element = EArcElement::Fire;
+		Z.Kind = EArcZoneKind::Fire; Z.Radius = E.R; Z.Duration = 4.f; Z.Dps = Vorgath::GroundFire; Z.Element = EArcElement::Fire;
 		ArcRules::SpawnZone(W, P, Z, this); // avant le reste, qui sécherait la flaque censée l'arrêter
 		ArcRules::ElementAt(W, P, E.R, EArcElement::Fire, this, 38.f);
 	}
@@ -591,9 +588,9 @@ void AArcBossDragon::Strike(ArcVorgath::EMove Move)
 			if (!IsEnemyOf(C) || !ArcVorgath::Reaches(Move, At, Yaw, { float(L.X), float(L.Y) }, C->GetSimpleCollisionRadius())) continue;
 			FArcHit H; // ReceiveHit y ajoute DamageMul
 			H.From = Here;
-			if (Move == EMove::Morsure) { H.Damage = 60.f; H.bHeavy = true; H.Push = 600.f; }
-			else if (Move == EMove::Queue) { H.Damage = 41.f; H.Push = 750.f; H.Stun = 0.25f; }
-			else { H.Damage = 44.f; H.Push = 500.f; }
+			if (Move == EMove::Morsure) { H.Damage = Vorgath::BiteDamage; H.bHeavy = true; H.Push = 600.f; }
+			else if (Move == EMove::Queue) { H.Damage = Vorgath::TailDamage; H.Push = 750.f; H.Stun = 0.25f; }
+			else { H.Damage = Vorgath::ClawDamage; H.Push = 500.f; }
 			C->ReceiveHit(H, this);
 		}
 		AArcGameState* G = ArcRules::GS(this);
@@ -664,10 +661,10 @@ void AArcBossDragon::ThinkAI(float Dt)
 
 	if (AddsCd <= 0.f)
 	{
-		AddsCd = 22.f;
-		for (int32 i = 0; i < 3; ++i)
+		AddsCd = Vorgath::AddsEvery;
+		for (int32 i = 0; i < Vorgath::Adds; ++i)
 		{
-			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(Nest + FVector(FMath::FRandRange(-1100.f, 1100.f), FMath::FRandRange(-1100.f, 1100.f), 300.f), 40.f), 1.f, DamageMul / ArcBalance::BossMight(4));
+			SpawnMonster(W, EArcMonsterKind::Follet, AArcArena::Safe(Nest + FVector(FMath::FRandRange(-1100.f, 1100.f), FMath::FRandRange(-1100.f, 1100.f), 300.f), 40.f), 1.f, DamageMul / FMath::Max(0.01f, ArcBalance::BossMight(4)));
 		}
 	}
 
@@ -690,7 +687,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 		BreathCd -= Dt;
 		if (BreathCd <= 0.f)
 		{
-			BreathCd = FMath::FRandRange(2.8f, 4.2f) * (GetHealthPct() < 0.5f ? 0.7f : 1.f);
+			BreathCd = FMath::FRandRange(Vorgath::SkyEveryMin, Vorgath::SkyEveryMax) * (GetHealthPct() < 0.5f ? 0.7f : 1.f);
 			SkyBreath();
 			break;
 		}
@@ -701,7 +698,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 			StateTime = 0.f;
 			if (GS)
 			{
-				MulticastWarnLanding(LandPoint, ArcVorgath::LandRadius, 1.8f);
+				MulticastWarnLanding(LandPoint, ArcVorgath::LandRadius, Vorgath::LandWarn);
 				GS->MulticastAnnounce(TEXT("Vorgath plonge !"), TEXT("C'est le moment de frapper"), FLinearColor(1.f, 0.45f, 0.1f));
 			}
 		}
@@ -720,7 +717,7 @@ void AArcBossDragon::ThinkAI(float Dt)
 			for (AArcCharacterBase* C : ArcRules::CharactersIn(W, LandPoint, ArcVorgath::LandRadius))
 			{
 				if (!IsEnemyOf(C)) continue;
-				FArcHit H; H.Damage = 63.f; H.Push = 1100.f; H.Stun = 0.5f; H.From = LandPoint; H.bHeavy = true;
+				FArcHit H; H.Damage = Vorgath::LandDamage; H.Push = 1100.f; H.Stun = 0.5f; H.From = LandPoint; H.bHeavy = true;
 				C->ReceiveHit(H, this);
 			}
 			if (GS)

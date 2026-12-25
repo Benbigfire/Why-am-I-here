@@ -53,12 +53,30 @@ void UArcMonsterAnim::ServerPlay(EArcMonsterAct Act, float Windup)
 	OnRep_Act();
 }
 
+void UArcMonsterAnim::PlayStyled(ArcMAnim::EAct Act, float Windup, float Age)
+{
+	const AArcMonster* M = Cast<AArcMonster>(GetOwner());
+	if (Act == ArcMAnim::EAct::Attaque && M)
+	{
+		Animator.Play(Act, Windup, Age, ArcMAnim::Attacks[uint8(M->Kind)]);
+		return;
+	}
+	const ArcMAnim::FGesture& G = ArcMAnim::Gestures[uint8(Act)];
+	Animator.Play(G.Played == ArcMAnim::EAct::Aucun ? Act : G.Played, Windup, Age, G.Style);
+}
+
+bool UArcMonsterAnim::IsRehearsing() const
+{
+	const AArcMonster* M = Cast<AArcMonster>(GetOwner());
+	return ArcMAnim::Rehearsed != ArcMAnim::EAct::Aucun && M && !M->IsDead() && ArcMAnim::Belongs(ArcMAnim::Rehearsed, ArcMAnim::EKind(uint8(M->Kind)));
+}
+
 void UArcMonsterAnim::OnRep_Act()
 {
 	// Rattrape le retard du réseau ; une action trop vieille (joueur qui arrive en cours de partie) est ignorée.
 	const float Age = FMath::Max(0.f, float(Arc::Now(this) - ActRep.Start));
 	if (Age > ActRep.Windup + 0.5f) return;
-	Animator.Play(ArcMAnim::EAct(uint8(ActRep.Act)), ActRep.Windup, Age);
+	if (!IsRehearsing()) PlayStyled(ArcMAnim::EAct(uint8(ActRep.Act)), ActRep.Windup, Age);
 	bCue = true;
 	if (const AArcMonster* M = Cast<AArcMonster>(GetOwner())) ArcVoix::Act(*M, ActRep.Act, ActRep.Windup - Age);
 }
@@ -163,6 +181,17 @@ void UArcMonsterAnim::Step(float Dt, USceneComponent* Root, float Scale)
 		Animator.Hurt(M->bBoss ? Lost / (Max * 0.04f) : Lost / (Max * 0.4f));
 	}
 	LastHealth = M->GetHealth();
+
+	if (IsRehearsing())
+	{
+		RehearseWait -= Dt;
+		if (RehearseWait <= 0.f)
+		{
+			PlayStyled(ArcMAnim::Rehearsed, ArcMAnim::RehearsedWindup, 0.f);
+			RehearseWait = ArcMAnim::RehearsedWindup + 2.5f;
+		}
+	}
+	else RehearseWait = 0.f;
 
 	ArcMAnim::FInput In;
 	ReadState(Dt, Scale, In);

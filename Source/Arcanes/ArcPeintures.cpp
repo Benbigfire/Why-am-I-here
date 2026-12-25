@@ -1,4 +1,5 @@
 #include "ArcPeintures.h"
+#include "ArcBossCore.h"
 #include "ArcMonsterAnim.h"
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
@@ -14,90 +15,13 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
-/** Nommé : les fichiers sont compilés ensemble, des constantes anonymes gêneraient les autres. */
+/** Nommé : les fichiers sont compilés ensemble, des constantes anonymes gêneraient les autres. Les réglages sont dans ArcBossCore.h. */
 namespace Toile
 {
 	const FLinearColor Orange(0.95f, 0.38f, 0.08f);
 	const FLinearColor Night(0.1f, 0.2f, 0.5f);
 	const FLinearColor Tears(0.45f, 0.75f, 1.f);
 	const FLinearColor Alert(1.f, 0.15f, 0.05f);
-
-	constexpr float OutTime = 1.4f;        // le temps de sortir de la toile
-	constexpr float Bigger = 1.3f;         // Benjamin, 24 décembre : attaques 30 % plus grosses (alerte, image et zone touchée)
-	constexpr float Faster = 1.2f;         // puis, le soir : le cavalier et le Cri attaquent 20 % plus vite
-
-	// ----- Le cavalier -----
-	constexpr float AimTime = 1.15f / Faster;
-	constexpr float ChargeSpeed = 1250.f;
-	constexpr float ChargeMax = 1700.f;
-	constexpr float ChargeWidth = 260.f * Bigger;
-	constexpr float ChargeDamage = 28.f;
-	constexpr float TiredTime = 2.4f / Faster;
-	constexpr int32 ConesPerCharge = 2;
-	constexpr float ConeRange = 440.f * Bigger;
-	constexpr float ConeAngle = 100.f;
-	constexpr float ConeSide = 65.f;       // le cône s'ouvre de ce côté du cheval, en degrés
-	constexpr float ConeWarning = 0.85f / Faster;
-	constexpr float FootAt = 0.5f;         // part de vie où le cheval s'écroule
-	constexpr float FallTime = 2.f;
-	constexpr float FootConeRange = 360.f * Bigger;
-	constexpr float FootConeWarning = 0.95f / Faster;
-	constexpr float DizzyChance = 0.25f;   // une fois sur quatre, il s'assomme
-	constexpr float DizzyTime = 2.4f;
-	constexpr float TearEvery = 75.f;      // une flaque tous les 75 cm de marche
-	constexpr float TearRadius = 100.f;
-
-	// ----- Le Cri -----
-	constexpr float ScreamWarning = 0.95f / Faster;
-	constexpr float ScreamRange = 620.f * Bigger;
-	constexpr float ScreamAngle = 75.f;
-	constexpr float ScreamEvery = 2.8f / Faster;
-	constexpr float ScreamDamage = 18.f;
-	// le grand cri : toute la salle est touchée, mais bien moins fort hors du cercle d'alerte
-	constexpr float GreatEvery = 14.f;
-	constexpr float GreatWarning = 1.8f;
-	constexpr float GreatNear = 600.f;
-	constexpr float GreatNearDamage = 24.f;
-	constexpr float GreatFarDamage = 9.f;
-	constexpr float GreatReach = 5000.f;   // plus grand que n'importe quelle salle
-	constexpr float GreatShown = 1900.f;   // jusqu'où l'on voit partir les ondes
-
-	// ----- La copie du peintre -----
-	// Elle attaque 50 % plus vite : un coup de pinceau toutes les 0,93 s au lieu de 1,4. Les pauses raccourcissent
-	// plus que les alertes, sinon personne n'aurait le temps d'esquiver.
-	constexpr float CopyPause = 0.43f;
-	constexpr float CopyPauseLow = 0.2f;   // sous la moitié de sa vie
-	constexpr float BrushWarning = 0.5f;
-	constexpr float BrushRange = 270.f * Bigger;
-	constexpr float BrushAngle = 120.f;
-	constexpr float BrushDamage = 18.f;
-	constexpr float JawWarning = 0.8f;
-	constexpr float JawRadius = 180.f * Bigger;     // deux fois la taille d'un joueur, d'un bord à l'autre, avant Bigger
-	constexpr float JawRange = 1000.f;
-	constexpr float JawDamage = 12.f;
-	constexpr float JawEvery = 6.5f / 1.5f;
-	constexpr float JetWarning = 1.f;      // compte la demi-seconde où les mâchoires ramènent la proie : il faut encore pouvoir sortir du cercle
-	constexpr float JetRadius = 85.f * Bigger;
-	constexpr float JetDamage = 14.f;
-	constexpr float JetCruel = 30.f;       // la cible est seule et presque morte
-	constexpr float JetAlone = 600.f;      // personne à moins de 6 m : elle est seule
-	constexpr float JetLow = 0.4f;
-	constexpr float ShieldTime = 5.f;
-	constexpr float ShieldEvery = 15.f;
-	// la vague de peinture : elle traverse la salle tout droit, on l'évite sur le côté
-	constexpr float WaveEvery = 9.f;
-	constexpr float WaveWarning = 0.9f;
-	constexpr float WaveSpeed = 1100.f;
-	constexpr float WaveMax = 1700.f;
-	constexpr float WaveWidth = 420.f;
-	constexpr float WaveDamage = 45.f;     // demandé tel quel : ni l'étage ni le réglage des boss ne le changent
-	constexpr float WaveShare = 0.03f;     // plus 3 % de la vie maximale de celui qui la prend
-	// elle se téléporte sur un héros quand elle perd trop de vie d'un coup
-	constexpr float BlinkShare = 0.15f;
-	constexpr float BlinkWindow = 12.f;
-	constexpr float BlinkWarning = 0.7f;
-	constexpr float BlinkRadius = 220.f;
-	constexpr float BlinkDamage = 16.f;
 }
 
 // =================================================================================================
@@ -535,7 +459,7 @@ void AArcCavalier::StartMove(EArcCavMove M, float Seconds)
 	Current = M;
 	MoveLeft = Seconds;
 	SpeedMul = M == EArcCavMove::Charge ? Toile::ChargeSpeed / BaseSpeed : bOnFoot ? 0.42f : 1.f;
-	if (M == EArcCavMove::Marche) Pause = (bOnFoot ? 0.9f : 0.6f) / Toile::Faster;
+	if (M == EArcCavMove::Marche) Pause = bOnFoot ? Toile::FootPause : Toile::CavPause;
 }
 
 void AArcCavalier::Fight(float Dt)
@@ -683,7 +607,7 @@ void AArcCavalier::LandCone()
 {
 	const float Range = bOnFoot ? Toile::FootConeRange : Toile::ConeRange;
 	FArcHit H;
-	H.Damage = Def(Kind).Damage;
+	H.Damage = Toile::ConeDamage;
 	H.bHeavy = true;
 	H.Push = 450.f;
 	HitSector(ConeYaw, Range, Toile::ConeAngle, H);

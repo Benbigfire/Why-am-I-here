@@ -87,12 +87,35 @@ namespace ArcMAnim
 		FlapPhase = SeedB;
 	}
 
-	void FAnimator::Play(EAct InAct, float Windup, float Age)
+	bool Belongs(EAct Act, EKind Kind)
+	{
+		const EAct A = Act;
+		switch (Kind)
+		{
+		case EKind::Pieuvre: return A >= EAct::PieuvreInvoque && A <= EAct::PieuvreCrache;
+		case EKind::Dragon: return (A >= EAct::DragonSouffleCiel && A <= EAct::DragonSouffleSol) || (A >= EAct::DragonGriffeG && A <= EAct::DragonBalaieD);
+		case EKind::Micacael: return A >= EAct::MicaMerde && A <= EAct::MicaTourbillon;
+		case EKind::Cavalier: return A >= EAct::CavCharge && A <= EAct::CavChute;
+		case EKind::Cri: return A == EAct::CriHurle;
+		case EKind::Copie: case EKind::Peintre: return A >= EAct::PeintrePinceau && A <= EAct::PeintrePied;
+		case EKind::Forgeron: return A >= EAct::ForgeBalaieG && A <= EAct::ForgeColere;
+		default: return A == EAct::Attaque || (A == EAct::Pouvoir && (Kind == EKind::Mutant || Kind == EKind::Anguille));
+		}
+	}
+
+	bool SameOwner(EAct A, EAct B)
+	{
+		for (int K = 0; K < NbKinds; ++K) if (Belongs(A, EKind(K)) && Belongs(B, EKind(K))) return true;
+		return false;
+	}
+
+	void FAnimator::Play(EAct InAct, float Windup, float Age, const FStyle& InStyle)
 	{
 		if (Dead >= 0.f) return;
 		Act = InAct;
 		ActWindup = Windup > 0.01f ? Windup : 0.01f;
 		ActAge = Age;
+		Style = InStyle;
 	}
 
 	bool FAnimator::ImpactWithin(float Dt) const
@@ -120,6 +143,7 @@ namespace ArcMAnim
 	/** Petite manie : rend le temps écoulé dans le gag (0 à 1), ou -1 hors du gag. */
 	float FAnimator::Gag(float Period, float Length, float Offset) const
 	{
+		if (bNoGag) return -1.f;
 		const float T = Fract((Time + SeedB * 11.f) / Period + Offset) * Period;
 		return T < Length ? T / Length : -1.f;
 	}
@@ -192,7 +216,9 @@ namespace ArcMAnim
 		Life += Dt;
 		if (Act != EAct::Aucun)
 		{
-			ActAge += Dt;
+			// après l'impact seulement, et jamais pour ce qui dure autant que ses dégâts (tourbillon, souffles)
+			const bool bLasting = Act == EAct::MicaTourbillon || Act == EAct::DragonBalaieG || Act == EAct::DragonBalaieD || Act == EAct::DragonSouffleCiel;
+			ActAge += ActAge >= ActWindup && !bLasting ? Dt * Style.Back : Dt;
 			const bool bBreath = Act == EAct::DragonBalaieG || Act == EAct::DragonBalaieD;
 			if (ActAge > ActWindup + (Act == EAct::MicaTourbillon ? WhirlTime + 0.8f : bBreath ? BreathTime + 1.6f : 2.5f)) Act = EAct::Aucun;
 			if ((In.bStunned || In.bDancing || In.bAsleep || In.bFlung) && ActAge < ActWindup) Act = EAct::Aucun; // le coup est interrompu
@@ -249,25 +275,9 @@ namespace ArcMAnim
 		Jelly.Step(0.f, 260.f, 7.f, Dt);
 	}
 
-	void FAnimator::Evaluate(const FInput& In)
+	/** Le geste et la démarche de cette espèce, tels qu'ils ont été dessinés. */
+	void FAnimator::Gesture(const FInput& In)
 	{
-		for (FLayer& X : Layers) X = FLayer();
-
-		// ----- Visage : du plus urgent au plus calme -----
-		const bool bBusy = Act != EAct::Aucun && ActAge < ActWindup + 0.3f;
-		const bool bGloat = Act != EAct::Aucun && ActAge >= ActWindup + 0.3f && ActAge < ActWindup + 1.1f;
-		if (Dead >= 0.f) Face = Dead < 0.12f ? EFace::Touche : EFace::Mort;
-		else if (HurtAge < 0.32f) Face = EFace::Touche;
-		else if (In.bFrozen) Face = EFace::Peur;
-		else if (In.bStunned || bFling) Face = EFace::Touche;
-		else if (In.bDancing) Face = EFace::Content; // il ne peut pas s'en empêcher
-		else if (In.bAsleep) Face = EFace::Content; // les yeux fermés, il sourit
-		else if (bBusy) Face = EFace::Attaque;
-		else if (In.bBurning) Face = EFace::Peur;
-		else if (bGloat) Face = EFace::Content; // fier de son coup
-		else if (In.HealthPct < 0.25f) Face = EFace::Peur;
-		else Face = EFace::Neutre;
-
 		switch (Kind)
 		{
 		case EKind::Gobelin: Gobelin(In); break;
@@ -287,6 +297,87 @@ namespace ArcMAnim
 		case EKind::Forgeron: Forgeron(In); break;
 		case EKind::Danseur: Danseur(In); break;
 		}
+	}
+
+	/** Le même, avec ce que Benjamin y a changé. */
+	void FAnimator::Restyle(const FInput& In)
+	{
+		if (Act == EAct::Aucun || Dead >= 0.f || (Style.Reach == 1.f && Style.Face < 0 && Style.Keys.empty()))
+		{
+			Gesture(In);
+			return;
+		}
+		const EFace Wanted = Face;
+		if (Style.Reach != 1.f)
+		{
+			// le corps sans le geste, puis avec : la différence est le geste, qu'on amplifie ou qu'on retient
+			const EAct Real = Act;
+			Act = EAct::Aucun; bNoGag = true;
+			Gesture(In);
+			FLayer Calm[NbPieces];
+			for (int I = 0; I < NbPieces; ++I) { Calm[I] = Layers[I]; Layers[I] = FLayer(); }
+			Act = Real; bNoGag = false; Face = Wanted;
+			Gesture(In);
+			const float K = Style.Reach;
+			auto Push = [K](float From, float& To) { To = From + (To - From) * K; };
+			auto Size = [K](float From, float& To) { To = From + (To - From) * K; if (To < 0.1f) To = 0.1f; };
+			for (int I = 0; I < NbPieces; ++I)
+			{
+				const FLayer& C = Calm[I];
+				FLayer& A = Layers[I];
+				Push(C.X, A.X); Push(C.Y, A.Y); Push(C.Z, A.Z);
+				Push(C.Pitch, A.Pitch); Push(C.Roll, A.Roll);
+				if (I != int(EPiece::Racine)) Push(C.Yaw, A.Yaw); // un tour complet doit rester un tour complet
+				Size(C.SX, A.SX); Size(C.SY, A.SY); Size(C.SZ, A.SZ);
+			}
+		}
+		else Gesture(In);
+		if (Style.Face >= 0 && Style.Face < NbFaces && ActAge < ActWindup + 0.3f && Wanted == EFace(Style.Face)) Face = Wanted;
+
+		// les poses ajoutées
+		const float T = ActAge / ActWindup;
+		if (T >= 2.f) return;
+		for (int I = 0; I < NbPieces; ++I)
+		{
+			FKey From, To;
+			From.At = 0.f; To.At = 2.f;
+			bool bAny = false;
+			for (const FKey& Key : Style.Keys)
+			{
+				if (int(Key.Piece) != I) continue;
+				bAny = true;
+				if (Key.At <= T && Key.At >= From.At) From = Key;
+				if (Key.At > T && Key.At <= To.At) To = Key;
+			}
+			if (!bAny) continue;
+			const float K = To.At > From.At ? Ramp(T, From.At, To.At) : 1.f;
+			FLayer& A = Layers[I];
+			A.Move(Mix(From.X, To.X, K), Mix(From.Y, To.Y, K), Mix(From.Z, To.Z, K));
+			A.Rot(Mix(From.Pitch, To.Pitch, K), Mix(From.Yaw, To.Yaw, K), Mix(From.Roll, To.Roll, K));
+			A.Scale(Mix(From.Size, To.Size, K));
+		}
+	}
+
+	void FAnimator::Evaluate(const FInput& In)
+	{
+		for (FLayer& X : Layers) X = FLayer();
+
+		// ----- Visage : du plus urgent au plus calme -----
+		const bool bBusy = Act != EAct::Aucun && ActAge < ActWindup + 0.3f;
+		const bool bGloat = Act != EAct::Aucun && ActAge >= ActWindup + 0.3f && ActAge < ActWindup + 1.1f;
+		if (Dead >= 0.f) Face = Dead < 0.12f ? EFace::Touche : EFace::Mort;
+		else if (HurtAge < 0.32f) Face = EFace::Touche;
+		else if (In.bFrozen) Face = EFace::Peur;
+		else if (In.bStunned || bFling) Face = EFace::Touche;
+		else if (In.bDancing) Face = EFace::Content; // il ne peut pas s'en empêcher
+		else if (In.bAsleep) Face = EFace::Content; // les yeux fermés, il sourit
+		else if (bBusy) Face = Style.Face >= 0 && Style.Face < NbFaces ? EFace(Style.Face) : EFace::Attaque;
+		else if (In.bBurning) Face = EFace::Peur;
+		else if (bGloat) Face = EFace::Content; // fier de son coup
+		else if (In.HealthPct < 0.25f) Face = EFace::Peur;
+		else Face = EFace::Neutre;
+
+		Restyle(In);
 
 		if (Dead < 0.f)
 		{

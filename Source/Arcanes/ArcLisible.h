@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ArcAbilities.h"
+#include "ArcJeuCore.h"
 
 namespace ArcLisible
 {
@@ -25,7 +26,7 @@ namespace ArcLisible
 	inline void Calm(FArcAbility& A, bool bBasicAttack)
 	{
 		if (!A.IsValid()) return;
-		if (!bBasicAttack) A.Cooldown /= SpellRate; // l'attaque de base garde sa cadence : sans elle, on ne ferait qu'attendre
+		if (!bBasicAttack) A.Cooldown *= ArcJeu::SpellCooldown / SpellRate; // l'attaque de base garde sa cadence : sans elle, on ne ferait qu'attendre
 		if (A.Form == EArcForm::Projectile)
 		{
 			A.Size *= SpellSize;

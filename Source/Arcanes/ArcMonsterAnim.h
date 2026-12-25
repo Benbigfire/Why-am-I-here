@@ -5,59 +5,13 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "ArcGestes.h"
 #include "ArcMonsterAnimCore.h"
 #include "ArcVoix.h"
 #include "ArcMonsterAnim.generated.h"
 
 class AArcMonster;
 class USceneComponent;
-
-/** Même ordre que ArcMAnim::EAct. */
-UENUM()
-enum class EArcMonsterAct : uint8
-{
-	Aucun,
-	Attaque,
-	Pouvoir,
-	PieuvreInvoque,
-	PieuvreEncre,
-	PieuvreCrache,
-	DragonSouffleCiel,
-	DragonMorsure,
-	DragonQueue,
-	DragonSouffleSol,
-	MicaMerde,
-	MicaNutella,
-	MicaPoingG,
-	MicaPoingD,
-	MicaEcrase,
-	MicaCri,
-	MicaMue,
-	MicaTourbillon,
-	CavCharge,
-	CavConeG,
-	CavConeD,
-	CavChute,
-	CriHurle,
-	PeintrePinceau,
-	PeintreMachoire,
-	PeintreJet,
-	PeintreProtege,
-	PeintreAnime,
-	PeintreColere,
-	PeintreSaut,
-	PeintrePied,
-	DragonGriffeG,
-	DragonGriffeD,
-	DragonBalaieG,
-	DragonBalaieD,
-	ForgeBalaieG,
-	ForgeBalaieD,
-	ForgeEcrase,
-	ForgePied,
-	ForgeEnclume,
-	ForgeColere
-};
 
 USTRUCT()
 struct FArcMonsterActRep
@@ -116,6 +70,11 @@ private:
 	UFUNCTION()
 	void OnRep_Act();
 
+	/** Répète-t-il le geste que Benjamin essaie ? */
+	bool IsRehearsing() const;
+	/** Lance un geste comme Benjamin l'a réglé ; seule l'image change, pas les dégâts. */
+	void PlayStyled(ArcMAnim::EAct Act, float Windup, float Age);
+
 	static const TCHAR* const* PieceNames();
 	void ReadState(float Dt, float Scale, ArcMAnim::FInput& In);
 
@@ -130,6 +89,7 @@ private:
 	bool bReady = false;
 	bool bCue = false;
 	bool bWasDead = false;
+	float RehearseWait = 0.f; // avant de recommencer le geste à l'essai
 	float LastHealth = 0.f;
 	float FallDist = 0.f;
 	float LastYaw = 0.f;

@@ -153,7 +153,7 @@ void AArcHero::RebuildKit()
 	if (HasAuthority())
 	{
 		const float Ratio = MaxHealth > 0 ? Health / MaxHealth : 1.f;
-		MaxHealth = FMath::RoundToFloat(ArcBalance::HeroLife(C->Health, Level) * Kit.MaxHealthMul);
+		MaxHealth = FMath::RoundToFloat(ArcBalance::HeroLife(C->Health, Level) * ArcJeu::HeroLife * Kit.MaxHealthMul);
 		Health = FMath::Clamp(MaxHealth * Ratio, 1.f, MaxHealth);
 		MaxResource = C->Resource;
 		Resource = FMath::Min(Resource, MaxResource);

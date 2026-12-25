@@ -1,5 +1,6 @@
 #include "ArcForgeron.h"
 #include "ArcArena.h"
+#include "ArcBossCore.h"
 #include "ArcDeck.h"
 #include "ArcFx.h"
 #include "ArcGameState.h"
@@ -17,16 +18,10 @@
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 
-/** Nommé : les fichiers sont compilés ensemble. */
+/** Nommé : les fichiers sont compilés ensemble. Ses dégâts sont dans ArcBossCore.h. */
 namespace Forgeron
 {
 	const FLinearColor Ember(1.f, 0.45f, 0.1f);
-
-	// ----- Dégâts (rythme, portées et phases : ArcForgeCore.h ; lave et onde : ArcLave.cpp) -----
-	constexpr float SweepDamage = 24.f, SweepPush = 420.f;
-	constexpr float SlamDamage = 34.f, SlamStun = 1.2f;
-	constexpr float KickDamage = 42.f, KickPush = 1600.f;
-	constexpr float FireMul = 1.35f; // en feu, il frappe plus fort
 }
 
 AArcBossForgeron::AArcBossForgeron()

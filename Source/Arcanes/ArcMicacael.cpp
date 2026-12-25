@@ -1,5 +1,5 @@
 ﻿#include "ArcMicacael.h"
-#include "ArcBalanceCore.h"
+#include "ArcBossCore.h"
 #include "ArcMonsterAnim.h"
 #include "ArcModel.h"
 #include "ArcStatusComponent.h"
@@ -13,25 +13,12 @@
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 
-/** Nommé : les fichiers sont compilés ensemble, un « Gold » anonyme gênerait les autres. */
+/** Nommé : les fichiers sont compilés ensemble, un « Gold » anonyme gênerait les autres. Les réglages sont dans ArcBossCore.h. */
 namespace Mica
 {
 	const FLinearColor Brown(0.55f, 0.36f, 0.12f);
 	const FLinearColor Stink(0.42f, 1.f, 0.2f);
 	const FLinearColor Gold(1.f, 0.8f, 0.25f);
-
-	// ----- Réglages -----
-	constexpr float NutellaChance = 0.2f;   // une fois sur cinq, c'est du chocolat
-	constexpr float NutellaHeal = 0.15f;    // part de la vie du héros
-	constexpr float QuestionTime = 1.4f;    // « Merde ou Nutella ? » ; furieux, il ne demande plus
-	constexpr float FuryAt = 0.5f;          // part de vie où il mue
-	constexpr float ScreamWarning = 1.7f;   // assez pour sortir du cercle en courant depuis son centre
-	constexpr float MoltTime = 2.2f;
-	constexpr float WhirlWarning = 1.f;
-	constexpr float WhirlRadius = 230.f * ArcBalance::BossReach;
-	constexpr float MoltRadius = 420.f * ArcBalance::BossReach;
-	constexpr float WhirlEvery = 9.f;
-	constexpr float ThrowRange = 1100.f;    // au-delà, il serait hors de l'écran
 }
 
 AArcBossMicacael::AArcBossMicacael()
@@ -93,7 +80,7 @@ FString AArcBossMicacael::GetStateLine() const
 float AArcBossMicacael::IncomingDamageMul(const FArcHit& Hit) const
 {
 	if (Current == EArcMicaMove::Mue) return 0.f;
-	return Current == EArcMicaMove::Sonne ? 1.3f : 1.f;
+	return Current == EArcMicaMove::Sonne ? Mica::DizzyMul : 1.f;
 }
 
 TArray<AArcCharacterBase*> AArcBossMicacael::LivingHeroes() const
@@ -121,9 +108,9 @@ void AArcBossMicacael::StartMove(EArcMicaMove M)
 	Current = M;
 	bWhirling = false;
 	bAsking = false;
-	SpeedMul = bFurious ? 1.45f : 1.f;
+	SpeedMul = bFurious ? Mica::FuryWalkMul : Mica::WalkMul;
 	UpdateGrit();
-	if (M == EArcMicaMove::Marche) Pause = bFurious ? 0.35f : 0.8f;
+	if (M == EArcMicaMove::Marche) Pause = bFurious ? Mica::FuryPause : Mica::Pause;
 }
 
 /** Ses grands gestes vont au bout. Les poings et les lancers restent interruptibles (résistance commune aux boss : AddStatus). */
@@ -239,7 +226,7 @@ void AArcBossMicacael::ThinkAI(float Dt)
 		{
 			LandPunch();
 			// la suite de l'enchaînement seulement s'il reste quelqu'un à portée
-			if (++PunchIndex < (bFurious ? 3 : 2) && Dist < 420.f) StartPunch(Prey);
+			if (++PunchIndex < (bFurious ? Mica::FuryPunches : Mica::Punches) && Dist < 420.f) StartPunch(Prey);
 			else StartMove(EArcMicaMove::Marche);
 		}
 		break;
@@ -272,7 +259,7 @@ void AArcBossMicacael::ThinkAI(float Dt)
 void AArcBossMicacael::StartThrow()
 {
 	StartMove(EArcMicaMove::Lance);
-	ThrowCd = bFurious ? 3.f : 4.5f;
+	ThrowCd = bFurious ? Mica::FuryThrowEvery : Mica::ThrowEvery;
 	if (bFurious) { Answer(); return; }
 	bAsking = true;
 	MoveLeft = Mica::QuestionTime;
@@ -301,7 +288,7 @@ void AArcBossMicacael::Throw()
 	const float Flight = bFurious ? 0.85f : 1.f;
 	const FVector Hand = GetActorLocation() + GetActorForwardVector() * 60.f + FVector(0, 0, 130);
 	// un pot de chocolat par héros ; les bombes visent un peu partout autour d'eux
-	const int32 N = bNutella ? Preys.Num() : (bFurious ? 5 : 3) + Preys.Num() / 2;
+	const int32 N = bNutella ? Preys.Num() : (bFurious ? Mica::FuryBombs : Mica::Bombs) + Preys.Num() / 2;
 	const int32 First = FMath::RandRange(0, Preys.Num() - 1);
 	for (int32 i = 0; i < N; ++i)
 	{
@@ -309,8 +296,8 @@ void AArcBossMicacael::Throw()
 		const float Spread = bNutella ? 260.f : i < Preys.Num() ? 0.f : 420.f; // la première bombe tombe pile sur le héros
 		const FVector Off = FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * Spread * FMath::FRandRange(0.6f, 1.f);
 		const FVector At = ArcRules::GroundPoint(W, AArcArena::Safe(Near + Off, 45.f));
-		if (GS) GS->MulticastTelegraph(At, bNutella ? 90.f : AArcBombe::StinkRadius, Flight, bNutella ? Mica::Gold : ArcLisible::Danger);
-		AArcBombe::Launch(W, Hand, At, Flight, bNutella, bFurious ? 18.f : 14.f, this);
+		if (GS) GS->MulticastTelegraph(At, bNutella ? 90.f : Mica::StinkRadius, Flight, bNutella ? Mica::Gold : ArcLisible::Danger);
+		AArcBombe::Launch(W, Hand, At, Flight, bNutella, bFurious ? Mica::FuryBombDamage : Mica::BombDamage, this);
 	}
 }
 
@@ -321,25 +308,31 @@ void AArcBossMicacael::Throw()
 void AArcBossMicacael::StartPunch(AArcCharacterBase* Prey)
 {
 	if (PunchIndex == 0) StartMove(EArcMicaMove::Poings);
-	const bool bSmash = PunchIndex == 2; // phase 2 : les deux poings pour finir
-	MoveLeft = bSmash ? 0.75f : PunchIndex == 0 ? 0.65f : 0.5f;
-	PunchRadius = (bSmash ? 300.f : 190.f) * ArcBalance::BossReach;
+	const bool bSmash = IsSmash();
+	MoveLeft = bSmash ? Mica::SmashWarn : PunchIndex == 0 ? Mica::PunchWarn : Mica::NextPunchWarn;
+	PunchRadius = bSmash ? Mica::SmashRadius : Mica::PunchRadius;
 	const FVector Dir = (Prey->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	SetActorRotation(FRotator(0, Dir.Rotation().Yaw, 0));
 	PunchAt = ArcRules::GroundPoint(GetWorld(), GetActorLocation() + Dir * (bSmash ? 170.f : 200.f));
-	Anim->ServerPlay(bSmash ? EArcMonsterAct::MicaEcrase : PunchIndex == 0 ? EArcMonsterAct::MicaPoingG : EArcMonsterAct::MicaPoingD, MoveLeft);
+	Anim->ServerPlay(bSmash ? EArcMonsterAct::MicaEcrase : PunchIndex % 2 == 0 ? EArcMonsterAct::MicaPoingG : EArcMonsterAct::MicaPoingD, MoveLeft);
 	Announced(PunchAt, MoveLeft);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(PunchAt, PunchRadius, MoveLeft);
 }
 
+/** Furieux, il finit son enchaînement avec les deux poings. */
+bool AArcBossMicacael::IsSmash() const
+{
+	return bFurious && PunchIndex > 0 && PunchIndex == Mica::FuryPunches - 1;
+}
+
 void AArcBossMicacael::LandPunch()
 {
-	const bool bSmash = PunchIndex == 2;
+	const bool bSmash = IsSmash();
 	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), PunchAt, PunchRadius))
 	{
 		if (!IsEnemyOf(C)) continue;
 		FArcHit H;
-		H.Damage = bSmash ? 32.f : bFurious ? 26.f : Def(Kind).Damage;
+		H.Damage = bSmash ? Mica::SmashDamage : bFurious ? Mica::FuryPunchDamage : Mica::PunchDamage;
 		H.bHeavy = true;
 		H.Push = bSmash ? 800.f : 350.f;
 		H.From = GetActorLocation();
@@ -360,8 +353,8 @@ void AArcBossMicacael::StartScream()
 {
 	StartMove(EArcMicaMove::Cri);
 	MoveLeft = Mica::ScreamWarning;
-	ScreamCd = bFurious ? 9.f : 12.f;
-	ScreamRadius = (bFurious ? 680.f : 600.f) * ArcBalance::BossReach;
+	ScreamCd = bFurious ? Mica::FuryScreamEvery : Mica::ScreamEvery;
+	ScreamRadius = bFurious ? Mica::FuryScreamRadius : Mica::ScreamRadius;
 	Anim->ServerPlay(EArcMonsterAct::MicaCri, Mica::ScreamWarning);
 	Announced(Feet(), Mica::ScreamWarning);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastTelegraph(WarnAt, ScreamRadius, Mica::ScreamWarning);
@@ -375,8 +368,8 @@ void AArcBossMicacael::LandScream()
 	{
 		if (!IsEnemyOf(C)) continue;
 		FArcHit H;
-		H.Damage = 8.f;
-		H.Stun = bFurious ? 1.6f : 1.2f;
+		H.Damage = Mica::ScreamDamage;
+		H.Stun = bFurious ? Mica::FuryScreamStun : Mica::ScreamStun;
 		H.From = Here;
 		C->ReceiveHit(H, this);
 	}
@@ -418,7 +411,7 @@ void AArcBossMicacael::FinishMolt()
 	{
 		if (!IsEnemyOf(C)) continue;
 		FArcHit H;
-		H.Damage = 20.f;
+		H.Damage = Mica::MoltDamage;
 		H.Push = 1000.f;
 		H.From = Here;
 		C->ReceiveHit(H, this);
@@ -433,8 +426,8 @@ void AArcBossMicacael::FinishMolt()
 	for (int32 i = 0; i < 8; ++i)
 	{
 		const FVector At = ArcRules::GroundPoint(W, AArcArena::Safe(Here + FRotator(0, i * 45.f + 20.f, 0).Vector() * (i % 2 ? 820.f : 620.f), 45.f));
-		if (GS) GS->MulticastTelegraph(At, AArcBombe::StinkRadius, 1.2f);
-		AArcBombe::Launch(W, Here + FVector(0, 0, 200), At, 1.2f, false, 14.f, this);
+		if (GS) GS->MulticastTelegraph(At, Mica::StinkRadius, 1.2f);
+		AArcBombe::Launch(W, Here + FVector(0, 0, 200), At, 1.2f, false, Mica::BombDamage, this);
 	}
 }
 
@@ -446,12 +439,12 @@ void AArcBossMicacael::Whirl(float Dt)
 		bWhirling = true;
 		MoveLeft = ArcMAnim::WhirlTime;
 		WhirlHit = WhirlTrail = 0.f;
-		SpeedMul = 1.8f; // 540 : un héros qui court (560) lui échappe de peu
+		SpeedMul = Mica::WhirlSpeed;
 	}
 	else if (MoveLeft <= 0.f)
 	{
 		StartMove(EArcMicaMove::Sonne);
-		MoveLeft = 2.f;
+		MoveLeft = Mica::DizzyTime;
 		WhirlCd = Mica::WhirlEvery;
 		return;
 	}
@@ -466,7 +459,7 @@ void AArcBossMicacael::Whirl(float Dt)
 		{
 			if (!IsEnemyOf(C)) continue;
 			FArcHit H;
-			H.Damage = 14.f;
+			H.Damage = Mica::WhirlDamage;
 			H.Push = 550.f;
 			H.From = GetActorLocation();
 			C->ReceiveHit(H, this);
@@ -585,11 +578,11 @@ void AArcBombe::Land()
 	AArcCharacterBase* By = Thrower.Get();
 	if (By && !By->IsDead())
 	{
-		ArcRules::Explode(GetWorld(), End, StinkRadius, Damage, EArcElement::Poison, By);
+		ArcRules::Explode(GetWorld(), End, Mica::StinkRadius, Damage, EArcElement::Poison, By);
 		FArcZoneSpec Z;
 		Z.Kind = EArcZoneKind::Toxic;
-		Z.Radius = StinkRadius;
-		Z.Duration = 5.f;
+		Z.Radius = Mica::StinkRadius;
+		Z.Duration = Mica::StinkTime;
 		Z.Element = EArcElement::Poison;
 		ArcRules::SpawnZone(GetWorld(), End, Z, By);
 	}

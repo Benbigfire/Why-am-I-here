@@ -243,8 +243,11 @@ private:
 	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
 	/** Course en ligne droite : exactement Speed * Duration cm, sans mur sur le chemin. */
 	void StartDash(const FVector& Dir, float Speed, float Duration);
-	static constexpr float WalkFriction = 8.f, WalkBrake = 3000.f;  // remis après chaque course
-	static constexpr float DodgeRange = 340.f, DodgeTime = 0.22f;   // roulade
+	static constexpr float WalkFriction = 8.f;    // remis après chaque course
+	static constexpr float WalkBrake = 3000.f;
+	// roulade
+	static constexpr float DodgeRange = 340.f;
+	static constexpr float DodgeTime = 0.22f;
 	/** Bond en cloche vers ce point (serveur et joueur local) ; l'atterrissage frappe, dans Tick. */
 	void StartLeap(const FArcAbility& A, const FVector& To);
 	static float DashTime(const FArcAbility& A) { return A.ZoneDuration > 0.f ? A.ZoneDuration : 0.3f; }

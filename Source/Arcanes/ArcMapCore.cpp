@@ -579,11 +579,11 @@ namespace ArcMap
 			}
 			// Un sac de décors propre à l'étage, tiré au sort sans répéter deux voisins
 			struct FBag { const char* Name; int Count; };
-			const FBag Bags[5][6] = {
-				{ { "porte", 3 }, { "banniere", 5 }, { "chaines", 4 } },
-				{ { "porte", 2 }, { "banniere", 3 }, { "tableau_1", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
-				{ { "porte", 2 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
-				{ { "trophee", 4 }, { "porte", 1 }, { "tableau_1", 3 }, { "tableau_2", 4 }, { "tableau_3", 3 }, { "mur_fenetre", 6 } },
+			const FBag Bags[5][9] = { // tableau_4 à 6 : les photos de la maison (Art/importer_photos.py)
+				{ { "porte", 3 }, { "banniere", 5 }, { "chaines", 4 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
+				{ { "porte", 2 }, { "banniere", 3 }, { "tableau_1", 2 }, { "chaines", 4 }, { "mur_fenetre", 6 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
+				{ { "porte", 2 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
+				{ { "trophee", 4 }, { "porte", 1 }, { "tableau_1", 2 }, { "tableau_2", 3 }, { "tableau_3", 2 }, { "mur_fenetre", 6 }, { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 } },
 				{ { "banniere", 3 }, { "trophee", 2 } } };
 			for (const FBag& B : Bags[int(M.Kind)]) for (int n = 0; n < B.Count; ++n) for (int t = 0; t < 60; ++t)
 			{

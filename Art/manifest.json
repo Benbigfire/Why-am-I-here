@@ -1973,6 +1973,123 @@
    ]
   },
   {
+   "fichier": "decor/tableau_4.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.85,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tableau_5.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.86,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tableau_6.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.8,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/tapis.glb",
    "triangles_affiches": 900,
    "hauteur_totale_m": 0.05,

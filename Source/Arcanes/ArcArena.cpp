@@ -88,6 +88,14 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 	// Rien de visible ne reçoit l'ombre du sol ni celle de la façade : les dessiner pour la lune doublait leur coût.
 	const int32 Room = RoomAt(At);
 	const FString Piece(Name);
+	// Cadres à photo : les photos restent hors du dépôt. Sans elles, un tableau ordinaire prend la place.
+	const int32 Pic = Piece.StartsWith(TEXT("tableau_")) ? FCString::Atoi(Name + 8) : 0;
+	UMaterialInterface* Photo = nullptr;
+	if (Pic >= 4)
+	{
+		Photo = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Arc/Photos/M_Photo_%d.M_Photo_%d"), Pic, Pic), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Photo || !UArcModel::Mesh(Piece, TEXT("photo"))) { Decor(*FString::Printf(TEXT("tableau_%d"), Pic - 3), At, Yaw, Scale, Tint, bShadow); return; }
+	}
 	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && At.Z > ArcMap::FMap::RoomZ(Room) - 200.f;
 	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : celles qu'on ne voit pas ne sont pas dessinées
 	if (!I)
@@ -109,7 +117,22 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 		if (bCloud || !bShadow) I->SetCastShadow(false);
 		I->RegisterComponent();
 	}
-	I->AddInstance(FTransform(FRotator(0.f, Yaw - 90.f, 0.f), At, Scale), true); // les modèles regardent vers +Y
+	const FTransform Place(FRotator(0.f, Yaw - 90.f, 0.f), At, Scale); // les modèles regardent vers +Y
+	I->AddInstance(Place, true);
+	if (!Photo) return;
+	TObjectPtr<UInstancedStaticMeshComponent>& Canvas = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("photo_%d_%d"), Pic, Room)));
+	if (!Canvas)
+	{
+		Canvas = NewObject<UInstancedStaticMeshComponent>(this);
+		Canvas->SetStaticMesh(UArcModel::Mesh(Piece, TEXT("photo")));
+		Canvas->SetMobility(EComponentMobility::Movable);
+		Canvas->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Canvas->SetCastShadow(false);
+		Canvas->SetupAttachment(RootComponent);
+		Canvas->SetMaterial(0, Photo);
+		Canvas->RegisterComponent();
+	}
+	Canvas->AddInstance(Place, true);
 }
 
 void AArcArena::Fire(const FVector& At, bool bShadow)

@@ -142,6 +142,12 @@ public:
 	void MulticastBeam(FVector A, FVector B, FLinearColor Color, bool bZigzag);
 
 	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastChain(FVector A, FVector B, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastSurf(FVector Feet, FVector_NetQuantizeNormal Dir, float Range, float Time, float Width, FLinearColor Color);
+
+	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastTelegraph(FVector Loc, float Radius, float Life, FLinearColor Color = ArcLisible::Danger);
 
 	UFUNCTION(NetMulticast, Unreliable)

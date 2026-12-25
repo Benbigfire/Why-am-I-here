@@ -227,6 +227,39 @@ namespace ArcHeroPose
 					.At(0.80f, Lineaire).Sq(Corps, 0.13f).Shake(2.f)
 					.Rest(1.10f).C
 			};
+			// Bond écrasant : genoux ramassés, vol l'épée au ciel, puis il s'écrase.
+			B["bond"] = {
+				FMaker().Legs().At(0.07f, Freine).Face(Attaque).Sq(Corps, -0.26f).Rot(Corps, 18, 0, 0).Pos(BrasD, -20, 8, 10).Pos(BrasG, -18, -8, 8)
+					.At(0.14f, Accelere).Hit().Sq(Corps, 0.2f).Rot(Corps, -16, 0, 0).Pos(BrasD, 4, -14, 92).Rot(BrasD, -46, 0, 0).Pos(BrasG, 6, 12, 76).Rot(Tete, 14, 0, 0).Pos(JambeD, -16, 0, 22).Pos(JambeG, 16, 0, 26)
+					.At(0.42f, Lineaire).Rot(Corps, 6, 0, 0).Sq(Corps, 0.12f).Pos(JambeD, 10, 0, 28).Pos(JambeG, 18, 0, 28)
+					.At(0.54f, Accelere).Sq(Corps, -0.32f).Rot(Corps, 30, 0, 0).Pos(BrasD, 58, -34, 20).Rot(BrasD, 58, -6, 0).Pos(BrasG, 34, 24, -4).Rot(Tete, -24, 0, 0).Pos(JambeD, -12, 6, 0).Pos(JambeG, 16, -6, 0)
+					.At(0.68f, Freine).Sq(Corps, -0.12f).Rot(Corps, 20, 0, 0)
+					.Rest(0.98f, Depasse).C
+			};
+			// Harpon : il le lance du bras, la chaîne se tend, puis il tire de tout son poids.
+			B["harpon"] = {
+				FMaker().At(0.06f, Freine).Face(Attaque).Rot(Corps, -14, 36, 0).Sq(Corps, 0.06f).Pos(BrasD, -34, 4, 40).Rot(BrasD, -40, 20, 0).Pos(BrasG, 26, 0, 18)
+					.At(0.13f, Accelere).Hit().Pos(Racine, 18, 0, 0).Rot(Corps, 18, -34, 0).Sq(Corps, -0.12f).Pos(BrasD, 60, -24, 36).Rot(BrasD, 70, -8, 0).Pos(BrasG, -20, -8, 14).Rot(Tete, -14, 26, 0)
+					.At(0.24f).Pos(Racine, 18, 0, 0)
+					.At(0.36f, Accelere).Pos(Racine, -16, 0, 0).Rot(Corps, -28, 22, 0).Sq(Corps, 0.08f).Pos(BrasD, -10, -6, 24).Rot(BrasD, 40, 30, 0).Pos(BrasG, 20, 20, 24).Rot(Tete, 16, -14, 0).Pos(JambeD, 24, 0, 0)
+					.Rest(0.76f, Depasse).C
+			};
+			// Représailles : il se cale derrière le bouclier et provoque du menton.
+			B["represailles"] = {
+				FMaker().At(0.08f, Freine).Face(Attaque).Sq(Corps, 0.1f).Rot(Corps, -8, -14, 0).Pos(BrasG, 10, -16, 34).Pos(BrasD, -10, 14, 18)
+					.At(0.16f, Accelere).Hit().Sq(Corps, -0.2f).Rot(Corps, 16, 22, 0).Pos(BrasG, 40, 34, 14).Rot(BrasG, -10, -20, 0).Pos(BrasD, -18, 10, 26).Rot(BrasD, -24, 0, 0).Rot(Tete, -12, -16, 0).Shake(1.8f)
+					.At(0.34f, Freine).Shake(0).Sq(Corps, -0.1f)
+					.At(0.46f).Rot(Tete, -20, -16, 8)
+					.At(0.58f).Rot(Tete, -8, -16, 0)
+					.Rest(0.88f).C
+			};
+			// Coup de grâce : l'épée monte à deux mains, un temps suspendu, puis tout tombe.
+			B["coup_de_grace"] = {
+				FMaker().At(0.09f, Freine).Face(Attaque).Pos(Racine, 0, 0, 30).Sq(Corps, 0.2f).Rot(Corps, -24, 0, 0).Pos(BrasD, 4, -26, 98).Rot(BrasD, -60, 0, 0).Pos(BrasG, 8, 26, 84).Rot(Tete, 10, 0, 0)
+					.At(0.16f, Accelere).Hit().Pos(Racine, 26, 0, 0).Sq(Corps, -0.32f).Rot(Corps, 38, 0, 0).Pos(BrasD, 66, -38, 30).Rot(BrasD, 62, -4, 0).Pos(BrasG, 50, 34, 26).Rot(Tete, -30, 0, 0).Pos(JambeD, -24, 0, 6).Shake(2.6f)
+					.At(0.44f, Freine).Shake(0).Sq(Corps, -0.18f).Rot(Corps, 32, 0, 0)
+					.Rest(0.84f, Depasse).C
+			};
 			// Parade parfaite : le bouclier chasse le coup vers le haut. S'ajoute à la garde.
 			B["parade"] = {
 				FMaker().At(0.05f, Freine).Hit().Face(Attaque).Pos(Racine, 12, 0, 0).Rot(Corps, -14, 26, 0).Sq(Corps, 0.12f).Pos(BrasG, 26, -12, 34).Rot(BrasG, -30, -34, -14).Pos(BrasD, -14, 10, 10).Rot(Tete, -8, -18, 0)
@@ -403,6 +436,40 @@ namespace ArcHeroPose
 					.At(0.36f, Freine).Sq(Corps, -0.1f).Shake(0.6f).Rot(Corps, 10, 0, 0)
 					.At(0.80f).Face(Content).Shake(0).Rot(Tete, -8, 0, 0)
 					.Rest(1.16f).C
+			};
+			// Surf : debout de profil sur la vague, les bras en balancier.
+			B["surf"] = {
+				FMaker().Legs().At(0.06f, Freine).Face(Peur).Sq(Corps, -0.2f).Rot(Corps, 10, 20, 0).Pos(BrasD, -10, 10, 6).Pos(BrasG, -10, -10, 6)
+					.At(0.14f, Accelere).Hit().Face(Content).Pos(Racine, 0, 0, 26).Rot(Racine, 0, 58, 0).Rot(Corps, 4, 0, -14).Sq(Corps, -0.08f).Pos(BrasD, 4, 26, 40).Rot(BrasD, 0, 0, 40).Pos(BrasG, 4, -26, 34).Rot(BrasG, 0, 0, -30).Rot(Tete, 0, -44, 0).Pos(JambeD, 0, 14, 4).Pos(JambeG, 0, -14, 4)
+					.At(0.34f).Rot(Corps, -2, 0, 12).Pos(BrasD, 4, 26, 26).Pos(BrasG, 4, -26, 52)
+					.At(0.58f).Rot(Corps, 2, 0, -10).Pos(BrasD, 4, 26, 48).Pos(BrasG, 4, -26, 30)
+					.At(0.70f, Accelere).Pos(Racine, 0, 0, 0).Rot(Racine, 0, 0, 0).Sq(Corps, -0.2f).Rot(Corps, 14, 0, 0).Rot(Tete, -8, 0, 0)
+					.Rest(1.0f, Depasse).C
+			};
+			// Bulles : il gonfle les joues, puis souffle dans l'anneau de sa masse.
+			B["bulles"] = {
+				FMaker().At(0.09f, Freine).Face(Neutre).Sq(Corps, 0.16f).Sq(Tete, 0.12f).Rot(Corps, -14, 0, 0).Rot(Tete, 6, 0, 0).Pos(BrasD, 28, -32, 44).Rot(BrasD, 10, -10, 0).Pos(BrasG, -10, -6, 12)
+					.At(0.17f, Accelere).Hit().Face(Touche).Sq(Corps, -0.14f).Sq(Tete, -0.08f).Rot(Corps, 18, 0, 0).Rot(Tete, -12, 0, 0).Pos(BrasD, 46, -38, 46).Pos(BrasG, -18, -12, 20)
+					.At(0.30f).Rot(Corps, 14, 12, 0)
+					.At(0.44f).Rot(Corps, 16, -12, 0)
+					.At(0.56f).Face(Content).Rot(Corps, 2, 0, 0).Sq(Corps, 0)
+					.Rest(0.88f).C
+			};
+			// Ange gardien : genou ployé, puis les deux bras ouvrent le ciel.
+			B["ange"] = {
+				FMaker().At(0.12f, Freine).Face(Neutre).Sq(Corps, -0.2f).Rot(Corps, 18, 0, 0).Rot(Tete, 14, 0, 0).Pos(BrasD, 36, -42, 12).Pos(BrasG, 34, 40, 12)
+					.At(0.26f, Depasse).Hit().Face(Content).Pos(Racine, 0, 0, 18).Sq(Corps, 0.18f).Rot(Corps, -16, 0, 0).Rot(Tete, -20, 0, 0).Pos(BrasD, 6, 24, 84).Rot(BrasD, -8, 0, 26).Pos(BrasG, 6, -24, 84)
+					.At(0.72f, Lineaire).Pos(Racine, 0, 0, 22)
+					.At(0.84f, Accelere).Pos(Racine, 0, 0, 0).Sq(Corps, -0.1f)
+					.Rest(1.12f).C
+			};
+			// Arme bénie : la main passe le long de la masse, qui s'allume et se lève.
+			B["arme_benie"] = {
+				FMaker().At(0.10f, Freine).Face(Neutre).Rot(Corps, 8, -10, 0).Pos(BrasD, 34, -30, 26).Rot(BrasD, 20, -30, 0).Pos(BrasG, 42, 40, 18).Rot(Tete, 14, 10, 0)
+					.At(0.24f).Hit().Pos(BrasG, 44, 48, 56).Rot(Tete, 2, 12, 0).Sq(Corps, 0.06f)
+					.At(0.36f, Depasse).Face(Attaque).Sq(Corps, 0.16f).Rot(Corps, -12, 8, 0).Pos(BrasD, 4, 4, 88).Rot(BrasD, -14, 0, 8).Pos(BrasG, -8, -10, 14).Rot(Tete, -14, 0, 0)
+					.At(0.62f).Pos(BrasD, 4, 4, 84)
+					.Rest(0.92f).C
 			};
 			// Attente : il s'endort debout, puis fait comme si de rien n'était.
 			B["attente"] = {

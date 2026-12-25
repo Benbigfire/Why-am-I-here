@@ -424,6 +424,11 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 				Card.Color = C.Color;
 				for (const FName& Id : C.Start)
 				{
+					if (ArcJeu::bRandomStart && Id != C.Start[0])
+					{
+						Card.Effects.Add({ TEXT("T_Sort_hasard"), TEXT("Un sort au hasard"), TEXT("Un autre à chaque partie"), FLinearColor(0.85f, 0.7f, 0.4f), 0.f });
+						continue;
+					}
 					if (const FArcAbility* A = ArcData::FindSpell(C.Id, Id)) Card.Effects.Add({ FName(*(TEXT("T_Sort_") + Id.ToString())), A->Name, A->Desc, A->Color, 0.f });
 				}
 				MenuCards.Add(Card);

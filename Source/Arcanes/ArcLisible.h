@@ -33,7 +33,7 @@ namespace ArcLisible
 			A.ExplodeRadius = Area(A.ExplodeRadius, 220.f);
 		}
 		// soins, accords et relève : leur rayon dit seulement qui est assez près, rien n'est dessiné
-		else if (A.Form == EArcForm::Nova || A.Form == EArcForm::Leap || A.Form == EArcForm::Decoy) A.Radius = Area(A.Radius, 300.f); // au moins l'allonge d'une épée
+		else if (A.Form == EArcForm::Nova || A.Form == EArcForm::Leap || A.Form == EArcForm::Stance || A.Form == EArcForm::Decoy) A.Radius = Area(A.Radius, 300.f); // au moins l'allonge d'une épée
 		else if (A.Form == EArcForm::Zone && (A.ZoneKind == EArcZoneKind::StormCloud || A.ZoneKind == EArcZoneKind::ArrowRain)) A.Radius = Area(A.Radius, 220.f, SkyRadius);
 		else if (A.Form == EArcForm::Zone || A.Form == EArcForm::Blink || A.Form == EArcForm::Sacrifice) A.Radius = Area(A.Radius, 220.f);
 		else if (A.Form == EArcForm::Cone) A.Range = Area(A.Range, 440.f);

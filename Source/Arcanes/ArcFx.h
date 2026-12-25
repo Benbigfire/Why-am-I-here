@@ -74,6 +74,11 @@ public:
 	/** Souffle ou vague devant le lanceur : Loc = lanceur, le cône s'ouvre vers Dir. */
 	static void Cone(UWorld* W, const FVector& Loc, const FVector& Dir, float Range, float AngleDeg, const FLinearColor& Color);
 
+	/** Chaîne du harpon, tendue puis ramenée vers From. */
+	static void Chain(UWorld* W, const FVector& From, const FVector& To, const FLinearColor& Color);
+	/** Vague qui porte un héros sur Range cm pendant Time secondes ; Feet = ses pieds au départ. */
+	static void Surf(UWorld* W, const FVector& Feet, const FVector& Dir, float Range, float Time, float Width, const FLinearColor& Color);
+
 	// ----- Outils pour composer un effet -----
 	static AArcFx* Spawn(UWorld* W, const FVector& Loc, float Life);
 	/** Ajoute une pièce ; règle ensuite les champs du résultat (référence valable jusqu'au prochain Add). */

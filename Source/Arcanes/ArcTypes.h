@@ -83,7 +83,10 @@ enum class EArcForm : uint8
 	Devour,      // le livre dévore un ennemi affaibli, même un boss
 	Chord,       // accord de guitare : du rythme pour les alliés autour
 	Decoy,       // piñata posée au réticule, qui attire les ennemis puis éclate
-	Echo         // rejoue le dernier sort d'un allié, en plus faible
+	Echo,        // rejoue le dernier sort d'un allié, en plus faible
+	Hook,        // harpon : ramène un ennemi, ou tire le lanceur vers un boss
+	Stance,      // quelques secondes où le lanceur se bat autrement (représailles, arme bénie)
+	Spirit       // petit compagnon qui suit le lanceur, soigne et tire tout seul
 };
 
 UENUM()

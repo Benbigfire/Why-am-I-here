@@ -291,6 +291,7 @@ void UArcReglagesJeu::Appliquer() const
 	ArcJeu::HeroLife = VieHeros / 100.f;
 	ArcJeu::HeroDamage = DegatsHeros / 100.f;
 	ArcJeu::SpellCooldown = AttenteSorts / 100.f;
+	ArcJeu::bRandomStart = DeuxiemeSortAuHasard;
 	ArcBalance::Game.LevelDamage = DegatsParNiveau / 100.f;
 	ArcBalance::Game.LevelLife = VieParNiveau;
 	ArcJeu::RoomHeal = SoinFinSalle / 100.f;

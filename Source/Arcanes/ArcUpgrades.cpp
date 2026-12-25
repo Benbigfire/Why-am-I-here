@@ -77,6 +77,34 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.Perk.FrenzyKill = 0.5f; }));
 		O.Add(Variant(TEXT("cri"), TEXT("cri_givre"), TEXT("Cri de givre"), TEXT("Le cri gèle les ennemis au lieu de les étourdir."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Cold); A.Stun = 0; A.Hits = 2; A.Damage *= 0.9f; }));
+
+		O.Add(Better(TEXT("bond"), TEXT("seisme"), TEXT("Séisme"), TEXT("L'atterrissage frappe plus large et étourdit."),
+			[](FArcAbility& A) { A.Radius = 620; A.Stun = 1; A.Damage += 10; }));
+		O.Add(After(TEXT("seisme"), Better(TEXT("bond"), TEXT("double_bond"), TEXT("Double bond"), TEXT("Tu peux sauter une deuxième fois aussitôt."),
+			[](FArcAbility& A) { A.Perk.Charges = 2; })));
+		O.Add(Variant(TEXT("bond"), TEXT("meteore"), TEXT("Météore"), TEXT("Tu retombes en feu : le sol brûle, mais rien n'est repoussé."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Push = 0; A.Damage += 4; LeaveFire(A, 320, 5, 16); }));
+
+		O.Add(Better(TEXT("harpon"), TEXT("trois_crochets"), TEXT("Trois crochets"), TEXT("Le harpon ramène 3 ennemis d'un coup."),
+			[](FArcAbility& A) { A.Count = 3; }));
+		O.Add(Better(TEXT("harpon"), TEXT("crochets_barbeles"), TEXT("Crochets barbelés"), TEXT("Les ennemis accrochés saignent et restent marqués."),
+			[](FArcAbility& A) { A.Bleed = 6; A.Mark = 6; A.Damage += 8; }));
+		O.Add(Variant(TEXT("harpon"), TEXT("grappin"), TEXT("Grappin"), TEXT("C'est toi qui files vers l'ennemi, en frappant sur le passage."),
+			[](FArcAbility& A) { A.Perk.bZip = true; A.Damage = 48; }));
+
+		O.Add(Better(TEXT("represailles"), TEXT("defi"), TEXT("Défi"), TEXT("Les ennemis proches t'attaquent tous, pendant 4 secondes."),
+			[](FArcAbility& A) { A.Perk.Lure = 1000; A.SelfStatusDur += 1; }));
+		O.Add(Better(TEXT("represailles"), TEXT("revanche"), TEXT("Revanche"), TEXT("Les coups encaissés sont rendus bien plus fort."),
+			[](FArcAbility& A) { A.Perk.Riposte += 1; A.Damage += 8; }));
+		O.Add(Variant(TEXT("represailles"), TEXT("sang_pour_sang"), TEXT("Sang pour sang"), TEXT("Rien n'explose : à la fin, les coups encaissés te soignent."),
+			[](FArcAbility& A) { A.Perk.bRiposteHeal = true; A.SelfStatusDur += 2; }));
+
+		O.Add(Better(TEXT("coup_de_grace"), TEXT("sentence"), TEXT("Sentence"), TEXT("Le double de dégâts commence dès la moitié de la vie."),
+			[](FArcAbility& A) { A.Perk.ExecuteAt = 0.5f; A.Damage += 6; }));
+		O.Add(Better(TEXT("coup_de_grace"), TEXT("exemple"), TEXT("Pour l'exemple"), TEXT("Un ennemi achevé explose sur les autres."),
+			[](FArcAbility& A) { A.Perk.KillBlast = 40; A.Perk.KillBlastRadius = 380; }));
+		O.Add(Variant(TEXT("coup_de_grace"), TEXT("fendoir"), TEXT("Fendoir"), TEXT("Une onde file tout droit et traverse tout, sans rien achever."),
+			[](FArcAbility& A) { A.Form = EArcForm::Projectile; A.Speed = 1700; A.Life = 0.7f; A.Size = 110; A.bPierce = true; A.Damage = 56; A.Perk.Execute = 0; A.Perk.bKillReady = false; }));
 	}
 
 	void AddMage(TArray<FArcUpgradeDef>& O)
@@ -146,6 +174,34 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.Perk.EndBlast = 60; A.Perk.EndBlastRadius = 560; A.Perk.EndBlastStun = 1.2f; }));
 		O.Add(Variant(TEXT("sanctuaire"), TEXT("bastion"), TEXT("Bastion"), TEXT("L'auréole ne soigne plus : tu subis 2 fois moins de dégâts."),
 			[](FArcAbility& A) { A.Heal = 0; A.Damage = 22; A.Perk.bBastion = true; }));
+
+		O.Add(Better(TEXT("surf"), TEXT("grande_houle"), TEXT("Grande houle"), TEXT("La vague est plus large et va plus loin."),
+			[](FArcAbility& A) { A.Range = 1700; A.ZoneDuration = 0.75f; A.Radius = 380; A.Damage += 6; }));
+		O.Add(Better(TEXT("surf"), TEXT("double_vague"), TEXT("Double vague"), TEXT("Tu peux repartir sur une deuxième vague aussitôt."),
+			[](FArcAbility& A) { A.Perk.Charges = 2; }));
+		O.Add(Variant(TEXT("surf"), TEXT("surf_givre"), TEXT("Surf de givre"), TEXT("Une vague de glace : elle ralentit et gèle au lieu de pousser."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Cold); A.Push = 1; A.Damage = 32; }));
+
+		O.Add(Better(TEXT("bulles"), TEXT("nuee_bulles"), TEXT("Nuée de bulles"), TEXT("Deux bulles de plus à chaque lancer."),
+			[](FArcAbility& A) { A.Count += 2; A.SpreadDeg = 30; }));
+		O.Add(Better(TEXT("bulles"), TEXT("bulles_fragiles"), TEXT("Bulles fragiles"), TEXT("Chaque bulle éclate et enferme aussi les voisins."),
+			[](FArcAbility& A) { A.ExplodeRadius = 330; A.ExplodeDamage = 10; }));
+		O.Add(Variant(TEXT("bulles"), TEXT("bulles_lumiere"), TEXT("Bulles de lumière"), TEXT("Elles marquent l'ennemi et te soignent, sans l'enfermer."),
+			[](FArcAbility& A) { A.Element = EArcElement::None; A.Color = FLinearColor(1.f, 0.88f, 0.5f); A.Stun = 0; A.Mark = 5; A.Damage = 17; A.Leech = 0.25f; }));
+
+		O.Add(Better(TEXT("ange"), TEXT("ange_jumeau"), TEXT("Ange jumeau"), TEXT("Un deuxième ange vient avec le premier."),
+			[](FArcAbility& A) { A.Count = 2; }));
+		O.Add(Better(TEXT("ange"), TEXT("bonne_nouvelle"), TEXT("Bonne nouvelle"), TEXT("En arrivant, l'ange donne un bouclier de 4 s aux alliés proches."),
+			[](FArcAbility& A) { A.Perk.Shield = 4; }));
+		O.Add(Variant(TEXT("ange"), TEXT("ange_vengeur"), TEXT("Ange vengeur"), TEXT("Il ne soigne plus, mais tire bien plus vite."),
+			[](FArcAbility& A) { A.Heal = 0; A.Perk.SpiritEvery *= 0.6f; }));
+
+		O.Add(Better(TEXT("arme_benie"), TEXT("lumiere_vive"), TEXT("Lumière vive"), TEXT("Les éclats de lumière sont plus larges et plus forts."),
+			[](FArcAbility& A) { A.Radius = 600; A.Damage += 4; }));
+		O.Add(Better(TEXT("arme_benie"), TEXT("ferveur"), TEXT("Ferveur"), TEXT("La bénédiction dure 3 secondes de plus."),
+			[](FArcAbility& A) { A.SelfStatusDur += 3; }));
+		O.Add(Variant(TEXT("arme_benie"), TEXT("arme_orage"), TEXT("Arme d'orage"), TEXT("La foudre remplace la lumière : bien plus forte, sans soigner."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Lightning); A.Heal = 0; A.Damage += 5; }));
 	}
 
 	void AddArcher(TArray<FArcUpgradeDef>& O)

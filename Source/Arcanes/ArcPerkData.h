@@ -48,6 +48,23 @@ struct FArcPerk
 	float Backwash = 0.f;      // force d'une seconde vague, qui ramène les ennemis
 	int32 Charges = 1;         // lancers de suite avant la recharge
 
+	// Mêlée
+	float Execute = 0.f;       // force du coup sur un ennemi affaibli (2 = le double) ; 0 = pas de bonus
+	float ExecuteAt = 0.35f;   // ... sous cette part de sa vie
+	bool bKillReady = false;   // prêt aussitôt s'il tue
+
+	// Harpon
+	bool bZip = false;         // c'est le lanceur qui file vers l'ennemi
+
+	// Posture (forme Stance), pendant SelfStatusDur secondes
+	float Riposte = 0.f;       // part des dégâts encaissés, rendue autour de soi à la fin
+	bool bRiposteHeal = false; // ... ou reprise en vie, sans rien frapper
+	float Lure = 0.f;          // les ennemis à cette distance s'en prennent d'abord au lanceur (cm)
+	bool bBless = false;       // chaque attaque de base éclate en lumière et soigne autour
+
+	// Compagnon (forme Spirit)
+	float SpiritEvery = 1.2f;  // secondes entre deux gestes
+
 	// Nécromancien
 	float KillLife = 0.f;      // part de sa vie rendue au lanceur par ennemi tué
 	bool bHeroes = false;      // un héros tombé avant nous se lève avec les serviteurs

@@ -72,7 +72,7 @@ struct FArcAbility
 
 	// Zone posée (forme Zone)
 	EArcZoneKind ZoneKind = EArcZoneKind::ArrowRain;
-	float ZoneDuration = 0.f;
+	float ZoneDuration = 0.f; // aussi : durée d'une glissade (Dash, 0 = 0,3 s) ou d'un compagnon (Spirit)
 	float ZoneDps = 0.f;
 
 	// Serviteurs (formes Raise et Devour)
@@ -144,7 +144,7 @@ struct FArcClassDef
 	FLinearColor Color = FLinearColor::White;
 	FLinearColor Trim = FLinearColor::White;
 	TArray<FArcAbility> Abilities; // attaque de base, puis les sorts que la classe peut apprendre
-	TArray<FName> Start;           // les 2 sorts connus au départ
+	TArray<FName> Start;           // les 2 sorts connus au départ ; le deuxième change à chaque partie (ArcData::StartSpells)
 	TArray<FArcUpgradeDef> Upgrades;
 };
 
@@ -221,6 +221,8 @@ namespace ArcData
 	const FArcAbility* FindSpell(FName ClassId, FName SpellId);
 	/** Ce que le livre apprend en dévorant ce boss. */
 	FName TrophyFor(EArcTitan Titan);
+	/** Les deux sorts d'une nouvelle partie : le premier de la classe, et un autre tiré au hasard (réglage ArcJeu::bRandomStart). */
+	TArray<FName> StartSpells(FName ClassId, bool bCoop);
 	/** Tous les sorts que cette classe peut apprendre. */
 	/** bCoop faux = seul : sans les sorts qui demandent un allié. */
 	TArray<FName> LearnableSpells(FName ClassId, bool bCoop = true);

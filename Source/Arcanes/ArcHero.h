@@ -111,6 +111,10 @@ public:
 	void SetReady(int32 Slot, double At);
 	float GetDamageScale() const { return DamageScale(); }
 	FArcPerkState PerkState;
+	/** Distance à laquelle les ennemis s'en prennent d'abord à lui (0 : comme à tout le monde). */
+	float GetLure() const { return PerkState.Stance.Perk.Lure; }
+	/** Tiré par son harpon ; frappe ce qu'il traverse, sauf Skip, déjà touché. Ne bouge pas s'il tomberait. */
+	void Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip);
 
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
 	UFUNCTION(Client, Reliable)
@@ -175,6 +179,10 @@ private:
 	UFUNCTION(Client, Unreliable)
 	void ClientHitFeedback(bool bHeavy, bool bKilled);
 
+	/** Course décidée par le serveur (harpon) : le joueur la fait aussi de son côté. */
+	UFUNCTION(Client, Reliable)
+	void ClientDash(FVector Dir, float Speed, float Duration);
+
 	UFUNCTION(Client, Reliable)
 	void ClientSetReady(int32 Slot, double At);
 
@@ -230,9 +238,13 @@ private:
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
 	void MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
-	void MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
+	/** Vrai si quelqu'un a été touché. */
+	bool MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
 	void NovaHit(const FArcAbility& A, float DmgScale) { ArcPerks::NovaAt(*this, A, GetActorLocation(), DmgScale); }
 	void StartDash(const FVector& Dir, float Speed, float Duration);
+	/** Bond en cloche vers ce point (serveur et joueur local) ; l'atterrissage frappe, dans Tick. */
+	void StartLeap(const FArcAbility& A, const FVector& To);
+	static float DashTime(const FArcAbility& A) { return A.ZoneDuration > 0.f ? A.ZoneDuration : 0.3f; }
 	void OfferPending();
 	void RollOffers();
 	/** Applique une carte, sans refaire le kit. */
@@ -368,6 +380,8 @@ private:
 	float DashSpeed = 0.f;
 	FArcAbility DashAbility;
 	bool bDashHits = false;
+	bool bLeap = false;     // bond en cours : l'atterrissage frappe
+	float LeapTime = 0.f;   // durée du bond, 0 = course au sol
 	TSet<TWeakObjectPtr<AArcCharacterBase>> DashHit;
 
 	float CastAnim = 0.f;

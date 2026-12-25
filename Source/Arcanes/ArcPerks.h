@@ -15,6 +15,10 @@ struct FArcPerkState
 	TMap<FName, int32> Misses;     // échos manqués de suite, par sort
 	TMap<FName, double> ExtraCast; // lancer gratuit déjà pris, par sort
 	FVector DashFrom = FVector::ZeroVector;
+	FArcAbility Stance;            // posture en cours (représailles, arme bénie), vide sinon
+	double StanceUntil = 0.0;
+	float Stored = 0.f;            // dégâts encaissés pendant les représailles
+	void DropStance() { Stance = FArcAbility(); Stored = 0.f; }
 };
 
 namespace ArcPerks
@@ -42,6 +46,14 @@ namespace ArcPerks
 	/** Éclair qui saute d'ennemi en ennemi ; Hit reçoit ceux qu'il a touchés et qu'il évite. */
 	void Bolt(AArcHero& H, const FArcAbility& A, FVector From, AArcCharacterBase* First, float Dmg, TSet<AArcCharacterBase*>& Hit);
 	void DashEnd(AArcHero& H, const FArcAbility& A, int32 NumHit);
+
+	/** Harpon : ramène les ennemis visés, ou tire le héros vers un boss (ou vers n'importe qui, avec le grappin). */
+	void Hook(AArcHero& H, const FArcAbility& A, const FVector& Dir, AArcCharacterBase* Aimed);
+	/** Posture : début, dégâts encaissés, coup de l'attaque de base, puis fin (appelé à chaque image). */
+	void StartStance(AArcHero& H, const FArcAbility& A);
+	void Absorb(AArcHero& H, float Amount);
+	void BlessedStrike(AArcHero& H, const FVector& Dir, float Reach);
+	void TickStance(AArcHero& H);
 
 	/** Attire l'ennemi vers un point ; Part = part de la distance parcourue. */
 	void PullTo(AArcCharacterBase* C, const FVector& To, float Part);

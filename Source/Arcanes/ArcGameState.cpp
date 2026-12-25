@@ -189,6 +189,17 @@ void AArcGameState::MulticastSplash_Implementation(FVector Loc, float Radius)
 	ArcSound::Play(this, EArcSfx::Splash, Loc, FMath::Clamp(Radius / 200.f, 0.4f, 1.f));
 }
 
+void AArcGameState::MulticastChain_Implementation(FVector A, FVector B, FLinearColor Color)
+{
+	AArcFx::Chain(GetWorld(), A, B, Color);
+	ArcSound::Play(this, EArcSfx::Whoosh, A, 0.8f);
+}
+
+void AArcGameState::MulticastSurf_Implementation(FVector Feet, FVector_NetQuantizeNormal Dir, float Range, float Time, float Width, FLinearColor Color)
+{
+	AArcFx::Surf(GetWorld(), Feet, Dir, Range, Time, Width, Color);
+}
+
 void AArcGameState::MulticastPillar_Implementation(FVector Loc, float Radius, FLinearColor Color)
 {
 	AArcFx::Pillar(GetWorld(), Loc, Radius, Color);

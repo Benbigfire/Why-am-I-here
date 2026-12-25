@@ -1,5 +1,6 @@
 #include "ArcPack.h"
 #include "ArcArena.h"
+#include "ArcHero.h"
 #include "ArcMonster.h"
 #include "ArcPackCore.h"
 #include "ArcPinata.h"
@@ -27,8 +28,9 @@ void UArcPack::Tick(float DeltaTime)
 		if (C->GetTeam() == EArcTeam::Heroes)
 		{
 			const FVector L = C->GetActorLocation();
+			const AArcHero* Lured = Cast<AArcHero>(C); // Défi du guerrier
 			// Shy : un héros d'abord, à distance presque égale ; Lure : la piñata avant tout le monde
-			Preys.push_back({ int(C->GetUniqueID()), { float(L.X), float(L.Y) }, C->IsServant() ? 180.f : 0.f, C->IsA<AArcPinata>() ? AArcPinata::LureRange : 0.f });
+			Preys.push_back({ int(C->GetUniqueID()), { float(L.X), float(L.Y) }, C->IsServant() ? 180.f : 0.f, C->IsA<AArcPinata>() ? AArcPinata::LureRange : Lured ? Lured->GetLure() : 0.f });
 			Heroes.Add(C);
 		}
 		else if (AArcMonster* M = Cast<AArcMonster>(C))

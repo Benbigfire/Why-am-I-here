@@ -346,6 +346,10 @@ public:
 	UPROPERTY(EditAnywhere, config, Category = "5. Héros", meta = (DisplayName = "Vie gagnée à chaque niveau", ClampMin = "0", ClampMax = "500"))
 	float VieParNiveau = 18.f;
 
+	/** Coché : chaque partie commence avec le premier sort de la classe et un autre au hasard. Décoché : toujours les deux mêmes. Prend effet au prochain choix de classe. Valeur de départ : coché. */
+	UPROPERTY(EditAnywhere, config, Category = "5. Héros", meta = (DisplayName = "Deuxième sort de départ au hasard"))
+	bool DeuxiemeSortAuHasard = true;
+
 	/** Part de la vie maximale. Valeur de départ : 40 %. */
 	UPROPERTY(EditAnywhere, config, Category = "5. Héros", meta = (DisplayName = "Vie rendue à la fin d'une salle", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
 	float SoinFinSalle = 40.f;

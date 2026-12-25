@@ -87,6 +87,8 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	const float Full = P->bHostile ? Ab.Size : Ab.Size / ArcLisible::SpellSize;
 	if (Ab.Id == TEXT("morsure")) P->Look = EArcProjLook::Book;
 	else if (Ab.Id == TEXT("lance_sang")) P->Look = EArcProjLook::Lance;
+	else if (Ab.Id == TEXT("bulles")) P->Look = EArcProjLook::Bubble;
+	else if (Ab.Id == TEXT("coup_de_grace")) P->Look = EArcProjLook::Blade;
 	else if (Ab.Homing > 0.f) P->Look = EArcProjLook::Note;
 	else if (Ab.bArrow) P->Look = EArcProjLook::Arrow;
 	else if (Ab.Element == EArcElement::Fire && Full >= 40.f) P->Look = EArcProjLook::Fireball;
@@ -439,6 +441,25 @@ void AArcProjectile::BuildNote(float K)
 	AddLight(8.f, 350.f);
 }
 
+/** Grosse bulle qui se dandine, un reflet sur le dessus, et de petites bulles semées derrière elle. */
+void AArcProjectile::BuildBubble(float K)
+{
+	const FLinearColor Clair = FMath::Lerp(Color, FLinearColor::White, 0.55f);
+	AddPiece(TEXT("bulle"), FVector::ZeroVector, FQuat::Identity, FVector(K * 0.95f), Color, 0.5f).Pulse = 0.09f;
+	AddPiece(TEXT("bulle"), FVector(K * 14.f, K * 12.f, K * 26.f), FQuat::Identity, FVector(K * 0.22f), Clair, 0.9f);
+	AddShed(TEXT("bulle"), 4, 0.4f, K * 0.24f, Clair, 0.6f, FVector(0, 0, 70));
+	AddLight(8.f, 320.f);
+}
+
+/** Croissant d'acier couché au ras du sol, large comme le coup. */
+void AArcProjectile::BuildBlade(float K)
+{
+	const FLinearColor Vif = ArcProj::Franche(Color, 1.7f);
+	AddPiece(TEXT("taille_3"), FVector(-40.f * K, 0, 0), FQuat::Identity, FVector(0.6f * K, 0.6f * K, 0.9f * K), Vif, 0.8f);
+	AddShed(TEXT("eclat"), 4, 0.24f, K * 0.4f, Vif, 0.5f, FVector(0, 0, 90));
+	AddLight(12.f, 420.f);
+}
+
 /** Tir ennemi : un oursin sombre à pointes vives, toujours le même. L'élément ne se lit que dans les miettes semées derrière. */
 void AArcProjectile::BuildDanger()
 {
@@ -492,6 +513,8 @@ void AArcProjectile::BuildLook()
 	case EArcProjLook::Lance: BuildLance(S * 1.5f); break;
 	case EArcProjLook::Book: BuildBook(); break;
 	case EArcProjLook::Note: BuildNote(S * 1.7f); break;
+	case EArcProjLook::Bubble: BuildBubble(S); break;
+	case EArcProjLook::Blade: BuildBlade(S); break;
 	default: BuildOrb(FMath::Max(0.45f, S * 1.25f)); break;
 	}
 	PoseLook();

@@ -23,7 +23,9 @@ enum class EArcProjLook : uint8
 	Spit,
 	Lance,  // lance de sang ou d'os du nécromancien
 	Book,   // son livre, parti croquer tout seul
-	Note
+	Note,
+	Bubble, // bulle du clerc
+	Blade   // onde du coup de grâce
 };
 
 /** Une pièce de pâte du projectile, animée par une formule du temps (rejouable par paliers). */
@@ -138,6 +140,8 @@ private:
 	void BuildBook();
 	void BuildOrb(float K);
 	void BuildNote(float K);
+	void BuildBubble(float K);
+	void BuildBlade(float K);
 	void BuildDanger();
 	UFUNCTION()
 	void OnRep_Hostile();

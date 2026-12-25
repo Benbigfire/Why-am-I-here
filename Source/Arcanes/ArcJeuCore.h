@@ -20,6 +20,7 @@ namespace ArcJeu
 	inline float SpellCooldown = 1.f;      // attente entre deux sorts ; l'attaque de base n'est pas concernée
 	inline float RoomHeal = 0.4f;          // part de la vie rendue à la fin d'une salle
 	inline float RespawnTime = 12.f;       // un héros tombé revient après ce temps
+	inline bool bRandomStart = true;       // le deuxième sort de départ est tiré au hasard ; faux : toujours le même, celui de la classe
 	inline int RoomItems = 1;              // objets par héros à la fin d'une salle
 
 	/** Ennemis de la salle, sans l'ogre qui ferme certaines salles. */

@@ -340,6 +340,15 @@ namespace ArcPerks
 				H.AddStatus(EArcStatus::Frenzy, FMath::Min(8.f, H.GetStatus()->Remaining(EArcStatus::Frenzy) + A.Perk.FrenzyKill));
 			}
 		}
+		if (Spell && Spell->Perk.bKillReady)
+		{
+			const int32 Slot = SlotOf(H, Spell->Id);
+			if (Slot != INDEX_NONE && H.GetCooldownLeft(Slot) > 0.f)
+			{
+				H.SetReady(Slot, Arc::Now(&H));
+				if (AArcGameState* GS = ArcRules::GS(&H)) GS->MulticastText(H.GetActorLocation() + FVector(0, 0, 220), TEXT("Encore !"), Spell->Color, true);
+			}
+		}
 		if (Spell && Spell->Perk.KillLife > 0.f) H.Heal(H.GetMaxHealth() * Spell->Perk.KillLife);
 		if (!Spell || Spell->Perk.KillBlast <= 0.f || BlastDepth >= 2) return;
 		const FArcAbility A = *Spell;
@@ -384,6 +393,106 @@ namespace ArcPerks
 			if (Slot != INDEX_NONE) H.SetReady(Slot, Arc::Now(&H));
 			if (AArcGameState* GS = ArcRules::GS(&H)) GS->MulticastText(Me + FVector(0, 0, 220), TEXT("Encore !"), A.Color, true);
 		}
+	}
+
+	void Hook(AArcHero& H, const FArcAbility& A, const FVector& Dir, AArcCharacterBase* Aimed)
+	{
+		UWorld* W = H.GetWorld();
+		AArcGameState* GS = ArcRules::GS(&H);
+		const FVector Me = H.GetActorLocation(), Hand = Me + FVector(0, 0, 30.f);
+		const FVector End = Me + Dir * A.Range;
+		const FCollisionQueryParams P(SCENE_QUERY_STAT(ArcHookLos), false, &H);
+		const FCollisionObjectQueryParams O(ECC_WorldStatic);
+
+		// l'ennemi visé d'abord, sinon le premier sur la ligne ; les autres crochets prennent ceux qui sont devant
+		TArray<AArcCharacterBase*> Hooked, Front;
+		for (AArcCharacterBase* C : EnemiesNear(&H, W, Me, A.Range))
+		{
+			const FVector L = C->GetActorLocation();
+			if (!C->IsWorthTargeting() || (!C->bBoss && W->LineTraceTestByObjectType(Hand, L, O, P))) continue; // derrière un mur
+			const bool bOnLine = FVector::Dist2D(FMath::ClosestPointOnSegment(L, Me, End), L) < A.Radius + C->GetSimpleCollisionRadius();
+			if (Hooked.Num() == 0 && (Aimed ? C == Aimed : bOnLine)) Hooked.Add(C);
+			else if (FVector::DotProduct((L - Me).GetSafeNormal2D(), Dir) > 0.3f) Front.Add(C);
+		}
+		for (AArcCharacterBase* C : Front)
+		{
+			if (Hooked.Num() == 0 || Hooked.Num() >= FMath::Max(1, A.Count)) break;
+			Hooked.Add(C);
+		}
+		if (Hooked.Num() == 0)
+		{
+			if (GS) GS->MulticastChain(Hand, End + FVector(0, 0, 30.f), A.Color);
+			return;
+		}
+
+		for (int32 i = 0; i < Hooked.Num(); ++i)
+		{
+			AArcCharacterBase* C = Hooked[i];
+			const FVector To = C->GetActorLocation();
+			if (GS) GS->MulticastChain(Hand, To, A.Color);
+			FArcHit Hit;
+			Hit.Damage = A.Damage * H.GetDamageScale();
+			Hit.Element = A.Element;
+			Hit.bHeavy = A.bHeavy;
+			Hit.Stun = A.Stun;
+			Hit.Bleed = A.Bleed;
+			Hit.Mark = A.Mark;
+			Hit.From = Me;
+			C->ReceiveHit(Hit, &H);
+			const bool bAnchored = C->bBoss || C->BaseSpeed <= 0.f;
+			if (!A.Perk.bZip && !bAnchored)
+			{
+				PullTo(C, Me + Dir * 60.f, 1.f);
+				continue;
+			}
+			if (i == 0) H.Zip(A, (To - Me).GetSafeNormal2D(), float(FVector::Dist2D(To, Me)) - C->GetSimpleCollisionRadius() - 130.f, C);
+		}
+	}
+
+	void StartStance(AArcHero& H, const FArcAbility& A)
+	{
+		H.PerkState.Stance = A;
+		H.PerkState.Stored = 0.f;
+		H.PerkState.StanceUntil = Arc::Now(&H) + A.SelfStatusDur;
+		if (AArcGameState* GS = ArcRules::GS(&H)) GS->MulticastBurst(H.GetActorLocation() + FVector(0, 0, 40.f), 110.f, A.Color);
+	}
+
+	void Absorb(AArcHero& H, float Amount)
+	{
+		if (H.PerkState.Stance.Perk.Riposte > 0.f) H.PerkState.Stored += Amount;
+	}
+
+	void BlessedStrike(AArcHero& H, const FVector& Dir, float Reach)
+	{
+		if (!H.PerkState.Stance.Perk.bBless) return;
+		const FArcAbility A = H.PerkState.Stance;
+		const FVector Me = H.GetActorLocation();
+		NovaAt(H, A, Me + Dir * Reach * 0.6f, H.GetDamageScale());
+		if (A.Heal <= 0.f) return;
+		for (AArcCharacterBase* C : ArcRules::CharactersIn(H.GetWorld(), Me, FMath::Max(A.Radius, 500.f), 300.f))
+		{
+			if (!H.IsEnemyOf(C)) AArcPlayerState::CreditHeal(&H, C, C->Heal(A.Heal));
+		}
+	}
+
+	void TickStance(AArcHero& H)
+	{
+		FArcPerkState& S = H.PerkState;
+		if (!S.Stance.IsValid() || Arc::Now(&H) < S.StanceUntil) return;
+		FArcAbility A = S.Stance;
+		const float Stored = S.Stored;
+		S.DropStance();
+		if (A.Perk.Riposte <= 0.f) return;
+		if (A.Perk.bRiposteHeal)
+		{
+			if (Stored > 0.f) H.Heal(Stored);
+			return;
+		}
+		// NovaAt compte déjà la force du héros : les coups encaissés, eux, sont rendus tels quels
+		const float DS = H.GetDamageScale();
+		A.Damage += Stored * A.Perk.Riposte / FMath::Max(0.01f, DS);
+		NovaAt(H, A, H.GetActorLocation(), DS);
+		if (AArcGameState* GS = ArcRules::GS(&H)) GS->MulticastBurst(H.GetActorLocation(), 170.f, A.Color);
 	}
 
 	void Implode(AArcCharacterBase* Src, const FArcAbility& A, const FVector& Loc, float DmgScale)

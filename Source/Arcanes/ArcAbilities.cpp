@@ -63,7 +63,23 @@ namespace
 			A4.Windup = 0.40f;
 			A4.Radius = 650; A4.Stun = 1.5f; A4.bHasSelfStatus = true; A4.SelfStatus = EArcStatus::Frenzy; A4.SelfStatusDur = 7; A4.Color = FLinearColor(1.f, 0.3f, 0.15f);
 
-			C.Abilities = { A0, A1, A2, A3, A4 };
+			FArcAbility A5 = Make(TEXT("bond"), TEXT("Bond écrasant"), EArcForm::Leap, 8, 25, 30, TEXT("Saute sur les ennemis et les écrase en retombant."));
+			A5.Windup = 0.20f;
+			A5.Range = 1000; A5.Radius = 430; A5.Push = 700; A5.bHeavy = true; A5.Color = FLinearColor(0.9f, 0.75f, 0.5f);
+
+			FArcAbility A6 = Make(TEXT("harpon"), TEXT("Harpon"), EArcForm::Hook, 5, 20, 42, TEXT("Ramène un ennemi à tes pieds. Un boss, lui, te tire vers lui."));
+			A6.Windup = 0.26f;
+			A6.Range = 1300; A6.Radius = 110; A6.Stun = 0.8f; A6.bHeavy = true; A6.Color = FLinearColor(0.7f, 0.75f, 0.85f);
+
+			FArcAbility A7 = Make(TEXT("represailles"), TEXT("Représailles"), EArcForm::Stance, 14, 25, 16, TEXT("Encaisse 3 secondes, puis rends tous les coups en même temps."));
+			A7.Windup = 0.20f;
+			A7.Radius = 500; A7.Push = 600; A7.bHeavy = true; A7.bHasSelfStatus = true; A7.SelfStatus = EArcStatus::Shielded; A7.SelfStatusDur = 3; A7.Perk.Riposte = 1.5f; A7.Color = FLinearColor(1.f, 0.85f, 0.62f);
+
+			FArcAbility A8 = Make(TEXT("coup_de_grace"), TEXT("Coup de grâce"), EArcForm::Melee, 9, 25, 36, TEXT("Double sur un ennemi affaibli. S'il tue, il est prêt aussitôt."));
+			A8.Windup = 0.42f;
+			A8.Range = 330; A8.AngleDeg = 70; A8.bHeavy = true; A8.Perk.Execute = 2; A8.Perk.bKillReady = true; A8.Color = FLinearColor(1.f, 0.45f, 0.3f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8 };
 			C.Start = { TEXT("charge"), TEXT("tourbillon") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -133,8 +149,24 @@ namespace
 			A4.Windup = 0.48f;
 			A4.Range = 1200; A4.Radius = 520; A4.ZoneKind = EArcZoneKind::Sanctuary; A4.ZoneDuration = 7; A4.Heal = 14; A4.Color = FLinearColor(1.f, 0.88f, 0.5f);
 
-			C.Abilities = { A0, A1, A2, A3, A4 };
-			C.Start = { TEXT("vague"), TEXT("priere") };
+			FArcAbility A5 = Make(TEXT("surf"), TEXT("Surf"), EArcForm::Dash, 11, 25, 22, TEXT("Glisse sur une vague qui emporte les ennemis et soigne les alliés."));
+			A5.Windup = 0.20f;
+			A5.Range = 1300; A5.ZoneDuration = 0.6f; A5.Radius = 260; A5.Element = EArcElement::Water; A5.Push = 900; A5.Heal = 18; A5.Color = Arc::ElementColor(EArcElement::Water);
+
+			FArcAbility A6 = Make(TEXT("bulles"), TEXT("Bulles"), EArcForm::Projectile, 6, 25, 14, TEXT("Trois bulles cherchent les ennemis et les enferment."));
+			A6.Windup = 0.30f;
+			A6.Speed = 900; A6.Size = 60; A6.Life = 2.6f; A6.Count = 3; A6.SpreadDeg = 40; A6.Homing = 170; A6.Stun = 1.8f; A6.Element = EArcElement::Water; A6.Color = Arc::ElementColor(EArcElement::Water);
+
+			FArcAbility A7 = Make(TEXT("ange"), TEXT("Ange gardien"), EArcForm::Spirit, 16, 45, 14, TEXT("Un petit ange te suit : il soigne les blessés, sinon il tire."));
+			A7.Windup = 0.40f;
+			A7.Range = 1100; A7.ZoneDuration = 15; A7.Heal = 14; A7.Color = FLinearColor(1.f, 0.88f, 0.5f);
+
+			FArcAbility A8 = Make(TEXT("arme_benie"), TEXT("Arme bénie"), EArcForm::Stance, 14, 35, 7, TEXT("Chaque coup de masse éclate en lumière et soigne autour de toi."));
+			A8.Windup = 0.30f;
+			A8.Radius = 420; A8.Heal = 3; A8.bHasSelfStatus = true; A8.SelfStatus = EArcStatus::Haste; A8.SelfStatusDur = 5; A8.Perk.bBless = true; A8.Color = FLinearColor(1.f, 0.85f, 0.4f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8 };
+			C.Start = { TEXT("priere"), TEXT("vague") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
@@ -555,6 +587,22 @@ namespace ArcData
 		return Out;
 	}
 
+	TArray<FName> StartSpells(FName ClassId, bool bCoop)
+	{
+		const FArcClassDef* C = FindClass(ClassId);
+		if (!C) return {};
+		TArray<FName> Out = C->Start;
+		if (!ArcJeu::bRandomStart || Out.Num() < 2) return Out;
+		TArray<FName> Others;
+		for (int32 i = 1; i < C->Abilities.Num(); ++i)
+		{
+			const FArcAbility& A = C->Abilities[i];
+			if (A.Id != Out[0] && !A.bRare && (bCoop || !A.bCoop)) Others.Add(A.Id);
+		}
+		if (Others.Num() > 0) Out[1] = Others[FMath::RandRange(0, Others.Num() - 1)];
+		return Out;
+	}
+
 	static void AddEffect(TArray<FArcEffectInfo>& Out, EArcStatus S, const FString& Text, float Seconds)
 	{
 		const FName Icon(*Arc::StatusIcon(S));
@@ -591,6 +639,7 @@ namespace ArcData
 		if (A.Mark > 0.f) AddEffect(Out, EArcStatus::Marked, TEXT("Subit 30 % de dégâts en plus"), A.Mark);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Frenzy) AddEffect(Out, EArcStatus::Frenzy, TEXT("Tu frappes 35 % plus fort"), A.SelfStatusDur);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Haste) AddEffect(Out, EArcStatus::Haste, TEXT("Avance et attaque plus vite"), A.SelfStatusDur);
+		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Shielded) AddEffect(Out, EArcStatus::Shielded, TEXT("Tu subis 2 fois moins de dégâts"), A.SelfStatusDur);
 		if (bZone && A.ZoneKind == EArcZoneKind::Fiesta)
 		{
 			if (A.Perk.bDanceFloor) AddEffect(Out, EArcStatus::Dancing, TEXT("Les ennemis dansent par moments"), A.ZoneDuration);
@@ -637,7 +686,13 @@ namespace ArcData
 			if (A.Perk.EndBlast > 0.f) return FString::Printf(TEXT("Premier coup x%.0f, puis %.0f dégâts autour"), A.SleepBlow, A.Perk.EndBlast * Scale);
 			return FString::Printf(TEXT("Premier coup : dégâts x%.0f"), A.SleepBlow);
 		}
+		if (A.Perk.bRiposteHeal) return FString(TEXT("Les coups encaissés deviennent ta vie"));
 		if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
+		if (A.Form == EArcForm::Spirit) return FString::Printf(TEXT("%.0f dégâts par tir pendant %s"), D, *Secs(A.ZoneDuration)) + (A.Count > 1 ? FString::Printf(TEXT(", %d anges"), A.Count) : FString());
+		if (A.Perk.bBless) return FString::Printf(TEXT("%.0f dégâts de plus par coup"), D);
+		if (A.Perk.Riposte > 0.f) return FString::Printf(TEXT("%.0f dégâts, plus %.0f %% des coups encaissés"), D, A.Perk.Riposte * 100.f);
+		if (A.Perk.Execute > 0.f) return FString::Printf(TEXT("%.0f dégâts, %.0f sous %.0f %% de vie"), D, D * A.Perk.Execute, A.Perk.ExecuteAt * 100.f);
+		if (A.Form == EArcForm::Hook && A.Count > 1) return FString::Printf(TEXT("%.0f dégâts, accroche %d ennemis"), D, A.Count);
 		if (A.Form == EArcForm::Decoy) return FString::Printf(TEXT("%.0f dégâts quand elle éclate"), D);
 		if (A.Form == EArcForm::Drain) return FString::Printf(TEXT("%.0f dégâts par seconde"), D / FMath::Max(0.1f, A.Cooldown));
 		if (A.Form == EArcForm::Sacrifice) return FString::Printf(TEXT("%.0f dégâts par serviteur"), D);

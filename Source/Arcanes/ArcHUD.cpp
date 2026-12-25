@@ -242,11 +242,13 @@ void AArcHUD::DrawHUD()
 	// textes flottants (dégâts, réactions) ; pendant un choix ils attendent, sinon « Niveau 7 » reste figé sous les cartes
 	// une réplique ne passe ni sur l'annonce centrale ni sur une autre réplique : elle descend juste en dessous
 	TArray<FBox2D> Taken;
+	const ArcAth::FPlace Ann = PlaceOf(ArcAth::Annonce);
 	const auto TextBox = [](float X, float Y, int32 Len, float Px) { const float Half = Len * Px * 0.28f; return FBox2D(FVector2D(X - Half, Y), FVector2D(X + Half, Y + Px * 1.3f)); };
 	if (AnnAge < 3.5f)
 	{
-		Taken.Add(TextBox(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f, AnnTitle.Len(), LargePx * 0.9f * U));
-		Taken.Add(TextBox(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f + 44 * U, AnnSub.Len(), MediumPx * 0.85f * U));
+		const float Ax = Ann.X(Canvas->ClipX * 0.5f), Ay = Canvas->ClipY * 0.15f;
+		Taken.Add(TextBox(Ax, Ann.Y(Ay), AnnTitle.Len(), LargePx * 0.9f * U * Ann.S));
+		Taken.Add(TextBox(Ax, Ann.Y(Ay + 44 * U), AnnSub.Len(), MediumPx * 0.85f * U * Ann.S));
 	}
 	// place des chiffres de dégâts à cette image : les grands mots les évitent
 	TArray<FBox2D> Digits;
@@ -273,10 +275,9 @@ void AArcHUD::DrawHUD()
 		if (F.bBig && !F.Text.IsNumeric())
 		{
 			const float Px = MediumPx * 1.2f * U;
-			// la mini-carte et le compteur d'ennemis tiennent le coin de droite : il se range à leur gauche
-			const float Corner = Canvas->ClipX - 215.f * U;
-			const FBox2D Wide = TextBox(S.X, S.Y, F.Text.Len(), Px);
-			if (Wide.Max.X > Corner && Wide.Min.Y < 290.f * U && Wide.Max.Y > 0.f) S.X -= Wide.Max.X - Corner;
+			// il se range à côté de la mini-carte et du compteur d'ennemis, vers le milieu de l'image
+			const FBox2D Map = BoxOf(ArcAth::Carte), Wide = TextBox(S.X, S.Y, F.Text.Len(), Px);
+			if (Wide.Intersect(Map)) S.X += Map.GetCenter().X > Canvas->ClipX * 0.5 ? Map.Min.X - 16.f * U - Wide.Max.X : Map.Max.X + 16.f * U - Wide.Min.X;
 			const float Free = S.Y;
 			S.Y += F.Down * U;
 			// chaque case occupée ne peut le repousser qu'une fois : il ne fait que descendre
@@ -312,7 +313,10 @@ void AArcHUD::DrawHUD()
 		{
 			AArcHero* H = CouchPCs[i]->GetHero();
 			if (!H) continue;
-			DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
+			{
+				const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Panneaux, i));
+				DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
+			}
 			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead()) DrawAim(H, H->GetPlayerColor());
 		}
 		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
@@ -327,7 +331,11 @@ void AArcHUD::DrawHUD()
 		if (bCouch) DrawCouchPanel(Me, Canvas->ClipX * 0.5f);
 		else
 		{
-			DrawHero(Me, Dt);
+			{
+				const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Heros));
+				DrawHero(Me, Dt);
+			}
+			const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Sorts));
 			DrawSlots(Me, Dt);
 		}
 		const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
@@ -353,9 +361,10 @@ void AArcHUD::DrawHUD()
 	}
 	for (int32 i = 0; i < Feed.Num() && !bChoosing && bPrimary; ++i) // écran coupé : une seule fois, pas dans chaque vue
 	{
+		const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Journal));
 		FLinearColor C = Feed[i].Color;
 		C.A = FMath::Clamp(5.f - Feed[i].Age, 0.f, 1.f);
-		Txt(Feed[i].Text, 38 * U, (bNarrowView ? 330.f * U : bCouch ? 60.f * U : FMath::Max(FeedY, 330.f * U)) + i * 24 * U, C, SmallPx, 1.05f * U);
+		Txt(Feed[i].Text, 38 * U, FeedTop(bCouch) + i * 24 * U, C, SmallPx, 1.05f * U);
 	}
 
 	// annonce centrale
@@ -366,8 +375,10 @@ void AArcHUD::DrawHUD()
 		FLinearColor C = AnnColor; C.A = A;
 		FLinearColor S = Parchment; S.A = A * 0.9f;
 		// en haut : le milieu de l'image reste au combat
-		Txt(AnnTitle, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f, C, LargePx, 0.9f * U, true);
-		Txt(AnnSub, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.15f + 44 * U, S, MediumPx, 0.85f * U, true);
+		const TGuardValue<ArcAth::FPlace> At(Shift, Ann);
+		const auto Mid = [this](const FString& T, float Px) { return KeepInside(Canvas->ClipX * 0.5f, T.Len() * Px * 0.28f * U); }; // déplacée vers un bord : une longue phrase reste entière
+		Txt(AnnTitle, Mid(AnnTitle, LargePx * 0.9f), Canvas->ClipY * 0.15f, C, LargePx, 0.9f * U, true);
+		Txt(AnnSub, Mid(AnnSub, MediumPx * 0.85f), Canvas->ClipY * 0.15f + 44 * U, S, MediumPx, 0.85f * U, true);
 	}
 
 	// le classement attend la fin des choix, sans clignoter entre deux niveaux gagnés d'un coup ; sa durée ne passe pas pendant la pause
@@ -379,6 +390,14 @@ void AArcHUD::DrawHUD()
 	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
+		// au-dessus de ce qui occupe le bas de l'écran, là où le joueur l'a mis
+		float HelpY = Canvas->ClipY - 60.f * U;
+		for (const ArcAth::EPiece Below : { ArcAth::Sorts, ArcAth::Panneaux, ArcAth::Boss })
+		{
+			if (Below == ArcAth::Boss ? !BossBar.IsVisible() : !ArcAth::IsUsed(Below, bCouch)) continue;
+			const FBox2D B = BoxOf(Below);
+			if (B.Min.Y > Canvas->ClipY * 0.5) HelpY = FMath::Min(HelpY, float(B.Min.Y) - 56.f * U);
+		}
 		FString PadHelp;
 		if (bPadHelp)
 		{
@@ -398,7 +417,7 @@ void AArcHUD::DrawHUD()
 		}
 		Txt(bPadHelp ? PadHelp
 			: FString(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · Échap : pause")),
-			Canvas->ClipX * 0.5f, Canvas->ClipY - (BossBar.IsVisible() ? 412.f : 252.f) * U, C, SmallPx, 1.f * U, true);
+			Canvas->ClipX * 0.5f, HelpY, C, SmallPx, 1.f * U, true);
 	}
 
 	// on passe une porte : le noir se fait, les cartes viennent par-dessus, puis la salle suivante apparaît
@@ -415,6 +434,18 @@ void AArcHUD::DrawHUD()
 		FloorFade -= Dt * 0.7f;
 		DrawRect(FLinearColor(0, 0, 0, FMath::Clamp(FloorFade, 0.f, 1.f)), 0, 0, Canvas->ClipX, Canvas->ClipY);
 	}
+}
+
+float AArcHUD::FeedTop(bool bCouch) const
+{
+	if (bCouch) return 60.f * U;
+	const float Usual = 330.f * U;
+	if (!ArcAth::Layout().Of[ArcAth::Journal].IsDefault()) return Usual; // le joueur a choisi sa place
+	// sinon, sous le héros et ses effets s'ils sont au-dessus de lui
+	const ArcAth::FPlace Hero = PlaceOf(ArcAth::Heros);
+	const FBox2D B = BoxOf(ArcAth::Heros);
+	const float End = Hero.Y(FeedY);
+	return B.Min.X < 34.f * U + ArcAth::FeedW * U && B.Min.Y < Usual + 84.f * U && End < Canvas->ClipY - 100.f * U ? FMath::Max(Usual, End) : Usual;
 }
 
 void AArcHUD::DrawAim(AArcHero* H, const FLinearColor& C)
@@ -530,16 +561,21 @@ void AArcHUD::DrawTop(float Dt)
 	}
 	Line = FString::Printf(TEXT("Étage %d  ·  "), G->Floor) + Line;
 	const float PlaqueW = FMath::Min(Room - 16 * U, (60.f + Line.Len() * 11.f) * U);
-	Piece(TEXT("plaque"), Cx - PlaqueW * 0.5f, 6 * U, PlaqueW, 38 * U);
-	Say(Line, Cx, 25 * U, 21.f * U, Parchment, 0.5f, false, PlaqueW - 24 * U);
+	{
+		const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Etage));
+		const float Px = KeepInside(Cx, PlaqueW * 0.5f + 4.f * U);
+		Piece(TEXT("plaque"), Px - PlaqueW * 0.5f, 6 * U, PlaqueW, 38 * U);
+		Say(Line, Px, 25 * U, 21.f * U, Parchment, 0.5f, false, PlaqueW - 24 * U);
+	}
 
+	const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Boss));
 	// juste au-dessus des sorts ; les panneaux et les menus, dessinés après, passent devant
 	if (DrawBossBar(*G, Dt)) return;
 	if (G->Boss && !G->Boss->IsDead())
 	{
-		const float W = FMath::Min(660.f * U, Canvas->ClipX - 24.f * U), X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY - 268.f * U;
-		Piece(TEXT("barre_boss"), X, Y, W, 36 * U);
-		Fill(X + 7 * U, Y + 6 * U, W - 14 * U, 24 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
+		const float W = FMath::Min(460.f * U, Canvas->ClipX - 24.f * U), X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY - 260.f * U;
+		Piece(TEXT("barre_boss"), X, Y, W, 30 * U);
+		Fill(X + 6 * U, Y + 5 * U, W - 12 * U, 20 * U, G->Boss->GetHealthPct(), FLinearColor(0.75f, 0.04f, 0.03f));
 		DrawBossName(G->BossName, G->Boss, 1.f);
 	}
 }
@@ -628,6 +664,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 
 	const UArcCouch* Couch = UArcCouch::Get(this);
 	if (!bBigMap && IsSheetOpen(Me) && !(Couch && Couch->IsActive())) return; // la grande fiche prend sa place
+	const TGuardValue<ArcAth::FPlace> At(Shift, bBigMap ? ArcAth::FPlace() : PlaceOf(ArcAth::Carte));
 	const float Size = bBigMap ? FMath::Min(Canvas->ClipY * 0.8f, 860.f * U) : 150.f * U;
 	const float X0 = bBigMap ? (Canvas->ClipX - Size) * 0.5f : Canvas->ClipX - Size - 22.f * U;
 	const float Y0 = bBigMap ? (Canvas->ClipY - Size) * 0.5f : 22.f * U;

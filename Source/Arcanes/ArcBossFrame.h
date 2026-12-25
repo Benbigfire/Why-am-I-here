@@ -1,14 +1,23 @@
-// La barre de vie d'un boss est juste au-dessus des sorts : tant qu'il est là, la caméra garde les pieds des héros plus haut
-// que cette barre, et la tête du boss à l'image. Elle glisse, et recule un peu s'il le faut.
+// La barre de vie d'un boss est juste au-dessus des sorts, ou là où le joueur l'a mise (ArcAthCore.h) : tant qu'il est là, la caméra
+// garde les pieds des héros plus haut que cette barre, et la tête du boss à l'image. Elle glisse, et recule un peu s'il le faut.
 // Aucune dépendance à Unreal, comme ArcCouchFrame.h : Outils/VerifCouch le vérifie avec exactement le même code.
 #pragma once
 
+#include "ArcAthCore.h"
 #include "ArcCouchFrame.h"
 
 namespace ArcBossFrame
 {
 	constexpr float HeadHigh = 0.9f;  // la tête du boss reste sous la ligne de l'étage, de -1 à 1
-	constexpr float FeetLow = 0.4f;   // les pieds des héros restent au-dessus de la barre (ArcHUDBoss.cpp)
+
+	/** Place libre autour de la barre de vie, selon son réglage. Aspect : largeur sur hauteur de l'écran. */
+	inline ArcAth::FBand Band(float Aspect)
+	{
+		ArcAth::FScreen Sc;
+		Sc.Wide = ArcAth::High * Aspect;
+		return ArcAth::BossBand(ArcAth::Box(ArcAth::Boss, Sc), ArcCouchFrame::MarginLow, HeadHigh);
+	}
+
 	constexpr float MaxBack = 1.32f;  // recul au plus
 
 	constexpr float RiseTime = 1.2f;  // la caméra change de cadrage quand il arrive
@@ -41,17 +50,18 @@ namespace ArcBossFrame
 		return { { A.Center.X + (B.Center.X - A.Center.X) * K, A.Center.Y + (B.Center.Y - A.Center.Y) * K, A.Center.Z + (B.Center.Z - A.Center.Z) * K }, A.Dist + (B.Dist - A.Dist) * K };
 	}
 
-	/** Les héros au-dessus de la barre. Heroes : leurs pieds. */
-	inline ArcCouchFrame::FFrame OverBar(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, ArcCouchFrame::FAngle View = {})
+	/** Les héros au-dessus de la barre. Heroes : leurs pieds. FeetLow : jusqu'où ils descendent (Band). */
+	inline ArcCouchFrame::FFrame OverBar(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, float FeetLow, ArcCouchFrame::FAngle View = {})
 	{
 		return ArcCouchFrame::UnderBanner(From, Heroes, N, Aspect, View, FeetLow);
 	}
 
 	/** Et la tête du boss à l'image, à partir du cadrage d'OverBar. Head : le haut de sa tête. */
-	inline ArcCouchFrame::FFrame ShowHead(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint& Head, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, ArcCouchFrame::FAngle View = {})
+	inline ArcCouchFrame::FFrame ShowHead(const ArcCouchFrame::FFrame& From, const ArcCouchFrame::FPoint& Head, const ArcCouchFrame::FPoint* Heroes, int N, float Aspect, ArcAth::FBand Free, ArcCouchFrame::FAngle View = {})
 	{
 		using namespace ArcCouchFrame;
 		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = std::tan(Rad(FovDeg) * 0.5f) / Aspect;
+		const float HeadLine = Free.Head * T, FeetLine = Free.Feet * T;
 		ArcCouchFrame::FFrame F = From; // Unreal a aussi un FFrame
 		float Bad = 0.f, Good = 0.f; // recul par pas, puis au plus juste : par pas seulement, la caméra avance par à-coups quand le boss marche
 		int Fine = 0;
@@ -59,12 +69,12 @@ namespace ArcBossFrame
 		{
 			// place de la caméra, vers le fond : assez loin pour sa tête, pas trop pour les pieds des héros
 			const float X = Turn(From.Center, View.Yaw).X, Up = Head.Z - F.Center.Z;
-			const float Lo = Turn(Head, View.Yaw).X - (HeadHigh * T * (F.Dist - Up * S) - Up * C) / (S - HeadHigh * T * C);
+			const float Lo = Turn(Head, View.Yaw).X - (HeadLine * (F.Dist - Up * S) - Up * C) / (S - HeadLine * C);
 			float Hi = 1e9f;
 			for (int i = 0; i < N; ++i)
 			{
 				const float Foot = Heroes[i].Z - F.Center.Z;
-				Hi = std::fmin(Hi, Turn(Heroes[i], View.Yaw).X + (FeetLow * T * (F.Dist - Foot * S) + Foot * C) / (S + FeetLow * T * C));
+				Hi = std::fmin(Hi, Turn(Heroes[i], View.Yaw).X + (FeetLine * (F.Dist - Foot * S) + Foot * C) / (S + FeetLine * C));
 			}
 			const float Move = std::fmax(0.f, std::fmin(Lo, Hi) - X);
 			const FPoint D = Turn({ Move, 0.f, 0.f }, -View.Yaw);

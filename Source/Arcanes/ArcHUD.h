@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "ArcAbilities.h"
+#include "ArcAthCore.h"
 #include "ArcBossBarCore.h"
 #include "ArcHUD.generated.h"
 
@@ -130,6 +131,12 @@ private:
 	float DrawMenuOverlay(const class UArcMenu& Menu);
 	void DrawMenuSeats(const class UArcCouch& Couch);
 	void DrawFps();
+	/** Options, Interface : les vrais éléments, à déplacer et à redimensionner. ArcHUDInterface.cpp. */
+	void DrawInterfacePage(class UArcMenu& Menu, float Dt);
+	void DrawInterfacePieces(float Dt);
+	void DrawInterfacePanel(const class UArcMenu& Menu, float Mx, float My, int32& Over);
+	ArcBossBar::ETheme SampleTheme() const;
+	ArcBossBar::FBar BossSample; // une barre pour régler sa place, même sans boss
 	void MenuPlaque(float X, float Y, float W, float H, bool bOn);
 	class AArcPlayerController* MenuController() const;
 	int32 DrawCards(const TArray<FArcCard>& Cards, const TArray<FName>& Badges, float Top);
@@ -159,7 +166,22 @@ private:
 	void Icon(FName Name, float Cx, float Cy, float Size, const FLinearColor& Fallback, float Alpha = 1.f);
 	void Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FLinearColor& C);
 	void Key(const FString& S, float Cx, float Cy, float Scale = 1.f);
+	/** Tout ce qui se dessine passe par là, puis par Tile et Say : l'élément en cours va à la place choisie par le joueur (At). */
+	void DrawRect(const FLinearColor& C, float X, float Y, float W, float H);
+	void DrawLine(float X0, float Y0, float X1, float Y1, const FLinearColor& C, float Thick = 0.f);
+	/** L'écran de cette vue, pour ArcAthCore. */
+	ArcAth::FScreen AthScreen() const;
+	/** Où dessiner un élément réglable, en pixels : TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(...)). */
+	ArcAth::FPlace PlaceOf(ArcAth::EPiece What, int32 Seat = 0) const;
+	/** Le rectangle qu'il occupe à l'écran, en pixels. */
+	FBox2D BoxOf(ArcAth::EPiece What, int32 Seat = 0) const;
+	/** Centre d'un texte de cette demi-largeur, ramené dans l'écran, là où l'élément en cours est dessiné. */
+	float KeepInside(float Cx, float Half) const;
+	/** Hauteur où commence le fil d'événements. */
+	float FeedTop(bool bCouch) const;
+	ArcAth::FPlace Shift;
 	void DrawTop(float Dt);
+	void PaintBossBar(ArcBossBar::FBar& Paint, bool& bMissing);
 	/** Barre de vie à l'image du boss : ArcHUDBoss.cpp. Faux si elle n'a rien dessiné. */
 	bool DrawBossBar(const class AArcGameState& G, float Dt);
 	/** Son nom et ce qu'il fait, sous la barre. */

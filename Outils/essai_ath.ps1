@@ -1,6 +1,7 @@
 # Essai automatique de l'ATH et des cartes de choix. Images : Saved\EssaiAth. Lignes ESSAI : regles verifiees.
 #   .\Outils\essai_ath.ps1 -Classes archer,mage       un joueur, une classe apres l'autre
 #   .\Outils\essai_ath.ps1 -Classes boss              les barres de vie des boss
+#   .\Outils\essai_ath.ps1 -Classes interface         la page Interface des options, et un ecran regle autrement
 #   .\Outils\essai_ath.ps1 -Classes parade           le bouclier du guerrier : bloquer, parer, renvoyer, garde brisee
 #   .\Outils\essai_ath.ps1 -Classes parade -Fps 10   le meme, comme sur une machine qui saccade
 #   .\Outils\essai_ath.ps1 -Classes choix1,choix2,choix4   cartes de capacite et compteur, seul, a deux, a quatre (canape)

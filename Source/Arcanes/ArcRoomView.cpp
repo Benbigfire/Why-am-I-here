@@ -100,8 +100,9 @@ void FArcRoomView::FrameBoss(const UWorld* World, const TArray<FVector>& Heroes,
 	TArray<ArcCouchFrame::FPoint> Feet;
 	for (const FVector& P : Heroes) Feet.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
 	const ArcCouchFrame::FFrame Usual{ { float(Want.Center.X), float(Want.Center.Y), float(Want.Center.Z) }, Want.Dist };
-	ArcCouchFrame::FFrame F = ArcBossFrame::OverBar(Usual, Feet.GetData(), Feet.Num(), Aspect);
-	if (Head.IsOn()) F = ArcBossFrame::Mix(F, ArcBossFrame::ShowHead(F, { float(BossHead.X), float(BossHead.Y), float(BossHead.Z) }, Feet.GetData(), Feet.Num(), Aspect), Head.Way);
+	const ArcAth::FBand Free = ArcBossFrame::Band(Aspect); // la barre est là où le joueur l'a mise
+	ArcCouchFrame::FFrame F = ArcBossFrame::OverBar(Usual, Feet.GetData(), Feet.Num(), Aspect, Free.Feet);
+	if (Head.IsOn()) F = ArcBossFrame::Mix(F, ArcBossFrame::ShowHead(F, { float(BossHead.X), float(BossHead.Y), float(BossHead.Z) }, Feet.GetData(), Feet.Num(), Aspect, Free), Head.Way);
 	F = ArcBossFrame::Mix(Usual, F, Bar.Way);
 	Want.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	Want.Dist = F.Dist;

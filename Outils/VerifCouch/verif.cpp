@@ -88,19 +88,24 @@ int main()
 		Check(Lost <= 0.f, "vue du jeu : aucun héros ne sort de l'image ni ne passe sous le bandeau");
 	}
 	// Contre un boss, sa barre de vie est juste au-dessus des sorts : personne derrière elle, et la tête du boss à l'image.
+	// Puis avec une barre que le joueur a agrandie, et une autre qu'il a mise en haut (Options, Interface) : moins de tirages.
+	const ArcAth::FSet Choices[] = { {}, { 0, 0, 1.6f }, { 0, -780, 1.2f } };
+	const char* ChoiceNames[] = { "barre par défaut", "barre agrandie", "barre en haut" };
 	struct FBoss { const char* Name; float Ahead, Top; };
 	const FBoss Bosses[] = { { "Micacaël", 0, 340 }, { "maître de forge", 0, 385 }, { "toiles du peintre", 0, 360 }, { "Matriarche", 0, 540 }, { "Vorgath au sol", 300, 580 } };
-	for (const FScreen& S : Screens)
+	for (int c = 0; c < 3; ++c) for (const FScreen& S : Screens)
 	{
 		const float Aspect = S.W / S.H;
+		ArcAth::Layout().Of[ArcAth::Boss] = Choices[c];
+		const ArcAth::FBand Free = ArcBossFrame::Band(Aspect);
 		std::mt19937 Rng(11);
 		auto In = [&](float A0, float A1) { return A0 + (A1 - A0) * (Rng() % 1000) / 999.f; };
 		float Lost = 0.f, Low = 1.f;
-		std::printf("%s, salle du boss\n", S.Name);
+		std::printf("%s, salle du boss, %s : pieds au-dessus de %.2f, tête sous %.2f\n", S.Name, ChoiceNames[c], -Free.Feet, Free.Head);
 		for (const FBoss& B : Bosses)
 		{
 			int Cut = 0, CutBefore = 0, All = 0; float Bar = 0.f, Mean = 0.f, Most = 1.f;
-			for (int Seed = 0; Seed < 20; ++Seed)
+			for (int Seed = 0; Seed < (c ? 5 : 20); ++Seed)
 			{
 				ArcMap::FMap M;
 				ArcMap::Generate(M, Seed, 1 + Seed % 5);
@@ -117,8 +122,8 @@ int main()
 					const float Yaw = In(0, 6.283f);
 					const FPoint Head{ Boss.X + std::cos(Yaw) * B.Ahead, Boss.Y + std::sin(Yaw) * B.Ahead, M.FloorAt(Boss.X, Boss.Y) + B.Top };
 					const FFrame F0 = UnderBanner(Near(F, H.data(), int(H.size()), Aspect), H.data(), int(H.size()), Aspect);
-					const FFrame F1 = ArcBossFrame::OverBar(F0, H.data(), int(H.size()), Aspect);
-					const FFrame F2 = ArcBossFrame::ShowHead(F1, Head, H.data(), int(H.size()), Aspect);
+					const FFrame F1 = ArcBossFrame::OverBar(F0, H.data(), int(H.size()), Aspect, Free.Feet);
+					const FFrame F2 = ArcBossFrame::ShowHead(F1, Head, H.data(), int(H.size()), Aspect, Free);
 					float X, Y;
 					++All;
 					ToScreen(Head, F0, Aspect, X, Y); CutBefore += Y > 1.f;
@@ -139,7 +144,7 @@ int main()
 			std::printf("       %-18s tête hors de l'image %.1f %% du temps (%.1f %% avec la vue ordinaire) ; recul %.0f %% pour la barre, %.0f %% avec la tête, %.0f %% au plus\n", B.Name, 100.f * Cut / All, 100.f * CutBefore / All, 100 * Bar / All - 100, 100 * Mean / All - 100, 100 * Most - 100);
 		}
 		std::printf("       pieds les plus bas : %.2f\n", Low);
-		Check(Low > -ArcBossFrame::FeetLow - 0.01f, "contre un boss : aucun héros derrière sa barre de vie");
+		Check(Low > -Free.Feet - 0.01f, "contre un boss : aucun héros derrière sa barre de vie");
 		Check(Lost <= 0.f, "contre un boss : aucun héros ne sort de l'image");
 	}
 	std::printf("%d échec(s)\n", Failures);

@@ -165,6 +165,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	const bool bInGame = Menu.IsInGame();
 	const float W = MenuW * U, X = bInGame ? (Canvas->ClipX - W) * 0.5f : MenuX * U, Cx = X + W * 0.5f;
 	float Y = 458.f * U;
+	if (Menu.GetPage() == EArcMenuPage::Interface)
+	{
+		DrawInterfacePage(Menu, Dt);
+		return;
+	}
 	if (bInGame) Y = DrawMenuOverlay(Menu);
 	else
 	{
@@ -192,14 +197,15 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	const bool bDebug = Menu.GetPage() == EArcMenuPage::Debug;
 	int32 Over = bDebug ? DrawDebugPage(Menu, Mx, My) : INDEX_NONE;
 	int32 Small = 0;
-	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics || Menu.GetPage() == EArcMenuPage::Options; // sept à neuf lignes : plus basses, avec des réglages en toutes lettres
+	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics || Menu.GetPage() == EArcMenuPage::Options; // neuf lignes : plus basses, avec des réglages en toutes lettres
+	const float RowH = Menu.GetPage() == EArcMenuPage::Options ? 52.f : 60.f; // la place d'une explication sous les options
 	for (int32 i = 0; i < Items.Num() && !bDebug; ++i)
 	{
 		const FArcMenuItem& It = Items[i];
 		const bool bOn = i == Menu.GetSelected();
 		// à l'accueil, Options et Quitter partagent une ligne
 		const bool bHalf = It.bSmall && Menu.GetPage() == EArcMenuPage::Root;
-		const float Bw = bHalf ? W * 0.485f : W, H = (bDense ? 60.f : It.bSmall ? 78.f : 102.f) * U;
+		const float Bw = bHalf ? W * 0.485f : W, H = (bDense ? RowH : It.bSmall ? 78.f : 102.f) * U;
 		const float Bx = bHalf && Small == 1 ? X + W - Bw : X;
 		if (Mx >= Bx && Mx <= Bx + Bw && My >= Y && My <= Y + H) Over = i;
 		const float Grow = bOn ? 7.f * U : 0.f;
@@ -234,6 +240,10 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	{
 		Paragraph(TEXT("À la manette, ton héros attaque et lance ses sorts tout seul. En jeu, chacun peut changer avec la flèche du haut."),
 			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+	}
+	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::Interface)
+	{
+		Paragraph(TEXT("Déplace, agrandis ou réduis la barre du boss, la carte, tes sorts et le reste de l'écran."), X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
 	}
 	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::PadButtons)
 	{

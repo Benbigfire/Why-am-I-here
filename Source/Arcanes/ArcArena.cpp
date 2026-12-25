@@ -246,12 +246,14 @@ void AArcArena::BuildGeometry()
 		Slab(bClay ? Blocker : Stone, Top, Yaw, Flat, R.Side * 2.f, R.Z1);
 	}
 
+	// Barrière plus haute que tout héros projeté coup sur coup ; au sommet, elle s'arrête sous Vorgath, qui tourne à 13 m du sol.
+	const float BarrierTall = M.Kind == EKind::Sommet ? 1240.f : 3000.f;
 	// ----- Murs : une barrière pour les personnages ; les hauts arrêtent aussi les tirs, on vise par-dessus les murets -----
 	auto Wall = [&](const FPt& C, float Yaw, float Thick, float Long, float High, float Z)
 	{
 		const FRotator R(0.f, Yaw, 0.f);
 		const FVector S(Thick / 100.f, Long / 100.f, 1.f);
-		Barrier->AddInstance(FTransform(R, FVector(C.X, C.Y, Z + 430.f), FVector(S.X, S.Y, 9.4f)), true);
+		Barrier->AddInstance(FTransform(R, FVector(C.X, C.Y, Z - 40.f + BarrierTall * 0.5f), FVector(S.X, S.Y, BarrierTall / 100.f)), true);
 		if (High > ShotH || !bClay) (bClay ? Blocker : Stone)->AddInstance(FTransform(R, FVector(C.X, C.Y, Z + High * 0.5f), FVector(S.X, S.Y, High / 100.f)), true);
 	};
 	for (const FRim& R : M.Rim)

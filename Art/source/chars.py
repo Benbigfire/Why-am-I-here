@@ -7,7 +7,7 @@ def shoulder(r,side,pos,objs):
     for o in list(objs)+[h]: o.parent=e; o.location=o.location-Vector(pos)
     r['main_'+side]=h; r[side]=e
 # Palette commune
-IRON='#a9afb8'; DIRON='#666c78'; GOLD='#c9963a'; LEATH='#5a3a26'; WOOD='#6d4a2d'; BONE='#d9cba6'; VOID='#07060a'; CREAM='#ffe9b8'
+IRON='#a9afb8'; DIRON='#666c78'; GOLD='#c9963a'; LEATH='#5a3a26'; WOOD='#6d4a2d'; BONE='#d9cba6'; VOID='#07060a'; CREAM='#ffe9b8'; LAQUE='#ab2d26'; PAILLE='#c99a4e'; FEUTRE='#1c9db0'   # laque rouge du guerrier, turquoise du musicien : la couleur de leur classe
 iron=lambda:mat(IRON,.5,.45); diron=lambda:mat(DIRON,.55,.4); gold=lambda:mat(GOLD,.38,.8); leath=lambda:mat(LEATH,.8); wood=lambda:mat(WOOD,.85,scale=9); bone=lambda:mat(BONE,.7); void=lambda:mat(VOID,.95,wear=0,bump=0)
 class Rig(dict): __getattr__=dict.get
 def rig(name,loc,yaw,scale=1.):
@@ -49,7 +49,7 @@ def guerrier(loc=(0,0,0),yaw=0,scale=1.):
     shell([(.46,.12),(.4,.35),(.27,.6)],red,b,th=.03,arc=(25,155),seg=20,jag=.16,wob=.05)                    # cape
     h=empty('head',b,(0,0,.98)); r['head']=h
     # heaume trop grand
-    lathe([(.0005,-.36),(.3,-.36),(.35,-.33),(.365,-.1),(.375,.1),(.35,.27),(.22,.36),(.0005,.39)],iron(),h,wob=.018)
+    lathe([(.0005,-.36),(.3,-.36),(.35,-.33),(.365,-.1),(.375,.1),(.35,.27),(.22,.36),(.0005,.39)],mat(LAQUE,.5,.2),h,wob=.018)
     torus((0,0,-.33),.345,.026,gold(),h); torus((0,0,.13),.372,.018,gold(),h)
     pass
     C=(0,0,0,.372,.372,9.); win=[(.265*math.copysign(abs(math.cos(a))**.6,math.cos(a)),-.095+.165*math.copysign(abs(math.sin(a))**.6,math.sin(a))) for a in [2*math.pi*i/32 for i in range(32)]]
@@ -172,9 +172,9 @@ def guitare(g,s=1.):
     for i in range(3):
         for q in(-1,1): sph((s*(-.80-.055*i),-.07*s,q*.085*s),(.02*s,.02*s,.025*s),jn,g,seg=10)
     for i in(-1,0,1): tube([(.27*s,-.107*s,i*.022*s),(-.76*s,-.107*s,i*.02*s)],.0045*s,cr,g,res=1)
-def sombrero(h,B=.6,up=.13,H=.36):
+def sombrero(h,B=.6,up=.13,H=.36,c=PAILLE,c2='#a87a38'):
     """grand chapeau de paille : bord relevé, tresse de couleur, calotte pointue"""
-    st=mat('#c99a4e',.9,scale=7.); st2=mat('#a87a38',.9); C=['#b8321f','#f2b632','#2f8f4e','#2aa79a']
+    st=mat(c,.9,scale=7.); st2=mat(c2,.9); C=['#b8321f','#f2b632','#2f8f4e','#2aa79a']
     lathe([(.0005,.02),(.27,.0),(B*.72,.0),(B*.93,up*.55),(B,up),(B*1.015,up+.02),(B*.99,up+.045),(B*.9,up*.62),(B*.7,.055),(.25,.06)],st,h,wob=.025)
     lathe([(.262,.02),(.255,.10),(.21,H*.55),(.15,H*.86),(.075,H),(.0005,H+.02)],st,h,wob=.02)
     for i,z in enumerate((.09,.125)): torus((0,0,z),.255-.012*i,.021,mat(C[0] if i==0 else C[3],.8),h)
@@ -188,17 +188,17 @@ def moustache(h,y,z,k,pend,m):
         tube(P,[.05,.06,.046,.03,.008],m,h,wob=.012)
 def musicien(loc=(0,0,0),yaw=0,scale=1.):
     """guitariste au visage caché dans l'ombre du foulard ; « arme » = guitare (sur le corps), « bouclier » = chapeau (sur la tête)"""
-    r=rig('musicien',loc,yaw,scale); b=r.body; co=['#b8321f','#f2b632','#2f8f4e','#e07a26','#2a7fa8','#b8321f','#f2b632','#2aa79a']
+    r=rig('musicien',loc,yaw,scale); b=r.body; co=['#1c9db0','#f2b632','#1a8a9a','#b8321f','#1c9db0','#1a8a9a','#f2b632','#2aa79a']
     feet(r,mat('#4a2c1c',.7),.14,(.12,.19,.11))
     lathe([(.0005,.1),(.2,.11),(.235,.25),(.24,.4),(.16,.6),(.0005,.64)],mat('#e6d6b4',.9),b,wob=.015)          # chemise
     # poncho rayé, une bande de pâte par couleur
     prof=[(.45,.17),(.425,.235),(.395,.30),(.365,.365),(.33,.43),(.29,.495),(.24,.555),(.17,.61),(.1,.645)]
     for i in range(8): (r0,z0),(r1,z1)=prof[i],prof[i+1]; shell([(r0*1.012,z0-.006),((r0+r1)/2*1.02,(z0+z1)/2),(r1,z1+.008)],mat(co[i],.92),b,th=.032,jag=.075 if i==0 else 0,wob=.018)
     h=empty('head',b,(0,-.01,.9)); r['head']=h
-    lathe([(.0005,-.86),(.5,-.85),(.86,-.6),(1.,-.1),(.96,.4),(.7,.82),(.0005,1.)],mat('#1f8f8a',.9),h,scale=(.335,.325,.31),wob=.02)   # foulard
+    lathe([(.0005,-.86),(.5,-.85),(.86,-.6),(1.,-.1),(.96,.4),(.7,.82),(.0005,1.)],mat('#1a8a9a',.9),h,scale=(.335,.325,.31),wob=.02)   # foulard
     S=(0,-.115,-.02,.262,.24,.235); sph(S[:3],S[3:],void(),h); torus((0,-.3,-.02),.2,.038,mat('#2aa79a',.9),h,rot=(97,0,0),scale=(1.12,1,1))
     G=mat('#ffcf5a',emit=2.4); faces(r,h,S,glow=G,dx=.09,z=.03,rx=.046,rz=.066,mz=-.15,mw=.06,mcol=G,bcol=mat('#c98a4a',.7),bz=.085,bl=.055,bt=.02); moustache(h,-.35,-.075,.95,.8,mat('#c98a4a',.6,scale=8.))
-    e=empty('chapeau',h,(0,.06,.13),(-19,5,0)); r['shield']=e; sombrero(e,.55,.11,.37)
+    e=empty('chapeau',h,(0,.06,.13),(-19,5,0)); r['shield']=e; sombrero(e,.55,.11,.37,FEUTRE,'#f2b632')
     hands(r,mat('#e6d6b4',.85),(-.40,-.35,.60),(.2,-.46,.4),.088)
     w=empty('weapon',b,(.1,-.37,.38),(-14,24,8)); r['weapon']=w; guitare(w,.92)
     return r

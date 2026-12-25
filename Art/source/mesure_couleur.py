@@ -26,7 +26,7 @@ def image(P,taille=200,yaw=16.):
 def classe(c,L):
     """pixels de la couleur de la classe"""
     l,a,b=L[...,0],L[...,1],L[...,2]; h=np.degrees(np.arctan2(b,a))%360; s=np.hypot(a,b)
-    return {'guerrier':(s>18)&((h<48)|(h>345)),'archer':(s>10)&(h>98)&(h<165),'mage':(s>14)&(h>278)&(h<335),'necromancien':(l<34)&(s<16),'clerc':((s<26)&(l>50)&(h>60)&(h<110))|((s<30)&(h>230)&(h<290)&(l<52)),'musicien':np.zeros_like(l,bool)}[c]
+    return {'guerrier':(s>18)&((h<48)|(h>345)),'archer':(s>10)&(h>98)&(h<165),'mage':(s>14)&(h>278)&(h<335),'necromancien':(l<34)&(s<16),'clerc':((s<26)&(l>50)&(h>60)&(h<110))|((s<30)&(h>230)&(h<290)&(l<52)),'musicien':(s>12)&(h>168)&(h<232)}[c]
 def pieces(c,e,G,T,a,b,k):
     piv={}; R=[]
     for o in e['objets']:

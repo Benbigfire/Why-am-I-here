@@ -228,7 +228,7 @@ namespace
 			C.Id = TEXT("musicien"); C.Name = TEXT("Mariachi"); C.ResourceName = TEXT("Fougue");
 			C.Desc = TEXT("Sa guitare entraîne les alliés et fait danser les ennemis.");
 			C.Health = 180; C.Resource = 130; C.Regen = 15; C.Speed = 590;
-			C.Color = FLinearColor(0.75f, 0.3f, 0.06f); C.Trim = FLinearColor(0.05f, 0.55f, 0.5f);
+			C.Color = FLinearColor(0.04f, 0.40f, 0.48f); C.Trim = FLinearColor(0.75f, 0.3f, 0.06f);
 
 			// Deux modes, LT pour changer (ArcMusic) : l'accord n'utilise que le rayon et le rythme, les notes tout le reste.
 			FArcAbility A0 = Make(TEXT("accord"), TEXT("Accord entraînant"), EArcForm::Chord, 0.6f, 0, 9, TEXT("Donne du rythme à tous les alliés proches."));

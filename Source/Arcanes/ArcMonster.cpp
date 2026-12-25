@@ -26,15 +26,15 @@ namespace
 		D.SetNum(int32(EArcMonsterKind::Forgeron) + 1);
 		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
 		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
-		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.3f, 0.45f, 0.15f);
+		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.24f, 0.33f, 0.5f);
 
 		auto& Sq = D[int32(EArcMonsterKind::Squelette)];
 		Sq.Name = TEXT("Squelette archer"); Sq.Health = 50; Sq.Speed = 380; Sq.Damage = 12; Sq.Cooldown = 2.2f; Sq.Range = 1500; Sq.Windup = 0.6f;
-		Sq.bRanged = true; Sq.ProjSpeed = 1500; Sq.ProjSize = 14; Sq.bBones = true; Sq.XP = 12; Sq.Color = FLinearColor(0.85f, 0.82f, 0.7f);
+		Sq.bRanged = true; Sq.ProjSpeed = 1500; Sq.ProjSize = 14; Sq.bBones = true; Sq.XP = 12; Sq.Color = FLinearColor(0.5f, 0.59f, 0.75f);
 
 		auto& Ar = D[int32(EArcMonsterKind::Armure)];
 		Ar.Name = TEXT("Armure creuse"); Ar.Health = 170; Ar.Speed = 340; Ar.Damage = 18; Ar.Cooldown = 1.6f; Ar.Range = 220; Ar.Windup = 0.6f;
-		Ar.bMetal = true; Ar.Radius = 42; Ar.HalfHeight = 95; Ar.XP = 22; Ar.Color = FLinearColor(0.55f, 0.58f, 0.62f);
+		Ar.bMetal = true; Ar.Radius = 42; Ar.HalfHeight = 95; Ar.XP = 22; Ar.Color = FLinearColor(0.16f, 0.24f, 0.39f);
 
 		auto& Fo = D[int32(EArcMonsterKind::Follet)];
 		Fo.Name = TEXT("Feu follet"); Fo.Health = 40; Fo.Speed = 420; Fo.Damage = 10; Fo.Cooldown = 2.f; Fo.Range = 1100; Fo.Windup = 0.5f;
@@ -48,11 +48,11 @@ namespace
 
 		auto& An = D[int32(EArcMonsterKind::Anguille)];
 		An.Name = TEXT("Anguillard"); An.Health = 85; An.Speed = 520; An.Damage = 14; An.Cooldown = 1.4f; An.Range = 200; An.Windup = 0.4f;
-		An.Element = EArcElement::Lightning; An.bAquatic = true; An.XP = 16; An.Radius = 36; An.HalfHeight = 80; An.Color = FLinearColor(0.15f, 0.3f, 0.45f);
+		An.Element = EArcElement::Lightning; An.bAquatic = true; An.XP = 16; An.Radius = 36; An.HalfHeight = 80; An.Color = FLinearColor(0.14f, 0.25f, 0.41f);
 
 		auto& Og = D[int32(EArcMonsterKind::Ogre)];
 		Og.Name = TEXT("Ogre"); Og.Health = 360; Og.Speed = 330; Og.Damage = 34; Og.Cooldown = 2.6f; Og.Range = 300; Og.Windup = 0.95f; Og.AoE = 330;
-		Og.Radius = 75; Og.HalfHeight = 150; Og.XP = 45; Og.Color = FLinearColor(0.45f, 0.35f, 0.25f);
+		Og.Radius = 75; Og.HalfHeight = 150; Og.XP = 45; Og.Color = FLinearColor(0.23f, 0.3f, 0.45f);
 
 		auto& Te = D[int32(EArcMonsterKind::Tentacule)];
 		Te.Name = TEXT("Tentacule"); Te.Health = 200; Te.Speed = 0; Te.Damage = 26; Te.Cooldown = 2.4f; Te.Range = 700; Te.Windup = 0.9f;

@@ -1339,7 +1339,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 				else
 				{
 					FTimerHandle H;
-					W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Strike]() { Strike(); }), FArcAbility::BeatTime * i, false);
+					W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Strike]() { Strike(); }), A.BeatTime() * i, false);
 				}
 			}
 			break;

@@ -24,6 +24,7 @@ enum class EArcMenuPage : uint8
 	Interface, // sous-page des options : déplacer et redimensionner les éléments
 	Pause,   // en pleine partie
 	Defeat,  // tout le groupe est tombé
+	Bosses,  // régler les boss en pleine partie : ArcReglagesEnJeu.h
 	Debug    // essais : aller à un boss, stuff au hasard...
 };
 
@@ -59,6 +60,10 @@ enum class EArcMenuAction : uint8
 	Restart,
 	ToFront, // retour au menu principal
 	Debug,
+	Bosses,
+	BossValue, // un réglage de boss : FArcMenuItem::Line
+	BossReset, // tout ce boss comme au départ
+	Title,     // un titre, ou un vide : ne se choisit pas
 	DebugRun // une commande d'essai : FArcMenuItem::Cmd
 };
 
@@ -71,6 +76,7 @@ struct FArcMenuItem
 	bool bSmall = false;
 	const TCHAR* Cmd = nullptr; // menu debug : commande de AArcGameMode::HandleDebug
 	const TCHAR* Arg = TEXT("");
+	int32 Line = INDEX_NONE;    // réglage de boss : ArcBossPage::Lignes
 };
 
 UCLASS()
@@ -81,8 +87,10 @@ class ARCANES_API UArcMenu : public UGameInstanceSubsystem
 public:
 	/** À passer à false pour une sortie publique : plus de menu debug, ni par F2 ni dans la pause. */
 	static constexpr bool bWithDebug = true;
-	/** Menu debug : trois colonnes de cinq entrées. */
-	static constexpr int32 DebugRows = 5;
+	/** Menu debug : trois colonnes de six entrées. */
+	static constexpr int32 DebugRows = 6;
+	/** « Régler les boss » : lignes visibles à la fois. */
+	static constexpr int32 BossRows = 11;
 
 	static UArcMenu* Get(const UObject* Context);
 	static bool IsOpen(const UObject* Context);
@@ -135,6 +143,12 @@ public:
 	void PointLayout(const ArcAth::FScreen& Screen, float X, float Y, int32 Over);
 	static const TCHAR* PieceName(int32 Which);
 
+	// ----- Page « Régler les boss » -----
+	int32 GetBossPage() const { return BossPage; }
+	int32 GetScroll() const { return Scroll; }
+	/** Appelé par l'ATH à chaque image de cette page : l'onglet sous la souris, et le bouton - ou + (-1, 0 ou 1). */
+	void PointBoss(int32 Tab, int32 Side) { HoveredTab = Tab; HoverSide = Side; }
+
 	// ----- Appelé par le préprocesseur d'entrées -----
 	bool HandleKey(const FKeyEvent& E);
 	bool HandleClick();
@@ -153,6 +167,12 @@ private:
 	void ResetLayout();
 	void LoadLayout() const;
 	void SaveLayout() const;
+	void ShowBoss(int32 Which);
+	void ChangeBoss(int32 Line, float Value);
+	void ResetBoss();
+	bool HandleBossKey(const FKeyEvent& E);
+	/** La prochaine entrée qui se choisit, en sautant les titres. */
+	int32 NextRow(int32 From, int32 Way) const;
 	void ChangeGraphics(EArcMenuAction Action, int32 Direction);
 	void Back();
 	void Play();
@@ -180,6 +200,11 @@ private:
 	FVector2D DragMouse = FVector2D::ZeroVector, LayoutMouse = FVector2D::ZeroVector;
 	int32 Piece = ArcAth::Boss;
 	int32 HoveredPiece = INDEX_NONE;
+	int32 BossPage = 0;
+	int32 Scroll = 0;
+	int32 HoveredTab = INDEX_NONE;
+	int32 HoverSide = 0;
+	EArcMenuPage BossFrom = EArcMenuPage::Pause; // la page qui a ouvert celle des boss
 	int32 Repeats = 0;              // touche gardée enfoncée : l'élément accélère
 	bool bDragging = false;
 	bool bCanUndo = false;

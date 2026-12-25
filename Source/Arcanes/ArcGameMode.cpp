@@ -283,7 +283,7 @@ void AArcGameMode::StartBoss()
 	else if (Kind == 3)
 	{
 		// il met lui-même en jeu ce qui sort de ses toiles, et choisit la barre de vie à montrer ; ni barre ni sbires à lui tant qu'il est là-haut
-		AArcPeintre::Open(W, Life, DM, HealthScale(), DamageScale(), NumHeroes(false));
+		AArcPeintre::Open(W, Life, HealthScale(), DamageScale(), NumHeroes(false));
 		G->Boss = nullptr;
 		G->BossName = FString();
 		G->MulticastAnnounce(TEXT("Le Peintre"), TEXT("Hors d'atteinte : battez ses toiles"), FLinearColor(1.f, 0.72f, 0.3f));

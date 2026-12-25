@@ -82,6 +82,13 @@ float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
 		Say(TEXT("Debug"), Mx, 150 * U, 92.f * U, MenuBone, 0.5f, true);
 		return 0.f; // DrawDebugPage place ses colonnes elle-même
 	}
+	if (Menu.GetPage() == EArcMenuPage::Bosses)
+	{
+		// moins sombre : on garde le combat en vue
+		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.7f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		Say(TEXT("Régler les boss"), Mx, 78 * U, 72.f * U, MenuBone, 0.5f, true);
+		return 0.f;
+	}
 	if (Menu.GetPage() != EArcMenuPage::Defeat)
 	{
 		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.7f), 0, 0, Canvas->ClipX, Canvas->ClipY);
@@ -126,7 +133,7 @@ int32 AArcHUD::DrawDebugPage(const UArcMenu& Menu, float Mx, float My)
 {
 	const TCHAR* Titles[] = { TEXT("Aller au boss"), TEXT("Héros"), TEXT("Donjon") };
 	constexpr int32 Cols = 3;
-	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 84.f * U;
+	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 78.f * U;
 	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 330.f * U;
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
 	int32 Over = INDEX_NONE;
@@ -134,6 +141,7 @@ int32 AArcHUD::DrawDebugPage(const UArcMenu& Menu, float Mx, float My)
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
 		const FArcMenuItem& It = Items[i];
+		if (It.Action == EArcMenuAction::Title) continue; // un vide
 		const bool bOn = i == Menu.GetSelected();
 		const float X = Left + (i / UArcMenu::DebugRows) * (W + Gap), Y = Top + (i % UArcMenu::DebugRows) * (H + 6.f * U);
 		if (Mx >= X && Mx <= X + W && My >= Y && My <= Y + H) Over = i;
@@ -193,6 +201,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	const bool bMoved = bMouse && !bJustOpened && !MenuMouse.Equals(FVector2D(Mx, My), 0.5f);
 	if (bMouse) MenuMouse = FVector2D(Mx, My);
 
+	if (Menu.GetPage() == EArcMenuPage::Bosses)
+	{
+		DrawBossPage(Menu, Mx, My, bMoved);
+		return;
+	}
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
 	const bool bDebug = Menu.GetPage() == EArcMenuPage::Debug;
 	int32 Over = bDebug ? DrawDebugPage(Menu, Mx, My) : INDEX_NONE;

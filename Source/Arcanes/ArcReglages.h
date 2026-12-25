@@ -39,6 +39,8 @@ public:
 
 	/** Tout ce qui diffère des valeurs de départ, prêt à lire ; bPourClaude : avec le bloc à recopier dans DefaultGame.ini. */
 	static FString MesChangements(bool bPourClaude);
+	/** Changés dans le jeu (ArcReglagesEnJeu) : les enregistre et les note, comme si Benjamin les avait changés dans Unreal. */
+	void Garder(const TArray<FName>& Noms);
 	/** Réécrit MesReglages/mes-reglages.txt. */
 	static void Ecrire();
 #endif

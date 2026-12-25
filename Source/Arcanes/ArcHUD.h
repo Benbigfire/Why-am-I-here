@@ -127,6 +127,8 @@ private:
 	void DrawMenuScene(int32 Awake, float Dt);
 	/** Menu debug, en trois colonnes. Rend l'entrée sous la souris. */
 	int32 DrawDebugPage(const class UArcMenu& Menu, float Mx, float My);
+	/** Régler les boss en pleine partie : ArcHUDReglages.cpp. */
+	void DrawBossPage(class UArcMenu& Menu, float Mx, float My, bool bMoved);
 	/** Pause et défaite : le jeu assombri et le titre. Rend la hauteur où commencent les boutons. */
 	float DrawMenuOverlay(const class UArcMenu& Menu);
 	void DrawMenuSeats(const class UArcCouch& Couch);

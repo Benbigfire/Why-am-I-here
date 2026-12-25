@@ -7,6 +7,8 @@
 #include "ArcIntro.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
+#include "ArcArena.h"
+#include "ArcReglagesEnJeu.h"
 #include "ArcRelics.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
@@ -204,6 +206,7 @@ void UArcMenu::Play()
 void UArcMenu::Close()
 {
 	AArcPlayerController* PC = Controller();
+	ArcBossPage::Garder();
 	bOpen = false;
 	bConfirm = false;
 	if (!PC) return;
@@ -257,7 +260,7 @@ bool UArcMenu::CanDebug() const
 
 void UArcMenu::OpenDebug()
 {
-	if (bOpen && Page == EArcMenuPage::Debug) Close(); // la commande Arc_Debug referme aussi, comme F2
+	if (bOpen && (Page == EArcMenuPage::Debug || Page == EArcMenuPage::Bosses)) Close(); // la commande Arc_Debug referme aussi, comme F2
 	else if (CanDebug() && CanOpen()) Open(EArcMenuPage::Debug);
 }
 
@@ -417,7 +420,11 @@ void UArcMenu::Rebuild()
 	case EArcMenuPage::Pause:
 		Items.Add({ A::Resume, TEXT("Reprendre") });
 		Items.Add({ A::Options, TEXT("Options") });
-		if (CanDebug()) Items.Add({ A::Debug, TEXT("Debug") });
+		if (CanDebug())
+		{
+			Items.Add({ A::Bosses, TEXT("Régler les boss") });
+			Items.Add({ A::Debug, TEXT("Debug") });
+		}
 		Items.Add({ A::ToFront, bConfirm ? TEXT("Oui, quitter") : TEXT("Menu principal") });
 		break;
 	case EArcMenuPage::Defeat:
@@ -438,24 +445,46 @@ void UArcMenu::Rebuild()
 		{
 			Items.Add({ A::DebugRun, Label, Value, 0, false, Cmd, Arg });
 		};
-		// cinq par colonne (DebugRows) : boss, héros, donjon
+		auto Hole = [this]() { Items.Add({ A::Title }); };
+		// six par colonne (DebugRows) : boss, héros, donjon
 		Add(TEXT("Matriarche"), TEXT("Étage 1"), TEXT("boss"), TEXT("pieuvre"));
 		Add(TEXT("Micacaël"), TEXT("Étage 2"), TEXT("boss"), TEXT("micacael"));
 		Add(TEXT("Maître de forge"), TEXT("Étage 3"), TEXT("boss"), TEXT("forge"));
 		Add(TEXT("Le Peintre"), TEXT("Étage 4"), TEXT("boss"), TEXT("peintre"));
 		Add(TEXT("Vorgath"), TEXT("Étage 5"), TEXT("boss"), TEXT("dragon"));
+		Items.Add({ A::Bosses, TEXT("Régler les boss") });
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 20"), TEXT("stuff"), TEXT("20"));
 		Add(TEXT("Un niveau de plus"), H ? FString::Printf(TEXT("Niveau %d"), H->GetLevel()) : FString(), TEXT("niveau"), TEXT("tous"));
 		Add(TEXT("Héros"), C ? C->Name : FString(TEXT("À choisir")), TEXT("classe"), TEXT(""));
 		Add(TEXT("Invincible"), H && H->bGodMode ? TEXT("Oui") : TEXT("Non"), TEXT("dieu"), TEXT("tous"));
+		Hole();
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));
 		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 		Add(TEXT("Tuer les ennemis"), FString(), TEXT("tuer"), TEXT(""));
+		Hole();
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
+		break;
+	}
+	case EArcMenuPage::Bosses:
+	{
+		if (BossPage > 0) Items.Add({ A::DebugRun, TEXT("Affronter ce boss maintenant"), FString(), 0, false, TEXT("boss"), ArcBossPage::Commande(BossPage) });
+		const TArray<ArcBossPage::FLigne>& Lines = ArcBossPage::Lignes();
+		FString Before;
+		for (int32 i = 0; i < Lines.Num(); ++i)
+		{
+			if (Lines[i].Page != BossPage) continue;
+			if (Before != Lines[i].Section) Items.Add({ A::Title, Lines[i].Section });
+			Before = Lines[i].Section;
+			FArcMenuItem It{ A::BossValue, Lines[i].Nom, ArcBossPage::Affiche(i, ArcBossPage::Lire(i)) };
+			It.Line = i;
+			Items.Add(It);
+		}
+		Items.Add({ A::BossReset, bConfirm ? TEXT("Oui, effacer mes changements de cette page") : TEXT("Tout remettre comme au départ") });
+		Items.Add({ A::Back, TEXT("Retour") });
 		break;
 	}
 	case EArcMenuPage::Couch:
@@ -466,14 +495,16 @@ void UArcMenu::Rebuild()
 
 void UArcMenu::Show(EArcMenuPage NewPage)
 {
+	ArcBossPage::Garder(); // la page des boss, quand on la quitte ou qu'on change d'onglet
 	Page = NewPage;
 	bConfirm = false;
 	bDragging = false;
 	bCanUndo = false;
 	Selected = 0;
 	Hovered = INDEX_NONE;
+	Scroll = 0;
 	Rebuild();
-	Select(0);
+	Select(Items.IsValidIndex(0) && Items[0].Action == EArcMenuAction::Title ? NextRow(0, 1) : 0);
 }
 
 void UArcMenu::Select(int32 Index)
@@ -483,6 +514,13 @@ void UArcMenu::Select(int32 Index)
 	{
 		bConfirm = false;
 		Rebuild();
+	}
+	if (Page == EArcMenuPage::Bosses)
+	{
+		if (Index != Selected) Notice.Reset();
+		const bool bUnderTitle = Index > 0 && Items[Index - 1].Action == EArcMenuAction::Title;
+		Scroll = FMath::Clamp(Scroll, Index - BossRows + 1, bUnderTitle ? Index - 1 : Index);
+		Scroll = FMath::Clamp(Scroll, 0, FMath::Max(0, Items.Num() - BossRows));
 	}
 	Selected = Index;
 	if (Items[Index].Awake > 0) Awake = Items[Index].Awake;
@@ -505,7 +543,7 @@ void UArcMenu::Back()
 	if (Page == Home) return;
 	SaveOptions();
 	Notice.Reset();
-	Show(Page == EArcMenuPage::Graphics || Page == EArcMenuPage::Interface ? EArcMenuPage::Options : Home);
+	Show(Page == EArcMenuPage::Bosses ? BossFrom : Page == EArcMenuPage::Graphics || Page == EArcMenuPage::Interface ? EArcMenuPage::Options : Home);
 }
 
 void UArcMenu::Activate(int32 Direction)
@@ -534,6 +572,24 @@ void UArcMenu::Activate(int32 Direction)
 	case EArcMenuAction::Debug:
 		Notice.Reset();
 		Show(EArcMenuPage::Debug);
+		break;
+	case EArcMenuAction::Bosses:
+	{
+		// tout de suite celui de l'étage : c'est sans doute lui qu'on vient d'affronter
+		const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
+		BossFrom = Page;
+		ShowBoss(G ? AArcArena::Theme(G->Floor).Kind + 1 : 0);
+		break;
+	}
+	case EArcMenuAction::BossValue:
+		if (Direction != 0) ChangeBoss(Items[Selected].Line, ArcBossPage::Suivante(Items[Selected].Line, Direction));
+		break;
+	case EArcMenuAction::BossReset:
+		if (bConfirm) ResetBoss();
+		bConfirm = !bConfirm;
+		Rebuild();
+		break;
+	case EArcMenuAction::Title:
 		break;
 	case EArcMenuAction::DebugRun:
 		RunDebug(FArcMenuItem(Items[Selected])); // copie : la liste est refaite en route
@@ -675,6 +731,71 @@ void UArcMenu::ChangeGraphics(EArcMenuAction Action, int32 Direction)
 	Rebuild();
 }
 
+// ------------------------------------------------------------------------------------------------
+// Page « Régler les boss » (valeurs : ArcReglagesEnJeu, dessin : ArcHUDReglages.cpp)
+// ------------------------------------------------------------------------------------------------
+
+void UArcMenu::ShowBoss(int32 Which)
+{
+	BossPage = (Which + ArcBossPage::NumPages) % ArcBossPage::NumPages;
+	Notice.Reset();
+	Show(EArcMenuPage::Bosses);
+}
+
+void UArcMenu::ChangeBoss(int32 Line, float Value)
+{
+	if (Line == INDEX_NONE || !CanDebug()) return;
+	ArcBossPage::Ecrire(Line, Value);
+	if (AArcGameState* G = Controller()->GetWorld()->GetGameState<AArcGameState>()) G->ShareBossSettings();
+	Notice.Reset();
+	Rebuild();
+}
+
+void UArcMenu::ResetBoss()
+{
+	for (int32 i = 0; i < ArcBossPage::Lignes().Num(); ++i)
+	{
+		if (ArcBossPage::Lignes()[i].Page == BossPage && ArcBossPage::EstChange(i)) ChangeBoss(i, ArcBossPage::Lignes()[i].Depart);
+	}
+}
+
+int32 UArcMenu::NextRow(int32 From, int32 Way) const
+{
+	int32 At = From;
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		At = (At + Way + Items.Num()) % Items.Num();
+		if (Items[At].Action != EArcMenuAction::Title) return At;
+	}
+	return From;
+}
+
+bool UArcMenu::HandleBossKey(const FKeyEvent& E)
+{
+	const FKey K = E.GetKey();
+	const bool bFirst = !E.IsRepeat();
+	Repeats = bFirst ? 0 : Repeats + 1;
+	const int32 Fast = Repeats > 24 ? 10 : Repeats > 10 ? 4 : 1; // touche gardée enfoncée : de plus en plus vite
+	const int32 Line = Items.IsValidIndex(Selected) ? Items[Selected].Line : INDEX_NONE;
+	if (K == EKeys::F2) { if (bFirst) Close(); }
+	else if (K == EKeys::PageDown || K == EKeys::Gamepad_RightShoulder || (K == EKeys::Tab && !E.IsShiftDown())) { if (bFirst) ShowBoss(BossPage + 1); }
+	else if (K == EKeys::PageUp || K == EKeys::Gamepad_LeftShoulder || K == EKeys::Tab) { if (bFirst) ShowBoss(BossPage - 1); }
+	else if (K == EKeys::Up || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftStick_Up) Select(NextRow(Selected, -1));
+	else if (K == EKeys::Down || K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Down) Select(NextRow(Selected, 1));
+	else if (K == EKeys::Left || K == EKeys::Gamepad_DPad_Left || K == EKeys::Gamepad_LeftStick_Left) { if (Line != INDEX_NONE) Activate(-Fast); }
+	else if (K == EKeys::Right || K == EKeys::Gamepad_DPad_Right || K == EKeys::Gamepad_LeftStick_Right) { if (Line != INDEX_NONE) Activate(Fast); }
+	else if (K == EKeys::R || K == EKeys::Gamepad_FaceButton_Top) { if (bFirst && Line != INDEX_NONE) ChangeBoss(Line, ArcBossPage::Lignes()[Line].Depart); }
+	else if (K == EKeys::C || K == EKeys::Gamepad_FaceButton_Left)
+	{
+		if (!bFirst) return true;
+		ArcBossPage::Garder();
+		FPlatformApplicationMisc::ClipboardCopy(*ArcBossPage::Texte());
+		Notice = TEXT("Copié. Colle-le dans la conversation avec Claude (Ctrl + V) : ces valeurs iront dans la version suivante.");
+	}
+	else return false;
+	return true;
+}
+
 void UArcMenu::SaveOptions() const
 {
 	if (!GConfig) return;
@@ -813,6 +934,15 @@ bool UArcMenu::HandleRelease()
 
 bool UArcMenu::HandleWheel(float Delta)
 {
+	if (bOpen && Page == EArcMenuPage::Bosses && HasFocus() && Delta != 0.f)
+	{
+		// la sélection reste dans ce qu'on voit
+		Scroll = FMath::Clamp(Scroll + (Delta > 0.f ? -3 : 3), 0, FMath::Max(0, Items.Num() - BossRows));
+		int32 At = FMath::Clamp(Selected, Scroll, FMath::Min(Scroll + BossRows, Items.Num()) - 1);
+		if (Items[At].Action == EArcMenuAction::Title) At = NextRow(At, At > Scroll ? -1 : 1);
+		if (At != Selected) Select(At);
+		return true;
+	}
 	if (!bOpen || Page != EArcMenuPage::Interface || !HasFocus() || Delta == 0.f) return false;
 	if (!bDragging && HoveredPiece != INDEX_NONE) Piece = HoveredPiece;
 	SizePiece(Delta > 0.f ? 1 : -1);
@@ -863,10 +993,15 @@ bool UArcMenu::HandleClick()
 		bDragging = true;
 		return true;
 	}
+	if (Page == EArcMenuPage::Bosses && HoveredTab != INDEX_NONE)
+	{
+		ShowBoss(HoveredTab);
+		return true;
+	}
 	if (!Items.IsValidIndex(Hovered)) return false;
 	if (IsFresh()) return true;
 	Select(Hovered);
-	if (!IsTyping()) Activate(0);
+	if (!IsTyping()) Activate(Page == EArcMenuPage::Bosses ? HoverSide : 0);
 	return true;
 }
 
@@ -876,6 +1011,7 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 	const FKey K = E.GetKey();
 	if (K.IsGamepadKey()) ArcPad::Seen(E.GetInputDeviceId()); // le menu garde ces touches pour lui, UArcCouch ne les voit pas
 	if (Page == EArcMenuPage::Interface) return HandleLayoutKey(E);
+	if (Page == EArcMenuPage::Bosses && HandleBossKey(E)) return true; // sinon : valider et revenir, comme partout
 	const bool bUp = K == EKeys::Up || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftStick_Up;
 	const bool bDown = K == EKeys::Down || K == EKeys::Tab || K == EKeys::Gamepad_DPad_Down || K == EKeys::Gamepad_LeftStick_Down;
 	const bool bLeft = K == EKeys::Left || K == EKeys::Gamepad_DPad_Left || K == EKeys::Gamepad_LeftStick_Left;
@@ -899,8 +1035,13 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 		{
 			// haut et bas dans la colonne, gauche et droite d'une colonne à l'autre
 			const int32 Cols = FMath::Max(1, Items.Num() / DebugRows);
-			const int32 Row = (Selected % DebugRows + (bDown ? 1 : bUp ? DebugRows - 1 : 0)) % DebugRows;
-			const int32 Col = (Selected / DebugRows + (bRight ? 1 : bLeft ? Cols - 1 : 0)) % Cols;
+			int32 Row = Selected % DebugRows, Col = Selected / DebugRows;
+			do
+			{
+				Row = (Row + (bDown ? 1 : bUp ? DebugRows - 1 : 0)) % DebugRows;
+				Col = (Col + (bRight ? 1 : bLeft ? Cols - 1 : 0)) % Cols;
+			}
+			while (Items[Col * DebugRows + Row].Action == EArcMenuAction::Title); // on saute les vides
 			Select(Col * DebugRows + Row);
 			return true;
 		}

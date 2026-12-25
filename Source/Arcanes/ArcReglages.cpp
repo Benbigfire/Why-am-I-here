@@ -5,6 +5,7 @@
 #include "ArcForgeCore.h"
 #include "ArcJeuCore.h"
 #include "ArcMonster.h"
+#include "ArcReglagesEnJeu.h"
 #include "ArcShopCore.h"
 #include "ArcVorgathCore.h"
 
@@ -37,6 +38,7 @@ static TArray<UArcReglages*> Pages()
 
 void UArcReglages::AppliquerTout()
 {
+	ArcBossPage::Charger();
 	for (const UArcReglages* P : Pages()) P->Appliquer();
 #if WITH_EDITOR
 	GetMutableDefault<UArcReglagesJournal>()->Resume = MesChangements(false);
@@ -161,6 +163,15 @@ void UArcReglages::Noter()
 	Ecrire();
 }
 
+void UArcReglages::Garder(const TArray<FName>& Noms)
+{
+	for (const FName& Nom : Noms)
+	{
+		if (const FProperty* P = GetClass()->FindPropertyByName(Nom)) UpdateSinglePropertyInConfigFile(P, GetDefaultConfigFilename());
+	}
+	Noter();
+}
+
 void UArcReglages::Remettre()
 {
 	for (TFieldIterator<FProperty> It(GetClass()); It; ++It)
@@ -219,6 +230,7 @@ void UArcReglagesBoss::AppliquerBoss(int32 Etage) const
 	ArcBalance::Lives[Etage] = FMath::Max(1.f, Vie);
 	ArcBalance::Might[Etage] = Force / 100.f;
 	ArcBalance::BossArmor[Etage] = Resistance / 100.f;
+	++ArcBalance::BossVersion;
 }
 
 UArcReglagesJeu::UArcReglagesJeu()
@@ -650,6 +662,8 @@ void UArcReglagesPeintre::Appliquer() const
 	Peintre::HitMax = FMath::Max(CoupMin, CoupMax);
 	Peintre::StrikeWarning = AlertePeintre / R;
 	Peintre::StrikeRest = ReposPeintre / R;
+
+	++ArcBalance::BossVersion;
 }
 
 UArcReglagesVorgath::UArcReglagesVorgath()

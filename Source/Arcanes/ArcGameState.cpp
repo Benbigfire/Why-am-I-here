@@ -6,6 +6,7 @@
 #include "ArcHUD.h"
 #include "ArcArena.h"
 #include "ArcReglages.h"
+#include "ArcReglagesEnJeu.h"
 #include "ArcCharacterBase.h"
 #include "ArcWater.h"
 #include "ArcElements.h"
@@ -48,16 +49,29 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, ChoiceSeconds);
 	DOREPLIFETIME(AArcGameState, MapSeed);
 	DOREPLIFETIME(AArcGameState, Elements);
+	DOREPLIFETIME(AArcGameState, BossSettings);
 }
 
 void AArcGameState::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
+	if (HasAuthority()) ArcBossPage::Rendre(); // on quitte la partie d'un ami : ses réglages ne restent pas
 	UArcReglages::AppliquerTout(); // sur chaque machine : les annonces au sol et les animations s'en servent aussi
 	if (!HasAuthority()) return; // les clients reçoivent la graine
 	// avant l'arrivée du premier joueur : son point de réveil dépend du plan
 	MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);
 	AArcArena::SetMap(MapSeed, Floor);
+	ShareBossSettings();
+}
+
+void AArcGameState::ShareBossSettings()
+{
+	if (HasAuthority() && GetNetMode() != NM_Standalone) BossSettings = ArcBossPage::Toutes();
+}
+
+void AArcGameState::OnRep_BossSettings()
+{
+	ArcBossPage::Recevoir(BossSettings);
 }
 
 void AArcGameState::BeginPlay()

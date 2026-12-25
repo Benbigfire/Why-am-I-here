@@ -96,6 +96,16 @@ public:
 	UFUNCTION()
 	void OnRep_Floor();
 
+	/** Hôte : envoie ses réglages des boss aux invités, au début et après chaque changement. */
+	void ShareBossSettings();
+
+	UFUNCTION()
+	void OnRep_BossSettings();
+
+	/** En ligne : les réglages des boss de l'hôte, pour que chacun voie les mêmes zones de danger. */
+	UPROPERTY(ReplicatedUsing = OnRep_BossSettings)
+	TArray<float> BossSettings;
+
 	/** Points métalliques du décor (piliers) : relais de foudre. Rempli localement par l'arène. */
 	TArray<FVector> MetalPoints;
 

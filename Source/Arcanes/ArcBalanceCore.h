@@ -28,6 +28,8 @@ namespace ArcBalance
 
 	/** Vie de chaque boss pour un héros seul, étage par étage. Étage 4 : ses toiles ont la leur (Peintre, dans ArcBossCore.h), que BossLife ne fait que multiplier. */
 	inline float Lives[5] = { 8400.f, 8400.f, 13600.f, 1.f, 24600.f };
+	/** Augmente quand la vie, la force ou la résistance d'un boss est réglée : celui qui combat déjà se met à jour. */
+	inline int BossVersion = 0;
 	inline float LifePerMate = 0.45f, LifePerTower = 0.6f; // en plus par joueur, et à chaque nouvelle tour
 	inline float BossLife(int Kind, int Heroes, int Tower)
 	{

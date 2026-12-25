@@ -37,7 +37,7 @@ void AArcPeintre::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AArcPeintre, Since);
 }
 
-AArcPeintre* AArcPeintre::Open(UWorld* W, float InGroupLife, float InBossDamage, float InFoeHealth, float InFoeDamage, int32 InHeroes)
+AArcPeintre* AArcPeintre::Open(UWorld* W, float InGroupLife, float InFoeHealth, float InFoeDamage, int32 InHeroes)
 {
 	const FArcMonsterDef& D = Def(EArcMonsterKind::Peintre);
 	const FTransform Balcony = AArcArena::BalconySpot();
@@ -50,7 +50,6 @@ AArcPeintre* AArcPeintre::Open(UWorld* W, float InGroupLife, float InBossDamage,
 	P->DamageMul = 1.f;
 	P->bBoss = true;
 	P->GroupLife = InGroupLife;
-	P->BossMul = InBossDamage;
 	P->FoeHealthMul = InFoeHealth;
 	P->FoeDamageMul = InFoeDamage;
 	P->Heroes = FMath::Max(1, InHeroes);
@@ -277,7 +276,7 @@ void AArcPeintre::Wake()
 	AArcPeinture* M = W->SpawnActorDeferred<AArcPeinture>(Who.Class, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!M) return;
 	M->HealthMul = GroupLife * Who.Life / D.Health;
-	M->DamageMul = BossMul;
+	M->DamageMul = BossPower();
 	M->bBoss = true;
 	M->FinishSpawning(T);
 	M->StepOut(Room);

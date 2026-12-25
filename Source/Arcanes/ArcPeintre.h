@@ -40,7 +40,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Serveur : ouvre le combat. GroupLife : par combien multiplier la vie des toiles pour ce groupe ; les autres multiplicateurs sont ceux des ennemis de la salle. */
-	static AArcPeintre* Open(UWorld* W, float GroupLife, float BossDamage, float FoeHealth, float FoeDamage, int32 Heroes);
+	static AArcPeintre* Open(UWorld* W, float GroupLife, float FoeHealth, float FoeDamage, int32 Heroes);
 
 	virtual bool EndsFight() const override { return true; }
 	virtual bool IsWorthTargeting() const override { return Step == EArcPeintreEtape::Final; }
@@ -84,7 +84,7 @@ private:
 	double CineSeen = -1.0;      // réveil déjà filmé, chez ce joueur
 
 	float GroupLife = 1.f;
-	float BossMul = 1.f, FoeHealthMul = 1.f, FoeDamageMul = 1.f;
+	float FoeHealthMul = 1.f, FoeDamageMul = 1.f;
 	int32 Heroes = 1;
 
 	TWeakObjectPtr<AArcMonster> Creature;

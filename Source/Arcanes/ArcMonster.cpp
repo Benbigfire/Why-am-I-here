@@ -1,5 +1,6 @@
 ﻿#include "ArcMonster.h"
 #include "ArcBalanceCore.h"
+#include "ArcBossCore.h"
 #include "ArcModel.h"
 #include "ArcMonsterAnim.h"
 #include "ArcVoix.h"
@@ -162,6 +163,49 @@ void AArcMonster::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AArcMonster, bLurking);
 }
 
+static bool IsCanvasKind(EArcMonsterKind K)
+{
+	return K == EArcMonsterKind::Cavalier || K == EArcMonsterKind::Cri || K == EArcMonsterKind::Copie;
+}
+
+/** L'étage de ce boss : sa place dans les tableaux d'ArcBalance. */
+static int32 BossFloorOf(EArcMonsterKind K)
+{
+	return K == EArcMonsterKind::Micacael ? 1 : K == EArcMonsterKind::Forgeron ? 2 : K == EArcMonsterKind::Peintre || IsCanvasKind(K) ? 3 : K == EArcMonsterKind::Dragon ? 4 : 0;
+}
+
+static float BossArmorOf(EArcMonsterKind K)
+{
+	const float A = IsCanvasKind(K) ? ArcBalance::CanvasArmor : ArcBalance::BossArmor[BossFloorOf(K)];
+	return FMath::Max(AArcMonster::Def(K).bMetal ? 0.3f : 0.f, A); // l'armure du cavalier vaut déjà un peu plus
+}
+
+/** Sa vie réglée, pour un héros seul au premier passage. */
+static float BossLifeOf(EArcMonsterKind K)
+{
+	const float L = K == EArcMonsterKind::Cavalier ? Peintre::RiderLife : K == EArcMonsterKind::Cri ? Peintre::CriLife : K == EArcMonsterKind::Copie ? Peintre::CopyLife
+		: K == EArcMonsterKind::Peintre ? Peintre::OwnLife : ArcBalance::Lives[BossFloorOf(K)];
+	return FMath::Max(1.f, L);
+}
+
+float AArcMonster::BossPower() const
+{
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	return ArcBalance::BossDamage(G ? G->Round : 1) * ArcBalance::BossMight(BossFloorOf(Kind));
+}
+
+void AArcMonster::RetuneBoss()
+{
+	BossVersion = ArcBalance::BossVersion;
+	const float Life = BossLifeOf(Kind), Left = Health / FMath::Max(1.f, MaxHealth);
+	HealthMul *= Life / BossBaseLife; // garde ce qui vient du nombre de joueurs et de la tour
+	BossBaseLife = Life;
+	MaxHealth = FMath::Max(1.f, FMath::RoundToFloat(Def(Kind).Health * HealthMul));
+	Health = FMath::Max(1.f, MaxHealth * Left);
+	Armor = BossArmorOf(Kind);
+	if (Kind != EArcMonsterKind::Peintre) DamageMul = BossPower(); // ses coups à lui sont réglés à part
+}
+
 void AArcMonster::BeginPlay()
 {
 	const FArcMonsterDef& D = Def(Kind);
@@ -181,9 +225,9 @@ void AArcMonster::BeginPlay()
 		Armor = D.bMetal ? 0.3f : 0.f;
 		if (bBoss)
 		{
-			const bool bCanvas = Kind == EArcMonsterKind::Cavalier || Kind == EArcMonsterKind::Cri || Kind == EArcMonsterKind::Copie;
-			const int32 Floor = Kind == EArcMonsterKind::Micacael ? 1 : Kind == EArcMonsterKind::Forgeron ? 2 : Kind == EArcMonsterKind::Peintre ? 3 : Kind == EArcMonsterKind::Dragon ? 4 : 0;
-			Armor = FMath::Max(Armor, bCanvas ? ArcBalance::CanvasArmor : ArcBalance::BossArmor[Floor]); // l'armure du cavalier vaut déjà un peu plus
+			Armor = BossArmorOf(Kind);
+			BossBaseLife = BossLifeOf(Kind);
+			BossVersion = ArcBalance::BossVersion;
 		}
 		AttackCd = FMath::FRandRange(0.5f, 1.5f);
 		SpecialCd = FMath::FRandRange(3.f, 6.f);
@@ -334,6 +378,7 @@ void AArcMonster::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (HasAuthority() && !CanAct()) DropWarning(); // étourdi, gelé, déséquilibré ou mort : tous les gestes sont perdus
 	if (IsDead()) return;
+	if (HasAuthority() && bBoss && BossVersion != ArcBalance::BossVersion) RetuneBoss();
 	Life += DeltaSeconds;
 
 	// Animation locale : rebond de marche, flottement.

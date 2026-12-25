@@ -78,6 +78,8 @@ public:
 	EArcMonsterKind Kind = EArcMonsterKind::Gobelin;
 
 	float HealthMul = 1.f;
+	/** Serveur, boss : force de ses coups d'après les réglages du moment (le peintre : celle de ses toiles). */
+	float BossPower() const;
 	/** Serveur : ses tirs ne laissent pas de flaque (renforts de la pieuvre). */
 	bool bNoPuddle = false;
 	/** Taille du corps par rapport à son espèce (serviteurs). */
@@ -105,6 +107,10 @@ public:
 	void ReadPack(AArcCharacterBase* Hero);
 
 protected:
+	/** Serveur : reprend la vie, la force et la résistance réglées en pleine partie (menu « Régler les boss »). Sa part de vie restante ne change pas. */
+	void RetuneBoss();
+	int32 BossVersion = 0;
+	float BossBaseLife = 1.f;
 	virtual void BuildBody();
 	virtual void ThinkAI(float Dt);
 	virtual void PerformAttack();

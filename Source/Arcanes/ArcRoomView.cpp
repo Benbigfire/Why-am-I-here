@@ -50,11 +50,11 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	{
 		// Le train est bien plus long que l'image : on en montre un morceau qui suit le groupe, sans dépasser la locomotive ni la queue
 		constexpr float Half = 1400.f, High = 260.f;
-		const float Bridge = ArcTrain::OnBridge(UArcTrain::Drive(World).DistAt(Arc::Now(World)));
-		View.Pitch = FMath::Lerp(ArcTrain::ViewPitch, ArcTrain::ViewBridge, Bridge);
-		Edge = FMath::Lerp(ArcTrain::ViewEdge, ArcTrain::ViewEdgeBridge, Bridge); // sur le pont, on voit aussi ce qu'il y a dessous
 		float Mid = 0.f;
 		for (const FVector& P : Heroes) Mid += float(P.Y) / Heroes.Num();
+		const float Bridge = ArcTrain::OnBridge(UArcTrain::Drive(World).DistAt(Arc::Now(World)) + Mid);
+		View.Pitch = FMath::Lerp(ArcTrain::ViewPitch, ArcTrain::ViewBridge, Bridge);
+		Edge = FMath::Lerp(ArcTrain::ViewEdge, ArcTrain::ViewEdgeBridge, Bridge); // sur le pont, on voit aussi ce qu'il y a dessous
 		Mid = FMath::Clamp(Mid, -ArcTrain::HalfLong + Half - 250.f, ArcTrain::HalfLong - Half + 350.f);
 		for (int32 s = -1; s <= 1; s += 2)
 		{
@@ -133,6 +133,25 @@ void FArcRoomView::FrameBoss(const UWorld* World, const TArray<FVector>& Heroes,
 }
 
 void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds)
+{
+	Center = GameCenter;
+	Dist = GameDist;
+	Pitch = GamePitch;
+	Yaw = ArcCouchFrame::YawDeg;
+	Follow(World, Heroes, DeltaSeconds);
+	GameCenter = Center;
+	GameDist = Dist;
+	GamePitch = Pitch;
+	const float Far = bPlaced ? UArcTrain::Opening(World) : 0.f;
+	if (Far <= 0.f) return;
+	// le départ du train : vu de loin, tout entier dans sa courbe, puis la caméra revient sur les héros
+	const FVector At = FMath::Lerp(Eye(), FVector(ArcTrain::OpenX, ArcTrain::OpenY, ArcTrain::OpenZ), Far);
+	Pitch = FMath::Lerp(Pitch, ArcTrain::OpenPitch, Far);
+	Yaw = FMath::Lerp(Yaw, ArcTrain::OpenYaw, Far);
+	Center = At + Turned().Vector() * Dist;
+}
+
+void FArcRoomView::Follow(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds)
 {
 	FArcRoomView Want = Frame(World, Heroes);
 	if (!Want.bPlaced) return;

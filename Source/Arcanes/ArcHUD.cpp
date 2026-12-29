@@ -16,6 +16,7 @@
 #include "ArcGalerie.h"
 #include "ArcPeintures.h"
 #include "ArcArena.h"
+#include "ArcTrain.h"
 #include "ArcShop.h"
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
@@ -547,12 +548,14 @@ void AArcHUD::DrawTop(float Dt)
 		const int32 Next = AArcArena::RoomOf(G->Round + 1) + 1;
 		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La porte est ouverte");
 		else if (G->OpenGate >= 0) Line = FString::Printf(TEXT("%d / %d à la porte  ·  %d s"), G->OnStairs, G->NeededOnStairs, Left);
-		else if (AArcArena::IsTrain()) Line = FString::Printf(TEXT("%s dans %d s"), G->bTreasureFound ? TEXT("Fin du voyage") : TEXT("Les bandits attaquent"), Left);
+		else if (AArcArena::IsTrain() && UArcTrain::InStation(this)) Line = G->bTreasureFound ? FString::Printf(TEXT("Terminus  ·  fin du voyage dans %d s"), Left) : FString::Printf(TEXT("En gare  ·  le train repart dans %d s"), Left);
+		else if (AArcArena::IsTrain() && G->PhaseEnd <= 0.0) Line = TEXT("Prochain arrêt : la gare");
+		else if (AArcArena::IsTrain()) Line = FString::Printf(TEXT("Les bandits attaquent dans %d s"), Left);
 		else Line = FString::Printf(TEXT("Salle %d dans %d s"), Next, Left);
 		break;
 	}
 	case EArcPhase::Fight:
-		Line = AArcArena::IsTrain() ? FString(G->bTreasureFound ? TEXT("Repoussez les bandits") : TEXT("Renvoyez la dynamite sur le coffre")) : FString::Printf(TEXT("Salle %d"), G->Room + 1);
+		Line = AArcArena::IsTrain() ? FString(G->bTreasureFound ? TEXT("Repoussez les bandits") : TEXT("Bandits à bord  ·  leur dynamite ouvre le coffre")) : FString::Printf(TEXT("Salle %d"), G->Room + 1);
 		break;
 	case EArcPhase::Boss:
 		Line = TEXT("Salle du boss");

@@ -451,7 +451,7 @@ def citerne():
     for x in(-2.2,0,2.2): box((x,0,SOL+.12),(.4,3.6,.26),mat(BORD2,.85,scale=3),b,bevel=.04)
     for i in range(22): x=-2.9+i*.276; clou(b,(x,-2.4,z+.17),.04).rotation_euler[0]=pi/2; clou(b,(x,-2.4,z-.2),.04).rotation_euler[0]=pi/2
     # hublot et poisson
-    X=-.72; torus((X,-2.4,z),.4,.075,g,b,rot=(90,0,0)); cyl((X,-2.37,z),.38,.38,.08,lueur('#4f9aa0',.45),b,rot=(90,0,0),seg=24); o=mat('#b0683c',.7,scale=3)
+    X=-.72; torus((X,-2.4,z),.4,.075,g,b,rot=(90,0,0)); cyl((X,-2.37,z),.38,.38,.08,lueur('#3f7378',.12),b,rot=(90,0,0),seg=24); o=mat('#b0683c',.7,scale=3)
     sph((X-.03,-2.45,z-.02),(.2,.06,.14),o,b,seg=16); poly([(0,0),(.17,.13),(.13,0),(.17,-.13)],.05,o,b,loc=(X+.12,-2.46,z-.02),bevel=.01); sph((X-.12,-2.51,z+.03),(.05,.03,.055),mat('#f0e6cc',.5),b,seg=10); sph((X-.13,-2.535,z+.03),(.02,.015,.025),void(),b,seg=8)
     # écriteau et robinet qui goutte dans une tasse
     planche(b,(1.05,-2.47,z+.02),(1.15,.06,.6),PLANCHES[2],q,rot=(0,3,0)); [box((1.05+(k-1.5)*.24,-2.52,z+.12-.05*(k%2)),(.16,.02,.1),mat(CREME,.8),b,bevel=.01) for k in range(4)]; [sph((1.05+dx,-2.52,z-.12+dz),(.05*s,.015,.07*s),mat('#7fa8a8',.6),b,seg=10) for dx,dz,s in((-.25,0,1.),(0,-.03,1.3),(.25,.0,1.))]

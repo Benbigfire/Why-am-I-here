@@ -99,31 +99,34 @@ def creer_materiau(tex, nom="M_Argile"):
 
 # Le paysage du train se courbe quand la voie tourne. Mêmes calculs et mêmes nombres que ArcTrain::Curve (Source/Arcanes/ArcTrainCore.h).
 VIRAGE = """
-float Loin = max(0.0, abs(P.y) - %(depart).1f);
+float V = P.y - Foyer;
+float Loin = max(0.0, abs(V) - Plat);
 float Retard = Virage * clamp(P.x, -1500.0, 6000.0) / 16000.0;
-return float3(0.5 * Virage * Loin * Loin / 5200.0, -P.y * Retard, 0.0);
-""" % {"depart": 2987.0}
+return float3(0.5 * Virage * Loin * Loin / 5200.0, -V * Retard, 0.0);
+"""
 
 
 def creer_materiau_desert(tex):
-    """Copie de M_Argile, avec le déplacement des sommets en plus. Paramètre Virage : de -1 (à droite) à 1 (à gauche)."""
+    """Copie de M_Argile, avec le déplacement des sommets en plus. Paramètres : Virage, de -1 (à droite) à 1 (à gauche) ; Foyer, le Y autour duquel tout se courbe ; Plat, la demi-longueur qui reste droite."""
     mat = creer_materiau(tex, "M_Desert")
     monde = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -1100, 1100)
     monde.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
     court = MEL.create_material_expression(mat, unreal.MaterialExpressionTruncateLWC, -900, 1100)
-    virage = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 1250)
-    virage.set_editor_property("parameter_name", "Virage")
-    virage.set_editor_property("default_value", 0.0)
+    reglages = {}
+    for i, (nom, valeur) in enumerate((("Virage", 0.0), ("Foyer", 0.0), ("Plat", 2987.0))):
+        e = reglages[nom] = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 1250 + 100 * i)
+        e.set_editor_property("parameter_name", nom)
+        e.set_editor_property("default_value", valeur)
     code = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -650, 1100)
     code.set_editor_property("code", VIRAGE)
     code.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     entrees = []
-    for nom in ("P", "Virage"):
+    for nom in ("P", "Virage", "Foyer", "Plat"):
         e = unreal.CustomInput()
         e.set_editor_property("input_name", nom)
         entrees.append(e)
     code.set_editor_property("inputs", entrees)
-    for a, b, entree in ((monde, court, ""), (court, code, "P"), (virage, code, "Virage")):
+    for a, b, entree in [(monde, court, ""), (court, code, "P")] + [(e, code, nom) for nom, e in reglages.items()]:
         if not MEL.connect_material_expressions(a, "", b, entree):
             raise RuntimeError("M_Desert : liaison vers %s.%s" % (b.get_name(), entree))
     if not MEL.connect_material_property(code, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):

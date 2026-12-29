@@ -28,6 +28,8 @@ public:
 	static AArcShop* Find(const UWorld* W);
 	/** Serveur : installe le magasin de l'étage en cours (remplace celui d'avant). */
 	static AArcShop* Open(UWorld* W);
+	/** Serveur : la même chose à un endroit choisi, le quai d'une gare par exemple. Visit : le stock change à chaque arrêt. */
+	static AArcShop* OpenAt(UWorld* W, const FVector& Place, int32 Visit);
 	static void Close(UWorld* W);
 
 	int32 NumStands() const { return Stock.Num(); }

@@ -11,7 +11,7 @@ int main(int C, char** V)
 	for (const FCar& K : Train) printf("wagon %s %f %f %f %d %f\n", K.Model, K.Rear, K.Long, K.Top, K.bDeck, AlongCurve(W, K.Rear + K.Long / 2, F, BendFrom));
 	for (const FRise& R : Rises) printf("rampe %s %f %f %f %f %f\n", R.Model, R.X, R.TopY - R.Dir * R.Long / 2, R.Z0, R.Dir, R.TopY);
 	const long long A = (long long)std::floor(N0 + F / Tile + 0.5);
-	for (long long N = A - 5; N < A + 6; ++N) printf("dalle %lld %d %d %d\n", N, Canyon(N), Ledge(N), int(ZoneOf(N)));
+	for (long long N = A - 4; N < A + 8; ++N) printf("dalle %lld %d %d %d\n", N, Canyon(N), Ledge(N), int(ZoneOf(N)));
 	for (const FLandmark& L : Landmarks) printf("repere %d %s %f %f %f %f %f %f %f %d\n", L.Tile, L.Model, L.Along, L.Away, L.Up, L.Pitch, L.Yaw, L.Roll, L.Scale, L.bOnGround);
 	printf("oeil %f %f %f %f %f\n", OpenX, OpenY, OpenZ, OpenYaw, OpenPitch);
 }

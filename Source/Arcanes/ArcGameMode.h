@@ -64,7 +64,7 @@ private:
 	TArray<AArcHero*> Heroes() const;
 	/** Où un héros (re)vient : son point de départ, ou à côté d'un allié debout en couch coop. */
 	FVector ReturnPoint(int32 Slot, const AArcHero* Self) const;
-	// ----- L'attaque du train (ArcTrain.h) : trois vagues, et le coffre-fort à ouvrir à la dynamite -----
+	// ----- L'attaque du train (ArcTrain.h) : six vagues, une gare toutes les deux, et le coffre-fort à ouvrir à la dynamite -----
 	void GoToTrain();
 	void StartTrainWave();
 	/** Appelé pendant le combat : cavaliers, dynamiteur de secours, coffre ouvert. Renvoie les ennemis encore à venir. */
@@ -73,7 +73,16 @@ private:
 	/** Retour dans la tour, au début de l'étage quitté. */
 	void LeaveTrain();
 	void ClearTrain();
-	void SpawnTrainRider();
+	/** Un cavalier, ou un chariot plein, à la hauteur du groupe ; faux s'il n'y a pas de place maintenant. */
+	bool SpawnTrainRider(bool bCart);
+	/** Entre deux vagues : le train freine, le marchand ouvre sur le quai, puis on repart. */
+	void UpdateStation();
+	/** Ramène à bord tout ce qui est resté sur le quai. */
+	void BoardTrain();
+	/** Une fois hors de vue : le marchand et les caisses du quai. */
+	void CloseQuay();
+	/** Le milieu du groupe, le long du train. */
+	float TrainGroupY() const;
 
 	void DropRandomItem(const FVector& At, bool bBoss);
 	EArcMonsterKind RollKind() const;
@@ -99,6 +108,9 @@ private:
 
 	int32 TrainWave = 0;
 	int32 TrainRiders = 0;      // cavaliers encore à venir dans cette vague
+	int32 TrainCarts = 0;       // et chariots
+	int32 TrainStop = 0;        // gare : 0 aucune, 1 demandée, 2 le train freine, 3 à quai
+	double TrainShut = 0.0;     // quand ranger le marchand laissé derrière
 	int32 TrainReturn = 1;      // étage de la tour d'où l'on vient
 	float TrainRiderCd = 0.f;
 	float TrainNoLane = 0.f;    // depuis quand il n'y a plus de place à côté du train (pont)

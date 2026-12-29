@@ -89,6 +89,14 @@ AArcShop* AArcShop::Open(UWorld* W)
 {
 	const AArcGameState* G = ArcRules::GS(W);
 	if (!G) return nullptr;
+	const ArcMap::FPt P = ArcShop::FindPlace(AArcArena::Plan());
+	return OpenAt(W, FVector(P.X, P.Y, AArcArena::Plan().FloorAt(P.X, P.Y)), G->Floor);
+}
+
+AArcShop* AArcShop::OpenAt(UWorld* W, const FVector& Place, int32 Visit)
+{
+	const AArcGameState* G = ArcRules::GS(W);
+	if (!G) return nullptr;
 	Close(W);
 	UArcRelicBag::CatchUp(W);
 
@@ -106,11 +114,10 @@ AArcShop* AArcShop::Open(UWorld* W)
 		Skip.push_back(bEveryone || (D.bCoopOnly && Heroes < 2) || (bBankLate && D.Price == ArcShop::PriceBank));
 	}
 
-	const ArcMap::FPt P = ArcShop::FindPlace(AArcArena::Plan());
-	const FTransform T(FVector(P.X, P.Y, AArcArena::Plan().FloorAt(P.X, P.Y)));
+	const FTransform T(Place);
 	AArcShop* S = W->SpawnActorDeferred<AArcShop>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!S) return nullptr;
-	for (const int I : ArcShop::PickStock(Prices, Skip, unsigned(G->MapSeed), G->Floor)) S->Stock.Add(All[I].Id);
+	for (const int I : ArcShop::PickStock(Prices, Skip, unsigned(G->MapSeed), Visit)) S->Stock.Add(All[I].Id);
 	S->FinishSpawning(T);
 	return S;
 }

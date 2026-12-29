@@ -124,7 +124,7 @@ namespace ArcTrain
 	enum class EZone : unsigned char { Plaine, Cactus, Buttes, Corniche, Pont };
 	struct FZone { int From; EZone Zone; }; // jusqu'à la suivante
 	constexpr FZone Zones[] = { { 0, EZone::Plaine }, { 8, EZone::Cactus }, { 19, EZone::Corniche }, { 31, EZone::Buttes }, { CanyonAt, EZone::Pont }, { CanyonAt + CanyonLong, EZone::Plaine },
-		{ 60, EZone::Buttes }, { 68, EZone::Cactus }, { 81, EZone::Corniche }, { 97, EZone::Plaine }, { 107, EZone::Buttes }, { 117, EZone::Plaine } };
+		{ 60, EZone::Buttes }, { 68, EZone::Cactus }, { 81, EZone::Corniche }, { 91, EZone::Plaine }, { 107, EZone::Buttes }, { 117, EZone::Plaine } };
 	inline EZone ZoneOf(long long N) { const int K = Wrap(N); EZone Z = EZone::Plaine; for (const FZone& F : Zones) if (K >= F.From) Z = F.Zone; return Z; }
 	/** 0 : pas de corniche ; 1 : elle commence sur cette dalle ; 2 : elle continue ; 3 : elle finit. */
 	inline int Ledge(long long N) { return ZoneOf(N) != EZone::Corniche ? 0 : ZoneOf(N - 1) != EZone::Corniche ? 1 : ZoneOf(N + 1) != EZone::Corniche ? 3 : 2; }
@@ -136,7 +136,7 @@ namespace ArcTrain
 		return true;
 	}
 	struct FTurn { float From, To, Way; };
-	constexpr FTurn Turns[] = { { 0.5f, 10.f, 0.6f }, { 20.f, 30.f, -0.6f }, { 33.f, 42.f, 1.f }, { 51.f, 60.f, -0.8f }, { 62.f, 70.f, 0.9f }, { 74.f, 82.f, -1.f }, { 86.f, 96.f, 0.7f }, { 99.f, 108.f, -0.8f }, { 110.f, 118.f, 1.f } };
+	constexpr FTurn Turns[] = { { 0.5f, 10.f, 0.6f }, { 20.f, 30.f, -0.6f }, { 33.f, 41.3f, 1.f }, { 51.f, 60.f, -0.8f }, { 62.f, 70.f, 0.9f }, { 74.f, 82.f, -1.f }, { 84.f, 92.f, 0.7f }, { 99.f, 108.f, -0.8f }, { 110.f, 118.f, 1.f } };
 	/** Courbe de la voie, de -1 (à droite) à 1 (à gauche, vers le fond de l'image). Le pont est droit. */
 	inline float Bend(double Dist)
 	{
@@ -158,6 +158,17 @@ namespace ArcTrain
 		}
 		return true;
 	}
+	// ----- L'arrêt en gare : un panneau annonce, le train freine doucement, le quai est là où est le groupe -----
+	constexpr float CallTime = 2.6f;              // coup de sifflet, ce temps-là avant de freiner
+	constexpr float BrakeLong = Speed * Speed / (2.f * StationBrake);
+	/** Lancé à sa vitesse de croisière à la distance Dist, combien de temps doit-il la garder avant de freiner pour s'arrêter à un endroit qui convient ? */
+	inline float HoldFor(double Dist, float QuayY)
+	{
+		for (float Hold = 4.f; Hold < 60.f; Hold += 0.1f) if (CanStop(Dist + Speed * Hold + BrakeLong + QuayY)) return Hold;
+		return 4.f;
+	}
+	/** Où est planté le panneau qui annonce la gare : il passe devant le groupe au coup de sifflet. */
+	inline double CallAt(double StationAt) { return StationAt - BrakeLong - Speed * (CallTime - 0.7f); }
 	/** Cap du train, en degrés, depuis le départ : le bout du monde tourne d'autant. */
 	constexpr float HeadingTile = 8.f; // par dalle de virage franc
 	inline float Heading(double Dist)
@@ -251,9 +262,11 @@ namespace ArcTrain
 	}
 	/** Reste-t-il moins que le temps d'avertir avant le bout avant de ce wagon ? */
 	inline bool Warns(const FSign& S, double Dist, float V, int Car = Cars - 1) { return S.At - Dist < Train[Car].Front() + SignWarn * V; }
+	/** Balaie-t-il un dessus de ce wagon ? L'étage d'une galerie n'occupe que le côté du fond. */
+	inline bool Sweeps(const FSign& S, int Car) { return Train[Car].bDeck ? S.Side > 0 : Train[Car].High(); }
 	/** Entre deux images, le panneau est passé de Y0 à Y1 (il recule) : touche-t-il un corps dont les pieds sont là ? */
 	inline bool Hits(const FSign& S, float Y0, float Y1, float X, float Y, float FeetZ)
 	{
-		return Y <= Y0 && Y > Y1 && std::fabs(X - S.Side * SignX) < SignHalf && FeetZ > RoofZ - 70.f;
+		return Y <= Y0 && Y > Y1 && std::fabs(X - S.Side * SignX) < SignHalf && FeetZ > RoofZ - 70.f && Sweeps(S, CarAt(Y));
 	}
 }

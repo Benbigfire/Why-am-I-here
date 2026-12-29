@@ -35,6 +35,25 @@ struct FArcTrainOrder
 
 	UPROPERTY()
 	EArcTrainNotch Notch = EArcTrainNotch::Cruise;
+
+	/** Heure du départ : le plan d'ouverture commence là. */
+	UPROPERTY()
+	double Began = 0.0;
+
+	/** L'ordre est de s'arrêter en gare : garder l'allure pendant Hold, puis freiner doucement. */
+	UPROPERTY()
+	bool bStation = false;
+
+	UPROPERTY()
+	float Hold = 0.f;
+
+	/** La dernière gare, sur la voie ; négatif : aucune encore. Elle reste en place quand le train repart. */
+	UPROPERTY()
+	double StationAt = -1.0;
+
+	/** Où est le milieu de son quai le long du train arrêté. */
+	UPROPERTY()
+	float QuayY = 0.f;
 };
 class UArcModel;
 class UInstancedStaticMeshComponent;
@@ -57,6 +76,12 @@ public:
 	static void Depart(UWorld* W);
 	/** Serveur : change d'allure. */
 	static void Order(UWorld* W, EArcTrainNotch To);
+	/** Serveur : s'arrêter à la prochaine gare, le quai à la hauteur de GroupY. Le train doit être à sa vitesse de croisière. */
+	static void OrderStation(UWorld* W, float GroupY);
+	/** Arrêté en gare, le quai est ouvert. */
+	static bool InStation(const UObject* WorldContext);
+	/** 1 : plan éloigné du départ ; 0 : vue du jeu. */
+	static float Opening(const UObject* WorldContext);
 	/** Ce que fera le levier si on le tire maintenant. */
 	static EArcTrainNotch Next(EArcTrainNotch Now);
 	static const TCHAR* Verb(EArcTrainNotch To);
@@ -69,7 +94,9 @@ public:
 private:
 	USceneComponent* Hook(USceneComponent* Under, const FVector& At, float Yaw);
 	/** Un modèle du train : le nez vers +Y, l'origine sur le rail. */
-	UArcModel* Car(const TCHAR* Model, float Y);
+	UArcModel* Car(const TCHAR* Model, USceneComponent* Under);
+	/** Le crochet d'un wagon et de tout ce qu'il porte ; il suit la voie quand il est loin du groupe. */
+	USceneComponent* Berth(float Y);
 	/** Le paysage : la dalle numéro N remplit l'emplacement Slot avec sa terre, sa voie et son décor. */
 	void LayTile(int64 N, int32 Slot);
 	void PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTransform& At, bool bShadow);
@@ -78,7 +105,10 @@ private:
 	void BuildCars();
 	void MoveLand(double Dist);
 	/** Pose sur la voie courbe une chose qui la suit. */
-	void OnRail(USceneComponent* H, float Y) const;
+	void OnRail(USceneComponent* H, float Y, float Z) const;
+	/** Le milieu de ce que montre l'image : c'est autour de lui que la voie se courbe. */
+	void MoveFocus(float Dt);
+	void MoveStation(double Dist);
 	void MoveWheels(double Now, double Dist);
 	void MoveSmoke(double Now, float Pace);
 	void MoveSigns(double Now, double Dist, float V);
@@ -90,7 +120,7 @@ private:
 	{
 		int64 K = -1;
 		bool bArmed = false;    // décidé quand la bande rouge apparaît : pas de panneau entre deux vagues
-		bool bWarned = false;
+		uint32 Told = 0;        // wagons déjà avertis, un bit chacun
 		float LastY = 0.f;
 		double HitAt = -10.0;
 	};
@@ -110,11 +140,18 @@ private:
 	UPROPERTY()
 	TObjectPtr<UArcModel> Loco;
 
+	/** Un crochet par wagon, puis le tender et la locomotive ; BerthY : leur milieu quand la voie est droite. */
 	UPROPERTY()
-	TObjectPtr<USceneComponent> LocoHook;
+	TArray<TObjectPtr<USceneComponent>> Berths;
+
+	TArray<float> BerthY;
+
+	/** Le quai, la maison de la gare et le panneau qui l'annonce : ils reculent avec le paysage. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> StationHook;
 
 	UPROPERTY()
-	TObjectPtr<USceneComponent> TenderHook;
+	TObjectPtr<USceneComponent> CallHook;
 
 	UPROPERTY()
 	TObjectPtr<UArcModel> Lever;
@@ -137,14 +174,19 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Sun;
 
-	static constexpr int32 Slots = 10;
+	static constexpr int32 Slots = 12, Behind = 4; // dalles posées, dont derrière le groupe
 	int64 Laid[Slots];
 	int64 Epoch = -1;                 // voyage en cours : les places sont comptées depuis son départ
 	TMap<FName, int32> Used;          // places déjà prises par la dalle qu'on remplit
 	float Way = 0.f;                  // courbe de la voie en ce moment
+	float Focus = 0.f, Plat = 2990.f; // le train est droit à moins de Plat de Focus (ArcTrain::Curve)
+	bool bFocused = false;
+	double StationAt = -1.0;          // la gare autour de laquelle le paysage est posé
+	float LastQuay = 0.f;             // où était le milieu du quai à l'image d'avant
 	float SunYaw = 0.f;
 	float LeverPitch = 0.f;
 	EArcTrainNotch Heard = EArcTrainNotch::Cruise;
+	double Called = -1.0;             // gare déjà annoncée
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Smoke;

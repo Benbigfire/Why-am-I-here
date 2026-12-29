@@ -12,6 +12,8 @@ struct ARCANES_API FArcRoomView
 	float Dist = 0.f;
 	/** Inclinaison : la même partout, sauf à bord du train, où elle laisse voir l'horizon. */
 	float Pitch = ArcCouchFrame::PitchDeg;
+	/** Toujours le même, sauf pendant le plan éloigné du départ du train. */
+	float Yaw = ArcCouchFrame::YawDeg;
 
 	/** Heroes : ceux que cette image doit montrer. */
 	void Update(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds);
@@ -21,10 +23,15 @@ struct ARCANES_API FArcRoomView
 	static FRotator Rotation();
 	/** Stick poussé sur l'écran (droite, haut) -> direction au sol, dans le même ordre (monde +Y, monde +X). */
 	static FVector2D StickToWorld(const FVector2D& S);
-	FRotator Turned() const { return FRotator(-Pitch, ArcCouchFrame::YawDeg, 0.f); }
+	FRotator Turned() const { return FRotator(-Pitch, Yaw, 0.f); }
 	FVector Eye() const { return Center - Turned().Vector() * Dist; }
 
 private:
+	/** La vue du jeu, sans le plan éloigné. */
+	void Follow(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds);
+	FVector GameCenter = FVector::ZeroVector;
+	float GameDist = 0.f, GamePitch = ArcCouchFrame::PitchDeg;
+
 	/** Contre un boss : les héros au-dessus de sa barre de vie, et sa tête à l'image. */
 	void FrameBoss(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds, FArcRoomView& Want);
 

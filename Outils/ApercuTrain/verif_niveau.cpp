@@ -80,9 +80,40 @@ int main()
 	printf("panneaux : %.1f a %.1f s d'ecart, %d devant, %d au fond, %d retires sur le pont\n", Small, Big, Side[0], Side[1], None);
 	Check(Twice == 0, "deux bandes rouges a la fois sur un wagon");
 	Check(Side[0] > 1600 && Side[1] > 1600, "panneaux toujours du meme cote");
-	const ArcTrain::FSign S{ 1000.0, 1, 1, true };
-	int Hit = 0; for (int k = 0; k < 200; ++k) Hit += ArcTrain::Hits(S, 5000.f - k * 45, 5000.f - (k + 1) * 45, 150, 2500, ArcTrain::RoofZ);
-	Check(Hit == 1, "un panneau touche une fois et une seule");
+	const float Deck = ArcTrain::Rear(9) + 500, Roof = ArcTrain::Rear(12) + 500;
+	auto Hit = [](int Side, float X, float Y, float Z)
+	{
+		const ArcTrain::FSign S{ 1000.0, Side, 1, true };
+		int H = 0; for (int k = 0; k < 400; ++k) H += ArcTrain::Hits(S, 9000.f - k * 45, 9000.f - (k + 1) * 45, X, Y, Z);
+		return H;
+	};
+	Check(Hit(1, 150, Deck, ArcTrain::RoofZ) == 1 && Hit(1, 150, Roof, ArcTrain::RoofZ) == 1 && Hit(-1, -150, Roof, ArcTrain::RoofZ) == 1, "un panneau touche une fois et une seule");
+	Check(Hit(1, 150, Deck, 0) == 0 && Hit(-1, -30, Deck, ArcTrain::RoofZ) == 0 && Hit(1, -200, Roof, ArcTrain::RoofZ) == 0, "un panneau touche ou il n'y a pas de bande rouge");
+	// gares : où que l'on soit, il y en a une avant longtemps, et le train s'arrête pile devant
+	float Wait = 0, Mean = 0; int Asked = 0;
+	for (double N = 0; N < 2 * ArcTrain::Loop; N += 0.13) for (float Y : { -7000.f, -1000.f, 6000.f })
+	{
+		const float Q = ArcTrain::QuayAt(Y);
+		ArcTrain::FDrive G; G.D0 = N * ArcTrain::Tile; G.V0 = ArcTrain::Speed; G.Goal = 0; G.Slow = ArcTrain::StationBrake; G.Hold = ArcTrain::HoldFor(G.D0, Q);
+		const double At = G.D0 + double(ArcTrain::Speed) * G.Hold + ArcTrain::BrakeLong + Q;
+		Check(ArcTrain::CanStop(At), "gare dans un virage ou au bord du canyon");
+		Check(std::fabs(G.DistAt(G.Settled()) + Q - At) < 5, "le train ne s'arrete pas devant le quai");
+		Check(std::fabs(Q - Y) <= ArcTrain::QuayHalf, "le quai n'est pas a la hauteur du groupe");
+		Wait = std::fmax(Wait, G.Hold); Mean += G.Hold; ++Asked;
+	}
+	printf("gares : %.0f s de route avant de freiner en moyenne, %.0f au pire, puis %.1f s de freinage\n", Mean / Asked, Wait, ArcTrain::Speed / ArcTrain::StationBrake);
+	// plus la voie tourne, plus les wagons lointains s'écartent, mais ils restent bout à bout
+	for (float Way : { -1.f, -0.4f, 0.6f, 1.f }) for (float Focus : { -7000.f, 0.f, 5000.f })
+	{
+		float Px = 0, Py = 0;
+		for (int k = 0; k <= 40; ++k)
+		{
+			float X = 0, Y = ArcTrain::AlongCurve(Way, -8000.f + k * 400.f, Focus, ArcTrain::BendFrom);
+			ArcTrain::Curve(Way, X, Y, Focus);
+			if (k) Check(std::fabs(std::hypot(X - Px, Y - Py) - 400) < 12, "les wagons s'ecartent ou se rentrent dedans dans un virage");
+			Px = X; Py = Y;
+		}
+	}
 	// marche : la distance avance toujours, sans saut, quels que soient les ordres
 	ArcTrain::FDrive D; D.V0 = 0; double Was = 0, T = 0;
 	for (int k = 0; k < 6000; ++k)

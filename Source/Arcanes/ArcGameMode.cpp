@@ -15,6 +15,8 @@
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "ArcBandits.h"
+#include "ArcChariot.h"
+#include "ArcCasse.h"
 #include "ArcDynamite.h"
 #include "ArcCoffreFort.h"
 #include "ArcBosses.h"
@@ -117,7 +119,7 @@ FVector AArcGameMode::ReturnPoint(int32 Slot, const AArcHero* Self) const
 {
 	const FVector Home = AArcArena::HeroSpawn(Slot, GS() ? GS()->Room : 0);
 	const UArcCouch* Couch = UArcCouch::Get(this);
-	if (!Couch || !Couch->IsActive()) return Home;
+	if (!AArcArena::IsTrain() && (!Couch || !Couch->IsActive())) return Home; // le train est long : on y revient toujours près d'un allié
 	for (const AArcHero* H : Heroes())
 	{
 		if (H == Self || H->IsDead()) continue;
@@ -137,16 +139,26 @@ FVector AArcGameMode::ReturnPoint(int32 Slot, const AArcHero* Self) const
 
 // ------------------------------------------------------------------------------------------------
 
+namespace
+{
+	// Le train est plus dur que la tour par la force des bandits et leur rythme d'arrivée, pas par leur nombre à la fois.
+	constexpr float TrainLife = 1.2f, TrainHurt = 1.2f, TrainRise = 0.06f; // au départ, puis de plus à chaque vague
+	constexpr float TrainRenew = 2.2f; // secondes entre deux arrivées (3 dans la tour)
+	constexpr int32 TrainWaves = 6, TrainLegs = 2; // une gare toutes les deux vagues : environ deux minutes de route
+	constexpr int32 CartCrew = 3;          // bandits par chariot, cocher compris
+	constexpr double StationStay = 32.0;   // secondes à quai
+}
+
 float AArcGameMode::HealthScale() const
 {
 	const int32 R = GS() ? GS()->Round : 1;
-	return ArcBalance::FoeHealth(R, NumHeroes(false)) * ArcJeu::FoeLife;
+	return ArcBalance::FoeHealth(R, NumHeroes(false)) * ArcJeu::FoeLife * (AArcArena::IsTrain() ? TrainLife + TrainRise * TrainWave : 1.f);
 }
 
 float AArcGameMode::DamageScale() const
 {
 	const int32 R = GS() ? GS()->Round : 1;
-	return ArcBalance::FoeDamage(R) * ArcJeu::FoeDamage;
+	return ArcBalance::FoeDamage(R) * ArcJeu::FoeDamage * (AArcArena::IsTrain() ? TrainHurt + TrainRise * TrainWave : 1.f);
 }
 
 TArray<AArcHero*> AArcGameMode::Heroes() const
@@ -342,7 +354,19 @@ void AArcGameMode::SpawnFromQueue()
 	}
 	const int32 Burst = FMath::Min3(ArcBalance::Burst(NumHeroes(false)), Queue.Num(), FMath::Max(0, ArcJeu::MaxAlive(GS() ? GS()->Round : 1, NumHeroes(false)) - Alive));
 	const int32 Room = GS() ? GS()->Room : 0;
-	const TArray<FVector> Land = AArcArena::MonsterSpawns(Room);
+	TArray<FVector> Land = AArcArena::MonsterSpawns(Room);
+	if (AArcArena::IsTrain())
+	{
+		// à la hauteur du groupe : ni sur un héros, ni à l'autre bout du train
+		TArray<FVector> Close;
+		for (const FVector& P : Land)
+		{
+			double D = 1e9;
+			for (AArcHero* H : Heroes()) if (!H->IsDead()) D = FMath::Min(D, FVector::Dist2D(P, H->GetActorLocation()));
+			if (D > 800.0 && D < ArcTrain::NearHalf + 400.0) Close.Add(P);
+		}
+		if (Close.Num() > 0) Land = Close;
+	}
 	const TArray<FVector> Water = AArcArena::WaterSpawns(Room);
 	// une arrivée à l'écart des héros : la map est petite, on ne veut pas de monstre qui surgit sur eux
 	auto Pick = [this](const TArray<FVector>& From)
@@ -642,7 +666,9 @@ void AArcGameMode::Tick(float DeltaSeconds)
 			G->PhaseEnd = NextPhase;
 		}
 		if (G->OpenGate >= 0) UpdateDoor();
+		else if (TrainStop > 0) UpdateStation();
 		else if (T >= NextPhase) StartRound(G->Round + 1);
+		if (TrainShut > 0.0 && T >= TrainShut) CloseQuay();
 		return;
 	}
 
@@ -650,7 +676,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	if (SpawnCd <= 0.f && Queue.Num() > 0)
 	{
 		SpawnFromQueue();
-		SpawnCd = G->Phase == EArcPhase::Boss ? 12.f : 3.f;
+		SpawnCd = G->Phase == EArcPhase::Boss ? 12.f : AArcArena::IsTrain() ? TrainRenew : 3.f;
 	}
 
 	int32 Alive = 0;
@@ -886,6 +912,21 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		GoToTrain();
 	}
+	else if (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("chariot"))
+	{
+		// un chariot tout de suite, ou à la prochaine place libre
+		if (AArcArena::IsTrain() && !SpawnTrainRider(true)) ++TrainCarts;
+	}
+	else if (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("gare"))
+	{
+		if (!AArcArena::IsTrain() || TrainStop > 0) return;
+		// essai : la vague s'arrête là, et la prochaine gare approche
+		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
+		Queue.Reset();
+		TrainRiders = TrainCarts = 0;
+		TrainWave = FMath::Max(1, (TrainWave + TrainLegs - 1) / TrainLegs) * TrainLegs;
+		EndTrainWave();
+	}
 	else if (Cmd == TEXT("boss"))
 	{
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
@@ -1094,10 +1135,12 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 
 namespace
 {
-	constexpr int32 TrainWaves = 3;
-	/** Bandits à pied de chaque vague pour un joueur, cavaliers, et bandits de plus par joueur en plus. */
-	struct FTrainWave { int32 Revolvers, Rifles, Bombers, Riders, More; };
-	constexpr FTrainWave TrainPlan[TrainWaves] = { { 4, 1, 1, 2, 2 }, { 4, 3, 1, 3, 2 }, { 5, 3, 2, 4, 3 } };
+	/** Bandits à pied de chaque vague pour un joueur, cavaliers, chariots, et bandits de plus par joueur en plus. */
+	struct FTrainWave { int32 Revolvers, Rifles, Bombers, Riders, Carts, More; const TCHAR* Word; };
+	constexpr FTrainWave TrainPlan[TrainWaves] = {
+		{ 4, 1, 1, 2, 0, 2, TEXT("Ils montent à bord") }, { 4, 2, 1, 2, 1, 2, TEXT("Un chariot à l'horizon") },
+		{ 5, 3, 1, 3, 1, 2, TEXT("Des tireurs, et d'autres cavaliers") }, { 5, 3, 2, 3, 1, 3, TEXT("Ils veulent le coffre") },
+		{ 6, 3, 2, 4, 1, 3, TEXT("Toute la bande arrive") }, { 6, 4, 2, 4, 2, 3, TEXT("La dernière vague : ouvrez le coffre") } };
 }
 
 void AArcGameMode::GoToTrain()
@@ -1106,14 +1149,15 @@ void AArcGameMode::GoToTrain()
 	UWorld* W = GetWorld();
 	if (!G) return;
 	for (AArcHero* Each : Heroes()) if (Each->NeedsClassChoice()) Each->SetClass(ArcData::Classes()[AArcHero::FreeClass(W, FMath::RandRange(0, ArcData::Classes().Num() - 1), Each)].Id);
-	if (!AArcArena::IsTrain()) TrainReturn = G->Floor;
-	else G->Floor = 0; // déjà à bord : l'étage est refait à neuf
+	if (G->Floor < ArcMap::TrainFloor) TrainReturn = G->Floor;
+	else if (AArcArena::IsTrain()) G->Floor = 0; // déjà à bord : l'étage est refait à neuf
 	TrainWave = 0;
+	TrainStop = 0;
 	bTrainOver = false;
 	G->Round = FMath::Max(G->Round, 5); // la force des bandits suit la manche où l'on était
 	UArcTrain::Depart(W);
 	GoToFloor(ArcMap::TrainFloor);
-	NextPhase = Arc::Now(this) + 7.0;
+	NextPhase = Arc::Now(this) + ArcTrain::OpenHold + ArcTrain::OpenBack + 3.0; // le plan éloigné d'abord
 	G->PhaseEnd = NextPhase;
 	const FTransform At = AArcArena::VaultSpot();
 	Vault = AArcCoffreFort::Spawn(W, At.GetLocation(), float(At.Rotator().Yaw));
@@ -1136,26 +1180,48 @@ void AArcGameMode::StartTrainWave()
 	for (int32 i = Queue.Num() - 1; i > 0; --i) Queue.Swap(i, FMath::RandRange(0, i));
 	for (int32 i = 0; i < V.Bombers; ++i) Queue.Insert(EArcMonsterKind::BanditDynamite, FMath::Max(0, Queue.Num() - 2 - 3 * i)); // la file se vide par la fin : le premier arrive tôt
 	TrainRiders = V.Riders + (NumHeroes(false) - 1) / 2;
+	TrainCarts = V.Carts;
 	TrainRiderCd = 2.f;
 	TrainDynamiteCd = 6.f;
-	RoomFoes = Queue.Num() + TrainRiders;
+	RoomFoes = Queue.Num() + TrainRiders + TrainCarts * CartCrew;
 	SpawnCd = 0.5f;
 	bWantLurker = false;
 	ChampionsLeft = 0;
-	const TCHAR* Subs[TrainWaves] = { TEXT("Ils montent à bord"), TEXT("Des tireurs, et d'autres cavaliers"), TEXT("La dernière vague : ouvrez le coffre") };
-	G->MulticastAnnounce(FString::Printf(TEXT("Vague %d sur %d"), FMath::Min(TrainWave, TrainWaves), TrainWaves), Subs[FMath::Clamp(TrainWave, 1, TrainWaves) - 1], FLinearColor(1.f, 0.75f, 0.4f));
+	G->MulticastAnnounce(FString::Printf(TEXT("Vague %d sur %d"), FMath::Min(TrainWave, TrainWaves), TrainWaves), V.Word, FLinearColor(1.f, 0.75f, 0.4f));
 }
 
-void AArcGameMode::SpawnTrainRider()
+float AArcGameMode::TrainGroupY() const
+{
+	double Sum = 0.0;
+	int32 N = 0;
+	for (const AArcHero* H : Heroes()) if (!H->IsDead()) { Sum += H->GetActorLocation().Y; ++N; }
+	return N > 0 ? float(Sum / N) : 0.f;
+}
+
+bool AArcGameMode::SpawnTrainRider(bool bCart)
 {
 	using namespace ArcTrain;
-	// loin des rampes et du coffre : de chaque côté, les endroits où l'on saute à bord
-	const float Spots[] = { Rear1 + 550.f, Rear2 + 420.f, Rear4 + 650.f, Rear5 + 450.f };
-	const int32 I = FMath::RandRange(0, 3);
-	const float Side = FMath::RandBool() ? 1.f : -1.f;
+	const float Mid = TrainGroupY(), Side = FMath::RandBool() ? 1.f : -1.f;
+	const float Edge = HalfLong - 500.f, Pad = bCart ? 260.f : 150.f;
+	// loin des rampes et du coffre : on saute à bord là où le plancher est libre
+	auto Clear = [Side, Pad](float Y)
+	{
+		for (const FRise& R : Rises) if (R.X * Side > 0.f && Y > FMath::Min(R.TopY, R.Foot()) - Pad && Y < FMath::Max(R.TopY, R.Foot()) + Pad) return false;
+		return Side > 0.f || FMath::Abs(Y - VaultY) > VaultR + Pad;
+	};
+	float Y = Mid;
+	for (int32 Try = 0; Try < 20; ++Try)
+	{
+		Y = FMath::Clamp(Mid + FMath::FRandRange(-1500.f, 1500.f), -Edge, Edge);
+		if (Clear(Y)) break;
+	}
 	const EArcMonsterKind K = FMath::FRand() < 0.35f ? EArcMonsterKind::BanditFusil : EArcMonsterKind::BanditRevolver;
-	const FVector Edge = AArcArena::Safe(FVector(Side * 210.f, Spots[I], 0.f), AArcMonster::Def(K).Radius + 10.f);
-	AArcBandit::SpawnRider(GetWorld(), K, FVector(Side * 650.f, Spots[I], RailZ - 20.f), Edge, 90.f, HealthScale(), DamageScale());
+	// du côté du fond, l'étage d'une galerie avance jusqu'au bord : c'est là-haut qu'on s'agrippe
+	FVector Board = AArcArena::Safe(FVector(Side * (HalfWide - 110.f), Y, Side > 0.f ? 600.f : 0.f), AArcMonster::Def(K).Radius + 10.f);
+	Board.Z = AArcArena::FloorHeight(Board);
+	const FVector Lane(Side * LaneX, Y, RailZ - 20.f);
+	if (bCart) return AArcChariot::Spawn(GetWorld(), Lane, Board, 90.f, HealthScale(), DamageScale(), CartCrew) != nullptr;
+	return AArcBandit::SpawnRider(GetWorld(), K, Lane, Board, 90.f, HealthScale(), DamageScale()) != nullptr;
 }
 
 int32 AArcGameMode::UpdateTrain(float DeltaSeconds)
@@ -1171,26 +1237,35 @@ int32 AArcGameMode::UpdateTrain(float DeltaSeconds)
 	const ArcTrain::FDrive D = UArcTrain::Drive(this);
 	const double Dist = D.DistAt(Arc::Now(this));
 	const float V = D.SpeedAt(Arc::Now(this));
-	const bool bLanes = ArcTrain::HasLanes(Dist, 11.f * V);
-	if (ArcTrain::HasLanes(Dist, 4.5f * V)) TrainNoLane = 0.f;
+	const float Mid = TrainGroupY();
+	const bool bCart = TrainCarts > 0 && (TrainRiders == 0 || TrainRiders % 2 == 0); // le chariot n'arrive ni le premier, ni le dernier
+	const bool bLanes = ArcTrain::HasLanes(Dist, (bCart ? 17.f : 11.f) * V, Mid);
+	if (ArcTrain::HasLanes(Dist, 4.5f * V, Mid)) TrainNoLane = 0.f;
 	else
 	{
 		if (TrainNoLane <= 0.f) AArcBandit::ClearLanes(GetWorld());
 		TrainNoLane += DeltaSeconds;
-		if (TrainNoLane > 20.f && TrainRiders > 0) // resté sur le pont : ceux qui manquent arrivent à pied, la vague peut finir
+		if (TrainNoLane > 20.f && TrainRiders + TrainCarts > 0) // resté sur le pont : ceux qui manquent arrivent à pied, la vague peut finir
 		{
-			for (; TrainRiders > 0; --TrainRiders) Queue.Add(EArcMonsterKind::BanditRevolver);
+			for (int32 i = TrainRiders + TrainCarts * CartCrew; i > 0; --i) Queue.Add(EArcMonsterKind::BanditRevolver);
+			TrainRiders = TrainCarts = 0;
 			SpawnCd = 0.f;
 		}
 	}
 	TrainRiderCd -= DeltaSeconds;
-	if (TrainRiders > 0 && TrainRiderCd <= 0.f && bLanes)
+	if (TrainRiders + TrainCarts > 0 && TrainRiderCd <= 0.f && bLanes)
 	{
-		SpawnTrainRider();
-		--TrainRiders;
-		TrainRiderCd = 5.f;
+		int32 Alive = 0;
+		for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) if (!It->IsDead() && !It->IsServant()) ++Alive;
+		TrainRiderCd = 1.f; // trop de monde, ou pas de place à côté du train : on réessaie
+		if (Alive + (bCart ? CartCrew - 1 : 0) <= ArcJeu::MaxAlive(G->Round, NumHeroes(false)) && SpawnTrainRider(bCart))
+		{
+			--(bCart ? TrainCarts : TrainRiders);
+			TrainRiderCd = bCart ? 9.f : 4.f;
+		}
 	}
-	if (TrainWave < TrainWaves || bOpen) return TrainRiders;
+	const int32 Coming = TrainRiders + TrainCarts * CartCrew;
+	if (TrainWave < TrainWaves || bOpen) return Coming;
 	// dernière vague et coffre fermé : il faut toujours quelqu'un qui apporte de la dynamite
 	bool bBomber = Queue.Contains(EArcMonsterKind::BanditDynamite);
 	for (TActorIterator<AArcMonster> It(GetWorld()); It && !bBomber; ++It) bBomber = !It->IsDead() && !It->IsServant() && It->Kind == EArcMonsterKind::BanditDynamite;
@@ -1201,18 +1276,19 @@ int32 AArcGameMode::UpdateTrain(float DeltaSeconds)
 		Queue.Add(EArcMonsterKind::BanditDynamite);
 		SpawnCd = 0.f;
 	}
-	return TrainRiders + (bBomber ? 0 : 1); // celui qui va venir compte déjà : la vague ne finit pas sans lui
+	return Coming + (bBomber ? 0 : 1); // celui qui va venir compte déjà : la vague ne finit pas sans lui
 }
 
 void AArcGameMode::EndTrainWave()
 {
 	AArcGameState* G = GS();
 	const double T = Arc::Now(this);
-	const bool bLast = TrainWave >= TrainWaves;
+	const bool bLast = TrainWave >= TrainWaves, bStop = TrainWave % TrainLegs == 0;
 	bWaitingNext = true;
 	G->Phase = EArcPhase::Intermission;
-	NextPhase = T + (bLast ? 18.0 : 7.0);
-	G->PhaseEnd = NextPhase;
+	NextPhase = T + 6.0;
+	G->PhaseEnd = bStop ? 0.0 : NextPhase; // la gare vient quand la voie s'y prête : le compte à rebours commence à quai
+	TrainStop = bStop ? 1 : 0;
 	UArcRelicBag::PayAll(GetWorld(), ArcShop::CoinRound);
 	for (AArcHero* H : Heroes())
 	{
@@ -1229,10 +1305,86 @@ void AArcGameMode::EndTrainWave()
 		return;
 	}
 	bTrainOver = true;
-	UArcTrain::Order(GetWorld(), EArcTrainNotch::Stop); // en gare
 	const int32 N = FMath::Max(1, NumHeroes(false));
-	for (int32 i = 0; i < N; ++i) DropRandomItem(AArcArena::LootCenter(0) + FVector(0.f, (i - (N - 1) * 0.5f) * 130.f, 0.f), FMath::FRand() < 0.35f);
-	G->MulticastAnnounce(TEXT("Le train est sauvé"), TEXT("Ramassez le butin avant l'arrivée en gare"), FLinearColor(1.f, 0.85f, 0.3f));
+	for (int32 i = 0; i < N; ++i) DropRandomItem(FVector(0.f, TrainGroupY() + (i - (N - 1) * 0.5f) * 130.f, 0.f), FMath::FRand() < 0.35f);
+	G->MulticastAnnounce(TEXT("Le train est sauvé"), TEXT("Ramassez le butin : le terminus approche"), FLinearColor(1.f, 0.85f, 0.3f));
+}
+
+void AArcGameMode::UpdateStation()
+{
+	AArcGameState* G = GS();
+	UWorld* W = GetWorld();
+	const double T = Arc::Now(this);
+	for (AArcHero* H : Heroes()) if (H->IsDead()) H->Revive(ReturnPoint(H->PlayerSlot, H));
+	if (TrainStop == 1)
+	{
+		// d'abord la vitesse de croisière, quel que soit le cran du levier : le freinage est calculé pour elle
+		if (UArcTrain::Notch(this) != EArcTrainNotch::Cruise) UArcTrain::Order(W, EArcTrainNotch::Cruise);
+		const ArcTrain::FDrive D = UArcTrain::Drive(this);
+		if (T < NextPhase || T < D.Settled() + 0.1) return;
+		UArcTrain::OrderStation(W, TrainGroupY());
+		TrainStop = 2;
+		return;
+	}
+	if (TrainStop == 2)
+	{
+		if (!UArcTrain::InStation(this)) return;
+		TrainStop = 3;
+		NextPhase = T + StationStay;
+		G->PhaseEnd = NextPhase;
+		const float Y = G->TrainOrder.QuayY;
+		AArcArena::SetQuay(W, true, Y);
+		AArcShop::OpenAt(W, FVector(ArcTrain::HalfWide + 600.f, Y, 0.f), TrainWave / TrainLegs + TrainReturn);
+		// quelques caisses à briser, aux deux bouts du quai
+		const struct { float X, Y; EArcCasse Kind; } Goods[] = { { 860.f, -1500.f, EArcCasse::Caisse }, { 830.f, -1360.f, EArcCasse::Tonneau }, { 700.f, -1490.f, EArcCasse::Tonneau }, { 850.f, 1380.f, EArcCasse::Caisse }, { 860.f, 1530.f, EArcCasse::Caisse }, { 720.f, 1500.f, EArcCasse::Tonneau } };
+		for (const auto& C : Goods) AArcCasse::Spawn(W, FVector(ArcTrain::HalfWide + C.X, Y + C.Y, 0.f), 180.f + FMath::FRandRange(-20.f, 20.f), C.Kind, 2);
+		G->MulticastAnnounce(bTrainOver ? TEXT("Terminus") : TEXT("Arrêt en gare"), TEXT("Le marchand est sur le quai"), FLinearColor(1.f, 0.85f, 0.4f));
+		for (AArcHero* H : Heroes())
+		{
+			H->Heal(H->GetMaxHealth());
+			H->ServerLevelUp(); // le jeu s'arrête, chacun choisit sa carte
+		}
+		return;
+	}
+	const double Left = NextPhase - T;
+	if (!bTrainOver && Left < 7.0 && Left + GetWorld()->GetDeltaSeconds() >= 7.0) G->MulticastAnnounce(TEXT("En voiture !"), TEXT("Le train repart"), FLinearColor(1.f, 0.75f, 0.4f));
+	if (Left > 0.0) return;
+	TrainStop = 0;
+	if (bTrainOver) return; // le retour à la tour range tout (StartRound)
+	BoardTrain();
+	UArcTrain::Order(W, EArcTrainNotch::Cruise);
+	AArcArena::SetQuay(W, false, 0.f);
+	TrainShut = T + 7.0;
+	NextPhase = T + 7.0;
+	G->PhaseEnd = NextPhase;
+}
+
+void AArcGameMode::BoardTrain()
+{
+	auto Aboard = [](const AActor* A, float Pad)
+	{
+		const FVector L = A->GetActorLocation();
+		FVector To = AArcArena::Safe(FVector(ArcTrain::HalfWide - 130.f, L.Y, 0.f), Pad);
+		To.Z = AArcArena::FloorHeight(To);
+		return To;
+	};
+	auto Left = [](const AActor* A) { return A->GetActorLocation().X > ArcTrain::HalfWide - 40.f; };
+	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+	{
+		if (!Left(*It) || It->IsDead() || It->IsOutboard()) continue;
+		const FVector To = Aboard(*It, 60.f) + FVector(0, 0, It->GetSimpleCollisionHalfHeight() + 10.f);
+		It->TeleportTo(To, It->GetActorRotation(), false, true);
+		if (AArcHero* H = Cast<AArcHero>(*It)) H->ClientResetMove();
+	}
+	for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) if (Left(*It)) It->SetActorLocation(Aboard(*It, 50.f) + FVector(0, 0, 60.f));
+	for (TActorIterator<AArcZone> It(GetWorld()); It; ++It) if (Left(*It)) It->Destroy();
+}
+
+void AArcGameMode::CloseQuay()
+{
+	TrainShut = 0.0;
+	AArcShop::Close(GetWorld());
+	for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It) if (It->GetActorLocation().X > ArcTrain::HalfWide) It->Destroy();
 }
 
 void AArcGameMode::LeaveTrain()
@@ -1249,6 +1401,8 @@ void AArcGameMode::ClearTrain()
 {
 	if (Vault) Vault->Destroy();
 	Vault = nullptr;
-	TrainRiders = 0;
+	TrainRiders = TrainCarts = TrainStop = 0;
+	TrainShut = 0.0;
+	for (TActorIterator<AArcChariot> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcDynamite> It(GetWorld()); It; ++It) It->Destroy();
 }

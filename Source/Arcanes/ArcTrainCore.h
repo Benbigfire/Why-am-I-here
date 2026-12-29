@@ -120,6 +120,7 @@ namespace ArcTrain
 	}
 	// La vue à bord : plus rasante que dans la tour, pour voir l'horizon. Edge : où est le bas du train à l'image (0 milieu, 1 bord)
 	constexpr float ViewPitch = 21.f, ViewBridge = 18.f, ViewEdge = 0.8f, ViewEdgeBridge = 0.55f;
+	constexpr float ViewTight = 0.66f, ViewShare = 0.5f; // comme CloseDist et Closer (ArcCouchFrame.h)
 	// Les wagons où l'on marche restent droits : la voie se courbe devant et derrière eux, la locomotive la suit, et le lointain
 	// défile moins vite que le premier plan, comme dans un vrai virage. Les mêmes calculs sont dans la matière M_Desert.
 	constexpr float BendMax = 1.f / 5200.f, BendFrom = HalfLong - 150.f, LagMax = 1.f / 16000.f, LagNear = -1500.f, LagFar = 6000.f;

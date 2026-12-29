@@ -82,7 +82,8 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	{
 		Pts.Reset();
 		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
-		F = ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect, View);
+		// à bord du train, la vue reste large quel que soit le réglage de la tour : c'est là qu'est le paysage
+		F = Edge > 0.f ? ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect, View, ArcTrain::ViewTight, ArcTrain::ViewShare) : ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect, View);
 	}
 	if (Edge > 0.f) F = ArcCouchFrame::Lower(F, Whole.GetData(), Whole.Num(), Aspect, Edge, View);
 	Pts.Reset();

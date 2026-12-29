@@ -13,5 +13,8 @@ Morceaux animables : `roue_*`, `motrice_*`, `porteuse_*` (tournent autour de l'e
 Après un import dans Unreal, relancer `Art/alleger.py`.
 
 ## voyage.py : le train vu par la caméra du jeu
-`g++ -I../../Source/Arcanes camera.cpp -o /tmp/cam`, puis `CADRE="1400 .8" python3 voyage.py image.png 8 2900 380 21` : dalle 8 du parcours (en plein virage), héros à Y = 2900 sur un toit (Z = 380), caméra inclinée de 21 degrés.
-Sur le pont (dalles 15 à 19) : `CADRE="1450 .55"` et 18 degrés. Le parcours, la vue et les briques se règlent dans `ArcTrainCore.h` ; voyage.py en recopie les nombres.
+    g++ -I../../Source/Arcanes camera.cpp -o /tmp/cam ; g++ -std=c++17 -I../../Source/Arcanes mesures.cpp -o /tmp/mesures
+    CADRE="1400 .8" python3 voyage.py image.png 25 0 380 21 1280 12     # dalle 25 du parcours, héros à Y = 0 sur un toit (Z = 380), caméra à 21 degrés, 1280 px, 12 rayons
+    LOIN=1 python3 voyage.py image.png 2.5 -7081 0 21 1280 12           # le plan d'ouverture ; LOIN="x y z lacet inclinaison" : un œil au choix
+    GARE=-2000 ...                                                      # avec une gare, le milieu du quai à Y = -2000
+Sur le pont (dalles 44 à 48) : `CADRE="1450 .55"` et 18 degrés. Le parcours, la vue et les briques se règlent dans `ArcTrainCore.h` ; mesures.cpp les donne à voyage.py.

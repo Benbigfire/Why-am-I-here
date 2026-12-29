@@ -31,9 +31,10 @@ void AArcHUD::DrawDynamites(const TArray<AArcHero*>& Heroes)
 			const float K = (i + March) / Dots;
 			FVector S;
 			if (!ToView(D->PathTo(Goal, K), S)) continue;
-			const float R = (3.f + 4.f * K) * U;
-			DrawRect(FLinearColor(0.02f, 0.015f, 0.03f, 0.7f), float(S.X) - R - 1.5f * U, float(S.Y) - R - 1.5f * U, 2.f * R + 3.f * U, 2.f * R + 3.f * U);
-			DrawRect(C, float(S.X) - R, float(S.Y) - R, 2.f * R, 2.f * R);
+			// des billes de pâte, de plus en plus grosses vers le but ; la première et la dernière naissent et fondent sans saut
+			const float R = (5.f + 7.f * K) * U, A = FMath::Clamp(FMath::Min(K, 1.f - K) * 7.f, 0.f, 1.f);
+			Piece(TEXT("bille"), float(S.X) - R - 2.f * U, float(S.Y) - R - 0.5f * U, 2.f * R + 4.f * U, 2.f * R + 4.f * U, FLinearColor(0.02f, 0.015f, 0.03f, 0.6f * A));
+			Piece(TEXT("bille"), float(S.X) - R, float(S.Y) - R, 2.f * R, 2.f * R, FLinearColor(C.R, C.G, C.B, A));
 		}
 		if (Told.Contains(D)) continue; // deux héros dessus : une seule étiquette
 		Told.Add(D);

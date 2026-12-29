@@ -9,10 +9,10 @@ using namespace ArcMap;
 static int Bad = 0;
 static void Check(bool bOk, const char* What) { if (!bOk) { ++Bad; printf("FAUTE  %s\n", What); } }
 
-static float Walk(const FMap& M, FNav& Nav, FPt P, FPt To, float R, float& Climb)
+static float Walk(const FMap& M, FNav& Nav, FPt P, FPt To, float R, float& Climb, int Steps = 4000)
 {
 	float Long = 0;
-	for (int k = 0; k < 4000; ++k)
+	for (int k = 0; k < Steps; ++k)
 	{
 		if (std::hypot(P.X - To.X, P.Y - To.Y) < 60) return Long;
 		const FPt A = Nav.Steer(P, To, R);
@@ -51,6 +51,21 @@ int main()
 	}
 	Check(Worst < 20.f, "marche trop haute sur un chemin");
 	printf("%d trajets, plus grande marche sur 10 cm : %.1f\n", Walks, Worst);
+	// tombé n'importe où (d'un toit, projeté), chacun peut rejoindre les héros et le coffre : aucun recoin sans issue
+	int Spots = 0, Lost = 0;
+	for (int c = 0; c < ArcTrain::Cars; ++c) for (float X = -300; X <= 300; X += 25) for (float Y = ArcTrain::Train[c].Rear; Y <= ArcTrain::Train[c].Rear + ArcTrain::Train[c].Long; Y += 35)
+	{
+		const float R = 42.f; // le plus large des bandits
+		if (!M.Free(X, Y, R)) continue;
+		++Spots;
+		float Climb = 0;
+		bool bOut = true;
+		for (int d : { c - 1, c + 1 }) if (d >= 0 && d < ArcTrain::Cars)
+			bOut &= Walk(M, Nav, { X, Y }, { -60, ArcTrain::Train[d].Rear + ArcTrain::Train[d].Long * 0.5f }, R, Climb, 500) >= 0;
+		if (!bOut && ++Lost < 12) printf("FAUTE  coince en (%.0f, %.0f)\n", X, Y);
+	}
+	printf("%d places essayees, %d sans issue\n", Spots, Lost);
+	Check(Lost == 0, "un ennemi peut rester coince");
 	// panneaux : l'écart entre deux, et les deux côtés servent
 	int Side[2] = {}, None = 0; double Small = 1e9, Big = 0;
 	for (int k = 1; k < 4000; ++k)

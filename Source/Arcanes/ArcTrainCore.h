@@ -39,8 +39,8 @@ namespace ArcTrain
 		{ "train_rampe_2", Rear2, 1.f, 290.f, 0.f, 215.f }, { "train_rampe_3", Rear3, 1.f, 215.f, 215.f, RoofZ }, { "train_rampe", Rear3 + Coach, -1.f, 480.f, 0.f, RoofZ },
 		{ "train_rampe_4", Rear5, 1.f, 180.f, 0.f, 130.f }, { "train_rampe_5", Rear6, 1.f, 325.f, 130.f, RoofZ } };
 
-	constexpr float VaultX = -190.f, VaultY = Rear4 + 205.f, VaultR = 120.f; // au pied du haut wagon, côté caméra : les rampes du fond restent libres
-	constexpr float LeverX = 60.f, LeverY = HalfLong - 170.f; // le poste de conduite, au bout du dernier toit, derrière le tender
+	constexpr float VaultX = -190.f, VaultY = Rear4 + 45.f, VaultR = 120.f; // au pied du haut wagon, côté caméra ; collé, sinon on reste coincé derrière
+	constexpr float LeverX = 262.f, LeverY = HalfLong - 62.f; // le poste de conduite, au bout du dernier toit, derrière le tender
 
 	// ----- La marche : tout ce qui bouge suit la distance parcourue, pas l'heure. Le train peut donc ralentir, repartir ou s'arrêter -----
 	constexpr float Speed = 21.f * Metre;         // vitesse de croisière, cm/s

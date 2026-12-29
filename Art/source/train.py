@@ -550,11 +550,11 @@ def canyon(i):
     N=nx+1; F=[(j*N+m,j*N+m+1,j*N+N+m+1,j*N+N+m) for j in range(len(Y)-1) for m in range(nx)]; o=link(mesh(v,F),mat('#8a4a32',.95),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT')
     for q_,c in enumerate(C): at.data[q_].color=c
     if i==2: # l'eau, turquoise sombre, qui part vers le fond
-        E=[];P=[]
-        for y in Y: E.append((_lit(y)-70-6.4,y,FOND-.75)); E.append((_lit(y)-70+6.4,y,FOND-.75))
-        link(mesh(E,[(2*j,2*j+1,2*j+3,2*j+2) for j in range(len(Y)-1)]),mat('#2f7f86',.2,emit=.12),b)
+        yy=[-26+4*j for j in range(43)]; bords_=[(-6.4,0),(-4.3,.9),(-1.8,1.3),(1.6,1.3),(4.4,.9),(6.4,0)] # le lit : clair et terreux aux bords, sombre au milieu, limites ondulées
+        E=[(_lit(y)-70+x+a*sin(y*.23+x),y,FOND-.75) for y in yy for x,a in bords_]
+        for k,c in enumerate(('#4a6660','#2c5559','#1d3f47','#254b51','#506a60')): link(mesh(E,[(6*j+k,6*j+k+1,6*j+k+7,6*j+k+6) for j in range(len(yy)-1)]),mat(c,.35),b)
         q=random.Random(3)
-        for j in range(26): y=q.uniform(-22,110); x=_lit(y)-70+q.uniform(-5.4,5.4); box((x,y,FOND-.7),(q.uniform(.2,.35),q.uniform(1.5,4.5),.05),mat('#8fc4c0',.4),b,bevel=0)
+        for j in range(16): y=q.uniform(-22,110); x=_lit(y)-70+q.uniform(-5.4,5.4); box((x,y,FOND-.7),(q.uniform(.2,.35),q.uniform(1.5,4.5),.05),mat('#6d918c',.5),b,bevel=0)
     return r
 def ciel():
     """Le bout du monde : un anneau de ciel du soir et deux rangs de mesas, à 175 m. Il tourne lentement quand la voie tourne. Couleurs peintes, qui luisent juste assez pour ne pas dépendre du soleil."""

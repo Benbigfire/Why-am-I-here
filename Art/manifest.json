@@ -25393,7 +25393,7 @@
   },
   {
    "fichier": "decor/desert_canyon_3.glb",
-   "triangles_affiches": 1332,
+   "triangles_affiches": 1572,
    "hauteur_totale_m": -25.2,
    "objets": [
     {
@@ -25409,7 +25409,7 @@
       0.0,
       0.0
      ],
-     "triangles": 1332,
+     "triangles": 1572,
      "visible_au_depart": true
     }
    ]

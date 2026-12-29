@@ -772,18 +772,26 @@ namespace ArcMap
 			// Pavés aux bords ronds, comme dans le menu principal : en cercles au sommet, en rangées ailleurs.
 			// Dans les égouts, de grosses briques serrées, calées sur les canaux : on ne voit l'eau que dans les canaux.
 			const char* Names[] = { "pave_1", "pave_2", "pave_3", "pave_4" };
-			const char* Bricks[] = { "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_2", "dalle_3" };
+			const char* Bricks[] = { "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_3" };
 			const bool bBrick = M.Kind == EKind::Egouts;
 			for (int Room = 0; Room < Rooms; ++Room)
 			{
 				const float Z = M.RoomZ(Room);
 				const bool bRound = M.Kind == EKind::Sommet || (bBrick && Room == BossRoom); // autour du bassin de la pieuvre
 				const float Rank = bBrick && !bRound ? Cell : 70.f; // profondeur d'un rang
+				auto Cut = [&](float X, float Y) { const int i = int(std::floor((X + Half) / Cell)), j = int(std::floor((Y + Half) / Cell)); return In(i, j) && Canal[i][j]; };
 				auto Lay = [&](FPt P, float Yaw, float W, float D, float Up = 0)
 				{
 					if (bBrick)
 					{
 						constexpr float Gap = 3.f;
+						// au bord d'un canal, une brique sur trois porte de la mousse, du côté de l'eau
+						const bool bUp = Cut(P.X + Cell, P.Y), bDown = Cut(P.X - Cell, P.Y);
+						if (!bRound && bUp != bDown && R.Chance(0.35f))
+						{
+							M.Items.push_back({ "dalle_2", P.X, P.Y, Z + Up, bUp ? 0.f : 180.f, (W - Gap) / 97.f, (D - Gap) / 97.f, 1.f, ETint::Pierre });
+							return;
+						}
 						M.Items.push_back({ Bricks[R.I(0, 7)], P.X, P.Y, Z + Up + R.R(-3.f, 1.f), Yaw + (R.Chance(0.5f) ? 0.f : 180.f) + R.R(-0.7f, 0.7f), (W - Gap) / 97.f, (D - Gap) / 97.f, 1.f, R.Chance(0.2f) ? ETint::Sombre : ETint::Pierre });
 						return;
 					}
@@ -806,7 +814,6 @@ namespace ArcMap
 						const float T = Q.X * Rp.Dir.X + Q.Y * Rp.Dir.Y, S = std::abs(-Q.X * Rp.Dir.Y + Q.Y * Rp.Dir.X);
 						if (Rp.Z0 == Z && T > 60 && T < Rp.Len && S < Rp.Side - 20) return true;
 					}
-					auto Cut = [&](float X, float Y) { const int i = int(std::floor((X + Half) / Cell)), j = int(std::floor((Y + Half) / Cell)); return In(i, j) && Canal[i][j]; };
 					// les rangs ronds s'arrêtent à la bordure droite des canaux
 					if (bBrick) return Cut(P.X, P.Y) || (bRound && (Cut(P.X - 65, P.Y) || Cut(P.X + 65, P.Y)));
 					if (Pool > 0 && Dist(P, M.Pool) < Pool + 200) return false; // la bordure ronde couvre les cases

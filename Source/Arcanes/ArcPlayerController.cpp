@@ -312,7 +312,7 @@ bool AArcPlayerController::CursorGround(FVector& Out) const
 		// Seulement ce qui est dans sa salle : devant le bord, le rayon tombe sur une salle voisine qu'on ne voit pas, ou dessous.
 		const int32 Room = GetPawn() ? AArcArena::RoomAt(GetPawn()->GetActorLocation()) : -1;
 		const float Slack = AArcArena::IsInside(Hit.ImpactPoint) ? 45.f : 3.f; // l'eau est 32 cm plus bas que le sol
-		if (Room < 0 || (AArcArena::RoomAt(Hit.ImpactPoint) == Room && Hit.ImpactPoint.Z > ArcMap::FMap::RoomZ(Room) - Slack))
+		if (Room < 0 || (AArcArena::RoomAt(Hit.ImpactPoint) == Room && Hit.ImpactPoint.Z > AArcArena::Plan().LevelAt(Hit.ImpactPoint.X, Hit.ImpactPoint.Y) - Slack))
 		{
 			Out = Hit.ImpactPoint;
 			return true;

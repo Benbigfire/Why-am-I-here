@@ -404,7 +404,7 @@ void AArcGameMode::SpawnFromQueue()
 		P += FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 0);
 		P = AArcArena::Safe(P, AArcMonster::Def(K).Radius + 5.f);
 		if (AArcArena::IsTrain()) P.Z = AArcArena::FloorHeight(P); // à deux pas, ce peut être le toit d'une voiture
-		ArcPack::EMood Mood = bFight && !AArcArena::IsTrain() && FMath::FRand() < 0.12f ? ArcPack::EMood::Distrait : ArcPack::EMood::Chasse; // au train, un flâneur resterait seul à l'autre bout et la vague ne finirait pas
+		ArcPack::EMood Mood = bFight && !AArcArena::IsTrain() && FMath::FRand() < 0.12f ? ArcPack::EMood::Distrait : ArcPack::EMood::Chasse; // au train, trop long, un flâneur resterait planté loin du groupe
 		if (bWantLurker && bFight && !bAqua && K != EArcMonsterKind::Ogre)
 		{
 			bWantLurker = false;

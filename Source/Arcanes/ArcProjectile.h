@@ -71,7 +71,7 @@ public:
 		const TSet<TWeakObjectPtr<AArcCharacterBase>>* Skip = nullptr);
 
 	/** Serveur : ne touche plus aucun personnage plus loin que cela de son départ, quelle que soit la fluidité du jeu. */
-	void LimitReach(float Distance) { ReachFrom = GetActorLocation(); Reach = Distance; }
+	void LimitReach(float Distance) { ReachFrom = GetActorLocation(); MaxReach = Distance; }
 
 	FLinearColor ShownColor() const;
 	bool IsHostileTo(const AArcCharacterBase* C) const;
@@ -171,7 +171,7 @@ private:
 	float BendRate = 0.f;
 	bool bDone = false;
 	FVector ReachFrom = FVector::ZeroVector;
-	float Reach = 0.f; // 0 : sans limite
+	float MaxReach = 0.f; // 0 : sans limite
 	bool bReturning = false;
 	float OrbitDeg = 0.f;
 	float OrbitTurn = 0.f;

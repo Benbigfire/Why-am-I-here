@@ -60,13 +60,15 @@ USceneComponent* UArcVillage::Hook(USceneComponent* Under, const FVector& At, fl
 void UArcVillage::BuildTrain()
 {
 	using namespace ArcVillage;
-	Train = Hook(this, FVector(RailX, TrainFrom, RailZ), 0.f);
+	Train = Hook(this, FVector(RailX, BoardY + TrainFrom, RailZ), 0.f);
+	// la voiture où l'on monte est au milieu du quai (Y = 0 ici), deux autres derrière ; devant, le tender et la locomotive du vrai train
+	constexpr float Express = 1180.f, Side = -305.f; // leur flanc est à l'aplomb de celui de la locomotive
+	for (int32 k = 0; k < 3; ++k)
+	{
+		if (UArcModel* M = UArcModel::Build(GetOwner(), Hook(Train, FVector(Side, -Express * k, 0.f), 180.f), TEXT("western_voiture_express"))) Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
+	}
 	struct FCar { const TCHAR* Model; float Y; };
-	// la voiture fermée s'arrête au milieu du quai ; le reste suit les écarts du vrai train
-	constexpr float Nose = ArcTrain::Coach * 0.5f, Half = ArcTrain::Flat * 0.5f;
-	constexpr float First = -Nose - ArcTrain::Gap - Half, Second = First - ArcTrain::Flat - ArcTrain::Gap;
-	const FCar Cars[] = { { TEXT("train_voiture_fermee"), 0.f }, { TEXT("train_wagon_plat"), First }, { TEXT("train_wagon_foin"), Second },
-		{ TEXT("train_wagon_prison"), Second - Half - ArcTrain::Gap - Nose }, { TEXT("train_tender"), Nose + ArcTrain::TenderY - ArcTrain::HalfLong }, { TEXT("train_locomotive"), PipeCar } };
+	const FCar Cars[] = { { TEXT("train_tender"), ArcTrain::Coach * 0.5f + ArcTrain::TenderY - ArcTrain::HalfLong }, { TEXT("train_locomotive"), PipeCar } };
 	for (const FCar& C : Cars)
 	{
 		if (UArcModel* M = UArcModel::Build(GetOwner(), Hook(Train, FVector(0.f, C.Y, 0.f), 90.f), C.Model, ArcTrain::Size)) Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
@@ -105,7 +107,7 @@ void UArcVillage::MoveTrain(float Dt)
 	}
 	TrainAge += Dt;
 	const float T = FMath::Clamp(TrainAge / TrainTime, 0.f, 1.f), Left = FMath::Cube(1.f - T);
-	Train->SetRelativeLocation(FVector(ArcVillage::RailX, TrainFrom * Left, ArcVillage::RailZ));
+	Train->SetRelativeLocation(FVector(ArcVillage::RailX, ArcVillage::BoardY + TrainFrom * Left, ArcVillage::RailZ));
 	if (!bBraked && T > 0.45f)
 	{
 		bBraked = true;
@@ -179,7 +181,7 @@ void UArcVillage::BuildWind(int32 Seed)
 		T.Wait = R.FRandRange(2.f, 5.f) + 6.f * i;
 	}
 	// perché sur une lanterne du quai, au bout de la rue
-	BirdAt = FVector(ArcVillage::Platform - 60.f, R.FRand() < 0.5f ? -420.f : 420.f, 276.f);
+	BirdAt = FVector(ArcVillage::Platform - 60.f, ArcVillage::BoardY + (R.FRand() < 0.5f ? -420.f : 420.f), 276.f);
 	Bird = Hook(this, BirdAt, 180.f);
 	if (UArcModel* M = UArcModel::Build(GetOwner(), Bird, TEXT("desert_vautour"), 1.f)) Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
 }

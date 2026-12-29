@@ -538,6 +538,8 @@ void AArcArena::BuildLighting()
 	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows[M.RoomAt(P.X, P.Y)]++ < MaxShadows);
 	// une seule grande lumière douce par bâtiment du village : dedans, tout doit se lire, sur Deck aussi
 	if (Th.Kind == 6) for (int32 k = 1; k < ArcMap::Rooms; ++k) Light(FVector((M.Box[k].X0 + M.Box[k].X1) * 0.5f - 250.f, (M.Box[k].Y0 + M.Box[k].Y1) * 0.5f, 420.f), FLinearColor(1.f, 0.72f, 0.42f), 60.f, 2400.f, false, 0.f);
+	// la façade de la gare et la locomotive, éclairées comme une scène au bout de la rue
+	if (Th.Kind == 6) Light(FVector(ArcVillage::RailX - 700.f, ArcVillage::HallY + 300.f, 750.f), FLinearColor(1.f, 0.7f, 0.4f), 90.f, 2600.f, false, 0.f);
 	if (bFast) return; // les bougies et les grillages brillent encore, sans éclairer autour
 	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 90) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false, 0.5f);
 	// clair de lune au pied des grillages

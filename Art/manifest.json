@@ -6549,7 +6549,7 @@
   },
   {
    "fichier": "decor/western_gare.glb",
-   "triangles_affiches": 6544,
+   "triangles_affiches": 6598,
    "hauteur_totale_m": 6.28,
    "objets": [
     {
@@ -6565,7 +6565,30 @@
       0.0,
       0.0
      ],
-     "triangles": 6544,
+     "triangles": 6598,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_grande_gare.glb",
+   "triangles_affiches": 9000,
+   "hauteur_totale_m": 19.7,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 9000,
      "visible_au_depart": true
     }
    ]
@@ -6681,6 +6704,29 @@
       0.0
      ],
      "triangles": 5664,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_marchepied.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 2.47,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 900,
      "visible_au_depart": true
     }
    ]
@@ -7031,6 +7077,29 @@
    ]
   },
   {
+   "fichier": "decor/western_semaphore.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 6.9,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 900,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/western_sherif.glb",
    "triangles_affiches": 7999,
    "hauteur_totale_m": 6.42,
@@ -7187,6 +7256,29 @@
       0.0
      ],
      "triangles": 236,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_voiture_express.glb",
+   "triangles_affiches": 5000,
+   "hauteur_totale_m": 6.21,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 5000,
      "visible_au_depart": true
     }
    ]

@@ -202,14 +202,14 @@ void AArcGameMode::UpdateVillagePassage()
 		for (TActorIterator<AArcZone> It(W); It; ++It) It->Destroy();
 		if (AArcElements* El = AArcElements::Get(W)) El->ClearAll();
 		for (TActorIterator<AArcDynamite> It(W); It; ++It) It->Destroy();
-		// on ressort exactement devant la porte par où l'on est entré, dos à la façade
+		// on ressort exactement devant la porte par où l'on est entré, dos à la façade, un pas dans la rue : collé au mur, on serait au bord de l'image
 		const bool bOut = G->Room == ArcVillage::Street;
 		const float Side = ArcVillage::SideOf(AArcArena::Plan(), VillageDoor);
 		const FVector Out = DoorSpot(VillageDoor, false);
 		for (AArcHero* H : Heroes())
 		{
 			if (H->IsDead()) continue;
-			const FVector At = bOut ? Out + FVector((H->PlayerSlot - 1.5f) * 100.f, 0.f, 150.f) : AArcArena::HeroSpawn(H->PlayerSlot, G->Room);
+			const FVector At = bOut ? Out + FVector((H->PlayerSlot - 1.5f) * 100.f, -Side * 180.f, 150.f) : AArcArena::HeroSpawn(H->PlayerSlot, G->Room);
 			H->TeleportTo(At, FRotator(0.f, (bOut ? -90.f : 90.f) * Side, 0.f));
 			H->ClientResetMove();
 		}

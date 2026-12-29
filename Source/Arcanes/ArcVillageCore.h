@@ -33,7 +33,7 @@ namespace ArcVillage
 	constexpr float Platform = 3600.f;    // bord du quai
 	constexpr float SquareL = -2000.f, SquareR = 2600.f;
 	constexpr float RailX = 4165.f;       // la voie, en travers au bout de la rue : les wagons font 520 de demi-largeur
-	constexpr float RailZ = -169.f;       // comme au train : le plancher des wagons est à la hauteur du quai
+	constexpr float RailZ = -20.f;        // la voie est au niveau du quai : on voit les roues, et on monte dans la voiture par un escalier
 	constexpr float LotLong = 2100.f;     // un terrain le long de la rue
 	constexpr int Lots = 3;               // par côté
 	constexpr float WallY = 1300.f, DeepY = 4100.f; // l'intérieur d'un bâtiment : du mur de la porte au mur du fond
@@ -41,13 +41,16 @@ namespace ArcVillage
 	constexpr float WallHigh = 330.f;
 	constexpr float DoorReach = 185.f;    // un groupe de quatre tient devant une porte
 	constexpr float DoorHold = 0.6f;      // s'arrêter à la porte, pas seulement passer devant
-	constexpr float BoardX = 3390.f, BoardY = 0.f; // où l'on monte dans le train
+	constexpr float BoardX = 3390.f, BoardY = -1130.f; // où l'on monte : devant la voiture, à gauche ; la locomotive s'arrête au bout de la rue
+	constexpr float HallX = 5150.f, HallY = -150.f; // la grande gare, derrière le train
 	constexpr float AmbushX = 1900.f;     // le dernier guet-apens part quand un héros arrive là
 
 	// ----- Caméra dans la rue : basse pour voir le bout du village, plus haute pendant un combat -----
-	constexpr float PitchCalm = 13.f, PitchFight = 25.f;
-	constexpr float ViewCalm = 1900.f, ViewFight = 2500.f; // recul de la caméra
-	constexpr float FeetCalm = 0.62f, FeetFight = 0.42f;   // place des pieds sous le milieu de l'image : le haut va au bout de la rue
+	constexpr float PitchCalm = 9.f, PitchFight = 25.f;
+	constexpr float ViewCalm = 2650.f, ViewFight = 2500.f; // recul de la caméra
+	constexpr float PitchHall = 4.5f, ViewHall = 4300.f, FeetHall = 0.7f; // sur la place : plus bas et plus loin, pour la locomotive et la tour de l'horloge
+	constexpr float HallFrom = 300.f, HallTo = 2300.f;    // où cette vue commence, où elle est complète
+	constexpr float FeetCalm = 0.58f, FeetFight = 0.42f;   // place des pieds sous le milieu de l'image : le haut va au bout de la rue
 
 	inline float LotX(int Lot) { return South + LotLong * (Lot + 0.5f); }
 
@@ -143,6 +146,32 @@ namespace ArcVillage
 			M.Enter[Room] = { Door, Side * (WallY + 250.f) };
 			M.Prize[Room] = { Door, Side * (WallY + 620.f) };
 			Lantern(DoorSlot > 2 ? -500.f : 500.f, 45.f, 0.f);
+			Yard(X0, X1, Y0, Y1);
+		}
+		/** Autour d'un intérieur, sous la ligne du plancher : la cour du bâtiment. Sans elle, l'image déborde sur un sable tout uni. */
+		void Yard(float X0, float X1, float Y0, float Y1)
+		{
+			constexpr float Low = -24.f, Tile = 1100.f;
+			const float MidX = (X0 + X1) * 0.5f, MidY = (Y0 + Y1) * 0.5f;
+			for (int i = -3; i <= 2; ++i) for (int j = -3; j <= 3; ++j)
+			{
+				const float X = MidX + Tile * i, Y = MidY + Tile * j;
+				if (std::fabs(X - MidX) + Tile / 2 < InHalf && std::fabs(Y - MidY) + Tile / 2 < (Y1 - Y0) / 2) continue; // tout entier sous le plancher
+				Put("western_place", X, Y, 90.f * R.I(0, 3), 1.f, Low);
+			}
+			// une galerie de planches au pied du bâtiment, côté caméra
+			for (int k = 0; k < 10; ++k) Put("western_trottoir", X0 - 105.f, Y0 + 280.f * (k + 0.5f), 0.f, 0.95f, Low);
+			// rien de haut entre la caméra et la salle : ce qui traîne reste sous le genou, le reste est sur les côtés
+			static const char* const Heap[] = { "western_foin", "western_caisses", "western_tonneau", "western_bagages", "western_abreuvoir" };
+			static const char* const Wild[] = { "desert_cactus_1", "desert_cactus_2", "desert_cactus_3", "desert_rocher_1", "desert_rocher_2", "desert_rocher_3" };
+			for (int k = 0; k < 6; ++k) Put(Heap[R.I(0, 4)], X0 - R.R(330.f, 620.f), Y0 + 2800.f / 6 * (k + R.R(0.2f, 0.8f)), R.R(0, 360), 0.9f, Low);
+			for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 6; ++k)
+			{
+				const float X = X0 + 1900.f / 6 * (k + R.R(0.2f, 0.8f)), Y = s < 0 ? Y0 : Y1;
+				if (k % 2) Put(Heap[R.I(0, 4)], X, Y + s * R.R(230.f, 420.f), R.R(0, 360), 1.f, Low);
+				else Put(Wild[R.I(0, 5)], X, Y + s * R.R(560.f, 1100.f), R.R(0, 360), R.R(0.8f, 1.2f), Low);
+			}
+			for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 9; ++k) Put("western_palissade", X0 - 900.f + 300.f * k, (s < 0 ? Y0 : Y1) + s * 1350.f, s * -90.f, 1.f, Low);
 		}
 		void Lantern(float U, float D, float Turn)
 		{
@@ -349,7 +378,7 @@ namespace ArcVillage
 			}
 			// la place : le château d'eau, les bagages, une charrette
 			Post(2900, 2330, 150, 400); Put("western_chateau_eau", 2900, 2330, 200);
-			for (const FPt P : { FPt{ 3330, 900 }, FPt{ 3300, -900 }, FPt{ 2650, 1500 } })
+			for (const FPt P : { FPt{ 3330, 1250 }, FPt{ 3320, -330 }, FPt{ 2650, 1500 } })
 			{
 				const float X = P.X + R.R(-90, 60), Y = P.Y + R.R(-120, 120);
 				Post(X, Y, 80, 95); Put("western_bagages", X, Y, R.R(140, 220));
@@ -359,6 +388,11 @@ namespace ArcVillage
 		{
 			Put("western_gare", 2950, SquareL, 90.f);
 			for (int k = 0; k < 12; ++k) Put("western_quai", Platform - 190.f, SquareL + 200.f + 400.f * k, 180.f);
+			// de l'autre côté de la voie : le bâtiment, sa verrière et sa tour, qu'on voit depuis l'entrée du village
+			Put("western_grande_gare", HallX, HallY, 180.f);
+			for (int k = 0; k < 8; ++k) Put("western_quai", HallX - 190.f, HallY + 400.f * (k - 3.5f), 0.f);
+			Put("western_marchepied", 3735, BoardY, 180.f);
+			Put("western_semaphore", 3700, 1750, 180.f);
 			Put("western_fanal", Platform - 60, BoardY - 420, 180.f); Put("western_fanal", Platform - 60, BoardY + 420, 180.f);
 			M.Candles.push_back({ Platform - 60, BoardY - 420 }); M.Candles.push_back({ Platform - 60, BoardY + 420 });
 			Post(Platform - 60, BoardY - 420, 25, 110); Post(Platform - 60, BoardY + 420, 25, 110);
@@ -378,21 +412,21 @@ namespace ArcVillage
 			for (int k = 0; k < 7; ++k)
 			{
 				// un arc derrière la gare : une grande butte au bout de la rue, les autres de plus en plus loin
-				const float A = (k - 3) * 0.33f + R.R(-0.09f, 0.09f), D = k == 3 ? R.R(12500, 14000) : R.R(13000, 18500);
+				const float A = (k - 3) * 0.33f + (k > 2 ? 0.17f : 0.f) + R.R(-0.09f, 0.09f), D = k == 3 ? R.R(12500, 14000) : R.R(13000, 18500);
 				Far(Buttes[R.I(0, 2)], std::cos(A) * D, std::sin(A) * D, -120, R.R(0, 360), k == 3 ? R.R(2.f, 2.5f) : R.R(1.2f, 2.1f));
 			}
 			static const char* const Cactus[] = { "desert_cactus_1", "desert_cactus_2", "desert_cactus_3" };
 			static const char* const Rocks[] = { "desert_rocher_1", "desert_rocher_2", "desert_rocher_3" };
 			for (int k = 0; k < 14; ++k)
 			{
-				const float Y = R.R(-6500, 6500), X = R.R(5300, 8200);
+				const float Y = R.R(-6500, 6500), X = R.R(std::fabs(Y - HallY) < 1700.f ? 6300.f : 5300.f, 8200);
 				Far(k % 2 ? Rocks[k % 3] : Cactus[R.I(0, 2)], X, Y, -50, R.R(0, 360), k % 2 ? R.R(1.f, 2.2f) : R.R(1.2f, 1.8f));
 			}
 		}
 		void Rails()
 		{
 			for (int k = -15; k <= 15; ++k) Put("train_voie", RailX, k * 520.f, 90.f, 1.3f, RailZ);
-			for (int k = -3; k <= 3; ++k) Put("desert_poteau", RailX + 780, k * 1500.f + 400, 90.f, 1.3f, -60.f);
+			for (int k = -3; k <= 3; ++k) Put("desert_poteau", RailX + 2100, k * 1500.f + 700, 90.f, 1.3f, -60.f);
 		}
 		/** Une brique de couleur, une seule par village, et jamais au milieu du chemin. */
 		void Secret()

@@ -214,12 +214,102 @@ def gare():
     pl(b,(0,-.02,1.05),(W+.05,.1,.12),PEINT['rouge']); [fenetre(b,x,2.05,1.2,1.5,cadre=PEINT['rouge']) for x in(-4.2,-2.2,2.2,4.2)]
     for i in range(int(W/.6)+1): pl(b,(-W/2+.6*i,2.3,4.75),(.58,6.6,.07),['#5a3a36','#64423c'][i%2],n=3,rot=(5,0,0),wob=.02)
     pl(b,(0,-1.,4.45),(W+.6,.12,.2),PEINT['rouge']); [tube([(x,0,3.2),(x,-.9,4.3)],.07,mat(PEINT['rouge'],.85),b,res=1) for x in(-5.4,-3.2,-1.2,1.2,3.2,5.4)]
-    panneau_nom(b,'GARE',4.2,5.6,1.15,PEINT['rouge'],'#e2cf9e',y=-.75); [pl(b,(s*1.6,-.6,4.9),(.12,.12,.9),GRIS[1],n=1) for s in(-1,1)]
+    panneau_nom(b,'BILLETS',4.2,5.6,1.15,PEINT['rouge'],'#e2cf9e',y=-.75); [pl(b,(s*1.6,-.6,4.9),(.12,.12,.9),GRIS[1],n=1) for s in(-1,1)]
     # l'horloge n'a qu'une aiguille
     lathe([(.0005,-.14),(.62,-.14),(.7,-.05),(.7,.1),(.0005,.1)],mat(PEINT['rouge'],.7),b,rot=(90,0,0),loc=(3.6,-.75,5.6),seg=24); sph((3.6,-.86,5.6),(.56,.05,.56),mat('#d8caa2',.7),b,seg=20)
     for i in range(12): a=i*pi/6; box((3.6+.45*sin(a),-.93,5.6+.45*cos(a)),(.05,.04,.1),mat('#2a2228',.8),b,rot=(0,math.degrees(a),0),bevel=0)
     box((3.72,-.95,5.72),(.06,.04,.42),mat('#2a2228',.8),b,rot=(0,45,0),bevel=.01)
     e=empty('banc',b,(-3.2,-.45,0)); [pl(e,(0,-.12+.16*i,.48),(2.2,.14,.06),PLANCHES[i]) for i in range(3)]; [pl(e,(0,.24,.72+.17*i),(2.2,.05,.14),PLANCHES[i]) for i in range(2)]; [pl(e,(s*.95,0,.24),(.1,.5,.48),fonteC(),n=1) for s in(-1,1)]; return r
+def arche(p,x,z,r,bas,y=0.,cadre=CREME,n=9,force=.8):
+    """une grande baie cintrée, éclairée de l'intérieur : z = naissance de l'arc, bas = appui"""
+    P=[(-r,bas-z),(r,bas-z)]+[(r*cos(pi*i/n),r*sin(pi*i/n)) for i in range(n+1)]
+    poly(P,.05,lueur('#d98a3a',force),p,loc=(x,y-.06,z),bevel=0); e=max(.09,r*.075)
+    for i in range(n):
+        a=pi*(i+.5)/n; pl(p,(x+(r+e*.4)*cos(a),y-.12,z+(r+e*.4)*sin(a)),(2*(r+e)*sin(pi/n/2)*1.04,.2,e*1.7),cadre,n=1,rot=(0,90-math.degrees(a),0),wob=0)
+    for t in(-1,1): pl(p,(x+t*(r+e*.4),y-.12,(z+bas)/2),(e*1.7,.2,z-bas),cadre,n=1,wob=0)
+    pl(p,(x,y-.16,bas-.06),(2*r+.5,.34,.15),cadre,n=1,wob=0); pl(p,(x,y-.11,z),(2*r,.1,e*.8),cadre,n=1,wob=0)
+    k=5 if r>2 else 2
+    for i in range(1,k): a=pi*i/k; pl(p,(x+r/2*cos(a),y-.11,z+r/2*sin(a)),(r,.08,e*.6),cadre,n=1,rot=(0,-math.degrees(a),0),wob=0)
+    for i in range(1,k): u=-r+2*r*i/k; pl(p,(x+u,y-.11,(z+bas)/2),(e*.6,.08,z-bas),cadre,n=1,wob=0)
+def cadran(p,loc,r):
+    """l'horloge éclairée, qui n'a qu'une aiguille"""
+    x,y,z=loc; lathe([(.0005,-.16),(r*.98,-.16),(r*1.16,-.08),(r*1.16,.1),(.0005,.1)],laiton(),p,rot=(90,0,0),loc=loc,seg=24); lathe([(.0005,.0),(r*.94,.0),(r*.94,.05),(.0005,.05)],lueur('#f2cf8a',.75),p,rot=(90,0,0),loc=(x,y-.14,z),seg=24)
+    for i in range(12): a=i*pi/6; box((x+.76*r*sin(a),y-.22,z+.76*r*cos(a)),(.09*r,.04,.2*r),mat('#2a2228',.8),p,rot=(0,math.degrees(a),0),bevel=0)
+    box((x+.2*r,y-.25,z+.2*r),(.12*r,.04,.78*r),mat('#2a2228',.8),p,rot=(0,45,0),bevel=0); sph((x,y-.25,z),(.1*r,.05,.1*r),mat('#2a2228',.8),p,seg=8)
+def grande_gare():
+    """26 m : le pavillon et sa verrière, le nom, la tour de l'horloge, deux ailes. Ce qui le fait reconnaître est au-dessus de 5 m : un train passe devant."""
+    r=base('grande_gare'); b=r.body; c=PEINT['creme']; R_=PEINT['rouge']; T1='#3f4f55'; C=10.4; H_=10.6
+    # le pavillon
+    bardage(b,-C/2,C/2,0,H_,0,c,h=.46); pl(b,(0,3.,H_/2),(C,6.,H_-.1),teinte(c,.7),n=1,wob=0)
+    for s in(-1,1): pl(b,(s*C/2,-.08,H_/2),(.5,.4,H_),R_,n=3); pl(b,(s*C/2,-.12,H_+.12),(.8,.66,.3),teinte(R_,1.2),n=1); lathe([(.0005,.9),(.1,.6),(.22,.4),(.22,.2),(.12,0)],laiton(),b,loc=(s*C/2,-.1,H_+.27),seg=10)
+    arche(b,0,5.1,2.95,3.75,cadre=R_,n=11); corniche(b,C,H_,R_); panneau_nom(b,'GARE',8.4,9.2,1.75,'#33262c','#ffd58a',y=-.22)
+    texte(b,'GARE',(0,-.31,9.2),1.12,'#ffc56a',larg=6.6,emit=1.6,ep=.05)
+    for i in range(15):
+        for z in(8.42,9.98): sph((-4.05+8.1*i/14,-.34,z),(.075,.075,.075),lueur('#ffd890',1.5),b,seg=6)
+    for x in(-3.1,0,3.1): porte(b,x,1.7,2.4,cadre=R_,c='#5a3a2c')
+    # la tour et son horloge
+    t=empty('tour',b,(0,1.9,H_)); w=3.7; bardage(t,-w/2,w/2,0,3.7,-1.7,c,h=.46); pl(t,(0,.1,1.85),(w-.1,3.5,3.7),teinte(c,.75),n=1,wob=0)
+    for s in(-1,1): pl(t,(s*w/2,-1.76,1.85),(.32,.32,3.7),R_,n=2); pl(t,(s*w/2,1.8,1.85),(.3,.3,3.7),R_,n=1)
+    cadran(t,(0,-1.86,1.85),1.18); pl(t,(0,-.0,3.8),(w+.8,w+.8,.24),R_,n=1); lathe([(3.25,0),(2.2,.75),(1.,2.5),(.0005,4.1)],mat(T1,.85,scale=3),t,loc=(0,0,3.9),seg=4,rot=(0,0,45),smooth=False)
+    pl(t,(0,0,8.4),(.09,.09,1.4),fonteC(),n=1); poly([(0,0),(1.25,-.1),(1.0,.22),(1.3,.5),(0,.6)],.04,mat('#94503c',.9),t,loc=(0,0,8.4),bevel=0)
+    # le toit du pavillon, de part et d'autre de la tour
+    for s in(-1,1):
+        for i in range(5): pl(b,(s*(1.95+.68*(i+.5)),2.9,H_+.62-.12*i),(.7,6.2,.1),[T1,'#4a5a5e'][i%2],n=1,rot=(0,s*10,0),wob=.01)
+    # les ailes
+    for s in(-1,1):
+        x0,x1=sorted((s*C/2,s*13.)); m=(x0+x1)/2; L=x1-x0; h=6.7
+        bardage(b,x0,x1,0,h,0,teinte(c,.95),h=.46); pl(b,(m,2.6,h/2),(L-.06,5.,h-.1),teinte(c,.65),n=1,wob=0); pl(b,(s*13.,-.06,h/2),(.4,.34,h),R_,n=2)
+        for u in(-1.95,1.95): arche(b,m+u,4.75,.98,1.5,cadre=R_,n=7)
+        pl(b,(m,-.12,h),(L+.3,.42,.2),R_); [pl(b,(x0+L/9*(i+.5),-.1,h-.28),(.14,.22,.26),teinte(R_,.8),n=1) for i in range(9)]
+        for i in range(12): pl(b,(x0+L/12*(i+.5),1.55,h+1.05),(L/12*.98,3.7,.09),[T1,'#4a5a5e','#384850'][i%3],n=1,rot=(33,0,0),wob=.015)
+        pl(b,(m,3.12,h+2.05),(L+.2,.22,.2),R_); lanterne(b,(s*13.,-.45,h-.75),1.7,0); pl(b,(s*13.,-.25,h-.3),(.08,.6,.08),fonteC(),n=1)
+        for i in range(8): # des fanions, un peu fanés, entre la tour et le bout des ailes
+            u=(i+.5)/8; X_=s*(5.4+7.4*u); Z=9.9-2.9*u-1.5*u*(1-u); poly([(-.24,0),(.24,0),(0,-.6)],.03,mat([PEINT['ocre'],PEINT['bleu'],'#a3906c'][i%3],.95),b,loc=(X_,-.32,Z),bevel=0)
+        tube([(s*(5.4+7.4*u),-.3,9.92-2.9*u-1.5*u*(1-u)) for u in(0,.25,.5,.75,1)],.025,fonte(),b,res=1)
+    # la marquise du quai : haute et courte
+    for i in range(26): pl(b,(-12.5+i,-1.05,3.3),(.97,2.3,.07),[T1,'#4a5a5e'][i%2],n=1,rot=(9,0,0),wob=.01)
+    pl(b,(0,-2.2,3.12),(26.1,.12,.24),R_); [tube([(x,0,2.3),(x,-1.7,3.1)],.07,mat(R_,.85),b,res=1) for x in(-12.6,-8.9,-5.2,-1.6,1.6,5.2,8.9,12.6)]
+    return r
+def voiture_express():
+    """La voiture où l'on monte : 10,9 m sur 6. La porte ouverte est au milieu, éclairée ; le plancher est à 1,55 m du rail."""
+    r=base('voiture_express'); b=r.body; L=10.9; W=6.; S=1.55; H_=3.3; A_=BORD; or_=PEINT['ocre']
+    pl(b,(0,W/2,S-.2),(L,W,.42),teinte(A_,.7),n=1,wob=0); pl(b,(0,-.05,S-.05),(L+.1,.14,.12),or_,n=1,wob=0)
+    for x in(-3.5,3.5): # les bogies : de vraies grandes roues, bien visibles depuis le quai
+        box((x,.35,.62),(3.,.22,.34),fonte(),b,bevel=.04)
+        for dx in(-.95,.95):
+            e=empty('ro',b,(x+dx,.12,.6)); torus((0,0,0),.52,.1,acier(),e,rot=(90,0,0)); [box((0,0,0),(.96,.08,.1),mat(A_,.8),e,rot=(0,45*k,0),bevel=0) for k in range(4)]; sph((0,-.06,0),(.16,.1,.16),laiton(),e,seg=8)
+    for x in(-L/2-.2,L/2+.2): cyl((x,W/2,S-.3),.14,.14,.5,fonte(),b,rot=(0,90,0))
+    pl(b,(0,W-.05,S+H_/2),(L,.1,H_),teinte(A_,.7),n=1,wob=0); [pl(b,(s*(L/2-.05),W/2,S+H_/2),(.1,W,H_),teinte(A_,.8),n=1,wob=0) for s in(-1,1)]
+    # le flanc : panneaux, filets, fenêtres à rideaux, et la porte au milieu
+    for s in(-1,1):
+        x0,x1=.85,L/2; m=s*(x0+x1)/2; l=x1-x0
+        pl(b,(m,.0,S+.62),(l,.12,1.24),A_,n=1,wob=0); pl(b,(m,-.05,S+1.27),(l,.14,.1),or_,n=1,wob=0); pl(b,(m,.02,S+2.02),(l,.06,1.5),teinte(A_,.8),n=1,wob=0); pl(b,(m,.0,S+2.98),(l,.14,.64),'#33262c',n=1,wob=0)
+        for i in range(3):
+            x=s*(1.62+1.5*i); arche(b,x,S+2.2,.5,S+1.42,cadre=CREME,n=5,force=1.); pl(b,(x,-.08,S+.64),(1.1,.06,.72),teinte(A_,1.25),n=1,wob=0)
+            for t in(-1,1): poly([(t*.48,.5),(t*.48,-.75),(t*.3,-.4),(t*.06,.5)],.03,mat('#6a3a34',.95),b,loc=(x,-.13,S+2.2),bevel=0)
+        pl(b,(s*.95,-.08,S+1.45),(.2,.26,2.9),or_,n=1,wob=0); lanterne(b,(s*1.0,-.42,S+2.35),1.5,0); tube([(s*.8,-.3,S+.1),(s*.8,-.3,S+1.3)],.045,laiton(),b,res=1)
+        pl(b,(s*(L/2),-.02,S+H_/2),(.2,.2,H_),or_,n=1,wob=0)
+    box((0,.9,S+1.4),(1.7,.05,2.8),lueur('#ffcf8a',1.1),b,bevel=0); pl(b,(0,.45,S+.02),(1.7,1.,.06),'#8a3d34',n=1,wob=0); pl(b,(0,-.05,S+2.95),(2.1,.2,.7),or_,n=1,wob=0)
+    texte(b,'EXPRESS',(-3.15,-.09,S+2.96),.42,'#ffc56a',larg=3.6,emit=1.2); texte(b,'DU DÉSERT',(3.15,-.09,S+2.96),.42,'#ffc56a',larg=3.6,emit=1.2); texte(b,'1',(0,-.17,S+2.95),.46,'#4a2a26')
+    # le toit bombé et son lanterneau éclairé
+    N=10
+    for i in range(N): a=(i+.5)/N; y=-.35+(W+.7)*a; z=S+H_+.75*(1-(2*a-1)**2); pl(b,(0,y,z),(L+.7,(W+.7)/N*1.1,.12),['#3f4f55','#4a5a5e'][i%2],n=1,rot=(math.degrees(math.atan(-4*.75*(2*a-1)/(W+.7))),0,0),wob=0)
+    pl(b,(0,-.36,S+H_+.02),(L+.8,.14,.2),or_,n=1,wob=0); box((0,W/2,S+H_+.98),(L-1.2,1.7,.55),lueur('#d98a3a',.7),b,bevel=0); pl(b,(0,W/2,S+H_+1.3),(L-.7,2.2,.12),'#3f4f55',n=1,wob=0); [pl(b,(-L/2+.6+(L-1.2)/9*i,W/2,S+H_+.98),(.14,1.8,.56),A_,n=1,wob=0) for i in range(10)]
+    return r
+def marchepied():
+    """l'escalier du quai à la porte de la voiture, et son tapis ; on monte vers +Y"""
+    r=base('marchepied'); b=r.body
+    for i in range(5): pl(b,(0,-1.1+.48*i,.14+.28*i),(2.5,.5,.1),PLANCHES[i%3],n=1); pl(b,(0,-1.32+.48*i,.02+.28*i),(2.4,.06,.26),teinte(PLANCHES[1],.7),n=1); pl(b,(0,-1.1+.48*i,.2+.28*i),(1.3,.5,.03),'#8a3d34',n=1); pl(b,(0,-1.36+.48*i,.05+.28*i),(1.3,.03,.3),'#7a342c',n=1)
+    pl(b,(0,-2.6,.05),(1.3,2.6,.03),'#8a3d34',n=4)
+    for s in(-1,1):
+        poly([(-1.35,0),(1.1,0),(1.1,1.3)],.1,mat(teinte(PLANCHES[0],.8),.9),b,loc=(s*1.25,0,0),rot=(0,0,90),bevel=0)
+        for y,z in((-1.3,0),(1.05,1.3)): tube([(s*1.25,y,z),(s*1.25,y,z+1.)],.06,laiton(),b,res=1); sph((s*1.25,y,z+1.06),(.11,.11,.11),laiton(),b,seg=8)
+        tube([(s*1.25,-1.3,.95),(s*1.25,-.1,1.35),(s*1.25,1.05,2.25)],.05,mat('#8a3d34',.9),b,res=3)
+    return r
+def semaphore():
+    r=base('semaphore'); b=r.body; tube([(0,0,0),(0,0,6.2)],[.13,.08],mat(CREME,.85),b,res=2); pl(b,(0,0,.3),(.5,.5,.6),fonteC(),n=1)
+    for z,a,c in((5.6,-38,'#94503c'),(4.4,0,PEINT['ocre'])): e=empty('bras',b,(0,-.14,z),(0,a,0)); pl(e,(.95,0,0),(1.9,.06,.34),c,n=1); pl(e,(1.5,-.04,0),(.16,.04,.36),CREME,n=1); sph((-.22,-.02,0),(.15,.08,.15),lueur('#7fd08a' if a else '#ffb24a',1.6),e,seg=10)
+    [pl(b,(0,.16,.5+.42*i),(.42,.05,.05),fonteC(),n=1) for i in range(11)]; sph((0,0,6.3),(.14,.14,.2),laiton(),b,seg=8); return r
 def enseigne(kind):
     """pendue à une potence, perpendiculaire à la rue : la seule chose qu'on lit de loin. Le mur est à y=0."""
     r=base('ens'); b=r.body; F=fonte(); tube([(0,.05,.75),(0,-1.45,.75)],.05,F,b,res=2); tube([(0,.05,.2),(0,-.5,.5),(0,-.95,.72)],.03,F,b,res=2); sph((0,-1.5,.75),(.07,.07,.07),laiton(),b,seg=8)
@@ -256,13 +346,13 @@ def place():
         for j in range(n): a=i*(n+1)+j; f.append((a,a+n+1,a+n+2,a+1))
     link(mesh(v,f),mat('#94603f',.95,scale=1.5),r.body); [sph((Q.uniform(-5,5),Q.uniform(-5,5),-.01),(.08,.07,.04),mat(TERRE[k%5],.95),r.body,seg=6) for k in range(14)]; return r
 def desert():
-    """300 m de sable autour du village : plat sous les maisons, un fossé pour la voie (x=41,65), des dunes au loin"""
+    """300 m de sable autour du village : plat sous les maisons, des dunes au loin"""
     from mathutils import noise as Z_
     r=base('desert'); v=[];f=[]; X=[-150,-110,-80,-62,-50,-40,-28,-16,-4,8,20,32,36.6,37.4,46,48,56,66,80,96,115,135,160,200]; Y=[-190,-150,-120,-95,-75,-60,-48,-36,-24,-12,0,12,24,36,48,60,75,95,120,150,190]
     for x in X:
         for y in Y:
             d=max(0,max(abs(y)-46,x-50,-x-46)); z=-.32+min(1,d/45)*(1.6*Z_.noise(Vector((x*.03,y*.03,2)))+.5*Z_.noise(Vector((x*.09,y*.09,5))))+.02*max(0,x-90)
-            if 37<x<47: z=-1.95
+            if 36<x<60 and abs(y)<62: z=-.32
             v.append((x,y,z))
     n=len(Y)
     for i in range(len(X)-1):
@@ -470,7 +560,7 @@ def rayon():
             x+=w+q.uniform(.03,.12)
     # tout en haut : le dernier chapeau du chef, bien trop grand
     lathe([(.0005,.38),(.2,.36),(.24,.1),(.27,.03),(.52,.0),(.52,-.02),(.0005,-.02)],mat('#5a4436',.9),b,loc=(1.2,-.3,2.4),seg=20); return r
-OBJ={'saloon':(saloon,9000),'battant':(battant,500),'sherif':(sherif,8000),'pompes':(pompes,8000),'banque':(banque,8500),'magasin':(magasin,8500),'hotel':(hotel,8500),'barbier':(barbier,6500),'maison':(maison,6000),'ecurie':(ecurie,7500),'eglise':(eglise,7500),'gare':(gare,9000),
+OBJ={'saloon':(saloon,9000),'battant':(battant,500),'sherif':(sherif,8000),'pompes':(pompes,8000),'banque':(banque,8500),'magasin':(magasin,8500),'hotel':(hotel,8500),'barbier':(barbier,6500),'maison':(maison,6000),'ecurie':(ecurie,7500),'eglise':(eglise,7500),'gare':(gare,9000),'grande_gare':(grande_gare,9000),'voiture_express':(voiture_express,5000),'marchepied':(marchepied,900),'semaphore':(semaphore,900),
  'rue':(rue,5500),'place':(place,2000),'desert':(desert,1000),'trottoir':(trottoir,350),'palissade':(palissade,300),'quai':(quai,420),'abreuvoir':(abreuvoir,1500),'attache':(attache,700),'tonneau':(tonneau,900),'caisses':(caisses,900),'foin':(foin,1200),'chariot':(chariot,3500),'bagages':(bagages,1800),'chateau_eau':(chateau_eau,3500),'fanal':(fanal,1200),
  'mur':(mur,420),'mur_fenetre':(lambda:mur('fenetre'),560),'mur_porte':(lambda:mur('porte'),420),'parquet':(parquet,560),'applique':(applique,700),'comptoir':(comptoir,1100),'etagere':(etagere,3000),'tabouret':(tabouret,600),'table_1':(lambda:table(1),2600),'table_2':(lambda:table(2),2400),'piano':(piano,2600),'ratelier':(ratelier,2200),'lustre':(lustre,1500),
  'cellule':(cellule,2200),'cellule_ouverte':(lambda:cellule(True),2000),'bureau':(bureau,2600),'avis':(avis,3200),'poele':(poele,1500),'cercueil':(cercueil,700),'cercueil_ouvert':(lambda:cercueil(True),1100),'treteaux':(treteaux,1100),'couronne':(couronne,2200),'guichet':(guichet,1800),'or':(sacs,1500),'rayon':(rayon,3500)}

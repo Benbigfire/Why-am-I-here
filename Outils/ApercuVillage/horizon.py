@@ -2,7 +2,9 @@
 import math
 def pose_tout(pose, S, J, D):
     if S == 0:
-        for n, y in (('train_voiture_fermee', 0), ('train_wagon_plat', -1091), ('train_wagon_foin', -2091), ('train_wagon_prison', -3182), ('train_tender', 936), ('train_locomotive', 1833)): pose(n, 4165, y, -169, 90, 1.3)
+        for k in range(3): pose('western_voiture_express', 3860, -1130 - 1180 * k, -20, 180)
+        for n, y in (('train_tender', 936), ('train_locomotive', 1833)): pose(n, 4165, y - 1130, -20, 90, 1.3)
+        for i in range(7): k = (i + .4) / 7; pose('train_volute', 4165 + 300 * k * k + 60 * math.sin(i * 2.4) * k, 703 + 360, -20 + 910 + 816 * k, 90 + i * 77, max(.02, 1.7 * math.sin(math.pi * k ** .6)))
         for x, y, yaw in J['portes']:
             s = 1 if y > 0 else -1
             if S == 0: pass

@@ -76,7 +76,7 @@ for i in range(6): pose('train_' + NOMS[i], 0, REAR[i] + LONG[i] / 2, RAIL)
 for i in range(1, 6): pose('train_passerelle', 0, REAR[i] - 45, min(TOP[i - 1], TOP[i]))
 for mod, top, d, l, z in (('_2', REAR[1], 1, 290, 0), ('_3', REAR[2], 1, 215, 215), ('', REAR[2] + 1092, -1, 480, 0), ('_4', REAR[4], 1, 180, 0), ('_5', REAR[5], 1, 325, 130)): pose('train_rampe' + mod, 185, top - d * l / 2, z, d * 90)
 pose('train_tender', 0, HALF + 312, RAIL, rigide=True); pose('train_locomotive', 0, HALF + 949, RAIL, rigide=True)
-pose('train_coffre_fort', -190, REAR[3] + 205, 0, 152, 1.); pose('train_levier', 60, HALF - 170, 380, 180, 1.); pose('train_dynamite', 255, -HALF + 90, 0, 180, 1.)
+pose('train_coffre_fort', -190, REAR[3] + 45, 0, 152, 1.); pose('train_levier', 262, HALF - 62, 380, 180, 1.); pose('train_dynamite', 255, -HALF + 90, 0, 180, 1.)
 q = random.Random(5)
 for n, x, dy, k in (('guerrier', 0, 0, 0), ('mage', -120, -190, 0), ('bandit_revolver', -60, 420, 180), ('bandit_fusil', 120, 640, 180), ('bandit_dynamite', -100, -560, 0)):
     y = HY + dy; i = max(j for j in range(6) if y >= REAR[j] - 1) if y > REAR[0] else 0

@@ -134,6 +134,13 @@ bool UArcTrain::InStation(const UObject* WorldContext)
 	return G && AArcArena::IsTrain() && G->TrainOrder.bStation && Arc::Now(W) >= Drive(W).Settled();
 }
 
+float UArcTrain::Showing(const UObject* WorldContext)
+{
+	const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	return G && AArcArena::IsTrain() && G->TrainOrder.bStation ? ArcTrain::Showing(Arc::Now(W) - Drive(W).Settled()) : 0.f;
+}
+
 float UArcTrain::Opening(const UObject* WorldContext)
 {
 	const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
@@ -229,7 +236,7 @@ void UArcTrain::BuildCars()
 	StationHook = Hook(this, FVector::ZeroVector, 0.f);
 	if (!UArcModel::Build(Own, Hook(StationHook, FVector(HalfWide, 0, RailZ), 90.f), TEXT("gare_quai"), Size))
 		Arc::AddPart(Own, StationHook, TEXT("Cube"), FVector(HalfWide + QuayDeep * 0.5f, 0, -20.f), FVector(QuayDeep / 100.f, QuayHalf / 50.f, 0.4f), FRotator::ZeroRotator, FLinearColor(0.25f, 0.16f, 0.1f));
-	UArcModel::Build(Own, Hook(StationHook, FVector(HalfWide + QuayDeep + 30.f, 0, 0), 90.f), TEXT("gare_maison"), Size);
+	UArcModel::Build(Own, Hook(StationHook, FVector(HalfWide + QuayDeep + 10.f, 0, 0), 180.f), TEXT("western_grande_gare"), 1.f); // la même qu'au village
 	CallHook = Hook(this, FVector::ZeroVector, 0.f);
 	UArcModel::Build(Own, Hook(CallHook, FVector(HalfWide + 190.f, 0, RailZ), 90.f), TEXT("gare_annonce"), Size);
 	for (USceneComponent* H : { StationHook.Get(), CallHook.Get() }) H->SetVisibility(false, true);

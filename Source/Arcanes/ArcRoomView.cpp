@@ -185,13 +185,21 @@ void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, fl
 	GameCenter = Center;
 	GameDist = Dist;
 	GamePitch = Pitch;
-	const float Far = bPlaced ? UArcTrain::Opening(World) : 0.f;
-	if (Far <= 0.f) return;
+	if (!bPlaced) return;
+	auto Toward = [this](const FVector& To, float InPitch, float InYaw, float Share)
+	{
+		const FVector At = FMath::Lerp(Eye(), To, Share);
+		Pitch = FMath::Lerp(Pitch, InPitch, Share);
+		Yaw = FMath::Lerp(Yaw, InYaw, Share);
+		Center = At + Turned().Vector() * Dist;
+	};
 	// le départ du train : vu de loin, tout entier dans sa courbe, puis la caméra revient sur les héros
-	const FVector At = FMath::Lerp(Eye(), FVector(ArcTrain::OpenX, ArcTrain::OpenY, ArcTrain::OpenZ), Far);
-	Pitch = FMath::Lerp(Pitch, ArcTrain::OpenPitch, Far);
-	Yaw = FMath::Lerp(Yaw, ArcTrain::OpenYaw, Far);
-	Center = At + Turned().Vector() * Dist;
+	const float Far = UArcTrain::Opening(World);
+	if (Far > 0.f) Toward(FVector(ArcTrain::OpenX, ArcTrain::OpenY, ArcTrain::OpenZ), ArcTrain::OpenPitch, ArcTrain::OpenYaw, Far);
+	// l'arrivée en gare : le bâtiment entier, avec le train devant
+	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
+	const float Show = UArcTrain::Showing(World);
+	if (G && Show > 0.f) Toward(FVector(ArcTrain::ShowX, G->TrainOrder.QuayY + ArcTrain::ShowY, ArcTrain::ShowZ), ArcTrain::ShowPitch, ArcTrain::ShowYaw, Show);
 }
 
 void FArcRoomView::Follow(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds)

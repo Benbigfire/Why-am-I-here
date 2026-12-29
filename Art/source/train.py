@@ -688,7 +688,7 @@ def wagon_betail():
 # ---------------------------------------------------------------- LA GARE : un quai à la hauteur des planchers, le bord des wagons à y=0, il s'étend vers +y
 QUAI_L=4000/130; QUAI_P=1000/130
 def quai():
-    r=base('quai'); b=r.body; q=random.Random(77); L=QUAI_L; P=QUAI_P; n=round(L/.6); w=L/n
+    GARE_L=10.1; r=base('quai'); b=r.body; q=random.Random(77); L=QUAI_L; P=QUAI_P; n=round(L/.6); w=L/n
     for i in range(n): x=-L/2+w*(i+.5); planche(b,(x,P/2+.04,SOL-.05+q.uniform(-.01,.01)),(w-.03,P-.06+q.uniform(-.05,.08),.13),q.choice(PLANCHES),q)
     box((0,.1,SOL-.22),(L,.2,.22),mat(BORD2,.8,scale=3),b,bevel=.04); box((0,.02,SOL-.02),(L+.04,.12,.12),laiton(),b,bevel=.03)
     for i in range(9): x=-L/2+.4+(L-.8)*i/8; [box((x,y,.45),(.3,.3,1.5),mat('#4a3429',.9,scale=3),b,bevel=.04,wob=.03) for y in(.35,P-.3)]
@@ -697,14 +697,14 @@ def quai():
         for z in(.45,.86): planche(b,(s*(L/2-.12),P/2+.2,SOL+z),(.07,P-.7,.18),BORD,q)
     for i in range(12):
         x=-L/2+.2+(L-.4)*i/11
-        if abs(x)<5.2: continue
+        if abs(x)<GARE_L: continue
         box((x,P-.12,SOL+.5),(.16,.16,1.02),mat(BORD2,.85,scale=3),b,bevel=.035)
-    for s in(-1,1): [planche(b,(s*(L/4+2.6),P-.12,SOL+z),(L/2-5.3,.07,.18),BORD,q) for z in(.45,.86)]
-    for x in(-12.6,-7.2,7.2,12.6): tube([(x,P-.5,SOL),(x,P-.5,SOL+2.5),(x,P-.85,SOL+2.75)],.07,fonte(),b); lanterne(b,(x,P-.95,SOL+2.42),1.35,0) # lanternes
+    for s in(-1,1): [planche(b,(s*(L/2+GARE_L)/2,P-.12,SOL+z),(L/2-GARE_L-.1,.07,.18),BORD,q) for z in(.45,.86)]
+    for x in(-14.7,-10.7,10.7,14.7): tube([(x,P-.5,SOL),(x,P-.5,SOL+2.5),(x,P-.85,SOL+2.75)],.07,fonte(),b); lanterne(b,(x,P-.95,SOL+2.42),1.35,0) # lanternes
     # malles oubliées, dont une qui s'est assise pour attendre
-    for x,y,s,c in((-9.6,P-.7,.8,LEATH),(-9.,P-.75,.6,'#6a5a3a'),(-9.5,P-.7,.5,'#5a3030')): z=SOL+(0 if s!=.5 else .8*.62); box((x,y,z+s*.31),(s*1.3,s*.8,s*.6),mat(c,.8,scale=3),b,bevel=.06,wob=.03); [box((x+t*s*.4,y,z+s*.31),(.07,s*.84,s*.64),laiton(),b,bevel=.015) for t in(-1,1)]
-    planche(b,(9.8,P-.6,SOL+.45),(2.4,.5,.09),PLANCHES[2],q); planche(b,(9.8,P-.32,SOL+.85),(2.4,.07,.3),PLANCHES[1],q,rot=(-8,0,0)); [box((9.8+x,P-.6,SOL+.22),(.1,.42,.44),fonte(),b,bevel=.03) for x in(-1,1)]
-    m=empty('malle',b,(9.4,P-.6,SOL+.5)); box((0,0,.2),(.62,.36,.4),mat('#7a4a2c',.8,scale=3),m,bevel=.05); [sph((sx*.12,-.2,.27),(.06,.03,.075),mat('#f0e6cc',.5),m,seg=10) for sx in(-1,1)]; [sph((sx*.12+.01,-.225,.27),(.022,.014,.03),void(),m,seg=8) for sx in(-1,1)]; [tube([(sx*.16,-.15,.02),(sx*.16,-.34,.0),(sx*.16,-.36,-.3)],.035,mat('#5a3826',.7),m) for sx in(-1,1)]; lathe([(.2,0),(.13,.03),(.12,.16),(.0005,.17)],mat('#2f2630',.9),m,loc=(0,0,.4),seg=14)
+    for x,y,s,c in((-12.8,P-.7,.8,LEATH),(-12.2,P-.75,.6,'#6a5a3a'),(-12.7,P-.7,.5,'#5a3030')): z=SOL+(0 if s!=.5 else .8*.62); box((x,y,z+s*.31),(s*1.3,s*.8,s*.6),mat(c,.8,scale=3),b,bevel=.06,wob=.03); [box((x+t*s*.4,y,z+s*.31),(.07,s*.84,s*.64),laiton(),b,bevel=.015) for t in(-1,1)]
+    planche(b,(12.7,P-.6,SOL+.45),(2.4,.5,.09),PLANCHES[2],q); planche(b,(12.7,P-.32,SOL+.85),(2.4,.07,.3),PLANCHES[1],q,rot=(-8,0,0)); [box((12.7+x,P-.6,SOL+.22),(.1,.42,.44),fonte(),b,bevel=.03) for x in(-1,1)]
+    m=empty('malle',b,(12.3,P-.6,SOL+.5)); box((0,0,.2),(.62,.36,.4),mat('#7a4a2c',.8,scale=3),m,bevel=.05); [sph((sx*.12,-.2,.27),(.06,.03,.075),mat('#f0e6cc',.5),m,seg=10) for sx in(-1,1)]; [sph((sx*.12+.01,-.225,.27),(.022,.014,.03),void(),m,seg=8) for sx in(-1,1)]; [tube([(sx*.16,-.15,.02),(sx*.16,-.34,.0),(sx*.16,-.36,-.3)],.035,mat('#5a3826',.7),m) for sx in(-1,1)]; lathe([(.2,0),(.13,.03),(.12,.16),(.0005,.17)],mat('#2f2630',.9),m,loc=(0,0,.4),seg=14)
     return r
 def gare():
     """La petite gare : un auvent, une porte, un guichet où le guichetier est un crâne qui n'a jamais vu passer un train à l'heure. Origine au sol du quai, au milieu de la façade ; elle regarde vers -y."""

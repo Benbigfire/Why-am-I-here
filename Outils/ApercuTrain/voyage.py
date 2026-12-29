@@ -85,7 +85,7 @@ for i, (n, rear, long_, top, etage, _) in enumerate(WAGONS):
 for n, x, y, z, d, haut in RAMPES: c = min((r + l / 2 for _, r, l, *_ in WAGONS), key=lambda c: abs(c - y)); pose(n, x, y, z, d * 90, rigide=c)
 pose('train_tender', 0, TENDER, RAIL, rigide=TENDER); pose('train_locomotive', 0, LOCO, RAIL, rigide=LOCO)
 pose('train_coffre_fort', LEV[3], COFFRE, 0, 152, 1.); pose('train_levier', LEV[0], LEV[1], LEV[2], 180, 1., rigide=HALF - 455); pose('train_dynamite', -400, -HALF + 90, 0, 180, 1.)
-if GARE is not None: pose('gare_quai', 520, GARE, RAIL); pose('gare_maison', 520 + 1000 + 30, GARE, 0, 90, 1.3); pose('gare_annonce', 520 + 190, GARE + 3600, RAIL, 90, 1.3)
+if GARE is not None: pose('gare_quai', 520, GARE, RAIL); pose('western_grande_gare', 520 + 1000 + 10, GARE, 0, 180, 1.); pose('gare_annonce', 520 + 190, GARE + 3600, RAIL, 90, 1.3)
 q = random.Random(5)
 for n, x, dy, k in (('guerrier', 0, 0, 0), ('mage', -220, -190, 0), ('bandit_revolver', -160, 420, 180), ('bandit_fusil', 320, 640, 180), ('bandit_dynamite', -200, -560, 0)):
     y = HY + dy; w = max([w for w in WAGONS if y >= w[1] - 1] or WAGONS[:1], key=lambda w: w[1]); z = w[3] or (380 if w[4] and x > -60 and HZ > 300 else 0)

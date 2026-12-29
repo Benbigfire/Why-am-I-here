@@ -246,6 +246,18 @@ namespace ArcTrain
 	}
 	constexpr float OpenX = -4200.f, OpenY = -9000.f, OpenZ = 2300.f, OpenYaw = 52.f, OpenPitch = 12.f; // l'oeil : près de la queue, il regarde vers l'avant
 
+	// ----- L'arrivée en gare : la caméra recule pour montrer la gare entière, puis revient -----
+	constexpr float ShowBefore = 2.8f, ShowIn = 1.9f, ShowHold = 2.6f, ShowOut = 1.8f; // secondes : le mouvement commence ShowBefore avant l'arrêt
+	constexpr float ShowTime = ShowIn + ShowHold + ShowOut - ShowBefore;               // et finit tant de temps après
+	/** 1 : toute la gare ; 0 : vue du jeu. Since : depuis l'arrêt complet, négatif avant. */
+	inline float Showing(double Since)
+	{
+		const double T = Since + ShowBefore;
+		const float K = float(std::fmax(0.0, std::fmin(1.0, std::fmin(T / ShowIn, (ShowIn + ShowHold + ShowOut - T) / ShowOut))));
+		return K * K * (3.f - 2.f * K);
+	}
+	constexpr float ShowX = -2900.f, ShowY = -1150.f, ShowZ = 1050.f, ShowYaw = 14.f, ShowPitch = 6.f; // l'oeil, Y depuis le milieu du quai
+
 	// ----- Les panneaux au-dessus des toits -----
 	constexpr float SignEvery = 9.f * Speed, SignSpread = 2.2f * Speed; // un toutes les 9 s environ à vitesse de croisière
 	constexpr float SignWarn = 1.7f;              // la bande rouge apparaît sur les toits ce temps-là avant qu'il atteigne le premier

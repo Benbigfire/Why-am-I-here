@@ -82,6 +82,8 @@ public:
 	static bool InStation(const UObject* WorldContext);
 	/** 1 : plan éloigné du départ ; 0 : vue du jeu. */
 	static float Opening(const UObject* WorldContext);
+	/** 1 : la gare entière à l'image, quand le train y arrive ; 0 : vue du jeu. */
+	static float Showing(const UObject* WorldContext);
 	/** Ce que fera le levier si on le tire maintenant. */
 	static EArcTrainNotch Next(EArcTrainNotch Now);
 	static const TCHAR* Verb(EArcTrainNotch To);

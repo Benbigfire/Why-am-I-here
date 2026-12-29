@@ -127,6 +127,7 @@ private:
 
 	int32 TrainWave = 0;
 	int32 TrainRiders = 0;      // cavaliers encore à venir dans cette vague
+	bool bTrainCards = false;   // à cet arrêt, chacun a déjà choisi sa carte
 	int32 TrainCarts = 0;       // et chariots
 	int32 TrainStop = 0;        // gare : 0 aucune, 1 demandée, 2 le train freine, 3 à quai
 	double TrainShut = 0.0;     // quand ranger le marchand laissé derrière

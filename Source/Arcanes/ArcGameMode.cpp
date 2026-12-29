@@ -1365,19 +1365,21 @@ void AArcGameMode::UpdateStation()
 		G->PhaseEnd = NextPhase;
 		const float Y = G->TrainOrder.QuayY;
 		AArcArena::SetQuay(W, true, Y);
-		AArcShop::OpenAt(W, FVector(ArcTrain::HalfWide + 600.f, Y, 0.f), TrainWave / TrainLegs + TrainReturn);
+		AArcShop::OpenAt(W, FVector(ArcTrain::HalfWide + 520.f, Y, 0.f), TrainWave / TrainLegs + TrainReturn);
 		// quelques caisses à briser, aux deux bouts du quai
 		const struct { float X, Y; EArcCasse Kind; } Goods[] = { { 860.f, -1500.f, EArcCasse::Caisse }, { 830.f, -1360.f, EArcCasse::Tonneau }, { 700.f, -1490.f, EArcCasse::Tonneau }, { 850.f, 1380.f, EArcCasse::Caisse }, { 860.f, 1530.f, EArcCasse::Caisse }, { 720.f, 1500.f, EArcCasse::Tonneau } };
 		for (const auto& C : Goods) AArcCasse::Spawn(W, FVector(ArcTrain::HalfWide + C.X, Y + C.Y, 0.f), 180.f + FMath::FRandRange(-20.f, 20.f), C.Kind, 2);
 		G->MulticastAnnounce(bTrainOver ? TEXT("Terminus") : TEXT("Arrêt en gare"), TEXT("Le marchand est sur le quai"), FLinearColor(1.f, 0.85f, 0.4f));
-		for (AArcHero* H : Heroes())
-		{
-			H->Heal(H->GetMaxHealth());
-			H->ServerLevelUp(); // le jeu s'arrête, chacun choisit sa carte
-		}
+		for (AArcHero* H : Heroes()) H->Heal(H->GetMaxHealth());
+		bTrainCards = false;
 		return;
 	}
 	const double Left = NextPhase - T;
+	if (!bTrainCards && Left < StationStay - ArcTrain::ShowTime)
+	{
+		bTrainCards = true;
+		for (AArcHero* H : Heroes()) H->ServerLevelUp(); // la gare s'est montrée ; le jeu s'arrête et chacun choisit sa carte
+	}
 	if (!bTrainOver && Left < 7.0 && Left + GetWorld()->GetDeltaSeconds() >= 7.0) G->MulticastAnnounce(TEXT("En voiture !"), TEXT("Le train repart"), FLinearColor(1.f, 0.75f, 0.4f));
 	if (Left > 0.0) return;
 	TrainStop = 0;

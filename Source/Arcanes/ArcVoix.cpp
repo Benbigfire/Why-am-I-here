@@ -193,7 +193,7 @@ namespace ArcVoix
 			Min = 1.4f; Max = 2.8f; return Mood == B::Ciel ? TEXT("dragon_aile") : nullptr;
 		case K::BanditRevolver:
 		case K::BanditFusil:
-		case K::BanditDynamite: Min = 6.f; Max = 16.f; return TEXT("bandit_parole");
+		case K::BanditDynamite: Min = 6.f; Max = 16.f; return FMath::FRand() < 0.5f ? TEXT("bandit_parole") : TEXT("bandit_rire"); // peu de menaces enregistrées : il ricane aussi
 		default: Min = Max = 5.f; return nullptr;
 		}
 	}

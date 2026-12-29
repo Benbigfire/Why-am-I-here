@@ -129,6 +129,8 @@ private:
 	void BuildLighting();
 	void ApplyLight();
 	void SpawnWaters();
+	/** Serveur : les caisses et les vases des salles de combat. */
+	void SpawnBreaks();
 
 	/** Le dessous des pavés, salle par salle. */
 	UPROPERTY()
@@ -141,6 +143,7 @@ private:
 	/** Ce qu'on ne voit que depuis une salle. */
 	TMultiMap<int32, TWeakObjectPtr<USceneComponent>> RoomViews;
 	TWeakObjectPtr<class UArcGalerie> Galerie;
+	TWeakObjectPtr<class UArcVivant> Vivant; // cages et mouches
 	int32 ShownRoom = -1;
 	float SortWait = 0.f;
 

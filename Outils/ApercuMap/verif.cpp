@@ -4,6 +4,7 @@
 //   ./verif json 12 1       écrit la map de graine 12, étage 1 (puis, pour essayer un autre angle de caméra : 46 0)
 #include "ArcMapCore.h"
 #include "ArcCouchFrame.h"
+#include "ArcCasseCore.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -18,6 +19,9 @@ static void Json(const FMap& M, ArcCouchFrame::FAngle View)
 {
 	printf("{\"items\":[");
 	for (size_t i = 0; i < M.Items.size(); ++i) { const FItem& I = M.Items[i]; printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%d,%d]", i ? ",\n" : "", I.Name, I.X, I.Y, I.Z, I.Yaw, I.SX, I.SY, I.SZ, int(I.Tint), I.Room == ByPlace ? M.RoomAt(I.X, I.Y) : I.Room); }
+	for (const FBreak& B : M.Breaks) printf(",\n[\"%s\",%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,0,%d]", ArcCasse::Of(B.Kind).Name, B.X, B.Y, B.Z, B.Yaw, ArcCasse::Scale, ArcCasse::Scale, ArcCasse::Scale, M.RoomAt(B.X, B.Y));
+	for (const FHang& H : M.Hangs) printf(",\n[\"cage_%d\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,0,%d]", H.Model, H.X, H.Y, H.Z, H.Yaw, H.Scale, H.Scale, H.Scale, M.RoomAt(H.X, H.Y));
+	for (const FPt& P : M.Flies) for (int i = 0; i < 3; ++i) { const ArcCasse::FBit F = ArcCasse::Fly(i, P.X + i, 0); printf(",\n[\"mouche\",%.1f,%.1f,%.1f,%.1f,1,1,1,0,%d]", P.X + F.P.X, P.Y + F.P.Y, M.FloorAt(P.X, P.Y) + F.P.Z, F.Turn, M.RoomAt(P.X, P.Y)); }
 	printf("],\n\"cells\":[");
 	for (int i = 0; i < N; ++i) { printf("%s\"", i ? "," : ""); for (int j = 0; j < N; ++j) putchar(" .~="[int(M.Cells[i][j])]); printf("\""); }
 	printf("],\n");
@@ -83,11 +87,14 @@ int main(int Argc, char** Argv)
 	const int First = Argc > 2 ? atoi(Argv[2]) : 0;
 	std::mt19937 Rg(First + 1);
 	auto U = [&](float A, float B) { return A + (B - A) * (Rg() / 4294967296.f); };
-	int Spots = 0, Caches = 0, Walks = 0, Stuck = 0, Steps = 0, StuckOld = 0, Bad = 0; double WetK[5] = {}; double Area = 0, Wet = 0, Time = 0, MaxT = 0; size_t MaxW = 0, MaxI = 0, MaxF = 0;
+	int Broken = 0, BadB = 0, Few = 0, Cages = 0, Turds = 0; int Spots = 0, Caches = 0, Walks = 0, Stuck = 0, Steps = 0, StuckOld = 0, Bad = 0; double WetK[5] = {}; double Area = 0, Wet = 0, Time = 0, MaxT = 0; size_t MaxW = 0, MaxI = 0, MaxF = 0;
 	for (int s = First; s < First + Count; ++s)
 	{
 		FMap M; Generate(M, s, 1 + s % 5);
 		for (float X = -Half + 50; X < Half; X += 100) for (float Y = -Half + 50; Y < Half; Y += 100) { Area += M.At(X, Y) != ECell::Vide; Wet += M.At(X, Y) == ECell::Eau; WetK[s % 5] += M.At(X, Y) == ECell::Eau; }
+		// chaque salle de combat a ses objets à briser (sinon il manquerait des pièces), jamais sur un départ de monstre ni dans l'eau
+		{ int Per[Rooms] = {}; for (const FBreak& B : M.Breaks) { const float R = ArcCasse::Of(B.Kind).R; ++Per[M.RoomAt(B.X, B.Y)]; ++Broken; if (!M.Free(B.X, B.Y, R) || M.At(B.X, B.Y) != ECell::Sol) ++BadB; for (const FPt& S : M.Spawns) BadB += std::hypot(S.X - B.X, S.Y - B.Y) < R + 100; for (int k = 0; k < Rooms; ++k) BadB += std::hypot(M.Enter[k].X - B.X, M.Enter[k].Y - B.Y) < R + 120; }
+			for (int k = 0; k < Fights; ++k) { if (Per[k] < 5) { ++Few; printf("graine %d salle %d : %d objets a briser\n", s, k, Per[k]); } } Cages += int(M.Hangs.size()); Turds += int(M.Flies.size()); }
 		MaxW = std::max(MaxW, M.Water.size()); MaxI = std::max(MaxI, M.Items.size()); MaxF = std::max(MaxF, M.Fires.size());
 		for (float X = -Half; X < Half; X += 40) for (float Y = -Half; Y < Half; Y += 40) if (M.Free(X, Y, 34)) { ++Spots; Caches += Hidden(M, { X, Y }); }
 		// marches : jamais plus de 30 cm d'un pas de 20 cm à l'autre là où l'on tient debout
@@ -121,5 +128,6 @@ int main(int Argc, char** Argv)
 	printf("marches trop hautes : %d\n", Steps);
 	printf("torse du heros cache a la camera : %.2f %% des places\n", 100.0 * Caches / Spots);
 	printf("au plus : %zu plans d'eau, %zu elements de decor, %zu braseros\n", MaxW, MaxI, MaxF);
-	return Stuck || Bad || Steps;
+	printf("objets a briser : %d, mal places : %d, salles qui en manquent : %d ; cages : %d ; nuees de mouches : %d\n", Broken, BadB, Few, Cages, Turds);
+	return Stuck || Bad || Steps || BadB || Few;
 }

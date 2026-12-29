@@ -63,6 +63,12 @@ namespace ArcMap
 	/** Place contre la face d'un mur, tournée vers la salle : le balcon et les toiles du peintre. */
 	struct FCanvas { float X = 0, Y = 0, Yaw = 180, Z = 0; };
 
+	/** Objet à briser, rangé contre un mur. Kind : ArcCasse::EKind (ArcCasseCore.h). */
+	struct FBreak { float X, Y, Z, Yaw; int Kind; };
+	/** Cage pendue au plafond, devant le mur du fond : elle ne passe devant personne. Z : son crochet. Model : 1 ou 2. */
+	struct FHang { float X, Y, Z, Yaw, Scale; int Model; };
+	constexpr float CageTall = 360.f, CageH = 136.f; // du crochet au toit de la cage, puis jusqu'en bas (Art/source/casse.py)
+
 	struct FMap
 	{
 		ECell Cells[N][N];
@@ -83,6 +89,9 @@ namespace ArcMap
 		std::vector<FPt> WaterSpawns;  // vide là où il n'y a que des fontaines
 		std::vector<FRect> Ground, Water, Bridges;
 		std::vector<FRamp> Ramps;
+		std::vector<FBreak> Breaks;    // caisses, tonneaux, vases, urnes : dans les salles de combat seulement
+		std::vector<FHang> Hangs;
+		std::vector<FPt> Flies;        // étrons autour desquels tournent des mouches (déjà dans Items)
 		FGate Gates[Rooms - 1];
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
 		FPt Prize[Rooms];              // où tombe le butin de chaque salle, sur le chemin de sa porte

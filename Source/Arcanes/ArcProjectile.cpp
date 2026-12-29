@@ -1,4 +1,5 @@
 #include "ArcProjectile.h"
+#include "ArcCasse.h"
 #include "ArcModel.h"
 #include "ArcMusic.h"
 #include "ArcGuard.h"
@@ -566,6 +567,10 @@ void AArcProjectile::Tick(float DeltaSeconds)
 	}
 
 	if (!HasAuthority() || bDone) return;
+	// il brise les caisses qu'il traverse et continue : elles ne protègent personne
+	const FVector Here = GetActorLocation();
+	AArcCasse::SmashLine(GetWorld(), SmashFrom.IsZero() ? Here : SmashFrom, Here, Size);
+	SmashFrom = Here;
 	if (bOrbit) { TickOrbit(DeltaSeconds); return; }
 	if (bReturning) { TickReturn(); return; }
 	if (Ability.Perk.PulseRadius > 0.f) TickPulse(DeltaSeconds);

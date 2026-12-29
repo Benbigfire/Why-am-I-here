@@ -9,6 +9,7 @@
 #include "ArcReglagesEnJeu.h"
 #include "ArcCharacterBase.h"
 #include "ArcWater.h"
+#include "ArcCasse.h"
 #include "ArcElements.h"
 #include "ArcSound.h"
 #include "EngineUtils.h"
@@ -115,6 +116,7 @@ void AArcGameState::RebuildArena()
 	{
 		// l'eau est répliquée : le serveur la recrée avec le nouvel étage
 		for (TActorIterator<AArcWater> It(W); It; ++It) It->Destroy();
+		for (TActorIterator<AArcCasse> It(W); It; ++It) It->Destroy();
 	}
 	const FTransform T = FTransform::Identity;
 	Arena = W->SpawnActorDeferred<AArcArena>(AArcArena::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);

@@ -1,4 +1,5 @@
 #include "ArcHero.h"
+#include "ArcCasse.h"
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
 #include "ArcTrain.h"
@@ -665,6 +666,15 @@ AArcCharacterBase* AArcHero::AutoAimFor(const FArcAbility& A)
 	if (A.Form == EArcForm::Blink && bPushed) return nullptr; // se téléporter sert surtout à aller où l'on veut
 
 	AArcCharacterBase* C = FindAutoTarget(A);
+	if (!C && Kit.Abilities.IsValidIndex(0) && A.Id == Kit.Abilities[0].Id)
+	{
+		// personne à frapper : l'attaque de base vise la caisse ou le vase d'à côté, du côté où pousse le stick
+		if (const AArcCasse* Box = AArcCasse::Nearest(GetWorld(), Loc, A.Form == EArcForm::Melee ? A.Range : FMath::Min(AutoReach(A), 500.f), bPushed ? Dir : FVector::ZeroVector))
+		{
+			AimPoint = Box->GetActorLocation();
+			return nullptr;
+		}
+	}
 	if (!C) return nullptr;
 	const FVector L = C->GetActorLocation();
 	// une charge vers l'arrière est une fuite : on suit le stick
@@ -1466,6 +1476,7 @@ bool AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, f
 {
 	const float CosHalf = FMath::Cos(FMath::DegreesToRadians(AngleDeg * 0.5f));
 	bool bAny = false;
+	AArcCasse::Smash(GetWorld(), GetActorLocation(), Reach, Dir, CosHalf);
 	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Reach, 220.f))
 	{
 		if (!IsEnemyOf(C)) continue;
@@ -1646,6 +1657,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			const FVector To = ClampToRange(Aim, A.Range);
 			if (GS) GS->MulticastBeam(From, To + FVector(0, 0, 30), A.Color, true);
 			ArcRules::ElementAt(W, To, 200.f, A.Element, this, Dmg);
+			AArcCasse::Smash(W, To, 120.f);
 			break;
 		}
 		ArcPerks::Bolt(*this, A, From, Cur, Dmg, Hit);

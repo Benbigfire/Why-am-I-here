@@ -301,6 +301,7 @@ void UArcReglagesJeu::Appliquer() const
 	// Récompenses
 	ArcJeu::RoomItems = ObjetsParSalle;
 	ArcShop::CoinRound = PiecesSalle;
+	ArcShop::CoinBreak = PiecesCaisses;
 	ArcShop::CoinBoss = PiecesBoss;
 	ArcShop::CoinChest = PiecesCoffre;
 	ArcDyna::SafeHits = CoupsCoffreFort;

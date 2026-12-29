@@ -1,4 +1,5 @@
 #include "ArcPerks.h"
+#include "ArcCasse.h"
 #include "ArcHero.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
@@ -116,6 +117,7 @@ namespace ArcPerksImpl
 	/** Tout ennemi à moins de Width du trajet est frappé. */
 	void HitLine(AArcHero& H, const FArcAbility& A, const FVector& From, const FVector& To, float Width)
 	{
+		AArcCasse::SmashLine(H.GetWorld(), From, To, Width);
 		for (AArcCharacterBase* C : EnemiesNear(&H, H.GetWorld(), (From + To) * 0.5f, FVector::Dist2D(From, To) * 0.5f + Width))
 		{
 			const FVector L = C->GetActorLocation();
@@ -142,6 +144,7 @@ namespace ArcPerksImpl
 		ArcPerks::FScope Scope(&A);
 		const float CosHalf = FMath::Cos(FMath::DegreesToRadians(A.AngleDeg * 0.5f));
 		const FVector Me = H.GetActorLocation();
+		AArcCasse::Smash(H.GetWorld(), Me, A.Range * 1.4f, A.AngleDeg < 359.f ? Dir : FVector::ZeroVector, CosHalf);
 		for (AArcCharacterBase* C : EnemiesNear(&H, H.GetWorld(), Me, A.Range * 1.4f)) // la première vague les a repoussés
 		{
 			const FVector To = (C->GetActorLocation() - Me).GetSafeNormal2D();
@@ -180,6 +183,7 @@ namespace ArcPerks
 	{
 		FScope Scope(&A);
 		UWorld* W = H.GetWorld();
+		if (A.Damage > 0.f) AArcCasse::Smash(W, Center, A.Radius);
 		for (AArcCharacterBase* C : ArcRules::CharactersIn(W, Center, A.Radius, 250.f))
 		{
 			if (!H.IsEnemyOf(C)) continue;

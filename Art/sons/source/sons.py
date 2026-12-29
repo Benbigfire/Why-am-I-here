@@ -363,6 +363,13 @@ def _(i, r): return mix((ton(lit(f'impactPunch_heavy_00{i}'), .95 * var(r)), 1),
 def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i}'), .7 * var(r)), 1), (ton(lit(f'impactBell_heavy_00{i}'), .55), .35), (ton(lit(f'creak{i % 3 + 1}'), .7), .35, .25)), 1., .22)
 @son('coffre_fort_ouvre', 2, .75, 3400)
 def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i + 1}'), .6), 1), (ton(lit(f'creak{i + 1}'), .55), .6, .05), *[(ton(lit(f'chain-{(k % 4) + 1}'), 1.7 * var(r, .15))[:int(.35 * SR)], .5 - .04 * k, .3 + .13 * k) for k in range(8)]), 1., .2)
+# ce qui se brise : du bois qui éclate, de la terre cuite qui tombe en morceaux ; puis les pièces dans la bourse
+@son('casse_bois', 5, .5, 2600, .05)
+def _(i, r): return salle(mix((ton(lit(f'impactPlank_medium_00{i}'), .85 * var(r, .1)), 1), (ton(lit(f'impactWood_heavy_00{i % 4}'), 1.1 * var(r, .1)), .7), (corps(80, .2, 50, .04), .5), *[(ton(lit(f'impactPlank_medium_00{(i + k) % 5}'), 1.5 * var(r, .25))[:int(.18 * SR)], .28 - .07 * k, .11 + .09 * k + r.uniform(0, .04)) for k in range(3)]), .5, .14)
+@son('casse_pot', 5, .5, 2600, .05)
+def _(i, r): return salle(mix((ton(lit(f'impactMining_00{i}'), 1.25 * var(r, .08)), .8), (bas(ton(lit(f'impactGlass_light_00{i}'), .62 * var(r, .08)), 3800), .8), (corps(140, .15, 60, .03), .4), *[(bas(ton(lit(f'impactGlass_light_00{(i + k + 1) % 5}'), .95 * var(r, .25)), 4200)[:int(.2 * SR)], .3 - .06 * k, .1 + .08 * k + r.uniform(0, .05)) for k in range(4)]), .5, .14)
+@son('casse_pieces', 5, .4, 3200, .09)
+def _(i, r): return halo(mix(*[(sinus(.3, lambda t, f=f: f * var(r, .015)) * np.exp(-np.arange(int(.3 * SR)) / SR / (.05 + .02 * k)), .4, .07 * k + r.uniform(0, .02)) for k, f in enumerate((1980, 2640, 2960)[:2 + i % 2])], *[(haut(ton(lit(f'impactPlate_light_00{(i + k) % 5}'), 1.9 * var(r, .1)), 1800)[:int(.2 * SR)], .35, .06 * k + .01) for k in range(2)]), .18, .6)
 # le sifflet du train : trois tuyaux un peu faux, qui montent en pression puis retombent ; le frein : du fer qui crie
 @son('train_sifflet', 2, .6, 6000)
 def _(i, r):

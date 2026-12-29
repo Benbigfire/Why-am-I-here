@@ -3,6 +3,10 @@
 #include "Arcanes.h"
 #include "ArcClay.h"
 #include "ArcGalerie.h"
+#include "ArcCasse.h"
+#include "ArcCasseCore.h"
+#include "ArcShopCore.h"
+#include "ArcVivant.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "ArcMapCore.h"
@@ -383,6 +387,7 @@ void AArcArena::MoveDoors(float DeltaSeconds)
 		const auto Sort = [this](AActor* A) { const bool bAway = RoomAt(A->GetActorLocation()) != ShownRoom; if (A->IsHidden() != bAway) A->SetActorHiddenInGame(bAway); };
 		for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) Sort(*It);
 		for (TActorIterator<AArcWater> It(GetWorld()); It; ++It) Sort(*It);
+		for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It) Sort(*It);
 	}
 	for (int32 k = 0; k < DoorOpen.Num(); ++k)
 	{
@@ -410,6 +415,7 @@ void AArcArena::ShowRoom(int32 Room)
 		else C->SetHiddenInGame(V.Key != Room, true);
 	}
 	if (Galerie.IsValid()) Galerie->Show(Room == ArcMap::BossRoom);
+	if (Vivant.IsValid()) Vivant->Show(Room);
 	for (int32 k = 0; k < RoomWalls.Num(); ++k) RoomWalls[k]->SetCollisionEnabled(k == Room ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
 
@@ -541,6 +547,21 @@ void AArcArena::SpawnWaters()
 	}
 }
 
+void AArcArena::SpawnBreaks()
+{
+	UWorld* W = GetWorld();
+	if (!W || W->GetNetMode() == NM_Client) return;
+	const std::vector<ArcMap::FBreak>& All = CurrentMap().Breaks;
+	int32 Count[ArcMap::Rooms] = {}, Next[ArcMap::Rooms] = {};
+	for (const ArcMap::FBreak& B : All) ++Count[RoomAt(FVector(B.X, B.Y, B.Z))];
+	for (const ArcMap::FBreak& B : All)
+	{
+		// la salle cache toujours la même somme, quel que soit le nombre d'objets
+		const int32 Room = RoomAt(FVector(B.X, B.Y, B.Z));
+		AArcCasse::Spawn(W, FVector(B.X, B.Y, B.Z), B.Yaw, EArcCasse(B.Kind), ArcCasse::Share(ArcShop::HiddenCoins(), Count[Room], Next[Room]++));
+	}
+}
+
 void AArcArena::BeginPlay()
 {
 	Super::BeginPlay();
@@ -554,13 +575,15 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	BuildLighting();
 	SpawnWaters();
+	SpawnBreaks();
+	Vivant = UArcVivant::Build(this);
 	// le reste (braseros, lampes, cristaux) se voit depuis la salle où il est posé
 	TSet<USceneComponent*> Known;
 	for (const TPair<int32, TWeakObjectPtr<USceneComponent>>& V : RoomViews) Known.Add(V.Value.Get());
 	for (const TObjectPtr<USceneComponent>& C : RootComponent->GetAttachChildren())
 	{
 		if (!C || Known.Contains(C) || C->IsA<UInstancedStaticMeshComponent>() || C->IsA<UDirectionalLightComponent>() || C->IsA<USkyLightComponent>()
-			|| C->IsA<UExponentialHeightFogComponent>() || C->IsA<UPostProcessComponent>() || C->IsA<UArcGalerie>() || C->IsA<UArcTrain>()) continue;
+			|| C->IsA<UExponentialHeightFogComponent>() || C->IsA<UPostProcessComponent>() || C->IsA<UArcGalerie>() || C->IsA<UArcVivant>() || C->IsA<UArcTrain>()) continue;
 		RoomViews.Add(RoomAt(C->GetComponentLocation()), C);
 	}
 	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();

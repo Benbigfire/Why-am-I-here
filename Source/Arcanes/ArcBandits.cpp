@@ -76,8 +76,8 @@ bool AArcBandit::FindLane(UWorld* W, bool bCart, float TrainYaw, FVector& InOutL
 	const float Along = float(FVector::DotProduct(InOutLane, Fwd)), Across = float(FVector::DotProduct(InOutLane, Right));
 	const int32 Side = Across > 0.f ? 1 : -1;
 	const float Far = ArcTrain::HalfLong - 350.f; // au-delà, il n'y a plus de wagon où sauter
-	const ArcRide::FPlace P = ArcRide::Find(Along, Side, bCart ? ArcRide::Cart : ArcRide::Horse, All, -Far, Far);
-	if (!P.bFound) return false;
+	const ArcRide::FPlace P = ArcRide::Find(Along, Side, bCart ? ArcRide::Cart : ArcRide::Horse, All, -Far, Far, bCart ? 900.f : 2600.f);
+	if (!P.bFound || (bCart && P.Side != Side)) return false; // un chariot reste du côté demandé, là où on le voit
 	const FVector Shift = Fwd * (P.Along - Along);
 	const bool bFlip = P.Side != Side;
 	InOutLane += Shift - Right * (bFlip ? 2.f * Across : 0.f);

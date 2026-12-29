@@ -1230,7 +1230,8 @@ float AArcGameMode::TrainGroupY() const
 bool AArcGameMode::SpawnTrainRider(bool bCart)
 {
 	using namespace ArcTrain;
-	const float Mid = TrainGroupY(), Side = FMath::RandBool() ? 1.f : -1.f;
+	// un chariot vient toujours du côté de la caméra : de l'autre, les wagons hauts le cacheraient
+	const float Mid = TrainGroupY(), Side = !bCart && FMath::RandBool() ? 1.f : -1.f;
 	const float Edge = HalfLong - 500.f, Pad = bCart ? 260.f : 150.f;
 	// loin des rampes et du coffre : on saute à bord là où le plancher est libre
 	auto Clear = [Side, Pad](float Y)
@@ -1241,7 +1242,8 @@ bool AArcGameMode::SpawnTrainRider(bool bCart)
 	float Y = Mid;
 	for (int32 Try = 0; Try < 20; ++Try)
 	{
-		Y = FMath::Clamp(Mid + FMath::FRandRange(-1500.f, 1500.f), -Edge, Edge);
+		// ses chevaux sont 6 m devant lui : un peu en arrière du groupe, l'attelage entier est à l'image
+		Y = FMath::Clamp(Mid + (bCart ? FMath::FRandRange(-500.f - 40.f * Try, 150.f + 40.f * Try) : FMath::FRandRange(-1500.f, 1500.f)), -Edge, Edge);
 		if (Clear(Y)) break;
 	}
 	const EArcMonsterKind K = FMath::FRand() < 0.35f ? EArcMonsterKind::BanditFusil : EArcMonsterKind::BanditRevolver;

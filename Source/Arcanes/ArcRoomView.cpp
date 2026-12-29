@@ -10,6 +10,7 @@
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "ArcVillageView.h"
+#include "EngineUtils.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 
@@ -28,6 +29,21 @@ namespace
 		return G && G->Phase == EArcPhase::Fight ? 1.f : 0.f;
 	}
 
+	/** À bord du train : quelqu'un galope du côté de la caméra, assez près pour être à l'image. */
+	bool IsBeside(const UWorld* World, const TArray<FVector>& Heroes)
+	{
+		if (!World || !AArcArena::IsTrain() || Heroes.Num() == 0) return false;
+		double Mid = 0.0;
+		for (const FVector& P : Heroes) Mid += P.Y / Heroes.Num();
+		for (TActorIterator<AArcCharacterBase> It(World); It; ++It)
+		{
+			if (It->IsDead() || !It->IsOutboard()) continue;
+			const FVector L = It->GetActorLocation();
+			if (L.X < -ArcTrain::HalfWide - 100.f && FMath::Abs(L.Y - Mid) < 2000.0) return true;
+		}
+		return false;
+	}
+
 	float AspectOf(const UWorld* World)
 	{
 		FVector2D View(1920.f, 1080.f);
@@ -44,7 +60,7 @@ FVector2D FArcRoomView::StickToWorld(const FVector2D& S)
 	return FVector2D(S.X * C + S.Y * N, S.Y * C - S.X * N);
 }
 
-FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Heroes, float InFight)
+FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Heroes, float InFight, float InBeside)
 {
 	FArcRoomView V;
 	if (Heroes.Num() == 0) return V;
@@ -106,6 +122,13 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 		F = Edge > 0.f ? ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect, View, ArcTrain::ViewTight, ArcTrain::ViewShare) : ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect, View);
 	}
 	if (Edge > 0.f) F = ArcCouchFrame::Lower(F, Whole.GetData(), Whole.Num(), Aspect, Edge, View);
+	if (Edge > 0.f && InBeside > 0.f)
+	{
+		// des chevaux ou un chariot devant le train : l'image descend jusqu'à leurs sabots, au-dessus des sorts
+		const ArcCouchFrame::FPoint Hoof{ -ArcTrain::LaneX - 130.f, F.Center.Y, ArcTrain::RailZ - 20.f };
+		const ArcCouchFrame::FFrame Low = ArcCouchFrame::Lower(F, &Hoof, 1, Aspect, ArcTrain::ViewHoof, View);
+		F.Center.X = FMath::Lerp(F.Center.X, FMath::Min(F.Center.X, Low.Center.X), InBeside);
+	}
 	Pts.Reset();
 	for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
 	F = ArcCouchFrame::UnderBanner(F, Pts.GetData(), Pts.Num(), Aspect, View);
@@ -175,7 +198,9 @@ void FArcRoomView::Follow(const UWorld* World, const TArray<FVector>& Heroes, fl
 {
 	const float Goal = StreetFight(World);
 	Fight = bPlaced ? FMath::FInterpTo(Fight, Goal, DeltaSeconds, 1.4f) : Goal; // l'horizon se baisse en douceur quand les bandits arrivent
-	FArcRoomView Want = Frame(World, Heroes, Fight);
+	BesideLeft = IsBeside(World, Heroes) ? 3.f : BesideLeft - DeltaSeconds; // elle ne remonte pas entre deux cavaliers
+	Beside = FMath::FInterpTo(Beside, BesideLeft > 0.f ? 1.f : 0.f, DeltaSeconds, 2.f);
+	FArcRoomView Want = Frame(World, Heroes, Fight, Beside);
 	if (!Want.bPlaced) return;
 	FrameBoss(World, Heroes, DeltaSeconds, Want);
 	// Partie lancée, étage changé, tout le groupe déplacé d'un coup : la caméra se pose, sans traverser la tour.

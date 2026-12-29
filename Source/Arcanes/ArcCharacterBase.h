@@ -67,6 +67,10 @@ public:
 	bool IsEnemyOf(const AArcCharacterBase* Other) const;
 	/** Visée automatique : faux quand frapper ne sert presque à rien (boss sous l'eau ou dans le ciel). */
 	virtual bool IsWorthTargeting() const { return true; }
+	/** À côté du train, au galop : on le vise et on le touche même quand le bord d'un wagon est dans le chemin, mais on ne peut pas aller le chercher à pied. */
+	virtual bool IsOutboard() const { return false; }
+	/** Serveur : un crochet vient de le prendre alors qu'il galope. */
+	virtual void Unseat() {}
 	/** Serviteur du nécromancien : du camp des héros, mais ni un joueur ni une proie de choix. */
 	virtual bool IsServant() const { return false; }
 	/** Petit danseur mort de la Danse macabre : le corps d'un gobelin pour les règles, ses gestes et ses bruits à lui. */

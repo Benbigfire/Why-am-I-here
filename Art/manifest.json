@@ -13046,6 +13046,173 @@
    ]
   },
   {
+   "fichier": "personnages/caravane.glb",
+   "triangles_affiches": 11990,
+   "hauteur_totale_m": 3.18,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.9993
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.9993
+     ],
+     "triangles": 3487,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bache",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.9993,
+      1.4854
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.9993,
+      2.4847
+     ],
+     "triangles": 508,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "crane",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.9453,
+      1.6745
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.9453,
+      2.6737
+     ],
+     "triangles": 1670,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "machoire",
+     "parent": "crane",
+     "pivot_parent_m": [
+      0.0,
+      -0.1009,
+      -0.1056
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.8444,
+      2.5681
+     ],
+     "triangles": 248,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "renes",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      -1.9175,
+      1.1613
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -1.9175,
+      2.1606
+     ],
+     "triangles": 500,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roueAvG",
+     "parent": null,
+     "pivot_parent_m": [
+      1.2964,
+      -1.3909,
+      0.6347
+     ],
+     "pivot_monde_m": [
+      1.2964,
+      -1.3909,
+      0.6347
+     ],
+     "triangles": 1160,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roueAvD",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.2964,
+      -1.3909,
+      0.6347
+     ],
+     "pivot_monde_m": [
+      -1.2964,
+      -1.3909,
+      0.6347
+     ],
+     "triangles": 1160,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roueArG",
+     "parent": null,
+     "pivot_parent_m": [
+      1.2964,
+      1.3909,
+      0.7427
+     ],
+     "pivot_monde_m": [
+      1.2964,
+      1.3909,
+      0.7427
+     ],
+     "triangles": 1126,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roueArD",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.2964,
+      1.3909,
+      0.7427
+     ],
+     "pivot_monde_m": [
+      -1.2964,
+      1.3909,
+      0.7427
+     ],
+     "triangles": 1160,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "timon",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      -2.0255,
+      0.7022
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -2.0255,
+      0.7022
+     ],
+     "triangles": 971,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "personnages/chevalier.glb",
    "triangles_affiches": 8493,
    "hauteur_totale_m": 2.14,

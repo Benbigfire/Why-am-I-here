@@ -361,6 +361,8 @@ def _(i, r): x = haut(np.resize(lit(f'hiss-{i + 1}'), int(1.6 * SR)), 1800); ret
 def _(i, r): return mix((ton(lit(f'impactPunch_heavy_00{i}'), .95 * var(r)), 1), (corps(80, .2, 90, .05), .6), (souffle(.3, 500, 2400, i + 430, .3), .8, .05))
 @son('coffre_fort_coup', 4, .7, 3000)
 def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i}'), .7 * var(r)), 1), (ton(lit(f'impactBell_heavy_00{i}'), .55), .35), (ton(lit(f'creak{i % 3 + 1}'), .7), .35, .25)), 1., .22)
+@son('chariot_casse', 2, .75, 3600)
+def _(i, r): return mix((ton(lit(f'impactWood_heavy_00{i}'), .6), 1), (ton(lit('impactPlank_medium_00%d' % i), .55), .9, .05), *[(ton(lit(f'impactWood_medium_00{(i + k) % 5}'), r.uniform(.7, 1.3)), .8 - .08 * k, .12 + .11 * k + r.uniform(0, .05)) for k in range(7)], (corps(46, .4, 110, .1), .9), (haut(souffle(.9, 900, 300, i + 610), 300), .3, .1))
 @son('coffre_fort_ouvre', 2, .75, 3400)
 def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i + 1}'), .6), 1), (ton(lit(f'creak{i + 1}'), .55), .6, .05), *[(ton(lit(f'chain-{(k % 4) + 1}'), 1.7 * var(r, .15))[:int(.35 * SR)], .5 - .04 * k, .3 + .13 * k) for k in range(8)]), 1., .2)
 # le sifflet du train : trois tuyaux un peu faux, qui montent en pression puis retombent ; le frein : du fer qui crie

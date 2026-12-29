@@ -536,8 +536,8 @@ AArcCharacterBase* AArcHero::AssistAim(const FArcAbility& A, FVector& InOutAim)
 		AArcCharacterBase* C = *It;
 		if (C->IsDead() || !IsEnemyOf(C)) continue;
 		const FVector L = C->GetActorLocation();
-		if (FVector::Dist2D(L, Q.Origin) > Q.Range + 100.f || FMath::Abs(L.Z - Q.Origin.Z) > (bMelee ? 220.f : 450.f)) continue; // le dragon en vol reste hors d'atteinte
-		if (GetWorld()->LineTraceTestByObjectType(Q.Origin, L, O, P)) continue; // derrière un mur
+		if (FVector::Dist2D(L, Q.Origin) > Q.Range + 100.f || (FMath::Abs(L.Z - Q.Origin.Z) > (bMelee ? 220.f : 450.f) && (bMelee || !C->IsOutboard()))) continue; // le dragon en vol reste hors d'atteinte
+		if (!C->IsOutboard() && GetWorld()->LineTraceTestByObjectType(Q.Origin, L, O, P)) continue; // derrière un mur
 		FArcAimTarget E;
 		E.Id = Who.Num();
 		E.Pos = L;
@@ -617,13 +617,14 @@ AArcCharacterBase* AArcHero::FindAutoTarget(const FArcAbility& A) const
 		if (C->IsDead() || !IsEnemyOf(C) || !C->IsWorthTargeting()) continue;
 		const FVector L = C->GetActorLocation();
 		const float Gap = FMath::Max(0.f, float(FVector::Dist2D(L, From)) - C->GetSimpleCollisionRadius()); // un boss est large
-		if (Gap > Reach || FMath::Abs(L.Z - From.Z) > (bClose ? 220.f : 450.f)) continue;
+		if (Gap > Reach || (FMath::Abs(L.Z - From.Z) > (bClose ? 220.f : 450.f) && (bClose || !C->IsOutboard()))) continue;
+		if (A.Form == EArcForm::Dash && C->IsOutboard()) continue; // il se jetterait contre la rambarde
 		// le plus proche d'abord ; le stick départage, et on garde sa cible plutôt que d'hésiter entre deux ennemis
 		float Score = Gap - 250.f * FMath::Max(0.f, float(FVector::DotProduct(Push, (L - From).GetSafeNormal2D())));
 		if (C == AutoTarget.Get()) Score -= 150.f;
 		if (A.Perk.Execute > 0.f && C->GetHealthPct() <= A.Perk.ExecuteAt) Score -= 500.f; // le coup de grâce cherche un blessé
 		if (Score >= BestScore) continue;
-		if (!C->bBoss && GetWorld()->LineTraceTestByObjectType(From, L, O, P)) continue; // derrière un mur
+		if (!C->bBoss && !C->IsOutboard() && GetWorld()->LineTraceTestByObjectType(From, L, O, P)) continue; // derrière un mur
 		BestScore = Score;
 		Best = C;
 	}
@@ -1549,7 +1550,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 				const float Z = AimTarget->GetActorLocation().Z;
 				const float Dz = FMath::Clamp(Origin.Z, Z - HH, Z + HH) - Origin.Z;
 				const float Flat = FMath::Max(80.f, FVector::Dist2D(AimTarget->GetActorLocation(), Origin));
-				D.Z = FMath::Clamp(Dz / Flat, -0.7f, 0.7f);
+				D.Z = FMath::Clamp(Dz / Flat, AimTarget->IsOutboard() ? -3.f : -0.7f, 0.7f); // un cavalier vu du toit est presque à pic
 				D.Normalize();
 			}
 			AArcProjectile::Launch(W, A, Origin, D, this, DS, bIgnite, bAided ? AimTarget : nullptr, bAided ? FArcAimTuning().BendDegPerSec : 0.f);

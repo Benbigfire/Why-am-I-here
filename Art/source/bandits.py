@@ -306,6 +306,77 @@ def monte(loc=(0,0,0),yaw=0,scale=1.,robe='bai',variante='revolver',phase=0.,pos
     if phase is not None: galop(r,phase)
     if poussiere_: r['poussiere']=poussiere(r.root,phase or 0.,sable)
     return r
+# ---------------------------------------------------------------- le chariot (tiré par deux chevaux, placés par le code)
+BOIS={'planche':'#9a7350','sombre':'#6d4f3a','fer':'#5d6472','toile':'#cdbfa2'}
+def roue(parent,nom,x,y,R):
+    """roue à rayons, pivot au moyeu ; un rayon manque et un autre est rafistolé"""
+    e=empty(nom,parent,(x,y,R)); W=mat(BOIS['sombre'],.85,scale=6.,bump=.7); F=mat(BOIS['fer'],.5,.5)
+    torus((0,0,0),R-.055,.05,W,e,rot=(0,90,0),wob=.008); torus((0,0,0),R-.012,.022,F,e,rot=(0,90,0),scale=(1,1,2.2))
+    lathe([(.0005,-.13),(.075,-.12),(.10,-.04),(.10,.04),(.075,.12),(.0005,.13)],W,e,rot=(0,90,0)); torus((0,0,0),.098,.016,F,e,rot=(0,90,0))
+    n=9
+    for i in range(n):
+        if i==4 and nom=='roueArG': continue
+        a=2*math.pi*i/n; tube([(0,.07*math.cos(a),.07*math.sin(a)),(0,(R-.05)*math.cos(a),(R-.05)*math.sin(a))],[.036,.028],W,e,res=2)
+    return e
+def caravane(loc=(0,0,0),yaw=0,scale=1.):
+    """origine au sol, au milieu de la caisse ; plancher à z=.74 ; avant vers -Y"""
+    r=rig('caravane',loc,yaw,scale); B=empty('tronc',r.root,(0,0,.74)); r['body']=B; A=empty('caisse',B,scale=1); A.scale=(1.05,1.2,1)
+    P1=mat(BOIS['planche'],.88,scale=5.,bump=.85); P2=mat('#8a6545',.9,scale=5.,bump=.85); S=mat(BOIS['sombre'],.88,scale=6.,bump=.8); F=mat(BOIS['fer'],.5,.5); T=mat(BOIS['toile'],.95,scale=8.,bump=.5)
+    rr=random.Random(4)
+    for i in range(6): box((-.525+i*.21,0,-.03),(.20,2.5+rr.uniform(-.06,.06),.06),(P1,P2)[i%2],A,rot=(0,0,rr.uniform(-.7,.7)),bevel=.02,wob=.012)
+    for y in(-.92,.0,.92): box((0,y,-.10),(1.34,.12,.10),S,A,bevel=.025,wob=.01)
+    # ridelles : planches de travers, une cassée
+    for s in(-1,1):
+        for k,(z,L) in enumerate(((.10,2.46),(.30,2.5))):
+            if s>0 and k==1: box((s*.645,-.55,z),(.055,1.35,.17),P1,A,rot=(-1.5,0,1),bevel=.02,wob=.012); box((s*.66,.86,z-.05),(.055,.80,.17),P2,A,rot=(9,0,-3),bevel=.02,wob=.012); continue
+            box((s*.645,0,z),(.055,L,.18),(P1,P2)[(k+(s>0))%2],A,rot=(rr.uniform(-1.4,1.4),0,rr.uniform(-.8,.8)),bevel=.02,wob=.012)
+        for y in(-1.10,-.30,.45,1.12): box((s*.70,y,.16),(.06,.09,.60),S,A,rot=(0,s*4,0),bevel=.02); 
+        for y in(-1.10,1.12): sph((s*.735,y,.30),(.02,.03,.03),F,A,seg=10)
+    box((0,1.25,.16),(1.28,.055,.34),P2,A,rot=(-6,0,0),bevel=.02,wob=.012); box((0,-1.23,.13),(1.28,.055,.28),P1,A,bevel=.02,wob=.012)
+    # banc du cocher, repose-pieds
+    for s in(-1,1): box((s*.48,-.98,.17),(.07,.30,.36),S,A,bevel=.02)
+    box((0,-.98,.36),(1.20,.38,.07),P1,A,rot=(2,0,1),bevel=.025,wob=.012); box((0,-1.42,.02),(1.10,.32,.05),P2,A,rot=(22,0,0),bevel=.02,wob=.01)
+    # arceaux nus, un tordu : la toile a presque tout perdu, il en reste derrière
+    def arceau(y,lean,h=1.0,bent=0.): tube([(-.70,y,.30),(-.72,y+lean*.4,.62),(-.56,y+lean*.8,h*.98),(0+bent,y+lean,h*1.14-abs(bent)*.8),(.56,y+lean*.8,h*.98),(.72,y+lean*.4,.62),(.70,y,.30)],.028,S,A,wob=.004)
+    arceau(1.12,.06); arceau(.62,.02)
+    # caisses et tonneau à l'arrière
+    box((-.40,.98,.17),(.40,.36,.34),P2,A,rot=(0,0,9),bevel=.03,wob=.012); 
+    for z in(.06,.28): box((-.40,.98,z),(.42,.38,.045),S,A,rot=(0,0,9),bevel=.012)
+    lathe([(.0005,0),(.15,0),(.185,.13),(.195,.23),(.185,.33),(.15,.46),(.135,.46),(.0005,.44)],P1,A,loc=(.40,1.0,.0),wob=.01)
+    for z in(.10,.35): torus((.40,1.0,z),.186,.018,F,A)
+    # essieux, frein
+    for y in(-.86,.86): cyl((-.86,y,-.27 if y<0 else -.19),.045,.045,1.72,S,A,rot=(0,90,0)); box((0,y,-.17),(.9,.14,.10),S,A,bevel=.02)
+    tube([(.80,-.62,.0),(.82,-.70,.42),(.80,-.66,.56)],.026,F,A); sph((.80,-.655,.58),(.045,.045,.05),S,A,seg=12)
+    # roues
+    for n,x,y,R in(('roueAvG',-.96,-1.03,.47),('roueAvD',.96,-1.03,.47),('roueArG',-.96,1.03,.55),('roueArD',.96,1.03,.55)): r[n]=roue(r.root,n,x,y,R)
+    # la toile : un lambeau tendu sur l'arceau du fond, qui claque derrière
+    K=empty('bache',B,(0,.74,1.10)); r['bache']=K
+    def toile(u,v):
+        a=math.pi*(1.04-1.08*u); x=.74*math.cos(a); z=.84*max(0,math.sin(a))**.62-.80; dechire=.10*math.sin(u*29)+.07*math.sin(u*61+1)
+        y=-.06+v*(.78+dechire); return (x*(1-.10*v),y,z+.03+(.05*math.sin(v*7+u*5)-.16*v*v)*(math.sin(a) if v>.6 else 1))
+    surface(toile,40,12,T,K,th=.026,ferme=False,wob=.014)
+    for q,(x,y,z) in enumerate(((.33,.30,.02),(-.30,.42,-.06))): box((x,y,z+.02),(.17,.16,.03),mat('#94a2bd',.95),K,rot=(-8,x*70,12),bevel=.012,wob=.008)   # pièces cousues
+    # le détail ridicule : un crâne de vache en figure de proue, mâchoire qui claque, avec un bandeau de pirate de bandit
+    H=empty('crane',B,(0,.70,1.24),(-10,0,0)); r['crane']=H; O=bone()
+    fonte([sph((0,0,.04),(.17,.16,.15),O,H),tube([(0,-.05,.02),(0,-.22,-.08),(0,-.36,-.16)],[.13,.095,.085],O,H)],O,H,vox=.022)
+    for s in(-1,1):
+        sph((s*.095,-.10,.07),(.052,.05,.058),void(),H,seg=14); sph((s*.032,-.425,-.165),(.018,.02,.03),void(),H,seg=10)
+        tube([(s*.13,.02,.10),(s*.30,.02,.13),(s*.42,-.02,.24),(s*.40,-.06,.37)],[.055,.05,.036,.006],mat('#8b8272',.7),H)
+    for i in range(4): box(((i-1.5)*.036,-.40+abs(i-1.5)*.012,-.245),(.03,.028,.05),O,H,bevel=.008)
+    m=empty('machoire',H,(0,-.06,-.09)); r['jaw']=m; fonte([tube([(0,.0,-.02),(0,-.17,-.12),(0,-.29,-.18)],[.075,.06,.065],O,m)],O,m,vox=.02)
+    torus((0,.0,.10),.165,.03,mat(P['clair'],.95),H,rot=(18,0,0),scale=(1,.98,1.6))
+    tube([(0,.0,-.16),(0,.04,.02)],.05,S,H)
+    # timon et palonnier : les chevaux courent de chaque côté
+    N=empty('timon',r.root,(0,-1.50,.52)); r['timon']=N
+    tube([(0,.10,0),(0,-1.2,.04),(0,-2.55,.22)],[.062,.055,.045],S,N,wob=.008); torus((0,-2.52,.22),.07,.02,F,N,rot=(90,0,0))
+    for y,z,L in((-.16,.06,1.45),(-2.42,.24,1.30)): cyl((-L/2,y,z),.04,.04,L,S,N,rot=(0,90,0),wob=.008)
+    for s in(-1,1):
+        for x in(.20,.68): tube([(s*x,-.16,.06),(s*(x*.92+.03),-1.0,.24),(s*(x*.9+.035),-2.0,.38)],.014,cuir(),N,res=3)   # traits
+    # rênes : du cocher aux deux bouches
+    J=empty('renes',B,(0,-1.42,.86)); r['renes']=J
+    for s in(-1,1):
+        for q in(-1,1): tube([(s*.12,0,0),(s*(.26+q*.05),-1.0,-.10),(s*(.44+q*.14),-2.05,.06),(s*(.44+q*.15),-2.62,.12)],.013,cuir(),J,res=3)
+    return r
 # ---------------------------------------------------------------- modèles pour le jeu (export_ue.py)
 def _b(v): return lambda **k: bandit(variante=v,pose='repos',**k)
 bandit_revolver,bandit_fusil,bandit_dynamite=_b('revolver'),_b('fusil'),_b('dynamite')

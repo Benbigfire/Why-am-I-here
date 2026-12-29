@@ -12,6 +12,7 @@
 #include "ArcCouchFrame.h"
 #include "ArcFx.h"
 #include "ArcModel.h"
+#include "ArcTrainCore.h"
 #include "Components/SphereComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -45,12 +46,21 @@ AArcPickup::AArcPickup()
 AArcPickup* AArcPickup::Drop(UWorld* W, const FVector& At, EArcPickupKind InKind, FName InItem)
 {
 	if (!W) return nullptr;
-	const FTransform T(At + FVector(0, 0, 60));
+	// tombé d'un cavalier ou d'un chariot : le butin est lancé à bord, là où on peut le ramasser
+	const bool bOutside = AArcArena::IsTrain() && FMath::Abs(At.X) > ArcTrain::HalfWide;
+	FVector In = At;
+	if (bOutside)
+	{
+		In = AArcArena::Safe(FVector(FMath::Sign(At.X) * (ArcTrain::HalfWide - 110.f), At.Y, 0.f), 60.f);
+		In.Z = AArcArena::FloorHeight(In);
+	}
+	const FTransform T(FVector(At.X, At.Y, FMath::Max(At.Z, In.Z)) + FVector(0, 0, 60));
 	AArcPickup* P = W->SpawnActorDeferred<AArcPickup>(AArcPickup::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!P) return nullptr;
 	P->Kind = InKind;
 	P->ItemId = InItem;
 	P->Velocity = FVector(FMath::FRandRange(-250.f, 250.f), FMath::FRandRange(-250.f, 250.f), 600.f);
+	if (bOutside) P->Velocity = FVector((In.X - At.X) / ArcCoffre::Flight, (In.Y - At.Y) / ArcCoffre::Flight, ArcCoffre::Jump);
 	P->FinishSpawning(T);
 	P->SetLifeSpan(InKind == EArcPickupKind::Item ? 120.f : 25.f);
 	return P;

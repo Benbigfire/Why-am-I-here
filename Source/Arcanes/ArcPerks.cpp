@@ -407,7 +407,7 @@ namespace ArcPerks
 		{
 			const FVector L = C->GetActorLocation();
 			if (C == First || !C->IsWorthTargeting() || FVector::DotProduct((L - Me).GetSafeNormal2D(), Dir) < 0.3f) continue;
-			if (C->bBoss || !W->LineTraceTestByObjectType(Eye, L, O, P)) Out.Add(C); // sinon, derrière un mur
+			if (C->bBoss || C->IsOutboard() || !W->LineTraceTestByObjectType(Eye, L, O, P)) Out.Add(C); // sinon, derrière un mur
 		}
 		return Out;
 	}
@@ -426,7 +426,7 @@ namespace ArcPerks
 		for (AArcCharacterBase* C : EnemiesNear(&H, W, Me, A.Range))
 		{
 			const FVector L = C->GetActorLocation();
-			if (!C->IsWorthTargeting() || (!C->bBoss && W->LineTraceTestByObjectType(Hand, L, O, P))) continue; // derrière un mur
+			if (!C->IsWorthTargeting() || (!C->bBoss && !C->IsOutboard() && W->LineTraceTestByObjectType(Hand, L, O, P))) continue; // derrière un mur
 			const bool bOnLine = FVector::Dist2D(FMath::ClosestPointOnSegment(L, Me, End), L) < A.Radius + C->GetSimpleCollisionRadius();
 			if (Hooked.Num() == 0 && (Aimed ? C == Aimed : bOnLine)) Hooked.Add(C);
 			else if (FVector::DotProduct((L - Me).GetSafeNormal2D(), Dir) > 0.3f) Front.Add(C);
@@ -456,6 +456,11 @@ namespace ArcPerks
 			Hit.Mark = A.Mark;
 			Hit.From = Me;
 			C->ReceiveHit(Hit, &H);
+			if (C->IsOutboard()) // on ne s'élance pas hors du train : c'est lui qui vient
+			{
+				C->Unseat();
+				continue;
+			}
 			const bool bAnchored = C->bBoss || C->BaseSpeed <= 0.f;
 			if (!A.Perk.bZip && !bAnchored)
 			{

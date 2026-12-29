@@ -179,7 +179,7 @@ def main():
         especes.append([float(re.search(r"\.%s = ([\d.]+)" % c, bloc).group(1)) for c in ("Health", "Speed", "Damage")])
 
     essai = ['#include "ArcReglages.h"', '#include "ArcMonster.h"', "#include <cstdio>"]
-    essai += ['#include "%s"' % h for h in ("ArcBossCore.h", "ArcChampionCore.h", "ArcChocCore.h", "ArcDynamiteCore.h", "ArcForgeCore.h", "ArcJeuCore.h", "ArcShopCore.h", "ArcVorgathCore.h")]
+    essai += ['#include "%s"' % h for h in ("ArcBossCore.h", "ArcChampionCore.h", "ArcChocCore.h", "ArcDynamiteCore.h", "ArcRideCore.h", "ArcForgeCore.h", "ArcJeuCore.h", "ArcShopCore.h", "ArcVorgathCore.h")]
     essai.append("struct FVal { const char* Nom; double V; };")
     essai.append("static std::vector<FVal> Lire() { return {")
     essai += ['\t{ "%s", double(%s) },' % (c, c) for c in cibles]

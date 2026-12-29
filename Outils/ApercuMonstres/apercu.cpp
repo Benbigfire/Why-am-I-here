@@ -3,6 +3,7 @@
 // Usage : ./apercu > poses.json ; puis rendu.js.
 #include "ArcMonsterAnimCore.h"
 #include "ArcDynamiteCore.h"
+#include "ArcRideCore.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -47,6 +48,9 @@ int main()
 		const char* N[] = {"bandit_revolver", "bandit_fusil", "bandit_dynamite"}; const char* Se[] = {"bandit_revolver_selle", "bandit_fusil_selle", "bandit_dynamite_selle"};
 		const EKind Es = EKind(int(EKind::BanditRevolver) + K); const float W[] = {.6f, .85f, .9f};
 		Scenes.push_back({N[K], Es, N[K], 9.f, {{0, "vitesse", 0}, {1.8f, "vitesse", 390}, {3.4f, "vitesse", 0}, {3.6f, "attaque", W[K]}, {6.4f, "coup", 1}, {7.2f, "mort", 0}}});
+		Scenes.push_back({K == 0 ? "bord_haut_revolver" : K == 1 ? "bord_haut_fusil" : "bord_haut_dynamite", Es, N[K], 2.6f, {{0, "bordhaut", 0}}});
+		Scenes.push_back({K == 0 ? "bord_bas_revolver" : K == 1 ? "bord_bas_fusil" : "bord_bas_dynamite", Es, N[K], 1.9f, {{0, "bordbas", 0}}});
+		Scenes.push_back({K == 0 ? "chariot_revolver" : K == 1 ? "chariot_fusil" : "chariot_dynamite", Es, N[K], 4.f, {{0, "chariot", 0}, {1.4f, "attaque", W[K]}}});
 		Scenes.push_back({Se[K], Es, Se[K], 5.f, {{0, "selle", 0}, {1.4f, "attaque", W[K]}, {2.f, "selle", 80}, {4.f, "coup", 1}}});
 	}
 
@@ -71,6 +75,8 @@ int main()
 				auto Is = [&](const char* N) { return !strcmp(E.What, N); };
 				if (Is("vitesse")) In.Speed = E.A;
 				if (Is("selle")) { In.bRiding = true; In.Twist = E.A; }
+				if (Is("bordhaut") || Is("bordbas")) { In.Leap = 0.f; In.bHighBoard = Is("bordhaut"); }
+				if (Is("chariot")) In.bInCart = true;
 				if (Is("attaque")) A.Play(EAct::Attaque, E.A);
 				if (Is("pouvoir")) A.Play(EAct::Pouvoir, E.A);
 				if (Is("coup")) A.Hurt(E.A);
@@ -127,6 +133,14 @@ int main()
 			if (In.Boss == EBoss::Monte) Height += 11.f;
 			In.GroundDist = Height;
 			if (In.bRiding) { const ArcGalop::FPose G = ArcGalop::At(T * ArcGalop::Hz); In.SeatZ = G.Rise; In.SeatPitch = G.Trunk; }
+			if (In.bInCart) { const ArcRide::FJolt J = ArcRide::Jolt(T); In.SeatZ = J.Rise; In.SeatPitch = J.Pitch; }
+			if (In.Leap >= 0.f) // le bord du wagon est à 200 cm au-dessus du sol de l'aperçu, ou à 60
+			{
+				In.Leap = T < ArcRide::Board(In.bHighBoard).End() + 0.4f ? T : -1.f;
+				const ArcRide::FLeap M = ArcRide::LeapAt(T, In.bHighBoard);
+				const float Top = In.bHighBoard ? 200.f : 60.f, Edge = In.bHighBoard ? Top - ArcRide::HangLow : Top;
+				Height = Edge * M.Reach + M.Lob + (Top - Edge) * M.Up;
+			}
 			A.Update(In);
 			const FPose& P = A.GetPose();
 			printf("%s{\"f\":\"%s\",\"h\":%.1f,\"p\":[", F ? "," : "", FaceName(P.Face), Height);

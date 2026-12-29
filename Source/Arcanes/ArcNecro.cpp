@@ -151,14 +151,14 @@ void UArcNecro::LeadServants()
 	AArcHero* H = Hero();
 	const double T = Arc::Now(this);
 	const FVector Me = H->GetActorLocation();
-	if (Order && (Order->IsDead() || T > OrderUntil)) Order = nullptr;
+	if (Order && (Order->IsDead() || Order->IsOutboard() || T > OrderUntil)) Order = nullptr;
 
 	TArray<AArcCharacterBase*> Enemies;
 	if (T >= RecallUntil)
 	{
 		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 		{
-			if (!It->IsDead() && H->IsEnemyOf(*It) && It->IsWorthTargeting() && GapTo(Me, *It) < Watch) Enemies.Add(*It);
+			if (!It->IsDead() && H->IsEnemyOf(*It) && It->IsWorthTargeting() && !It->IsOutboard() && GapTo(Me, *It) < Watch) Enemies.Add(*It);
 		}
 	}
 	const int32 N = FMath::Max(1, Servants.Num());

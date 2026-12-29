@@ -135,7 +135,9 @@ namespace ArcMAnim
 		bool bRiding = false;        // bandit à cheval : assis, il suit le dos du cheval
 		float SeatZ = 0.f, SeatPitch = 0.f; // le dos du cheval, par rapport au repos
 		float Twist = 0.f;           // le buste tourné vers sa cible, les jambes restent sur la selle
-		float Leap = -1.f;           // saut à bord : 0 départ, 1 arrivée, un peu plus : il amortit ; < 0 : rien
+float Leap = -1.f;           // saut à bord : secondes depuis le départ, jusqu'un peu après l'arrivée ; < 0 : rien (ArcRideCore.h)
+		bool bHighBoard = false;     // vrai : il s'agrippe au bord d'un wagon haut ; faux : il atterrit de justesse
+		bool bInCart = false;        // debout dans un chariot lancé : SeatZ et SeatPitch sont ceux du plancher
 	};
 
 	/**
@@ -244,6 +246,7 @@ namespace ArcMAnim
 		void Peintre(const FInput& In);
 		void Forgeron(const FInput& In);
 		void Bandit(const FInput& In);
+		void Boarding(const FInput& In);
 		void Danseur(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;

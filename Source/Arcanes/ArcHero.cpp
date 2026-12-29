@@ -1,15 +1,27 @@
 #include "ArcHero.h"
+#include "ArcAnge.h"
 #include "ArcCouchFrame.h"
+#include "ArcGuard.h"
+#include "ArcMusic.h"
+#include "ArcPinata.h"
 #include "ArcStatusComponent.h"
+#include "ArcParures.h"
 #include "ArcProjectile.h"
 #include "ArcRules.h"
+#include "ArcPerks.h"
+#include "ArcUpgrades.h"
 #include "ArcZone.h"
 #include "ArcGameState.h"
+#include "ArcPlayerState.h"
 #include "ArcGameMode.h"
 #include "ArcSound.h"
+#include "ArcVoix.h"
 #include "ArcIntro.h"
+#include "ArcPlayerController.h"
 #include "ArcAim.h"
 #include "ArcModel.h"
+#include "ArcNecro.h"
+#include "ArcRelics.h"
 #include "ArcWater.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
@@ -32,30 +44,35 @@ AArcHero::AArcHero()
 	GetCapsuleComponent()->InitCapsuleSize(38.f, 92.f);
 	Visual->SetRelativeLocation(FVector(0, 0, -92.f));
 
-	// Caméra isométrique fixe, façon arène vue de haut.
+	// Caméra fixe, vue de haut : elle ne suit pas le héros, elle montre sa salle (UpdateView).
 	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
 	CameraArm->SetupAttachment(GetCapsuleComponent());
 	CameraArm->SetUsingAbsoluteRotation(true);
-	CameraArm->SetRelativeRotation(FRotator(-56.f, 0.f, 0.f));
+	CameraArm->SetUsingAbsoluteLocation(true);
+	CameraArm->SetRelativeRotation(FArcRoomView::Rotation());
 	CameraArm->TargetArmLength = 2000.f;
 	CameraArm->bDoCollisionTest = false;
 	CameraArm->bInheritPitch = false;
 	CameraArm->bInheritYaw = false;
 	CameraArm->bInheritRoll = false;
-	CameraArm->bEnableCameraLag = true;
-	CameraArm->CameraLagSpeed = 8.f;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
-	Camera->SetFieldOfView(55.f);
+	Camera->SetFieldOfView(ArcCouchFrame::FovDeg);
 	Camera->bUsePawnControlRotation = false;
+
+	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
+	Necro = CreateDefaultSubobject<UArcNecro>(TEXT("Necro"));
+	Music = CreateDefaultSubobject<UArcMusic>(TEXT("Music"));
+	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
 
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->bOrientRotationToMovement = true;
 	M->RotationRate = FRotator(0, 900, 0);
 	M->bConstrainToPlane = false;
 	M->MaxAcceleration = 3000.f;
-	M->BrakingDecelerationWalking = 3000.f;
+	M->GroundFriction = WalkFriction;
+	M->BrakingDecelerationWalking = WalkBrake;
 }
 
 void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -65,6 +82,7 @@ void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 	DOREPLIFETIME(AArcHero, Spells);
 	DOREPLIFETIME(AArcHero, BaseElement);
 	DOREPLIFETIME(AArcHero, bChoosing);
+	DOREPLIFETIME(AArcHero, bReading);
 	DOREPLIFETIME(AArcHero, Upgrades);
 	DOREPLIFETIME(AArcHero, Equipped);
 	DOREPLIFETIME(AArcHero, Level);
@@ -106,12 +124,12 @@ FString AArcHero::GetDisplayName() const
 	return TEXT("Héros");
 }
 
-FLinearColor AArcHero::GetPlayerColor() const
+FLinearColor AArcHero::SlotColor(uint8 Slot)
 {
 	static const FLinearColor Cols[] = {
 		FLinearColor(0.25f, 0.65f, 1.f), FLinearColor(1.f, 0.35f, 0.3f), FLinearColor(0.45f, 1.f, 0.5f), FLinearColor(1.f, 0.85f, 0.3f)
 	};
-	return Cols[PlayerSlot % 4];
+	return Cols[Slot % 4];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -128,13 +146,16 @@ void AArcHero::RebuildKit()
 	const FArcClassDef* C = ArcData::FindClass(ClassId);
 	if (!C) return;
 	Kit = ArcData::BuildKit(ClassId, Spells.Num() > 0 ? Spells : C->Start, Upgrades, Equipped, BaseElement);
+	Relics->ApplyTo(Kit);
+	Music->ApplyTo(Kit);
+	Necro->Prepare();
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
 	if (HasAuthority())
 	{
 		const float Ratio = MaxHealth > 0 ? Health / MaxHealth : 1.f;
-		MaxHealth = FMath::RoundToFloat(C->Health * Kit.MaxHealthMul * (1.f + 0.06f * (Level - 1)));
+		MaxHealth = FMath::RoundToFloat(ArcBalance::HeroLife(C->Health, Level) * ArcJeu::HeroLife * Kit.MaxHealthMul);
 		Health = FMath::Clamp(MaxHealth * Ratio, 1.f, MaxHealth);
 		MaxResource = C->Resource;
 		Resource = FMath::Min(Resource, MaxResource);
@@ -177,12 +198,14 @@ void AArcHero::BuildBody()
 	Ring->SetCastShadow(false);
 	BodyParts.Add(Ring);
 
-	const TCHAR* ModelName = ClassId == TEXT("guerrier") ? TEXT("guerrier") : ClassId == TEXT("mage") ? TEXT("mage") : ClassId == TEXT("clerc") ? TEXT("clerc") : TEXT("archer");
-	if (BuildModel(ModelName))
+	if (BuildModel(*ClassId.ToString())) // le modèle porte le nom de la classe
 	{
-		// L'arme prend la couleur de l'élément du premier sort.
+		// Chaque amélioration ajoute sa pièce, et l'arme prend la forme de son élément.
+		bool bElementWeapon = false;
+		if (UMaterialInstanceDynamic* Worn = UArcParures::Dress(this, Model, ClassId, Kit, Upgrades, bElementWeapon)) RegisterTint(Worn, FLinearColor::White, 0.f);
+		// Pas encore importée ? L'arme ordinaire prend au moins la couleur.
 		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;
-		if (El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
+		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
 		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
 		return;
 	}
@@ -255,7 +278,9 @@ void AArcHero::SetClass(FName NewClass)
 	// les améliorations de l'ancienne classe ne s'appliquent plus ; les génériques restent
 	const FArcClassDef* C = ArcData::FindClass(NewClass);
 	Upgrades.RemoveAll([C](const FName& U) { return ArcData::FindUpgrade(C->Id, U) == nullptr; });
-	Spells = C->Start;
+	const AGameStateBase* Base = GetWorld()->GetGameState();
+	Spells = ArcData::StartSpells(C->Id, Base && Base->PlayerArray.Num() > 1);
+	PerkState.DropStance();
 	RebuildKit();
 	Health = MaxHealth;
 	Resource = MaxResource;
@@ -263,7 +288,97 @@ void AArcHero::SetClass(FName NewClass)
 	// niveaux gagnés avant d'avoir choisi, et 3e sort si le niveau le permet déjà
 	if (Offers.Num() > 0) { Offers.Reset(); ++PendingLevels; }
 	if (Level >= ArcData::ThirdSpellLevel) PendingLevels = FMath::Max(1, PendingLevels);
-	if (PendingLevels > 0) { --PendingLevels; RollOffers(); }
+	// en plein combat (on rejoint la partie), ils attendent la prochaine porte
+	const AArcGameState* GS = ArcRules::GS(this);
+	const bool bFighting = GS && (GS->Phase == EArcPhase::Fight || GS->Phase == EArcPhase::Boss);
+	if (PendingLevels > 0 && !bFighting) { --PendingLevels; RollOffers(); }
+	OffersChanged();
+}
+
+void AArcHero::DebugWear(const FString& List)
+{
+	TArray<FString> Ids;
+	List.ToLower().ParseIntoArray(Ids, TEXT("+"));
+	const auto Knows = [&Ids](const FArcClassDef& C, bool bAll)
+	{
+		int32 Found = 0;
+		for (const FString& Id : Ids)
+		{
+			const FArcUpgradeDef* U = ArcData::FindUpgrade(C.Id, FName(*Id));
+			if (FName(*Id) == C.Id || (U && !U->For.IsNone())) ++Found;
+			else if (bAll && Arc::ParseElement(Id) == EArcElement::None) return false;
+		}
+		return Found > 0;
+	};
+	// la classe actuelle si elle connaît tout, sinon la première qui convient
+	const FArcClassDef* Now = ArcData::FindClass(ClassId);
+	if (!Now || !Knows(*Now, true))
+	{
+		for (const FArcClassDef& C : ArcData::Classes())
+		{
+			if (Knows(C, true)) { SetClass(C.Id); break; }
+		}
+	}
+	TArray<FName> Hands;
+	Upgrades.Reset();
+	for (const FString& Id : Ids)
+	{
+		const FArcUpgradeDef* U = ArcData::FindUpgrade(ClassId, FName(*Id));
+		if (U && !U->For.IsNone())
+		{
+			Upgrades.AddUnique(U->Id);
+			if (Hands.Num() < ArcData::MaxSpells) Hands.AddUnique(U->For);
+		}
+		else if (Arc::ParseElement(Id) != EArcElement::None) BaseElement = Arc::ParseElement(Id);
+	}
+	if (Hands.Num() > 0) Spells = Hands;
+	RebuildKit();
+}
+
+void AArcHero::DebugKit(int32 NewLevel)
+{
+	if (!HasAuthority()) return;
+	const TArray<FArcClassDef>& All = ArcData::Classes();
+	if (!bClassChosen) SetClass(All[FreeClass(GetWorld(), FMath::RandRange(0, All.Num() - 1), this)].Id);
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!C) return;
+
+	// héros neuf, avec un objet au hasard par emplacement, butin de boss compris
+	CastLeft = 0.f;
+	XP = 0;
+	Level = 1;
+	PendingLevels = 0;
+	Upgrades.Reset();
+	Equipped.Reset();
+	Spells = ArcData::StartSpells(C->Id, false);
+	BaseElement = EArcElement::None;
+	ReadyAt.Init(0.0, ArcData::NumSlots);
+	for (EArcItemSlot Slot : { EArcItemSlot::Weapon, EArcItemSlot::Armor, EArcItemSlot::Relic })
+	{
+		TArray<const FArcItemDef*> Pool;
+		for (const FArcItemDef& D : ArcData::Items()) if (D.Slot == Slot) Pool.Add(&D);
+		if (Pool.Num() == 0) continue;
+		const FArcItemDef* D = Pool[FMath::RandRange(0, Pool.Num() - 1)];
+		Equipped.Add(D->Id);
+		if (D->BaseElement != EArcElement::None) BaseElement = D->BaseElement;
+	}
+	Relics->DebugFill(3);
+	RebuildKit(); // le tirage des cartes regarde l'objet magique porté
+
+	// les mêmes tirages qu'en jeu, une carte au hasard à chaque niveau
+	while (Level < FMath::Clamp(NewLevel, 1, 50))
+	{
+		++Level;
+		RollOffers();
+		if (Offers.Num() > 0) TakeOffer(FName(Offers[FMath::RandRange(0, Offers.Num() - 1)]));
+	}
+	Offers.Reset();
+	RebuildKit();
+	if (!bDead)
+	{
+		Health = MaxHealth;
+		Resource = MaxResource;
+	}
 	OffersChanged();
 }
 
@@ -279,12 +394,19 @@ void AArcHero::SetMoveTarget(const FVector& Target)
 
 void AArcHero::Zoom(float Delta)
 {
-	CameraArm->TargetArmLength = FMath::Clamp(CameraArm->TargetArmLength - Delta * 150.f, 1200.f, 2800.f);
+	ZoomIn = FMath::Clamp(ZoomIn + Delta * 0.1f, 0.f, 1.f);
 }
 
-void AArcHero::SetSplitView(int32 Players)
+void AArcHero::UpdateView(float Dt)
 {
-	Camera->SetFieldOfView(Players > 1 ? ArcCouchFrame::SplitFov(Players) : ArcCouchFrame::FovDeg);
+	RoomView.Update(GetWorld(), { GetActorLocation() }, Dt);
+	// la molette rapproche la caméra du héros ; par défaut, on voit toute la salle
+	const FVector Me(GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	CameraArm->SetWorldLocation(FMath::Lerp(RoomView.Center, Me, ZoomIn));
+	CameraArm->TargetArmLength = FMath::Lerp(RoomView.Dist, 1600.f, ZoomIn);
+	// la secousse garde sa taille à l'écran, quel que soit le recul
+	const float Far = CameraArm->TargetArmLength / 2000.f;
+	Camera->SetRelativeLocation(FVector(0.f, ShakeOffset.X * Far, ShakeOffset.Y * Far));
 }
 
 float AArcHero::GetCooldownLeft(int32 Slot) const
@@ -309,13 +431,13 @@ bool AArcHero::TryCast(int32 Slot)
 	if (!CanAct() || NeedsClassChoice() || IsCasting()) return false;
 	const FArcAbility& A = Kit.Abilities[Slot];
 	if (GetCooldownLeft(Slot) > 0.f) return false;
-	if (Resource < A.Cost) return false;
-	LocalReady[Slot] = Arc::Now(this) + A.Cooldown;
+	if (!CanPay(A)) return false;
+	LocalReady[Slot] = Arc::Now(this) + A.Cooldown * UArcMusic::Pace(*this, Slot);
 	if (bAutoAim) AutoAimFor(A);
 	FVector Aim = AimPoint;
 	AArcCharacterBase* AimTarget = AssistAim(A, Aim);
-	FaceTowards(Aim);
-	if (A.Form == EArcForm::Melee || A.Form == EArcForm::Dash || Slot == 0) bHasMoveTarget = false;
+	if (A.Form != EArcForm::Chord) FaceTowards(Aim);
+	if (A.Form == EArcForm::Melee || A.Form == EArcForm::Dash || A.Form == EArcForm::Leap || (Slot == 0 && A.Form != EArcForm::Chord)) bHasMoveTarget = false;
 	if (!HasAuthority()) BeginCast(Slot, Aim, AimTarget);
 	ServerCast(Slot, Aim, AimTarget);
 	return true;
@@ -336,8 +458,9 @@ void AArcHero::RequestCast(int32 Slot)
 AArcCharacterBase* AArcHero::AssistAim(const FArcAbility& A, FVector& InOutAim)
 {
 	LastCorrectionDeg = 0.f;
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) ? AssistAim(E, InOutAim) : nullptr;
 	const bool bMelee = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone;
-	if (!ArcAim::Enabled() || !(bMelee || A.Form == EArcForm::Projectile || A.Form == EArcForm::Chain)) return nullptr;
+	if (!ArcAim::Enabled() || !(bMelee || A.Form == EArcForm::Projectile || A.Form == EArcForm::Chain || A.Form == EArcForm::Drain || A.Form == EArcForm::Hook)) return nullptr;
 
 	FArcAimQuery Q;
 	Q.Origin = GetActorLocation() + FVector(0, 0, 25.f);
@@ -396,29 +519,37 @@ void AArcHero::SetPadAssist(bool bAim, bool bCast)
 
 FVector AArcHero::StickOrForward() const
 {
-	const FVector S(StickMove.Y, StickMove.X, 0.f); // écran = monde (caméra regarde vers +X)
+	const FVector S(StickMove.Y, StickMove.X, 0.f); // déjà ramené au monde
 	return S.SizeSquared() > 0.04f ? S.GetSafeNormal() : GetActorForwardVector().GetSafeNormal2D();
 }
 
 float AArcHero::AutoReach(const FArcAbility& A) const
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) ? AutoReach(E) : 0.f;
 	constexpr float OnScreen = 1400.f; // plus loin, on tirerait sur des ennemis qu'on ne voit pas
+	if (A.Perk.bOrbit) return 420.f;       // ces deux-là restent autour du héros
+	if (A.Perk.bFollow) return A.Radius;
 	switch (A.Form)
 	{
 	case EArcForm::Melee: return A.Range + 160.f; // le petit pas vers la cible compte dans l'allonge
 	case EArcForm::Projectile: return FMath::Min(OnScreen, A.Speed * A.Life);
 	case EArcForm::Nova: return A.Radius;
+	case EArcForm::Stance: return A.Perk.bBless && Kit.Abilities.IsValidIndex(0) ? Kit.Abilities[0].Range + 160.f : A.Radius;
+	case EArcForm::Raise: case EArcForm::Sacrifice: return 1100.f;
+	case EArcForm::Fly: return 500.f;
 	case EArcForm::BackLeap: return 500.f;
-	case EArcForm::Heal: return 0.f;
+	case EArcForm::Heal:
+	case EArcForm::Chord: return 0.f;
 	default: return FMath::Min(OnScreen, A.Range);
 	}
 }
 
 AArcCharacterBase* AArcHero::FindAutoTarget(const FArcAbility& A) const
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) ? FindAutoTarget(E) : nullptr;
 	const float Reach = AutoReach(A);
 	if (Reach <= 0.f) return nullptr;
-	const bool bClose = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone || A.Form == EArcForm::Nova || A.Form == EArcForm::Dash;
+	const bool bClose = A.Form == EArcForm::Melee || A.Form == EArcForm::Cone || A.Form == EArcForm::Nova || A.Form == EArcForm::Dash || A.Form == EArcForm::Stance;
 	const FVector From = GetActorLocation() + FVector(0, 0, 25.f);
 	const FVector Push(StickMove.Y, StickMove.X, 0.f);
 	const FCollisionQueryParams P(SCENE_QUERY_STAT(ArcAutoLos), false, this);
@@ -435,6 +566,7 @@ AArcCharacterBase* AArcHero::FindAutoTarget(const FArcAbility& A) const
 		// le plus proche d'abord ; le stick départage, et on garde sa cible plutôt que d'hésiter entre deux ennemis
 		float Score = Gap - 250.f * FMath::Max(0.f, float(FVector::DotProduct(Push, (L - From).GetSafeNormal2D())));
 		if (C == AutoTarget.Get()) Score -= 150.f;
+		if (A.Perk.Execute > 0.f && C->GetHealthPct() <= A.Perk.ExecuteAt) Score -= 500.f; // le coup de grâce cherche un blessé
 		if (Score >= BestScore) continue;
 		if (!C->bBoss && GetWorld()->LineTraceTestByObjectType(From, L, O, P)) continue; // derrière un mur
 		BestScore = Score;
@@ -449,7 +581,7 @@ AArcCharacterBase* AArcHero::FindHurtAlly(float Radius) const
 	float Low = 0.7f;
 	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Radius, 400.f))
 	{
-		if (C->IsDead() || IsEnemyOf(C) || C->GetHealthPct() >= Low) continue;
+		if (C->IsDead() || C->IsServant() || IsEnemyOf(C) || !C->IsWorthTargeting() || C->GetHealthPct() >= Low) continue;
 		Low = C->GetHealthPct();
 		Best = C;
 	}
@@ -458,6 +590,7 @@ AArcCharacterBase* AArcHero::FindHurtAlly(float Radius) const
 
 AArcCharacterBase* AArcHero::AutoAimFor(const FArcAbility& A)
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo && Music->Echoed(A, E)) return AutoAimFor(E);
 	const FVector Loc = GetActorLocation();
 	const FVector Dir = StickOrForward();
 	const bool bPushed = StickMove.Size() > 0.2f;
@@ -526,9 +659,15 @@ bool AArcHero::IsSafeMove(const FVector& To) const
 
 bool AArcHero::WantsCast(const FArcAbility& A)
 {
+	if (FArcAbility E; A.Form == EArcForm::Echo) return Music->Echoed(A, E) && WantsCast(E);
 	const FVector Loc = GetActorLocation();
+	if (A.LifeCost > 0.f && GetHealthPct() < 0.35f + A.LifeCost) return false; // il garde de quoi survivre
 	switch (A.Form)
 	{
+	case EArcForm::Raise: case EArcForm::Sacrifice: case EArcForm::Fly: case EArcForm::Devour:
+		if (!Necro->Wants(A)) return false;
+		AutoAimFor(A);
+		return true;
 	case EArcForm::Heal:
 		return FindHurtAlly(A.Radius) != nullptr;
 	case EArcForm::Zone:
@@ -549,6 +688,14 @@ bool AArcHero::WantsCast(const FArcAbility& A)
 	}
 	case EArcForm::Leap:
 		return AutoAimFor(A) && IsSafeMove(AimPoint);
+	case EArcForm::Hook:
+	{
+		// un ennemi déjà au contact n'a pas besoin d'être ramené
+		const AArcCharacterBase* C = AutoAimFor(A);
+		return C && FVector::Dist2D(C->GetActorLocation(), Loc) - C->GetSimpleCollisionRadius() > 330.f;
+	}
+	case EArcForm::Spirit:
+		return FindAutoTarget(A) || (A.Heal > 0.f && FindHurtAlly(A.Range));
 	case EArcForm::BackLeap:
 		return AutoAimFor(A) && IsSafeMove(Loc - (AimPoint - Loc).GetSafeNormal2D() * 700.f);
 	default:
@@ -558,7 +705,7 @@ bool AArcHero::WantsCast(const FArcAbility& A)
 
 void AArcHero::TickAutoCast()
 {
-	if (!bAutoCast || IsCasting() || DashLeft > 0.f || BufferedSlot != INDEX_NONE || !CanAct() || NeedsClassChoice()) return;
+	if (!bAutoCast || Guard->IsWanted() || IsCasting() || DashLeft > 0.f || BufferedSlot != INDEX_NONE || !CanAct() || NeedsClassChoice()) return;
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < NextAutoThink) return;
 	NextAutoThink = T + 0.1;
@@ -571,11 +718,16 @@ void AArcHero::TickAutoCast()
 			const int32 Slot = 1 + (LastAutoSlot + k) % NumSpellSlots;
 			if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) continue;
 			const FArcAbility& A = Kit.Abilities[Slot];
-			if (GetCooldownLeft(Slot) > 0.f || Resource < A.Cost || !WantsCast(A) || !TryCast(Slot)) continue;
+			if (GetCooldownLeft(Slot) > 0.f || !CanPay(A) || !WantsCast(A) || !TryCast(Slot)) continue;
 			LastAutoSlot = Slot;
 			NextAutoSpell = T + 0.7;
 			return;
 		}
+	}
+	if (Music->WantsChord())
+	{
+		TryCast(0);
+		return;
 	}
 	const AArcCharacterBase* C = AutoTarget.Get();
 	if (!C || C->IsDead()) return;
@@ -602,6 +754,9 @@ void AArcHero::OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float A
 {
 	if (Hit.bProjectile || (bBotAim && Hit.bHeavy)) ++ShotsLanded;
 	ClientHitFeedback(Hit.bHeavy, bKilled);
+	if (const FArcAbility* A = ArcPerks::Current(); A && A->Leech > 0.f) Heal(Amount * A->Leech, false);
+	ArcPerks::OnHit(*this, Victim, bKilled);
+	Relics->OnDealtHit(Victim, Hit, Amount, bKilled);
 }
 
 void AArcHero::ClientHitFeedback_Implementation(bool bHeavy, bool bKilled)
@@ -624,7 +779,6 @@ void AArcHero::UpdateShake(float Dt)
 	const float K = Trauma * Trauma * 60.f * CVarArcShake.GetValueOnGameThread(); // cm, vu à 20 m : quelques pixels
 	const float T = GetWorld()->GetTimeSeconds();
 	ShakeOffset = FVector2D(K * FMath::PerlinNoise1D(T * 28.f), K * FMath::PerlinNoise1D(T * 28.f + 57.3f));
-	Camera->SetRelativeLocation(FVector(0.f, ShakeOffset.X, ShakeOffset.Y));
 }
 
 void AArcHero::TryDodge()
@@ -632,7 +786,7 @@ void AArcHero::TryDodge()
 	if (!CanAct()) return;
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < DodgeReady) return;
-	DodgeReady = T + 1.1;
+	DodgeReady = T + 1.1 * Relics->DodgeDelayMul();
 	CancelCast();
 	FVector D = GetLastMovementInputVector();
 	D.Z = 0;
@@ -645,8 +799,9 @@ void AArcHero::TryDodge()
 	}
 	D = D.GetSafeNormal();
 	if (D.IsNearlyZero()) D = GetActorForwardVector();
-	StartDash(D, 1700.f, 0.22f);
+	StartDash(D, DodgeRange / DodgeTime, DodgeTime);
 	bHasMoveTarget = false;
+	ArcSound::Cue(this, TEXT("roulade"), GetActorLocation());
 	ServerDodge(D);
 }
 
@@ -661,8 +816,54 @@ void AArcHero::ChooseClass(int32 Index)
 	if (C.IsValidIndex(Index)) ServerChooseClass(C[Index].Id);
 }
 
+const AArcHero* AArcHero::ClassTakenBy(const UWorld* W, FName Class, const AArcHero* For)
+{
+	const AArcHero* Holder = nullptr;
+	TSet<FName> Taken;
+	for (TActorIterator<AArcHero> It(W); It; ++It)
+	{
+		if (*It == For || It->NeedsClassChoice()) continue;
+		Taken.Add(It->ClassId);
+		if (It->ClassId == Class) Holder = *It;
+	}
+	return Taken.Num() < ArcData::Classes().Num() ? Holder : nullptr;
+}
+
+int32 AArcHero::FreeClass(const UWorld* W, int32 From, const AArcHero* For)
+{
+	const TArray<FArcClassDef>& C = ArcData::Classes();
+	for (int32 i = 0; i < C.Num(); ++i)
+	{
+		const int32 At = (From + i) % C.Num();
+		if (!ClassTakenBy(W, C[At].Id, For)) return At;
+	}
+	return From % C.Num();
+}
+
+bool AArcHero::CanReleaseClass() const
+{
+	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
+	if (!bClassChosen || Level > 1 || !GS || GS->Round > 0) return false;
+	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It) if (*It != this && It->NeedsClassChoice()) return true;
+	return false;
+}
+
+void AArcHero::ReleaseClass()
+{
+	if (CanReleaseClass()) ServerReleaseClass();
+}
+
+void AArcHero::ServerReleaseClass_Implementation()
+{
+	if (!CanReleaseClass()) return;
+	bClassChosen = false;
+	OffersChanged();
+}
+
 void AArcHero::ServerChooseClass_Implementation(FName NewClass)
 {
+	// deux joueurs au même instant : l'hôte sert le premier arrivé, l'autre voit la carte se verrouiller et choisit encore
+	if (ClassTakenBy(GetWorld(), NewClass, this)) return;
 	SetClass(NewClass);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
@@ -677,13 +878,28 @@ void AArcHero::ServerDodge_Implementation(FVector Dir)
 {
 	if (!CanAct()) return;
 	CancelCast();
-	StartDash(Dir.GetSafeNormal2D(), 1700.f, 0.22f);
+	StartDash(Dir.GetSafeNormal2D(), DodgeRange / DodgeTime, DodgeTime);
 	InvulnUntil = Arc::Now(this) + 0.3;
+	Relics->OnDodge(Dir);
+}
+
+float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
+{
+	FArcHit H = Hit;
+	if (HasAuthority() && !IsDead() && Guard->Stop(H, Source)) return 0.f; // paré
+	const float Taken = Super::ReceiveHit(H, Source);
+	ArcPerks::Absorb(*this, Taken);
+	return Taken;
+}
+
+bool AArcHero::HoldsFirm() const
+{
+	return Super::HoldsFirm() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
 }
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 {
-	return Arc::Now(this) < InvulnUntil ? 0.f : 1.f;
+	return Arc::Now(this) < InvulnUntil ? 0.f : Relics->IncomingMul(Hit);
 }
 
 void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
@@ -691,26 +907,51 @@ void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
 	DashDir = Dir.GetSafeNormal2D();
 	DashSpeed = Speed;
 	DashLeft = Duration;
+	LeapTime = 0.f;
 	DashHit.Reset();
+}
+
+void AArcHero::StartLeap(const FArcAbility& A, const FVector& To)
+{
+	constexpr float Flight = 0.5f;
+	FVector D = To - GetActorLocation();
+	D.Z = 0.f;
+	StartDash(D.IsNearlyZero() ? GetActorForwardVector() : D, FMath::Min(float(D.Size()), A.Range) / Flight, Flight);
+	LeapTime = Flight;
+	DashAbility = A;
+	bLeap = true;
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling); // sinon la marche le garderait au sol
+}
+
+void AArcHero::Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip)
+{
+	if (!HasAuthority() || Dir.IsNearlyZero()) return;
+	// un bassin ou un vide sur le chemin : il s'arrête un peu avant le bord
+	const FVector Me = GetActorLocation();
+	if (!IsSafeMove(Me + Dir * Dist))
+	{
+		do Dist -= 40.f; while (Dist >= 80.f && !IsSafeMove(Me + Dir * (Dist + 60.f)));
+	}
+	if (Dist < 80.f) return;
+	const float Speed = 3200.f;
+	StartDash(Dir, Speed, Dist / Speed);
+	if (!IsLocallyControlled()) ClientDash(Dir, Speed, Dist / Speed);
+	DashAbility = A;
+	DashAbility.Radius = 200.f;
+	bDashHits = true;
+	DashHit.Add(Skip);
+}
+
+void AArcHero::ClientDash_Implementation(FVector Dir, float Speed, float Duration)
+{
+	if (!HasAuthority()) StartDash(Dir, Speed, Duration);
 }
 
 void AArcHero::ServerChooseOffer_Implementation(int32 Index)
 {
 	if (!Offers.IsValidIndex(Index)) return;
 	const FArcCard Card = DescribeOffer(Index);
-	const FArcOffer Pick = FArcOffer::Unpack(Offers[Index]);
-	if (Pick.Type == EArcOffer::Element) BaseElement = Pick.Element;
-	else if (Pick.Type == EArcOffer::Upgrade) Upgrades.Add(Pick.Id);
-	else if (!Spells.Contains(Pick.Id))
-	{
-		int32 At = Spells.Find(Pick.Replaces);
-		if (At == INDEX_NONE && Spells.Num() < ArcData::MaxSpells) At = Spells.AddDefaulted();
-		if (Spells.IsValidIndex(At))
-		{
-			Spells[At] = Pick.Id;
-			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
-		}
-	}
+	TakeOffer(Offers[Index]);
 	Offers.Reset();
 	RebuildKit();
 	if (AArcGameState* GS = ArcRules::GS(this))
@@ -725,9 +966,47 @@ void AArcHero::ServerChooseOffer_Implementation(int32 Index)
 	OffersChanged();
 }
 
+void AArcHero::TakeOffer(FName Packed)
+{
+	const FArcOffer Pick = FArcOffer::Unpack(Packed);
+	if (Pick.Type == EArcOffer::Element) BaseElement = Pick.Element;
+	else if (Pick.Type == EArcOffer::Upgrade) Upgrades.Add(Pick.Id);
+	else if (!Spells.Contains(Pick.Id))
+	{
+		int32 At = Spells.Find(Pick.Replaces);
+		if (At == INDEX_NONE && Spells.Num() < ArcData::MaxSpells) At = Spells.AddDefaulted();
+		if (Spells.IsValidIndex(At))
+		{
+			Spells[At] = Pick.Id;
+			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
+		}
+	}
+}
+
 void AArcHero::ChooseForMe()
 {
 	if (HasAuthority() && Offers.Num() > 0) ServerChooseOffer_Implementation(0);
+}
+
+void AArcHero::ServerSetReading_Implementation(bool bOn)
+{
+	if (bReading == bOn) return;
+	bReading = bOn;
+	ForceNetUpdate(); // comme pour un choix : le temps du jeu va s'arrêter
+	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->UpdateChoicePause();
+}
+
+void AArcHero::StopReading()
+{
+	if (!HasAuthority() || !bReading) return;
+	bReading = false; // UpdateChoicePause rendra la main à l'image suivante
+	ForceNetUpdate();
+	ClientStopReading();
+}
+
+void AArcHero::ClientStopReading_Implementation()
+{
+	if (AArcPlayerController* PC = Cast<AArcPlayerController>(GetController())) PC->CloseSheet();
 }
 
 void AArcHero::OffersChanged()
@@ -741,25 +1020,28 @@ void AArcHero::OffersChanged()
 // Serveur : niveaux, butin, résurrection
 // ------------------------------------------------------------------------------------------------
 
-void AArcHero::AddXP(int32 Amount)
+void AArcHero::ServerLevelUp()
 {
-	if (!HasAuthority() || bDead) return;
-	XP += Amount;
-	while (XP >= XPToNext())
+	if (!HasAuthority()) return;
+	XP = 0;
+	++Level;
+	RebuildKit();
+	if (!bDead) Heal(MaxHealth * 0.3f, false);
+	if (AArcGameState* GS = ArcRules::GS(this))
 	{
-		XP -= XPToNext();
-		++Level;
-		RebuildKit();
-		Heal(MaxHealth * 0.3f, false);
-		if (AArcGameState* GS = ArcRules::GS(this))
-		{
-			GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
-			GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
-		}
-		if (Offers.Num() == 0 && bClassChosen) RollOffers();
-		else ++PendingLevels;
+		GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
+		GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
 	}
-	if (Offers.Num() > 0 && !bChoosing) OffersChanged();
+	++PendingLevels;
+	OfferPending();
+}
+
+void AArcHero::OfferPending()
+{
+	if (!HasAuthority() || !bClassChosen || Offers.Num() > 0 || PendingLevels == 0) return;
+	--PendingLevels;
+	RollOffers();
+	OffersChanged();
 }
 
 void AArcHero::RollOffers()
@@ -776,9 +1058,16 @@ void AArcHero::RollOffers()
 		return Out;
 	};
 
-	TArray<FName> New = ArcData::LearnableSpells(ClassId);
+	const AGameStateBase* GS = GetWorld()->GetGameState();
+	const bool bCoop = GS && GS->PlayerArray.Num() > 1;
+	TArray<FName> New = ArcData::LearnableSpells(ClassId, bCoop); // seul, jamais l'Écho
 	const FName Relic = Kit.Abilities.IsValidIndex(ArcData::RelicSlot) ? Kit.Abilities[ArcData::RelicSlot].Id : FName();
 	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Id == Relic; });
+	if (New.Num() > NumCards && FMath::FRand() < 0.7f)
+	{
+		// un sort rare n'est dans le chapeau que trois fois sur dix
+		New.RemoveAll([this](const FName& Id) { const FArcAbility* A = ArcData::FindSpell(ClassId, Id); return A && A->bRare; });
+	}
 
 	// niveau 5 : le 3e emplacement s'ouvre, les trois cartes sont des sorts (d'abord ceux de la classe)
 	if (Level >= ArcData::ThirdSpellLevel && Spells.Num() < ArcData::MaxSpells)
@@ -799,41 +1088,7 @@ void AArcHero::RollOffers()
 		return;
 	}
 
-	TArray<FName> Pool;
-	for (const FArcUpgradeDef& U : C->Upgrades)
-	{
-		if (!Upgrades.Contains(U.Id) && Spells.Contains(U.For)) Pool.Add(U.Id);
-	}
-	if (Pool.Num() > 0) Offers.Add(Take(Pool)); // toujours de quoi améliorer un de ses sorts
-
-	// une seule carte qui change les habitudes : un élément pour l'attaque, ou un sort à échanger
-	const float Roll = FMath::FRand();
-	if (Roll < 0.45f)
-	{
-		TArray<EArcElement> E = { EArcElement::Fire, EArcElement::Cold, EArcElement::Lightning, EArcElement::Water, EArcElement::Poison };
-		E.Remove(BaseElement);
-		FArcOffer O;
-		O.Type = EArcOffer::Element;
-		O.Element = E[FMath::RandRange(0, E.Num() - 1)];
-		Offers.Add(O.Pack());
-	}
-	else if (Roll < 0.8f && New.Num() > 0 && Spells.Num() > 0)
-	{
-		// on propose d'échanger le sort le moins amélioré
-		auto Invested = [&](const FName& Id)
-		{
-			return C->Upgrades.FilterByPredicate([&](const FArcUpgradeDef& U) { return U.For == Id && Upgrades.Contains(U.Id); }).Num();
-		};
-		FName Worst = Spells[0];
-		for (const FName& Id : Spells) if (Invested(Id) < Invested(Worst)) Worst = Id;
-		FArcOffer O;
-		O.Type = EArcOffer::Spell;
-		O.Id = Take(New);
-		O.Replaces = Worst;
-		Offers.Add(O.Pack());
-	}
-	for (const FArcUpgradeDef& U : ArcData::GenericUpgrades()) Pool.Add(U.Id);
-	while (Offers.Num() < NumCards && Pool.Num() > 0) Offers.Add(Take(Pool));
+	Offers = ArcUpgrades::Roll(*C, Spells, Upgrades, BaseElement, New, bCoop, NumCards);
 }
 
 void AArcHero::Equip(FName ItemId)
@@ -852,7 +1107,6 @@ void AArcHero::Equip(FName ItemId)
 	{
 		GS->MulticastPillar(GetActorLocation(), 60.f, D->Color);
 		GS->MulticastText(GetActorLocation() + FVector(0, 0, 240), D->Name, D->Color, true);
-		GS->MulticastFeed(FString::Printf(TEXT("%s obtient %s (%s)"), *GetDisplayName(), *D->Name, *ArcData::SlotName(D->Slot)), D->Color);
 	}
 }
 
@@ -873,11 +1127,28 @@ void AArcHero::Revive(const FVector& At)
 	}
 }
 
+void AArcHero::SetReady(int32 Slot, double At)
+{
+	if (!HasAuthority() || !ReadyAt.IsValidIndex(Slot)) return;
+	ReadyAt[Slot] = At;
+	ClientSetReady(Slot, At);
+}
+
+void AArcHero::ClientSetReady_Implementation(int32 Slot, double At)
+{
+	// le joueur garde sa propre copie de la recharge : sans ça, il ne verrait pas le sort prêt plus tôt
+	if (LocalReady.IsValidIndex(Slot)) LocalReady[Slot] = At;
+	if (!HasAuthority() && ReadyAt.IsValidIndex(Slot)) ReadyAt[Slot] = At;
+}
+
 void AArcHero::OnDied(AArcCharacterBase* Killer)
 {
+	PerkState.DropStance();
+	bLeap = false;
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
 		GS->MulticastFeed(FString::Printf(TEXT("%s est tombé"), *GetDisplayName()), FLinearColor(1.f, 0.4f, 0.35f));
+		GS->MulticastCue(TEXT("heros_tombe"), GetActorLocation());
 	}
 }
 
@@ -891,11 +1162,17 @@ void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim, AArcCharacterB
 	const FArcAbility& A = Kit.Abilities[Slot];
 	const double T = Arc::Now(this);
 	if (ReadyAt[Slot] > T + 0.1) return; // petite tolérance réseau
-	if (Resource < A.Cost) return;
+	if (!CanPay(A)) return;
 	if (IsCasting()) ReleaseCast(); // message arrivé en avance : le geste précédent se termine d'abord
 	Resource -= A.Cost;
-	ReadyAt[Slot] = T + A.Cooldown;
-	FaceTowards(Aim);
+	if (A.LifeCost > 0.f) // un prix, pas une blessure : ni sursaut ni bouclier
+	{
+		const float Price = FMath::RoundToFloat(A.LifeCost * MaxHealth);
+		Health = FMath::Max(1.f, Health - Price);
+		FloatText(FString::Printf(TEXT("-%d"), int32(Price)), FLinearColor(0.75f, 0.05f, 0.08f));
+	}
+	ReadyAt[Slot] = T + A.Cooldown * UArcMusic::Pace(*this, Slot);
+	if (A.Form != EArcForm::Chord) FaceTowards(Aim);
 	CastSlot = uint8(Slot);
 	++CastCounter;
 	BeginCast(Slot, Aim, AimTarget);
@@ -920,20 +1197,23 @@ void AArcHero::ReleaseCast()
 	const FArcAbility A = CastAbility;
 	AArcCharacterBase* Target = CastTarget.Get();
 	if (Target && (Target->IsDead() || !IsEnemyOf(Target))) Target = nullptr;
+	ArcVoix::Release(*this, A);
+	Music->Remember(PreparedSlot, A);
 	// La cible visée a bougé pendant le geste : la visée la suit, sinon la préparation ferait rater des coups bien visés.
 	FVector Aim = CastAim;
 	if (Target) Aim += (Target->GetActorLocation() - CastTargetFrom).GetClampedToMaxSize(400.f);
 
 	if (HasAuthority())
 	{
-		FaceTowards(Aim);
+		if (A.Form != EArcForm::Chord) FaceTowards(Aim);
 		ExecuteAbility(A, Aim, Target);
 	}
 	else if (!IsLocallyControlled()) return; // héros d'un autre joueur : le serveur s'occupe du reste
 	else if (A.Form == EArcForm::Dash)
 	{
-		StartDash(Aim - GetActorLocation(), A.Range / 0.3f, 0.3f);
+		StartDash(Aim - GetActorLocation(), A.Range / DashTime(A), DashTime(A));
 	}
+	else if (A.Form == EArcForm::Leap) StartLeap(A, Aim);
 	if (A.Form == EArcForm::Melee) MeleeStep(A, Target);
 }
 
@@ -946,6 +1226,7 @@ void AArcHero::CancelCast()
 	{
 		if (ReadyAt.IsValidIndex(PreparedSlot)) ReadyAt[PreparedSlot] = 0.0;
 		Resource = FMath::Min(MaxResource, Resource + CastAbility.Cost);
+		if (!IsDead()) Health = FMath::Min(MaxHealth, Health + FMath::RoundToFloat(CastAbility.LifeCost * MaxHealth));
 	}
 }
 
@@ -957,7 +1238,7 @@ void AArcHero::TickCast(float Dt)
 		CancelCast();
 		return;
 	}
-	if (DashLeft <= 0.f && (HasAuthority() || IsLocallyControlled())) FaceTowards(CastAim);
+	if (DashLeft <= 0.f && !Music->IsStrolling() && (HasAuthority() || IsLocallyControlled())) FaceTowards(CastAim);
 	CastLeft -= Dt;
 	if (CastLeft <= 0.f) ReleaseCast();
 }
@@ -966,12 +1247,14 @@ void AArcHero::UpdateMovementSpeed()
 {
 	Super::UpdateMovementSpeed();
 	// On prend appui pour frapper : le héros avance encore, mais au ralenti.
-	if (IsCasting())
+	if (IsCasting() && !Music->IsStrolling())
 	{
 		GetCharacterMovement()->MaxWalkSpeed *= 0.4f;
 		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
 	}
-	GetCharacterMovement()->bOrientRotationToMovement = !IsCasting();
+	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale();
+	GetCharacterMovement()->MaxFlySpeed *= Necro->FlySpeed();
+	GetCharacterMovement()->bOrientRotationToMovement = (!IsCasting() || Music->IsStrolling()) && !Guard->IsUp();
 }
 
 FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
@@ -982,7 +1265,17 @@ FVector AArcHero::ClampToRange(const FVector& Aim, float Range) const
 	return ArcRules::GroundPoint(GetWorld(), GetActorLocation() + D + FVector(0, 0, 200));
 }
 
-void AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg)
+void AArcHero::MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget)
+{
+	const ArcPerks::FScope Scope(&A);
+	const bool bTouched = MeleeHit(A, Dir, A.Range + (AimTarget ? 80.f : 0.f), A.AngleDeg); // le petit pas vers la cible compte dans l'allonge
+	if (A.Id == TEXT("morsure")) Necro->MulticastBite(GetActorLocation() + Dir * A.Range * 0.65f, float(Dir.Rotation().Yaw), 2.4f);
+	else if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSlash(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
+	if (A.Element != EArcElement::None) ArcRules::ElementAt(GetWorld(), GetActorLocation() + Dir * A.Range * 0.6f, A.Range * 0.4f, A.Element, this, A.Damage);
+	if (bTouched && A.Id == Kit.Abilities[0].Id) ArcPerks::BlessedStrike(*this, Dir, A.Range);
+}
+
+bool AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg)
 {
 	const float CosHalf = FMath::Cos(FMath::DegreesToRadians(AngleDeg * 0.5f));
 	bool bAny = false;
@@ -994,6 +1287,7 @@ void AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, f
 		if (To.Size() > 60.f && FVector::DotProduct(To.GetSafeNormal(), Dir) < CosHalf) continue;
 		FArcHit H;
 		H.Damage = A.Damage * DamageScale();
+		if (A.Perk.Execute > 0.f && C->GetHealthPct() <= A.Perk.ExecuteAt) H.Damage *= A.Perk.Execute;
 		H.Element = A.Element;
 		H.bHeavy = A.bHeavy;
 		H.Stun = A.Stun;
@@ -1005,51 +1299,32 @@ void AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, f
 		bAny = true;
 	}
 	if (bAny && A.SelfHeal > 0.f) Heal(A.SelfHeal, false);
-}
-
-void AArcHero::NovaHit(const FArcAbility& A, float DmgScale)
-{
-	for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), A.Radius, 250.f))
-	{
-		if (!IsEnemyOf(C)) continue;
-		FArcHit H;
-		H.Damage = A.Damage * DmgScale;
-		H.Element = A.Element;
-		H.bHeavy = A.bHeavy;
-		H.Stun = A.Stun;
-		H.Bleed = A.Bleed;
-		H.Push = A.Push;
-		H.From = GetActorLocation();
-		C->ReceiveHit(H, this);
-	}
-	if (AArcGameState* GS = ArcRules::GS(this))
-	{
-		GS->MulticastRing(GetActorLocation() - FVector(0, 0, 85), A.Radius, A.Color);
-		GS->MulticastBurst(GetActorLocation(), A.Radius * 0.45f, A.Color);
-	}
-	ArcRules::ElementAt(GetWorld(), GetActorLocation(), A.Radius, A.Element, this, A.Damage);
+	return bAny;
 }
 
 void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget)
 {
 	UWorld* W = GetWorld();
 	AArcGameState* GS = ArcRules::GS(this);
-	const FVector Origin = GetActorLocation() + GetActorForwardVector() * 50.f + FVector(0, 0, 25.f);
 	FVector Dir = Aim - GetActorLocation();
 	Dir.Z = 0;
 	Dir = Dir.IsNearlyZero() ? GetActorForwardVector() : Dir.GetSafeNormal();
+	// un allié qui rejoue un sort regarde souvent ailleurs : le tir part quand même du côté de sa cible
+	const FVector Origin = GetActorLocation() + (Music->IsEchoing() ? Dir : GetActorForwardVector()) * 50.f + FVector(0, 0, 25.f);
 	const float DS = DamageScale();
+	const FVector CastFrom = GetActorLocation();
+	const ArcPerks::FScope Scope(&A);
 
 	switch (A.Form)
 	{
 	case EArcForm::Melee:
 	{
-		MeleeHit(A, Dir, A.Range + (AimTarget ? 80.f : 0.f), A.AngleDeg); // le petit pas vers la cible compte dans l'allonge
-		if (GS)
+		MeleeStrike(A, Dir, AimTarget);
+		for (int32 i = 1; i < A.Hits; ++i)
 		{
-			GS->MulticastSlash(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
+			FTimerHandle H;
+			W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, A]() { if (CanAct()) MeleeStrike(A, GetActorForwardVector(), nullptr); }), 0.22f * i, false);
 		}
-		if (A.Element != EArcElement::None) ArcRules::ElementAt(W, GetActorLocation() + Dir * A.Range * 0.6f, A.Range * 0.4f, A.Element, this, A.Damage);
 		break;
 	}
 	case EArcForm::Projectile:
@@ -1060,11 +1335,25 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			++OilShots;
 			bIgnite = (OilShots % A.IgniteEvery) == 0;
 		}
+		if (A.Id == TEXT("bulles"))
+		{
+			// une bulle par ennemi, celui qu'on vise d'abord ; celles en trop partent en éventail et cherchent seules
+			const TArray<AArcCharacterBase*> Foes = ArcPerks::InFront(*this, Dir, A.Speed * A.Life * 0.8f, AimTarget);
+			for (int32 i = 0; i < FMath::Max(1, A.Count); ++i)
+			{
+				AArcCharacterBase* C = Foes.IsValidIndex(i) ? Foes[i] : nullptr;
+				FVector D = C ? (C->GetActorLocation() - Origin).GetSafeNormal() : Dir.RotateAngleAxis((i - (A.Count - 1) * 0.5f) * A.SpreadDeg, FVector::UpVector);
+				if (D.IsNearlyZero()) D = Dir;
+				AArcProjectile::Launch(W, A, Origin, D, this, DS, bIgnite, C, 0.f);
+			}
+			break;
+		}
 		for (int32 i = 0; i < FMath::Max(1, A.Count); ++i)
 		{
 			const float Off = (i - (A.Count - 1) * 0.5f) * A.SpreadDeg;
 			FVector D = Dir.RotateAngleAxis(Off, FVector::UpVector);
-			const bool bAided = AimTarget && FMath::IsNearlyZero(Off);
+			// une note au moins va vers l'ennemi visé ; les autres trouvent le leur (ArcMusic)
+			const bool bAided = AimTarget && (FMath::IsNearlyZero(Off) || (A.Homing > 0.f && i == 0));
 			if (AimTarget)
 			{
 				// ennemi plus haut ou plus bas (rempart, bassin) : le tir suit la pente
@@ -1085,7 +1374,6 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		if (GS)
 		{
 			GS->MulticastCone(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
-			if (A.Element == EArcElement::Water) GS->MulticastSplash(GetActorLocation() + Dir * A.Range * 0.5f - FVector(0, 0, 80), A.Range * 0.4f);
 		}
 		const FVector Mid = GetActorLocation() + Dir * A.Range * 0.55f;
 		if (A.bLeaveZone) // avant l'effet de l'élément : le feu sécherait la flaque censée l'arrêter
@@ -1101,7 +1389,38 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	}
 	case EArcForm::Nova:
 	{
+		if (A.Crescendo > 0.f)
+		{
+			for (int32 i = 0; i < A.Hits; ++i)
+			{
+				const FArcAbility B = A.Beat(i);
+				const bool bLast = i == A.Hits - 1;
+				auto Strike = [this, B, bLast]()
+				{
+					if (IsDead()) return; // la musique s'arrête avec lui
+					NovaHit(B, DamageScale());
+					if (!bLast) return;
+					if (AArcGameState* State = ArcRules::GS(this))
+					{
+						State->MulticastBurst(GetActorLocation(), 170.f, B.Color);
+						State->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight()), TEXT("¡Olé!"), B.Color, true);
+					}
+					if (!B.bLeaveZone) return;
+					FArcZoneSpec Z;
+					Z.Kind = B.LeaveKind; Z.Radius = B.LeaveRadius; Z.Duration = B.LeaveDuration; Z.Dps = B.LeaveDps; Z.Element = B.Element;
+					ArcRules::SpawnZone(GetWorld(), ArcRules::GroundPoint(GetWorld(), GetActorLocation()), Z, this);
+				};
+				if (i == 0) Strike();
+				else
+				{
+					FTimerHandle H;
+					W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [Strike]() { Strike(); }), A.BeatTime() * i, false);
+				}
+			}
+			break;
+		}
 		NovaHit(A, DS);
+		if (A.ServantLife > 0.f) Necro->RaiseDancers(A);
 		for (int32 i = 1; i < A.Hits; ++i)
 		{
 			FTimerHandle H;
@@ -1112,9 +1431,10 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	}
 	case EArcForm::Dash:
 	{
-		StartDash(Dir, A.Range / 0.3f, 0.3f);
+		StartDash(Dir, A.Range / DashTime(A), DashTime(A));
 		DashAbility = A;
 		bDashHits = true;
+		if (GS && A.ZoneDuration > 0.f) GS->MulticastSurf(GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), Dir, A.Range, DashTime(A), A.Radius, A.Color);
 		break;
 	}
 	case EArcForm::Chain:
@@ -1140,40 +1460,33 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			ArcRules::ElementAt(W, To, 200.f, A.Element, this, Dmg);
 			break;
 		}
-		for (int32 b = 0; b <= A.Bounces && Cur; ++b)
+		ArcPerks::Bolt(*this, A, From, Cur, Dmg, Hit);
+		if (A.Perk.Fork > 0.f)
 		{
-			Hit.Add(Cur);
-			if (GS) GS->MulticastBeam(From, Cur->GetActorLocation() + FVector(0, 0, 30), A.Color, true);
-			FArcHit H;
-			H.Damage = Dmg;
-			H.Element = A.Element;
-			H.Stun = A.Stun;
-			Cur->ReceiveHit(H, this);
-			From = Cur->GetActorLocation() + FVector(0, 0, 30);
-			Dmg *= 0.88f;
-			AArcCharacterBase* Next = nullptr;
-			float ND = 950.f;
+			// le second éclair évite ceux du premier ; s'il ne reste personne, il refrappe la même cible
+			AArcCharacterBase* Second = nullptr;
+			float Near = A.Range;
 			for (TActorIterator<AArcCharacterBase> It(W); It; ++It)
 			{
-				AArcCharacterBase* C = *It;
-				if (C->IsDead() || Hit.Contains(C) || !IsEnemyOf(C)) continue;
-				const float D = FVector::Dist(C->GetActorLocation(), From);
-				if (D < ND) { ND = D; Next = C; }
+				if (It->IsDead() || !IsEnemyOf(*It) || Hit.Contains(*It)) continue;
+				const float D = FVector::Dist2D(It->GetActorLocation(), GetActorLocation());
+				if (D < Near) { Near = D; Second = *It; }
 			}
-			Cur = Next;
+			if (!Second && !Cur->IsDead()) Second = Cur;
+			if (Second) ArcPerks::Bolt(*this, A, From, Second, Dmg * A.Perk.Fork, Hit);
 		}
 		break;
 	}
 	case EArcForm::Zone:
 	{
-		const FVector At = ClampToRange(Aim, A.Range);
+		const FVector At = ClampToRange(Aim, A.Perk.bFollow ? 0.f : A.Range);
 		FArcZoneSpec Z;
 		Z.Kind = A.ZoneKind;
 		Z.Radius = A.Radius;
 		Z.Duration = A.ZoneDuration;
 		Z.Damage = A.Damage * DS;
 		Z.Dps = A.ZoneDps * DS;
-		Z.Heal = A.Heal;
+		Z.Heal = A.Heal + A.LifeGain * MaxHealth;
 		Z.Stun = A.Stun;
 		Z.Element = A.Element;
 		ArcRules::SpawnZone(W, At, Z, this);
@@ -1183,7 +1496,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			L.Kind = A.LeaveKind; L.Radius = A.LeaveRadius; L.Duration = A.LeaveDuration; L.Dps = A.LeaveDps;
 			ArcRules::SpawnZone(W, At, L, this);
 		}
-		if (GS) GS->MulticastRing(At, A.Radius, A.Color);
+		// rien au sol : le sort se voit sur ceux qu'il tient (AArcZone::Held)
 		break;
 	}
 	case EArcForm::Heal:
@@ -1191,7 +1504,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		for (AArcCharacterBase* C : ArcRules::CharactersIn(W, GetActorLocation(), A.Radius, 400.f))
 		{
 			if (IsEnemyOf(C)) continue;
-			C->Heal(A.Heal);
+			AArcPlayerState::CreditHeal(this, C, C->Heal(A.Heal));
 			if (A.bCleanse)
 			{
 				for (EArcStatus S : { EArcStatus::Burning, EArcStatus::Poisoned, EArcStatus::Frozen, EArcStatus::Stunned, EArcStatus::Chilled, EArcStatus::Bleeding })
@@ -1201,8 +1514,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 			}
 			if (GS) GS->MulticastPillar(C->GetActorLocation() - FVector(0, 0, 90), 45.f, A.Color);
 		}
-		if (GS) GS->MulticastRing(GetActorLocation() - FVector(0, 0, 85), A.Radius, A.Color);
-		break;
+		break; // chaque allié soigné a sa colonne : elle suffit
 	}
 	case EArcForm::Blink:
 	{
@@ -1216,27 +1528,39 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	}
 	case EArcForm::Leap:
 	{
-		const FVector To = ClampToRange(Aim, A.Range);
-		const FVector D = To - GetActorLocation();
-		const float Flight = 0.6f;
-		const FVector V(D.X / Flight, D.Y / Flight, 0.5f * 980.f * Flight + D.Z / Flight);
-		LaunchCharacter(V, true, true);
-		FTimerHandle H;
-		const FArcAbility Copy = A;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Copy, DS]() { if (!IsDead()) NovaHit(Copy, DS); }), Flight, false);
+		StartLeap(A, Aim);
 		break;
 	}
+	case EArcForm::Chord:
+		Music->Strum(A);
+		break;
+	case EArcForm::Decoy:
+		AArcPinata::Hang(*this, A, ClampToRange(Aim, A.Range));
+		break;
+	case EArcForm::Echo:
+		if (!Music->Echo(A, Aim, AimTarget)) return; // rien à rejouer : tout lui est rendu
+		break;
 	case EArcForm::BackLeap:
 	{
 		LaunchCharacter(-Dir * 900.f + FVector(0, 0, 450.f), true, true);
 		break;
 	}
+	case EArcForm::Hook: ArcPerks::Hook(*this, A, Dir, AimTarget); break;
+	case EArcForm::Stance: ArcPerks::StartStance(*this, A); break;
+	case EArcForm::Spirit: AArcAnge::Call(*this, A); break;
+	case EArcForm::Drain: Necro->Drain(A, Dir, AimTarget); break;
+	case EArcForm::Raise: Necro->Raise(A, Dir); break;
+	case EArcForm::Sacrifice: Necro->Sacrifice(A); break;
+	case EArcForm::Fly: Necro->Fly(A); break;
+	case EArcForm::Devour: Necro->Devour(A, Dir); break;
 	}
 
 	if (A.bHasSelfStatus)
 	{
 		AddStatus(A.SelfStatus, A.SelfStatusDur);
 	}
+	Music->Accompany(A);
+	ArcPerks::AfterCast(*this, A, CastFrom, Aim, Dir);
 }
 
 void AArcHero::OnRep_Cast()
@@ -1279,8 +1603,8 @@ void AArcHero::Tick(float DeltaSeconds)
 		StepTimer -= DeltaSeconds;
 		if (StepTimer <= 0.f)
 		{
-			StepTimer = 0.36f;
-			ArcSound::Play(this, EArcSfx::Step, GetActorLocation() - FVector(0, 0, 90), IsLocallyControlled() ? 0.4f : 0.25f);
+			StepTimer = FMath::Clamp(200.f / float(GetVelocity().Size2D()), 0.24f, 0.55f); // une foulée de 2 m
+			ArcSound::Step(this, GetActorLocation() - FVector(0, 0, 90), IsInWater(), IsLocallyControlled() ? 1.f : 0.6f);
 		}
 	}
 
@@ -1290,37 +1614,72 @@ void AArcHero::Tick(float DeltaSeconds)
 		{
 			Resource = FMath::Min(MaxResource, Resource + C->Regen * DeltaSeconds);
 		}
+		ArcPerks::TickStance(*this);
 	}
 
 	// Charge / roulade : vitesse imposée des deux côtés (serveur et joueur local)
 	if (DashLeft > 0.f)
 	{
-		DashLeft -= DeltaSeconds;
+		// la dernière image ne compte que pour sa part : la course a la même longueur à 30 comme à 190 images par seconde
+		constexpr float Over = 1e-4f;
+		const float Part = FMath::Min(1.f, DashLeft / FMath::Max(Over, DeltaSeconds));
+		DashLeft = DashLeft <= Over ? 0.f : FMath::Max(Over, DashLeft - DeltaSeconds);
 		UCharacterMovementComponent* M = GetCharacterMovement();
-		M->Velocity = FVector(DashDir.X * DashSpeed, DashDir.Y * DashSpeed, M->Velocity.Z);
+		// un bond monte puis redescend de deux mètres, quelle que soit la distance
+		const float Up = LeapTime > 0.f ? 4.f * 200.f / LeapTime * (2.f * FMath::Clamp(DashLeft / LeapTime, 0.f, 1.f) - 1.f) : M->Velocity.Z;
+		M->Velocity = FVector(DashDir.X * DashSpeed * Part, DashDir.Y * DashSpeed * Part, Up);
 		SetActorRotation(FRotator(0, DashDir.Rotation().Yaw, 0));
 		if (HasAuthority() && bDashHits)
 		{
+			const ArcPerks::FScope Scope(&DashAbility);
 			for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), DashAbility.Radius, 200.f))
 			{
-				if (!IsEnemyOf(C) || DashHit.Contains(C)) continue;
+				if (DashHit.Contains(C)) continue;
+				if (!IsEnemyOf(C))
+				{
+					if (DashAbility.Heal <= 0.f) continue;
+					DashHit.Add(C); // la vague soigne ceux qu'elle croise, et celui qu'elle porte
+					AArcPlayerState::CreditHeal(this, C, C->Heal(DashAbility.Heal));
+					continue;
+				}
 				DashHit.Add(C);
 				FArcHit H;
 				H.Damage = DashAbility.Damage * DamageScale();
+				H.Element = DashAbility.Element;
 				H.Stun = DashAbility.Stun;
+				H.Bleed = DashAbility.Bleed;
+				H.Mark = DashAbility.Mark;
 				H.Push = DashAbility.Push > 0.f ? DashAbility.Push : 500.f;
 				H.bHeavy = true;
 				H.From = GetActorLocation() - DashDir * 100.f;
 				C->ReceiveHit(H, this);
-				if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(C->GetActorLocation(), 120.f, DashAbility.Color);
+				if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(C->GetActorLocation(), 70.f, DashAbility.Color);
 			}
 		}
 		if (DashLeft <= 0.f)
 		{
+			if (HasAuthority() && bDashHits) ArcPerks::DashEnd(*this, DashAbility, DashHit.Num());
+			if (HasAuthority() && bLeap)
+			{
+				NovaHit(DashAbility, DamageScale());
+				const FVector Ground = ArcRules::GroundPoint(GetWorld(), GetActorLocation());
+				if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(Ground + FVector(0, 0, 40.f), 150.f, DashAbility.Color);
+				if (DashAbility.bLeaveZone)
+				{
+					FArcZoneSpec Z;
+					Z.Kind = DashAbility.LeaveKind; Z.Radius = DashAbility.LeaveRadius; Z.Duration = DashAbility.LeaveDuration; Z.Dps = DashAbility.LeaveDps; Z.Element = DashAbility.Element;
+					ArcRules::SpawnZone(GetWorld(), Ground, Z, this);
+				}
+			}
 			bDashHits = false;
-			M->Velocity = FVector(M->Velocity.X * 0.2f, M->Velocity.Y * 0.2f, M->Velocity.Z);
+			bLeap = false;
+			LeapTime = 0.f;
+			M->Velocity = FVector(0, 0, M->Velocity.Z);
 		}
 	}
+	// le frottement du sol raccourcirait la course, et plus encore quand les images sont longues
+	GetCharacterMovement()->GroundFriction = DashLeft > 0.f ? 0.f : WalkFriction;
+	GetCharacterMovement()->BrakingDecelerationWalking = DashLeft > 0.f ? 0.f : WalkBrake;
 
 	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()))
 	{
@@ -1341,13 +1700,14 @@ void AArcHero::Tick(float DeltaSeconds)
 		{
 			if (GetWorld()->GetTimeSeconds() > BufferedUntil || TryCast(BufferedSlot)) BufferedSlot = INDEX_NONE;
 		}
-		if (bAttackHeld)
+		if (bAttackHeld && !Guard->IsWanted())
 		{
 			TryCast(0);
 		}
 		TickAutoCast();
 		UpdateShake(DeltaSeconds);
 	}
+	if (IsLocallyControlled()) UpdateView(DeltaSeconds);
 
 	// petite animation de lancer
 	CastAnim = FMath::Max(0.f, CastAnim - DeltaSeconds);

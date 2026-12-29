@@ -163,3 +163,61 @@ void AArcFx::RingSteel(UWorld* W, const FVector& Loc, float Radius, const FLinea
 		M.From = 1.f; M.Grow = 0.5f; M.To = 0.1f;
 	}
 }
+
+void AArcFx::Whirl(UWorld* W, const FVector& Loc, float Radius, const FLinearColor& Color, bool bBlades)
+{
+	constexpr float Vie = 0.4f;
+	AArcFx* F = Spawn(W, Loc, Vie);
+	if (!F) return;
+	const float S = Radius / 100.f;
+	const FLinearColor TonVif = ArcCoups::Franche(Color, 1.7f), TonSombre = ArcCoups::Franche(Color, 2.6f) * 0.7f;
+	const float Tour = FMath::FRand() * 360.f;
+	if (bBlades)
+	{
+		// deux lames à hauteur de taille, jusqu'à la portée réelle du coup
+		for (int32 i = 0; i < 2; ++i)
+		{
+			FArcFxPart& L = F->Add(TEXT("taille_3"), FVector(0, 0, 10.f - 12.f * i), FVector(S, S, S * 0.8f), i ? TonSombre : TonVif, 0.5f, Vie);
+			L.Rot = FRotator(0.f, Tour + 180.f * i, 0.f);
+			L.Spin = FRotator(0.f, 850.f, 0.f);
+			L.From = 0.55f; L.Grow = 0.3f; L.To = 0.7f;
+		}
+		return;
+	}
+	// quelques morceaux de l'élément s'écartent du héros en l'air et s'éteignent en chemin : pas de cercle, pas de sol
+	const TCHAR* Piece = ArcCoups::Projection(ArcClay::StyleOf(Color));
+	const int32 N = FMath::CeilToInt32(12.f * Density(W));
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector Out = FRotator(0.f, Tour + 360.f * i / N, 0.f).Vector();
+		FArcFxPart& P = F->Add(Piece, Out * 45.f, FVector(FMath::FRandRange(0.28f, 0.42f)), i % 2 ? TonSombre : TonVif, 0.8f, Vie * FMath::FRandRange(0.8f, 1.f));
+		P.Velocity = Out * Radius * 3.2f + FVector(0, 0, 60.f);
+		P.Drag = 3.5f;
+		P.Rot = FRotationMatrix::MakeFromZX(Out, FVector::UpVector).Rotator();
+		P.From = 0.4f; P.Grow = 0.25f;
+	}
+}
+
+void AArcFx::Hit(UWorld* W, const FVector& Loc, float Size, const FLinearColor& Clay, bool bKill)
+{
+	AArcFx* F = Spawn(W, Loc, 0.45f);
+	if (!F) return;
+	const float S = FMath::Clamp(Size / 100.f, 0.35f, 1.2f) * (bKill ? 1.4f : 1.f);
+	const float Tour = FMath::FRand() * 360.f;
+	const FVector Avant(-30.f, 0.f, 45.f); // vers la caméra, devant le corps touché
+	FArcFxPart& E = F->Add(TEXT("impact"), Avant, FVector(S), FLinearColor(1.f, 0.93f, 0.78f), 0.9f, bKill ? 0.2f : 0.13f);
+	E.Rot = ArcCoups::FaceCamera(Tour);
+	E.From = 0.5f; E.Grow = 0.2f;
+	const int32 N = bKill ? 7 : FMath::CeilToInt32(4.f * Density(W));
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector Dir = FRotator(FMath::FRandRange(25.f, 60.f), Tour + 360.f * i / N, 0.f).Vector();
+		FArcFxPart& P = F->Add(i % 2 ? TEXT("miette") : TEXT("copeau"), Dir * S * 25.f, FVector(S * FMath::FRandRange(0.22f, 0.36f)), Clay, 0.1f, 0.45f);
+		P.Velocity = Dir * FMath::FRandRange(260.f, 420.f) * (bKill ? 1.3f : 1.f);
+		P.Gravity = 1300.f;
+		P.FloorZ = -Size;
+		P.Rot = FRotator(FMath::FRand() * 360.f, FMath::FRand() * 360.f, 0.f);
+		P.Spin = FRotator(FMath::FRandRange(-600.f, 600.f), 0.f, FMath::FRandRange(-400.f, 400.f));
+		P.From = 1.f; P.Grow = 0.6f; P.To = 0.1f;
+	}
+}

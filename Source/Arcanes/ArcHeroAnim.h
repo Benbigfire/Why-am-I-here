@@ -27,6 +27,8 @@ class ARCANES_API UArcHeroAnim : public UActorComponent
 public:
 	/** Le composant du héros, créé au besoin. nullptr pour les autres personnages. */
 	static UArcHeroAnim* For(AActor* Owner, const TCHAR* Model);
+	/** Vrai pour les six modèles jouables (ni les zombies, ni les champions). */
+	static bool IsHeroModel(const TCHAR* Model);
 
 	/** À chaque image. Vrai si un geste vient de partir : en stop motion, il faut alors une nouvelle pose tout de suite. */
 	bool Watch(float Dt, const FArcPose& Pose);
@@ -50,6 +52,7 @@ private:
 	int32 LastCast = 0;
 	float SinceDash = 10.f;     // depuis la dernière charge, à ne pas prendre pour une roulade
 	bool bWasCasting = false;
+	bool bPlayed = false;       // geste lancé de l'extérieur : à montrer dès la prochaine image
 	float SinceDodge = 10.f;
 	int32 LastLevel = 0;
 	int32 Face = 0;

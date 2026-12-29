@@ -42,6 +42,10 @@ public:
 	/** Maillage importé, ou nullptr si Art/ n'a pas été importé. */
 	static UStaticMesh* Mesh(const FString& Model, const FString& Piece);
 	static UMaterialInterface* Clay();
+	/** Charge en arrière-plan toutes les pièces d'un modèle qui servira plus tard ; elles restent prêtes tant que le résultat est gardé. */
+	static TSharedPtr<struct FStreamableHandle> Preload(const TCHAR* Model);
+	/** Morceaux connus d'un modèle : nom, articulation qui le porte, pivot dans le repère de celle-ci. */
+	static void ForEachDef(const TCHAR* Model, TFunctionRef<void(const TCHAR* Piece, const TCHAR* Parent, const FVector& Pivot)> Fn);
 
 	/** Assemble un modèle sous Parent. Renvoie nullptr s'il n'existe pas : l'appelant garde alors son ancien corps. */
 	static UArcModel* Build(AActor* Owner, USceneComponent* Parent, const TCHAR* Model, float InScale = 1.f);
@@ -52,6 +56,8 @@ public:
 	void Clear();
 
 	UStaticMeshComponent* Piece(const TCHAR* Name) const;
+	/** Tourne ou déplace un morceau autour de son articulation, dans le repère du personnage (+X avant). */
+	void Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offset = FVector::ZeroVector, const FVector& Scale = FVector::OneVector);
 
 	/** Matière commune à tout le corps, et matière de l'arme (teinte de l'élément). */
 	UPROPERTY()
@@ -63,7 +69,6 @@ public:
 private:
 	void SetFace(EArcFace F);
 	void PoseHero(float Dt);
-	void Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offset = FVector::ZeroVector, const FVector& Scale = FVector::OneVector);
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UStaticMeshComponent>> Pieces;
@@ -76,6 +81,7 @@ private:
 	TObjectPtr<UArcHeroAnim> HeroAnim;
 
 	TMap<FName, FVector> Pivots;
+	bool bBigHead = false;   // héros jouable : tête agrandie (arc.TeteHeros)
 	EArcFace Face = EArcFace::Count;
 	float Stride = 0.f;
 	float Walk = 0.f;

@@ -1,0 +1,56 @@
+{
+"T_Boss_conservateur_bout": [
+-20.0,
+-103.5,
+102.5,
+128.0
+],
+"T_Boss_conservateur_cadre": [
+-317.5,
+-52.5,
+746.0,
+97.0
+],
+"T_Boss_conservateur_grain": [
+-11.0,
+-13.5,
+22.0,
+29.5
+],
+"T_Boss_conservateur_tete_attaque": [
+-73.0,
+-9.5,
+146.0,
+162.5
+],
+"T_Boss_conservateur_tete_mort": [
+-73.0,
+-9.5,
+146.0,
+162.5
+],
+"T_Boss_conservateur_tete_neutre": [
+-73.0,
+-9.5,
+146.0,
+162.5
+],
+"T_Boss_conservateur_tete_peur": [
+-73.0,
+-9.5,
+146.0,
+162.5
+],
+"T_Boss_conservateur_tete_touche": [
+-73.0,
+-9.5,
+146.0,
+162.5
+],
+"T_Boss_conservateur_vie": [
+-315.0,
+-17.0,
+630.0,
+34.0
+]
+}

@@ -1,4 +1,4 @@
-# Importe les images de l'ATH : Art/ath -> /Game/Arc/ATH, Art/icones -> /Game/Arc/Icones, Art/menu -> /Game/Arc/Menu (tous sous-dossiers a plat).
+# Importe les images de l'ATH : Art/ath -> /Game/Arc/ATH, Art/icones -> /Game/Arc/Icones, Art/menu -> /Game/Arc/Menu, Art/barres_boss -> /Game/Arc/Boss (tous sous-dossiers a plat).
 # Usage : Outils/ath.ps1 -Importer
 import glob
 import os
@@ -10,7 +10,7 @@ EAL = unreal.EditorAssetLibrary
 OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
 
 total = 0
-for dossier, racine in (("ath", "/Game/Arc/ATH"), ("icones", "/Game/Arc/Icones"), ("menu", "/Game/Arc/Menu")):
+for dossier, racine in (("ath", "/Game/Arc/ATH"), ("icones", "/Game/Arc/Icones"), ("menu", "/Game/Arc/Menu"), ("barres_boss", "/Game/Arc/Boss")):
     images = [f for ext in ("png", "jpg") for f in glob.glob(os.path.join(ART, dossier, "**", "T_*." + ext), recursive=True)]
     for f in sorted(images):
         nom = os.path.splitext(os.path.basename(f))[0]

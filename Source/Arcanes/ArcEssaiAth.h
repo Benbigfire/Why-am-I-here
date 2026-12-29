@@ -24,6 +24,19 @@ private:
 	void Photo(const TCHAR* Name);
 	void Next(double Wait);
 	void Solo(AArcPlayerController* PC, AArcHero* H);
+	/** Cartes de capacité et compteur : seul, puis à deux et à quatre sur le canapé. */
+	void Choices(AArcPlayerController* PC, AArcHero* H);
+	/** Toutes les améliorations, trois par trois (-ArcEssaiAth=icones), dans ArcEssaiIcones.cpp. */
+	void Icons(AArcPlayerController* PC, AArcHero* H);
+	/** La fiche du personnage (-ArcEssaiAth=fiche1, fiche3, fiche4), dans ArcEssaiFiche.cpp. */
+	void Sheets(AArcPlayerController* PC, AArcHero* H);
+	/** Un héros pris est verrouillé pour les autres (-ArcEssaiAth=heros2 à heros4). */
+	void Picks(AArcPlayerController* PC, AArcHero* H);
+	void Bosses(AArcPlayerController* PC, AArcHero* H);
+	/** L'interface réglée par le joueur (-ArcEssaiAth=interface). N'enregistre rien. */
+	void Interface(AArcPlayerController* PC, AArcHero* H);
+	/** Le bouclier du guerrier (-ArcEssaiAth=parade), dans ArcEssaiParade.cpp. */
+	void Parade(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();
@@ -36,6 +49,12 @@ private:
 	double Since = 0.0;
 	double Frozen = 0.0;
 	int32 Failures = 0;
+	int32 Players = 1;
+	int32 Shot = 0;
+	bool bApart = false;
+	int32 Trio = 0; // prochaine amélioration à montrer
 	bool bSawElement = false;
 	bool bSawSwap = false;
+	TWeakObjectPtr<class AArcMonster> Foe;
+	float FoeLife = 0.f;
 };

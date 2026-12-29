@@ -1,5 +1,5 @@
-// Boucle de jeu coop : manches de monstres de plus en plus nombreuses, boss toutes les 5 manches
-// (la Matriarche, puis Vorgath, puis les deux reviennent plus forts), butin entre les manches. Sans fin.
+// Boucle de jeu coop : une manche par salle. Salle nettoyée, un niveau, la grille s'ouvre et l'on monte à la suivante ;
+// le boss attend en haut de l'étage, puis l'escalier mène à l'étage du dessus. Sans fin.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -28,6 +28,10 @@ public:
 	void NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Killer);
 	/** Le jeu s'arrête pour tout le groupe tant qu'un joueur choisit sa capacité. */
 	void UpdateChoicePause();
+	/** « Recommencer » sur l'écran de défaite. */
+	void AskRestart() { bRestartAsked = true; }
+	/** Pas de cinématique : la première manche n'attend pas sa durée. */
+	void SkipIntroWait();
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
 private:
@@ -35,14 +39,26 @@ private:
 	/** Le maître de l'étage : la Matriarche au fond, Vorgath au sommet, un gardien entre les deux. */
 	void StartBoss();
 	void EndRound();
+	/** Porte ouverte : on attend le groupe devant elle. */
+	void UpdateDoor();
+	/** Le groupe passe la porte : noir, salle suivante, choix des améliorations, puis le combat reprend. */
+	void StartPassage();
+	void UpdatePassage();
+	/** Place dans la salle en cours les héros qui n'y sont pas, ou tous. */
+	void GatherHeroes(bool bAll = false);
 	void Defeat();
 	void ResetRun();
+	/** Boss vaincu : la porte vers la dernière salle s'ouvre. */
+	void OpenLastDoor();
+	/** La dernière salle : le marchand, puis le grand escalier. */
 	void OpenStairs();
 	void UpdateDescent(float DeltaSeconds);
 	void GoToFloor(int32 NewFloor);
 	void SpawnTreasure();
 	void ClearFloor();
 	void SpawnFromQueue();
+	/** Quand il ne reste que le monstre caché : un indice sur la carte, puis il vient. La manche ne reste jamais bloquée. */
+	void HurryLurker(float DeltaSeconds);
 	void RefreshOil();
 	float HealthScale() const;
 	float DamageScale() const;
@@ -56,8 +72,16 @@ private:
 
 	TArray<EArcMonsterKind> Queue;
 	float SpawnCd = 0.f;
+	int32 ChampionsLeft = 0;  // champions encore à venir dans cette manche
+	int32 RoomFoes = 0; // ennemis de la salle en cours
+	bool bWantLurker = false; // très rare : un monstre de cette manche ira se cacher
+	float LurkerAlone = 0.f;
 	double NextPhase = 0.0;
+	double DoorEnd = 0.0; // les retardataires passent avec les autres (0 : personne n'est encore à la porte)
+	double PassageAt = 0.0;
+	bool bCrossed = false; // porte passée, le groupe est déjà dans la salle suivante
 	bool bWaitingNext = true;
+	bool bRestartAsked = false;
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;
 	int32 BossesBeaten = 0;
 	float DescendHold = 0.f;

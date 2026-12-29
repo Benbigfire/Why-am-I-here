@@ -2,47 +2,73 @@
 // Se compile aussi avec g++ seul (voir Outils/ApercuMap) : les vérifications et les images d'aperçu utilisent
 // donc exactement le même code que le jeu. ArcArena ne fait que poser dans le monde ce qui est décrit ici.
 //
-// Repère Unreal, en centimètres : +X = haut de l'écran, +Y = droite de l'écran. Tout le sol est à Z = 0 ;
-// l'eau est une marche de 32 cm plus bas où l'on a pied partout. Aucune autre différence de hauteur.
+// Repère Unreal, en centimètres : +X = haut de l'écran, +Y = droite de l'écran.
+// Un étage est une suite de salles rectangulaires, chacune fermée par ses propres murs : 4 combats, le boss, puis la
+// salle du marchand et du grand escalier. On passe de l'une à l'autre par une petite porte, tout le groupe d'un coup ;
+// on ne voit jamais que la salle où l'on est (FItem::Room). Chaque salle a la forme de l'écran, pour que la caméra la montre en entier d'aussi près
+// que possible (ArcCouchFrame.h). Elle est plate et presque vide au milieu ; l'eau y est une marche de 24 cm plus bas où l'on a pied partout.
 #pragma once
 
 #include <vector>
 
 namespace ArcMap
 {
-	constexpr int N = 52;               // cases par côté
+	constexpr int N = 70;               // cases par côté
 	constexpr float Cell = 100.f;       // côté d'une case
 	constexpr int Floors = 5;           // étages de la tour, du fond des égouts jusqu'au dragon
+	constexpr int Fights = 4;           // salles de combat avant celle du boss
+	constexpr int BossRoom = Fights;
+	constexpr int StairRoom = Fights + 1;
+	constexpr int Rooms = Fights + 2;
+	constexpr float StepH = 80.f;       // d'une salle à la suivante
+	constexpr float GrandRise = 240.f;  // du pied du grand escalier à son palier
 	constexpr float Half = N * Cell / 2;
-	constexpr float WaterZ = -12.f;     // surface
-	constexpr float BedZ = -32.f;       // fond : sous les 35 cm qui font escalader, au-dessus des 50 cm qui bloquent
+	constexpr float WaterZ = -10.f;     // surface, sous le sol de la salle
+	constexpr float BedZ = -24.f;       // fond : une petite marche, on entre et on sort en marchant (50 cm bloqueraient)
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
-	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre };
+	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };
 	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet };
 
 	struct FPt { float X = 0, Y = 0; };
-	struct FRect { float X0, X1, Y0, Y1; };
+	struct FSpot { float X, Y, Z; };
+	struct FRect { float X0, X1, Y0, Y1, Z = 0; }; // Z : sol de la salle
 
-	/** Un modèle du décor. Yaw = direction vers laquelle il regarde. */
-	struct FItem { const char* Name; float X, Y, Z, Yaw, SX, SY, SZ; ETint Tint; };
+	constexpr int ByPlace = -1, Always = -2;
+	/** Un modèle du décor. Yaw = direction vers laquelle il regarde. Room : la salle d'où on le voit (ByPlace : celle où il est posé ; Always : toutes). */
+	struct FItem { const char* Name; float X, Y, Z, Yaw, SX, SY, SZ; ETint Tint; int Room = ByPlace; };
 
 	/** Obstacle rond (pilier, brasero, caisse) : on glisse autour, rien ne reste accroché dans un angle. */
 	struct FPost { float X, Y, R, H; };
 
 	/** Mur droit entre deux points, d'épaisseur 2 T et de hauteur H. Bas : on tire par-dessus, on ne le franchit pas. */
-	struct FWall { FPt A, B; float T, H; };
+	struct FWall { FPt A, B; float T, H, Z; bool bShared = false; }; // H : au-dessus de Z ; bShared : entre deux salles, chacune y pose ses propres pierres
 	constexpr float ShotH = 120.f;      // plus haut que cela, un mur ou un pilier arrête les tirs
 
-	/** Morceau du mur d'enceinte : 2 m de large, face interne à Rad du centre. */
-	struct FRim { FPt C; float Yaw, H; };
+	/** Morceau du mur d'une salle : Long de large, haut de H au-dessus de Z. bShared : sur une cloison, il ne compte que pour ceux qui sont dans Room. */
+	struct FRim { FPt C; float Yaw, H, Long, Z; int Room; bool bShared; };
+
+	/** Volée de marches : part de Foot vers Dir (unitaire), monte de Z0 à Z1. */
+	struct FRamp { FPt Foot, Dir; float Len, Side, Z0, Z1; float Flat = 0; }; // Flat : palier tout en haut
+
+	/** Petite porte par où l'on quitte une salle, sur la face de son mur. Yaw : vers la salle. Front : où se tenir pour la passer. */
+	struct FGate { FPt P; float Yaw, Z; FPt Front; };
+	constexpr float GateR = 230.f;      // devant la porte : tout un groupe de quatre y tient
+
+	constexpr float VatR = 205.f;       // rayon d'un bassin de lave, rebord compris
+
+	/** Place contre la face d'un mur, tournée vers la salle : le balcon et les toiles du peintre. */
+	struct FCanvas { float X = 0, Y = 0, Yaw = 180, Z = 0; };
 
 	struct FMap
 	{
 		ECell Cells[N][N];
 		EKind Kind = EKind::Egouts;
-		float Rad = 0;                 // rayon intérieur de la tour
-		std::vector<FWall> Inner;      // cloisons, coupées aux passages
+		float Hx = 0, Hy = 0;          // demi-côtés intérieurs de la tour
+		float Cut = 0;                 // coins coupés de la tour, en biais
+		FRect Box[Rooms];              // les salles : elles pavent la tour, d'axe en axe des cloisons
+		int Only = -1;                 // salle fermée : Safe ne sort plus de là (-1 : toutes ouvertes)
+		std::vector<FWall> Inner;      // cloisons entre les salles, sans passage
 		std::vector<FRim> Rim;
 		std::vector<FPt> Windows;      // clair de lune sous les grillages
 		std::vector<FItem> Items;
@@ -53,15 +79,39 @@ namespace ArcMap
 		std::vector<FPt> Oil, Piles, Spawns;
 		std::vector<FPt> WaterSpawns;  // vide là où il n'y a que des fontaines
 		std::vector<FRect> Ground, Water, Bridges;
-		FPt Pool, Hero, Loot, Chest, Stairs;
+		std::vector<FRamp> Ramps;
+		FGate Gates[Rooms - 1];
+		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
+		FPt Prize[Rooms];              // où tombe le butin de chaque salle, sur le chemin de sa porte
+		FCanvas Balcony, Canvas[4];    // salle du peintre : 0 cavalier, 1 Cri, 2 vagues, 3 portrait ; la place n'est gardée libre que dans la galerie
+		FPt Anvil, Vats[4];            // salle du maître de forge : son enclume, les bassins de lave (devant gauche, devant droite, fond gauche, fond droite)
+		FCanvas Furnace;               // et son fourneau ; vides aux autres étages
+		FPt Pool, Boss, Hero, Loot, Chest, Stairs, Exit; // Hero : entrée de la salle 1 ; Loot : butin du boss ; Stairs : au pied du grand escalier ; Exit : en haut, devant la porte
+		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient
+
+		/** Salle de ce point : 0 à 3 les combats, 4 le boss, 5 le grand escalier. */
+		int RoomAt(float X, float Y) const;
+		/** Ce héros est-il arrivé en haut du grand escalier ? */
+		bool AtExit(float X, float Y) const { return X > Exit.X - ExitX && Y > Exit.Y - ExitY && Y < Exit.Y + ExitY; }
+		static float RoomZ(int Room) { return Room * StepH; }
+		/** Hauteur du sol sec, marches comprises. */
+		float FloorAt(float X, float Y) const;
+
+		/** Coins du sol d'une salle. */
+		std::vector<FPt> Outline(int Room) const;
+		/** Ce que la caméra doit montrer d'une salle : son sol, High de haut du mur du fond, le balcon du peintre, le palier du grand escalier. */
+		std::vector<FSpot> Shown(int Room, float High) const;
 
 		ECell At(float X, float Y) const;
 		bool Walkable(float X, float Y) const { return At(X, Y) != ECell::Vide; }
 		/** Distance au mur le plus proche, enceinte ou cloison (négative : dedans). */
 		float WallGap(float X, float Y) const;
+		float OuterGap(float X, float Y) const;
 		/** Un corps rond de rayon R tient-il ici ? */
 		bool Free(float X, float Y, float R) const;
-		/** Point libre le plus proche. */
+		/** Un corps de rayon R, centré ici, est-il tout entier du côté de cette salle ? (portes comprises : il ne dépasse pas le seuil) */
+		bool Holds(int Room, float X, float Y, float R) const;
+		/** Point libre le plus proche (dans la salle Only s'il y en a une). */
 		FPt Safe(FPt P, float R) const;
 		bool LineFree(FPt A, FPt B, float R) const;
 	};

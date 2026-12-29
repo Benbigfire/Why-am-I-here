@@ -1,5 +1,6 @@
 // Foudre, glace, eau, poison, arcane, lumière sacrée, et alertes au sol, en pâte à modeler.
 #include "ArcFx.h"
+#include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -397,14 +398,15 @@ void AArcFx::Beam(UWorld* W, const FVector& A, const FVector& B, const FLinearCo
 	F->AddLight(Color, FMath::Clamp(Len * 0.8f, 450.f, 900.f), 34.f, AB * 0.6f + FVector(0, 0, 90));
 }
 
-void AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InLife, const FLinearColor& Color)
+AArcFx* AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InLife, const FLinearColor& Color)
 {
 	AArcFx* F = Spawn(W, Loc + FVector(0, 0, 3), InLife);
-	if (!F) return;
+	if (!F) return nullptr;
 	const float S = Radius / 100.f;
 	// bord net posé tout de suite : il montre la zone exacte
 	FArcFxPart& Rim = F->Add(TEXT("jonc"), FVector(0, 0, 3), FVector(S, S, 2.4f), Color, 1.5f, InLife);
 	Rim.From = 0.9f; Rim.Grow = 0.08f; Rim.To = 1.f; Rim.GlowEnd = 2.5f;
+	F->bTelegraph = true;
 	// le remplissage part du centre et touche le bord au moment du coup (To compte à partir d'une pièce minuscule)
 	constexpr float Mini = 0.04f;
 	FArcFxPart& Fill = F->Add(TEXT("mare"), FVector::ZeroVector, FVector(S, S, 0.6f) * Mini, FLinearColor(Color.R * 0.85f, Color.G * 0.5f, Color.B * 0.85f), 0.5f, InLife);
@@ -420,6 +422,16 @@ void AArcFx::Telegraph(UWorld* W, const FVector& Loc, float Radius, float InLife
 		FArcFxPart& P = F->Add(TEXT("chevron"), Rot.Vector() * Radius * 0.84f + FVector(0, 0, 5), FVector(T, T, T * 0.8f), Color, 1.3f, InLife);
 		P.Rot = Rot + FRotator(0, 180, 0); P.Velocity = Rot.Vector() * -Radius * 0.1f / InLife; P.Grow = 0.12f; P.To = 1.f; P.GlowEnd = 2.f;
 	}
+	return F;
+}
+
+void AArcFx::EraseTelegraph(UWorld* W, const FVector& Loc)
+{
+	if (!W) return;
+	for (TActorIterator<AArcFx> It(W); It; ++It)
+	{
+		if (It->bTelegraph && FVector::DistSquared2D(It->GetActorLocation(), Loc) < 4.f) It->Destroy();
+	}
 }
 
 void AArcFx::TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float Width, float InLife, const FLinearColor& Color)
@@ -428,6 +440,7 @@ void AArcFx::TelegraphLine(UWorld* W, const FVector& A, const FVector& B, float 
 	const float Len = FMath::Max(50.f, D.Size2D());
 	AArcFx* F = Spawn(W, A + FVector(0, 0, 4), InLife);
 	if (!F) return;
+	F->bTelegraph = true;
 	F->SetActorRotation(FRotator(0, D.Rotation().Yaw, 0));
 	const FRotator Couche = FRotationMatrix::MakeFromZX(FVector::ForwardVector, FVector::UpVector).Rotator(); // la longueur suit X
 	const FLinearColor Sombre(Color.R * 0.3f, Color.G * 0.15f, Color.B * 0.3f);
@@ -527,10 +540,6 @@ void AArcFx::ConeElement(UWorld* W, const FVector& Loc, const FVector& Dir, floa
 			P.From = 0.22f; P.Grow = 0.68f; P.To = 0.15f;
 			ArcFxElem::Lustre(P, 0.55f);
 		}
-		// nappe d'eau laissée derrière
-		FArcFxPart& Q = F->Add(TEXT("mare"), Dir * 60.f, FVector(Range / 215.f, Range * FMath::Sin(FMath::DegreesToRadians(FMath::Min(AngleDeg, 150.f) * 0.5f)) / 125.f, 0.6f), FLinearColor(0.1f, 0.4f, 0.85f), 0.12f, Vie, 0.05f);
-		Q.Rot = FRotator(0, Cap, 0); Q.Velocity = Dir * Range * 0.42f / Course; Q.Drag = Frein; Q.From = 0.1f; Q.Grow = 0.65f; Q.To = 0.4f;
-		ArcFxElem::Lustre(Q, 0.4f);
 		for (int32 i = 0; i < 18; ++i)
 		{
 			const bool bMousse = i % 2 == 0;
@@ -550,7 +559,7 @@ void AArcFx::ConeElement(UWorld* W, const FVector& Loc, const FVector& Dir, floa
 	AArcFx* F = Spawn(W, Sol, Vie);
 	if (!F) return;
 	const TCHAR* Piece = Style == EArcStyle::Froid ? TEXT("cristaux") : Style == EArcStyle::Foudre ? TEXT("eclair") : Style == EArcStyle::Poison ? TEXT("bulle")
-		: Style == EArcStyle::Huile ? TEXT("goutte") : Style == EArcStyle::Sacre ? TEXT("croix_ornee") : Style == EArcStyle::Arcane ? TEXT("eclat_double") : TEXT("fumee");
+		: Style == EArcStyle::Huile ? TEXT("goutte") : Style == EArcStyle::Sacre ? TEXT("croix_ornee") : Style == EArcStyle::Arcane || Style == EArcStyle::Danger ? TEXT("eclat_double") : TEXT("fumee");
 	for (int32 L = 0; L < 5; ++L)
 	{
 		const int32 N = 2 + L;

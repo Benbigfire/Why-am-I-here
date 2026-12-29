@@ -7,7 +7,7 @@ def shoulder(r,side,pos,objs):
     for o in list(objs)+[h]: o.parent=e; o.location=o.location-Vector(pos)
     r['main_'+side]=h; r[side]=e
 # Palette commune
-IRON='#a9afb8'; DIRON='#666c78'; GOLD='#c9963a'; LEATH='#5a3a26'; WOOD='#6d4a2d'; BONE='#d9cba6'; VOID='#07060a'; CREAM='#ffe9b8'
+IRON='#a9afb8'; DIRON='#666c78'; GOLD='#c9963a'; LEATH='#5a3a26'; WOOD='#6d4a2d'; BONE='#d9cba6'; VOID='#07060a'; CREAM='#ffe9b8'; LAQUE='#ab2d26'; PAILLE='#c99a4e'; FEUTRE='#1c9db0'   # laque rouge du guerrier, turquoise du musicien : la couleur de leur classe
 iron=lambda:mat(IRON,.5,.45); diron=lambda:mat(DIRON,.55,.4); gold=lambda:mat(GOLD,.38,.8); leath=lambda:mat(LEATH,.8); wood=lambda:mat(WOOD,.85,scale=9); bone=lambda:mat(BONE,.7); void=lambda:mat(VOID,.95,wear=0,bump=0)
 class Rig(dict): __getattr__=dict.get
 def rig(name,loc,yaw,scale=1.):
@@ -49,7 +49,7 @@ def guerrier(loc=(0,0,0),yaw=0,scale=1.):
     shell([(.46,.12),(.4,.35),(.27,.6)],red,b,th=.03,arc=(25,155),seg=20,jag=.16,wob=.05)                    # cape
     h=empty('head',b,(0,0,.98)); r['head']=h
     # heaume trop grand
-    lathe([(.0005,-.36),(.3,-.36),(.35,-.33),(.365,-.1),(.375,.1),(.35,.27),(.22,.36),(.0005,.39)],iron(),h,wob=.018)
+    lathe([(.0005,-.36),(.3,-.36),(.35,-.33),(.365,-.1),(.375,.1),(.35,.27),(.22,.36),(.0005,.39)],mat(LAQUE,.5,.2),h,wob=.018)
     torus((0,0,-.33),.345,.026,gold(),h); torus((0,0,.13),.372,.018,gold(),h)
     pass
     C=(0,0,0,.372,.372,9.); win=[(.265*math.copysign(abs(math.cos(a))**.6,math.cos(a)),-.095+.165*math.copysign(abs(math.sin(a))**.6,math.sin(a))) for a in [2*math.pi*i/32 for i in range(32)]]
@@ -145,7 +145,64 @@ def archer(loc=(0,0,0),yaw=0,scale=1.):
     torus((0,0,.1),.036,.014,gold(),w); torus((0,0,-.1),.036,.014,gold(),w)
     tube([(.19,0,.7),(.19,0,-.58)],.006,mat('#d8ff9a',emit=1.5),w)
     return r
-HEROES=[guerrier,mage,clerc,archer]
+def contour_guitare(s=1.):
+    """silhouette en huit : grosse hanche à droite, petite à gauche"""
+    pts=[]
+    for i in range(40):
+        a=2*math.pi*i/40; c,q=math.cos(a),math.sin(a); r=.235*(1+.10*c)-.052*math.exp(-((abs(a-math.pi)-.98)/.34)**2)
+        pts.append((s*(.33*c+.02),s*r*q*(1.12 if c>0 else .92)))
+    return pts
+def guitare(g,s=1.):
+    """guitare rouge peinte, face vers -Y, manche vers -X ; origine au milieu de la caisse"""
+    rg=mat('#b8321f',.45); bd=mat('#5a2415',.55); cr=mat('#f0d9a0',.6); tq=mat('#2aa79a',.6); jn=mat('#f2b632',.55); ro=mat('#e0608a',.6)
+    pts=contour_guitare(s)
+    poly(pts,.13*s,bd,g,bevel=.02)
+    poly([(x*.955+.001,z*.95) for x,z in pts],.03*s,rg,g,loc=(0,-.062*s,0),bevel=.008)
+    torus((-.05*s,-.08*s,0),.083*s,.02*s,jn,g,rot=(90,0,0)); cyl((-.05*s,-.066*s,0),.074*s,.074*s,.014*s,void(),g,rot=(90,0,0),bevel=0)
+    for k in range(5):                                                             # fleur peinte et feuilles, dessin à nous
+        a=math.radians(k*72+18); sph((s*(.165+.052*math.cos(a)),-.079*s,s*.052*math.sin(a)),(.033*s,.012*s,.033*s),[ro,jn][k%2],g,seg=12)
+    sph((.165*s,-.084*s,0),(.026*s,.014*s,.026*s),cr,g,seg=12)
+    for q in(-1,1):
+        sph((.21*s,-.079*s,q*.145*s),(.07*s,.011*s,.026*s),tq,g,rot=(0,q*28,0),seg=14); sph((.09*s,-.079*s,q*.155*s),(.052*s,.011*s,.02*s),jn,g,rot=(0,-q*22,0),seg=14)
+        sph((-.2*s,-.079*s,q*.1*s),(.045*s,.011*s,.018*s),tq,g,rot=(0,-q*30,0),seg=14)
+    box((.272*s,-.085*s,0),(.03*s,.03*s,.15*s),bd,g,bevel=.006)
+    box((-.52*s,-.075*s,0),(.52*s,.05*s,.075*s),mat('#3a2418',.6),g,bevel=.01)
+    for i in range(5): box((s*(-.34-.085*i),-.102*s,0),(.012*s,.012*s,.075*s),jn,g,bevel=0)
+    poly([(s*-.76,s*-.045),(s*-.95,s*-.075),(s*-1.0,0),(s*-.95,s*.075),(s*-.76,s*.045)],.055*s,rg,g,loc=(0,-.07*s,0),bevel=.012)
+    for i in range(3):
+        for q in(-1,1): sph((s*(-.80-.055*i),-.07*s,q*.085*s),(.02*s,.02*s,.025*s),jn,g,seg=10)
+    for i in(-1,0,1): tube([(.27*s,-.107*s,i*.022*s),(-.76*s,-.107*s,i*.02*s)],.0045*s,cr,g,res=1)
+def sombrero(h,B=.6,up=.13,H=.36,c=PAILLE,c2='#a87a38'):
+    """grand chapeau de paille : bord relevé, tresse de couleur, calotte pointue"""
+    st=mat(c,.9,scale=7.); st2=mat(c2,.9); C=['#b8321f','#f2b632','#2f8f4e','#2aa79a']
+    lathe([(.0005,.02),(.27,.0),(B*.72,.0),(B*.93,up*.55),(B,up),(B*1.015,up+.02),(B*.99,up+.045),(B*.9,up*.62),(B*.7,.055),(.25,.06)],st,h,wob=.025)
+    lathe([(.262,.02),(.255,.10),(.21,H*.55),(.15,H*.86),(.075,H),(.0005,H+.02)],st,h,wob=.02)
+    for i,z in enumerate((.09,.125)): torus((0,0,z),.255-.012*i,.021,mat(C[0] if i==0 else C[3],.8),h)
+    for r,z in((.4,.055),(.52,.075)): torus((0,0,z if B>.55 else z-.005),r*B/.6,.009,st2,h)
+    n=26
+    for i in range(n):                                                              # bord tressé
+        a=2*math.pi*i/n; sph((B*1.0*math.cos(a),B*1.0*math.sin(a),up+.02),(.05,.074*B/.6,.036),mat(C[i%4],.8),h,rot=(0,0,math.degrees(a)),seg=10)
+def moustache(h,y,z,k,pend,m):
+    for s in(-1,1):
+        P=[(s*.012,y,z+.01),(s*.09,y-.025,z+.02),(s*.185*k,y+.0,z-.03),(s*.235*k,y+.03,z-.14*pend),(s*.26*k,y+.03,z-.27*pend)]
+        tube(P,[.05,.06,.046,.03,.008],m,h,wob=.012)
+def musicien(loc=(0,0,0),yaw=0,scale=1.):
+    """guitariste au visage caché dans l'ombre du foulard ; « arme » = guitare (sur le corps), « bouclier » = chapeau (sur la tête)"""
+    r=rig('musicien',loc,yaw,scale); b=r.body; co=['#1c9db0','#f2b632','#1a8a9a','#b8321f','#1c9db0','#1a8a9a','#f2b632','#2aa79a']
+    feet(r,mat('#4a2c1c',.7),.14,(.12,.19,.11))
+    lathe([(.0005,.1),(.2,.11),(.235,.25),(.24,.4),(.16,.6),(.0005,.64)],mat('#e6d6b4',.9),b,wob=.015)          # chemise
+    # poncho rayé, une bande de pâte par couleur
+    prof=[(.45,.17),(.425,.235),(.395,.30),(.365,.365),(.33,.43),(.29,.495),(.24,.555),(.17,.61),(.1,.645)]
+    for i in range(8): (r0,z0),(r1,z1)=prof[i],prof[i+1]; shell([(r0*1.012,z0-.006),((r0+r1)/2*1.02,(z0+z1)/2),(r1,z1+.008)],mat(co[i],.92),b,th=.032,jag=.075 if i==0 else 0,wob=.018)
+    h=empty('head',b,(0,-.01,.9)); r['head']=h
+    lathe([(.0005,-.86),(.5,-.85),(.86,-.6),(1.,-.1),(.96,.4),(.7,.82),(.0005,1.)],mat('#1a8a9a',.9),h,scale=(.335,.325,.31),wob=.02)   # foulard
+    S=(0,-.115,-.02,.262,.24,.235); sph(S[:3],S[3:],void(),h); torus((0,-.3,-.02),.2,.038,mat('#2aa79a',.9),h,rot=(97,0,0),scale=(1.12,1,1))
+    G=mat('#ffcf5a',emit=2.4); faces(r,h,S,glow=G,dx=.09,z=.03,rx=.046,rz=.066,mz=-.15,mw=.06,mcol=G,bcol=mat('#c98a4a',.7),bz=.085,bl=.055,bt=.02); moustache(h,-.35,-.075,.95,.8,mat('#c98a4a',.6,scale=8.))
+    e=empty('chapeau',h,(0,.06,.13),(-19,5,0)); r['shield']=e; sombrero(e,.55,.11,.37,FEUTRE,'#f2b632')
+    hands(r,mat('#e6d6b4',.85),(-.40,-.35,.60),(.2,-.46,.4),.088)
+    w=empty('weapon',b,(.1,-.37,.38),(-14,24,8)); r['weapon']=w; guitare(w,.92)
+    return r
+HEROES=[guerrier,mage,clerc,archer,musicien]
 # ---------------------------------------------------------------- ENNEMIS
 def gobelin(loc=(0,0,0),yaw=0,scale=1.):
     r=rig('gobelin',loc,yaw,scale); b=r.body; g=mat('#6f8a3a',.7); g2=mat('#4d6630',.75)
@@ -332,4 +389,92 @@ def dragon(loc=(0,0,0),yaw=0,scale=1.):
         lathe([(.5,0),(.42,.5),(.0005,1)],ho,z,loc=(0,-.1,.02),rot=(70,0,0),scale=(.24,.24,.5),seg=12)
     box((1.75,.75,.3),(.62,.55,.1),mat('#cdbb94',.9),r['aile_d'],rot=(-4,-12,18),bevel=.03)
     for i in range(3): box((1.55+.2*i,.42,.37),(.05,.2,.05),void(),r['aile_d'],rot=(0,-12,18),bevel=.01)
+    return r
+# ----- Micacaël, l'archange des égouts : à l'échelle du jeu (mètres) -----
+CACA='#7d4a26'; CACA2='#5e361b'; TACHE_='#b99a5e'; SLIME='#8fe01a'
+def tas(b,m,R0,R1,Z0,Z1,tours,t0,t1,a0=0.,pointe=True,wob=.06):
+    """Le tas en tortillon, façon crème glacée : un boudin qui monte en spirale autour d'un cœur plein"""
+    n=int(tours*8)+1; P=[];W=[]
+    for i in range(n):
+        u=i/(n-1); a=a0+u*tours*2*math.pi; rr=R0+(R1-R0)*u; t=t0+(t1-t0)*u; P.append((rr*math.cos(a),rr*math.sin(a),Z0+t0*.8+(Z1-Z0-t0*.8)*u)); W.append(t)
+    if pointe: x,y,z=P[-1]; P+=[(x*.35,y*.35,z+t1*1.1),(x*-.5,y*-.5,z+t1*1.9)]; W+=[t1*.62,.012]
+    tube(P,W,m,b,res=6,wob=wob)
+    lathe([(.0005,Z0),(R0+t0*.35,Z0),(R0+t0*.2,Z0+t0),((R0+R1)/2,(Z0+Z1)/2),(max(.03,R1),Z1),(.0005,Z1+.01)],m,b,wob=wob*.5)
+def lunette(p,s=1.):
+    """Lunette de toilettes dorée, portée comme une auréole"""
+    g=mat('#e8c25a',.35,.5); n=26; pts=[]
+    for i in range(n): a=2*math.pi*i/n; pts.append((s*.46*math.cos(a),0,s*(.56*math.sin(a)+(.05 if math.sin(a)>0 else 0))))
+    tube(pts,s*.098,g,p,res=5,cyc=True,scale=(1,.62,1))
+    for q in(-1,1): cyl((q*s*.15,.0,-s*.66),s*.045,s*.045,s*.12,diron(),p)
+def mouches(p,R_,n=5):
+    for i in range(n):
+        a=i*2*math.pi/n; e=empty('m',p,(R_*math.cos(a),R_*math.sin(a),.22*math.sin(i*2.4)),(0,0,math.degrees(a)+90))
+        sph((0,0,0),(.075,.055,.055),mat('#1c2a22',.4),e,seg=10); sph((.07,0,.01),(.035,.045,.04),mat('#e0402a',emit=.7),e,seg=8)
+        for q in(-1,1): sph((-.015,q*.06,.055),(.05,.065,.012),mat('#cfe4e8',.3),e,rot=(q*24,0,q*20),seg=8)
+def poing(e,m,m2,s,side):
+    """Gros poing de matière, quatre doigts serrés et un pouce"""
+    sph((0,0,0),(s,s*1.02,s*.95),m,e,wob=.05)
+    for i in range(4): sph(((i-1.5)*s*.46,-s*.8,s*.1-abs(i-1.5)*s*.05),(s*.27,s*.36,s*.46),m,e,seg=14,wob=.01)
+    sph((-side*s*.5,-s*.86,-s*.38),(s*.5,s*.27,s*.24),m2,e,rot=(0,side*14,0),seg=14)
+def micacael(loc=(0,0,0),yaw=0,scale=1.):
+    """Phase 1 : homme en camisole jusqu'à la taille, tas de caca en dessous. Il glisse plutôt qu'il ne marche."""
+    r=rig('micacael',loc,yaw,scale); b=r.body; m=mat(CACA,.42,scale=3.); m2=mat(CACA2,.45,scale=3.); sk=mat('#d99a72',.65); tk=mat('#d9d2b4',.9,scale=4.); ta=mat(TACHE_,.9)
+    tas(b,m,.62,.4,0,1.12,2.3,.33,.2,a0=.6,pointe=False)
+    for x,y,z,s in((-.92,-.42,.05,.15),(.98,-.3,.05,.12),(.7,-.86,.04,.13),(-.4,-.98,.04,.1)): sph((x,y,z),(s*1.3,s*1.1,s*.7),m2,b,wob=.03)
+    for x,y,z,s in((.5,-.78,.42,.07),(-.62,-.58,.62,.055),(.18,-.72,.88,.05)): sph((x,y,z),(s,s,s),mat(SLIME,emit=.9),b,seg=12)
+    # torse : un morceau à part, il plie à la taille sans soulever le tas
+    w=empty('torse',b,(0,0,1.08)); r['milieu']=w; t=empty('t',w,(0,0,-1.08))
+    # bedaine sous une camisole tachée trop courte
+    lathe([(.0005,1.0),(.42,1.02),(.53,1.2),(.52,1.42),(.47,1.68),(.38,1.9),(.2,2.02),(.0005,2.04)],sk,t,scale=(1,.86,1),wob=.02)
+    shell([(.545,1.3),(.55,1.42),(.5,1.68),(.41,1.88)],tk,t,th=.045,jag=.06,wob=.02,scale=(1,.88,1))
+    for q in(-1,1): tube([(q*.25,-.3,1.8),(q*.24,-.2,1.99),(q*.24,.12,2.0),(q*.25,.27,1.82)],.055,tk,t,res=3)
+    sph((0,-.45,1.2),(.045,.03,.05),mat('#8a4a36',.8),t,seg=10)
+    S=(0,0,1.5,.55,.49,.6)
+    disc(S,oval(-.17,1.56,.13,.1),ta,t,off=.03); disc(S,oval(.2,1.42,.08,.11),m,t,off=.035,bulge=.03); disc(S,oval(.08,1.7,.06,.045),ta,t,off=.03)
+    # tête
+    h=empty('head',t,(0,-.05,2.0)); r['head']=h
+    sph((0,0,.4),(.46,.43,.44),sk,h,wob=.015); sph((0,-.05,.2),(.37,.35,.22),sk,h)
+    for q in(-1,1): sph((q*.46,.03,.38),(.08,.07,.12),sk,h,seg=14)
+    sph((0,-.46,.33),(.1,.1,.085),mat('#e07a5c',.6),h)
+    tas(empty('cheveux',h,(0,.05,.62)),m,.24,.08,0,.36,1.9,.145,.08,a0=2.2)
+    faces(r,h,(0,0,.4,.46,.43,.44),ball=mat('#fff3cf',.3),dx=.165,z=.47,rx=.125,rz=.135,ey=-.33,mz=.12,mw=.2,mcol=DARK(),teeth=mat('#e6cf72',.6),tongue=TONG(),bcol=mat(CACA2,.7),bz=.17,bl=.13,bt=.045,Sm=(0,-.05,.2,.37,.37,.25),Sb=(0,0,.45,.48,.46,.5),lid=mat('#b97a58',.7),neutral='determine',nang=10)
+    # moustache
+    for q in(-1,1): tube([(q*.02,-.435,.275),(q*.13,-.44,.285),(q*.25,-.385,.25),(q*.33,-.31,.33)],[.04,.05,.035,.01],mat(CACA2,.7),h,res=4)
+    # bras d'homme, poings de caca
+    for s,k in((-1,'handL'),(1,'handR')):
+        e=empty('bras',t,(s*.46,0,1.8)); r[k]=e
+        sph((0,0,0),(.19,.18,.18),sk,e); tube([(0,0,0),(s*.3,-.02,-.14),(s*.42,-.2,-.42)],[.15,.13,.135],sk,e,wob=.01)
+        torus((s*.42,-.2,-.42),.13,.06,m2,e,rot=(28,s*-8,0)); poing(empty('p',e,(s*.44,-.32,-.62)),m,m2,.27,s)
+    l=empty('lunette',t,(0,.36,2.5),(-14,0,0)); r['lunette']=l; lunette(l,1.12)
+    f=empty('mouches',t,(0,0,2.35)); r['mouches']=f; mouches(f,.98)
+    return r
+def micacael_volant(loc=(0,0,0),yaw=0,scale=1.):
+    """Phase 2 : il n'y a plus d'homme. Un tas entier, furieux, avec des ailes d'ange crasseuses."""
+    r=rig('micacael_volant',loc,yaw,scale); b=r.body; m=mat(CACA,.38,scale=3.); m2=mat(CACA2,.42,scale=3.); gl=mat(SLIME,emit=1.2); pl=mat('#d8cda8',.85,scale=5.); pl2=mat('#a98d5c',.85,scale=5.)
+    tas(b,m,.78,.16,.1,2.15,3.35,.42,.17,a0=.9)
+    sph((0,0,.3),(.95,.95,.3),m,b,wob=.06)
+    sph((0,-.55,1.05),(.8,.72,.68),m,b,wob=.02)
+    for x,y,z,s in((-.98,-.42,.42,.1),(1.02,-.35,.55,.12),(.55,-.62,1.62,.08),(-.5,-.5,1.75,.07),(-.2,-1.12,.42,.09),(.45,-1.08,.38,.06)): sph((x,y,z),(s,s,s),gl,b,seg=12)
+    # gouttes qui pendent dessous
+    for i in range(6):
+        a=i*1.05+.3; lathe([(.0005,-.42-.12*(i%3)),(.075,-.3-.1*(i%3)),(.05,-.12),(.13,.1),(.0005,.2)],gl if i==2 else m2,b,loc=(.62*math.cos(a),.62*math.sin(a),.14),seg=20)
+    faces(r,b,(0,-.55,1.05,.8,.72,.68),ball=mat('#ffd22e',emit=.95),dx=.3,z=1.32,rx=.23,rz=.245,ey=-1.06,mz=.93,mw=.4,mcol=DARK(),teeth=mat('#e6cf72',.6),tongue=gl,bcol=mat('#2f1808',.7),bz=.27,bl=.25,bt=.09,Sb=(0,-.55,1.15,.88,.82,.78),lid=m2,nang=24)
+    for s,k in((-1,'handL'),(1,'handR')):
+        e=empty('bras',b,(s*1.12,-.42,.85)); r[k]=e; poing(e,m,m2,.34,s)
+        for j in range(3): sph((-s*(.3+.1*j),.16+.12*j,.05+.03*j),(.1-.02*j,)*3,m2,e,seg=10)
+    # ailes d'ange : trois rangs de plumes, le bout s'articule
+    def plume(e,s,x,z,l,w,a,mt,y=0.):
+        o=lathe([(.0005,-1.),(.5,-.86),(.92,-.5),(.8,-.1),(.4,.12),(.0005,.16)],mt,e,loc=(s*x,y,z),rot=(0,s*-a,0),scale=(w,.05,l),seg=14)
+    for s,g in((-1,'g'),(1,'d')):
+        e=empty('aile_'+g,b,(s*.42,.5,1.35),(0,0,s*-14)); r['aile_'+g]=e
+        tube([(0,0,0),(s*.5,0,.42),(s*1.05,0,.5)],[.16,.14,.12],pl,e,wob=.02)
+        for i in range(4): plume(e,s,.22+.26*i,.2+.09*i,.78+.12*i,.17,14+7*i,pl2 if i==1 else pl,.02)
+        for i in range(4): plume(e,s,.2+.26*i,.26+.09*i,.42,.15,16+7*i,pl,-.06)
+        z=empty(f'aile_{g}_bout',e,(s*1.05,0,.5)); r[f'aile_{g}_bout']=z
+        tube([(0,0,0),(s*.4,0,.02),(s*.72,0,-.12)],[.12,.1,.05],pl,z,wob=.02)
+        for i in range(5): plume(z,s,.02+.18*i,-.04-.02*i,1.12-.07*i,.165,34+13*i,pl2 if i in(0,3) else pl,.02)
+        for i in range(4): plume(z,s,.04+.19*i,.02-.03*i,.5,.14,36+13*i,pl,-.06)
+        for x,q,t in((.35,-.35,.12),(.75,-.1,.1)): sph((s*x,-.1,q),(t,.05,t*1.2),m,e,seg=12,wob=.02)
+    l=empty('lunette',b,(0,.42,2.35),(-14,0,0)); r['lunette']=l; lunette(l,1.3)
+    f=empty('mouches',b,(0,0,1.9)); r['mouches']=f; mouches(f,1.35,6)
     return r

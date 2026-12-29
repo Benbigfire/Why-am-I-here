@@ -12,3 +12,4 @@ DerivedDataCache/
 *.xcworkspace
 Build/
 Packaged/
+__pycache__/

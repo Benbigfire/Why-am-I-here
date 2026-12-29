@@ -5,6 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 
 namespace Arc
 {
@@ -26,6 +27,11 @@ namespace Arc
 		case EArcStatus::Drowning: return TEXT("Coule");
 		case EArcStatus::Shielded: return TEXT("Bouclier");
 		case EArcStatus::Frenzy: return TEXT("Frénésie");
+		case EArcStatus::Haste: return TEXT("Rythme");
+		case EArcStatus::Dancing: return TEXT("Danse");
+		case EArcStatus::Asleep: return TEXT("Endormi");
+		case EArcStatus::Staggered: return TEXT("Déséquilibré");
+		case EArcStatus::Flung: return TEXT("Projeté");
 		default: return TEXT("?");
 		}
 	}
@@ -54,6 +60,9 @@ namespace Arc
 		case EArcStatus::Drowning: return Hex(0x6F88FF);
 		case EArcStatus::Shielded: return Hex(0x35D0B8);
 		case EArcStatus::Frenzy: return Hex(0xFF4C93);
+		case EArcStatus::Haste: return Hex(0xFFE9A8);
+		case EArcStatus::Dancing: return Hex(0xFF9AE0);
+		case EArcStatus::Asleep: return Hex(0xA8A8FF);
 		default: return FLinearColor::White;
 		}
 	}
@@ -76,6 +85,9 @@ namespace Arc
 		case EArcStatus::Drowning: return FLinearColor(0.1f, 0.3f, 0.8f);
 		case EArcStatus::Shielded: return FLinearColor(0.5f, 0.85f, 1.f);
 		case EArcStatus::Frenzy: return FLinearColor(1.f, 0.25f, 0.2f);
+		case EArcStatus::Haste: return FLinearColor(1.f, 0.72f, 0.2f);
+		case EArcStatus::Dancing: return FLinearColor(1.f, 0.45f, 0.75f);
+		case EArcStatus::Asleep: return FLinearColor(0.45f, 0.45f, 1.f);
 		default: return FLinearColor::White;
 		}
 	}
@@ -90,6 +102,7 @@ namespace Arc
 		case EArcElement::Water: return FLinearColor(0.15f, 0.55f, 1.f);
 		case EArcElement::Oil: return FLinearColor(0.55f, 0.36f, 0.12f);
 		case EArcElement::Poison: return FLinearColor(0.42f, 1.f, 0.2f);
+		case EArcElement::Wind: return FLinearColor(0.72f, 0.96f, 0.88f);
 		default: return FLinearColor(1.f, 0.85f, 0.65f);
 		}
 	}
@@ -104,6 +117,7 @@ namespace Arc
 		case EArcElement::Water: return TEXT("eau");
 		case EArcElement::Oil: return TEXT("huile");
 		case EArcElement::Poison: return TEXT("poison");
+		case EArcElement::Wind: return TEXT("vent");
 		default: return TEXT("aucun");
 		}
 	}
@@ -117,6 +131,7 @@ namespace Arc
 		if (L == TEXT("eau")) return EArcElement::Water;
 		if (L == TEXT("huile")) return EArcElement::Oil;
 		if (L == TEXT("poison")) return EArcElement::Poison;
+		if (L == TEXT("vent")) return EArcElement::Wind;
 		return EArcElement::None;
 	}
 
@@ -163,6 +178,13 @@ namespace Arc
 		if (!MID) return;
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
 		MID->SetScalarParameterValue(TEXT("Glow"), Glow);
+	}
+
+	void SoftLight(UPointLightComponent* L)
+	{
+		if (!L) return;
+		L->SetSpecularScale(0.3f);
+		L->SetIndirectLightingIntensity(0.f);
 	}
 
 	UMaterialInstanceDynamic* Paint(UMeshComponent* Comp, const FLinearColor& Color, float Glow)

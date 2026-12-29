@@ -7,6 +7,7 @@ public class Arcanes : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "Slate", "SlateCore",
+			"DeveloperSettings", // les pages de réglages (ArcReglages)
 			"ApplicationCore" // couch coop : état de branchement des manettes
 		});
 	}

@@ -1,4 +1,6 @@
 #include "ArcHeroAnim.h"
+#include "ArcGuard.h"
+#include "ArcNecro.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
 #include "ArcModel.h"
@@ -6,16 +8,31 @@
 
 static_assert(int32(ArcHeroPose::NumFaces) == int32(EArcFace::Count), "mêmes expressions, dans le même ordre");
 
+namespace
+{
+	/** Rang du modèle dans ArcHeroPose::EHero, ou INDEX_NONE si ce n'est pas un héros jouable. */
+	int32 HeroModelIndex(const TCHAR* Model)
+	{
+		static const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer"), TEXT("necromancien"), TEXT("musicien") };
+		static_assert(UE_ARRAY_COUNT(Names) == ArcHeroPose::NumHeros, "un nom de modèle par héros animé");
+		for (int32 i = 0; i < ArcHeroPose::NumHeros; ++i)
+		{
+			if (FCString::Strcmp(Names[i], Model) == 0) return i;
+		}
+		return INDEX_NONE;
+	}
+}
+
+bool UArcHeroAnim::IsHeroModel(const TCHAR* Model)
+{
+	return HeroModelIndex(Model) != INDEX_NONE;
+}
+
 UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 {
 	AArcHero* Hero = Cast<AArcHero>(Owner);
 	if (!Hero) return nullptr;
-	int32 Class = INDEX_NONE;
-	const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer") };
-	for (int32 i = 0; i < ArcHeroPose::NumHeros; ++i)
-	{
-		if (FCString::Strcmp(Names[i], Model) == 0) Class = i;
-	}
+	const int32 Class = HeroModelIndex(Model);
 	if (Class == INDEX_NONE) return nullptr;
 
 	UArcHeroAnim* A = Hero->FindComponentByClass<UArcHeroAnim>();
@@ -36,14 +53,16 @@ UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 
 bool UArcHeroAnim::Play(const FString& Id, float Windup)
 {
-	return Animator.Play(TCHAR_TO_UTF8(*Id), Windup);
+	bPlayed = Animator.Play(TCHAR_TO_UTF8(*Id), Windup);
+	return bPlayed;
 }
 
 bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 {
 	const AArcHero* Hero = Cast<AArcHero>(GetOwner());
 	if (!Hero) return false;
-	bool bCue = false;
+	bool bCue = bPlayed;
+	bPlayed = false;
 	SinceDash += Dt;
 	SinceDodge += Dt;
 
@@ -70,7 +89,8 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 
 	// Coup reçu : la vie baisse d'un coup (les brûlures lentes ne font pas sursauter).
 	const float Health = Hero->GetHealthPct();
-	if (LastHealth >= 0.f && LastHealth - Health > 0.02f && !Hero->IsDead())
+	const bool bPaid = Hero->IsCasting() && Hero->GetCastAbility().LifeCost > 0.f; // la vie donnée pour un sort n'est pas un coup reçu
+	if (LastHealth >= 0.f && LastHealth - Health > 0.02f && !Hero->IsDead() && !bPaid)
 	{
 		Animator.Hurt(float(LastHealth - Health) * 4.f);
 		bCue = true;
@@ -98,7 +118,10 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	const float Turn = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / FMath::Max(Dt, 0.001f);
 	LastYaw = Yaw;
 
-	if (Hero->IsDead() != Input.bDead) bCue = true;
+	const bool bGuard = Hero->GetGuard()->IsUp();
+	if (Hero->IsDead() != Input.bDead || bGuard != Input.bGuard) bCue = true;
+	Input.bGuard = bGuard;
+	Input.bRide = Hero->GetNecro()->IsFlying();
 	Input.VelForward = float(Local.X);
 	Input.VelRight = float(Local.Y);
 	Input.VelUp = float(Vel.Z);
@@ -109,7 +132,7 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	Input.bSwimming = Movement->IsSwimming() || Hero->IsInDeepWater();
 	Input.bSinking = Hero->IsSinking();
 	Input.bAirborne = Movement->IsFalling();
-	Input.bStunned = Hero->HasStatus(EArcStatus::Stunned);
+	Input.bStunned = Hero->HasStatus(EArcStatus::Stunned) || Hero->HasStatus(EArcStatus::Staggered);
 	Input.bFrozen = Hero->HasStatus(EArcStatus::Frozen);
 	Input.bFrenzy = Hero->HasStatus(EArcStatus::Frenzy);
 	Input.bDead = Hero->IsDead();

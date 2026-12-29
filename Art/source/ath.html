@@ -8,6 +8,7 @@ const OS='#f3e8cf',LAITON='#d39a35',NUIT='#4a3d5c',FOND='#2b2338',BLANC='#f6f1e8
 const R=(x,y,w,h,r)=>`M${x+r} ${y}H${x+w-r}Q${x+w} ${y} ${x+w} ${y+r}V${y+h-r}Q${x+w} ${y+h} ${x+w-r} ${y+h}H${x+r}Q${x} ${y+h} ${x} ${y+h-r}V${y+r}Q${x} ${y} ${x+r} ${y}Z`;
 const poly=(x,y,r,n)=>'M'+[...Array(n)].map((_,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return (x+r*Math.cos(a)).toFixed(1)+' '+(y+r*Math.sin(a)).toFixed(1)}).join('L')+'Z';
 const hexa='M88 0L176 50V152L88 202L0 152V50Z', trou='M88 16L14 58V144L88 186L162 144V58Z';
+const ROND='M20 0A20 20 0 1 1 19.9 0Z',BOUTON='#33304a';
 const los='M74 0L148 74L74 148L0 74Z';
 // nom : [largeur, hauteur, [[chemin, couleur, filtre], ...]]
 const P={
@@ -27,13 +28,35 @@ const P={
   bille:[20,20,[['M10 0A10 10 0 1 1 9.9 0Z',BLANC,'mini']]],
   touche:[44,38,[[R(0,0,44,38,11),OS,'petit']]],
   touche_large:[78,38,[[R(0,0,78,38,11),OS,'petit']]],
+  // boutons PlayStation : pastille sombre, signe à sa couleur
+  touche_ps_croix:[40,40,[[ROND,BOUTON,'petit'],['M6.5 12.5L12.5 6.5L20 14L27.5 6.5L33.5 12.5L26 20L33.5 27.5L27.5 33.5L20 26L12.5 33.5L6.5 27.5L14 20Z','#8fb8ff','mini']]],
+  touche_ps_rond:[40,40,[[ROND,BOUTON,'petit'],['M20 5.5A14.5 14.5 0 1 1 19.9 5.5ZM20 12.5A7.5 7.5 0 1 0 20.1 12.5Z','#ff6a64','mini']]],
+  touche_ps_carre:[40,40,[[ROND,BOUTON,'petit'],[R(7.5,7.5,25,25,3)+R(14,14,12,12,1),'#ff9ad2','mini']]],
+  touche_ps_triangle:[40,40,[[ROND,BOUTON,'petit'],['M20 3.5L35.5 30.5H4.5ZM20 15.5L15.2 24.2H24.8Z','#4be0ae','mini']]],
   carte:[440,720,[[R(0,0,440,720,36),NUIT,'grand']]],
   carte_or:[468,748,[[R(0,0,468,748,46),'#ffc94a','grand']]],
   illustration:[392,200,[[R(0,0,392,200,28),BLANC,'grand']]],
   texte:[400,402,[[R(0,0,400,402,28),FOND,'grand']]],
+  fiche:[440,156,[[R(0,0,440,156,26),NUIT,'grand']]],
+  fiche_bord:[452,168,[[R(0,0,452,168,31),BLANC,'grand']]],
   effet:[364,88,[[R(0,0,364,88,20),'#3d334c','petit']]],
   bandeau:[760,96,[[R(0,0,760,96,34),NUIT,'grand']]],
   cadre_carte:[174,174,[[R(0,0,174,174,20)+R(12,12,150,150,6),LAITON,'pate']]],
+  // petites cartes de choix : liseré à la couleur du joueur, bandeau et logo du type de carte
+  choix:[320,500,[[R(0,0,320,500,32),NUIT,'grand']]],
+  choix_bord:[340,520,[[R(0,0,340,520,42),BLANC,'grand']]],
+  onglet:[288,48,[[R(0,0,288,48,20),BLANC,'petit']]],
+  puce:[284,46,[[R(0,0,284,46,18),'#3d334c','petit']]],
+  type_sort:[44,44,[['M16 2H28V16H42V28H28V42H16V28H2V16H16Z',OS,'mini']]],
+  type_amelioration:[44,44,[['M22 1L42 21H30V31H14V21H2ZM14 34H30V43H14Z',OS,'mini']]],
+  type_variante:[44,44,[['M17 43V29L6 18L1 23V3H21L16 8L22 15L28 8L23 3H43V23L38 18L27 29V43Z',OS,'mini']]],
+  type_echange:[44,44,[['M2 14L16 1V8H41V19H16V27ZM42 31L28 44V37H3V26H28V18Z',OS,'mini']]],
+  type_bonus:[44,44,[['M22 42C-8 20 4 2 14 3C19 3 22 9 22 9C22 9 25 3 30 3C40 2 52 20 22 42Z',OS,'mini']]],
+  // compteur d'ennemis
+  compteur:[190,64,[[R(0,0,190,64,26),NUIT,'pate']]],
+  plaque:[320,46,[[R(0,0,320,46,20),NUIT,'pate']]],
+  gobelin:[92,70,[['M20 30L0 12Q2 40 24 46ZM72 30L92 12Q90 40 68 46Z','#7489aa','mini'],['M46 14C70 14 76 32 72 46C68 62 56 69 46 69C36 69 24 62 20 46C16 32 22 14 46 14Z','#93a8c8','petit'],
+    ['M18 28Q20 1 46 1Q72 1 74 28Q46 16 18 28Z','#56637c','petit'],['M35 35a8 8 0 1 0 .1 0ZM57 35a8 8 0 1 0 .1 0Z','#ffe24a','mini'],['M36 40a3 3 0 1 0 .1 0ZM56 40a3 3 0 1 0 .1 0Z','#241a10','plat'],['M34 57Q46 64 58 57L55 61Q46 66 37 61Z','#241a10','plat']]],
   cadre_grand:[900,900,[[R(0,0,900,900,40)+R(20,20,860,860,14),LAITON,'pate']]],
 };
 const clay=(k,s,b,grain=.3)=>`<filter id="${k}" filterUnits="userSpaceOnUse" x="-24" y="-24" width="W" height="H" color-interpolation-filters="sRGB">

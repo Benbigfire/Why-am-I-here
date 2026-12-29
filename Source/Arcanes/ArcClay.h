@@ -23,7 +23,8 @@ enum class EArcStyle : uint8
 	Arcane,
 	Sacre,
 	Sang,
-	Fumee
+	Fumee,
+	Danger    // tout ce qui vient d'un ennemi (ArcLisible::Danger)
 };
 
 namespace ArcClay

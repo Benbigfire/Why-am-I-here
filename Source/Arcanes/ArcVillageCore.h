@@ -45,9 +45,9 @@ namespace ArcVillage
 	constexpr float AmbushX = 1900.f;     // le dernier guet-apens part quand un héros arrive là
 
 	// ----- Caméra dans la rue : basse pour voir le bout du village, plus haute pendant un combat -----
-	constexpr float PitchCalm = 13.f, PitchFight = 25.f;
-	constexpr float ViewCalm = 1900.f, ViewFight = 2500.f; // recul de la caméra
-	constexpr float FeetCalm = 0.62f, FeetFight = 0.42f;   // place des pieds sous le milieu de l'image : le haut va au bout de la rue
+	constexpr float PitchCalm = 15.f, PitchFight = 25.f;
+	constexpr float ViewCalm = 2650.f, ViewFight = 2500.f; // recul de la caméra
+	constexpr float FeetCalm = 0.5f, FeetFight = 0.42f;   // place des pieds sous le milieu de l'image : le haut va au bout de la rue
 
 	inline float LotX(int Lot) { return South + LotLong * (Lot + 0.5f); }
 
@@ -143,6 +143,32 @@ namespace ArcVillage
 			M.Enter[Room] = { Door, Side * (WallY + 250.f) };
 			M.Prize[Room] = { Door, Side * (WallY + 620.f) };
 			Lantern(DoorSlot > 2 ? -500.f : 500.f, 45.f, 0.f);
+			Yard(X0, X1, Y0, Y1);
+		}
+		/** Autour d'un intérieur, sous la ligne du plancher : la cour du bâtiment. Sans elle, l'image déborde sur un sable tout uni. */
+		void Yard(float X0, float X1, float Y0, float Y1)
+		{
+			constexpr float Low = -24.f, Tile = 1100.f;
+			const float MidX = (X0 + X1) * 0.5f, MidY = (Y0 + Y1) * 0.5f;
+			for (int i = -3; i <= 2; ++i) for (int j = -3; j <= 3; ++j)
+			{
+				const float X = MidX + Tile * i, Y = MidY + Tile * j;
+				if (std::fabs(X - MidX) + Tile / 2 < InHalf && std::fabs(Y - MidY) + Tile / 2 < (Y1 - Y0) / 2) continue; // tout entier sous le plancher
+				Put("western_place", X, Y, 90.f * R.I(0, 3), 1.f, Low);
+			}
+			// une galerie de planches au pied du bâtiment, côté caméra
+			for (int k = 0; k < 10; ++k) Put("western_trottoir", X0 - 105.f, Y0 + 280.f * (k + 0.5f), 0.f, 0.95f, Low);
+			// rien de haut entre la caméra et la salle : ce qui traîne reste sous le genou, le reste est sur les côtés
+			static const char* const Heap[] = { "western_foin", "western_caisses", "western_tonneau", "western_bagages", "western_abreuvoir" };
+			static const char* const Wild[] = { "desert_cactus_1", "desert_cactus_2", "desert_cactus_3", "desert_rocher_1", "desert_rocher_2", "desert_rocher_3" };
+			for (int k = 0; k < 6; ++k) Put(Heap[R.I(0, 4)], X0 - R.R(330.f, 620.f), Y0 + 2800.f / 6 * (k + R.R(0.2f, 0.8f)), R.R(0, 360), 0.9f, Low);
+			for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 6; ++k)
+			{
+				const float X = X0 + 1900.f / 6 * (k + R.R(0.2f, 0.8f)), Y = s < 0 ? Y0 : Y1;
+				if (k % 2) Put(Heap[R.I(0, 4)], X, Y + s * R.R(230.f, 420.f), R.R(0, 360), 1.f, Low);
+				else Put(Wild[R.I(0, 5)], X, Y + s * R.R(560.f, 1100.f), R.R(0, 360), R.R(0.8f, 1.2f), Low);
+			}
+			for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 9; ++k) Put("western_palissade", X0 - 900.f + 300.f * k, (s < 0 ? Y0 : Y1) + s * 1350.f, s * -90.f, 1.f, Low);
 		}
 		void Lantern(float U, float D, float Turn)
 		{

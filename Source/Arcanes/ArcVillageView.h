@@ -16,7 +16,7 @@ namespace ArcVillage
 		float Y0 = 1e9f, Y1 = -1e9f;
 		for (int i = 0; i < N; ++i) { Y0 = std::fmin(Y0, Heroes[i].Y); Y1 = std::fmax(Y1, Heroes[i].Y); }
 		// au milieu de la rue, elle regarde le bout du village ; elle ne suit un héros au bord qu'en partie
-		const float Follow = 0.6f + 0.2f * Fight, Feet = FeetCalm + (FeetFight - FeetCalm) * Fight;
+		const float Follow = 0.8f, Feet = FeetCalm + (FeetFight - FeetCalm) * Fight;
 		ArcCouchFrame::FFrame F{ { 0, (Y0 + Y1) * 0.5f * Follow, 0 }, ViewCalm + (ViewFight - ViewCalm) * Fight };
 		for (int Step = 0; Step < 40; ++Step, F.Dist *= 1.04f)
 		{

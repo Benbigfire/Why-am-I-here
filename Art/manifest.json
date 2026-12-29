@@ -24536,6 +24536,781 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "decor/brique_1x1.glb",
+   "triangles_affiches": 498,
+   "hauteur_totale_m": 1.24,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 498,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/brique_2x2.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 1.24,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 900,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/brique_4x4.glb",
+   "triangles_affiches": 1900,
+   "hauteur_totale_m": 1.24,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1900,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/brique_4x8.glb",
+   "triangles_affiches": 3400,
+   "hauteur_totale_m": 1.24,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3400,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/desert_canyon_1.glb",
+   "triangles_affiches": 1904,
+   "hauteur_totale_m": 0.92,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1904,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/desert_canyon_2.glb",
+   "triangles_affiches": 1568,
+   "hauteur_totale_m": 0.91,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1568,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/desert_canyon_3.glb",
+   "triangles_affiches": 1264,
+   "hauteur_totale_m": -25.2,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1264,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/desert_canyon_4.glb",
+   "triangles_affiches": 1568,
+   "hauteur_totale_m": 0.84,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1568,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/desert_canyon_5.glb",
+   "triangles_affiches": 1904,
+   "hauteur_totale_m": 0.92,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1904,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_citerne.glb",
+   "triangles_affiches": 12484,
+   "hauteur_totale_m": 2.97,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 7588,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_1",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      2.69,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_2",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      2.69,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_3",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      1.65,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_4",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      1.65,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_5",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      -1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      -1.65,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_6",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      -1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      -1.65,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_7",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      -2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      -2.69,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_8",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      -2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      -2.69,
+      0.44
+     ],
+     "triangles": 612,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_pont.glb",
+   "triangles_affiches": 2600,
+   "hauteur_totale_m": 0.35,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2600,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_rampe_2.glb",
+   "triangles_affiches": 1900,
+   "hauteur_totale_m": 1.62,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1900,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_rampe_3.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 1.23,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_rampe_4.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 0.97,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_rampe_5.glb",
+   "triangles_affiches": 1900,
+   "hauteur_totale_m": 1.89,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1900,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_wagon_foin.glb",
+   "triangles_affiches": 8490,
+   "hauteur_totale_m": 2.49,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 4394,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_1",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      2.69,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_2",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      2.69,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_3",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      1.65,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_4",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      1.65,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_5",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      -1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      -1.65,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_6",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      -1.65,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      -1.65,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_7",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      -2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      -2.69,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_8",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      -2.69,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      -2.69,
+      0.44
+     ],
+     "triangles": 512,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_wagon_prison.glb",
+   "triangles_affiches": 9494,
+   "hauteur_totale_m": 4.25,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 5990,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_1",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      3.124,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_2",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      3.124,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_3",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      2.084,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_4",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      2.084,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_5",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      -2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      -2.084,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_6",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      -2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      -2.084,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_7",
+     "parent": null,
+     "pivot_parent_m": [
+      -1.1,
+      -3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -1.1,
+      -3.124,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_8",
+     "parent": null,
+     "pivot_parent_m": [
+      1.1,
+      -3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      1.1,
+      -3.124,
+      0.44
+     ],
+     "triangles": 438,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

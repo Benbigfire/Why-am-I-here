@@ -15,8 +15,8 @@ namespace ArcCouchFrame
 	constexpr float MarginLow = 0.84f;    // les sorts et les panneaux des joueurs occupent le bas
 	constexpr float Lowered = 0.7f;       // place de la salle quand l'image est plus haute qu'elle : 0 en haut, 1 en bas ; le vide devant elle reste sous les panneaux des joueurs
 	constexpr float WallShown = 200.f;    // hauteur visible du mur du fond
-	constexpr float Closer = 0.5f;        // 0 : toute la salle ; 1 : la vue proche du groupe
-	constexpr float CloseDist = 0.66f;    // recul de la vue proche, en part de celui qui montre toute la salle
+	constexpr float Closer = 0.7f;        // 0 : toute la salle ; 1 : la vue proche du groupe
+	constexpr float CloseDist = 0.48f;    // recul de la vue proche, en part de celui qui montre toute la salle
 	constexpr float HeroPad = 200.f;      // place gardée autour de chaque héros dans la vue proche
 	constexpr float HeroHead = 230.f;
 	constexpr float HeroSide = 120.f;     // de son centre au bout de son arme : personne n'est coupé par un côté de l'image

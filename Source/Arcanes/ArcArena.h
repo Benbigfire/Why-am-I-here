@@ -14,6 +14,7 @@ namespace ArcMap { struct FMap; class FNav; }
 class UInstancedStaticMeshComponent;
 class UArcModel;
 class UPointLightComponent;
+class UPrimitiveComponent;
 
 /** Ambiance d'un étage. */
 struct FArcFloorTheme
@@ -72,6 +73,8 @@ public:
 
 	/** Plan et chemins de l'étage, pour les calculs de groupe (ArcPackCore). */
 	static const ArcMap::FMap& Plan();
+	/** Les barrières invisibles des obstacles ronds : un héros qui saute passe à travers celles des obstacles bas (les hauts gardent leur corps plein). */
+	static UPrimitiveComponent* PostBarrier(const UWorld* W);
 	static ArcMap::FNav& Nav();
 
 	static TArray<FVector> MonsterSpawns(int32 Room);

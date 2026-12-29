@@ -61,7 +61,11 @@ namespace ArcMap
 			std::vector<FSide> Sides; // les murs de chaque salle, salle après salle ; In : vers elle
 			std::vector<FKeep> Keep;  // places à laisser dégagées (arrivées, escalier, coffre, butin, passages)
 			std::vector<FPt> Basins;  // fontaines
-			std::vector<FPt> Outlets; // arrivées d'eau dans le mur
+			struct FOutlet { FPt P, In; bool bDrain = false; }; // bDrain : l'eau s'en va, par une grille
+			std::vector<FOutlet> Outlets; // arrivées et sorties d'eau dans le mur ; In : vers la salle
+			bool Canal[N][N] = {};    // cases creusées par Dig, ponts compris
+			struct FBridge { FPt C; bool bAlongX; int Wide; };
+			std::vector<FBridge> Spans; // petits ponts de planches ; bAlongX : on le passe en suivant X ; Wide : largeur du canal, en cases
 			std::vector<FPt> Hung;    // ce qui est accroché aux murs
 			std::vector<FPt> Mares;   // petites mares rondes
 			float Pool = 0;           // rayon du bassin de la pieuvre
@@ -228,6 +232,7 @@ namespace ArcMap
 			void Doors();
 			void Studio();
 			void Smithy();
+			void Canals();
 			void Places();
 			void Enclosure();
 			void Obstacles();
@@ -242,10 +247,10 @@ namespace ArcMap
 
 		void FBuilder::Plan()
 		{
-			M.Hx = 3400.f; M.Hy = 2900.f; M.Cut = 600.f;
+			M.Hx = 4100.f; M.Hy = 3500.f; M.Cut = 700.f;
 			// Comme sur le dessin : la salle 1 à gauche, on tourne par le bas, le boss en haut à droite, l'escalier en haut à gauche.
 			// Les cloisons tombent sur les bords des cases ; elles bougent un peu d'un étage à l'autre.
-			const float Xa = -1300 + 100.f * R.I(0, 1), Xb = 900, Ym = 100.f * R.I(-1, 1), Sy = -500 + 100.f * R.I(-1, 1);
+			const float Xa = -1500 + 100.f * R.I(0, 1), Xb = 1100, Ym = 100.f * R.I(-1, 1), Sy = -600 + 100.f * R.I(-1, 1);
 			M.Box[0] = { Xa, Xb, -M.Hy, Ym }; M.Box[1] = { -M.Hx, Xa, -M.Hy, Ym }; M.Box[2] = { -M.Hx, Xa, Ym, M.Hy };
 			M.Box[3] = { Xa, Xb, Ym, M.Hy }; M.Box[BossRoom] = { Xb, M.Hx, Sy, M.Hy }; M.Box[StairRoom] = { Xb, M.Hx, -M.Hy, Sy };
 			for (int k = 0; k < Rooms; ++k) M.Box[k].Z = M.RoomZ(k);
@@ -292,13 +297,14 @@ namespace ArcMap
 				Pool = 620.f;
 				M.Pool = M.Boss;
 				Blob(M.Pool, Pool);
+				Canals();
 			}
 			for (int k = 0; k <= BossRoom; ++k)
 			{
-				if (k == BossRoom ? M.Kind != EKind::Forge : k != WetRoom) continue;
+				if (k == BossRoom ? M.Kind != EKind::Forge : k != WetRoom || M.Kind == EKind::Egouts) continue; // les égouts ont leurs canaux
 				FPt In, C2;
 				bool bOk = false;
-				const bool bMare = k < Fights && (M.Kind == EKind::Egouts || M.Kind == EKind::Forge);
+				const bool bMare = k < Fights && M.Kind == EKind::Forge;
 				const int Wall = k == 1 ? Gauche : Droite; // du côté de l'enceinte, loin de la caméra
 				for (int t = 0; t < 200 && !bOk; ++t)
 				{
@@ -312,7 +318,7 @@ namespace ArcMap
 				{
 					// mare au pied du mur, sous une bouche d'égout
 					Mares.push_back(C2); Blob(C2, R.R(130, 190));
-					Outlets.push_back({ C2.X, k < 2 ? -M.Hy : M.Hy });
+					Outlets.push_back({ { C2.X, k < 2 ? -M.Hy : M.Hy }, { 0, k < 2 ? 1.f : -1.f } });
 				}
 				else
 				{
@@ -320,6 +326,82 @@ namespace ArcMap
 					M.Pool = Basins.back();
 				}
 			}
+		}
+
+		void FBuilder::Canals()
+		{
+			// Les égouts : dans chaque salle, un canal coule d'un mur à l'autre, parfois avec un coude, et un bras y descend du mur du fond.
+			// L'eau arrive par une seule bouche, au bout du bras (sinon à gauche), et repart par des grilles.
+			// On a pied partout (mouillé et ralenti) ; de petits ponts de planches le passent au sec. Tout est calé sur les cases, comme les briques.
+			auto Dig = [&](int I0, int I1, int J0, int J1) { for (int i = I0; i <= I1; ++i) for (int j = J0; j <= J1; ++j) if (Get(i, j) != ECell::Vide) { M.Cells[i][j] = ECell::Eau; Canal[i][j] = true; } };
+			auto Index = [](float V) { return int(std::lround((V + Half) / Cell)); };
+			auto Edge = [](int I) { return I * Cell - Half; };
+			// pont de trois cases de large, à partir de la case (I, J) ; Wide : largeur du canal
+			auto Bridge = [&](int I, int J, int Wide, bool bAlongX)
+			{
+				const int Di = bAlongX ? Wide : 3, Dj = bAlongX ? 3 : Wide;
+				for (int i = I; i < I + Di; ++i) for (int j = J; j < J + Dj; ++j) if (Get(i, j) == ECell::Eau) M.Cells[i][j] = ECell::Pont;
+				Spans.push_back({ { Edge(I) + Di * Cell / 2, Edge(J) + Dj * Cell / 2 }, bAlongX, Wide });
+			};
+			auto Mouth = [&](int Room, int Side, float At, bool bDrain)
+			{
+				FPt In;
+				const FRect& B = M.Box[Room];
+				const FPt P = OnWall(Room, Side, Side == Fond ? (At - B.Y0) / (B.Y1 - B.Y0) : (At - B.X0) / (B.X1 - B.X0), In);
+				Outlets.push_back({ P, In, bDrain });
+			};
+			const int BranchIn[] = { R.I(0, 1), R.I(2, 3) }; // au moins deux salles avec un bras
+			for (int Room = 0; Room < Fights; ++Room)
+			{
+				const FRect& B = M.Box[Room];
+				const int J0 = Index(B.Y0), J1 = Index(B.Y1), Wide = 3;
+				// entre l'arrivée et la porte, à distance des deux
+				const float Lo = Room ? M.Enter[Room].X + 330 : B.X0 + 300, Hi = (Room ? M.Gates[Room].Front.X : M.Enter[0].X) - 330 - Wide * Cell;
+				const int A0 = int(std::ceil((Lo + Half) / Cell)), A1 = int(std::floor((Hi + Half) / Cell));
+				if (A1 < A0) { bLost = true; return; }
+				const int Ia = R.I(A0, A1), Bend = R.I(J0 + 10, J1 - 13);
+				int Ib = R.Chance(0.6f) ? R.I(A0, A1) : Ia;
+				if (std::abs(Ib - Ia) < 2) Ib = Ia;
+				Dig(Ia, Ia + Wide - 1, J0, Bend + Wide - 1);
+				Dig(Ib, Ib + Wide - 1, Bend, J1 - 1);
+				Dig(std::min(Ia, Ib), std::max(Ia, Ib) + Wide - 1, Bend, Bend + Wide - 1);
+				// le bras, du mur du fond jusqu'au canal
+				int Jc = -100;
+				if (Room == BranchIn[0] || Room == BranchIn[1] || R.Chance(0.3f)) for (int t = 0; t < 40 && Jc < 0; ++t)
+				{
+					const int J = R.I(J0 + 4, J1 - 6);
+					const float Y = Edge(J) + Cell;
+					if (std::abs(Y - M.Gates[Room].P.Y) < 460 || (Room == 0 && std::abs(Y - M.Enter[0].Y) < 460) || std::abs(J - Bend) < 4) continue;
+					Jc = J;
+				}
+				Mouth(Room, Gauche, Edge(Ia) + Wide * Cell / 2, Jc >= 0);
+				Mouth(Room, Droite, Edge(Ib) + Wide * Cell / 2, true);
+				if (Jc >= 0)
+				{
+					const int From = (Jc < Bend ? Ia : Ib) + Wide, To = Index(B.X1) - 1;
+					Dig(From, To, Jc, Jc + 1);
+					Mouth(Room, Fond, Edge(Jc) + Cell, false);
+					if (To - From > 5) Bridge((From + To) / 2 - 1 + R.I(-1, 1), Jc, 2, false);
+				}
+				// Des ponts régulièrement espacés, jamais sur le coude ni à l'arrivée du bras
+				int Last = J0;
+				for (int J = J0 + R.I(3, 5); J < J1 - 5; ++J)
+				{
+					if (J - Last < 7 && Last > J0) continue;
+					if ((J + 3 > Bend - 1 && J < Bend + Wide + 1) || (J + 3 > Jc - 1 && J < Jc + 3)) continue;
+					Bridge(J < Bend ? Ia : Ib, J, Wide, true);
+					Last = J;
+				}
+			}
+			// Chez la pieuvre, le trop-plein du bassin part vers les deux murs de côté
+			const FRect& B = M.Box[BossRoom];
+			const int I = Index(M.Pool.X) - 1, Jl = Index(M.Pool.Y - Pool - 100), Jr = Index(M.Pool.Y + Pool + 100);
+			Dig(I, I + 1, Index(B.Y0), Jl);
+			Dig(I, I + 1, Jr - 1, Index(B.Y1) - 1);
+			Mouth(BossRoom, Gauche, Edge(I) + Cell, true);
+			Mouth(BossRoom, Droite, Edge(I) + Cell, true);
+			Bridge(I, (Index(B.Y0) + Jl) / 2 - 1, 2, true);
+			Bridge(I, (Index(B.Y1) + Jr) / 2 - 2, 2, true);
 		}
 
 		void FBuilder::Doors()
@@ -523,7 +605,7 @@ namespace ArcMap
 					bool bBusy = C < -0.05f || bTop || bShow || E.Room == StairRoom || k == 0 || k == K - 1;
 					for (const FWall& I : M.Inner) bBusy |= !I.bShared && SegDist(F, I.A, I.B) < 130;
 					if (E.Room <= BossRoom) bBusy |= Dist(F, M.Gates[E.Room].P) < 260;
-					for (const FPt& O : Outlets) bBusy |= Dist(O, F) < 250;
+					for (const FOutlet& O : Outlets) bBusy |= Dist(O.P, F) < 250;
 					if (!bBusy) { S = int(Slots.size()); Slots.push_back({ Add(F, E.In, 6), Yaw, nullptr }); }
 					Parts.push_back({ Q, Yaw, W, H, Z, S, E.Room });
 					if (bTop)
@@ -611,7 +693,7 @@ namespace ArcMap
 				else if (What[1] == 'r') Put(What, F, 0, Yaw, 1.3f);
 				else Put(What, F, 150, Yaw + R.R(-1.f, 1.f), 1.5f);
 			}
-			for (const FPt& O : Outlets) Put("bouche", { O.X, O.Y + (O.Y < 0 ? 4.f : -4.f) }, 0, O.Y < 0 ? 90.f : 270.f, 1.7f, ETint::Pierre);
+			for (const FOutlet& O : Outlets) Put(O.bDrain ? "grille_eau" : "bouche", Add(O.P, O.In, 4), 0, Deg(Angle(O.In)), 1.7f, ETint::Pierre);
 		}
 
 		void FBuilder::Obstacles()
@@ -634,7 +716,7 @@ namespace ArcMap
 				// Braseros, espacés
 				int Fires = 0;
 				auto Near = [&](FPt Q, float D) { for (const FPt& F : M.Fires) if (M.RoomAt(F.X, F.Y) == Room && Dist(F, Q) < D) return true; return false; };
-				for (int t = 0; t < 400 && Fires < (bBoss ? 4 : 3); ++t)
+				for (int t = 0; t < 400 && Fires < 4; ++t)
 				{
 					const int Side = R.I(Fond, Devant);
 					const float T = R.F();
@@ -688,16 +770,25 @@ namespace ArcMap
 
 		void FBuilder::FloorTiles()
 		{
-			// Pavés aux bords ronds, comme dans le menu principal : en cercles dans les égouts et au sommet, en rangées ailleurs.
+			// Pavés aux bords ronds, comme dans le menu principal : en cercles au sommet, en rangées ailleurs.
+			// Dans les égouts, de grosses briques serrées, calées sur les canaux : on ne voit l'eau que dans les canaux.
 			const char* Names[] = { "pave_1", "pave_2", "pave_3", "pave_4" };
-			constexpr float Rank = 70.f; // profondeur d'un rang
-			const bool bRound = M.Kind == EKind::Egouts || M.Kind == EKind::Sommet;
+			const char* Bricks[] = { "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_2", "dalle_3" };
+			const bool bBrick = M.Kind == EKind::Egouts;
 			for (int Room = 0; Room < Rooms; ++Room)
 			{
 				const float Z = M.RoomZ(Room);
+				const bool bRound = M.Kind == EKind::Sommet || (bBrick && Room == BossRoom); // autour du bassin de la pieuvre
+				const float Rank = bBrick && !bRound ? Cell : 70.f; // profondeur d'un rang
 				auto Lay = [&](FPt P, float Yaw, float W, float D, float Up = 0)
 				{
-					M.Items.push_back({ Names[R.I(0, 3)], P.X, P.Y, Z + Up + R.R(-3.f, 1.f), Yaw + (R.Chance(0.5f) ? 0.f : 180.f) + R.R(-1.5f, 1.5f), W / 100.f, D / Rank, 1.f, R.Chance(0.15f) ? ETint::Sombre : ETint::Pierre });
+					if (bBrick)
+					{
+						constexpr float Gap = 3.f;
+						M.Items.push_back({ Bricks[R.I(0, 7)], P.X, P.Y, Z + Up + R.R(-3.f, 1.f), Yaw + (R.Chance(0.5f) ? 0.f : 180.f) + R.R(-0.7f, 0.7f), (W - Gap) / 97.f, (D - Gap) / 97.f, 1.f, R.Chance(0.2f) ? ETint::Sombre : ETint::Pierre });
+						return;
+					}
+					M.Items.push_back({ Names[R.I(0, 3)], P.X, P.Y, Z + Up + R.R(-3.f, 1.f), Yaw + (R.Chance(0.5f) ? 0.f : 180.f) + R.R(-1.5f, 1.5f), W / 100.f, D / 70.f, 1.f, R.Chance(0.15f) ? ETint::Sombre : ETint::Pierre });
 				};
 				auto Wet = [&](FPt P)
 				{
@@ -716,6 +807,9 @@ namespace ArcMap
 						const float T = Q.X * Rp.Dir.X + Q.Y * Rp.Dir.Y, S = std::abs(-Q.X * Rp.Dir.Y + Q.Y * Rp.Dir.X);
 						if (Rp.Z0 == Z && T > 60 && T < Rp.Len && S < Rp.Side - 20) return true;
 					}
+					auto Cut = [&](float X, float Y) { const int i = int(std::floor((X + Half) / Cell)), j = int(std::floor((Y + Half) / Cell)); return In(i, j) && Canal[i][j]; };
+					// les rangs ronds s'arrêtent à la bordure droite des canaux
+					if (bBrick) return Cut(P.X, P.Y) || (bRound && (Cut(P.X - 65, P.Y) || Cut(P.X + 65, P.Y)));
 					if (Pool > 0 && Dist(P, M.Pool) < Pool + 200) return false; // la bordure ronde couvre les cases
 					for (const FPt& C : Mares) if (Dist(C, P) < 420.f) return Get(int(std::floor((P.X + Half) / Cell)), int(std::floor((P.Y + Half) / Cell))) != ECell::Sol;
 					return false;
@@ -730,7 +824,7 @@ namespace ArcMap
 						E = std::min(E, Len);
 						while (E - S > 25)
 						{
-							float W = R.R(84, 112);
+							float W = bBrick && !bRound ? R.R(112, 158) : R.R(84, 112);
 							if (E - S - W < 60) W = E - S <= 125 ? E - S : (E - S) / 2;
 							Lay(At(S + W / 2), Yaw(S + W / 2), W, Rank);
 							S += W;
@@ -745,6 +839,11 @@ namespace ArcMap
 					const float A0 = R.R(0, 2 * Pi);
 					Row(2 * Pi * D, [&](float S) { return Add(C, Polar(A0 + S / D, 1), D); }, [&](float S) { return Deg(A0 + S / D); });
 				}
+				else if (bBrick)
+				{
+					const FRect& B = M.Box[Room];
+					for (float X = B.X0 + Rank / 2; X < B.X1; X += Rank) Row(B.Y1 - B.Y0, [&](float S) { return FPt{ X, B.Y0 + S }; }, [](float) { return 0.f; });
+				}
 				else
 				{
 					const float Turn = R.R(-0.1f, 0.1f);
@@ -757,6 +856,23 @@ namespace ArcMap
 				{
 					const int K = int(std::lround(2 * Pi * (Pool + 30) / 98));
 					for (int k = 0; k < K; ++k) { const float A = k * 2 * Pi / K; const FPt D = Polar(A, Pool + 30); Lay({ M.Pool.X + D.X, M.Pool.Y + D.Y }, Deg(A), 98, Rank, 5); }
+					// et celle de ses deux canaux
+					for (int i = 1; i < N - 1; ++i) for (int j = 0; j < N; ++j) for (int s = -1; s <= 1; s += 2)
+					{
+						const FPt Q{ Mid(i, j).X + s * 75.f, Mid(i, j).Y };
+						if (Canal[i][j] && !Canal[i + s][j] && M.RoomAt(Q.X, Q.Y) == BossRoom && Dist(Q, M.Pool) > Pool + 70) Lay(Q, 0, 100, 52, 3);
+					}
+				}
+			}
+			// Les planches des petits ponts : elles reposent sur les briques de chaque rive
+			for (const FBridge& S : Spans)
+			{
+				const float Long = S.Wide * Cell + 60;
+				const int K = int(std::lround(Long / 44));
+				for (int k = 0; k < K; ++k)
+				{
+					const FPt P = Add(S.C, S.bAlongX ? FPt{ 1, 0 } : FPt{ 0, 1 }, Long * ((k + 0.5f) / K - 0.5f));
+					M.Items.push_back({ "planche", P.X + R.R(-5, 5) * !S.bAlongX, P.Y + R.R(-5, 5) * S.bAlongX, Zed(P) + R.R(4.f, 7.f), (S.bAlongX ? 0.f : 90.f) + R.R(-1.6f, 1.6f), R.R(1.22f, 1.34f), Long / K / 51, 1.f, ETint::Blanc });
 				}
 			}
 			Stones();
@@ -770,6 +886,7 @@ namespace ArcMap
 				auto Here = [&](int i, int j) { const FPt C = Mid(i, j); return M.RoomAt(C.X, C.Y) == Room; };
 				for (FRect F : Merge([&](int i, int j) { return Get(i, j) == ECell::Sol && Here(i, j); })) { F.Z = M.RoomZ(Room); M.Ground.push_back(F); }
 				for (FRect F : Merge([&](int i, int j) { return Get(i, j) == ECell::Eau && Here(i, j); })) { F.Z = M.RoomZ(Room); M.Water.push_back(F); }
+				for (FRect F : Merge([&](int i, int j) { return Get(i, j) == ECell::Pont && Here(i, j); })) { F.Z = M.RoomZ(Room); M.Bridges.push_back(F); }
 			}
 		}
 
@@ -841,7 +958,7 @@ namespace ArcMap
 					const FPt P = Mid(i, j);
 					if (M.RoomAt(P.X, P.Y) != Room) continue;
 					if (Get(i, j) == ECell::Sol && M.Free(P.X, P.Y, 130.f) && Dist(P, M.Enter[Room]) > 850.f) Land.push_back(P);
-					if (Pool > 0 && Room == BossRoom && Get(i, j) == ECell::Eau && M.Free(P.X, P.Y, 100.f)) Wet.push_back(P);
+					if (Pool > 0 && Room == BossRoom && Get(i, j) == ECell::Eau && !Canal[i][j] && M.Free(P.X, P.Y, 100.f)) Wet.push_back(P);
 				}
 				Spread(Land, M.Spawns, 8);
 				Spread(Wet, M.WaterSpawns, 6);

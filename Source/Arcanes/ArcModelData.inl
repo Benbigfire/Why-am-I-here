@@ -29,6 +29,7 @@
 { TEXT("bibliotheque"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("bombe_puante"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("bouche"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("grille_eau"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("bougies"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("brasero"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("brasero"), TEXT("flamme_1"), TEXT("corps"), FVector(0.00, -0.00, 90.00) },

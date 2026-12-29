@@ -233,6 +233,7 @@ void AArcArena::BuildGeometry()
 	}
 	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour
 	for (const FRect& R : M.Water) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z + BedZ);
+	for (const FRect& R : M.Bridges) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z + WaterZ - 4);
 	for (const FRect& R : M.Bridges) Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	auto Slab = [&](UInstancedStaticMeshComponent* ISM, const FPt& C, float Yaw, float Long, float Wide, float Top)
 	{
@@ -640,6 +641,11 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 }
 
 float AArcArena::MapExtent() { return ArcMap::Half; }
+UPrimitiveComponent* AArcArena::PostBarrier(const UWorld* W)
+{
+	for (TActorIterator<AArcArena> It(W); It; ++It) if (It->BarrierRound) return It->BarrierRound;
+	return nullptr;
+}
 bool AArcArena::IsInside(const FVector& P) { return CurrentMap().Walkable(P.X, P.Y); }
 
 FVector AArcArena::Safe(const FVector& P, float Radius)

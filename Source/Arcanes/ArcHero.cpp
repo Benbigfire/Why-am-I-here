@@ -446,8 +446,56 @@ bool AArcHero::TryCast(int32 Slot)
 	return true;
 }
 
+void AArcHero::TryHop(int32 Slot)
+{
+	// Attaque pressée pendant une roulade : elle devient un bond, et le coup part en saut. Jamais avec l'attaque tenue ou
+	// automatique : la roulade doit rester une esquive.
+	if (GetWorld()->GetTimeSeconds() > RollUntil || bJump || !CanAct() || NeedsClassChoice() || IsCasting()) return;
+	if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) return;
+	const FArcAbility& A = Kit.Abilities[Slot];
+	if (Slot != 0 && A.Form != EArcForm::Melee && A.Form != EArcForm::Projectile) return;
+	if (GetCooldownLeft(Slot) > 0.f || !CanPay(A)) return;
+
+	const FVector Me = GetActorLocation();
+	FVector D = DashDir;
+	float Dist = 240.f;
+	if (A.Form == EArcForm::Melee)
+	{
+		if (bAutoAim) AutoAimFor(A);
+		FVector Aim = AimPoint;
+		if (const AArcCharacterBase* Target = AssistAim(A, Aim))
+		{
+			const FVector To = Target->GetActorLocation() - Me;
+			D = To.GetSafeNormal2D();
+			Dist = FMath::Clamp(float(To.Size2D()) - A.Range * 0.6f, 0.f, HopMax);
+		}
+	}
+	// ni dans l'eau ni dans le vide : il bondit alors sur place
+	const FVector Land = Me + D * (Dist + 60.f);
+	if (AArcWater::FindAt(GetWorld(), Land) || FMath::Abs(ArcRules::FloorZ(GetWorld(), Land) - GetFeetZ()) > 60.f) Dist = 0.f;
+	StartJump(D, Dist);
+	if (!HasAuthority()) ServerHop(D, Dist);
+	else ++JumpCounter;
+	BufferedSlot = Slot; // un appui très court ne doit pas donner un bond sans coup
+	BufferedUntil = GetWorld()->GetTimeSeconds() + 0.2;
+}
+
+void AArcHero::SetAttackHeld(bool bHeld)
+{
+	if (bHeld && !bAttackHeld && !Guard->IsWanted()) TryHop(0);
+	bAttackHeld = bHeld;
+}
+
+void AArcHero::ServerHop_Implementation(FVector Dir, float Dist)
+{
+	if (!CanAct() || Dir.ContainsNaN() || !FMath::IsFinite(Dist) || GetWorld()->GetTimeSeconds() > RollUntil + 0.3) return;
+	StartJump(Dir, FMath::Clamp(Dist, 0.f, HopMax));
+	++JumpCounter;
+}
+
 void AArcHero::RequestCast(int32 Slot)
 {
+	TryHop(Slot);
 	if (TryCast(Slot))
 	{
 		BufferedSlot = INDEX_NONE;
@@ -813,6 +861,7 @@ void AArcHero::TryDodge()
 	}
 	CancelCast();
 	StartDash(D, DodgeRange / DodgeTime, DodgeTime);
+	RollUntil = T + DodgeTime + 0.12; // un appui un peu tardif compte encore
 	ArcSound::Cue(this, TEXT("roulade"), GetActorLocation());
 	ServerDodge(D);
 }
@@ -891,6 +940,7 @@ void AArcHero::ServerDodge_Implementation(FVector Dir)
 	if (!CanAct()) return;
 	CancelCast();
 	StartDash(Dir.GetSafeNormal2D(), DodgeRange / DodgeTime, DodgeTime);
+	RollUntil = GetWorld()->GetTimeSeconds() + DodgeTime + 0.12;
 	InvulnUntil = Arc::Now(this) + 0.3;
 	Relics->OnDodge(Dir);
 }
@@ -913,6 +963,7 @@ void AArcHero::OnRep_Jump()
 	JumpHold = JumpHeld = 0.f;
 	bJumpUsed = false;
 	++JumpSerial;
+	if (IsCasting() && !bAirCast && CastLeft == CastWindup) BeginCast(PreparedSlot, CastAim, nullptr); // le sort est arrivé avant le saut, dans le même message
 }
 
 void AArcHero::StartJump(const FVector& Dir, float Dist)
@@ -976,6 +1027,7 @@ float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
 {
 	EndJump(); // une charge ou un bond lancé en l'air prend la suite
+	RollUntil = 0.0;
 	DashDir = Dir.GetSafeNormal2D();
 	DashSpeed = Speed;
 	DashLeft = Duration;

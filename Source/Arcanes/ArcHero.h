@@ -43,7 +43,7 @@ public:
 	void SetAim(const FVector& Point) { AimPoint = Point; bAimRay = false; }
 	/** Souris : garde aussi le rayon caméra -> curseur, pour viser le corps qu'on voit et pas le sol derrière. */
 	void SetAimRay(const FVector& Point, const FVector& RayO, const FVector& RayD) { AimPoint = Point; AimRayO = RayO; AimRayD = RayD; bAimRay = true; }
-	void SetAttackHeld(bool bHeld) { bAttackHeld = bHeld; }
+	void SetAttackHeld(bool bHeld);
 	/** Manette : bAim choisit la cible à la place du joueur, bCast lance aussi l'attaque et les sorts tout seul. */
 	void SetPadAssist(bool bAim, bool bCast);
 	/** Suit la cible à chaque image, à la place de SetAim. */
@@ -229,6 +229,11 @@ private:
 	UFUNCTION(Server, Reliable)
 	void ServerJump(FVector Dir, float Dist);
 
+	/** Bond d'attaque : une roulade transformée en saut, sans nouvelle invulnérabilité. */
+	UFUNCTION(Server, Reliable)
+	void ServerHop(FVector Dir, float Dist);
+	void TryHop(int32 Slot);
+
 	UFUNCTION()
 	void OnRep_Jump();
 
@@ -270,6 +275,7 @@ private:
 	// roulade
 	static constexpr float DodgeRange = 340.f;
 	static constexpr float DodgeTime = 0.22f;
+	static constexpr float HopMax = 420.f; // bond d'attaque le plus long
 	/** Bond en cloche vers ce point (serveur et joueur local) ; l'atterrissage frappe, dans Tick. */
 	void StartLeap(const FArcAbility& A, const FVector& To);
 	static float DashTime(const FArcAbility& A) { return A.ZoneDuration > 0.f ? A.ZoneDuration : 0.3f; }
@@ -418,6 +424,7 @@ private:
 	bool bLeap = false;     // bond en cours : l'atterrissage frappe
 	float LeapTime = 0.f;   // durée du bond, 0 = course au sol
 	bool bJump = false;     // petit saut en cours
+	double RollUntil = 0.0; // roulade en cours : attaquer la change en bond
 	float JumpLeft = 0.f;   // ce qu'il en reste
 	float JumpHold = 0.f;   // temps suspendu au sommet, pas encore pris
 	float JumpHeld = 0.f;   // demandé en tout depuis le départ

@@ -117,6 +117,7 @@ void UArcMusic::ApplyTo(FArcKit& Kit) const
 	if (!C || C->Id != TEXT("musicien") || !Kit.Abilities.IsValidIndex(0)) return;
 	// Les deux modes ont les mêmes chiffres (dégâts, élément et cadence changés par les armes) : seule la manière change.
 	FArcAbility& A = Kit.Abilities[0];
+	if (A.Id == TEXT("poings")) return; // au saloon, la guitare est restée à l'entrée
 	A.Id = bAttack ? TEXT("notes") : TEXT("accord");
 	A.Name = bAttack ? TEXT("Notes piquantes") : TEXT("Accord entraînant");
 	A.Desc = bAttack ? TEXT("Des notes qui vont chercher les ennemis.") : TEXT("Donne du rythme à tous les alliés proches.");
@@ -146,7 +147,7 @@ float UArcMusic::Pace(const AArcCharacterBase& C, int32 Slot)
 bool UArcMusic::WantsChord() const
 {
 	const AArcHero* H = Hero();
-	if (!H || bAttack || !CanUse()) return false;
+	if (!H || bAttack || !CanUse() || H->GetKit().Abilities[0].Form != EArcForm::Chord) return false; // au saloon, il n'a que ses poings
 	const float Radius = H->GetKit().Abilities[0].Radius;
 	for (const AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), H->GetActorLocation(), Radius, 400.f))
 	{

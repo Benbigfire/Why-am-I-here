@@ -3,6 +3,7 @@
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
 #include "ArcTrain.h"
+#include "ArcVillage.h"
 #include "ArcJumpCore.h"
 #include "ArcAnge.h"
 #include "ArcArena.h"
@@ -156,6 +157,8 @@ void AArcHero::RebuildKit()
 	Relics->ApplyTo(Kit);
 	Music->ApplyTo(Kit);
 	Necro->Prepare();
+	bBare = AArcArena::IsBrawl();
+	if (bBare) UArcVillage::BareHands(Kit);
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
@@ -214,6 +217,7 @@ void AArcHero::BuildBody()
 		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;
 		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
 		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+		if (bBare) for (const TCHAR* Left : { TEXT("arme"), TEXT("bouclier") }) if (UStaticMeshComponent* Held = Model->Piece(Left)) Held->SetVisibility(false, true);
 		return;
 	}
 
@@ -1784,6 +1788,16 @@ void AArcHero::Tick(float DeltaSeconds)
 		return;
 	}
 	TickCast(DeltaSeconds);
+
+	// entré au saloon ou ressorti : pendant l'image noire, il pose ses armes ou les reprend
+	if (bBare != AArcArena::IsBrawl())
+	{
+		CancelCast();
+		BufferedSlot = INDEX_NONE;
+		LocalReady.Init(0.0, ArcData::NumSlots);
+		if (HasAuthority()) ReadyAt.Init(0.0, ArcData::NumSlots);
+		RebuildKit();
+	}
 
 	// Cinématique d'ouverture : les héros sont étendus au sol, inconscients, puis se relèvent.
 	const float Wake = AArcIntro::WakeAlpha(GetWorld());

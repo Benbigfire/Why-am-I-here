@@ -50,6 +50,8 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, ChoiceSeconds);
 	DOREPLIFETIME(AArcGameState, MapSeed);
 	DOREPLIFETIME(AArcGameState, TrainOrder);
+	DOREPLIFETIME(AArcGameState, VillageDone);
+	DOREPLIFETIME(AArcGameState, VillageStep);
 	DOREPLIFETIME(AArcGameState, Elements);
 	DOREPLIFETIME(AArcGameState, BossSettings);
 }

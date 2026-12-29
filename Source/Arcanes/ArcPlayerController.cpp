@@ -312,7 +312,7 @@ bool AArcPlayerController::CursorGround(FVector& Out) const
 		// Seulement ce qui est dans sa salle : devant le bord, le rayon tombe sur une salle voisine qu'on ne voit pas, ou dessous.
 		const int32 Room = GetPawn() ? AArcArena::RoomAt(GetPawn()->GetActorLocation()) : -1;
 		const float Slack = AArcArena::IsInside(Hit.ImpactPoint) ? 45.f : 3.f; // l'eau est 32 cm plus bas que le sol
-		if (Room < 0 || (AArcArena::RoomAt(Hit.ImpactPoint) == Room && Hit.ImpactPoint.Z > ArcMap::FMap::RoomZ(Room) - Slack))
+		if (Room < 0 || (AArcArena::RoomAt(Hit.ImpactPoint) == Room && Hit.ImpactPoint.Z > AArcArena::Plan().LevelAt(Hit.ImpactPoint.X, Hit.ImpactPoint.Y) - Slack))
 		{
 			Out = Hit.ImpactPoint;
 			return true;
@@ -320,9 +320,15 @@ bool AArcPlayerController::CursorGround(FVector& Out) const
 	}
 	// sinon, plan horizontal aux pieds du héros
 	const float PlaneZ = GetPawn() ? AArcArena::FloorHeight(GetPawn()->GetActorLocation()) : 0.f;
-	if (FMath::Abs(Dir.Z) < 1e-3f) return false;
-	const float T = (PlaneZ - Origin.Z) / Dir.Z;
-	if (T <= 0) return false;
+	const float T = FMath::Abs(Dir.Z) < 1e-3f ? -1.f : float((PlaneZ - Origin.Z) / Dir.Z);
+	if (T <= 0.f)
+	{
+		// dans la rue du village on voit le ciel : là-haut, la souris vise droit devant, vers l'horizon
+		if (!AArcArena::IsVillage() || !GetPawn()) return false;
+		const FVector Me = GetPawn()->GetActorLocation();
+		Out = FVector(Me.X, Me.Y, PlaneZ) + Dir.GetSafeNormal2D() * 3000.f;
+		return true;
+	}
 	Out = Origin + Dir * T;
 	return true;
 }

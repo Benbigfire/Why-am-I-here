@@ -1,5 +1,6 @@
 #include "ArcVoix.h"
 #include "ArcAbilities.h"
+#include "ArcBandits.h"
 #include "ArcHero.h"
 #include "ArcMicacael.h"
 #include "ArcMonster.h"
@@ -55,7 +56,9 @@ namespace ArcVoix
 		const bool bPainter = M.Kind == K::Peintre;
 		switch (Which)
 		{
-		case A::Attaque: return Attack(M.IsDancer() ? K::Squelette : M.Kind);
+		case A::Attaque:
+			if (const AArcBandit* Fighter = Cast<AArcBandit>(&M); Fighter && Fighter->IsBare()) return { nullptr, TEXT("coup"), 0.02f };
+			return Attack(M.IsDancer() ? K::Squelette : M.Kind);
 		case A::Pouvoir: return { TEXT("anguille_attaque") };
 
 		case A::PieuvreInvoque: return { TEXT("pieuvre_appel") };
@@ -284,6 +287,7 @@ namespace ArcVoix
 		struct FSpell { const TCHAR* Id; const TCHAR* Cue; };
 		static const FSpell Spells[] =
 		{
+			{ TEXT("poings"), TEXT("coup") }, { TEXT("epaule"), TEXT("charge") }, { TEXT("moulinet"), TEXT("tourbillon") },
 			{ TEXT("taille"), TEXT("epee") }, { TEXT("charge"), TEXT("charge") }, { TEXT("tourbillon"), TEXT("tourbillon") }, { TEXT("marteau"), TEXT("lance_lourd") }, { TEXT("cri"), TEXT("cri_guerre") },
 			{ TEXT("bond"), TEXT("charge") }, { TEXT("harpon"), TEXT("lance_lourd") }, { TEXT("represailles"), TEXT("cri_guerre") }, { TEXT("coup_de_grace"), TEXT("epee") },
 			{ TEXT("trait"), TEXT("trait") }, { TEXT("chaine"), nullptr }, { TEXT("orage"), TEXT("orage") }, { TEXT("boule_feu"), TEXT("feu_lance") }, { TEXT("pas_foudre"), TEXT("eclair") },

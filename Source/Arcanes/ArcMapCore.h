@@ -28,10 +28,12 @@ namespace ArcMap
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
 	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };
-	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train };
+	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train, Village };
 	/** Numéro d'étage de l'attaque du train : hors de la tour, une seule salle, la 0 (ArcTrainCore.h). */
 	constexpr int TrainFloor = 100;
-	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
+	/** Le village western d'où part le train : une rue (salle 0) et cinq bâtiments (ArcVillageCore.h). */
+	constexpr int VillageFloor = 101;
+	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : Floor == VillageFloor ? EKind::Village : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
 
 	/** Z ne sert qu'au train, où deux étages se superposent : la hauteur des pieds. Partout ailleurs, 0. */
 	struct FPt { float X = 0, Y = 0, Z = 0; };
@@ -103,6 +105,9 @@ namespace ArcMap
 		FPt Anvil, Vats[4];            // salle du maître de forge : son enclume, les bassins de lave (devant gauche, devant droite, fond gauche, fond droite)
 		FCanvas Furnace;               // et son fourneau ; vides aux autres étages
 		FPt Pool, Boss, Hero, Loot, Chest, Stairs, Exit; // Hero : entrée de la salle 1 ; Loot : butin du boss ; Stairs : au pied du grand escalier ; Exit : en haut, devant la porte
+		int Lots[2][3] = {};           // village : la salle derrière chaque terrain, à gauche puis à droite de la rue (0 : aucune)
+		struct { FPt P; float Yaw = 180; } Vault; // village : le coffre-fort de la banque
+		std::vector<FPt> Nooks;        // village : les ruelles entre deux façades
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient
 
 		/** Salle de ce point : 0 à 3 les combats, 4 le boss, 5 le grand escalier. */

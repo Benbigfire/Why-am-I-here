@@ -132,6 +132,7 @@ namespace ArcMAnim
 		float FlungLeft = 0.f;       // secondes avant qu'il soit de nouveau debout
 		float FlyX = 0.f, FlyY = 0.f; // vitesse dans son propre repère (avant, droite), cm/s
 		float DeathTime = 2.5f;      // durée avant la disparition du corps
+		bool bBare = false;          // bandit sans arme : il boxe
 		bool bRiding = false;        // bandit à cheval : assis, il suit le dos du cheval
 		float SeatZ = 0.f, SeatPitch = 0.f; // le dos du cheval, par rapport au repos
 		float Twist = 0.f;           // le buste tourné vers sa cible, les jambes restent sur la selle

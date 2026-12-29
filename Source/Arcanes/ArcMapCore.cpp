@@ -2,6 +2,7 @@
 #include "ArcCasseCore.h"
 #include "ArcIntroCore.h"
 #include "ArcTrainCore.h"
+#include "ArcVillageCore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1112,6 +1113,7 @@ namespace ArcMap
 	int FMap::RoomAt(float X, float Y) const
 	{
 		if (Kind == EKind::Train) return 0;
+		if (Kind == EKind::Village) return ArcVillage::RoomAt(*this, X, Y);
 		if (X < Box[0].X0) return Y < Box[0].Y1 ? 1 : 2;
 		if (X < Box[0].X1) return Y < Box[0].Y1 ? 0 : 3;
 		return Y < Box[BossRoom].Y0 ? StairRoom : BossRoom;
@@ -1134,14 +1136,14 @@ namespace ArcMap
 	std::vector<FSpot> FMap::Shown(int Room, float High) const
 	{
 		std::vector<FSpot> Out;
-		const float Z = RoomZ(Room);
+		const float Z = Kind == EKind::Village ? 0.f : RoomZ(Room);
 		for (const FPt& P : Outline(Room))
 		{
 			Out.push_back({ P.X, P.Y, Z });
 			if (P.X > Box[Room].X1 - 1) Out.push_back({ P.X, P.Y, Z + High });
 		}
 		if (Kind == EKind::Galerie && Room == BossRoom) Out.push_back({ Balcony.X, Balcony.Y, Balcony.Z + 220 });
-		if (Room == StairRoom) for (int s = -1; s <= 1; s += 2) Out.push_back({ Exit.X + ExitX, Exit.Y + s * ExitY, Z + GrandRise + 300 });
+		if (Room == StairRoom && Kind != EKind::Village) for (int s = -1; s <= 1; s += 2) Out.push_back({ Exit.X + ExitX, Exit.Y + s * ExitY, Z + GrandRise + 300 });
 		return Out;
 	}
 
@@ -1182,6 +1184,7 @@ namespace ArcMap
 	float FMap::LevelAt(float X, float Y) const
 	{
 		if (Kind == EKind::Train) for (const FRect& R : Ground) if (Y < R.Y1) return R.Z; // d'arrière en avant : plancher, toit, plancher, toit
+		if (Kind == EKind::Village) return 0.f;
 		return Kind == EKind::Train ? Ground.back().Z : RoomZ(RoomAt(X, Y));
 	}
 
@@ -1229,6 +1232,7 @@ namespace ArcMap
 			return true;
 		}
 		if (OuterGap(X, Y) < R) return false;
+		if (Kind == EKind::Village && At(X, Y) == ECell::Vide) return false; // entre les bâtiments, il n'y a rien où marcher
 		for (const FPost& P : Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + R) return false;
 		return WallGap(X, Y) >= R;
 	}
@@ -1338,6 +1342,11 @@ namespace ArcMap
 		{
 			Out = FMap();
 			PlanTrain(Out);
+			return;
+		}
+		if (KindOf(Floor) == EKind::Village)
+		{
+			ArcVillage::Plan(Out, Seed);
 			return;
 		}
 		// On retire au sort jusqu'à une map qui passe toutes les règles : jamais une map douteuse en jeu.

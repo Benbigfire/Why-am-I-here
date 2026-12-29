@@ -8,6 +8,7 @@
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcArena.h"
+#include "ArcMapCore.h"
 #include "ArcReglagesEnJeu.h"
 #include "ArcRelics.h"
 #include "ArcSound.h"
@@ -463,6 +464,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));
 		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 		Add(TEXT("Tuer les ennemis"), FString(), TEXT("tuer"), TEXT(""));
+		Add(TEXT("Village western"), TEXT("Puis le train"), TEXT("village"), TEXT(""));
 		Add(TEXT("Attaque du train"), FString(), TEXT("train"), TEXT(""));
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
 		break;
@@ -576,7 +578,7 @@ void UArcMenu::Activate(int32 Direction)
 		// tout de suite celui de l'étage : c'est sans doute lui qu'on vient d'affronter
 		const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
 		BossFrom = Page;
-		ShowBoss(G && !AArcArena::IsTrain() ? AArcArena::Theme(G->Floor).Kind + 1 : 0);
+		ShowBoss(G && G->Floor < ArcMap::TrainFloor ? AArcArena::Theme(G->Floor).Kind + 1 : 0);
 		break;
 	}
 	case EArcMenuAction::BossValue:

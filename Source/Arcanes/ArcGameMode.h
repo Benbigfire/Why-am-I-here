@@ -84,6 +84,25 @@ private:
 	/** Le milieu du groupe, le long du train. */
 	float TrainGroupY() const;
 
+	// ----- Le village western (ArcVillageCore.h), avant le train : ArcGameModeVillage.cpp -----
+	void GoToVillage();
+	/** Entre deux combats : on se promène, on choisit une porte, on embarque. */
+	void UpdateVillage(float DeltaSeconds);
+	/** Tout le groupe passe une porte : noir, puis l'autre côté. To : une salle, ou -1 pour monter dans le train. */
+	void CrossVillage(int32 To);
+	void UpdateVillagePassage();
+	/** On vient d'arriver dans la rue ou dans un bâtiment. */
+	void ArriveInVillage();
+	void StartVillageFight();
+	void EndVillageFight();
+	/** La banque : tant que le coffre est fermé, il faut quelqu'un qui apporte de la dynamite. */
+	int32 UpdateBank(float DeltaSeconds);
+	/** Essais, et « Salle suivante » du menu de test : passe tout de suite à la suite. */
+	void SkipVillage();
+	TArray<FVector> CoffinSpawns() const;
+	/** Des objets à briser le long des murs (ArcCasse.h). */
+	void FillVillage();
+
 	void DropRandomItem(const FVector& At, bool bBoss);
 	EArcMonsterKind RollKind() const;
 	class AArcGameState* GS() const;
@@ -116,6 +135,13 @@ private:
 	float TrainNoLane = 0.f;    // depuis quand il n'y a plus de place à côté du train (pont)
 	float TrainDynamiteCd = 0.f;
 	bool bTrainOver = false;
+
+	int32 VillageTo = 0;         // où mène le passage en cours
+	int32 VillageDoor = 0;       // bâtiment dont on vient de sortir, ou où l'on vient d'entrer
+	bool bVillageLeft = true;    // on s'est éloigné de cette porte : elle sert de nouveau
+	bool bVillageLevel = false;  // un niveau à donner à la sortie
+	float VillageHold = 0.f;     // depuis quand tout le groupe attend devant la porte
+	float VillageBomberCd = 0.f;
 
 	UPROPERTY()
 	TObjectPtr<class AArcCoffreFort> Vault = nullptr;

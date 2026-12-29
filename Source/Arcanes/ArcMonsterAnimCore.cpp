@@ -804,8 +804,9 @@ namespace ArcMAnim
 			if (G >= 0.f && Face == EFace::Neutre)
 			{
 				const float E = Bump(G, 0.f, 1.f);
-				if (bGun) { AD.Rot(-34.f * E, 0.f, 0.f); Gun.Rot(-720.f * Ramp(G, 0.1f, 0.8f), 0.f, 0.f); if (G > 0.6f) Face = EFace::Content; }
-				if (bBlunder) { H.Rot(26.f * Ramp(G, 0.f, 0.75f) * (1.f - Ramp(G, 0.78f, 0.84f)) - 14.f * Bump(G, 0.8f, 1.f), 0.f, 8.f * E); if (G > 0.8f) Face = EFace::Peur; }
+				if (In.bBare) { AG.Rot(-70.f * E, 0.f, 0.f); AD.Rot(-70.f * E + 24.f * std::sin(G * 26.f) * E, 0.f, 0.f); Face = EFace::Content; } // il fait craquer ses doigts
+				else if (bGun) { AD.Rot(-34.f * E, 0.f, 0.f); Gun.Rot(-720.f * Ramp(G, 0.1f, 0.8f), 0.f, 0.f); if (G > 0.6f) Face = EFace::Content; }
+				else if (bBlunder) { H.Rot(26.f * Ramp(G, 0.f, 0.75f) * (1.f - Ramp(G, 0.78f, 0.84f)) - 14.f * Bump(G, 0.8f, 1.f), 0.f, 8.f * E); if (G > 0.8f) Face = EFace::Peur; }
 				if (bBoom) { Face = EFace::Content; B.Move(0.f, 0.f, 4.f * std::fabs(std::sin(G * 24.f)) * E); H.Rot(-9.f * E, 0.f, 6.f * std::sin(G * 24.f) * E); AD.Rot(-24.f * E, 0.f, 0.f); }
 			}
 		}
@@ -813,7 +814,20 @@ namespace ArcMAnim
 		// Tir et lancer
 		const FStrike S = Strike(EAct::Attaque, bBoom ? 0.12f : 0.34f, 0.4f);
 		const float Aim = MinOf(1.f, S.Arm + S.Hit);
-		if (bGun)
+		if (In.bBare)
+		{
+			// Garde haute en marchant, tout le corps en arrière pour armer, puis il se jette derrière son poing.
+			const float Guard = 1.f - Aim, Hop = std::sin(Time * 9.f) * Guard;
+			AG.Rot((-58.f + 6.f * Hop) * Guard - 74.f * S.Arm + 38.f * S.Hit, 0.f, 0.f);
+			AD.Rot((-52.f - 6.f * Hop) * Guard + 62.f * S.Arm - 88.f * S.Hit, 0.f, 0.f);
+			AD.Move(-14.f * S.Arm + 34.f * S.Hit, 0.f, 6.f * S.Hit);
+			B.Rot(-12.f * S.Arm + 20.f * S.Hit, 34.f * S.Arm - 40.f * S.Hit, 0.f);
+			B.Squash(1.f + 0.1f * S.Arm - 0.12f * S.Hit);
+			H.Rot(6.f * S.Arm - 14.f * S.Hit, -26.f * S.Arm + 30.f * S.Hit, 0.f);
+			R.Move((-12.f * S.Arm + 24.f * S.Hit) * Foot, 0.f, 0.f);
+			JG.Move(16.f * S.Hit * Foot, 0.f, 0.f);
+		}
+		else if (bGun)
 		{
 			// bras tendu, deux coups : l'arme saute à chaque fois
 			const float Kick = S.After >= 0.f ? std::exp(-S.After * 13.f) + (S.After > 0.2f ? std::exp(-(S.After - 0.2f) * 13.f) : 0.f) : 0.f;

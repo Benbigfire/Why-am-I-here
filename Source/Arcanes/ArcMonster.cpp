@@ -225,7 +225,7 @@ void AArcMonster::RetuneBoss()
 
 void AArcMonster::BeginPlay()
 {
-	const FArcMonsterDef& D = Def(Kind);
+	const FArcMonsterDef& D = Own();
 	const float Half = D.HalfHeight * GetBodySize();
 	GetCapsuleComponent()->SetCapsuleSize(D.Radius * GetBodySize(), Half);
 	Visual->SetRelativeLocation(FVector(0, 0, -Half));
@@ -436,7 +436,7 @@ void AArcMonster::Tick(float DeltaSeconds)
 
 void AArcMonster::ThinkAI(float Dt)
 {
-	const FArcMonsterDef& D = Def(Kind);
+	const FArcMonsterDef& D = Own();
 	AttackCd -= Dt;
 	SpecialCd -= Dt;
 
@@ -561,7 +561,7 @@ void AArcMonster::ThinkAI(float Dt)
 
 bool AArcMonster::FillPack()
 {
-	const FArcMonsterDef& D = Def(Kind);
+	const FArcMonsterDef& D = Own();
 	if (D.Speed <= 0.f || Kind == EArcMonsterKind::Dragon) return false;
 	const FVector L = GetActorLocation();
 	Pack.Pos = AArcArena::Foot(L);
@@ -590,7 +590,7 @@ void AArcMonster::ReadPack(AArcCharacterBase* Hero)
 
 void AArcMonster::Walk(float Dt)
 {
-	const FArcMonsterDef& D = Def(Kind);
+	const FArcMonsterDef& D = Own();
 	const FVector Here = GetActorLocation();
 	Pack.Pos = AArcArena::Foot(Here);
 	const ArcMap::FPt Dir = ArcPack::Move(Pack, AArcArena::Plan(), AArcArena::Nav(), Dt);
@@ -613,7 +613,7 @@ void AArcMonster::Walk(float Dt)
 
 void AArcMonster::PerformAttack()
 {
-	const FArcMonsterDef& D = Def(Kind);
+	const FArcMonsterDef& D = Own();
 	UWorld* W = GetWorld();
 	AArcGameState* GS = ArcRules::GS(this);
 	AArcCharacterBase* T = Target.Get();

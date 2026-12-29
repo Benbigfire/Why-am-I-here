@@ -20,8 +20,8 @@ namespace
 	constexpr float SignFoe = 0.6f;    // un ennemi y laisse bien plus : c'est une arme pour les joueurs
 	constexpr float SignBoss = 0.03f;
 	constexpr float SignFling = 1500.f;
-	constexpr int32 Puffs = 9;
-	constexpr double PuffLife = 1.5;
+	constexpr int32 SmokePuffs = 9;
+	constexpr double SmokeLife = 1.5;
 }
 
 UArcTrain::UArcTrain()
@@ -106,7 +106,7 @@ void UArcTrain::BuildCars()
 
 	// la fumée de la cheminée : des boules de pâte qui grossissent, partent vers le fond et ne passent pas devant les toits
 	UStaticMesh* Puff = UArcModel::Mesh(TEXT("train_volute"), TEXT("corps"));
-	for (int32 i = 0; Puff && i < Puffs; ++i)
+	for (int32 i = 0; Puff && i < SmokePuffs; ++i)
 	{
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Own);
 		C->SetStaticMesh(Puff);
@@ -222,8 +222,8 @@ void UArcTrain::MoveSmoke(double Now)
 	const FVector Pipe(0.f, ArcTrain::LocoY + 1.98f * ArcTrain::Metre, ArcTrain::RailZ + 5.f * ArcTrain::Metre);
 	for (int32 i = 0; i < Smoke.Num(); ++i)
 	{
-		const double Age = FMath::Fmod(Now + i * PuffLife / Puffs, PuffLife);
-		const float T = float(Age / PuffLife);
+		const double Age = FMath::Fmod(Now + i * SmokeLife / SmokePuffs, SmokeLife);
+		const float T = float(Age / SmokeLife);
 		const float Side = 60.f * FMath::Sin(i * 2.4f);
 		Smoke[i]->SetRelativeLocation(Pipe + FVector(1500.f * T * T + 250.f * T + Side * T, -1900.f * T, 420.f * T));
 		Smoke[i]->SetRelativeRotation(FRotator(0.f, i * 77.f + 90.f * T, 0.f));

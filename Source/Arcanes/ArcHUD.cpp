@@ -543,7 +543,7 @@ void AArcHUD::DrawTop(float Dt)
 		const int32 Next = AArcArena::RoomOf(G->Round + 1) + 1;
 		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La porte est ouverte");
 		else if (G->OpenGate >= 0) Line = FString::Printf(TEXT("%d / %d à la porte  ·  %d s"), G->OnStairs, G->NeededOnStairs, Left);
-		else if (AArcArena::IsTrain()) Line = FString::Printf(G->bTreasureFound ? TEXT("Fin du voyage dans %d s") : TEXT("Les bandits attaquent dans %d s"), Left);
+		else if (AArcArena::IsTrain()) Line = FString::Printf(TEXT("%s dans %d s"), G->bTreasureFound ? TEXT("Fin du voyage") : TEXT("Les bandits attaquent"), Left);
 		else Line = FString::Printf(TEXT("Salle %d dans %d s"), Next, Left);
 		break;
 	}

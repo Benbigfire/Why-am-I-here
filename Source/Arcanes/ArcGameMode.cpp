@@ -1100,7 +1100,7 @@ namespace
 	constexpr int32 TrainWaves = 3;
 	/** Bandits à pied de chaque vague pour un joueur, cavaliers, et bandits de plus par joueur en plus. */
 	struct FTrainWave { int32 Revolvers, Rifles, Bombers, Riders, More; };
-	constexpr FTrainWave Waves[TrainWaves] = { { 4, 1, 1, 2, 2 }, { 4, 3, 1, 3, 2 }, { 5, 3, 2, 4, 3 } };
+	constexpr FTrainWave TrainPlan[TrainWaves] = { { 4, 1, 1, 2, 2 }, { 4, 3, 1, 3, 2 }, { 5, 3, 2, 4, 3 } };
 }
 
 void AArcGameMode::GoToTrain()
@@ -1126,7 +1126,7 @@ void AArcGameMode::GoToTrain()
 void AArcGameMode::StartTrainWave()
 {
 	AArcGameState* G = GS();
-	const FTrainWave& V = Waves[FMath::Clamp(TrainWave, 0, TrainWaves - 1)];
+	const FTrainWave& V = TrainPlan[FMath::Clamp(TrainWave, 0, TrainWaves - 1)];
 	++TrainWave;
 	bWaitingNext = false;
 	G->Phase = EArcPhase::Fight;

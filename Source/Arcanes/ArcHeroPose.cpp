@@ -165,6 +165,8 @@ namespace ArcHeroPose
 				return *this;
 			}
 			FMaker& Legs() { C.bUsesLegs = true; return *this; }
+			/** À partir d'ici, les jambes sont rendues à la course. */
+			FMaker& Free() { C.LegsEnd = K().T; return *this; }
 			FClip Hold() { C.bHold = true; C.bUsesLegs = true; return C; }
 		};
 
@@ -952,13 +954,15 @@ namespace ArcHeroPose
 				.Rest(1.f).C };
 		}
 
+#include "ArcHeroStyle.inl"
+
 		const FBank& Bank(EHero Hero)
 		{
 			static const std::vector<FBank> All = []
 			{
 				std::vector<FBank> V = { BuildGuerrier(), BuildMage(), BuildClerc(), BuildArcher(),
 					BuildNecromancien(), BuildMusicien() };
-				for (int i = 0; i < NumHeros; ++i) AddShared(V[size_t(i)], EHero(i));
+				for (int i = 0; i < NumHeros; ++i) { AddShared(V[size_t(i)], EHero(i)); AddJumps(V[size_t(i)], EHero(i)); }
 				return V;
 			}();
 			return All[size_t(Hero)];
@@ -1014,6 +1018,16 @@ namespace ArcHeroPose
 			};
 			return G[H];
 		}
+
+		FGait Gait(EHero H, EStyle S)
+		{
+			FGait G = Gait(H);
+			if (S == Actuel) return G;
+			const FStyle& Y = Style(S);
+			G.Cycles *= Y.Cycles; G.Stride *= Y.Stride; G.Lift *= Y.Lift; G.Bounce *= Y.Bounce;
+			G.Lean *= Y.Lean; G.Waddle *= Y.Waddle; G.Swing *= Y.Swing;
+			return G;
+		}
 	}
 
 	using namespace Detail;
@@ -1035,10 +1049,11 @@ namespace ArcHeroPose
 		X += V * Dt;
 	}
 
-	void FAnimator::Reset(EHero InHero)
+	void FAnimator::Reset(EHero InHero, EStyle InStyle)
 	{
 		*this = FAnimator();
 		Hero = InHero;
+		Look = InStyle;
 	}
 
 	void FAnimator::Start(const FClip* C, float Blend, bool bFidget)
@@ -1067,15 +1082,15 @@ namespace ArcHeroPose
 	}
 
 	/** Temps du jeu vers temps du geste : l'élan est étiré, la frappe garde sa vitesse. */
-	float FAnimator::ClipTime() const
+	float FAnimator::ClipTime(float At) const
 	{
-		if (ClipWindup <= 0.f || Clip->Strike < 0.f) return ClipT;
+		if (ClipWindup <= 0.f || Clip->Strike < 0.f) return At;
 		const float Armed = Clip->ArmedTime();
 		const float Snap = std::min(Clip->Strike - Armed, ClipWindup * 0.5f);
 		const float Wait = ClipWindup - Snap;
-		if (ClipT >= ClipWindup) return Clip->Strike + ClipT - ClipWindup;
-		if (ClipT >= Wait) return Mix(Armed, Clip->Strike, (ClipT - Wait) / Snap);
-		return Armed * std::min(1.f, ClipT / (Wait * 0.75f)); // arrive en position, puis retient son coup
+		if (At >= ClipWindup) return Clip->Strike + At - ClipWindup;
+		if (At >= Wait) return Mix(Armed, Clip->Strike, (At - Wait) / Snap);
+		return Armed * std::min(1.f, At / (Wait * 0.75f)); // arrive en position, puis retient son coup
 	}
 
 	void FAnimator::Stop()
@@ -1091,6 +1106,7 @@ namespace ArcHeroPose
 		Start(C, Windup > 0.f ? std::min(0.08f, Windup * 0.4f) : 0.045f, false);
 		ClipWindup = Windup;
 		StanceHold = 1.6f;
+		bBigClip = Windup >= 0.28f;
 		return true;
 	}
 
@@ -1173,7 +1189,7 @@ namespace ArcHeroPose
 	/** Course : jambes en opposition, rebond, mains qui suivent en retard. */
 	void FAnimator::AddMove(FPose& O, const FInput& In, float K) const
 	{
-		const FGait& G = Gait(Hero);
+		const FGait G = Gait(Hero, Look);
 		const float A = Phase * Tau;
 		const float Run = Move * K;
 		const float C = std::cos(A), S = std::sin(A);
@@ -1351,6 +1367,169 @@ namespace ArcHeroPose
 		}
 	}
 
+	/** Ce que chaque style ajoute à la course, et les réactions au monde. */
+	void FAnimator::AddStyleMove(FPose& O, const FInput& /*In*/, float K) const
+	{
+		const FStyle& Y = Style(Look);
+		const float A = Phase * Tau, Run = Move * K;
+		const float S = std::sin(A), C = std::cos(A), Up = std::fabs(S);
+		const float T = float(std::fmod(Time, 1000.0));
+		if (Look == Moelleux)
+		{
+			// Une balle : aplati au sol, étiré en l'air, les bras flottent en retard.
+			O.J[Corps].S += (0.17f * Up - 0.12f) * Run;
+			O.J[Tete].Z += 5.f * std::sin(2.f * A - 1.7f) * Run;
+			O.J[Tete].S += 0.05f * std::sin(2.f * A - 2.2f) * Run;
+			O.J[BrasG].Z += (6.f + 12.f * std::sin(2.f * A - 1.4f)) * Run;
+			O.J[BrasD].Z += (6.f + 12.f * std::sin(2.f * A - 1.4f)) * Run;
+			O.J[BrasG].Y -= 6.f * Run;
+			O.J[BrasD].Y += 6.f * Run;
+			O.J[Corps].S += 0.025f * std::sin(T * 3.4f) * (1.f - Move) * K;
+		}
+		else if (Look == Nerveux)
+		{
+			// Bas et penché, la tête ne bouge pas, les bras traînent dans le vent.
+			O.J[Corps].Z -= 5.f * Run;
+			O.J[Corps].W += 7.f * C * Run;
+			O.J[Tete].W -= 11.f * C * Run;
+			O.J[Tete].P -= 4.f * Run;
+			if (Hero != Musicien && Hero != Mage)
+			{
+				O.J[BrasD].X -= 16.f * Run;
+				O.J[BrasD].Y += 8.f * Run;
+				if (Hero != Necromancien) O.J[BrasG].X -= 10.f * Run;
+			}
+			O.J[BrasD].P += 3.f * std::sin(T * 31.f) * Run;
+			O.J[Corps].P += 5.f * (1.f - Move) * K; // toujours prêt à partir
+		}
+		else
+		{
+			// Genoux hauts, bras qui pompent, tête qui dodeline.
+			const float Pump = Hero == Musicien || Hero == Necromancien ? 0.35f : 1.f;
+			O.J[Corps].Y += 5.f * S * Run;
+			O.J[Tete].R += 10.f * std::sin(A - 0.9f) * Run;
+			O.J[Tete].P += 6.f * std::sin(2.f * A - 0.8f) * Run;
+			O.J[BrasD].X += -14.f * C * Run * Pump;
+			O.J[BrasD].Z += 16.f * std::max(0.f, -C) * Run * Pump;
+			if (Hero != Mage)
+			{
+				O.J[BrasG].X += 16.f * C * Run * Pump;
+				O.J[BrasG].Z += 18.f * std::max(0.f, C) * Run * Pump;
+			}
+			O.J[Corps].R += 4.f * std::sin(T * 1.9f) * (1.f - Move) * K; // il se balance d'un pied sur l'autre
+			O.J[JambeG].Z += 5.f * std::max(0.f, std::sin(T * 1.9f)) * (1.f - Move) * (1.f - Stance) * K;
+		}
+		if (Wade > 0.01f)
+		{
+			// Dans l'eau : sur la pointe des pieds, tout ce qui craint l'eau en l'air.
+			const float W = Wade * K;
+			O.J[Corps].P -= 14.f * W;
+			O.J[Corps].S += 0.12f * W;
+			O.J[BrasG].Z += 34.f * W;
+			if (Hero != Musicien) O.J[BrasD].Z += 38.f * W;
+			O.J[Arme].Z += Hero == Musicien ? 16.f * W : 0.f;
+			O.J[JambeG].Z += 16.f * std::max(0.f, S) * W * Move;
+			O.J[JambeD].Z += 16.f * std::max(0.f, -S) * W * Move;
+			O.J[Tete].R += 5.f * std::sin(T * 7.f) * W;
+		}
+		if (Push > 0.01f)
+		{
+			const float P = Push * K;
+			O.J[Corps].P += (22.f + 5.f * Up) * P;
+			O.J[Corps].S -= 0.08f * P;
+			O.J[Tete].P += 12.f * P;
+			O.J[BrasG].X += 30.f * P;
+			O.J[BrasD].X += 30.f * P;
+			O.J[BrasG].Z += 14.f * P;
+			O.J[BrasD].Z += 10.f * P;
+			O.Shake += 0.7f * P;
+		}
+		if (Edge > 0.01f)
+		{
+			// Au bord : il mouline des bras pour ne pas tomber.
+			const float E = Edge * (1.f - Move) * K, B = T * 15.f;
+			O.J[Racine].P += (9.f + 8.f * std::sin(T * 6.f)) * E;
+			O.J[Corps].P -= 12.f * std::sin(T * 6.f - 0.8f) * E;
+			O.J[BrasG].X += 22.f * std::cos(B) * E;
+			O.J[BrasG].Z += (34.f + 22.f * std::sin(B)) * E;
+			O.J[BrasD].X -= 22.f * std::cos(B) * E;
+			O.J[BrasD].Z += (34.f - 22.f * std::sin(B)) * E;
+			O.J[JambeG].Z += 14.f * std::max(0.f, std::sin(T * 6.f)) * E;
+		}
+		const float L = LookW * LookAmount * Y.Look * K;
+		O.J[Tete].W += 0.62f * L;
+		O.J[Corps].W += 0.22f * L;
+		O.J[Tete].R += 0.10f * L;
+		O.J[Visage].Y += Clamp(0.05f * L, -3.5f, 3.5f);
+		// Penché dans le virage.
+		O.J[Racine].R += SideLean * Y.Tilt * K;
+		if (Skid > 0.01f)
+		{
+			// Coup de frein : les talons devant, le buste derrière.
+			const float Z = Skid * K;
+			O.J[Racine].P -= 15.f * Z * Y.Tilt * 0.6f;
+			O.J[JambeG].X += 24.f * Z;
+			O.J[JambeD].X += 10.f * Z;
+			O.J[BrasG].X += 22.f * Z;
+			O.J[BrasD].X += 18.f * Z;
+			O.J[BrasG].Z += 16.f * Z;
+			O.J[BrasD].Z += 16.f * Z;
+		}
+	}
+
+	/** Inertie : chaque morceau poursuit sa pose avec son propre poids, au lieu d'y être posé. */
+	void FAnimator::Follow(FPose& P, const FInput& In, float Dt)
+	{
+		const FStyle& Y = Style(Look);
+		if (In.bAirborne) P.J[Racine].S += Clamp((std::fabs(In.VelUp) - 120.f) / 4500.f, 0.f, 0.08f) * Y.Squash;
+		if (Dt <= 0.f)
+		{
+			for (int i = 0; i < NumJoints; ++i)
+			{
+				float* V[7] = { &P.J[i].X, &P.J[i].Y, &P.J[i].Z, &P.J[i].P, &P.J[i].W, &P.J[i].R, &P.J[i].S };
+				for (int c = 0; c < 7; ++c) *V[c] = Chan[i][c].X;
+			}
+			return;
+		}
+		const int N = std::max(1, int(std::ceil(Dt / 0.004f)));
+		const float H = Dt / float(N);
+		for (int i = 0; i < NumJoints; ++i)
+		{
+			float* V[7] = { &P.J[i].X, &P.J[i].Y, &P.J[i].Z, &P.J[i].P, &P.J[i].W, &P.J[i].R, &P.J[i].S };
+			for (int c = 0; c < 7; ++c)
+			{
+				FChannel& Q = Chan[i][c];
+				const float Goal = *V[c];
+				if (c >= 3 && c <= 5)
+				{
+					// Un tour complet qui se referme ne doit pas se dérouler à l'envers.
+					const float Jump = 360.f * std::round((Goal - Q.Target) / 360.f);
+					Q.Target += Jump;
+					Q.X += Jump;
+				}
+				const float Hz = c == 6 ? Y.HzS : Y.Hz[i], Z = c == 6 ? Y.DampS : Y.Damp[i], W = Tau * Hz;
+				const float Speed = (Goal - Q.Target) / Dt, Ahead = 0.5f * Z / W; // la vitesse de la cible évite le retard au démarrage
+				const float From0 = Q.Target;
+				for (int n = 1; n <= N; ++n)
+				{
+					const float G = Mix(From0, Goal, float(n) / float(N));
+					Q.V += (W * W * (G + Ahead * Speed - Q.X) - 2.f * Z * W * Q.V) * H;
+					Q.X += Q.V * H;
+				}
+				Q.Target = Goal;
+				*V[c] = Q.X;
+			}
+		}
+		// L'arme traîne derrière la main, et s'étire quand elle va vite.
+		if (Hero == Guerrier || Hero == Mage || Hero == Clerc)
+		{
+			const float Vp = Chan[BrasD][3].V, Vw = Chan[BrasD][4].V;
+			P.J[Arme].P -= Clamp(Vp * Y.Drag, -34.f, 34.f);
+			P.J[Arme].W -= Clamp(Vw * Y.Drag, -34.f, 34.f);
+			P.J[Arme].S += Clamp(std::sqrt(Vp * Vp + Vw * Vw) * Y.Smear, 0.f, 0.45f);
+		}
+	}
+
 	EFace FAnimator::PickFace(const FInput& In, EFace ClipFace) const
 	{
 		if (In.bDead) return ClipFace == FaceAuto ? Mort : ClipFace;
@@ -1359,13 +1538,17 @@ namespace ArcHeroPose
 		if (In.bStunned) return Touche;
 		if (ClipFace != FaceAuto) return ClipFace;
 		if (In.bFrenzy || In.bGuard || Stance > 0.5f) return Attaque;
-		if (In.Health < 0.3f || Air > 0.7f) return Peur;
+		if (In.Health < 0.3f || (Air > 0.7f && Look == Actuel) || Wade > 0.5f || Edge > 0.4f) return Peur;
+		if (Push > 0.5f) return Attaque;
 		return Neutre;
 	}
 
 	void FAnimator::Advance(float Dt, const FInput& In)
 	{
 		if (In.bFrozen && !In.bDead) { Dt = 0.f; }
+		const bool bStyled = Look != Actuel;
+		const FStyle& Y = Style(Look);
+		if (Freeze > 0.f) { Freeze -= Dt; Dt *= 0.06f; } // arrêt à l'impact : tout se fige, sauf la secousse
 		Time += Dt;
 		HurtT += Dt;
 
@@ -1380,15 +1563,30 @@ namespace ArcHeroPose
 		}
 		if (bCanRun && Speed > 30.f)
 		{
-			Phase += Gait(Hero).Cycles * (0.35f + 0.65f * std::min(Pace, 1.2f)) * Dt;
+			Phase += Gait(Hero, Look).Cycles * (0.35f + 0.65f * std::min(Pace, 1.2f)) * Dt;
 			Phase -= std::floor(Phase);
 			const int SideNow = Phase < 0.5f ? 0 : 1;
 			if (SideNow != StepSide) { StepSide = SideNow; bStep = true; }
 		}
 
+		if (bStyled && Dt > 0.f)
+		{
+			const float Acc = (In.VelForward - OldForward) / Dt, AccR = (In.VelRight - OldRight) / Dt;
+			OldForward = In.VelForward;
+			OldRight = In.VelRight;
+			const bool bBrake = bCanRun && Acc < -1400.f && Speed > 60.f;
+			Skid = Approach(Skid, bBrake ? 1.f : 0.f, bBrake ? 30.f : 9.f, Dt);
+			SideLean = Approach(SideLean, bCanRun ? Clamp(AccR * 0.002f + In.TurnRate * 0.012f, -11.f, 11.f) * Move : 0.f, 9.f, Dt);
+			Wade = Approach(Wade, In.bWading && !In.bAirborne ? 1.f : 0.f, 12.f, Dt);
+			Push = Approach(Push, In.bAirborne ? 0.f : In.Push, 12.f, Dt);
+			Edge = Approach(Edge, In.bAirborne ? 0.f : In.Edge, 9.f, Dt);
+			LookW = Approach(LookW, Clamp(In.LookYaw, -100.f, 100.f), 9.f, Dt);
+			LookAmount = Approach(LookAmount, In.LookK * (Stance > 0.5f ? 0.4f : 1.f), 7.f, Dt);
+		}
+
 		// Atterrissage : la pâte s'écrase selon la vitesse de chute.
 		if (In.bAirborne) LandSpeed = std::max(0.f, -In.VelUp);
-		if (bWasAir && !In.bAirborne && !In.bSwimming) { Clay.V -= Clamp(LandSpeed / 90.f, 0.f, 8.f); LandSpeed = 0.f; }
+		if (bWasAir && !In.bAirborne && !In.bSwimming) { Clay.V -= Clamp(LandSpeed / 90.f, 0.f, 8.f) * (bStyled ? 0.6f * Y.Squash : 1.f); LandSpeed = 0.f; }
 		bWasAir = In.bAirborne;
 		Air = Approach(Air, In.bAirborne && !In.bSwimming ? 1.f : 0.f, 16.f, Dt);
 		Ride = Approach(Ride, In.bRide && !In.bDead ? 1.f : 0.f, 14.f, Dt);
@@ -1414,26 +1612,26 @@ namespace ArcHeroPose
 		else if (!Clip)
 		{
 			Idle += Dt;
-			if (Idle > 5.f + 1.5f * float(FidgetIndex % 3)) Start(Find(Hero, "attente", FidgetIndex++), 0.1f, true);
+			if (Idle > (bStyled ? Y.Fidget : 5.f) + 1.5f * float(FidgetIndex % 3)) Start(Find(Hero, "attente", FidgetIndex++), 0.1f, true);
 		}
 
 		// Geste en cours.
 		EFace ClipFace = FaceAuto;
 		FPose Act;
-		bool bLegs = false;
+		float LegK = 0.f;
 		if (In.Wake < 1.f)
 		{
 			const FClip* W = Find(Hero, "reveil", 0);
 			Act = Sample(*W, In.Wake, ClipFace);
-			bLegs = true;
+			LegK = 1.f;
 			Clip = nullptr;
 		}
 		else if (Clip)
 		{
 			ClipT += Dt;
-			const float T = ClipTime();
-			Act = Sample(*Clip, T, ClipFace);
-			bLegs = Clip->bUsesLegs;
+			const float T = ClipTime(ClipT);
+			Act = Sample(*Clip, bStyled && !Clip->bHold ? ClipTime(ClipT + Y.Lead) : T, ClipFace);
+			LegK = Clip->bUsesLegs ? 1.f - Smooth((T - Clip->LegsEnd) / 0.12f) : 0.f;
 			if (ClipWindup > 0.f && ClipT < ClipWindup)
 			{
 				// Il retient son coup : la pâte se tasse, l'arme gonfle, tout vibre de plus en plus.
@@ -1445,32 +1643,67 @@ namespace ArcHeroPose
 				Act.J[Arme].S += 0.22f * U * Big;
 				Act.Shake += 1.6f * U * U * Big;
 			}
-			if (!bStruck && Clip->Strike >= 0.f && T >= Clip->Strike) { bStruck = true; Clay.V -= ClipWindup > 0.f ? 2.4f : 1.6f; }
-			if (T >= Clip->Duration() && !Clip->bHold) { Clip = nullptr; bClipFidget = false; }
+			if (!bStruck && Clip->Strike >= 0.f && T >= Clip->Strike) 
+			{
+				bStruck = true;
+				Clay.V -= (ClipWindup > 0.f ? 2.4f : 1.6f) * (bStyled ? Y.Squash : 1.f);
+				if (bStyled && StanceHold > 0.f) Freeze = Y.HitStop * (bBigClip ? 1.4f : 1.f);
+			}
+			if (T >= Clip->Duration() && !Clip->bHold) 
+			{
+				const bool bEncore = Look == Comedien && bBigClip && Speed < 20.f && !In.bAirborne && !bClipFidget;
+				Clip = nullptr;
+				bClipFidget = false;
+				bBigClip = false;
+				if (bEncore) Start(Find(Hero, "fier", 0), 0.1f, true);
+			}
+		}
+		if (bStyled && Clip && !In.bDead && In.Wake >= 1.f)
+		{
+			// Plus d'ampleur, sauf pour les tours complets de la racine.
+			const bool bSpins = std::fabs(Act.J[Racine].P) + std::fabs(Act.J[Racine].W) > 60.f;
+			for (int i = 0; i < NumJoints; ++i)
+			{
+				FJoint& A = Act.J[i];
+				const bool bBook = Hero == Necromancien && (i == Arme || i == Bouclier || i == BrasG); // le livre est articulé : on n'y touche pas
+				A.S = Clamp(A.S * Y.Squash, -0.5f, i == Racine ? 0.8f : 0.22f);
+				if (i == Racine || i == Visage || bBook) continue;
+				A.P *= Y.Amp; A.W *= Y.Amp; A.R *= Y.Amp;
+				A.X *= Y.AmpPos; A.Y *= Y.AmpPos;
+				if (A.Z > 0.f) A.Z *= Y.AmpPos;
+			}
+			if (!bSpins && LegK < 0.5f)
+			{
+				const float W = Act.J[Corps].W * Y.Twist;
+				Act.J[Racine].W += W;
+				Act.J[Corps].W -= W;
+				const float L = Y.Lunge * Clamp(Act.J[Corps].P / 20.f, -0.6f, 1.f) * Act.Weight; // il recule avant, se fend après
+				Act.J[Racine].X += L * 0.6f;
+				Act.J[JambeG].X += L * 0.8f;
+				Act.J[JambeD].X -= L * 0.8f;
+			}
 		}
 
 		// En courant, les jambes continuent de courir pendant une attaque.
 		const float Run = Clamp(Move * 1.5f, 0.f, 1.f);
-		if (!bLegs)
-		{
-			for (int L : { int(JambeG), int(JambeD) }) Act.J[L] = MixJoint(Act.J[L], FJoint(), Run);
-			Act.J[Racine].X *= 1.f - Run;
-		}
+		for (int L : { int(JambeG), int(JambeD) }) Act.J[L] = MixJoint(Act.J[L], FJoint(), Run * (1.f - LegK));
+		Act.J[Racine].X *= 1.f - Run * (1.f - LegK);
 
-		FPose Base;
+		FPose Base, Carry;
 		const float Free = 1.f - Act.Weight;
 		if (!In.bDead)
 		{
 			FPose Loco;
 			AddIdle(Loco, 1.f - Move);
 			AddMove(Loco, In, 1.f);
+			if (bStyled) AddStyleMove(Loco, In, 1.f);
 			for (int i = 0; i < NumJoints; ++i)
 			{
 				const bool bLeg = i == JambeG || i == JambeD;
 				// Le corps garde un peu de rebond sous le geste, ce qui évite le haut du corps figé.
-				const float K = bLeg ? (bLegs ? Free : 1.f) : (i == Corps ? std::max(Free, 0.4f) : Free);
+				const float K = bLeg ? Mix(1.f, Free, LegK) : (i == Corps ? std::max(Free, 0.4f) : Free);
 				const bool bArm = i == BrasG || i == BrasD || i == Arme || i == Bouclier;
-				Add(Base.J[i], Loco.J[i], K * (1.f - Guard * (bLeg ? 0.f : bArm ? 0.85f : 0.5f))); // la garde tient les bras
+				Add(bStyled ? Carry.J[i] : Base.J[i], Loco.J[i], K * (1.f - Guard * (bLeg ? 0.f : bArm ? 0.85f : 0.5f))); // la garde tient les bras
 			}
 			AddStates(Base, In);
 		}
@@ -1481,8 +1714,14 @@ namespace ArcHeroPose
 		P.Shake = Act.Shake + Base.Shake;
 		P.Weight = Act.Weight;
 
+		if (bStyled)
+		{
+			Follow(P, In, Dt);
+			for (int i = 0; i < NumJoints; ++i) Add(P.J[i], Carry.J[i], 1.f); // la course garde son rythme, sans retard
+		}
+
 		BlendT += Dt;
-		if (BlendT < BlendLen) P = MixPose(From, P, Smooth(BlendT / BlendLen));
+		if (!bStyled && BlendT < BlendLen) P = MixPose(From, P, Smooth(BlendT / BlendLen));
 		Last = P;
 
 		// Mouvement secondaire : la grosse tête suit le corps en retard, puis dépasse.
@@ -1506,13 +1745,14 @@ namespace ArcHeroPose
 		P.J[Tete].W += Clamp((HeadW.X - P.J[Corps].W) * Follow * 0.6f, -26.f, 26.f) + Turn.X * 0.7f;
 		P.J[Tete].R += Clamp((HeadR.X - P.J[Corps].R) * Follow, -22.f, 22.f);
 		// Freinage et démarrage : le corps bascule puis revient.
-		if (!In.bDead) P.J[Corps].P += Clamp((Clamp(In.VelForward * 0.012f, -12.f, 12.f) - Lean.X) * 1.8f, -18.f, 18.f) * (1.f - P.Weight);
-		P.J[Racine].S += Clamp(Clay.X, -0.3f, 0.3f);
+		if (!In.bDead) P.J[Corps].P += Clamp((Clamp(In.VelForward * 0.012f, -12.f, 12.f) - Lean.X) * 1.8f, -18.f, 18.f) * (1.f - P.Weight) * (bStyled ? Y.Tilt : 1.f);
+		P.J[Racine].S += bStyled ? Clamp(Clay.X * Y.Squash, -0.28f, 0.3f) : Clamp(Clay.X, -0.3f, 0.3f);
 		P.J[Tete].S -= Clamp(Clay.V * 0.012f, -0.12f, 0.12f);
 
 		// La caméra est haute : on garde le menton levé pour que le visage se lise.
 		if (!In.bDead && In.Wake >= 1.f) P.J[Tete].P -= Hero == Mage || Hero == Musicien ? 22.f : 14.f; // le bord du chapeau cache les yeux
 
+		if (bStyled && !In.bDead) P.J[Tete].P = std::min(P.J[Tete].P, std::max(-55.f, 16.f - P.J[Corps].P)); // même plié en deux, on voit son visage
 		const EFace Face = PickFace(In, ClipFace);
 		Out.Face = Face;
 

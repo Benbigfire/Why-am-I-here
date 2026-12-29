@@ -15,6 +15,8 @@ namespace ArcHeroPose
 	enum EJoint { Racine, Corps, Tete, Visage, BrasG, BrasD, Arme, Bouclier, JambeG, JambeD, NumJoints };
 	enum EFace { Neutre, Attaque, Touche, Mort, Content, Peur, NumFaces, FaceAuto = -1 };
 	enum EHero { Guerrier, Mage, Clerc, Archer, Necromancien, Musicien, NumHeros };
+	/** Styles de mouvement à comparer. Actuel = le jeu tel qu'il est. */
+	enum EStyle { Actuel, Moelleux, Nerveux, Comedien, NumStyles };
 	enum EEase { Lineaire, Accelere, Freine, Doux, Depasse };
 
 	struct FVec { float X = 0.f, Y = 0.f, Z = 0.f; };
@@ -38,6 +40,7 @@ namespace ArcHeroPose
 	{
 		std::vector<FKey> Keys;
 		bool bHold = false;       // garde la dernière pose (mort)
+		float LegsEnd = 1.e9f;    // avec bUsesLegs : instant où les jambes sont rendues à la course
 		bool bUsesLegs = false;   // prend les jambes même en courant (roulade, charge...)
 		float Strike = -1.f;      // instant de l'impact, pour la secousse de pâte
 		float Duration() const { return Keys.empty() ? 0.f : Keys.back().T; }
@@ -64,6 +67,12 @@ namespace ArcHeroPose
 		bool bGuard = false;      // bouclier levé (guerrier)
 		bool bRide = false;       // debout sur son livre volant (nécromancien)
 		bool bDead = false;
+		// Lus par les nouveaux styles seulement.
+		bool bWading = false;     // marche dans l'eau peu profonde
+		float Push = 0.f;         // pousse un objet, 0 à 1
+		float Edge = 0.f;         // au bord du vide, 0 à 1
+		float LookYaw = 0.f;      // direction de ce qui l'intéresse, en degrés, > 0 = à droite
+		float LookK = 0.f;        // à quel point ça l'intéresse, 0 à 1
 	};
 
 	/** Transformation relative au repos, prête à composer avec le pivot d'un morceau. */
@@ -73,7 +82,7 @@ namespace ArcHeroPose
 	class FAnimator
 	{
 	public:
-		void Reset(EHero InHero);
+		void Reset(EHero InHero, EStyle InStyle = Actuel);
 		/** Lance un geste par l'identifiant de la capacité (« taille », « boule_feu »...). Faux si inconnu.
 		 *  Windup > 0 : l'élan est étiré pour que l'impact tombe exactement à cet instant. */
 		bool Play(const std::string& Id, float Windup = 0.f);
@@ -93,12 +102,15 @@ namespace ArcHeroPose
 		void Advance(float Dt, const FInput& In);
 		void AddIdle(FPose& O, float K) const;
 		void AddMove(FPose& O, const FInput& In, float K) const;
-		float ClipTime() const;
+		float ClipTime(float At) const;
+		void AddStyleMove(FPose& O, const FInput& In, float K) const;
+		void Follow(FPose& P, const FInput& In, float Dt);
 		void AddStates(FPose& O, const FInput& In) const;
 		EFace PickFace(const FInput& In, EFace ClipFace) const;
 		void Bake(const FPose& P);
 
 		EHero Hero = Guerrier;
+		EStyle Look = Actuel;
 		FResult Out;
 		FPose Last, From, FromLegs;
 		const FClip* Clip = nullptr;
@@ -112,6 +124,10 @@ namespace ArcHeroPose
 		bool bStep = false, bWasAir = false, bWasDead = false;
 		int StepSide = 0;
 		FSpring HeadP, HeadW, HeadR, Clay, Turn, Lean;
+		// Styles : inertie de chaque morceau, arrêt à l'impact, regard, dérapage.
+		struct FChannel { float X = 0.f, V = 0.f, Target = 0.f; } Chan[NumJoints][7];
+		float Freeze = 0.f, LookW = 0.f, LookAmount = 0.f, Skid = 0.f, Wade = 0.f, Push = 0.f, Edge = 0.f, OldForward = 0.f, OldRight = 0.f, SideLean = 0.f;
+		bool bBigClip = false;
 	};
 
 	/** Pivot des morceaux posés directement sur la racine (corps, jambes), en cm dans le repère du héros. */

@@ -2,11 +2,13 @@
 #include "ArcCharacterBase.h"
 #include "ArcDeck.h"
 #include "ArcFx.h"
+#include "ArcArena.h"
 #include "ArcGameState.h"
 #include "ArcModel.h"
 #include "ArcSound.h"
 #include "ArcTrainCore.h"
 #include "ArcTypes.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -22,11 +24,14 @@ namespace
 	constexpr float SignFling = 1500.f;
 	constexpr int32 SmokePuffs = 9;
 	constexpr double SmokeLife = 1.5;
+	constexpr float LeverReach = 170.f;
+	constexpr float SunSwing = 24.f;   // degrés dont le soleil tourne dans un virage
 }
 
 UArcTrain::UArcTrain()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	for (int64& N : Laid) N = MIN_int64;
 }
 
 UArcTrain* UArcTrain::Build(AActor* Arena, int32 Seed)
@@ -36,13 +41,78 @@ UArcTrain* UArcTrain::Build(AActor* Arena, int32 Seed)
 	T->SetupAttachment(Arena->GetRootComponent());
 	T->RegisterComponent();
 	T->Plan = Seed;
-	T->Last = Arc::Now(Arena);
+	T->Heard = Notch(Arena);
 	if (Arena->GetNetMode() == NM_DedicatedServer) return T; // les coups seulement
 	T->Land = T->Hook(T, FVector(0, 0, ArcTrain::RailZ), 0.f);
-	T->Props = T->Hook(T, FVector(0, 0, ArcTrain::RailZ), 0.f);
+	T->Sun = Arena->FindComponentByClass<UDirectionalLightComponent>();
+	if (T->Sun) T->SunYaw = float(T->Sun->GetRelativeRotation().Yaw);
 	T->BuildCars();
-	T->BuildDesert(Seed);
+	T->MoveLand(Drive(Arena).DistAt(Arc::Now(Arena)));
+	if (!T->Lots.Contains(TEXT("desert_sol"))) Arc::AddPart(Arena, T, TEXT("Cube"), FVector(2000, 0, ArcTrain::RailZ - 60), FVector(90.f, 260.f, 0.6f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.12f, 0.06f)); // pas encore importé
 	return T;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Conduire
+// ------------------------------------------------------------------------------------------------
+
+ArcTrain::FDrive UArcTrain::Drive(const UObject* WorldContext)
+{
+	ArcTrain::FDrive D;
+	const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr)
+	{
+		D.T0 = G->TrainOrder.T0;
+		D.D0 = G->TrainOrder.D0;
+		D.V0 = G->TrainOrder.V0;
+		D.Goal = ArcTrain::Notches[int32(G->TrainOrder.Notch)];
+	}
+	return D;
+}
+
+EArcTrainNotch UArcTrain::Notch(const UObject* WorldContext)
+{
+	const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	return G ? G->TrainOrder.Notch : EArcTrainNotch::Cruise;
+}
+
+void UArcTrain::Depart(UWorld* W)
+{
+	AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || !G->HasAuthority()) return;
+	G->TrainOrder = FArcTrainOrder();
+	G->TrainOrder.T0 = Arc::Now(W);
+}
+
+void UArcTrain::Order(UWorld* W, EArcTrainNotch To)
+{
+	AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || !G->HasAuthority() || G->TrainOrder.Notch == To) return;
+	const ArcTrain::FDrive D = Drive(W).To(Arc::Now(W), ArcTrain::Notches[int32(To)]);
+	FArcTrainOrder O;
+	O.T0 = D.T0;
+	O.D0 = D.D0;
+	O.V0 = D.V0;
+	O.Notch = To;
+	G->TrainOrder = O;
+}
+
+EArcTrainNotch UArcTrain::Next(EArcTrainNotch Now)
+{
+	return Now == EArcTrainNotch::Cruise ? EArcTrainNotch::Full : Now == EArcTrainNotch::Full ? EArcTrainNotch::Slow : EArcTrainNotch::Cruise;
+}
+
+const TCHAR* UArcTrain::Verb(EArcTrainNotch To)
+{
+	return To == EArcTrainNotch::Full ? TEXT("Pleine vapeur") : To == EArcTrainNotch::Cruise ? TEXT("Vitesse normale") : TEXT("Freiner");
+}
+
+FVector UArcTrain::LeverSpot() { return FVector(ArcTrain::LeverX, ArcTrain::LeverY, ArcTrain::RoofZ); }
+
+bool UArcTrain::AtLever(const AArcCharacterBase& C)
+{
+	return AArcArena::IsTrain() && Notch(&C) != EArcTrainNotch::Stop && C.GetFeetZ() > ArcTrain::RoofZ - 60.f && FVector::Dist2D(C.GetActorLocation(), LeverSpot()) < LeverReach;
 }
 
 USceneComponent* UArcTrain::Hook(USceneComponent* Under, const FVector& At, float Yaw)
@@ -69,32 +139,30 @@ UArcModel* UArcTrain::Car(const TCHAR* Model, float Y)
 void UArcTrain::BuildCars()
 {
 	using namespace ArcTrain;
-	for (const float Rear : { FlatA, FlatB, FlatC, FlatD })
+	AActor* Own = GetOwner();
+	for (const FCar& C : Train)
 	{
-		if (!Car(TEXT("train_wagon_plat"), Rear + Flat * 0.5f)) // pas encore importé : un plancher nu
-			Arc::AddPart(GetOwner(), this, TEXT("Cube"), FVector(0, Rear + Flat * 0.5f, -15), FVector(HalfWide / 50.f, Flat / 100.f, 0.3f), FRotator::ZeroRotator, FLinearColor(0.25f, 0.15f, 0.08f));
-	}
-	for (const float Rear : { Coach1, Coach2 })
-	{
-		if (!Car(TEXT("train_voiture_fermee"), Rear + Coach * 0.5f))
-			Arc::AddPart(GetOwner(), this, TEXT("Cube"), FVector(0, Rear + Coach * 0.5f, RoofZ * 0.5f), FVector(HalfWide / 50.f, Coach / 100.f, RoofZ / 100.f), FRotator::ZeroRotator, FLinearColor(0.2f, 0.06f, 0.05f));
+		const float Mid = C.Rear + C.Long * 0.5f, Deep = FMath::Max(30.f, C.Top);
+		if (!Car(UTF8_TO_TCHAR(C.Model), Mid)) // pas encore importé : un bloc nu
+			Arc::AddPart(Own, this, TEXT("Cube"), FVector(0, Mid, C.Top - Deep * 0.5f), FVector(HalfWide / 50.f, C.Long / 100.f, Deep / 100.f), FRotator::ZeroRotator, FLinearColor(0.25f, 0.12f, 0.07f));
 	}
 	Car(TEXT("train_tender"), TenderY);
+	if (Cars.Num() > 0) TenderHook = Cars.Last()->GetAttachParent();
 	Loco = Car(TEXT("train_locomotive"), LocoY);
+	if (Loco) LocoHook = Loco->GetAttachParent();
 
-	AActor* Own = GetOwner();
 	for (const FRise& R : Rises)
 	{
-		UArcModel* M = UArcModel::Build(Own, Hook(this, FVector(RampX, R.FootY + R.Dir * RampLong * 0.5f, 0.f), R.Dir * 90.f), TEXT("train_rampe"), Size);
-		if (!M) Arc::AddPart(Own, this, TEXT("Cube"), FVector(RampX, R.FootY + R.Dir * RampLong * 0.5f, RoofZ * 0.5f), FVector(RampHalf / 50.f, FMath::Sqrt(RampLong * RampLong + RoofZ * RoofZ) / 100.f, 0.1f),
-			FRotator(0.f, 0.f, -R.Dir * FMath::RadiansToDegrees(FMath::Atan2(RoofZ, RampLong))), FLinearColor(0.3f, 0.2f, 0.12f));
+		const float Mid = R.TopY - R.Dir * R.Long * 0.5f, High = R.Z1 - R.Z0;
+		UArcModel* M = UArcModel::Build(Own, Hook(this, FVector(RampX, Mid, R.Z0), R.Dir * 90.f), UTF8_TO_TCHAR(R.Model), Size);
+		if (!M) Arc::AddPart(Own, this, TEXT("Cube"), FVector(RampX, Mid, (R.Z0 + R.Z1) * 0.5f), FVector(RampHalf / 50.f, FMath::Sqrt(R.Long * R.Long + High * High) / 100.f, 0.1f),
+			FRotator(0.f, 0.f, -R.Dir * FMath::RadiansToDegrees(FMath::Atan2(High, R.Long))), FLinearColor(0.3f, 0.2f, 0.12f));
 	}
-	// entre deux wagons plats, on marche ; au pied d'une voiture aussi
-	for (const float Rear : { FlatB, Coach1, FlatC, FlatD, Coach2 })
-	{
-		UArcModel::Build(Own, Hook(this, FVector(0, Rear - Gap * 0.5f, 0.f), 90.f), TEXT("train_passerelle"), Size);
-	}
-	UArcModel::Build(Own, Hook(this, FVector(255, FlatA + 90, 0), 180.f), TEXT("train_dynamite"), 1.f);
+	// le vide entre deux wagons : une passerelle, à la hauteur du plus bas
+	for (int32 i = 1; i < ArcTrain::Cars; ++i) UArcModel::Build(Own, Hook(this, FVector(0, Train[i].Rear - Gap * 0.5f, FMath::Min(Train[i - 1].Top, Train[i].Top)), 90.f), TEXT("train_passerelle"), Size);
+	UArcModel::Build(Own, Hook(this, FVector(255, Rear1 + 90, 0), 180.f), TEXT("train_dynamite"), 1.f);
+	Lever = UArcModel::Build(Own, Hook(this, LeverSpot(), 180.f), TEXT("train_levier"), 1.f);
+	if (!Lever) Arc::AddPart(Own, this, TEXT("Cylinder"), LeverSpot() + FVector(0, 0, 55), FVector(0.25f, 0.25f, 1.1f), FRotator::ZeroRotator, FLinearColor(0.5f, 0.3f, 0.1f));
 
 	for (int32 i = 0; i < MaxBoards; ++i)
 	{
@@ -123,82 +191,168 @@ void UArcTrain::BuildCars()
 	}
 }
 
-void UArcTrain::Scatter(USceneComponent* Mover, const TCHAR* Model, const FVector& At, float Yaw, float Scale, bool bShadow)
+// ------------------------------------------------------------------------------------------------
+// Le paysage : des dalles de 28 m, refaites l'une après l'autre quand elles arrivent devant
+// ------------------------------------------------------------------------------------------------
+
+UMaterialInstanceDynamic* UArcTrain::LandPaint(UObject* Outer)
 {
-	TObjectPtr<UInstancedStaticMeshComponent>& I = Lots.FindOrAdd(FName(Model));
+	UMaterialInterface* Bent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Modeles/M_Desert.M_Desert"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Bent ? Bent : UArcModel::Clay(), Outer);
+	Arc::SetColor(MID, FLinearColor::White, 0.f);
+	LandPaints.Add(MID);
+	return MID;
+}
+
+void UArcTrain::PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTransform& At, bool bShadow)
+{
+	const FName Key(Model);
+	TObjectPtr<UInstancedStaticMeshComponent>& I = Lots.FindOrAdd(Key);
 	if (!I)
 	{
 		UStaticMesh* Mesh = UArcModel::Mesh(Model, TEXT("corps"));
-		if (!Mesh) return;
+		if (!Mesh) { Lots.Remove(Key); return; }
 		I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
 		I->SetStaticMesh(Mesh);
 		I->SetMobility(EComponentMobility::Movable);
 		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		I->SetCastShadow(bShadow && !UArcDeck::IsFast());
+		I->SetBoundsScale(1.6f); // la matière courbe le décor hors de ses bornes
 		UArcDeck::Simplify(I);
-		I->SetupAttachment(Mover);
-		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(UArcModel::Clay(), I);
-		Arc::SetColor(MID, FLinearColor::White, 0.f);
-		I->SetMaterial(0, MID);
+		I->SetupAttachment(Land);
+		I->SetMaterial(0, LandPaint(I));
+		for (int32 k = 0; k < PerTile * Slots; ++k) I->AddInstance(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector));
 		I->RegisterComponent();
 	}
-	I->AddInstance(FTransform(FRotator(0.f, Yaw - 90.f, 0.f), At, FVector(Scale))); // les modèles regardent vers +Y
+	int32& N = Used.FindOrAdd(Key);
+	if (N < PerTile) I->UpdateInstanceTransform(Slot * PerTile + N++, At, false, true, true);
 }
 
-void UArcTrain::BuildDesert(int32 Seed)
+void UArcTrain::LayTile(int64 N, int32 Slot)
 {
 	using namespace ArcTrain;
-	// La terre et la voie se répètent tous les 28 m ; de quoi couvrir l'image quand la caméra est à un bout du train
-	for (int32 k = -3; k <= 4; ++k)
+	const float Mid = float(N - Epoch * Loop) * Tile;
+	const int32 Here = Wrap(N), Gorge = Canyon(N);
+	const FTransform Gone(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
+	Used.Reset();
+	// Along et Away : en mètres de modèle, depuis le milieu de la dalle ; les modèles regardent vers +Y
+	auto Put = [&](const TCHAR* Model, int32 PerTile, bool bThere, float Along, float Away, float Up, const FRotator& Turn, float Scale, bool bShadow)
 	{
-		Scatter(Land, TEXT("desert_sol"), FVector(0, k * Tile, 0), 90.f, Size, false);
-		for (int32 j = 0; j < 7; ++j) Scatter(Land, TEXT("train_voie"), FVector(0, k * Tile + (j - 3) * 4.f * Metre, 0), 90.f, Size, false);
-	}
-	if (!Lots.Contains(TEXT("desert_sol"))) Arc::AddPart(GetOwner(), this, TEXT("Cube"), FVector(2000, 0, RailZ - 60), FVector(90.f, 260.f, 0.6f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.12f, 0.06f));
-
-	FRandomStream R(Seed * 31 + 5);
-	// Away et Along en mètres de modèle ; chaque chose revient à chaque tour du monde
-	auto Put = [&](const TCHAR* Name, float Along, float Away, float Yaw, float Scale, bool bShadow, float Up = 0.f)
-	{
-		const float Mid = Along - 28.f * FMath::RoundToFloat(Along / 28.f);
-		const float Z = (Ground(Mid, Away) + Up) * Metre;
-		for (int32 k = -1; k <= 1; ++k) Scatter(Props, Name, FVector(Away * Metre, Along * Metre + k * Period, Z), Yaw, Size * Scale, bShadow);
+		PutLot(Model, PerTile, Slot, bThere ? FTransform(Turn + FRotator(0.f, -90.f, 0.f), FVector(Away * Metre, Mid + Along * Metre, Up * Metre), FVector(Size * Scale)) : Gone, bShadow);
 	};
-	const TCHAR* Cactus[] = { TEXT("desert_cactus_1"), TEXT("desert_cactus_2"), TEXT("desert_cactus_3") };
-	const TCHAR* Butte[] = { TEXT("desert_butte_1"), TEXT("desert_butte_2"), TEXT("desert_butte_3") };
-	const TCHAR* Rock[] = { TEXT("desert_rocher_1"), TEXT("desert_rocher_2"), TEXT("desert_rocher_3") };
-	// la caméra est à une douzaine de mètres devant la voie : rien de haut de ce côté
-	for (int32 i = 0; i < 6; ++i)
+	const FRotator Rail(0.f, 90.f, 0.f);
+	Put(TEXT("desert_sol"), 1, Gorge == 0, 0.f, 0.f, 0.f, Rail, 1.f, false);
+	static const TCHAR* Gorges[CanyonLong] = { TEXT("desert_canyon_1"), TEXT("desert_canyon_2"), TEXT("desert_canyon_3"), TEXT("desert_canyon_4"), TEXT("desert_canyon_5") };
+	for (int32 k = 0; k < CanyonLong; ++k) Put(Gorges[k], 1, Gorge == k + 1, 0.f, 0.f, 0.f, Rail, 1.f, false);
+	for (int32 k = 0; k < 4; ++k) Put(TEXT("train_pont"), 4, Gorge != 0, -10.5f + 7.f * k, 0.f, 0.f, Rail, 1.f, true);
+	for (int32 k = 0; k < 7; ++k) Put(TEXT("train_voie"), 7, true, (k - 3) * 4.f, 0.f, 0.f, Rail, 1.f, false);
+
+	FRandomStream R(Plan * 31 + Here * 977 + 5);
+	const bool bSand = Gorge == 0;
+	/** Une chose posée sur la terre de cette dalle. */
+	auto Stand = [&](const TCHAR* Model, int32 PerTile, bool bThere, float Along, float Away, float Up, const FRotator& Turn, float Scale, bool bShadow)
 	{
-		const float Along = -42.f + 14.f * i;
-		Put(TEXT("desert_poteau"), Along, 10.f, 90.f + R.FRandRange(-5.f, 5.f), 1.f, true);
-		if (i % 3 == 1) Put(TEXT("desert_vautour"), Along, 10.f, 180.f + R.FRandRange(-30.f, 30.f), 1.3f, true, 5.27f);
+		Put(Model, PerTile, bThere, Along, Away, ArcTrain::Ground(Along, Away) + Up, Turn, Scale, bShadow);
+	};
+	auto Yaw = [&R] { return FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f); };
+	// peu de choses, mais à des distances bien séparées : le bord de la voie file, les buttes glissent à peine
+	for (int32 k = 0; k < 2; ++k) Stand(TEXT("desert_poteau"), 2, bSand, -7.f + 14.f * k, 10.f, 0.f, FRotator(0.f, 90.f + R.FRandRange(-5.f, 5.f), 0.f), 1.f, true);
+	Stand(TEXT("desert_vautour"), 1, bSand && Here % 4 == 1, 7.f, 10.f, 5.27f, FRotator(0.f, 180.f + R.FRandRange(-30.f, 30.f), 0.f), 1.3f, true);
+	static const TCHAR* Cactus[] = { TEXT("desert_cactus_1"), TEXT("desert_cactus_2"), TEXT("desert_cactus_3") };
+	static const TCHAR* Butte[] = { TEXT("desert_butte_1"), TEXT("desert_butte_2"), TEXT("desert_butte_3") };
+	static const TCHAR* Rock[] = { TEXT("desert_rocher_1"), TEXT("desert_rocher_2"), TEXT("desert_rocher_3") };
+	const bool bGrove = Here % 5 < 2; // des coins à cactus, puis des plaines nues
+	for (int32 i = 0; i < 6; ++i) Stand(Cactus[i % 3], 2, bSand && (bGrove || i % 3 == Here % 3), R.FRandRange(-13.f, 13.f), R.FRandRange(7.f, 24.f), 0.f, FRotator(0.f, R.FRandRange(90.f, 270.f), 0.f), R.FRandRange(0.8f, 1.25f), true);
+	for (int32 i = 0; i < 6; ++i) Stand(Rock[i % 3], 2, bSand, R.FRandRange(-13.f, 13.f), i < 4 ? R.FRandRange(5.5f, 30.f) : R.FRandRange(-9.5f, -5.f), 0.f, Yaw(), R.FRandRange(0.35f, 1.1f), false);
+	// les buttes n'ont pas de voisine à chaque dalle : des trous laissent voir le ciel
+	const bool bNear = Here % 3 == 0;
+	for (int32 i = 0; i < 3; ++i) Stand(Butte[i], 1, bSand && (i == Here % 3 || (bNear && i == (Here + 1) % 3)), R.FRandRange(-9.f, 9.f), i == Here % 3 ? R.FRandRange(41.f, 49.f) : R.FRandRange(29.f, 33.f), 0.f, Yaw(), i == Here % 3 ? R.FRandRange(1.1f, 1.6f) : R.FRandRange(0.55f, 0.8f), false);
+	Stand(TEXT("desert_crane_vache"), 1, bSand && Here % 6 == 3, 4.f, -6.6f, 0.f, FRotator(0.f, 200.f, 0.f), 1.2f, false);
+	Stand(TEXT("desert_virevoltant"), 1, bSand && Here % 3 == 2, R.FRandRange(-8.f, 8.f), Here % 2 ? -7.f : 8.f, 0.f, Yaw(), 1.1f, true);
+	for (const TCHAR* Brick : { TEXT("brique_1x1"), TEXT("brique_2x2"), TEXT("brique_4x4"), TEXT("brique_4x8") })
+	{
+		const FLandmark* Found = nullptr;
+		for (const FLandmark& L : Landmarks) if (L.Tile == Here && FCString::Strcmp(UTF8_TO_TCHAR(L.Model), Brick) == 0) Found = &L;
+		if (Found) Stand(Brick, 1, true, Found->Along, Found->Away, Found->Up, FRotator(Found->Pitch, Found->Yaw, Found->Roll), 1.f, true);
+		else Put(Brick, 1, false, 0.f, 0.f, 0.f, Rail, 1.f, true);
 	}
-	for (int32 i = 0; i < 17; ++i) Put(Cactus[i % 3], -42.f + (i + R.FRand()) * 84.f / 17.f, R.FRandRange(7.f, 24.f), R.FRandRange(90.f, 270.f), R.FRandRange(0.8f, 1.25f), true);
-	for (int32 i = 0; i < 5; ++i) Put(Cactus[2], -42.f + (i + R.FRand()) * 84.f / 5.f, R.FRandRange(-8.5f, -6.5f), R.FRandRange(0.f, 360.f), R.FRandRange(0.7f, 1.f), true);
-	for (int32 i = 0; i < 26; ++i) Put(Rock[R.RandRange(0, 2)], -42.f + (i + R.FRand()) * 84.f / 26.f, i % 4 ? R.FRandRange(5.5f, 30.f) : R.FRandRange(-9.5f, -5.f), R.FRandRange(0.f, 360.f), R.FRandRange(0.35f, 1.1f), false);
-	for (int32 i = 0; i < 8; ++i) Put(Butte[i % 3], -42.f + (i + R.FRandRange(0.2f, 0.8f)) * 84.f / 8.f, i % 2 ? R.FRandRange(40.f, 48.f) : R.FRandRange(29.f, 34.f), R.FRandRange(0.f, 360.f), i % 2 ? R.FRandRange(1.1f, 1.5f) : R.FRandRange(0.55f, 0.85f), false);
-	Put(TEXT("desert_crane_vache"), 12.f, -6.6f, 200.f, 1.2f, false);
-	Put(TEXT("desert_virevoltant"), -25.f, -7.f, 40.f, 1.1f, true);
-	Put(TEXT("desert_virevoltant"), 31.f, 8.f, 120.f, 1.f, true);
+}
+
+void UArcTrain::MoveLand(double Dist)
+{
+	using namespace ArcTrain;
+	if (!Land) return;
+	const int64 First = int64(FMath::FloorToDouble(Dist / Tile + 0.5)) - 4;
+	const int64 Trip = int64(FMath::FloorToDouble(Dist / (Tile * Loop)));
+	if (Trip != Epoch)
+	{
+		Epoch = Trip; // compté depuis le départ du voyage : les nombres restent petits, donc précis
+		for (int64& N : Laid) N = MIN_int64;
+	}
+	for (int64 N = First; N < First + Slots; ++N)
+	{
+		const int32 Slot = int32(((N % Slots) + Slots) % Slots);
+		if (Laid[Slot] == N) continue;
+		Laid[Slot] = N;
+		LayTile(N, Slot);
+	}
+	Land->SetRelativeLocation(FVector(0, -(Dist - double(Epoch) * Tile * Loop), RailZ));
+
+	const float Was = Way;
+	Way = Bend(Dist);
+	if (Way != Was)
+	{
+		for (UMaterialInstanceDynamic* P : LandPaints) if (P) P->SetScalarParameterValue(TEXT("Virage"), Way);
+		if (Sun) Sun->SetRelativeRotation(FRotator(Sun->GetRelativeRotation().Pitch, SunYaw + SunSwing * Way, 0.f)); // les ombres tournent : c'est ce qui fait croire au virage
+	}
+	OnRail(LocoHook, LocoY);
+	OnRail(TenderHook, TenderY);
+}
+
+void UArcTrain::OnRail(USceneComponent* H, float Y) const
+{
+	if (!H) return;
+	float X0 = 0.f, Y0 = Y - 50.f, X1 = 0.f, Y1 = Y + 50.f;
+	ArcTrain::Curve(Way, X0, Y0);
+	ArcTrain::Curve(Way, X1, Y1);
+	H->SetRelativeLocationAndRotation(FVector((X0 + X1) * 0.5f, (Y0 + Y1) * 0.5f, ArcTrain::RailZ), FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Y1 - Y0, X1 - X0)), 0.f));
 }
 
 void UArcTrain::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	const double Now = Arc::Now(this);
-	if (Land) Land->SetRelativeLocation(FVector(0, -ArcTrain::Back(Now, ArcTrain::Tile), ArcTrain::RailZ));
-	// une dalle en avant : le décor couvre l'image des deux côtés, et reste posé sur la même terre
-	if (Props) Props->SetRelativeLocation(FVector(0, ArcTrain::Tile - ArcTrain::Back(Now, ArcTrain::Period), ArcTrain::RailZ));
-	MoveWheels(Now);
-	MoveSmoke(Now);
-	MoveSigns(Now);
-	Last = Now;
+	const ArcTrain::FDrive D = Drive(this);
+	const double Dist = D.DistAt(Now);
+	const float V = D.SpeedAt(Now);
+	MoveLand(Dist);
+	MoveWheels(Now, Dist);
+	MoveSmoke(Now, V / ArcTrain::Speed);
+	MoveSigns(Now, Dist, V);
+	MoveLever(DeltaTime);
 }
 
-void UArcTrain::MoveWheels(double Now)
+void UArcTrain::MoveLever(float Dt)
 {
-	auto Turn = [Now](float Radius) { return float(FMath::Fmod(Now * ArcTrain::Speed / (Radius * ArcTrain::Metre), 2.0 * PI)); };
+	const EArcTrainNotch To = Notch(this);
+	if (GetOwner()->GetNetMode() == NM_DedicatedServer) return;
+	if (To != Heard)
+	{
+		const bool bBrake = To < Heard;
+		Heard = To;
+		const FVector Pipe(0.f, ArcTrain::LocoY, ArcTrain::RoofZ);
+		if (!ArcSound::Cue2D(this, bBrake ? TEXT("train_frein") : TEXT("train_sifflet"))) ArcSound::Play2D(this, bBrake ? EArcSfx::Anvil : EArcSfx::Gong, 0.7f, bBrake ? 1.6f : 1.9f);
+		if (!bBrake) AArcFx::Burst(GetWorld(), Pipe, 220.f, FLinearColor(0.9f, 0.85f, 0.8f));
+	}
+	if (!Lever) return;
+	static constexpr float Lean[] = { -38.f, -22.f, 0.f, 30.f };
+	LeverPitch = FMath::FInterpTo(LeverPitch, Lean[int32(To)], Dt, 9.f);
+	Lever->Pose(TEXT("manche"), FRotator(LeverPitch, 0.f, 0.f));
+}
+
+void UArcTrain::MoveWheels(double Now, double Dist)
+{
+	auto Turn = [Dist](float Radius) { return float(FMath::Fmod(Dist / (Radius * ArcTrain::Metre), 2.0 * PI)); };
 	// les roues du fond ne se voient pas : seules celles de devant tournent (roue_1, 3, 5, 7 : côté caméra)
 	const float Small = Turn(0.44f);
 	static const TCHAR* Wheels[] = { TEXT("roue_1"), TEXT("roue_3"), TEXT("roue_5"), TEXT("roue_7") };
@@ -209,57 +363,56 @@ void UArcTrain::MoveWheels(double Now)
 	}
 	if (!Loco) return;
 	const float Big = Turn(0.82f);
-	const FRotator Drive(-FMath::RadiansToDegrees(Big), 0.f, 0.f);
-	Loco->Pose(TEXT("motrice_d1"), Drive);
-	Loco->Pose(TEXT("motrice_d2"), Drive);
+	const FRotator Crank(-FMath::RadiansToDegrees(Big), 0.f, 0.f);
+	Loco->Pose(TEXT("motrice_d1"), Crank);
+	Loco->Pose(TEXT("motrice_d2"), Crank);
 	Loco->Pose(TEXT("porteuse_d"), FRotator(-FMath::RadiansToDegrees(Turn(0.42f)), 0.f, 0.f));
 	Loco->Pose(TEXT("bielle_d"), FRotator::ZeroRotator, FVector(22.f * FMath::Cos(Big), 0.f, 22.f - 22.f * FMath::Sin(Big)));
 	Loco->Pose(TEXT("cloche"), FRotator(26.f * FMath::Sin(float(FMath::Fmod(Now, 600.0)) * 9.4f), 0.f, 0.f));
 }
 
-void UArcTrain::MoveSmoke(double Now)
+void UArcTrain::MoveSmoke(double Now, float Pace)
 {
-	const FVector Pipe(0.f, ArcTrain::LocoY + 1.98f * ArcTrain::Metre, ArcTrain::RailZ + 5.f * ArcTrain::Metre);
+	float PipeX = 0.f, PipeY = ArcTrain::LocoY + 1.98f * ArcTrain::Metre;
+	ArcTrain::Curve(Way, PipeX, PipeY);
+	const FVector Pipe(PipeX, PipeY, ArcTrain::RailZ + 5.f * ArcTrain::Metre);
 	for (int32 i = 0; i < Smoke.Num(); ++i)
 	{
 		const double Age = FMath::Fmod(Now + i * SmokeLife / SmokePuffs, SmokeLife);
 		const float T = float(Age / SmokeLife);
 		const float Side = 60.f * FMath::Sin(i * 2.4f);
-		Smoke[i]->SetRelativeLocation(Pipe + FVector(1500.f * T * T + 250.f * T + Side * T, -1900.f * T, 420.f * T));
+		Smoke[i]->SetRelativeLocation(Pipe + FVector(1500.f * T * T + 250.f * T + Side * T, -1900.f * Pace * T, (820.f - 400.f * Pace) * T));
 		Smoke[i]->SetRelativeRotation(FRotator(0.f, i * 77.f + 90.f * T, 0.f));
 		Smoke[i]->SetRelativeScale3D(FVector(FMath::Max(0.02f, 2.f * FMath::Sin(PI * FMath::Pow(T, 0.6f)))));
 	}
 }
 
-void UArcTrain::MoveSigns(double Now)
+void UArcTrain::MoveSigns(double Now, double Dist, float V)
 {
 	using namespace ArcTrain;
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
-	const int64 First = int64(FMath::FloorToDouble((Now - SignFar / Speed) / SignEvery));
+	const int64 First = int64(FMath::FloorToDouble((Dist - SignFar) / SignEvery));
 	for (int64 K = First; K <= First + 2; ++K)
 	{
 		const FSign S = Sign(K, uint32(Plan));
-		const float Y = SignY(S, Now);
+		const float Y = float(S.At - Dist);
 		FBoard& B = Boards[K & 1];
-		if (Now < FMath::Min(WarnAt(S), S.Cross - SignFar / Speed) || Y < -SignFar) continue;
+		if (!S.bThere || Y < -SignFar || (Y > SignFar && !Warns(S, Dist, V))) continue;
 		if (B.K != K)
 		{
 			B = FBoard();
 			B.K = K;
 			B.LastY = Y;
 		}
-		if (!B.bWarned && Now >= WarnAt(S))
+		if (!B.bWarned && Warns(S, Dist, V))
 		{
 			B.bWarned = true;
 			// arrivé en retard, ou aucun combat : celui-ci passera sans rien faire
-			B.bArmed = Now < WarnAt(S) + 0.5 && G && (G->Phase == EArcPhase::Fight || G->Phase == EArcPhase::Boss);
+			B.bArmed = Y > HalfLong + (SignWarn - 0.5f) * V && V > 0.2f * Speed && G && (G->Phase == EArcPhase::Fight || G->Phase == EArcPhase::Boss);
 			if (B.bArmed && GetOwner()->GetNetMode() != NM_DedicatedServer)
 			{
-				for (const float Rear : { Coach1, Coach2 })
-				{
-					const float Life = float(S.Cross - Now) - Rear / Speed;
-					AArcFx::TelegraphLine(GetWorld(), FVector(S.Side * SignX, Rear + Coach, RoofZ + 6.f), FVector(S.Side * SignX, Rear, RoofZ + 6.f), 2.f * SignHalf - 40.f, Life);
-				}
+				for (const FCar& C : Train) if (C.Top >= RoofZ)
+					AArcFx::TelegraphLine(GetWorld(), FVector(S.Side * SignX, C.Rear + C.Long, RoofZ + 6.f), FVector(S.Side * SignX, C.Rear, RoofZ + 6.f), 2.f * SignHalf - 40.f, (Y - C.Rear) / V);
 				ArcSound::Play2D(this, EArcSfx::Warn, 0.8f);
 			}
 		}
@@ -268,7 +421,7 @@ void UArcTrain::MoveSigns(double Now)
 		{
 			const bool bShow = B.bArmed;
 			USceneComponent* H = SignHooks[Slot];
-			H->SetRelativeLocation(FVector(0, Y, RailZ));
+			OnRail(H, Y);
 			for (int32 Look = 0; Look < 2; ++Look)
 			{
 				UArcModel* M = Signs[Slot * 2 + Look];

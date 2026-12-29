@@ -12,6 +12,7 @@
 #include "ArcPlayerController.h"
 #include "ArcArena.h"
 #include "ArcMapCore.h"
+#include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "ArcBandits.h"
 #include "ArcDynamite.h"
@@ -1114,6 +1115,7 @@ void AArcGameMode::GoToTrain()
 	TrainWave = 0;
 	bTrainOver = false;
 	G->Round = FMath::Max(G->Round, 5); // la force des bandits suit la manche où l'on était
+	UArcTrain::Depart(W);
 	GoToFloor(ArcMap::TrainFloor);
 	NextPhase = Arc::Now(this) + 7.0;
 	G->PhaseEnd = NextPhase;
@@ -1152,7 +1154,7 @@ void AArcGameMode::SpawnTrainRider()
 {
 	using namespace ArcTrain;
 	// loin des rampes et du coffre : de chaque côté, les endroits où l'on saute à bord
-	const float Spots[] = { FlatA + 550.f, FlatB + 200.f, FlatC + 640.f, FlatD + 500.f };
+	const float Spots[] = { Rear1 + 550.f, Rear2 + 420.f, Rear4 + 650.f, Rear5 + 450.f };
 	const int32 I = FMath::RandRange(0, 3);
 	const float Side = FMath::RandBool() ? 1.f : -1.f;
 	const EArcMonsterKind K = FMath::FRand() < 0.35f ? EArcMonsterKind::BanditFusil : EArcMonsterKind::BanditRevolver;
@@ -1169,8 +1171,24 @@ int32 AArcGameMode::UpdateTrain(float DeltaSeconds)
 		G->bTreasureFound = true;
 		G->MulticastAnnounce(TEXT("Le coffre est ouvert !"), TEXT("Plus que les bandits"), FLinearColor(1.f, 0.85f, 0.3f));
 	}
+	// le pont arrive : ceux qui galopent sautent à bord, et personne d'autre ne rattrape le train avant l'autre rive
+	const ArcTrain::FDrive D = UArcTrain::Drive(this);
+	const double Dist = D.DistAt(Arc::Now(this));
+	const float V = D.SpeedAt(Arc::Now(this));
+	const bool bLanes = ArcTrain::HasLanes(Dist, 11.f * V);
+	if (ArcTrain::HasLanes(Dist, 4.5f * V)) TrainNoLane = 0.f;
+	else
+	{
+		if (TrainNoLane <= 0.f) AArcBandit::ClearLanes(GetWorld());
+		TrainNoLane += DeltaSeconds;
+		if (TrainNoLane > 20.f && TrainRiders > 0) // resté sur le pont : ceux qui manquent arrivent à pied, la vague peut finir
+		{
+			for (; TrainRiders > 0; --TrainRiders) Queue.Add(EArcMonsterKind::BanditRevolver);
+			SpawnCd = 0.f;
+		}
+	}
 	TrainRiderCd -= DeltaSeconds;
-	if (TrainRiders > 0 && TrainRiderCd <= 0.f)
+	if (TrainRiders > 0 && TrainRiderCd <= 0.f && bLanes)
 	{
 		SpawnTrainRider();
 		--TrainRiders;
@@ -1215,6 +1233,7 @@ void AArcGameMode::EndTrainWave()
 		return;
 	}
 	bTrainOver = true;
+	UArcTrain::Order(GetWorld(), EArcTrainNotch::Stop); // en gare
 	const int32 N = FMath::Max(1, NumHeroes(false));
 	for (int32 i = 0; i < N; ++i) DropRandomItem(AArcArena::LootCenter(0) + FVector(0.f, (i - (N - 1) * 0.5f) * 130.f, 0.f), FMath::FRand() < 0.35f);
 	G->MulticastAnnounce(TEXT("Le train est sauvé"), TEXT("Ramassez le butin avant l'arrivée en gare"), FLinearColor(1.f, 0.85f, 0.3f));

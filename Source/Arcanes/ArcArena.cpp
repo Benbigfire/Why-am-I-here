@@ -254,6 +254,7 @@ void AArcArena::BuildGeometry()
 		if (bTrain) for (int32 k = 1; k < 8; ++k)
 		{
 			const float A = R.Len * k / 8.f, High = Rise * k / 8.f - 25.f;
+			if (High < 5.f) continue;
 			Blocker->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(R.Foot.X + R.Dir.X * (A + R.Len / 16.f), R.Foot.Y + R.Dir.Y * (A + R.Len / 16.f), R.Z0 + High * 0.5f), FVector(R.Len / 800.f, R.Side / 50.f, High / 100.f)), true);
 		}
 	}
@@ -681,7 +682,7 @@ namespace
 	FTransform OnWall(const ArcMap::FCanvas& C) { return FTransform(FRotator(0.f, C.Yaw, 0.f), FVector(C.X, C.Y, C.Z)); }
 }
 bool AArcArena::IsTrain() { return CurrentMap().Kind == ArcMap::EKind::Train; }
-FTransform AArcArena::VaultSpot() { return FTransform(FRotator(0.f, 180.f, 0.f), FVector(ArcTrain::VaultX, ArcTrain::VaultY, 0.f)); }
+FTransform AArcArena::VaultSpot() { return FTransform(FRotator(0.f, 118.f, 0.f), FVector(ArcTrain::VaultX, ArcTrain::VaultY, 0.f)); }
 FTransform AArcArena::BalconySpot() { return OnWall(CurrentMap().Balcony); }
 FTransform AArcArena::CanvasSpot(int32 I) { return OnWall(CurrentMap().Canvas[FMath::Clamp(I, 0, 3)]); }
 FVector AArcArena::GateSpot(int32 Gate)

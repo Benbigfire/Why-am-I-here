@@ -48,6 +48,7 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, NeededOnStairs);
 	DOREPLIFETIME(AArcGameState, ChoiceSeconds);
 	DOREPLIFETIME(AArcGameState, MapSeed);
+	DOREPLIFETIME(AArcGameState, TrainOrder);
 	DOREPLIFETIME(AArcGameState, Elements);
 	DOREPLIFETIME(AArcGameState, BossSettings);
 }

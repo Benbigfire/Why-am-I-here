@@ -1,4 +1,4 @@
-// Dynamite à renvoyer : la touche au-dessus d'elle et le chemin qu'elle prendra. Sur le coffre-fort, une boule par explosion reçue.
+// Ce qu'on peut toucher dans l'attaque du train. Le levier de conduite. Dynamite à renvoyer : la touche au-dessus d'elle et le chemin qu'elle prendra. Sur le coffre-fort, une boule par explosion reçue.
 #include "ArcHUD.h"
 #include "ArcCoffreFort.h"
 #include "ArcDynamite.h"
@@ -6,6 +6,7 @@
 #include "ArcHero.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
+#include "ArcTrain.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
 
@@ -42,6 +43,17 @@ void AArcHUD::DrawDynamites(const TArray<AArcHero*>& Heroes)
 		const float X = float(S.X), Y = float(S.Y);
 		Key(bPad ? ArcPad::Key(PC, TEXT("LB")) : FString(TEXT("D")), X - 48.f * U, Y, 1.f);
 		Say(TEXT("Renvoyer"), X - 22.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
+	}
+	// le levier de conduite : ce qu'il fera si on le tire
+	for (const AArcHero* H : Heroes)
+	{
+		FVector S;
+		if (!H || H->IsDead() || AArcDynamite::Near(*H) || !UArcTrain::AtLever(*H) || !ToView(UArcTrain::LeverSpot() + FVector(0, 0, 190.f), S, 80.f * U)) continue;
+		const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
+		const float X = float(S.X), Y = float(S.Y);
+		Key(PC && PC->IsUsingGamepad() ? ArcPad::Key(PC, TEXT("LB")) : FString(TEXT("D")), X - 78.f * U, Y, 1.f);
+		Say(UArcTrain::Verb(UArcTrain::Next(UArcTrain::Notch(H))), X - 52.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
+		break;
 	}
 	for (TActorIterator<AArcCoffreFort> It(GetWorld()); It; ++It)
 	{

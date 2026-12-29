@@ -489,6 +489,19 @@ def passerelle():
     for k in range(3): planche(b,((k-1)*.3,q.uniform(-.05,.05),-.05),(.27,3.9+q.uniform(-.3,.2),.08),GRIS[k],q,rot=(0,0,0),b=.03)
     for y in(-1.5,1.5): box((0,y,-.13),(1.05,.16,.1),fonte(),b,bevel=.03); [clou(b,((k-1)*.3,y,.0),.045) for k in range(3)]
     return r
+def levier():
+    """Le poste de conduite, vissé au bout du dernier toit : un secteur cranté, un grand levier. Le mécanicien a remplacé le pommeau perdu par son canard de bain en bois."""
+    r=base('levier'); b=r.body; w=mat('#5f4433',.88,scale=3); F=fonte(); L=laiton(); N=mat('#c89a3c',.7,scale=3)
+    box((0,0,.05),(.72,.62,.1),w,b,bevel=.03,wob=.02); [clou(b,(x,y,.11),.05) for x in(-.27,.27) for y in(-.23,.23)]
+    for s in(-1,1):
+        cyl((s*.13,0,.34),.06,.1,.5,F,b,seg=14)
+        tube([(s*.13,.5*sin(a),.3+.5*cos(a)) for a in [math.radians(-52+104*k/12) for k in range(13)]],.045,L,b)
+        for k in range(4): a=math.radians((-38,-22,0,30)[k]); sph((s*.13,.5*sin(a),.3+.5*cos(a)),(.05,.05,.05),F,b,seg=10)
+    cyl((.27,-.14,.42),.07,.08,.62,L,b,seg=14); sph((.27,-.14,.76),(.085,.085,.07),L,b,seg=14); tube([(.27,-.14,.6),(.27,-.3,.62)],.025,L,b)
+    m=noeud(r,'manche',b,(0,0,.3)); tube([(0,0,-.05),(0,.01,.45),(0,0,.86)],[.055,.045,.04],F,m); tube([(0,0,.62),(0,0,.9)],.06,w,m); tube([(-.17,0,0),(.17,0,0)],.05,L,m)
+    sph((0,-.01,1.02),(.13,.19,.115),N,m,seg=18,wob=.03); sph((0,-.13,1.18),(.095,.1,.095),N,m,seg=16,wob=.02); sph((0,-.245,1.165),(.05,.06,.022),mat('#a85a30',.75),m,seg=12); sph((0,.17,1.07),(.05,.07,.05),N,m,seg=10)
+    [sph((k*.075,-.18,1.21),(.02,.014,.026),void(),m,seg=8) for k in(-1,1)]
+    return r
 def desert_sol(L=28.,y0=-20.,y1=56.):
     """Terre du désert : 28 m le long de la voie, se raccorde bout à bout. La voie passe à y=0, le fond est vers +y."""
     r=base('sol'); b=r.body; q=random.Random(8); w=2*pi/L
@@ -561,7 +574,7 @@ OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'trai
  'train_voiture_fermee':(voiture_fermee,9500),'train_rampe':(rampe,5200),'train_passerelle':(passerelle,300),'train_pont':(pont,2600),'desert_canyon_1':(lambda:canyon(0),6000),'desert_canyon_2':(lambda:canyon(1),6000),'desert_canyon_3':(lambda:canyon(2),6000),'desert_canyon_4':(lambda:canyon(3),6000),'desert_canyon_5':(lambda:canyon(4),6000),'train_rampe_2':(lambda:rampe(290/130,215/130,False),1900),'train_rampe_3':(lambda:rampe(215/130,165/130,False),1500),'train_rampe_4':(lambda:rampe(180/130,1.,False),1500),'train_rampe_5':(lambda:rampe(2.5,250/130,False),1900),
  'train_citerne':(citerne,12500),'train_wagon_foin':(wagon_foin,8500),'train_wagon_prison':(wagon_prison,9500),
  'brique_1x1':(lambda:brique(1,1,'#a8402f'),500),'brique_2x2':(lambda:brique(2,2,'#c29a34'),900),'brique_4x4':(lambda:brique(4,4,'#3f6a8c'),1900),'brique_4x8':(lambda:brique(4,8,'#a8402f'),3400),
- 'desert_sol':(desert_sol,5200),
+ 'desert_sol':(desert_sol,5200),'train_levier':(levier,2600),
  'desert_virevoltant':(virevoltant,1500),'desert_poteau':(poteau,900),'desert_vautour':(vautour,1800),'desert_crane_vache':(crane_vache,900),'train_volute':(volute,900)}
 def tourne(f):
     """le nez passe de +X à -Y, comme les autres modèles ; le miroir annule celui de l'export, pour que le côté ouvert reste à droite du sens de marche"""

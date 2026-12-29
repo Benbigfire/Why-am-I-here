@@ -103,6 +103,7 @@ private:
 	int32 TrainRiders = 0;      // cavaliers encore à venir dans cette vague
 	int32 TrainReturn = 1;      // étage de la tour d'où l'on vient
 	float TrainRiderCd = 0.f;
+	float TrainNoLane = 0.f;    // depuis quand il n'y a plus de place à côté du train (pont)
 	float TrainDynamiteCd = 0.f;
 	bool bTrainOver = false;
 

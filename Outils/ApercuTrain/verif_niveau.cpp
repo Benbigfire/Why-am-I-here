@@ -35,11 +35,11 @@ int main()
 {
 	FMap M; Generate(M, 7, TrainFloor);
 	FNav Nav; Nav.Build(M);
-	printf("train : %.0f x %.0f cm, toits a %.0f, pente %.1f degres\n", 2 * M.Hx, 2 * M.Hy, ArcTrain::RoofZ, std::atan2(ArcTrain::RoofZ, ArcTrain::RampLong) * 57.29578f);
-	Check(std::atan2(ArcTrain::RoofZ, ArcTrain::RampLong) * 57.29578f < 43.f, "rampe trop raide pour marcher");
+	printf("train : %.0f x %.0f cm\n", 2 * M.Hx, 2 * M.Hy);
+	for (const ArcTrain::FRise& R : ArcTrain::Rises) { const float A = std::atan2(R.Z1 - R.Z0, R.Long) * 57.29578f; printf("rampe %s : %.1f degres\n", R.Model, A); Check(A < 43.f, "rampe trop raide pour marcher"); Check(M.FloorAt(-200, R.Foot() - R.Dir * 5) == R.Z0 && M.FloorAt(-200, R.TopY + R.Dir * 5) == R.Z1, "une rampe ne tombe pas sur ses deux wagons"); }
 	Check(M.Free(M.Enter[0].X, M.Enter[0].Y, 190.f), "arrivee des heros");
 	for (const FPt& P : M.Spawns) Check(M.Free(P.X, P.Y, 80.f), "arrivee d'un ennemi");
-	std::vector<FPt> Goals = M.Spawns; Goals.push_back(M.Enter[0]); Goals.push_back(M.Prize[0]); Goals.push_back({ 150, ArcTrain::FlatD + 60 });
+	std::vector<FPt> Goals = M.Spawns; Goals.push_back(M.Enter[0]); Goals.push_back(M.Prize[0]); Goals.push_back({ 150, ArcTrain::Rear5 + 150 });
 	int Walks = 0; float Worst = 0;
 	for (float R : { 30.f, 45.f, 75.f }) for (const FPt& A : Goals) for (const FPt& B : Goals)
 	{
@@ -51,25 +51,43 @@ int main()
 	}
 	Check(Worst < 20.f, "marche trop haute sur un chemin");
 	printf("%d trajets, plus grande marche sur 10 cm : %.1f\n", Walks, Worst);
-	for (int k = -300; k <= 300; ++k)
-	{
-		const float Y = k * 10.f, Z = M.FloorAt(-200, Y);
-		Check(Z == 0.f || Z == ArcTrain::RoofZ, "hauteur devant");
-	}
 	// panneaux : l'écart entre deux, et les deux côtés servent
-	int Side[2] = {}; double Small = 1e9, Big = 0;
+	int Side[2] = {}, None = 0; double Small = 1e9, Big = 0;
 	for (int k = 1; k < 4000; ++k)
 	{
 		const ArcTrain::FSign A = ArcTrain::Sign(k, 12345), B = ArcTrain::Sign(k + 1, 12345);
-		Small = std::fmin(Small, B.Cross - A.Cross); Big = std::fmax(Big, B.Cross - A.Cross); ++Side[A.Side > 0];
-		if (k > 1) Check(ArcTrain::WarnAt(B) > A.Cross + ArcTrain::HalfLong / ArcTrain::Speed, "deux bandes rouges a la fois");
+		const double E = (B.At - A.At) / ArcTrain::Speed;
+		Small = std::fmin(Small, E); Big = std::fmax(Big, E); ++Side[A.Side > 0]; None += !A.bThere;
+		Check(!ArcTrain::Warns(B, A.At + ArcTrain::HalfLong, ArcTrain::Notches[3]), "deux bandes rouges a la fois");
 	}
-	printf("panneaux : %.1f a %.1f s d'ecart, %d devant, %d au fond\n", Small, Big, Side[0], Side[1]);
+	printf("panneaux : %.1f a %.1f s d'ecart, %d devant, %d au fond, %d retires sur le pont\n", Small, Big, Side[0], Side[1], None);
 	Check(Side[0] > 1600 && Side[1] > 1600, "panneaux toujours du meme cote");
-	Check(M.Hx - (ArcTrain::SignHalf - ArcTrain::SignX) > 150.f, "pas la place de passer a cote d'un panneau");
-	const ArcTrain::FSign S{ 100.0, 1, 1 };
-	int Hit = 0; double T = 98; for (; T < 102; T += 1 / 30.0) Hit += ArcTrain::Hits(S, ArcTrain::SignY(S, T - 1 / 30.0), ArcTrain::SignY(S, T), 150, 2500, ArcTrain::RoofZ);
+	const ArcTrain::FSign S{ 1000.0, 1, 1, true };
+	int Hit = 0; for (int k = 0; k < 200; ++k) Hit += ArcTrain::Hits(S, 5000.f - k * 45, 5000.f - (k + 1) * 45, 150, 2500, ArcTrain::RoofZ);
 	Check(Hit == 1, "un panneau touche une fois et une seule");
+	// marche : la distance avance toujours, sans saut, quels que soient les ordres
+	ArcTrain::FDrive D; D.V0 = 0; double Was = 0, T = 0;
+	for (int k = 0; k < 6000; ++k)
+	{
+		T += 1 / 60.0;
+		if (k % 200 == 0) D = D.To(T, ArcTrain::Notches[(k / 200) * 7 % 4]);
+		const double Now = D.DistAt(T);
+		Check(Now >= Was - 0.01 && Now - Was < ArcTrain::Notches[3] / 60 + 1, "le train saute ou recule");
+		Check(D.SpeedAt(T) >= 0, "vitesse negative");
+		Was = Now;
+	}
+	const ArcTrain::FDrive Stop = ArcTrain::FDrive().To(10, 0); // de la croisière à l'arrêt : v^2 / 2a
+	printf("freinage complet : %.0f cm\n", Stop.DistAt(60) - Stop.D0);
+	Check(std::fabs(Stop.DistAt(60) - Stop.D0 - ArcTrain::Speed * ArcTrain::Speed / (2 * ArcTrain::Brake)) < 2, "distance de freinage");
+	// parcours : le pont est droit et la courbe n'a pas de cassure
+	float Last = 0, Jerk = 0;
+	for (double N = 0; N < ArcTrain::Loop; N += 0.01)
+	{
+		const float B = ArcTrain::Bend(N * ArcTrain::Tile);
+		if (ArcTrain::Canyon((long long)std::floor(N + 0.5))) Check(B == 0.f, "le pont tourne");
+		Jerk = std::fmax(Jerk, std::fabs(B - Last)); Last = B;
+	}
+	Check(Jerk < 0.01f, "la voie se casse au lieu de tourner");
 	printf(Bad ? "%d fautes\n" : "tout est bon\n", Bad);
 	return Bad != 0;
 }

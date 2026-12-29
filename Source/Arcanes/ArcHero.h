@@ -150,6 +150,8 @@ public:
 	FVector GetAimPoint() const { return AimPoint; }
 	/** Renvoie la dynamite allumée à portée ; faux s'il n'y en a pas. */
 	bool KickDynamite();
+	/** Attaque du train : tire le levier de conduite s'il est à portée ; faux sinon. */
+	bool PullTrainLever();
 	/** Où irait celle-ci s'il la renvoyait maintenant. */
 	FVector DynamiteGoal() const;
 	int32 XPToNext() const { return 100; } // en pour cent de la salle
@@ -178,6 +180,9 @@ protected:
 private:
 	UFUNCTION(Server, Reliable)
 	void ServerKick(class AArcDynamite* D, FVector Goal);
+
+	UFUNCTION(Server, Reliable)
+	void ServerPullLever();
 
 	UFUNCTION(Server, Reliable)
 	void ServerCast(int32 Slot, FVector Aim, AArcCharacterBase* AimTarget);

@@ -148,6 +148,8 @@
 { TEXT("renvoi"), 4, 0.60f, 2600.f, 0.06f },
 { TEXT("coffre_fort_coup"), 4, 0.70f, 3000.f, 0.06f },
 { TEXT("coffre_fort_ouvre"), 2, 0.75f, 3400.f, 0.06f },
+{ TEXT("train_sifflet"), 2, 0.60f, 6000.f, 0.06f },
+{ TEXT("train_frein"), 2, 0.50f, 6000.f, 0.06f },
 { TEXT("amb_egouts"), 9, 0.22f, 4500.f, 1.00f },
 { TEXT("amb_crypte"), 9, 0.22f, 4500.f, 1.00f },
 { TEXT("amb_forge"), 8, 0.22f, 4500.f, 1.00f },

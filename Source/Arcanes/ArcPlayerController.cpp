@@ -456,7 +456,7 @@ void AArcPlayerController::OnPadGuardStart(const FInputActionValue& V)
 void AArcPlayerController::OnRelic()
 {
 	AArcHero* H = GetHero();
-	if (H && !InIntro() && !GetWorld()->IsPaused() && H->KickDynamite()) return;
+	if (H && !InIntro() && !GetWorld()->IsPaused() && (H->KickDynamite() || H->PullTrainLever())) return;
 	CastSlot(4);
 }
 

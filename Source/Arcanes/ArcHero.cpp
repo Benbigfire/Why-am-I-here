@@ -1,6 +1,7 @@
 #include "ArcHero.h"
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
+#include "ArcTrain.h"
 #include "ArcAnge.h"
 #include "ArcCouchFrame.h"
 #include "ArcGuard.h"
@@ -890,6 +891,22 @@ bool AArcHero::KickDynamite()
 	if (!D) return false;
 	ServerKick(D, DynamiteGoal());
 	return true;
+}
+
+bool AArcHero::PullTrainLever()
+{
+	if (IsDead() || !CanAct() || !UArcTrain::AtLever(*this)) return false;
+	ServerPullLever();
+	return true;
+}
+
+void AArcHero::ServerPullLever_Implementation()
+{
+	AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	if (!G || IsDead() || !UArcTrain::AtLever(*this) || Arc::Now(this) - G->TrainOrder.T0 < 0.8) return; // deux joueurs en même temps : un seul cran
+	const EArcTrainNotch To = UArcTrain::Next(G->TrainOrder.Notch);
+	UArcTrain::Order(GetWorld(), To);
+	G->MulticastFeed(FString::Printf(TEXT("Le train : %s"), UArcTrain::Verb(To)), FLinearColor(1.f, 0.8f, 0.35f));
 }
 
 void AArcHero::ServerKick_Implementation(AArcDynamite* D, FVector Goal)

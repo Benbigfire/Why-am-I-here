@@ -26004,6 +26004,45 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "decor/train_levier.glb",
+   "triangles_affiches": 2599,
+   "hauteur_totale_m": 1.58,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2017,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "manche",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.3
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.3
+     ],
+     "triangles": 582,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

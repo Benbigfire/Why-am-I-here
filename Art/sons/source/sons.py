@@ -363,6 +363,17 @@ def _(i, r): return mix((ton(lit(f'impactPunch_heavy_00{i}'), .95 * var(r)), 1),
 def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i}'), .7 * var(r)), 1), (ton(lit(f'impactBell_heavy_00{i}'), .55), .35), (ton(lit(f'creak{i % 3 + 1}'), .7), .35, .25)), 1., .22)
 @son('coffre_fort_ouvre', 2, .75, 3400)
 def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i + 1}'), .6), 1), (ton(lit(f'creak{i + 1}'), .55), .6, .05), *[(ton(lit(f'chain-{(k % 4) + 1}'), 1.7 * var(r, .15))[:int(.35 * SR)], .5 - .04 * k, .3 + .13 * k) for k in range(8)]), 1., .2)
+# le sifflet du train : trois tuyaux un peu faux, qui montent en pression puis retombent ; le frein : du fer qui crie
+@son('train_sifflet', 2, .6, 6000)
+def _(i, r):
+    d = (1.5, 1.1)[i]; m = lambda f: lambda t: f * (1 - .10 * np.exp(-t * 16) - .05 * np.clip((t - d + .3) / .3, 0, 1) + .006 * np.sin(2 * np.pi * 5.5 * t))
+    x = mix((sinus(d, m(466)), .5), (sinus(d, m(589)), .42), (sinus(d, m(702)), .36), (sinus(d, m(1180)), .1), (haut(souffle(d, 700, 5000, i + 520, .5), 900), .22))
+    return salle(env(x, [(0, 0), (.09, 1), (d - .28, .9), (d, 0)]), 2.2, .35)
+@son('train_frein', 2, .5, 6000)
+def _(i, r):
+    d = 1.5; m = lambda f: lambda t: f * (1 - .12 * t / d + .012 * np.sin(2 * np.pi * 23 * t))
+    x = mix((sinus(d, m(2210)), .16), (sinus(d, m(2950)), .1), (sinus(d, m(1540)), .14), (haut(souffle(d, 900, 6000, i + 540, .5), 1200), .5), (corps(80, .7, 70, .05), .4))
+    return salle(env(x, [(0, 0), (.12, 1), (.8, .7), (d, 0)]), 1.6, .3)
 
 # ------------------------------------------------------------------ ambiances : rares, lointaines, jamais deux fois la même à la suite
 def loin(x, d=2.2, sourd=1700, force=.7): return salle(bas(x, sourd), d, force, sourd)

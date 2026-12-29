@@ -3,6 +3,8 @@
 #include "Arcanes.h"
 #include "ArcClay.h"
 #include "ArcGalerie.h"
+#include "ArcTrain.h"
+#include "ArcTrainCore.h"
 #include "ArcMapCore.h"
 #include "ArcTypes.h"
 #include "ArcModel.h"
@@ -188,6 +190,7 @@ void AArcArena::BuildGeometry()
 {
 	using namespace ArcMap;
 	const FMap& M = CurrentMap();
+	const bool bTrain = M.Kind == EKind::Train; // le sol se voit dans les wagons (UArcTrain) : ici, seulement de quoi marcher dessus
 	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
 	if (bClay && UArcDeck::IsFast() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"))->GetNumLODs() < 2)
@@ -208,6 +211,7 @@ void AArcArena::BuildGeometry()
 	}
 	auto Under = [&](const FRect& R) { return Dark[M.RoomAt((R.X0 + R.X1) * 0.5f, (R.Y0 + R.Y1) * 0.5f)].Get(); };
 	Stone = MakeISM(TEXT("Cube"), Th.Stone);
+	if (bTrain) Stone->SetVisibility(false);
 	Blocker = MakeISM(TEXT("Cube"), FLinearColor::Black);
 	Blocker->SetVisibility(false);
 	BlockerRound = MakeISM(TEXT("Cylinder"), FLinearColor::Black);
@@ -224,7 +228,7 @@ void AArcArena::BuildGeometry()
 	// autour et dessous, le vide : devant la caméra, on voit la tranche du sol (ArcMapCore, Enclosure)
 	for (const FRect& R : M.Ground)
 	{
-		if (bClay) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
+		if (bClay && !bTrain) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	}
 	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour
@@ -246,6 +250,12 @@ void AArcArena::BuildGeometry()
 		const float Flat = R.Flat > 0.f ? R.Flat : 46.f; // le palier
 		const FPt Top{ R.Foot.X + R.Dir.X * (R.Len + Flat * 0.5f - 1.f), R.Foot.Y + R.Dir.Y * (R.Len + Flat * 0.5f - 1.f) };
 		Slab(bClay ? Blocker : Stone, Top, Yaw, Flat, R.Side * 2.f, R.Z1);
+		// la rampe du train est pleine dessous : on ne passe pas à travers ses caisses
+		if (bTrain) for (int32 k = 1; k < 8; ++k)
+		{
+			const float A = R.Len * k / 8.f, High = Rise * k / 8.f - 25.f;
+			Blocker->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(R.Foot.X + R.Dir.X * (A + R.Len / 16.f), R.Foot.Y + R.Dir.Y * (A + R.Len / 16.f), R.Z0 + High * 0.5f), FVector(R.Len / 800.f, R.Side / 50.f, High / 100.f)), true);
+		}
 	}
 
 	// Barrière plus haute que tout héros projeté coup sur coup ; au sommet, elle s'arrête sous Vorgath, qui tourne à 13 m du sol.
@@ -264,7 +274,7 @@ void AArcArena::BuildGeometry()
 		// une cloison : elle arrête déjà les personnages (Inner) ; les tirs, seulement du côté où elle est haute
 		else if (R.H > ShotH) RoomWalls[R.Room]->AddInstance(FTransform(FRotator(0.f, R.Yaw, 0.f), FVector(R.C.X, R.C.Y, R.Z + R.H * 0.5f), FVector(0.84f, R.Long / 100.f, R.H / 100.f)), true);
 	}
-	for (const FWall& W : M.Inner)
+	if (!bTrain) for (const FWall& W : M.Inner) // au train, ils ne servent qu'aux chemins : le toit et la rampe arrêtent déjà les corps, et un héros peut sauter du toit
 	{
 		const float Long = FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y));
 		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H, W.Z);
@@ -302,6 +312,7 @@ void AArcArena::BuildGeometry()
 
 void AArcArena::BuildDoors()
 {
+	if (Th.Kind == 5) return; // le train n'a pas de portes
 	// L'arche est dans le décor (ArcMapCore, Doors). Ici, le battant, et la lumière qui dit « c'est ouvert ».
 	constexpr float Half = 69.f; // demi-largeur du battant
 	const ArcMap::FMap& M = CurrentMap();
@@ -538,6 +549,7 @@ void AArcArena::BeginPlay()
 	BuildDoors();
 	BuildThemeDecor();
 	if (Th.Kind == 3) Galerie = UArcGalerie::Build(this);
+	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	BuildLighting();
 	SpawnWaters();
 	// le reste (braseros, lampes, cristaux) se voit depuis la salle où il est posé
@@ -546,7 +558,7 @@ void AArcArena::BeginPlay()
 	for (const TObjectPtr<USceneComponent>& C : RootComponent->GetAttachChildren())
 	{
 		if (!C || Known.Contains(C) || C->IsA<UInstancedStaticMeshComponent>() || C->IsA<UDirectionalLightComponent>() || C->IsA<USkyLightComponent>()
-			|| C->IsA<UExponentialHeightFogComponent>() || C->IsA<UPostProcessComponent>() || C->IsA<UArcGalerie>()) continue;
+			|| C->IsA<UExponentialHeightFogComponent>() || C->IsA<UPostProcessComponent>() || C->IsA<UArcGalerie>() || C->IsA<UArcTrain>()) continue;
 		RoomViews.Add(RoomAt(C->GetComponentLocation()), C);
 	}
 	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
@@ -668,6 +680,8 @@ namespace
 {
 	FTransform OnWall(const ArcMap::FCanvas& C) { return FTransform(FRotator(0.f, C.Yaw, 0.f), FVector(C.X, C.Y, C.Z)); }
 }
+bool AArcArena::IsTrain() { return CurrentMap().Kind == ArcMap::EKind::Train; }
+FTransform AArcArena::VaultSpot() { return FTransform(FRotator(0.f, 180.f, 0.f), FVector(ArcTrain::VaultX, ArcTrain::VaultY, 0.f)); }
 FTransform AArcArena::BalconySpot() { return OnWall(CurrentMap().Balcony); }
 FTransform AArcArena::CanvasSpot(int32 I) { return OnWall(CurrentMap().Canvas[FMath::Clamp(I, 0, 3)]); }
 FVector AArcArena::GateSpot(int32 Gate)
@@ -692,7 +706,19 @@ FVector AArcArena::HeroSpawn(int32 Index, int32 Room)
 FArcFloorTheme AArcArena::Theme(int32 InFloor)
 {
 	FArcFloorTheme R;
-	R.Kind = (FMath::Max(1, InFloor) - 1) % ArcMap::Floors;
+	R.Kind = int32(ArcMap::KindOf(InFloor));
+	if (R.Kind == 5)
+	{
+		// L'attaque du train : fin de journée dans le désert, soleil bas et chaud, ombres violettes
+		R.Name = TEXT("L'Attaque du train");
+		R.Stone = FLinearColor(0.3f, 0.2f, 0.12f); R.Wall = FLinearColor(0.12f, 0.07f, 0.05f);
+		R.Moss = FLinearColor(0.3f, 0.2f, 0.12f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
+		R.Bone = FLinearColor(0.85f, 0.75f, 0.6f);
+		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.72f, 0.46f); R.Sky = FLinearColor(0.62f, 0.5f, 0.85f);
+		R.Fog = FLinearColor(0.42f, 0.2f, 0.2f);
+		R.FogDensity = 0.012f; R.MoonIntensity = 5.5f;
+		return R;
+	}
 	switch (R.Kind)
 	{
 	case 1: // Crypte gelée : pierre pâle, givre, feux chauds sur la pierre froide
@@ -737,5 +763,5 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 FString AArcArena::FloorName(int32 InFloor)
 {
 	const FString Base = Theme(InFloor).Name;
-	return InFloor > ArcMap::Floors ? FString::Printf(TEXT("%s, tour %d"), *Base, (InFloor - 1) / ArcMap::Floors + 1) : Base;
+	return InFloor > ArcMap::Floors && InFloor != ArcMap::TrainFloor ? FString::Printf(TEXT("%s, tour %d"), *Base, (InFloor - 1) / ArcMap::Floors + 1) : Base;
 }

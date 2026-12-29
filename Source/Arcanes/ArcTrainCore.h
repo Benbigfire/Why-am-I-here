@@ -14,16 +14,16 @@
 namespace ArcTrain
 {
 	constexpr float Size = 1.3f;                 // échelle des modèles du train et du désert
-	constexpr float M = 100.f * Size;            // un mètre de modèle, dans le jeu
-	constexpr float Floor = -1.3f * M;           // Z du dessus du rail ; le plancher est 1,30 m de modèle plus haut
+	constexpr float Metre = 100.f * Size;            // un mètre de modèle, dans le jeu
+	constexpr float RailZ = -1.3f * Metre;           // Z du dessus du rail ; le plancher est 1,30 m de modèle plus haut
 	constexpr float HalfWide = 325.f;
-	constexpr float Flat = 7.f * M, Coach = 8.4f * M, Gap = 90.f;
+	constexpr float Flat = 7.f * Metre, Coach = 8.4f * Metre, Gap = 90.f;
 	constexpr float HalfLong = (4.f * Flat + 2.f * Coach + 5.f * Gap) * 0.5f;
-	constexpr float RoofZ = 2.92f * M;
+	constexpr float RoofZ = 2.92f * Metre;
 
 	// d'arrière en avant, le bord arrière de chaque wagon
 	constexpr float FlatA = -HalfLong, FlatB = FlatA + Flat + Gap, Coach1 = FlatB + Flat + Gap, FlatC = Coach1 + Coach + Gap, FlatD = FlatC + Flat + Gap, Coach2 = FlatD + Flat + Gap;
-	constexpr float TenderY = HalfLong + 2.4f * M, LocoY = HalfLong + 7.3f * M;
+	constexpr float TenderY = HalfLong + 2.4f * Metre, LocoY = HalfLong + 7.3f * Metre;
 
 	constexpr float RampLong = 480.f, RampHalf = 140.f, RampX = HalfWide - RampHalf;
 	struct FRise { float FootY, Dir; };           // du bas vers le haut, le long du train
@@ -32,8 +32,8 @@ namespace ArcTrain
 	constexpr float VaultX = 200.f, VaultY = 1230.f, VaultR = 120.f;
 
 	// ----- Le monde recule -----
-	constexpr float Speed = 21.f * M;             // cm/s
-	constexpr float Tile = 28.f * M;              // la terre se répète tous les 28 m de modèle
+	constexpr float Speed = 21.f * Metre;             // cm/s
+	constexpr float Tile = 28.f * Metre;              // la terre se répète tous les 28 m de modèle
 	constexpr float Period = 3.f * Tile;          // cactus, buttes, poteaux
 
 	/** Recul du monde depuis le début, ramené dans un tour. Time en double : une longue partie garde sa précision. */

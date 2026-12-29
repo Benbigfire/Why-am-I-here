@@ -7,6 +7,7 @@
 #include "ArcGameState.h"
 #include "ArcMapCore.h"
 #include "ArcRules.h"
+#include "ArcTrainCore.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 
@@ -42,7 +43,20 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 
 	const int32 Room = AArcArena::RoomAt(Heroes[0]);
 	TArray<ArcCouchFrame::FPoint> Pts;
-	AddRoom(Pts, Room);
+	if (AArcArena::IsTrain())
+	{
+		// Le train est bien plus long que l'image : on en montre un morceau qui suit le groupe, sans dépasser la locomotive ni la queue
+		constexpr float Half = 1150.f, High = 260.f;
+		float Mid = 0.f;
+		for (const FVector& P : Heroes) Mid += float(P.Y) / Heroes.Num();
+		Mid = FMath::Clamp(Mid, -ArcTrain::HalfLong + Half - 250.f, ArcTrain::HalfLong - Half + 350.f);
+		for (int32 s = -1; s <= 1; s += 2)
+		{
+			Pts.Add({ -ArcTrain::HalfWide - 60.f, Mid + s * Half, ArcTrain::RailZ });
+			Pts.Add({ ArcTrain::HalfWide, Mid + s * Half, ArcTrain::RoofZ + High });
+		}
+	}
+	else AddRoom(Pts, Room);
 	ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(Pts.GetData(), Pts.Num(), Aspect);
 	if (Heroes.ContainsByPredicate([Room](const FVector& P) { return AArcArena::RoomAt(P) != Room; }))
 	{

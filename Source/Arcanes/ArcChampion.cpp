@@ -20,7 +20,8 @@ namespace
 	constexpr float StompRadius = 430.f;
 	constexpr float CleaveLength = 620.f;
 	constexpr float CleaveWidth = 200.f;
-	constexpr float VolleyKeep = 750.f;    // le roi squelette se tient plus près qu'un archer : on le voit en entier à l'écran
+	constexpr float VolleyKeep = 450.f;    // le roi squelette se tient plus près qu'un archer : on le voit en entier à l'écran
+	constexpr float VolleyRange = 550.f;   // plus loin, sa salve partirait du bord de l'écran
 	constexpr float VolleyLength = 1150.f; // l'alerte au sol et les flèches s'arrêtent au même endroit
 
 	/** Vrai pour les espèces qui ont un modèle de champion. */
@@ -44,7 +45,7 @@ namespace
 	{
 		switch (K)
 		{
-		case EArcMonsterKind::Squelette: return VolleyLength * 0.85f;
+		case EArcMonsterKind::Squelette: return VolleyRange;
 		case EArcMonsterKind::Armure: return CleaveLength * 0.85f;
 		case EArcMonsterKind::Ogre: return StompRadius * 0.85f;
 		default: return WhirlRadius * 0.85f;
@@ -83,6 +84,7 @@ void AArcChampion::BeginPlay()
 	Pack.T.Nerve = 1.f;
 	Pack.T.Cooldown = 0.9f;
 	Super::BeginPlay();
+	SpecialCd = FMath::FRandRange(1.f, 2.f); // on doit voir son coup spécial avant qu'il ne tombe
 	// plus large, mais pas plus haut : la hauteur de la capsule porte aussi le modèle (Tick et UArcMonsterAnim)
 	GetCapsuleComponent()->SetCapsuleRadius(BodyRadius());
 }
@@ -119,7 +121,21 @@ int32 AArcChampion::GetXP() const
 
 float AArcChampion::GetVisualHeight() const
 {
-	return Super::GetVisualHeight() * ChampBigger + (Kind == EArcMonsterKind::Ogre ? 190.f : 110.f); // la barre passe au-dessus du cimier et des bras levés
+	return Super::GetVisualHeight() * ChampBigger + 40.f;
+}
+
+FVector AArcChampion::GetBarPoint(const FVector& ScreenUp) const
+{
+	// une boule qui contient la tête, la coiffe et les bras levés : la barre se pose sur son bord, quel que soit l'angle de la caméra
+	float Center = 150.f, Around = 95.f;
+	switch (Kind)
+	{
+	case EArcMonsterKind::Squelette: Center = 195.f; Around = 95.f; break;
+	case EArcMonsterKind::Armure: Center = 240.f; Around = 115.f; break;
+	case EArcMonsterKind::Ogre: Center = 360.f; Around = 145.f; break;
+	default: break;
+	}
+	return GetActorLocation() + FVector(0, 0, Center - Def(Kind).HalfHeight) + ScreenUp * Around;
 }
 
 void AArcChampion::BuildBody()
@@ -238,7 +254,7 @@ void AArcChampion::Volley()
 	A.Damage = Def(Kind).Damage * ArcChampion::Game.SpecialDamage;
 	A.Speed = Def(Kind).ProjSpeed * 0.8f; // un peu plus lente que sa flèche ordinaire : on passe entre les traits
 	A.Size = Def(Kind).ProjSize;
-	A.Life = (VolleyLength - 70.f) / A.Speed;
+	A.Life = (VolleyLength - 130.f) / A.Speed; // elles partent 70 cm devant lui, et touchent un héros 60 cm avant son centre
 	A.bArrow = true;
 	A.Color = ChampGold;
 	for (int32 i = -2; i <= 2; ++i)

@@ -30,8 +30,6 @@ public:
 	void UpdateChoicePause();
 	/** « Recommencer » sur l'écran de défaite. */
 	void AskRestart() { bRestartAsked = true; }
-	/** Pas de cinématique : la première manche n'attend pas sa durée. */
-	void SkipIntroWait();
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
 private:

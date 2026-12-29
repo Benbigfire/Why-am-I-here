@@ -18,6 +18,7 @@
 #include "ArcArena.h"
 #include "ArcShop.h"
 #include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -474,6 +475,7 @@ void AArcHUD::DrawAim(AArcHero* H, const FLinearColor& C)
 
 void AArcHUD::DrawWorldBars(AArcHero* Me)
 {
+	const FVector ScreenUp = PlayerOwner && PlayerOwner->PlayerCameraManager ? FRotationMatrix(PlayerOwner->PlayerCameraManager->GetCameraRotation()).GetUnitAxis(EAxis::Z) : FVector::UpVector;
 	// barres de vie au-dessus des têtes : héros toujours, monstres seulement une fois blessés
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
@@ -485,7 +487,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		if (!bHero && bFullLife) continue;
 		if (bServant && NumPlayers() > 1 && C->GetHealthPct() > 0.5f) continue; // à plusieurs, seuls les serviteurs mal en point ont une barre
 		FVector S;
-		if (!ToView(C->GetActorLocation() + FVector(0, 0, C->GetVisualHeight() * 0.55f + 20.f), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
+		if (!ToView(C->GetBarPoint(ScreenUp), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
 		const float W = (bHero ? 70.f : 46.f) * U;
 		const float H = (bHero ? 6.f : 4.f) * U;
 		FLinearColor Col = bHero || bServant ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);

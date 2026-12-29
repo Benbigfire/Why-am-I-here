@@ -26,6 +26,7 @@ public:
 	/** Un champion laisse un objet une fois sur trois. */
 	virtual float GetItemChance() const override { return 0.35f; }
 	virtual float GetVisualHeight() const override;
+	virtual FVector GetBarPoint(const FVector& ScreenUp) const override;
 	virtual bool FillPack() override;
 
 protected:

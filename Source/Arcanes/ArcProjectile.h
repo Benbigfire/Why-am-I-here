@@ -70,6 +70,9 @@ public:
 		float DamageScale = 1.f, bool bIgnite = false, AArcCharacterBase* AimTarget = nullptr, float BendDegPerSec = 0.f,
 		const TSet<TWeakObjectPtr<AArcCharacterBase>>* Skip = nullptr);
 
+	/** Serveur : ne touche plus aucun personnage plus loin que cela de son départ, quelle que soit la fluidité du jeu. */
+	void LimitReach(float Distance) { ReachFrom = GetActorLocation(); Reach = Distance; }
+
 	FLinearColor ShownColor() const;
 	bool IsHostileTo(const AArcCharacterBase* C) const;
 
@@ -167,6 +170,8 @@ private:
 	TWeakObjectPtr<AArcCharacterBase> BendTarget;
 	float BendRate = 0.f;
 	bool bDone = false;
+	FVector ReachFrom = FVector::ZeroVector;
+	float Reach = 0.f; // 0 : sans limite
 	bool bReturning = false;
 	float OrbitDeg = 0.f;
 	float OrbitTurn = 0.f;

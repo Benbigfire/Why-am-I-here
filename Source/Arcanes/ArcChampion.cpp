@@ -8,6 +8,7 @@
 #include "ArcRules.h"
 #include "ArcArena.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 
 namespace
@@ -23,6 +24,8 @@ namespace
 	constexpr float VolleyKeep = 450.f;    // le roi squelette se tient plus près qu'un archer : on le voit en entier à l'écran
 	constexpr float VolleyRange = 550.f;   // plus loin, sa salve partirait du bord de l'écran
 	constexpr float VolleyLength = 1150.f; // l'alerte au sol et les flèches s'arrêtent au même endroit
+
+	constexpr float Muzzle = 70.f;         // les flèches partent devant lui
 
 	/** Vrai pour les espèces qui ont un modèle de champion. */
 	bool BreedOf(EArcMonsterKind K, ArcChampion::EBreed& Out)
@@ -126,16 +129,18 @@ float AArcChampion::GetVisualHeight() const
 
 FVector AArcChampion::GetBarPoint(const FVector& ScreenUp) const
 {
-	// une boule qui contient la tête, la coiffe et les bras levés : la barre se pose sur son bord, quel que soit l'angle de la caméra
-	float Center = 150.f, Around = 95.f;
+	// la barre se pose au bord d'une boule qui contient la tête, la coiffe et les bras levés, et suit la tête quand il se penche
+	const UStaticMeshComponent* Head = Model ? Model->Piece(TEXT("tete")) : nullptr;
+	if (!Head) return Super::GetBarPoint(ScreenUp);
+	float Around = 130.f;
 	switch (Kind)
 	{
-	case EArcMonsterKind::Squelette: Center = 195.f; Around = 95.f; break;
-	case EArcMonsterKind::Armure: Center = 240.f; Around = 115.f; break;
-	case EArcMonsterKind::Ogre: Center = 360.f; Around = 145.f; break;
+	case EArcMonsterKind::Squelette: Around = 105.f; break;
+	case EArcMonsterKind::Armure: Around = 90.f; break;
+	case EArcMonsterKind::Ogre: Around = 150.f; break;
 	default: break;
 	}
-	return GetActorLocation() + FVector(0, 0, Center - Def(Kind).HalfHeight) + ScreenUp * Around;
+	return Head->Bounds.Origin + ScreenUp * Around;
 }
 
 void AArcChampion::BuildBody()
@@ -254,13 +259,14 @@ void AArcChampion::Volley()
 	A.Damage = Def(Kind).Damage * ArcChampion::Game.SpecialDamage;
 	A.Speed = Def(Kind).ProjSpeed * 0.8f; // un peu plus lente que sa flèche ordinaire : on passe entre les traits
 	A.Size = Def(Kind).ProjSize;
-	A.Life = (VolleyLength - 130.f) / A.Speed; // elles partent 70 cm devant lui, et touchent un héros 60 cm avant son centre
+	A.Life = (VolleyLength - Muzzle) / A.Speed;
 	A.bArrow = true;
 	A.Color = ChampGold;
 	for (int32 i = -2; i <= 2; ++i)
 	{
 		const FVector Dir = Aim.RotateAngleAxis(i * 13.f, FVector::UpVector);
-		AArcProjectile::Launch(GetWorld(), A, GetActorLocation() + Dir * 70.f + FVector(0, 0, 20), Dir, this, 1.f);
+		AArcProjectile* P = AArcProjectile::Launch(GetWorld(), A, GetActorLocation() + Dir * Muzzle + FVector(0, 0, 20), Dir, this, 1.f);
+		if (P) P->LimitReach(VolleyLength - Muzzle); // hors des lignes au sol, on n'est jamais touché
 	}
 }
 

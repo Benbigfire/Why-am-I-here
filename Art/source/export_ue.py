@@ -12,7 +12,8 @@ NOM={'root':'racine','body':'corps','head':'tete','handL':'bras_d','handR':'bras
 NOM.update(handL='bras_g',handR='bras_d')
 H={'danseuse_morte':1.2,'danseur_mort':1.35,'necromancien':1.85,'musicien':1.85,'guerrier':1.85,'mage':1.85,'clerc':1.85,'archer':1.85,'gobelin':1.3,'squelette':1.8,'armure':2.1,'follet':1.3,'mutant':1.5,'anguille':1.8,'ogre':3.2,'tentacule':4.7,'pieuvre':3.6,'dragon':None,'micacael':None,'micacael_volant':None}
 HEAD={'necromancien':1.37,'musicien':1.37,'guerrier':1.37,'mage':1.4,'clerc':1.37,'archer':1.37}  # héros : même échelle, chapeaux et plumet en plus
-BUD={'ogre':14500,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500,'ogre_champion':14500}
+for k in('bandit_revolver','bandit_fusil','bandit_dynamite','cheval_bai','cheval_creme','cheval_noir'): H[k],HEAD[k]=1.85,1.37  # bandits du train et chevaux : même échelle que les héros
+BUD={'cheval_bai':13500,'cheval_creme':13500,'cheval_noir':13500,'ogre':14500,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500,'ogre_champion':14500}
 BUDZ={'ogre':9000,'ogre_champion':9000,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500}  # un serviteur est plus léger que l'original : il y en a plusieurs à l'écran
 TAILLE=1.2  # un champion, par rapport à son modèle d'origine
 def props(m):
@@ -160,6 +161,7 @@ def fabrique(n):
     global MARBRURE; MARBRURE=sobre.MARBRURE if n in sobre.PALETTE else 1.
     if n in sobre.PALETTE: return sobre.sobre(n)
     if n.startswith('danse'): import danseurs; return getattr(danseurs,n)
+    if n.startswith(('bandit_','cheval_')): import bandits; return getattr(bandits,n)
     return getattr(necro if n.startswith(('zombie_','necro')) else champions if n.endswith('_champion') else chars if hasattr(chars,n) else __import__(n),n)
 if __name__=='__main__':
     for n in sys.argv[1].split(','):

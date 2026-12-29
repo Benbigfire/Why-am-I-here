@@ -8,10 +8,10 @@ Couleurs : argile ardoise comme les petits ennemis (sobre.py), pour que les hér
 import lib, chars
 from lib import *
 from chars import rig,void,bone,faces,disc,oval,moustache
-P={'manteau':'#5b6880','ombre':'#3b455c','chapeau':'#424d66','clair':'#aab6cb','chemise':'#7d8aa3','cuir':'#4d4c5c','boucle':'#c3cbd8','acier':'#7f8a9c','crosse':'#8c8795'}
+P={'manteau':'#7889a8','ombre':'#4c5873','chapeau':'#56658a','clair':'#c3cde0','chemise':'#94a2bd','cuir':'#5b586b','boucle':'#c3cbd8','acier':'#7f8a9c','crosse':'#8c8795'}
 ROBES={'bai':('#8a6450','#3c3038','#c9b8a4'),'creme':('#c4b49c','#6b5a52','#8c7a6c'),'noir':('#4e505f','#2c2c3a','#a9adba')}   # poil, crins, bout du nez et balzanes
 YEUX='#ffb42e'
-c=lambda k,rough=.85,metal=0.,**q:mat(P[k],rough,metal,**q)
+c=lambda k,rough=.85,metal=0.,**q:mat(P[k],rough,metal,**{'bump':.55,'scale':8.,**q})
 acier=lambda:c('acier',.42,.55); cuir=lambda:c('cuir',.75); boucle=lambda:c('boucle',.4,.5)
 # ---------------------------------------------------------------- outils
 def surface(fn,nu,nv,m,parent=None,th=.03,ferme=True,**k):
@@ -53,13 +53,12 @@ def trou(h,x,y,z,s=.034):
     """trou de balle : pastille noire, bourrelet d'argile"""
     d=Vector((x,y,0)).normalized(); a=math.degrees(math.atan2(d.y,d.x)); e=empty('trou',h,(x,y,z),(0,90,a)); sph((0,0,0),(s,s,.014),void(),e,seg=14); torus((0,0,.0),s,.011,c('clair',.8),e)
 def chapeau_cowboy(h):
-    m=c('chapeau',.9); bord(h,.25,.60,m,.22,.10,-.05); calotte(h,.275,.36,m)
+    m=c('chapeau',.9); bord(h,.25,.56,m,.21,.11,-.05); calotte(h,.275,.36,m)
     torus((0,0,.045),.285,.032,c('clair',.85),h,scale=(1,1.08,.95)); trou(h,.10,-.268,.19); trou(h,-.17,-.225,.155,.028)
-    # bout du bord mâché, manquant : une bouchée du cheval
 def chapeau_tuyau(h):
     m=c('chapeau',.85); bord(h,.24,.47,m,.10,.04,-.01)
     lathe([(.262,.0),(.25,.12),(.268,.26),(.245,.38),(.285,.52),(.30,.60),(.0005,.60)],m,h,wob=.03); torus((0,0,.05),.266,.035,c('clair',.85),h)
-    e=empty('couvercle',h,(0,.29,.62),(-52,0,6)); lathe([(.0005,-.02),(.29,-.02),(.305,.01),(.29,.035),(.0005,.04)],m,e,loc=(0,-.29,.0),wob=.015)   # dessus ouvert comme une boîte de conserve
+    tube([(0,.24,.50),(0,.285,.60),(0,.27,.70)],.035,c('chapeau',.85),h); e=empty('couvercle',h,(0,.255,.585),(-50,0,6)); lathe([(.0005,-.02),(.29,-.02),(.305,.01),(.29,.035),(.0005,.04)],m,e,loc=(0,-.29,.0),wob=.015)   # dessus ouvert comme une boîte de conserve
     for x in(-.1,0,.1): tube([(x,-.0,.62),(x*1.2,-.04,.72),(x*1.8-.02,-.02,.78)],[.03,.03,.005],c('clair',.9),h)  # la paille qui dépasse
     box((.13,-.245,.33),(.13,.04,.12),c('manteau'),h,rot=(4,10,28),bevel=.012)
 def chapeau_melon(h):
@@ -85,7 +84,7 @@ def revolver(w,s=1.35):
 def tromblon(w,s=1.):
     e=empty('tro',w,scale=s); A=acier(); W=c('crosse',.7)
     tube([(0,-.45,.06),(0,-.1,.055),(0,.08,.03),(0,.26,-.03),(0,.42,-.07)],[.04,.055,.05,.07,.095],W,e,scale=(.75,1,1)); box((0,.45,-.075),(.085,.03,.19),A,e,bevel=.012)
-    lathe([(.05,0),(.046,.35),(.05,.62),(.085,.78),(.135,.88),(.145,.90),(.12,.89),(.06,.78),(.0005,.74)],A,e,loc=(0,-.02,.105),rot=(90,0,0),wob=.008); sph((0,-.79,.105),(.07,.02,.07),void(),e,seg=16)
+    lathe([(.05,0),(.046,.35),(.05,.62),(.085,.78),(.135,.88),(.145,.90),(.12,.89),(.06,.78),(.0005,.74)],A,e,loc=(0,-.02,.105),rot=(90,0,0),wob=.008); sph((0,-.875,.105),(.122,.03,.122),void(),e,seg=20)
     for y in(-.2,-.42,-.6): torus((0,y,.10),.055,.014,boucle(),e,rot=(90,0,0))
     tube([(0,.02,.12),(0,.06,.18),(0,.02,.21)],[.022,.018,.014],A,e); torus((0,.0,.0),.04,.01,A,e,rot=(0,90,0)); return (-.92*s,.105*s)
 def dynamite(w,s=1.,n=3,feu=True):
@@ -103,6 +102,8 @@ POSES={
  'court':dict(L=(-.38,-.34,.52),R=(.44,.16,.44),arme=(-24,0,0),corps=(17,0,-10),tete=(-28,0,8),G=(-.24,.13,-24),Dr=(.26,.09,42)),
  'accroupi':dict(L=(-.44,-.14,.24),R=(.24,-.50,.60),arme=(4,0,0),corps=(12,0,12),tete=(-24,0,-10),G=(-.2,0,0),Dr=(.2,.06,40)),
  'lance':dict(L=(-.40,-.46,.60),R=(.46,.18,1.14),arme=(24,14,0),corps=(-10,0,-16),tete=(-10,0,14),G=(-.20,.10,-24),Dr=(.16,0,0)),
+ 'saute':dict(L=(-.56,-.10,.74),R=(.52,-.22,.72),arme=(-20,0,0),corps=(14,0,-8),tete=(-26,0,6),G=(-.26,.30,-30),Dr=(.20,.42,48),z=.34),
+ 'touche':dict(L=(-.54,-.16,.80),R=(.56,-.06,.70),arme=(-50,30,0),corps=(-24,0,12),tete=(-6,10,-10),G=(-.20,.12,-34),Dr=(.05,0,-8),z=.03,visage='touche'),
  'selle_vise':dict(L=(-.16,-.46,.40),R=(.40,-.46,.70),arme=(0,0,0),corps=(12,0,6),tete=(-24,0,-6),selle=1),
  'selle_cote':dict(L=(-.14,-.46,.40),R=(.60,-.16,.72),arme=(-6,0,78),corps=(10,4,14),tete=(-20,0,44),selle=1),
  'selle_lance':dict(L=(-.16,-.46,.40),R=(.46,.16,1.12),arme=(20,14,0),corps=(4,0,-10),tete=(-18,0,20),selle=1),
@@ -112,7 +113,7 @@ def botte(e,z=0,selle=False):
     m=cuir(); lathe([(.0005,0),(.86,0),(1.,.3),(.86,.75),(.5,1.),(.0005,1.06)],m,e,scale=(.108,.185,.115),loc=(0,-.055,.02),wob=.008); box((0,.06,.018),(.12,.09,.045),c('ombre'),e,bevel=.014)
     lathe([(.082,.05),(.084,.16),(.104,.25),(.108,.275),(.0005,.27)],m,e,loc=(0,.03,0),wob=.01); torus((0,.03,.275),.1,.014,c('clair',.8),e)
     tube([(-.085,.04,.075),(0,.135,.08),(.085,.04,.075)],.012,boucle(),e); cyl((-.008,.175,.08),.045,.045,.014,boucle(),e,rot=(0,90,0),seg=7,smooth=False,bevel=0)
-    if selle: tube([(0,-.02,.24),(-.02,-.05,.42),(-.10 if e.location.x>0 else .10,-.03,.56)],[.085,.105,.12],c('ombre',.9),e,wob=.012)
+    if selle: s=-1 if e.location.x>0 else 1; tube([(0,.03,.22),(s*.03,-.07,.42),(s*.15,-.05,.56),(s*.33,.03,.60)],[.085,.115,.13,.13],c('ombre',.9),e,wob=.012)
 def bras_(r,cote,ep,main):
     """bras d'un seul morceau, pivot à l'épaule ; rend le repère de la main"""
     e=empty('bras',r.body,ep); r[cote]=e; d=Vector(main)-Vector(ep); s=1 if ep[0]>0 else -1; m=c('manteau',.9)
@@ -126,10 +127,14 @@ def bras_(r,cote,ep,main):
 def bandit(loc=(0,0,0),yaw=0,scale=1.,variante='revolver',pose=None,tir=False,vent=0.):
     if pose is None: pose='repos'
     if pose=='vise' and variante=='fusil': pose='deux_mains'
-    p=POSES[pose]; selle=p.get('selle'); r=rig('bandit',loc,yaw,scale); b=r.body; r['pose']=None; gros={'dynamite':1.16,'fusil':.92}.get(variante,1.); haut={'dynamite':.93,'fusil':1.05}.get(variante,1.)
+    p=dict(POSES[pose]); selle=p.get('selle')
+    if pose=='repos' and variante=='fusil': p.update(R=(.40,-.24,.42),arme=(-78,16,0))
+    if pose=='repos' and variante=='dynamite': p.update(R=(.50,-.20,.52),arme=(6,14,0))
+    if variante=='fusil' and pose=='selle_vise': p.update(L=(.10,-.74,.90),R=(.34,-.36,.82),arme=(0,0,-12))
+    r=rig('bandit',loc,yaw,scale); b=r.body; r['pose']=None; gros={'dynamite':1.16,'fusil':.92}.get(variante,1.); haut={'dynamite':.93,'fusil':1.05}.get(variante,1.)
     M=c('manteau',.92); O=c('ombre',.92); vent=vent or (1. if pose=='court' or selle else .35)
     for s,n,k in((-1,'footL','G'),(1,'footR','Dr')):
-        q=p.get(k,(0,0,0)); e=empty(n,b if selle else r.root,(s*.40,-.05,-.36) if selle else (s*.155,q[0],q[1]),(8,0,s*14) if selle else (q[2],0,s*12)); r[n]=e; botte(e,selle=selle)
+        q=p.get(k,(0,0,0)); e=empty(n,b if selle else r.root,(s*.44,-.05,-.34) if selle else (s*.155,q[0],q[1]),(8,0,s*14) if selle else (q[2],0,s*12)); r[n]=e; botte(e,selle=selle)
     if not selle:   # pantalon : deux boudins qui partent vers les bottes
         for s,k in((-1,'G'),(1,'Dr')): q=p[k]; tube([(s*.1,0,.36),(s*.14,q[0]*.45+.0,.27+q[1]*.4),(s*.155,q[0]*.9+.02,.2+q[1])],[.115,.105,.088],c('ombre',.95),b,wob=.012)
     t=empty('tronc',b,(0,0,0),scale=1); t.scale=(gros,gros,haut)
@@ -169,9 +174,9 @@ def bandit(loc=(0,0,0),yaw=0,scale=1.,variante='revolver',pose=None,tir=False,ve
     bras_(r,'handL',(-sx,0,sz),p['L']); m=bras_(r,'handR',(sx,0,sz),p['R'])
     w=empty('weapon',m,(0,-.02,.0),p['arme']); r['weapon']=w; bout=ARME[variante](w)
     if tir and bout: eclair(w,bout[0],bout[1],1.1)
-    if variante!='revolver' or selle: pass
     rot(b,*p['corps']); hx,hy,hz=p['tete']; rot(h,hx,hy,hz)
-    if pose=='accroupi': b.location.z=-.09
+    b.location.z=p.get('z',-.09 if pose=='accroupi' else 0); expression(r,p.get('visage','neutre'))
+    r['base']=p['corps']; r['chap']=[math.degrees(a) for a in e.rotation_euler]
     return r
 def expression(r,k):
     """montre un des visages : neutre, attaque, touche, mort, content, peur"""
@@ -179,10 +184,11 @@ def expression(r,k):
         if n.startswith('visage_'):
             for o in e.children: o.hide_render=n!='visage_'+k
 # ---------------------------------------------------------------- cheval
-def cheval(loc=(0,0,0),yaw=0,scale=1.,robe='bai',phase=None,masque=None):
-    r=rig('cheval',loc,yaw,scale); b=r.body; poil,crin,nez=ROBES[robe]; m=mat(poil,.85,scale=4.); k=mat(crin,.95); n=mat(nez,.85); sab=mat('#3a3844',.6)
+def cheval(loc=(0,0,0),yaw=0,scale=1.,robe='bai',phase=None,main=None):
+    """main : où finissent les rênes, dans le repère de l'encolure (la main du cavalier)"""
+    r=rig('cheval',loc,yaw,scale); b=r.body; poil,crin,nez=ROBES[robe]; m=mat(poil,.85,scale=7.,bump=.85); k=mat(crin,.95,scale=9.,bump=.8); n=mat(nez,.85,bump=.5); sab=mat('#3a3844',.6)
     B=empty('tronc',b,(0,0,1.0)); r['tronc']=B; j=[]
-    j+=[sph((0,.02,-.02),(.345,.70,.345),m,B),sph((0,-.46,.02),(.315,.33,.36),m,B),sph((0,.46,.05),(.365,.38,.36),m,B),sph((0,-.30,.24),(.15,.34,.14),m,B),sph((0,.05,-.14),(.30,.48,.27),m,B)]
+    j+=[sph((0,.02,-.03),(.375,.70,.375),m,B),sph((0,-.46,.02),(.315,.33,.36),m,B),sph((0,.46,.05),(.365,.38,.36),m,B),sph((0,-.30,.24),(.15,.34,.14),m,B),sph((0,.05,-.17),(.34,.48,.29),m,B)]
     for s in(-1,1): j+=[sph((s*.17,-.46,-.08),(.17,.21,.27),m,B),sph((s*.19,.46,-.06),(.185,.26,.30),m,B)]
     fonte(j,m,B)
     # encolure et crinière
@@ -205,7 +211,7 @@ def cheval(loc=(0,0,0),yaw=0,scale=1.,robe='bai',phase=None,masque=None):
     for s in(-1,1):
         e=empty('oeil',T,(s*.148,-.165,.115)); sph((0,0,0),(.088,.088,.094),mat('#efe8d2',.35,wear=0,bump=.05),e,seg=24)                        # gros yeux ronds qui ne regardent pas au même endroit
         d=Vector((s*.80,-.62,.22 if s>0 else .02)).normalized(); o=sph(tuple(d*.074),(.043,.043,.022),mat('#14101a',.25,wear=0,bump=0),e,seg=16); o.rotation_euler=d.to_track_quat('Z','Y').to_euler(); sph(tuple(d*.094+Vector((0,-.012,.020))),(.012,)*3,mat('#ffffff',emit=1.2),e,seg=10)
-        L_=lathe([(math.cos(math.pi/2*i/6),math.sin(math.pi/2*i/6)) for i in range(6)]+[(.0005,1)],m,e,seg=20,sub=0,scale=(.099,.099,.104)); L_.rotation_euler=(math.radians(-16),math.radians(s*-24 if s>0 else s*-6),0)
+        L_=lathe([(math.cos(math.radians(22+68*i/6)),math.sin(math.radians(22+68*i/6))) for i in range(6)]+[(.0005,1)],m,e,seg=20,sub=0,scale=(.099,.099,.104)); L_.rotation_euler=(math.radians(-34),math.radians(s*-34 if s>0 else s*-14),0)
         o=empty('oreille',T,(s*.115,.05,.20),(-14,s*20,s*-10)); r['oreille'+('L' if s<0 else 'R')]=o
         lathe([(.55,-.12),(.95,.2),(.88,.5),(.42,.86),(.0005,1.05)],m,o,scale=(.082,.055,.25),seg=20); lathe([(.4,0),(.9,.25),(.8,.5),(.35,.8),(.0005,.95)],n,o,loc=(0,-.024,.01),scale=(.052,.042,.21),seg=16)
     for x,l in((-.05,.17),(.045,.22),(0,.14)): tube([(x*.5,.04,.24),(x,-.10,.32),(x*1.9,-.16-l*.4,.25-l*.3)],[.06,.07,.008],k,T,wob=.012)            # toupet
@@ -213,7 +219,7 @@ def cheval(loc=(0,0,0),yaw=0,scale=1.,robe='bai',phase=None,masque=None):
     q=cuir(); tube([(.165*math.cos(a),-.40+.035*math.cos(a)**2,-.115+.165*math.sin(a)) for a in [2*math.pi*i/14 for i in range(14)]],.018,q,T,cyc=True,scale=(1,1,1))
     for s in(-1,1):
         tube([(s*.166,-.37,-.12),(s*.192,-.20,-.01),(s*.20,-.02,.10),(s*.15,.05,.22)],.017,q,T); torus((s*.175,-.385,-.13),.036,.010,boucle(),T,rot=(0,90,0))
-        tube([(s*.18,-.74,.56),(s*.27,-.50,.36),(s*.25,-.24,.24),(s*.12,-.02,.30)],.015,q,C)                                                      # rênes
+        tube([(s*.18,-.74,.56),(s*.28,-.50,.38),(s*.27,-.22,.32),main or (s*.13,.02,.31)],.015,q,C)                                                      # rênes
     # queue en deux morceaux
     Q=empty('queue',B,(0,.76,.20)); r['queue']=Q; tube([(0,-.08,-.02),(0,.10,.10),(0,.30,.08)],[.07,.095,.125],k,Q,wob=.02)
     Q2=empty('queue2',Q,(0,.28,.08)); r['queue2']=Q2
@@ -233,17 +239,17 @@ def selle(r):
     """tapis, selle, sacoches, couverture roulée ; sur le tronc du cheval"""
     B=r.tronc; Y0=.0
     def tapis(u,v):
-        a=math.radians(-28+236*u); y=Y0-.30+.66*v; k=1.0+.035*math.sin(v*9)*(1 if u<.12 or u>.88 else .2); return (.375*k*math.cos(a),y,-.02+.385*k*math.sin(a)-(.05 if u in(0,1) else 0)*(1+math.sin(v*40)))
+        a=math.radians(-28+236*u); y=Y0-.30+.66*v; k=1.0+.035*math.sin(v*9)*(1 if u<.12 or u>.88 else .2); return (.405*k*math.cos(a),y,-.02+.39*k*math.sin(a)-(.05 if u in(0,1) else 0)*(1+math.sin(v*40)))
     surface(tapis,26,14,c('clair',.95),B,th=.03,ferme=False,wob=.012)
     def bande(v0,v1,m): surface(lambda u,v:(lambda p:(p[0]*1.045,p[1],p[2]*1.045+.0))(tapis(.03+.94*u,v0+(v1-v0)*v)),24,2,m,B,th=.016,ferme=False,wob=.008)
     for v0,v1 in((.05,.12),(.16,.19),(.81,.84),(.88,.95)): bande(v0,v1,c('ombre',.95))
     L=c('cuir',.6,scale=5.); S=empty('selle',B,(0,.03,.36)); r['selle']=S
-    fonte([sph((0,0,0),(.24,.29,.075),L,S),sph((0,.24,.09),(.23,.085,.14),L,S),sph((0,-.24,.05),(.14,.09,.11),L,S),sph((-.27,.02,-.16),(.055,.20,.20),L,S),sph((.27,.02,-.16),(.055,.20,.20),L,S)],L,S,vox=.024,lisse=5)
-    cyl((0,-.27,.12),.035,.028,.10,L,S); sph((0,-.275,.235),(.062,.062,.03),boucle(),S); torus((0,-.005,-.36),.372,.024,cuir(),S,rot=(90,0,0),scale=(1,1,1))
+    fonte([sph((0,0,0),(.24,.29,.075),L,S),sph((0,.24,.09),(.23,.085,.14),L,S),sph((0,-.24,.05),(.14,.09,.11),L,S),sph((-.30,.02,-.17),(.055,.20,.20),L,S),sph((.30,.02,-.17),(.055,.20,.20),L,S)],L,S,vox=.024,lisse=5)
+    cyl((0,-.27,.12),.035,.028,.10,L,S); sph((0,-.275,.235),(.062,.062,.03),boucle(),S); torus((0,-.005,-.39),.41,.024,cuir(),S,rot=(90,0,0),scale=(1,1,1))
     z=empty('roul',S,(0,.40,.10)); cyl((-.30,0,0),.10,.10,.60,c('chemise',.95),z,rot=(0,90,0),wob=.02)
     for s in(-1,1): torus((s*.17,0,0),.105,.018,cuir(),z,rot=(0,90,0)); tube([(s*.301,.0,.055),(s*.302,-.05,0),(s*.302,0,-.045),(s*.302,.03,.005)],.012,c('clair'),z)
     for s in(-1,1):
-        e=empty('sac',S,(s*.40,.37,-.20),(0,s*-8,0)); box((0,0,0),(.13,.28,.26),L,e,bevel=.05,wob=.02,sub=1); box((s*.022,0,.07),(.13,.30,.15),c('ombre',.8),e,bevel=.045,sub=1); box((s*.095,0,.005),(.02,.05,.06),boucle(),e,bevel=.008)
+        e=empty('sac',S,(s*.43,.37,-.20),(0,s*-8,0)); box((0,0,0),(.13,.28,.26),L,e,bevel=.05,wob=.02,sub=1); box((s*.022,0,.07),(.13,.30,.15),c('ombre',.8),e,bevel=.045,sub=1); box((s*.095,0,.005),(.02,.05,.06),boucle(),e,bevel=.008)
     return S
 def pas_(p): return math.sin(2*math.pi*p)
 def galop(r,phase,force=1.):
@@ -265,20 +271,44 @@ def galop(r,phase,force=1.):
         M=inv@r[nm+'2'].matrix_world; pas=0 if nm[:2]=='av' else -.05
         low=min(low,min((M@Vector((x,pas-.02+y,-.518))).z for x,y in((0,-.14),(0,.14))))
     r.body.location.z=-low+.17*max(0,math.cos(q-.35))**1.5
+    if r.get('poussiere'): pose_poussiere(r.poussiere,phase)
     k=r.get('cavalier')
     if k:
         rot(k.body,k.base[0]+6*math.cos(q-.9),k.base[1],k.base[2]); k.body.location.z=.055*max(0,math.cos(q-.9)); rot(k.foulard,7*math.sin(q*1-.5),0,8*math.sin(2*q)); rot(k.chapeau,k.chap[0]+3*math.cos(q-1.6),k.chap[1],0)
 def poussiere(parent,phase=0.,m=None):
-    """nuages d'argile derrière les sabots ; couleur du sable à donner avec m"""
-    m=m or mat('#a87a5c',.95,scale=3.); rr=random.Random(3); e=empty('poussiere',parent)
-    for i,(x,y,s) in enumerate(((.12,.62,.13),(-.17,.86,.17),(.10,1.18,.23),(-.13,1.62,.17),(.18,1.98,.12),(-.05,2.30,.07))):
-        g=empty('n',e,(x,y,s*.55)); t=[sph((0,0,0),(s*.8,s,s*.75),m,g,seg=16)]
-        for q in range(6): a=q*1.05+i; t.append(sph((s*.75*math.cos(a),s*.8*math.sin(a),s*(.12+.45*rr.random())),(s*rr.uniform(.35,.6),)*3,m,g,seg=12))
-        fonte(t,m,g,vox=max(.014,s*.12),lisse=2,wob=.02)
-    return e
+    """bouffées de poussière en argile, deux files (une par côté) ; pose_poussiere les fait défiler"""
+    m=m or mat('#d8ab84',.95,scale=5.,bump=.4); rr=random.Random(8); e=empty('poussiere',parent); a=empty('a',e)
+    t=[sph(p,(q*1.1,q*1.15,q),m,a,seg=18) for p,q in(((0,0,0),.62),((.36,-.22,.26),.40),((-.40,.05,.20),.42),((.05,.42,.30),.44),((-.08,-.12,.55),.36),((.42,.34,-.05),.33),((-.30,-.45,-.12),.32))]
+    me=fonte(t,m,a,vox=.055,lisse=14,wob=.05); e['n']=0; r=[]
+    for cote in(-1,1):
+        for k in range(5): o=D.objects.new('bouffee',me.data); o['cote']=cote; o['k']=k; link(o,None,e); d=o.modifiers.new('d','DISPLACE'); d.texture=tex(); d.strength=.03; r.append(o)
+    D.objects.remove(me); pose_poussiere(e,phase); return e
+def pose_poussiere(e,phase):
+    for o in e.children:
+        if 'k' not in o: continue
+        c_=o['cote']; u=((o['k']+(phase+(.45 if c_>0 else 0))%1)/5); g=.34*min(1,(u*5)**.7)*max(.001,1-u)**.75*(1 if c_<0 else .85)
+        o.location=(c_*(.20+.16*u),.55+2.5*u,g*.55+.26*u*(1-u)*2); o.scale=(g*c_,g*1.15,g); o.rotation_euler=(u*1.6,0,1.1*c_+u)
+def course(r,t):
+    """bandit à pied qui court ; t : 0 à 1, deux foulées"""
+    q=2*math.pi*t; s=math.sin(q)
+    for n,k in(('footL',1),('footR',-1)): a=k*s; v=k*math.cos(q); e=r[n]; e.location.y=-.30*a; e.location.z=.24*max(0,v)**1.2; rot(e,-26*a+30*max(0,v),0,e.rotation_euler.z*57.3)
+    r.body.location.z=.10*abs(math.cos(q)); rot(r.body,15,6*s,10*s); rot(r.head,-26,-5*s,-8*s); rot(r.handL,-34*s); rot(r.handR,26*s); rot(r.chapeau,r.chap[0]+5*math.cos(2*q-1),r.chap[1],0); rot(r.foulard,9*math.sin(2*q),0,10*s)
+def tire(r,t):
+    """recul du tir ; t : 0 à 1, le coup part à 0"""
+    k=math.exp(-7*t)*min(1,t*30+.35); x,y,z=r.base; rot(r.handR,-52*k); rot(r.body,x-13*k,y,z); r.body.location.y=.09*k; rot(r.chapeau,r.chap[0]-16*math.exp(-5*t)*math.sin(min(1,t*6)*math.pi*.5+.2),r.chap[1],0)
+def lance_(r,t):
+    """armer, lancer, revenir ; t : 0 à 1, la dynamite part à 0.5"""
+    x,y,z=r.base; a=-22*min(1,t/.38) if t<.4 else (-22+118*min(1,(t-.4)/.12) if t<.66 else 96*(1-(t-.66)/.34)); rot(r.handR,-a*-1); rot(r.body,x+.32*a,y,z+.30*a); rot(r.handL,-.45*a)
 def monte(loc=(0,0,0),yaw=0,scale=1.,robe='bai',variante='revolver',phase=0.,pose=None,tir=False,poussiere_=True,sable=None):
-    pose=pose or {'dynamite':'selle_lance'}.get(variante,'selle_vise'); r=cheval(loc,yaw,scale,robe); S=selle(r)
-    k=bandit((0,.0,-.16),0,1.,variante,pose,tir); k.root.parent=S; r['cavalier']=k; k['base']=POSES[pose]['corps']; k['chap']=[math.degrees(a) for a in k.chapeau.rotation_euler]
+    pose=pose or {'dynamite':'selle_lance'}.get(variante,'selle_vise'); r=cheval(loc,yaw,scale,robe,main=(-.17,.06,.50)); S=selle(r)
+    k=bandit((0,.0,-.16),0,1.,variante,pose,tir); k.root.parent=S; r['cavalier']=k
     if phase is not None: galop(r,phase)
-    if poussiere_: poussiere(r.root,m=sable)
+    if poussiere_: r['poussiere']=poussiere(r.root,phase or 0.,sable)
     return r
+# ---------------------------------------------------------------- modèles pour le jeu (export_ue.py)
+def _b(v): return lambda **k: bandit(variante=v,pose='repos',**k)
+bandit_revolver,bandit_fusil,bandit_dynamite=_b('revolver'),_b('fusil'),_b('dynamite')
+def _c(robe):
+    def f(**k): r=cheval(robe=robe,**k); selle(r); return r
+    return f
+cheval_bai,cheval_creme,cheval_noir=_c('bai'),_c('creme'),_c('noir')

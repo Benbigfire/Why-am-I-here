@@ -1,4 +1,5 @@
 #include "ArcZone.h"
+#include "ArcCasse.h"
 #include "ArcCharacterBase.h"
 #include "ArcRules.h"
 #include "ArcElements.h"
@@ -669,6 +670,7 @@ void AArcZone::Tick(float DeltaSeconds)
 			else
 			{
 				if (GS) GS->MulticastBurst(P + FVector(0, 0, 60), bHeld ? 80.f : 180.f, FLinearColor(0.5f, 0.15f, 0.6f));
+				AArcCasse::Smash(GetWorld(), P, bHeld ? 130.f : 200.f);
 				for (AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), P, bHeld ? 130.f : 200.f))
 				{
 					if (!Hostile(C)) continue;
@@ -761,6 +763,7 @@ void AArcZone::ServerPulse()
 		break;
 
 	case EArcZoneKind::ArrowRain:
+		AArcCasse::Smash(W, L, Radius);
 		for (AArcCharacterBase* C : In)
 		{
 			if (!Hostile(C)) continue;

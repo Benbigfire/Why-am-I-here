@@ -246,40 +246,55 @@ void UArcTrain::LayTile(int64 N, int32 Slot)
 		PutLot(Model, PerTile, Slot, bThere ? FTransform(Turn + FRotator(0.f, -90.f, 0.f), FVector(Away * Metre, Mid + Along * Metre, Up * Metre), FVector(Size * Scale)) : Gone, bShadow);
 	};
 	const FRotator Rail(0.f, 90.f, 0.f);
-	Put(TEXT("desert_sol"), 1, Gorge == 0, 0.f, 0.f, 0.f, Rail, 1.f, false);
+	const int32 Edge = Ledge(N);
+	const EZone Zone = ZoneOf(N);
+	Put(TEXT("desert_sol"), 1, Gorge == 0 && Edge == 0, 0.f, 0.f, 0.f, Rail, 1.f, false);
+	Put(TEXT("desert_avant"), 1, Gorge == 0, 0.f, 0.f, 0.f, Rail, 1.f, false);
+	static const TCHAR* Ledges[3] = { TEXT("desert_corniche_1"), TEXT("desert_corniche_2"), TEXT("desert_corniche_3") };
+	for (int32 k = 0; k < 3; ++k) Put(Ledges[k], 1, Edge == k + 1, 0.f, 0.f, 0.f, Rail, 1.f, false);
 	static const TCHAR* Gorges[CanyonLong] = { TEXT("desert_canyon_1"), TEXT("desert_canyon_2"), TEXT("desert_canyon_3"), TEXT("desert_canyon_4"), TEXT("desert_canyon_5") };
 	for (int32 k = 0; k < CanyonLong; ++k) Put(Gorges[k], 1, Gorge == k + 1, 0.f, 0.f, 0.f, Rail, 1.f, false);
 	for (int32 k = 0; k < 4; ++k) Put(TEXT("train_pont"), 4, Gorge != 0, -10.5f + 7.f * k, 0.f, 0.f, Rail, 1.f, true);
 	for (int32 k = 0; k < 7; ++k) Put(TEXT("train_voie"), 7, true, (k - 3) * 4.f, 0.f, 0.f, Rail, 1.f, false);
 
-	FRandomStream R(Plan * 31 + Here * 977 + 5);
-	const bool bSand = Gorge == 0;
-	/** Une chose posée sur la terre de cette dalle. */
+	// au voyage suivant, les mêmes lieux, mais rien n'y est à la même place
+	FRandomStream R(Plan * 31 + int32(N % 100000) * 977 + 5);
+	const bool bSand = Gorge == 0, bCliff = Edge != 0;
+	/** Une chose posée sur la terre de cette dalle. Rien dans les couloirs des chevaux (de 4,1 à 10,2 m de la voie), ni là où sera le quai. */
 	auto Stand = [&](const TCHAR* Model, int32 PerTile, bool bThere, float Along, float Away, float Up, const FRotator& Turn, float Scale, bool bShadow)
 	{
-		Put(Model, PerTile, bThere, Along, Away, ArcTrain::Ground(Along, Away) + Up, Turn, Scale, bShadow);
+		const bool bQuay = bStation && Away > 3.f && Away < 19.f && FMath::Abs(double(N) * Tile + Along * Metre - StationAt) < QuayHalf + 350.f;
+		Put(Model, PerTile, bThere && !bQuay && !(bCliff && Away > 10.9f), Along, Away, ArcTrain::Ground(Along, Away) + Up, Turn, Scale, bShadow);
 	};
 	auto Yaw = [&R] { return FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f); };
 	// peu de choses, mais à des distances bien séparées : le bord de la voie file, les buttes glissent à peine
-	for (int32 k = 0; k < 2; ++k) Stand(TEXT("desert_poteau"), 2, bSand, -7.f + 14.f * k, 10.f, 0.f, FRotator(0.f, 90.f + R.FRandRange(-5.f, 5.f), 0.f), 1.f, true);
-	Stand(TEXT("desert_vautour"), 1, bSand && Here % 4 == 1, 7.f, 10.f, 5.27f, FRotator(0.f, 180.f + R.FRandRange(-30.f, 30.f), 0.f), 1.3f, true);
+	for (int32 k = 0; k < 2; ++k) Stand(TEXT("desert_poteau"), 2, bSand, -7.f + 14.f * k, 10.8f, 0.f, FRotator(0.f, 90.f + R.FRandRange(-5.f, 5.f), 0.f), 1.f, true);
+	Stand(TEXT("desert_vautour"), 1, bSand && Here % 7 == 1, 7.f, 10.8f, 5.27f, FRotator(0.f, 180.f + R.FRandRange(-30.f, 30.f), 0.f), 1.3f, true);
 	static const TCHAR* Cactus[] = { TEXT("desert_cactus_1"), TEXT("desert_cactus_2"), TEXT("desert_cactus_3") };
 	static const TCHAR* Butte[] = { TEXT("desert_butte_1"), TEXT("desert_butte_2"), TEXT("desert_butte_3") };
 	static const TCHAR* Rock[] = { TEXT("desert_rocher_1"), TEXT("desert_rocher_2"), TEXT("desert_rocher_3") };
-	const bool bGrove = Here % 5 < 2; // des coins à cactus, puis des plaines nues
-	for (int32 i = 0; i < 6; ++i) Stand(Cactus[i % 3], 2, bSand && (bGrove || i % 3 == Here % 3), R.FRandRange(-13.f, 13.f), R.FRandRange(7.f, 24.f), 0.f, FRotator(0.f, R.FRandRange(90.f, 270.f), 0.f), R.FRandRange(0.8f, 1.25f), true);
-	for (int32 i = 0; i < 6; ++i) Stand(Rock[i % 3], 2, bSand, R.FRandRange(-13.f, 13.f), i < 4 ? R.FRandRange(5.5f, 30.f) : R.FRandRange(-9.5f, -5.f), 0.f, Yaw(), R.FRandRange(0.35f, 1.1f), false);
-	// les buttes n'ont pas de voisine à chaque dalle : des trous laissent voir le ciel
-	const bool bNear = Here % 3 == 0;
-	for (int32 i = 0; i < 3; ++i) Stand(Butte[i], 1, bSand && (i == Here % 3 || (bNear && i == (Here + 1) % 3)), R.FRandRange(-9.f, 9.f), i == Here % 3 ? R.FRandRange(37.f, 46.f) : R.FRandRange(27.f, 31.f), 0.f, Yaw(), i == Here % 3 ? R.FRandRange(1.1f, 1.6f) : R.FRandRange(0.55f, 0.8f), false);
-	Stand(TEXT("desert_crane_vache"), 1, bSand && Here % 6 == 3, 4.f, -6.6f, 0.f, FRotator(0.f, 200.f, 0.f), 1.2f, false);
-	Stand(TEXT("desert_virevoltant"), 1, bSand && Here % 3 == 2, R.FRandRange(-8.f, 8.f), Here % 2 ? -7.f : 8.f, 0.f, Yaw(), 1.1f, true);
-	for (const TCHAR* Brick : { TEXT("brique_1x1"), TEXT("brique_2x2"), TEXT("brique_4x4"), TEXT("brique_4x8") })
+	// une forêt de cactus, puis presque plus rien
+	for (int32 i = 0; i < 12; ++i) Stand(Cactus[i % 3], 4, bSand && (Zone == EZone::Cactus ? i < 9 + Here % 4 : i == Here % 5), R.FRandRange(-13.f, 13.f), i < 5 ? R.FRandRange(11.f, 19.f) : R.FRandRange(18.f, 42.f), 0.f, FRotator(0.f, R.FRandRange(90.f, 270.f), 0.f), R.FRandRange(0.8f, Zone == EZone::Cactus ? 1.7f : 1.2f), true);
+	for (int32 i = 0; i < 9; ++i) Stand(Rock[i % 3], 7, bSand && (i < 6 || Zone == EZone::Buttes), R.FRandRange(-13.f, 13.f), i % 3 == 2 ? R.FRandRange(-16.f, -11.f) : R.FRandRange(11.f, 34.f), 0.f, Yaw(), R.FRandRange(0.35f, Zone == EZone::Buttes ? 1.6f : 1.f), false);
+	for (int32 i = 0; i < 12; ++i) Stand(Rock[i % 3], 7, bSand, R.FRandRange(-13.f, 13.f), (i % 2 ? 1.f : -1.f) * R.FRandRange(4.8f, 10.f), 0.f, Yaw(), R.FRandRange(0.1f, 0.2f), false); // des cailloux : ce sont eux qui filent
+	// les buttes : au loin dans la plaine, avec des trous pour voir le ciel ; serrées et proches dans leur vallée ; debout au fond du canyon
+	for (int32 i = 0; i < 3; ++i)
 	{
-		const FLandmark* Found = nullptr;
-		for (const FLandmark& L : Landmarks) if (L.Tile == Here && FCString::Strcmp(UTF8_TO_TCHAR(L.Model), Brick) == 0) Found = &L;
-		if (Found) Stand(Brick, 1, true, Found->Along, Found->Away, Found->Up, FRotator(Found->Pitch, Found->Yaw, Found->Roll), 1.f, true);
-		else Put(Brick, 1, false, 0.f, 0.f, 0.f, Rail, 1.f, true);
+		const bool bFar = i == Here % 3, bValley = Zone == EZone::Buttes;
+		const float Along = R.FRandRange(-9.f, 9.f), Turned = R.FRandRange(0.f, 360.f), K = R.FRand();
+		if (bCliff) Put(Butte[i], 1, Edge == 2 && bFar && Here % 2 == 0, Along, 44.f + 9.f * K, -26.5f, FRotator(0.f, Turned, 0.f), 1.5f + 0.5f * K, false);
+		else if (bValley) Stand(Butte[i], 1, bSand && (bFar || i == (Here + 1) % 3), Along, bFar ? 38.f + 9.f * K : 23.f + 5.f * K, 0.f, FRotator(0.f, Turned, 0.f), bFar ? 1.4f + 0.6f * K : 0.7f + 0.35f * K, false);
+		else Stand(Butte[i], 1, bSand && bFar && Here % 4 != 0, Along, 39.f + 8.f * K, 0.f, FRotator(0.f, Turned, 0.f), 1.f + 0.5f * K, false);
+	}
+	Stand(TEXT("desert_crane_vache"), 1, bSand && Here % 9 == 3, 4.f, -11.2f, 0.f, FRotator(0.f, 200.f, 0.f), 1.5f, false);
+	Stand(TEXT("desert_virevoltant"), 1, bSand && Here % 4 == 2, R.FRandRange(-8.f, 8.f), Here % 8 == 2 ? -11.f : 10.9f, 0.f, Yaw(), 1.1f, true);
+	for (const TCHAR* Model : { TEXT("brique_1x1"), TEXT("brique_2x2"), TEXT("brique_4x4"), TEXT("brique_4x8"), TEXT("desert_arche"), TEXT("desert_eolienne"), TEXT("desert_carcasse") })
+	{
+		const FLandmark* L = nullptr;
+		for (const FLandmark& Each : Landmarks) if (Each.Tile == Here && FCString::Strcmp(UTF8_TO_TCHAR(Each.Model), Model) == 0) L = &Each;
+		if (!L) Put(Model, 1, false, 0.f, 0.f, 0.f, Rail, 1.f, true);
+		else if (L->bOnGround) Stand(Model, 1, true, L->Along, L->Away, L->Up, FRotator(L->Pitch, L->Yaw + 90.f, L->Roll), L->Scale, true);
+		else Put(Model, 1, true, L->Along, L->Away, L->Up, FRotator(L->Pitch, L->Yaw + 90.f, L->Roll), L->Scale, true);
 	}
 }
 

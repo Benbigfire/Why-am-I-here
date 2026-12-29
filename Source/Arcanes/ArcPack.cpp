@@ -30,7 +30,7 @@ void UArcPack::Tick(float DeltaTime)
 			const FVector L = C->GetActorLocation();
 			const AArcHero* Lured = Cast<AArcHero>(C); // Défi du guerrier
 			// Shy : un héros d'abord, à distance presque égale ; Lure : la piñata avant tout le monde
-			Preys.push_back({ int(C->GetUniqueID()), { float(L.X), float(L.Y) }, C->IsServant() ? 180.f : 0.f, C->IsA<AArcPinata>() ? AArcPinata::LureRange : Lured ? Lured->GetLure() : 0.f });
+			Preys.push_back({ int(C->GetUniqueID()), AArcArena::Foot(L), C->IsServant() ? 180.f : 0.f, C->IsA<AArcPinata>() ? AArcPinata::LureRange : Lured ? Lured->GetLure() : 0.f });
 			Heroes.Add(C);
 		}
 		else if (AArcMonster* M = Cast<AArcMonster>(C))

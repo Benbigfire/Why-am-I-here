@@ -95,6 +95,8 @@ bool AArcElements::EnsureMap()
 	if (!GS || !GS->Arena) return false;
 	if (BuiltFloor == GS->Arena->Floor && BuiltSeed == GS->Arena->Seed) return true;
 	AArcArena::SetMap(GS->Arena->Seed, GS->Arena->Floor);
+	if (!AArcArena::IsTrain()) Field.MidY = 0.f;
+	if (SurfaceMID) SurfaceMID->SetScalarParameterValue(TEXT("Milieu"), Field.MidY);
 	Field.Build(AArcArena::Plan());
 	BuiltFloor = GS->Arena->Floor;
 	BuiltSeed = GS->Arena->Seed;
@@ -389,6 +391,18 @@ void AArcElements::ServerPulse()
 void AArcElements::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (AArcArena::IsTrain())
+	{
+		// le train est plus long que la grille : elle suit le groupe, et repart à sec quand elle bouge (loin derrière, plus personne ne voit les flaques)
+		float Mid = 0.f;
+		int32 Num = 0;
+		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It) if (It->GetTeam() == EArcTeam::Heroes) { Mid += float(It->GetActorLocation().Y); ++Num; }
+		if (Num > 0 && FMath::Abs(Mid / Num - Field.MidY) > (Field.NumWet + Field.NumHot > 0 ? 2600.f : 1500.f))
+		{
+			Field.MidY = FMath::RoundToFloat(Mid / Num / ArcMap::Cell) * ArcMap::Cell;
+			BuiltFloor = -1;
+		}
+	}
 	if (!EnsureMap()) return;
 	Time += DeltaSeconds;
 	Field.Advance(DeltaSeconds);

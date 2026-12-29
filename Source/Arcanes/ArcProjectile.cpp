@@ -1,4 +1,5 @@
 #include "ArcProjectile.h"
+#include "ArcCasse.h"
 #include "ArcModel.h"
 #include "ArcMusic.h"
 #include "ArcGuard.h"
@@ -57,6 +58,7 @@ void AArcProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AArcProjectile, Look);
 	DOREPLIFETIME(AArcProjectile, Element);
 	DOREPLIFETIME(AArcProjectile, bOrbit);
+	DOREPLIFETIME(AArcProjectile, bPastDecor);
 	DOREPLIFETIME(AArcProjectile, bHostile);
 }
 
@@ -77,6 +79,7 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	if (P->bOrbit) P->Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore); // il passe au-dessus du décor
 	P->Source = Src;
 	P->BendTarget = AimTarget;
+	P->bPastDecor = AimTarget && AimTarget->IsOutboard();
 	P->BendRate = FMath::Max(BendDegPerSec, Ab.Homing);
 	P->SourceTeam = Src ? Src->GetTeam() : EArcTeam::Neutral;
 	P->bHostile = Src && Src->GetTeam() == EArcTeam::Monsters;
@@ -107,6 +110,7 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 void AArcProjectile::BeginPlay()
 {
 	Super::BeginPlay();
+	if (bPastDecor) Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore);
 	if (HasAuthority())
 	{
 		Sphere->OnComponentBeginOverlap.AddDynamic(this, &AArcProjectile::OnOverlap);
@@ -566,6 +570,10 @@ void AArcProjectile::Tick(float DeltaSeconds)
 	}
 
 	if (!HasAuthority() || bDone) return;
+	// il brise les caisses qu'il traverse et continue : elles ne protègent personne
+	const FVector Here = GetActorLocation();
+	AArcCasse::SmashLine(GetWorld(), SmashFrom.IsZero() ? Here : SmashFrom, Here, Size);
+	SmashFrom = Here;
 	if (bOrbit) { TickOrbit(DeltaSeconds); return; }
 	if (bReturning) { TickReturn(); return; }
 	if (Ability.Perk.PulseRadius > 0.f) TickPulse(DeltaSeconds);

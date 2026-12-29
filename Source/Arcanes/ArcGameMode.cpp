@@ -442,7 +442,7 @@ void AArcGameMode::EndRound()
 	const bool bBossNext = G->Room + 1 == ArcMap::BossRoom;
 	G->MulticastAnnounce(FString::Printf(TEXT("Salle %d terminée"), G->Room + 1), bBossNext ? TEXT("Ramassez le butin : le boss est derrière la porte") : TEXT("Ramassez le butin, puis passez la porte"), FLinearColor(1.f, 0.85f, 0.4f));
 
-	UArcRelicBag::PayAll(GetWorld(), ArcShop::CoinRound);
+	UArcRelicBag::PayAll(GetWorld(), ArcShop::ClearedCoins()); // le reste était dans les caisses et les vases
 
 	// butin : un objet par héros (ou plus, au choix de Benjamin), près de la sortie
 	const int32 N = FMath::Max(1, NumHeroes(false)) * ArcJeu::RoomItems;

@@ -31,8 +31,13 @@ namespace ArcShop
 	constexpr int CoinKill = 0;    // un monstre, quel que soit celui qui l'a battu
 	constexpr int CoinBig = 0;     // un ogre
 	inline int CoinRound = 20;     // une salle terminée
+	inline int CoinBreak = 10;     // dont : cachées dans les caisses et les vases de la salle (donjon). On les perd si on n'y touche pas
 	inline int CoinBoss = 60;      // le maître de l'étage
 	inline int CoinChest = 10;     // le coffre marqué d'un X
+
+	/** Pièces à trouver dans les objets à briser d'une salle, puis pièces reçues quand elle est nettoyée. */
+	inline int HiddenCoins() { return CoinBreak < 0 ? 0 : CoinBreak > CoinRound ? CoinRound : CoinBreak; }
+	inline int ClearedCoins() { return CoinRound - HiddenCoins(); }
 
 	// Un objet qu'on porte déjà se recycle : cinq bottes en double valent à peu près une petite relique.
 	constexpr int RecycleItem = 30;

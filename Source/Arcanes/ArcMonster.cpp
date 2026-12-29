@@ -525,7 +525,7 @@ void AArcMonster::ThinkAI(float Dt)
 	if (D.bRanged && AttackCd <= 0.f)
 	{
 		const FVector Tl = T->GetActorLocation();
-		if (!ArcPack::Clear(AArcArena::Plan(), Pack.Pos, { float(Tl.X), float(Tl.Y) })) AttackCd = 0.2f;
+		if (!ArcPack::Clear(AArcArena::Plan(), Pack.Pos, AArcArena::Foot(Tl))) AttackCd = 0.2f;
 	}
 
 	if (AttackCd <= 0.f && Dist <= D.Range + T->GetSimpleCollisionRadius())
@@ -564,7 +564,7 @@ bool AArcMonster::FillPack()
 	const FArcMonsterDef& D = Own();
 	if (D.Speed <= 0.f || Kind == EArcMonsterKind::Dragon) return false;
 	const FVector L = GetActorLocation();
-	Pack.Pos = { float(L.X), float(L.Y) };
+	Pack.Pos = AArcArena::Foot(L);
 	Pack.Yaw = FMath::DegreesToRadians(float(GetActorRotation().Yaw));
 	Pack.R = D.Radius;
 	Pack.Keep = D.bRanged ? D.Range * 0.7f : D.Range * 0.85f;
@@ -592,7 +592,7 @@ void AArcMonster::Walk(float Dt)
 {
 	const FArcMonsterDef& D = Own();
 	const FVector Here = GetActorLocation();
-	Pack.Pos = { float(Here.X), float(Here.Y) };
+	Pack.Pos = AArcArena::Foot(Here);
 	const ArcMap::FPt Dir = ArcPack::Move(Pack, AArcArena::Plan(), AArcArena::Nav(), Dt);
 
 	// Filet de sécurité : hors de la map, ou sur place depuis 6 s loin de sa place, il revient au point libre voisin.

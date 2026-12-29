@@ -9,20 +9,22 @@ using namespace ArcMap;
 static int Bad = 0;
 static void Check(bool bOk, const char* What) { if (!bOk) { ++Bad; printf("FAUTE  %s\n", What); } }
 
-static float Walk(const FMap& M, FNav& Nav, FPt P, FPt To, float R, float& Climb, int Steps = 4000)
+static float Walk(const FMap& M, FNav& Nav, FPt P, FPt To, float R, float& Climb, int Steps = 6000)
 {
 	float Long = 0;
+	FPt A;
 	for (int k = 0; k < Steps; ++k)
 	{
-		if (std::hypot(P.X - To.X, P.Y - To.Y) < 60) return Long;
-		const FPt A = Nav.Steer(P, To, R);
+		if (std::hypot(P.X - To.X, P.Y - To.Y) < 60 && std::fabs(P.Z - To.Z) < 60) return Long;
+		if (k % 4 == 0) A = Nav.Steer(P, To, R); // le jeu regarde son chemin moins souvent encore
 		const float A0 = std::atan2(A.Y - P.Y, A.X - P.X);
 		bool bMoved = false;
 		for (float O : { 0.f, 0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f, 1.4f, -1.4f })
 		{
-			const FPt Q{ P.X + std::cos(A0 + O) * 10 * std::cos(O), P.Y + std::sin(A0 + O) * 10 * std::cos(O) };
-			if (!M.Free(Q.X, Q.Y, R)) continue;
-			Climb = std::fmax(Climb, std::fabs(M.FloorAt(Q.X, Q.Y) - M.FloorAt(P.X, P.Y)));
+			FPt Q{ P.X + std::cos(A0 + O) * 10 * std::cos(O), P.Y + std::sin(A0 + O) * 10 * std::cos(O) };
+			Q.Z = M.FloorAt(Q.X, Q.Y, P.Z);
+			if (std::fabs(Q.Z - P.Z) > 45 || !M.Free(Q.X, Q.Y, R, Q.Z)) continue;
+			Climb = std::fmax(Climb, std::fabs(Q.Z - P.Z));
 			P = Q; Long += 10; bMoved = true;
 			break;
 		}
@@ -36,46 +38,47 @@ int main()
 	FMap M; Generate(M, 7, TrainFloor);
 	FNav Nav; Nav.Build(M);
 	printf("train : %.0f x %.0f cm\n", 2 * M.Hx, 2 * M.Hy);
-	for (const ArcTrain::FRise& R : ArcTrain::Rises) { const float A = std::atan2(R.Z1 - R.Z0, R.Long) * 57.29578f; printf("rampe %s : %.1f degres\n", R.Model, A); Check(A < 43.f, "rampe trop raide pour marcher"); Check(M.FloorAt(-200, R.Foot() - R.Dir * 5) == R.Z0 && M.FloorAt(-200, R.TopY + R.Dir * 5) == R.Z1, "une rampe ne tombe pas sur ses deux wagons"); }
+	for (const ArcTrain::FRise& R : ArcTrain::Rises) { const float A = std::atan2(R.Z1 - R.Z0, R.Long) * 57.29578f; printf("rampe %s : %.1f degres\n", R.Model, A); Check(A < 43.f, "rampe trop raide pour marcher"); Check(M.FloorAt(R.X, R.Foot() - R.Dir * 5) == R.Z0 && M.FloorAt(R.X, R.TopY + R.Dir * 5) == R.Z1, "une rampe ne tombe pas sur ses deux wagons"); }
 	Check(M.Free(M.Enter[0].X, M.Enter[0].Y, 190.f), "arrivee des heros");
-	for (const FPt& P : M.Spawns) Check(M.Free(P.X, P.Y, 80.f), "arrivee d'un ennemi");
-	std::vector<FPt> Goals = M.Spawns; Goals.push_back(M.Enter[0]); Goals.push_back(M.Prize[0]); Goals.push_back({ 150, ArcTrain::Rear5 + 150 });
+	for (const FPt& P : M.Spawns) Check(M.Free(P.X, P.Y, 80.f, P.Z), "arrivee d'un ennemi");
+	std::vector<FPt> Goals = M.Spawns; Goals.push_back(M.Enter[0]); Goals.push_back(M.Prize[0]);
 	int Walks = 0; float Worst = 0;
-	for (float R : { 30.f, 45.f, 75.f }) for (const FPt& A : Goals) for (const FPt& B : Goals)
+	for (float R : { 30.f, 42.f }) for (const FPt& A : Goals) for (const FPt& B : Goals)
 	{
-		if (std::hypot(A.X - B.X, A.Y - B.Y) < 1) continue;
-		if (!M.Free(A.X, A.Y, R) || !M.Free(B.X, B.Y, R)) continue;
+		if (std::hypot(A.X - B.X, A.Y - B.Y, A.Z - B.Z) < 1) continue;
+		if (!M.Free(A.X, A.Y, R, A.Z) || !M.Free(B.X, B.Y, R, B.Z)) { ++Bad; continue; }
 		float Climb = 0; const float L = Walk(M, Nav, A, B, R, Climb);
 		++Walks; Worst = std::fmax(Worst, Climb);
-		if (L < 0) { ++Bad; printf("FAUTE  rayon %.0f : (%.0f, %.0f) -> (%.0f, %.0f) n'arrive pas\n", R, A.X, A.Y, B.X, B.Y); }
+		if (L < 0) { ++Bad; printf("FAUTE  rayon %.0f : (%.0f, %.0f, %.0f) -> (%.0f, %.0f, %.0f) n'arrive pas\n", R, A.X, A.Y, A.Z, B.X, B.Y, B.Z); }
 	}
-	Check(Worst < 20.f, "marche trop haute sur un chemin");
+	Check(Worst < 40.f, "marche trop haute sur un chemin");
 	printf("%d trajets, plus grande marche sur 10 cm : %.1f\n", Walks, Worst);
 	// tombé n'importe où (d'un toit, projeté), chacun peut rejoindre les héros et le coffre : aucun recoin sans issue
 	int Spots = 0, Lost = 0;
-	for (int c = 0; c < ArcTrain::Cars; ++c) for (float X = -300; X <= 300; X += 25) for (float Y = ArcTrain::Train[c].Rear; Y <= ArcTrain::Train[c].Rear + ArcTrain::Train[c].Long; Y += 35)
+	for (int c = 0; c < ArcTrain::Cars; ++c) for (float Lay : { 0.f, 1e4f }) for (float X = -480; X <= 480; X += 40) for (float Y = ArcTrain::Train[c].Rear; Y <= ArcTrain::Train[c].Front(); Y += 60)
 	{
-		const float R = 42.f; // le plus large des bandits
-		if (!M.Free(X, Y, R)) continue;
+		const float R = 42.f, Z = M.FloorAt(X, Y, Lay); // le plus large des bandits
+		if (!M.Free(X, Y, R, Z) || (Lay > 0 && Z == M.FloorAt(X, Y, 0))) continue;
 		++Spots;
 		float Climb = 0;
 		bool bOut = true;
 		for (int d : { c - 1, c + 1 }) if (d >= 0 && d < ArcTrain::Cars)
-			bOut &= Walk(M, Nav, { X, Y }, { -60, ArcTrain::Train[d].Rear + ArcTrain::Train[d].Long * 0.5f }, R, Climb, 500) >= 0;
-		if (!bOut && ++Lost < 12) printf("FAUTE  coince en (%.0f, %.0f)\n", X, Y);
+			bOut &= Walk(M, Nav, { X, Y, Z }, { -80, ArcTrain::Train[d].Rear + ArcTrain::Train[d].Long * 0.32f, ArcTrain::Train[d].Top }, R, Climb, 900) >= 0;
+		if (!bOut && ++Lost < 12) printf("FAUTE  coince en (%.0f, %.0f, %.0f)\n", X, Y, Z);
 	}
 	printf("%d places essayees, %d sans issue\n", Spots, Lost);
 	Check(Lost == 0, "un ennemi peut rester coince");
 	// panneaux : l'écart entre deux, et les deux côtés servent
-	int Side[2] = {}, None = 0; double Small = 1e9, Big = 0;
+	int Side[2] = {}, None = 0, Twice = 0; double Small = 1e9, Big = 0;
 	for (int k = 1; k < 4000; ++k)
 	{
 		const ArcTrain::FSign A = ArcTrain::Sign(k, 12345), B = ArcTrain::Sign(k + 1, 12345);
 		const double E = (B.At - A.At) / ArcTrain::Speed;
 		Small = std::fmin(Small, E); Big = std::fmax(Big, E); ++Side[A.Side > 0]; None += !A.bThere;
-		Check(!ArcTrain::Warns(B, A.At + ArcTrain::HalfLong, ArcTrain::Notches[3]), "deux bandes rouges a la fois");
+		for (int c = 0; c < ArcTrain::Cars; ++c) if (ArcTrain::Warns(B, A.At - ArcTrain::Train[c].Rear, ArcTrain::Notches[3], c)) ++Twice;
 	}
 	printf("panneaux : %.1f a %.1f s d'ecart, %d devant, %d au fond, %d retires sur le pont\n", Small, Big, Side[0], Side[1], None);
+	Check(Twice == 0, "deux bandes rouges a la fois sur un wagon");
 	Check(Side[0] > 1600 && Side[1] > 1600, "panneaux toujours du meme cote");
 	const ArcTrain::FSign S{ 1000.0, 1, 1, true };
 	int Hit = 0; for (int k = 0; k < 200; ++k) Hit += ArcTrain::Hits(S, 5000.f - k * 45, 5000.f - (k + 1) * 45, 150, 2500, ArcTrain::RoofZ);

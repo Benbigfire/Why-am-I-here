@@ -19,7 +19,7 @@ namespace ArcPack
 		constexpr float MaxIdle = 13.f;    // au plus tard, il finit par remarquer le bruit
 		constexpr float Shout = 480.f;     // il prévient les distraits voisins
 
-		float Gap(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
+		float Gap(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y, A.Z - B.Z); } // Z : l'étage, au train seulement
 		float Wrap(float A) { return std::remainder(A, Turn); }
 		FPt Around(FPt C, float Angle, float D) { return { C.X + std::cos(Angle) * D, C.Y + std::sin(Angle) * D }; }
 		bool Aware(const FBody& B) { return B.T.Mood == EMood::Chasse; }
@@ -179,6 +179,15 @@ namespace ArcPack
 						const float Off = (k + 1) / 2 * 0.3f * (k % 2 ? S.B->T.Side : -S.B->T.Side);
 						const float Tight = k < 5 ? 1.f : 0.7f;
 						const FPt G = Around(P.Pos, A0 + Off, S.Ring * Tight);
+						if (Map.Kind == ArcMap::EKind::Train)
+						{
+							// au même étage que lui, par un sol sans marche ; un tireur peut aussi rester sur le toit voisin, s'il le voit
+							FPt On = G; On.Z = Map.FloorAt(G.X, G.Y, L == &Far ? S.B->Pos.Z : P.Pos.Z);
+							if (!Map.Free(On.X, On.Y, S.B->R + 4.f, On.Z) || (L == &Front && !Map.LineFree(On, P.Pos, 20.f)) || (bShoot && !Clear(Map, On, P.Pos))) continue;
+							S.B->Goal = On;
+							bFound = true;
+							continue;
+						}
 						if (!Map.Free(G.X, G.Y, S.B->R + 6.f) || (bShoot && !Clear(Map, G, P.Pos))) continue;
 						S.B->Goal = G;
 						bFound = true;
@@ -192,6 +201,17 @@ namespace ArcPack
 	bool Clear(const FMap& M, FPt A, FPt B)
 	{
 		const float Dx = B.X - A.X, Dy = B.Y - A.Y, L2 = Dx * Dx + Dy * Dy;
+		if (M.Kind == ArcMap::EKind::Train)
+		{
+			// d'une poitrine à l'autre : les toits et les étages arrêtent un tir
+			const int K = std::max(1, int(std::sqrt(L2) / 60.f));
+			for (int k = 1; k < K; ++k)
+			{
+				const float T = float(k) / K;
+				if (M.Solid(A.X + Dx * T, A.Y + Dy * T, A.Z + (B.Z - A.Z) * T + 95.f)) return false;
+			}
+			return true;
+		}
 		for (const ArcMap::FPost& P : M.Posts)
 		{
 			if (P.H < ArcMap::ShotH) continue;
@@ -237,13 +257,15 @@ namespace ArcPack
 			if (B->T.Mood == EMood::Distrait && std::fmod(B->Idle + B->T.Phase, 3.5f) < Dt)
 			{
 				// petite promenade sans but autour de son arrivée
-				const FPt G = Around(B->Home, B->T.Phase + B->T.Side * B->Idle, 170.f);
-				if (Map.Free(G.X, G.Y, B->R + 10.f)) B->Goal = G;
+				FPt G = Around(B->Home, B->T.Phase + B->T.Side * B->Idle, 170.f);
+				G.Z = B->Home.Z;
+				if (Map.Free(G.X, G.Y, B->R + 10.f, G.Z)) B->Goal = G;
 			}
 		}
 		for (size_t i = 0; i < Pack.size(); ++i) for (size_t j = i + 1; j < Pack.size(); ++j)
 		{
 			FBody& A = *Pack[i]; FBody& B = *Pack[j];
+			if (std::fabs(A.Pos.Z - B.Pos.Z) > 200.f) continue; // l'un au-dessus de l'autre
 			const float Dx = A.Pos.X - B.Pos.X, Dy = A.Pos.Y - B.Pos.Y, Want = A.R + B.R + Elbow;
 			if (std::fabs(Dx) >= Want || std::fabs(Dy) >= Want) continue;
 			const float D = std::hypot(Dx, Dy);
@@ -294,7 +316,7 @@ namespace ArcPack
 					{
 						// chacun sa file dans la largeur du passage
 						const float Off = B.T.Lane * std::min(110.f, L * 0.35f);
-						const FPt Q{ B.Aim.X - (B.Aim.Y - B.Pos.Y) / L * Off, B.Aim.Y + (B.Aim.X - B.Pos.X) / L * Off };
+						const FPt Q{ B.Aim.X - (B.Aim.Y - B.Pos.Y) / L * Off, B.Aim.Y + (B.Aim.X - B.Pos.X) / L * Off, B.Aim.Z };
 						if (Map.LineFree(B.Pos, Q, B.R)) B.Aim = Q;
 					}
 				}

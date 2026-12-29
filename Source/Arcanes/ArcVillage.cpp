@@ -20,6 +20,7 @@ namespace
 {
 	constexpr float TrainFrom = -15000.f;   // il arrive par la gauche, le nez vers la droite
 	constexpr float TrainTime = 8.f;
+	constexpr float PipeCar = ArcTrain::Coach * 0.5f + ArcTrain::LocoY - ArcTrain::HalfLong; // la locomotive, depuis le milieu de la voiture à quai
 	constexpr int32 VillagePuffs = 7;
 	constexpr float TumbleEnd = 1700.f;     // au-delà des façades
 	constexpr float BirdScare = 1500.f;
@@ -61,8 +62,11 @@ void UArcVillage::BuildTrain()
 	using namespace ArcVillage;
 	Train = Hook(this, FVector(RailX, TrainFrom, RailZ), 0.f);
 	struct FCar { const TCHAR* Model; float Y; };
-	const FCar Cars[] = { { TEXT("train_voiture_fermee"), 0.f }, { TEXT("train_wagon_plat"), -1090.f }, { TEXT("train_wagon_foin"), -2090.f },
-		{ TEXT("train_wagon_prison"), -3180.f }, { TEXT("train_tender"), 900.f }, { TEXT("train_locomotive"), 1537.f } };
+	// la voiture fermée s'arrête au milieu du quai ; le reste suit les écarts du vrai train
+	constexpr float Nose = ArcTrain::Coach * 0.5f, Half = ArcTrain::Flat * 0.5f;
+	constexpr float First = -Nose - ArcTrain::Gap - Half, Second = First - ArcTrain::Flat - ArcTrain::Gap;
+	const FCar Cars[] = { { TEXT("train_voiture_fermee"), 0.f }, { TEXT("train_wagon_plat"), First }, { TEXT("train_wagon_foin"), Second },
+		{ TEXT("train_wagon_prison"), Second - Half - ArcTrain::Gap - Nose }, { TEXT("train_tender"), Nose + ArcTrain::TenderY - ArcTrain::HalfLong }, { TEXT("train_locomotive"), PipeCar } };
 	for (const FCar& C : Cars)
 	{
 		if (UArcModel* M = UArcModel::Build(GetOwner(), Hook(Train, FVector(0.f, C.Y, 0.f), 90.f), C.Model, ArcTrain::Size)) Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
@@ -113,7 +117,7 @@ void UArcVillage::MoveTrain(float Dt)
 	for (int32 i = 0; i < Smoke.Num(); ++i)
 	{
 		const float K = FMath::Frac(Time / 3.f + float(i) / VillagePuffs);
-		Smoke[i]->SetRelativeLocation(FVector(300.f * K * K + 60.f * FMath::Sin(i * 2.4f) * K, 1537.f + 1.98f * ArcTrain::Metre - 1900.f * Pace * K, 5.f * ArcTrain::Metre + 240.f * Life * K));
+		Smoke[i]->SetRelativeLocation(FVector(300.f * K * K + 60.f * FMath::Sin(i * 2.4f) * K, PipeCar + 1.98f * ArcTrain::LocoSize * ArcTrain::Metre - 1900.f * Pace * K, 5.f * ArcTrain::LocoSize * ArcTrain::Metre + 240.f * Life * K));
 		Smoke[i]->SetRelativeRotation(FRotator(0.f, i * 77.f + 90.f * K, 0.f));
 		Smoke[i]->SetRelativeScale3D(FVector(FMath::Max(0.02f, 1.7f * FMath::Sin(PI * FMath::Pow(K, 0.6f)))));
 	}

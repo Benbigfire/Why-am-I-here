@@ -366,6 +366,10 @@ public:
 	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Pièces pour une salle terminée", ClampMin = "0", ClampMax = "1000"))
 	int32 PiecesSalle = 20;
 
+	/** Valeur de départ : 10. Elles font partie des pièces de la salle : on les perd si on ne brise rien. */
+	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Dont : pièces cachées dans les caisses et les vases", ClampMin = "0", ClampMax = "1000"))
+	int32 PiecesCaisses = 10;
+
 	/** Valeur de départ : 60. */
 	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Pièces pour un boss battu", ClampMin = "0", ClampMax = "1000"))
 	int32 PiecesBoss = 60;
@@ -389,6 +393,18 @@ public:
 	/** Valeur de départ : 90. */
 	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Dégâts d'une dynamite renvoyée", ClampMin = "0", ClampMax = "1000"))
 	float DegatsRenvoi = 90.f;
+
+	/** Pour un joueur seul. Valeur de départ : 260. */
+	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Vie du chariot des bandits", ClampMin = "1", ClampMax = "10000"))
+	float VieChariot = 260.f;
+
+	/** Il est en bois. 1 : le feu ne lui fait rien de plus. Valeur de départ : 2. */
+	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Le feu fait au chariot autant de fois plus de dégâts", ClampMin = "0", ClampMax = "10"))
+	float FeuChariot = 2.f;
+
+	/** Les autres tombent avec lui. Valeur de départ : 50 %. */
+	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Chariot détruit : chance de chaque passager de sauter à bord", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
+	float SautChariot = 50.f;
 
 protected:
 	virtual FString Aide() const override { return TEXT("Ennemis, héros et récompenses. Les ennemis déjà là gardent leurs valeurs : le changement se voit à partir des suivants."); }

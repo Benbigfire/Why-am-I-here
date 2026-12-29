@@ -89,6 +89,7 @@ void AArcHUD::AddWorldText(const FVector& Loc, const FString& Text, const FLinea
 	for (FFloat& F : Floats)
 	{
 		if (F.Sum > 0.f || F.Age > 0.6f || !F.Text.IsNumeric() || F.Text.StartsWith(TEXT("+")) != Text.StartsWith(TEXT("+")) || FVector::Dist2D(F.Loc, Loc) > 130.f) continue;
+		if (Text.StartsWith(TEXT("+")) && !F.Color.Equals(Color, 0.05f)) continue; // des pièces ne s'ajoutent pas à des soins
 		const int32 Sum = FCString::Atoi(*F.Text) + FCString::Atoi(*Text);
 		F.Text = Text.StartsWith(TEXT("+")) ? FString::Printf(TEXT("+%d"), Sum) : FString::FromInt(Sum);
 		F.bBig |= bBig || Sum >= 40;

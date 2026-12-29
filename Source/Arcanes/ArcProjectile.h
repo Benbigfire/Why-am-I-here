@@ -99,6 +99,10 @@ public:
 	UPROPERTY(Replicated)
 	bool bOrbit = false;
 
+	/** Parti vers un cavalier ou un chariot, à côté du train : le bord des wagons ne l'arrête pas. */
+	UPROPERTY(Replicated)
+	bool bPastDecor = false;
+
 private:
 	UFUNCTION()
 	void OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
@@ -113,6 +117,7 @@ private:
 	/** Fin du vol d'un projectile qui revient. Rend faux s'il ne revient pas. */
 	bool TurnBack();
 	void TickReturn();
+	FVector SmashFrom = FVector::ZeroVector; // où il était à l'image d'avant : un tir rapide ne saute pas par-dessus une caisse
 	void TickOrbit(float Dt);
 	void TickPulse(float Dt);
 	void BuildLook();

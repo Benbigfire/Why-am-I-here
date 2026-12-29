@@ -1,10 +1,12 @@
 #include "ArcMapCore.h"
+#include "ArcCasseCore.h"
 #include "ArcIntroCore.h"
 #include "ArcTrainCore.h"
 #include "ArcVillageCore.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <initializer_list>
 #include <queue>
 
@@ -14,6 +16,7 @@ namespace ArcMap
 	{
 		constexpr float Pi = 3.14159265f;
 		constexpr float NavR = 78.f; // la grille des chemins laisse passer l'ogre (75)
+		constexpr float TrainNavR = 46.f; // au train, le plus large des bandits fait 42
 
 		/** Tirage au sort identique sur toutes les machines. */
 		struct FRng
@@ -27,7 +30,7 @@ namespace ArcMap
 			bool Chance(float P) { return F() < P; }
 		};
 
-		float Dist(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
+		float Dist(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y, A.Z - B.Z); } // Z : 0 partout sauf au train
 		FPt Mid(int i, int j) { return { (i + 0.5f) * Cell - Half, (j + 0.5f) * Cell - Half }; }
 		bool In(int i, int j) { return i >= 0 && j >= 0 && i < N && j < N; }
 
@@ -242,6 +245,7 @@ namespace ArcMap
 			void Stones();
 			void Dressing();
 			void Spawning();
+			void Alive(unsigned Seed);
 			bool Valid() const;
 			bool Linked() const;
 		};
@@ -973,6 +977,87 @@ namespace ArcMap
 			}
 		}
 
+		/** Ce qui rend l'étage vivant : objets à briser, cages, étrons. Tirage à part : le reste de la map ne change pas. */
+		void FBuilder::Alive(unsigned Seed)
+		{
+			using namespace ArcCasse;
+			FRng Q(Seed + 77u);
+			auto Clear = [&](FPt P, float Rad)
+			{
+				if (Kept(P, Rad) || !Dry(P, Rad + 12) || !M.Free(P.X, P.Y, Rad + 2) || Hides(P, Rad + 45)) return false;
+				for (const FItem& I : M.Items)
+				{
+					// le pavage et les grands murs ne gênent pas
+					const char* Flat[] = { "pave", "dalle", "planche", "marche", "mur", "tapis", "herbe", "mousse", "nuage", "ecume" };
+					bool bFlat = false;
+					for (const char* F : Flat) bFlat |= std::strncmp(I.Name, F, std::strlen(F)) == 0;
+					if (!bFlat && I.Z < Zed(P) + 60 && Dist({ I.X, I.Y }, P) < Rad + 38) return false;
+				}
+				for (const FBreak& B : M.Breaks) if (Dist({ B.X, B.Y }, P) < Of(B.Kind).R + Rad + 6) return false;
+				return true;
+			};
+			const ArcCasse::EKind Two[5][2] = { { Caisse, Tonneau }, { Urne, Vase }, { Caisse, Tonneau }, { Vase, Vase }, { Caisse, Vase } };
+			for (int Room = 0; Room < Fights; ++Room)
+			{
+				// deux ou trois petits groupes le long des murs, chacun d'un côté différent si possible
+				const size_t First = M.Breaks.size();
+				int Last = -1;
+				for (int t = 0; t < 400 && M.Breaks.size() < First + 5; ++t)
+				{
+					const int Side = Q.I(Fond, Droite), Left = int(First + 5 - M.Breaks.size()), Want = std::min(Left, t < 250 ? (Left == 4 ? 2 : Q.I(2, 3)) : 1);
+					if (Side == Last && t < 200) continue;
+					FPt In;
+					const FPt W = OnWall(Room, Side, Q.F(), In), Along{ -In.Y, In.X };
+					std::vector<FBreak> New;
+					for (int k = 0; k < Want; ++k)
+					{
+						const int Kind = Two[int(M.Kind)][Q.Chance(0.4f)];
+						const float Rad = Of(Kind).R;
+						const FPt P = Add(Add(W, Along, (k - (Want - 1) * 0.5f) * 124.f), In, Rad + 12 + Q.R(0, 14));
+						if (M.RoomAt(P.X, P.Y) != Room || !Clear(P, Rad)) break;
+						// jamais là où un monstre apparaît
+						bool bSpawn = false;
+						for (const FPt& S : M.Spawns) bSpawn |= Dist(S, P) < Rad + 120;
+						if (bSpawn) break;
+						New.push_back({ P.X, P.Y, Zed(P), 180 + Q.R(-28, 28), Kind }); // tournés vers la caméra
+					}
+					if (int(New.size()) < Want) continue;
+					M.Breaks.insert(M.Breaks.end(), New.begin(), New.end());
+					Last = Side;
+				}
+			}
+			// Cages : contre le mur du fond, au-dessus des têtes. Derrière elles, il n'y a que le mur.
+			const int Cages[5] = { 1, 3, 1, 0, 0 };
+			for (int Room = 0; Room < Fights; ++Room) for (int n = 0, t = 0; n < Cages[int(M.Kind)] && t < 200; ++t)
+			{
+				FPt In;
+				const FPt W = OnWall(Room, Fond, Q.R(0.08f, 0.92f), In), P = Add(W, In, 92);
+				if (M.OuterGap(P.X, P.Y) < 80 || Hides(W, 200)) continue;
+				bool bNear = false;
+				for (const FGate& G : M.Gates) bNear |= Dist(G.P, P) < 330; // la porte reste bien visible
+				for (const FHang& H : M.Hangs) bNear |= Dist({ H.X, H.Y }, P) < 420;
+				for (const FItem& I : M.Items) bNear |= I.SZ > 0 && std::strncmp(I.Name, "mur", 3) != 0 && std::strncmp(I.Name, "pave", 4) != 0 && std::strncmp(I.Name, "dalle", 5) != 0 && Dist({ I.X, I.Y }, P) < 130;
+				for (const FPost& O : M.Posts) bNear |= Dist({ O.X, O.Y }, P) < O.R + 110; // ni au-dessus d'un brasero, ni devant un meuble haut
+				if (bNear) continue;
+				const float S = Q.R(1.35f, 1.55f), Low = 190.f + 70.f * Q.F();
+				M.Hangs.push_back({ P.X, P.Y, Zed(P) + Low + (CageTall + CageH) * S, 180 + Q.R(-35, 35), S, 1 + (n + Room) % 2 });
+				++n;
+			}
+			// Étage 2 : des étrons un peu partout, surtout au pied des murs, et des mouches sur certains
+			if (M.Kind != EKind::Crypte) return;
+			for (int Room = 0; Room <= BossRoom; ++Room) for (int n = 0, t = 0; n < 7 && t < 500; ++t)
+			{
+				const FRect& B = M.Box[Room];
+				const float X = Q.R(B.X0, B.X1);
+				const FPt P{ X, Q.R(B.Y0, B.Y1) };
+				if (M.WallGap(P.X, P.Y) > (n < 5 ? 260.f : 520.f) || !Clear(P, 24.f)) continue;
+				const char* Names[] = { "etron_1", "etron_2", "etron_3" };
+				Put(Names[n % 3], P, 0, Q.R(0, 360), Q.R(1.f, 1.45f));
+				if (n % 3 == 0) M.Flies.push_back(P);
+				++n;
+			}
+		}
+
 		bool FBuilder::Valid() const
 		{
 			int Land[Rooms] = {}, Relay[Rooms] = {}, Fire[Rooms] = {}, Pile = 0;
@@ -1062,8 +1147,32 @@ namespace ArcMap
 		return Out;
 	}
 
-	float FMap::FloorAt(float X, float Y) const
+	bool FMap::Aboard(float X, float Y) const
 	{
+		return (std::abs(X) <= Hx && std::abs(Y) <= Hy) || (bQuay && X > 0 && X <= Hx + ArcTrain::QuayDeep && std::abs(Y - QuayY) <= ArcTrain::QuayHalf);
+	}
+
+	bool FMap::Solid(float X, float Y, float Z) const
+	{
+		if (Z < FloorAt(X, Y, -1e9f)) return true;
+		for (const FRect& D : Decks) if (X > D.X0 && X < D.X1 && Y > D.Y0 && Y < D.Y1 && Z < D.Z && Z > D.Z - ArcTrain::DeckThick) return true;
+		return false;
+	}
+
+	float FMap::FloorAt(float X, float Y, float Z) const
+	{
+		if (Kind == EKind::Train)
+		{
+			if (X > Hx) return 0.f; // le quai
+			float Best = LevelAt(X, Y);
+			for (const FRamp& P : Ramps)
+			{
+				const float T = (Y - P.Foot.Y) * P.Dir.Y;
+				if (T > 0 && T < P.Len + P.Flat && std::abs(X - P.Foot.X) < P.Side) Best = std::max(Best, P.Z0 + (P.Z1 - P.Z0) * std::min(1.f, T / P.Len));
+			}
+			for (const FRect& D : Decks) if (D.Z <= Z + 60.f && X > D.X0 && X < D.X1 + 1 && Y > D.Y0 && Y < D.Y1) Best = std::max(Best, D.Z);
+			return Best;
+		}
 		for (const FRamp& P : Ramps)
 		{
 			const float Dx = X - P.Foot.X, Dy = Y - P.Foot.Y, T = Dx * P.Dir.X + Dy * P.Dir.Y;
@@ -1081,6 +1190,7 @@ namespace ArcMap
 
 	ECell FMap::At(float X, float Y) const
 	{
+		if (Kind == EKind::Train) return Aboard(X, Y) ? ECell::Sol : ECell::Vide;
 		if (OuterGap(X, Y) < 0) return ECell::Vide;
 		const int i = int(std::floor((X + Half) / Cell)), j = int(std::floor((Y + Half) / Cell));
 		return In(i, j) ? Cells[i][j] : ECell::Vide;
@@ -1089,6 +1199,7 @@ namespace ArcMap
 	float FMap::OuterGap(float X, float Y) const
 	{
 		X = std::abs(X); Y = std::abs(Y);
+		if (Kind == EKind::Train) return std::min(Hx - X, Hy - Y);
 		return std::min({ Hx - X, Hy - Y, (Hx + Hy - Cut - X - Y) * 0.70711f });
 	}
 
@@ -1099,8 +1210,27 @@ namespace ArcMap
 		return Best;
 	}
 
-	bool FMap::Free(float X, float Y, float R) const
+	bool FMap::Free(float X, float Y, float R, float Z) const
 	{
+		if (Kind == EKind::Train)
+		{
+			if (!Aboard(X, Y)) return false;
+			const float F = FloorAt(X, Y, Z);
+			for (const FPost& P : Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + R && std::abs(FloorAt(P.X, P.Y, 0) - F) < 150.f) return false;
+			// une rampe se prend par le bout, jamais par le flanc
+			for (const FRamp& P : Ramps)
+			{
+				const float T = (Y - P.Foot.Y) * P.Dir.Y;
+				if (T > 12.f && T < P.Len && F < P.Z1 + 1 && std::abs(std::abs(X - P.Foot.X) - P.Side) < R) return false;
+			}
+			// tout autour du corps, du sol à peu près à la même hauteur : ni le vide, ni la paroi d'un wagon plus haut
+			for (int a = 0; a < 8; ++a)
+			{
+				const float Dx = R * std::cos(a * 0.785398f), Dy = R * std::sin(a * 0.785398f);
+				if (!Aboard(X + Dx, Y + Dy) || std::abs(FloorAt(X + Dx, Y + Dy, F) - F) > 0.92f * R + 6.f) return false;
+			}
+			return true;
+		}
 		if (OuterGap(X, Y) < R) return false;
 		if (Kind == EKind::Village && At(X, Y) == ECell::Vide) return false; // entre les bâtiments, il n'y a rien où marcher
 		for (const FPost& P : Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + R) return false;
@@ -1114,6 +1244,19 @@ namespace ArcMap
 
 	FPt FMap::Safe(FPt P, float R) const
 	{
+		if (Kind == EKind::Train)
+		{
+			P.Z = FloorAt(P.X, P.Y, P.Z);
+			if (Free(P.X, P.Y, R, P.Z)) return P;
+			FPt Best = Hero; float BestD = 1e18f;
+			const float Y0 = std::min(Hy, std::max(-Hy, P.Y));
+			for (float X = -Hx + 20; X < Hx + (bQuay ? ArcTrain::QuayDeep : 0.f); X += 40) for (float Y = std::max(-Hy, Y0 - 1000) + 20; Y < std::min(Hy, Y0 + 1000); Y += 40) for (float Z : { 0.f, 1e4f })
+			{
+				const float F = FloorAt(X, Y, Z), D = (X - P.X) * (X - P.X) + (Y - P.Y) * (Y - P.Y) + 2.f * (F - P.Z) * (F - P.Z);
+				if (D < BestD && Free(X, Y, R, F)) { BestD = D; Best = { X, Y, F }; }
+			}
+			return Best;
+		}
 		if (Free(P.X, P.Y, R) && (Only < 0 || RoomAt(P.X, P.Y) == Only)) return P;
 		FPt Best = Only >= 0 ? Enter[Only] : Hero; float BestD = 1e18f;
 		for (float X = -Half + 25; X < Half; X += 50) for (float Y = -Half + 25; Y < Half; Y += 50)
@@ -1126,7 +1269,19 @@ namespace ArcMap
 
 	bool FMap::LineFree(FPt A, FPt B, float R) const
 	{
-		const int K = std::max(1, int(std::ceil(Dist(A, B) / 30.f)));
+		const int K = std::max(1, int(std::ceil(std::hypot(B.X - A.X, B.Y - A.Y) / 30.f)));
+		if (Kind == EKind::Train)
+		{
+			float Z = FloorAt(A.X, A.Y, A.Z);
+			const int L = 2 * K; // tous les 15 cm : sinon on saute le flanc d'une rampe
+			for (int k = 1; k <= L; ++k)
+			{
+				const float T = float(k) / L, X = A.X + (B.X - A.X) * T, Y = A.Y + (B.Y - A.Y) * T, F = FloorAt(X, Y, Z);
+				if (std::abs(F - Z) > 22.f || !Free(X, Y, R, F)) return false;
+				Z = F;
+			}
+			return std::abs(FloorAt(B.X, B.Y, B.Z) - Z) < 60.f;
+		}
 		for (int k = 1; k <= K; ++k)
 		{
 			const float T = float(k) / K;
@@ -1141,46 +1296,44 @@ namespace ArcMap
 		using namespace ArcTrain;
 		M.Kind = EKind::Train;
 		M.Hx = HalfWide; M.Hy = HalfLong;
-		for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
-		{
-			const FPt P = Mid(i, j);
-			M.Cells[i][j] = std::abs(P.X) < HalfWide + Cell * 0.5f && std::abs(P.Y) < HalfLong + Cell * 0.5f ? ECell::Sol : ECell::Vide; // At coupe au bord exact
-		}
+		for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) M.Cells[i][j] = ECell::Vide; // At n'en a pas besoin ici : le train dépasse la grille
 		const FRect All{ -HalfWide, HalfWide, -HalfLong, HalfLong, 0 };
 		for (FRect& B : M.Box) B = All;
 		for (int k = 0; k < Cars; ++k)
 		{
 			// entre deux wagons, le plus bas va jusqu'au pied du plus haut
 			const float Y0 = k ? M.Ground.back().Y1 : -HalfLong;
-			const float Y1 = k + 1 == Cars ? HalfLong : Train[k + 1].Top > Train[k].Top ? Train[k + 1].Rear : Train[k].Rear + Train[k].Long;
+			const float Y1 = k + 1 == Cars ? HalfLong : Train[k + 1].Top > Train[k].Top ? Train[k + 1].Rear : Train[k].Front();
 			M.Ground.push_back({ -HalfWide, HalfWide, Y0, Y1, Train[k].Top });
+			if (!Train[k].bDeck) continue;
+			// l'étage d'une galerie ; il rejoint le haut wagon voisin par-dessus le vide
+			const bool bBack = k > 0 && Train[k - 1].High(), bAhead = k + 1 < Cars && Train[k + 1].bDeck;
+			M.Decks.push_back({ DeckX, HalfWide, bBack && !Train[k - 1].bDeck ? Train[k - 1].Front() : Train[k].Rear, bAhead ? Train[k + 1].Rear + 1 : Train[k].Front(), RoofZ });
 		}
-		for (const FRise& R : Rises)
-		{
-			M.Ramps.push_back({ { RampX, R.Foot() }, { 0, R.Dir }, R.Long, RampHalf, R.Z0, R.Z1, 2.f });
-			const float Side = RampX - RampHalf;
-			// pour les chemins seulement : on ne monte que par la rampe. Un héros, lui, peut sauter du toit (ArcArena ne pose pas ces murs)
-			M.Inner.push_back({ { Side, R.Foot() }, { Side, R.TopY }, 6.f, 0.f, 0.f });
-			M.Inner.push_back({ { -HalfWide, R.TopY }, { Side, R.TopY }, 6.f, 0.f, 0.f });
-		}
+		for (const FRise& R : Rises) M.Ramps.push_back({ { R.X, R.Foot() }, { 0, R.Dir }, R.Long, RampHalf, R.Z0, R.Z1, 2.f });
 		// le vide autour : une barrière qui n'arrête que les personnages
+		M.Rim.push_back({ { -HalfWide - WallT, 0 }, 0, 60, 2 * HalfLong + 4 * WallT, 0, 0, false }); // du côté du fond, elle s'ouvre en gare : ArcArena la pose par morceaux
 		for (int s = -1; s <= 1; s += 2)
 		{
-			M.Rim.push_back({ { s * (HalfWide + WallT), 0 }, 0, 60, 2 * HalfLong + 4 * WallT, 0, 0, false });
 			M.Rim.push_back({ { 0, s * (HalfLong + WallT) }, 90, 60, 2 * HalfWide + 4 * WallT, 0, 0, false });
 		}
 		M.Posts.push_back({ VaultX, VaultY, VaultR, 100 }); // le coffre-fort : on tire par-dessus
-		M.Posts.push_back({ 255, Rear1 + 90, 60, 100 });    // une caisse de dynamite à la queue du train
+		M.Posts.push_back({ -400, Rear(1) + 90, 60, 100 }); // une caisse de dynamite à la queue du train
 		M.Posts.push_back({ LeverX, LeverY, 40, 90 });      // le levier du poste de conduite
 
-		const FPt In{ 0, Rear1 + 330 };
+		const FPt In{ 0, Rear(1) + 420 }, Loot{ -60, VaultY + 260 };
 		for (FPt& P : M.Enter) P = In;
-		for (FPt& P : M.Prize) P = { -120, VaultY + 330 };
-		for (FGate& G : M.Gates) { G.P = { HalfWide, VaultY + 330 }; G.Yaw = 180; G.Z = 0; G.Front = { -120, VaultY + 330 }; }
+		for (FPt& P : M.Prize) P = Loot;
+		for (FGate& G : M.Gates) { G.P = { HalfWide, Loot.Y }; G.Yaw = 180; G.Z = 0; G.Front = Loot; }
 		M.Hero = In;
-		M.Loot = M.Chest = M.Stairs = M.Exit = M.Boss = M.Pool = { -120, VaultY + 330 };
-		for (const FPt& P : { FPt{ -50, Rear2 + 300 }, FPt{ -100, Rear2 + 700 }, FPt{ 0, Rear3 + 300 }, FPt{ 0, Rear3 + 800 }, FPt{ -100, Rear4 + 500 }, FPt{ -120, Rear4 + 750 },
-			FPt{ -50, Rear5 + 250 }, FPt{ -100, Rear5 + 650 }, FPt{ 0, Rear6 + 300 }, FPt{ -50, Rear6 + 800 } }) M.Spawns.push_back(P);
+		M.Loot = M.Chest = M.Stairs = M.Exit = M.Boss = M.Pool = Loot;
+		// deux arrivées par wagon, et une à l'étage de chaque galerie : le mode de jeu choisit parmi celles qui sont près du groupe
+		for (const FCar& C : Train)
+		{
+			for (float K : { 0.32f, 0.72f }) M.Spawns.push_back({ -80, C.Rear + C.Long * K, C.Top });
+			if (C.bDeck) M.Spawns.push_back({ 230, C.Rear + C.Long * 0.5f, RoofZ });
+		}
+		for (FPt& P : M.Spawns) P = M.Safe(P, 80.f);
 	}
 
 	void Generate(FMap& Out, unsigned Seed, int Floor)
@@ -1212,6 +1365,7 @@ namespace ArcMap
 			B.Dressing();
 			B.Spawning();
 			if (!B.Valid()) continue;
+			B.Alive(Seed * 7919u + unsigned(Floor) * 104729u);
 			// au premier étage, l'intro doit pouvoir filmer les trois premiers tas de face, sans rien devant
 			bool bFilm = true;
 			if (Floor > 1) return;
@@ -1224,19 +1378,57 @@ namespace ArcMap
 	// Chemins
 	// --------------------------------------------------------------------------------------------
 
+	FPt FNav::Place(int I) const
+	{
+		const int K = I % (Nx * Ny);
+		FPt P{ X0 + (K / Ny + 0.5f) * Step, Y0 + (K % Ny + 0.5f) * Step };
+		if (M && M->Kind == EKind::Train) P.Z = M->FloorAt(P.X, P.Y, I < Nx * Ny ? 0.f : 1e4f);
+		return P;
+	}
+
 	void FNav::Build(const FMap& Map)
 	{
 		M = &Map;
-		Open.assign(G * G, 0);
-		for (int a = 0; a < G * G; ++a) { const FPt P = Center(a); Open[a] = Map.Free(P.X, P.Y, NavR); }
+		const bool bTrain = Map.Kind == EKind::Train;
+		Nx = Ny = N; Nl = 1; Step = Cell; X0 = Y0 = -Half;
+		if (bTrain)
+		{
+			Step = 80.f; Nl = 2;
+			X0 = -Map.Hx; Y0 = -Map.Hy;
+			Nx = int(2 * Map.Hx / Step); Ny = int(2 * Map.Hy / Step);
+		}
+		Open.assign(Num(), 0);
+		Spots.resize(Num());
+		for (int a = 0; a < Num(); ++a) Spots[a] = Place(a);
+		Links.assign(bTrain ? Num() : 0, 0);
+		for (int a = 0; a < Num(); ++a)
+		{
+			const FPt P = Center(a);
+			Open[a] = Map.Free(P.X, P.Y, bTrain ? TrainNavR : NavR, P.Z) && (a < Nx * Ny || P.Z > Map.FloorAt(P.X, P.Y, 0.f) + 1.f); // l'étage du dessus n'a de cases que là où il existe
+		}
+		if (bTrain) for (int l = 0; l < 2; ++l) for (int i = 0; i < Nx; ++i) for (int j = 0; j < Ny; ++j)
+		{
+			const int F = l * Nx * Ny + i * Ny + j;
+			if (Open[F]) for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b) for (int t = 0; t < 2; ++t)
+			{
+				const int x = i + a, y = j + b, T = t * Nx * Ny + x * Ny + y;
+				if ((a || b) && x >= 0 && y >= 0 && x < Nx && y < Ny && Open[T] && Map.LineFree(Center(F), Center(T), TrainNavR)) Links[F] |= 1u << (((a + 1) * 3 + b + 1) * 2 + t);
+			}
+		}
 		for (FField& F : Cache) F = FField();
 		Clock = 0;
+	}
+
+	bool FNav::Joined(int From, int To, int A, int B) const
+	{
+		// From est la case d'où l'on vient dans le calcul, donc celle où l'on ira : les liens valent dans les deux sens
+		return Links.empty() || (Links[From] >> (((A + 1) * 3 + B + 1) * 2 + (To >= Nx * Ny ? 1 : 0)) & 1u);
 	}
 
 	int FNav::Nearest(FPt P) const
 	{
 		int Best = -1; float BestD = 1e18f;
-		for (int a = 0; a < G * G; ++a)
+		for (int a = 0; a < Num(); ++a)
 		{
 			if (!Open[a]) continue;
 			const float D = Dist(Center(a), P);
@@ -1253,8 +1445,8 @@ namespace ArcMap
 			if (F.Goal == Goal) { F.Used = ++Clock; return F; }
 			if (F.Used < Old->Used) Old = &F;
 		}
-		Old->Goal = Goal; Old->Used = ++Clock; Old->Next.assign(G * G, -1);
-		std::vector<float> D(G * G, 1e9f);
+		Old->Goal = Goal; Old->Used = ++Clock; Old->Next.assign(Num(), -1);
+		std::vector<float> D(Num(), 1e9f);
 		using QE = std::pair<float, int>;
 		std::priority_queue<QE, std::vector<QE>, std::greater<QE>> Q;
 		D[Goal] = 0; Old->Next[Goal] = short(Goal); Q.push({ 0.f, Goal });
@@ -1262,14 +1454,14 @@ namespace ArcMap
 		{
 			const QE T = Q.top(); Q.pop();
 			if (T.first > D[T.second]) continue;
-			const int i = T.second / G, j = T.second % G;
-			for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b)
+			const int Flat = T.second % (Nx * Ny), i = Flat / Ny, j = Flat % Ny;
+			for (int l = 0; l < Nl; ++l) for (int a = -1; a <= 1; ++a) for (int b = -1; b <= 1; ++b)
 			{
-				const int x = i + a, y = j + b;
-				if ((!a && !b) || x < 0 || y < 0 || x >= G || y >= G || !Open[x * G + y]) continue;
-				if (a && b && (!Open[i * G + y] || !Open[x * G + j])) continue;
+				const int x = i + a, y = j + b, To = l * Nx * Ny + x * Ny + y;
+				if ((!a && !b) || x < 0 || y < 0 || x >= Nx || y >= Ny || !Open[To] || !Joined(T.second, To, a, b)) continue;
+				if (Links.empty() && a && b && (!Open[i * Ny + y] || !Open[x * Ny + j])) continue;
 				const float Nd = T.first + (a && b ? 1.4142f : 1.f);
-				if (Nd < D[x * G + y]) { D[x * G + y] = Nd; Old->Next[x * G + y] = short(T.second); Q.push({ Nd, x * G + y }); }
+				if (Nd < D[To]) { D[To] = Nd; Old->Next[To] = short(T.second); Q.push({ Nd, To }); }
 			}
 		}
 		return *Old;
@@ -1285,18 +1477,22 @@ namespace ArcMap
 		{
 			// cible tapie derrière un brasero : on vise une case d'où on la voit vraiment
 			float BestD = 1e18f;
-			for (int a = 0; a < G * G; ++a)
+			for (int a = 0; a < Num(); ++a)
 			{
 				const float D = Dist(Center(a), To);
 				if (Open[a] && D < BestD && D < 500.f && M->LineFree(Center(a), To, 25.f)) { BestD = D; Goal = a; }
 			}
 		}
-		if (Dist(From, Center(Goal)) < 60.f || (Dist(From, Center(Goal)) < 200.f && Dist(From, To) < Dist(Center(Goal), To))) return To; // arrivé au bout du chemin : le reste se fait en glissant
+		if (M->Kind == EKind::Train)
+		{
+			if (Dist(From, Center(Goal)) < 15.f) return To;
+		}
+		else if (Dist(From, Center(Goal)) < 60.f || (Dist(From, Center(Goal)) < 200.f && Dist(From, To) < Dist(Center(Goal), To))) return To; // arrivé au bout du chemin : le reste se fait en glissant
 		if (!M->LineFree(From, Center(Start), Radius))
 		{
 			// coincé contre une caisse ou un mur : on rejoint d'abord la case la plus proche que l'on voit
 			float BestD = 1e18f;
-			for (int a = 0; a < G * G; ++a)
+			for (int a = 0; a < Num(); ++a)
 			{
 				const float D = Dist(Center(a), From);
 				if (Open[a] && D < BestD && D < 500.f && M->LineFree(From, Center(a), Radius - 6.f)) { BestD = D; Start = a; }

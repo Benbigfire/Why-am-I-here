@@ -87,18 +87,27 @@ bool UArcRelicBag::IsReady(FName Id) const
 // Pièces et achat
 // ------------------------------------------------------------------------------------------------
 
-void UArcRelicBag::AddGold(int32 Amount)
+int32 UArcRelicBag::AddGold(int32 Amount)
 {
 	Earned += Amount;
 	Change += Amount * (Has(TEXT("Tirelire")) ? 1.15f : 1.f);
 	const int32 Whole = FMath::FloorToInt32(Change);
 	Change -= Whole;
 	Gold += Whole;
+	return Whole;
 }
 
 void UArcRelicBag::PayAll(const UWorld* W, int32 Amount)
 {
-	for (TActorIterator<AArcHero> It(W); It; ++It) It->GetRelics()->AddGold(Amount);
+	if (Amount <= 0) return;
+	AArcGameState* G = ArcRules::GS(W);
+	for (TActorIterator<AArcHero> It(W); It; ++It)
+	{
+		const int32 Got = It->GetRelics()->AddGold(Amount);
+		// petites sommes : un chiffre, et deux caisses de suite font grossir le même ; grosses sommes : en toutes lettres
+		const FString Text = Got < 10 ? FString::Printf(TEXT("+%d"), Got) : FString::Printf(TEXT("+%d pièces"), Got);
+		if (G && Got > 0) G->MulticastText(It->GetActorLocation() + FVector(0, 0, 150), Text, FLinearColor(1.f, 0.72f, 0.18f), true);
+	}
 }
 
 void UArcRelicBag::DebugFill(int32 Count)

@@ -366,6 +366,10 @@ public:
 	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Pièces pour une salle terminée", ClampMin = "0", ClampMax = "1000"))
 	int32 PiecesSalle = 20;
 
+	/** Valeur de départ : 10. Elles font partie des pièces de la salle : on les perd si on ne brise rien. */
+	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Dont : pièces cachées dans les caisses et les vases", ClampMin = "0", ClampMax = "1000"))
+	int32 PiecesCaisses = 10;
+
 	/** Valeur de départ : 60. */
 	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Pièces pour un boss battu", ClampMin = "0", ClampMax = "1000"))
 	int32 PiecesBoss = 60;

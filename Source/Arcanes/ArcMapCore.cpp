@@ -1,9 +1,11 @@
 #include "ArcMapCore.h"
+#include "ArcCasseCore.h"
 #include "ArcIntroCore.h"
 #include "ArcTrainCore.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <initializer_list>
 #include <queue>
 
@@ -242,6 +244,7 @@ namespace ArcMap
 			void Stones();
 			void Dressing();
 			void Spawning();
+			void Alive(unsigned Seed);
 			bool Valid() const;
 			bool Linked() const;
 		};
@@ -973,6 +976,87 @@ namespace ArcMap
 			}
 		}
 
+		/** Ce qui rend l'étage vivant : objets à briser, cages, étrons. Tirage à part : le reste de la map ne change pas. */
+		void FBuilder::Alive(unsigned Seed)
+		{
+			using namespace ArcCasse;
+			FRng Q(Seed + 77u);
+			auto Clear = [&](FPt P, float Rad)
+			{
+				if (Kept(P, Rad) || !Dry(P, Rad + 12) || !M.Free(P.X, P.Y, Rad + 2) || Hides(P, Rad + 45)) return false;
+				for (const FItem& I : M.Items)
+				{
+					// le pavage et les grands murs ne gênent pas
+					const char* Flat[] = { "pave", "dalle", "planche", "marche", "mur", "tapis", "herbe", "mousse", "nuage", "ecume" };
+					bool bFlat = false;
+					for (const char* F : Flat) bFlat |= std::strncmp(I.Name, F, std::strlen(F)) == 0;
+					if (!bFlat && I.Z < Zed(P) + 60 && Dist({ I.X, I.Y }, P) < Rad + 38) return false;
+				}
+				for (const FBreak& B : M.Breaks) if (Dist({ B.X, B.Y }, P) < Of(B.Kind).R + Rad + 6) return false;
+				return true;
+			};
+			const ArcCasse::EKind Two[5][2] = { { Caisse, Tonneau }, { Urne, Vase }, { Caisse, Tonneau }, { Vase, Vase }, { Caisse, Vase } };
+			for (int Room = 0; Room < Fights; ++Room)
+			{
+				// deux ou trois petits groupes le long des murs, chacun d'un côté différent si possible
+				const size_t First = M.Breaks.size();
+				int Last = -1;
+				for (int t = 0; t < 400 && M.Breaks.size() < First + 5; ++t)
+				{
+					const int Side = Q.I(Fond, Droite), Left = int(First + 5 - M.Breaks.size()), Want = std::min(Left, t < 250 ? (Left == 4 ? 2 : Q.I(2, 3)) : 1);
+					if (Side == Last && t < 200) continue;
+					FPt In;
+					const FPt W = OnWall(Room, Side, Q.F(), In), Along{ -In.Y, In.X };
+					std::vector<FBreak> New;
+					for (int k = 0; k < Want; ++k)
+					{
+						const int Kind = Two[int(M.Kind)][Q.Chance(0.4f)];
+						const float Rad = Of(Kind).R;
+						const FPt P = Add(Add(W, Along, (k - (Want - 1) * 0.5f) * 124.f), In, Rad + 12 + Q.R(0, 14));
+						if (M.RoomAt(P.X, P.Y) != Room || !Clear(P, Rad)) break;
+						// jamais là où un monstre apparaît
+						bool bSpawn = false;
+						for (const FPt& S : M.Spawns) bSpawn |= Dist(S, P) < Rad + 120;
+						if (bSpawn) break;
+						New.push_back({ P.X, P.Y, Zed(P), 180 + Q.R(-28, 28), Kind }); // tournés vers la caméra
+					}
+					if (int(New.size()) < Want) continue;
+					M.Breaks.insert(M.Breaks.end(), New.begin(), New.end());
+					Last = Side;
+				}
+			}
+			// Cages : contre le mur du fond, au-dessus des têtes. Derrière elles, il n'y a que le mur.
+			const int Cages[5] = { 1, 3, 1, 0, 0 };
+			for (int Room = 0; Room < Fights; ++Room) for (int n = 0, t = 0; n < Cages[int(M.Kind)] && t < 200; ++t)
+			{
+				FPt In;
+				const FPt W = OnWall(Room, Fond, Q.R(0.08f, 0.92f), In), P = Add(W, In, 92);
+				if (M.OuterGap(P.X, P.Y) < 80 || Hides(W, 200)) continue;
+				bool bNear = false;
+				for (const FGate& G : M.Gates) bNear |= Dist(G.P, P) < 330; // la porte reste bien visible
+				for (const FHang& H : M.Hangs) bNear |= Dist({ H.X, H.Y }, P) < 420;
+				for (const FItem& I : M.Items) bNear |= I.SZ > 0 && std::strncmp(I.Name, "mur", 3) != 0 && std::strncmp(I.Name, "pave", 4) != 0 && std::strncmp(I.Name, "dalle", 5) != 0 && Dist({ I.X, I.Y }, P) < 130;
+				for (const FPost& O : M.Posts) bNear |= Dist({ O.X, O.Y }, P) < O.R + 110; // ni au-dessus d'un brasero, ni devant un meuble haut
+				if (bNear) continue;
+				const float S = Q.R(1.35f, 1.55f), Low = 190.f + 70.f * Q.F();
+				M.Hangs.push_back({ P.X, P.Y, Zed(P) + Low + (CageTall + CageH) * S, 180 + Q.R(-35, 35), S, 1 + (n + Room) % 2 });
+				++n;
+			}
+			// Étage 2 : des étrons un peu partout, surtout au pied des murs, et des mouches sur certains
+			if (M.Kind != EKind::Crypte) return;
+			for (int Room = 0; Room <= BossRoom; ++Room) for (int n = 0, t = 0; n < 7 && t < 500; ++t)
+			{
+				const FRect& B = M.Box[Room];
+				const float X = Q.R(B.X0, B.X1);
+				const FPt P{ X, Q.R(B.Y0, B.Y1) };
+				if (M.WallGap(P.X, P.Y) > (n < 5 ? 260.f : 520.f) || !Clear(P, 24.f)) continue;
+				const char* Names[] = { "etron_1", "etron_2", "etron_3" };
+				Put(Names[n % 3], P, 0, Q.R(0, 360), Q.R(1.f, 1.45f));
+				if (n % 3 == 0) M.Flies.push_back(P);
+				++n;
+			}
+		}
+
 		bool FBuilder::Valid() const
 		{
 			int Land[Rooms] = {}, Relay[Rooms] = {}, Fire[Rooms] = {}, Pile = 0;
@@ -1272,6 +1356,7 @@ namespace ArcMap
 			B.Dressing();
 			B.Spawning();
 			if (!B.Valid()) continue;
+			B.Alive(Seed * 7919u + unsigned(Floor) * 104729u);
 			// au premier étage, l'intro doit pouvoir filmer les trois premiers tas de face, sans rien devant
 			bool bFilm = true;
 			if (Floor > 1) return;

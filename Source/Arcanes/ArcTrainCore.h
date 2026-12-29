@@ -209,7 +209,7 @@ namespace ArcTrain
 	 *  Les briques sont rares et presque enfouies : on doit pouvoir faire le voyage sans les remarquer. */
 	struct FLandmark { int Tile; const char* Model; float Along, Away, Up, Pitch, Yaw, Roll; float Scale; bool bOnGround; };
 	constexpr FLandmark Landmarks[] = {
-		{ 5, "desert_eolienne", 3.f, 19.f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 77.f, -9.5f, 62.f, 20.f, 12.f, 1.4f, false },
+		{ 5, "desert_eolienne", 3.f, 19.f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 78.5f, -10.5f, 68.f, 20.f, 12.f, 1.f, false },
 		{ 35, "desert_arche", 0.f, 27.f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 20.f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 25.f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
 		{ 65, "desert_arche", 4.f, 36.f, -0.4f, 0.f, 70.f, 0.f, 1.35f, true }, { 78, "brique_4x4", -5.f, 31.f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
 		{ 104, "desert_carcasse", 5.f, 33.f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 30.f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };

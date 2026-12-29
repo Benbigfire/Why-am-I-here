@@ -802,7 +802,7 @@ OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'trai
  'train_panneau_1':(lambda:panneau(0),3200),'train_panneau_2':(lambda:panneau(1),2200),
  'train_voiture_fermee':(voiture_fermee,9500),'train_rampe':(rampe,5200),'train_passerelle':(passerelle,300),'train_pont':(pont,2600),'desert_canyon_1':(lambda:canyon(0),6000),'desert_canyon_2':(lambda:canyon(1),6000),'desert_canyon_3':(lambda:canyon(2),6000),'desert_canyon_4':(lambda:canyon(3),6000),'desert_canyon_5':(lambda:canyon(4),6000),'train_rampe_2':(lambda:rampe(290/130,215/130,False),1900),'train_rampe_3':(lambda:rampe(215/130,165/130,False),1500),'train_rampe_4':(lambda:rampe(180/130,1.,False),1500),'train_rampe_5':(lambda:rampe(2.5,250/130,False),1900),
  'train_citerne':(citerne,12500),'train_wagon_foin':(wagon_foin,8500),'train_wagon_prison':(wagon_prison,9500),
- 'brique_1x1':(lambda:brique(1,1,'#a8402f'),500),'brique_2x2':(lambda:brique(2,2,'#c29a34'),900),'brique_4x4':(lambda:brique(4,4,'#3f6a8c'),1900),'brique_4x8':(lambda:brique(4,8,'#a8402f'),3400),
+ 'brique_1x1':(lambda:brique(1,1,'#8f4a35'),500),'brique_2x2':(lambda:brique(2,2,'#9c7240'),900),'brique_4x4':(lambda:brique(4,4,'#5d5a63'),1900),'brique_4x8':(lambda:brique(4,8,'#8c4632'),3400),
  'desert_sol':(desert_sol,5600),'desert_ciel':(ciel,3200),'train_levier':(levier,2600),
  'train_galerie_1':(lambda:galerie(1),12500),'train_galerie_2':(lambda:galerie(2),12500),'train_wagon_betail':(wagon_betail,10500),'train_rampe_6':(lambda:rampe(120/130,85/130,False),1500),
  'gare_quai':(quai,9000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
@@ -817,5 +817,6 @@ if __name__=='__main__':
     fondre=X.gather
     for n,(f,bud) in OBJETS.items():
         if len(sys.argv)>1 and n not in sys.argv[1].split(','): continue
+        FINI.clear() # les noms d'objets resservent d'un modèle à l'autre
         X.gather=(lambda o,dg,p,sc: (tenues.assemble(X,o,dg,p,sc),[])) if n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else fondre; X.MARBRURE=.12 if n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else 1.; X.TACHE=1.2 if 'butte' in n or n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else 3.
         e=X.export(n,tourne(f) if n.startswith(('train_rampe','train_galerie','train_wagon','gare_','desert_canyon','desert_corniche','desert_avant','train_pont')) or n in('train_citerne','train_wagon_foin','train_wagon_prison','train_locomotive','train_tender','train_wagon_plat','train_voiture','train_voie','train_panneau_1','train_panneau_2','train_rampe','train_passerelle','desert_sol','train_voiture_fermee') else f,None,bud,'decor'); json.dump(e,open(f'/home/user/art/man_z_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],len(e['objets']),flush=True)

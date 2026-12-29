@@ -117,6 +117,7 @@ private:
 	/** Fin du vol d'un projectile qui revient. Rend faux s'il ne revient pas. */
 	bool TurnBack();
 	void TickReturn();
+	FVector SmashFrom = FVector::ZeroVector; // où il était à l'image d'avant : un tir rapide ne saute pas par-dessus une caisse
 	void TickOrbit(float Dt);
 	void TickPulse(float Dt);
 	void BuildLook();

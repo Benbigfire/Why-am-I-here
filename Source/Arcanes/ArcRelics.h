@@ -51,8 +51,9 @@ public:
 	bool IsReady(FName Id) const;
 
 	// ----- Pièces (serveur) -----
-	void AddGold(int32 Amount);
-	/** La même somme à chaque héros : la coop ne se dispute pas le butin. */
+	/** Rend ce qui est vraiment entré dans la bourse, tirelire comprise. */
+	int32 AddGold(int32 Amount);
+	/** La même somme à chaque héros : la coop ne se dispute pas le butin. Elle s'affiche en or au-dessus de lui. */
 	static void PayAll(const UWorld* W, int32 Amount);
 	/** Un joueur arrivé en cours de partie reçoit ce que les autres ont déjà gagné. */
 	static void CatchUp(const UWorld* W);

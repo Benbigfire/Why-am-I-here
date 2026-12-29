@@ -10,7 +10,6 @@
 #include "ArcRules.h"
 #include "ArcShopCore.h"
 #include "ArcSound.h"
-#include "ArcStatus.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "ArcTypes.h"

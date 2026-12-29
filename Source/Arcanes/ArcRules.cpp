@@ -1,5 +1,7 @@
 ﻿#include "ArcRules.h"
+#include "ArcArena.h"
 #include "ArcCharacterBase.h"
+#include "ArcTrainCore.h"
 #include "ArcChocCore.h"
 #include "ArcStatusComponent.h"
 #include "ArcZone.h"
@@ -54,6 +56,7 @@ namespace ArcRules
 		{
 			return Hit.ImpactPoint.Z;
 		}
+		if (AArcArena::IsTrain() && At.Z > ArcTrain::RailZ - 20.f) return FMath::Max(float(At.Z) - Down, ArcTrain::RailZ - 20.f); // à côté des wagons : le sable, qui défile sans collision
 		return At.Z - Down;
 	}
 

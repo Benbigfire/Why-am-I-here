@@ -1,4 +1,5 @@
 #include "ArcMonsterAnimCore.h"
+#include "ArcRideCore.h"
 #include <cmath>
 
 namespace ArcMAnim
@@ -867,17 +868,68 @@ namespace ArcMAnim
 			};
 			Hold(JG, -1.f); Hold(JD, 1.f);
 		}
-		if (In.Leap >= 0.f)
+		if (In.bInCart && In.Leap < 0.f)
 		{
-			// Saut à bord : un salto groupé, puis il s'écrase et se redresse.
-			const float K = In.Leap, Tuck = Bump(K, 0.05f, 0.95f);
-			R.PivotZ = 80.f * (1.f - Ramp(K, 0.85f, 1.f));
-			R.Pitch += K < 0.88f ? 360.f * Ramp(K, 0.08f, 0.88f) : 0.f;
-			JG.Rot(-70.f * Tuck, 0.f, 0.f); JD.Rot(-54.f * Tuck, 0.f, 0.f);
-			AG.Rot(-50.f * Tuck, 0.f, 40.f * Tuck); AD.Rot(-50.f * Tuck, 0.f, -40.f * Tuck);
-			B.Squash(1.f - 0.34f * Bump(K, 0.92f, 1.35f));
+			// Debout sur des planches qui sautent : les genoux amortissent, un bras cherche l'équilibre.
+			R.Move(0.f, 0.f, In.SeatZ);
+			R.Rot(In.SeatPitch, 0.f, 4.f * std::sin(Time * 3.1f));
+			B.Rot(5.f, 0.f, -6.f * std::sin(Time * 3.1f + 0.6f));
+			B.Squash(1.f - 0.02f * In.SeatZ);
+			AG.Rot(-18.f, 0.f, 34.f + 16.f * std::sin(Time * 3.1f));
 		}
+		if (In.Leap >= 0.f) Boarding(In);
 		HurtLayer(1.f, In.bRiding ? 0.7f : 1.f);
+	}
+
+	/** Saut à bord. Haut : il s'agrippe des deux mains, en lâche une, gigote, et se hisse. Bas : il court en l'air, arrive du bout des bottes et mouline pour ne pas tomber. */
+	void FAnimator::Boarding(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& Gun = L(EPiece::Arme);
+		FLayer& JG = L(EPiece::JambeG); FLayer& JD = L(EPiece::JambeD);
+		const ArcRide::FBoard& Beat = ArcRide::Board(In.bHighBoard);
+		const float T = In.Leap, Fly = Sat(T / Beat.Fly), Hold = Sat((T - Beat.Fly) / Beat.Hold), Over = Sat((T - Beat.Fly - Beat.Hold) / Beat.Over);
+		const float Land = T - Beat.End();
+		if (In.bHighBoard)
+		{
+			const float Hung = Ramp(Fly, 0.75f, 1.f) * (1.f - Ramp(Over, 0.f, 0.4f));
+			const float Up = Ramp(Fly, 0.1f, 0.8f) * (1.f - Ramp(Over, 0.15f, 0.8f));
+			const float Slip = Bump(Hold, 0.22f, 0.74f);
+			const float Swing = Wobble(T - Beat.Fly, 9.f, 2.2f);
+			R.PivotZ = ArcRide::HangLow * Hung; // il se balance sous ses mains
+			R.Rot(20.f * Fly * (1.f - Ramp(Fly, 0.7f, 1.f)) + 20.f * Swing * Hung, 24.f * Slip, 15.f * Slip * Hung);
+			AG.Rot(-172.f * Up, 0.f, -8.f * Up);
+			AD.Rot(-172.f * Up * (1.f - Slip) + 60.f * std::sin(T * 19.f) * Slip, 0.f, 8.f * Up - 74.f * Slip);
+			H.Rot(-20.f * Hung + 34.f * Slip, 0.f, 9.f * std::sin(T * 13.f) * Slip);
+			const float Kick = Hung * (0.55f + 0.45f * Slip);
+			JG.Rot(28.f * Bump(Fly, 0.f, 1.f) + 44.f * std::sin(T * 21.f) * Kick, 0.f, 0.f);
+			JD.Rot(-34.f * Bump(Fly, 0.f, 1.f) - 44.f * std::sin(T * 21.f) * Kick, 0.f, 0.f);
+			B.Squash(1.f + 0.13f * Hung - 0.2f * Bump(T - Beat.Fly, 0.f, 0.16f));
+			// le rétablissement : le ventre sur le bord, une botte, puis l'autre
+			const float Haul = Bump(Over, 0.1f, 0.95f);
+			B.Rot(46.f * Haul, 0.f, 0.f); H.Rot(-34.f * Haul, 0.f, 0.f);
+			AG.Rot(-46.f * Haul, 0.f, 0.f); AD.Rot(-46.f * Haul, 0.f, 0.f);
+			JD.Rot(-88.f * Bump(Over, 0.25f, 0.8f), 0.f, -22.f * Haul); JG.Rot(38.f * Bump(Over, 0.1f, 0.7f) - 56.f * Bump(Over, 0.6f, 1.f), 0.f, 0.f);
+			Gun.Scale(1.f - 0.98f * Ramp(Fly, 0.f, 0.3f) * (1.f - Ramp(Over, 0.75f, 1.f))); // il lui faut ses deux mains
+			if (T > Beat.Fly * 0.8f && Over < 0.7f) Face = EFace::Peur;
+		}
+		else
+		{
+			const float Air = Bump(Fly, 0.f, 1.f), Run = std::sin(T * 24.f);
+			const float Edge = Ramp(Fly, 0.85f, 1.f) * (1.f - Ramp(Over, 0.f, 0.35f));
+			const float Tip = Edge * std::sin(Hold * Tau * 1.25f); // en arrière, en avant, et encore un peu en arrière
+			R.Rot(16.f * Air - 17.f * Tip + 30.f * Bump(Over, 0.f, 1.f), 0.f, 0.f);
+			B.Rot(-9.f * Tip, 0.f, 7.f * std::sin(T * 11.f) * Edge);
+			H.Rot(-12.f * Air + 16.f * Tip, 0.f, 0.f);
+			JG.Rot(52.f * Run * Air, 0.f, 0.f);
+			JD.Rot(-52.f * Run * Air - 46.f * Edge * (0.5f + 0.5f * std::sin(T * 15.f)), 0.f, 0.f);
+			AG.Rot(-95.f * Air - 620.f * Hold * Edge, 0.f, 34.f * Edge + 20.f * Air);
+			AD.Rot(-95.f * Air - 560.f * Hold * Edge - 40.f * Edge, 0.f, -34.f * Edge - 20.f * Air);
+			B.Squash(1.f - 0.16f * Bump(T - Beat.Fly, 0.f, 0.16f));
+			if (T > Beat.Fly * 0.7f && Over < 0.6f) Face = EFace::Peur;
+		}
+		B.Squash(1.f - 0.3f * Bump(Land, -0.05f, 0.34f)); // il s'écrase un peu, puis se redresse
+		if (Land > 0.05f) Face = EFace::Attaque;
 	}
 
 	/** Squelette : pantin raide ; sa tête tourne toute seule, il lance son os. */

@@ -131,7 +131,7 @@ bool AArcAnge::Act(AArcHero& H)
 		AArcCharacterBase* C = *It;
 		if (C->IsDead() || !H.IsEnemyOf(C) || !C->IsWorthTargeting()) continue;
 		const float D = FMath::Max(0.f, float(FVector::Dist2D(C->GetActorLocation(), H.GetActorLocation())) - C->GetSimpleCollisionRadius());
-		if (D >= Near || (!C->bBoss && W->LineTraceTestByObjectType(From, C->GetActorLocation(), O, P))) continue; // derrière un mur
+		if (D >= Near || (!C->bBoss && !C->IsOutboard() && W->LineTraceTestByObjectType(From, C->GetActorLocation(), O, P))) continue; // derrière un mur
 		Near = D;
 		Best = C;
 	}

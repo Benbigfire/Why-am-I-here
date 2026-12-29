@@ -1,5 +1,6 @@
 #include "ArcBandits.h"
 #include "ArcArena.h"
+#include "ArcChariot.h"
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
 #include "ArcGameState.h"
@@ -7,7 +8,9 @@
 #include "ArcModel.h"
 #include "ArcMonsterAnim.h"
 #include "ArcProjectile.h"
+#include "ArcRideCore.h"
 #include "ArcRules.h"
+#include "ArcTrainCore.h"
 #include "ArcTypes.h"
 #include "Components/CapsuleComponent.h"
 #include "EngineUtils.h"
@@ -16,10 +19,6 @@
 
 namespace
 {
-	constexpr float RiderCatchUp = 2.4f;      // il rattrape le train
-	constexpr float CatchFrom = 2600.f;  // de cette distance
-	constexpr float BoardTime = 0.75f;
-	constexpr float LeftBehind = 900.f;      // vitesse à laquelle un cheval seul se laisse distancer
 	const TCHAR* const Coats[] = { TEXT("cheval_bai"), TEXT("cheval_creme"), TEXT("cheval_noir") };
 
 	const TCHAR* BodyOf(EArcMonsterKind K, bool bSaddle)
@@ -46,12 +45,68 @@ void AArcBandit::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	DOREPLIFETIME(AArcBandit, Twist);
 }
 
+const TCHAR* AArcBandit::CoatModel(int32 I) { return Coats[FMath::Abs(I) % UE_ARRAY_COUNT(Coats)]; }
+
+namespace
+{
+	/** Le repère du train : vers l'avant, et vers la droite. */
+	FVector RideFwd(float Yaw) { return FRotator(0, Yaw, 0).Vector(); }
+	FVector RideRight(float Yaw) { return FRotator(0, Yaw + 90.f, 0).Vector(); }
+
+	/** Tout ce qui galope à côté du train en ce moment, chevaux libres compris. */
+	template <typename TDo> void EachRide(UWorld* W, TDo Do)
+	{
+		for (TActorIterator<AArcBandit> It(W); It; ++It) if (const FArcRide& R = It->GetRide(); !R.bCart && !R.Lane.IsZero()) Do(*It, R.Lane, R.Out, R.Start, R.Go, false);
+		for (TActorIterator<AArcChariot> It(W); It; ++It) Do(*It, It->GetLane(), It->GetOut(), It->GetStart(), It->GetGo(), true);
+	}
+}
+
+bool AArcBandit::FindLane(UWorld* W, bool bCart, float TrainYaw, FVector& InOutLane, FVector& InOutBoard, float& OutAge)
+{
+	const FVector Fwd = RideFwd(TrainYaw), Right = RideRight(TrainYaw);
+	const double Now = Arc::Now(W);
+	std::vector<ArcRide::FOther> All;
+	EachRide(W, [&](const AActor*, const FVector& L, const FVector& Out, double Start, double Go, bool bIsCart)
+	{
+		if (Go > 0.0 && Now > Go + (bIsCart ? ArcRide::PairGap : 0.f) + ArcRide::Vacated) return; // sa place est libre
+		All.push_back({ float(FVector::DotProduct(L, Fwd)), FVector::DotProduct(Out, Right) > 0.0 ? 1 : -1, bIsCart ? ArcRide::Cart : ArcRide::Horse, float(Now - Start) });
+	});
+	const float Along = float(FVector::DotProduct(InOutLane, Fwd)), Across = float(FVector::DotProduct(InOutLane, Right));
+	const int32 Side = Across > 0.f ? 1 : -1;
+	const float Far = ArcTrain::HalfLong - 350.f; // au-delà, il n'y a plus de wagon où sauter
+	const ArcRide::FPlace P = ArcRide::Find(Along, Side, bCart ? ArcRide::Cart : ArcRide::Horse, All, -Far, Far);
+	if (!P.bFound) return false;
+	const FVector Shift = Fwd * (P.Along - Along);
+	const bool bFlip = P.Side != Side;
+	InOutLane += Shift - Right * (bFlip ? 2.f * Across : 0.f);
+	InOutBoard += Shift - Right * (bFlip ? 2.f * float(FVector::DotProduct(InOutBoard, Right)) : 0.f);
+	OutAge = P.Age;
+	return true;
+}
+
+double AArcBandit::WhenLoose(UWorld* W, const FVector& InLane, const FVector& InOut, float TrainYaw, double Start, const AActor* Me)
+{
+	const FVector Fwd = RideFwd(TrainYaw);
+	std::vector<ArcRide::FGone> Last;
+	EachRide(W, [&](const AActor* Who, const FVector& L, const FVector& Out, double, double Go, bool bIsCart)
+	{
+		if (Who == Me || Go <= 0.0 || FVector::DotProduct(Out, InOut) < 0.0) return;
+		Last.push_back({ float(FVector::DotProduct(L, Fwd)) + (bIsCart ? ArcRide::HorseAhead : 0.f), Go + (bIsCart ? ArcRide::PairGap : 0.f) });
+	});
+	return ArcRide::LeaveAt(Arc::Now(W), Start, float(FVector::DotProduct(InLane, Fwd)) + (Cast<AArcChariot>(Me) ? ArcRide::HorseAhead : 0.f), Last);
+}
+
 AArcBandit* AArcBandit::SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& InLane, const FVector& InBoard, float TrainYaw, float InHealthMul, float InDamageMul)
 {
 	if (!W || !IsBandit(K)) return nullptr;
+	FVector At = InLane, On = InBoard;
+	float Age = 0.f;
+	if (!FindLane(W, false, TrainYaw, At, On, Age)) return nullptr;
 	const float Half = Def(K).HalfHeight;
-	const FVector Seat = InLane + FVector(0, 0, ArcGalop::Seat + Half);
-	const FTransform T(FRotator(0, TrainYaw, 0), Seat - FRotator(0, TrainYaw, 0).Vector() * CatchFrom);
+	const FVector Fwd = RideFwd(TrainYaw), Right = RideRight(TrainYaw);
+	const FVector Out = Right * (FVector::DotProduct(At, Right) > 0.0 ? 1.f : -1.f);
+	const ArcRide::FSpot Spot = ArcRide::At(Age, ArcRide::Horse);
+	const FTransform T(FRotator(0, TrainYaw, 0), At + Fwd * Spot.Along + Out * Spot.Out + FVector(0, 0, ArcGalop::Seat + Half));
 	AArcBandit* B = W->SpawnActorDeferred<AArcBandit>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!B) return nullptr;
 	B->Kind = K;
@@ -62,10 +117,36 @@ AArcBandit* AArcBandit::SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& 
 	B->Ride.bOn = true;
 	B->Ride.Yaw = TrainYaw;
 	B->Ride.Coat = uint8(FMath::RandRange(0, int32(UE_ARRAY_COUNT(Coats)) - 1));
-	B->Lane = Seat;
-	const FVector On = AArcArena::Safe(InBoard, Def(K).Radius + 15.f);
-	B->Board = FVector(On.X, On.Y, AArcArena::FloorHeight(On) + Half + 4.f);
+	B->Ride.Lane = At;
+	B->Ride.Out = Out;
+	B->Ride.Start = Arc::Now(W) - Age;
+	B->Board = On;
 	B->RideTime = FMath::FRandRange(7.f, 10.f);
+	B->FinishSpawning(T);
+	return B;
+}
+
+AArcBandit* AArcBandit::SpawnPassenger(AArcChariot& InCart, EArcMonsterKind K, const FVector& InSeat, bool bDriver, const FVector& InBoard, float After, float InHealthMul, float InDamageMul)
+{
+	UWorld* W = InCart.GetWorld();
+	const FTransform T(FRotator(0, InCart.GetYaw(), 0), InCart.PointAt(0.f, InSeat) + FVector(0, 0, Def(K).HalfHeight));
+	AArcBandit* B = W->SpawnActorDeferred<AArcBandit>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!B) return nullptr;
+	B->Kind = K;
+	B->HealthMul = InHealthMul;
+	B->DamageMul = InDamageMul;
+	B->Pack.T = ArcPack::RollTemper(uint32(FMath::Rand()));
+	B->Pack.T.Mood = ArcPack::EMood::Chasse;
+	B->Ride.bOn = B->Ride.bCart = true;
+	B->Ride.bDriver = bDriver;
+	B->Ride.Yaw = InCart.GetYaw();
+	B->Ride.Lane = InCart.GetLane();
+	B->Ride.Out = InCart.GetOut();
+	B->Ride.Start = InCart.GetStart();
+	B->Cart = &InCart;
+	B->Ride.Seat = InSeat;
+	B->Board = InBoard;
+	B->RideTime = After;
 	B->FinishSpawning(T);
 	return B;
 }
@@ -86,15 +167,17 @@ void AArcBandit::BeginPlay()
 
 void AArcBandit::PassThrough(bool bPass)
 {
-	const ECollisionResponse R = bPass ? ECR_Ignore : ECR_Block;
-	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldStatic, R);
-	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, R);
+	UCapsuleComponent* C = GetCapsuleComponent();
+	C->SetCollisionResponseToChannel(ECC_WorldStatic, bPass ? ECR_Ignore : ECR_Block);
+	// Overlap, pas Ignore : les tirs des héros sont de ce type-là, et ils traversaient les cavaliers sans les toucher
+	C->SetCollisionResponseToChannel(ECC_WorldDynamic, bPass ? ECR_Overlap : ECR_Block);
+	if (!IsDead()) C->SetCollisionResponseToChannel(ECC_Pawn, bPass ? ECR_Ignore : ECR_Block); // serrés dans un chariot, ils se repousseraient
 }
 
 void AArcBandit::BuildBody()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
-	if (BuildModel(BodyOf(Kind, Ride.bOn))) RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+	if (BuildModel(BodyOf(Kind, Ride.bOn && (!Ride.bCart || Ride.bDriver)))) RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
 	else if (!Model && Tints.Num() == 0)
 	{
 		const FLinearColor C = Def(Kind).Color;
@@ -102,10 +185,10 @@ void AArcBandit::BuildBody()
 		Part(TEXT("Sphere"), FVector(0, 0, 140), FVector(0.5f), FRotator::ZeroRotator, C);
 		Part(TEXT("Cylinder"), FVector(0, 0, 165), FVector(0.8f, 0.8f, 0.06f), FRotator::ZeroRotator, C * 0.5f);
 	}
-	if (Ride.bOn && !Horse)
+	if (Ride.bOn && !Ride.bCart && !Horse)
 	{
 		HorseRoot->SetRelativeLocation(FVector(0, 0, -Def(Kind).HalfHeight - ArcGalop::Seat));
-		Horse = UArcModel::Build(this, HorseRoot, Coats[Ride.Coat % UE_ARRAY_COUNT(Coats)]);
+		Horse = UArcModel::Build(this, HorseRoot, CoatModel(Ride.Coat));
 		if (Horse) RegisterTint(Horse->BodyMID, FLinearColor::White, 0.f);
 		Phase = FMath::FRand();
 	}
@@ -116,30 +199,33 @@ void AArcBandit::OnRep_Ride()
 	if (bShownOn == Ride.bOn) return;
 	bShownOn = Ride.bOn;
 	if (Ride.bOn || GetNetMode() == NM_DedicatedServer) return;
-	BuildBody(); // debout : ses jambes ne sont plus autour de la selle
-	DropHorse();
-}
-
-void AArcBandit::DropHorse()
-{
-	if (!Horse || HorseGone >= 0.f) return;
-	HorseGone = 0.f;
-	HorseAt = HorseRoot->GetComponentLocation();
+	if (!Ride.bCart || Ride.bDriver) BuildBody(); // debout : ses jambes ne sont plus autour de la selle
 }
 
 void AArcBandit::ReadAnim(ArcMAnim::FInput& In) const
 {
-	In.bRiding = Ride.bOn;
-	if (Ride.bOn)
+	In.bRiding = Ride.bOn && (!Ride.bCart || Ride.bDriver);
+	In.bInCart = Ride.bOn && Ride.bCart && !Ride.bDriver;
+	if (Ride.bOn && !Ride.bCart)
 	{
 		const ArcGalop::FPose P = ArcGalop::At(Phase);
 		In.SeatZ = P.Rise;
 		In.SeatPitch = P.Trunk;
+	}
+	else if (Ride.bOn)
+	{
+		const ArcRide::FJolt J = ArcRide::Jolt(float(FMath::Fmod(Arc::Now(this) - Ride.Start, 600.0)));
+		In.SeatZ = J.Rise + FMath::DegreesToRadians(J.Pitch) * -float(Ride.Seat.X); // l'avant et l'arrière ne sautent pas ensemble
+		In.SeatPitch = J.Pitch;
+	}
+	if (Ride.bOn)
+	{
 		In.Twist = Twist;
 		In.Speed = 0.f;
 	}
-	const float K = float(Arc::Now(this) - Ride.Leap) / BoardTime;
-	In.Leap = Ride.Leap > 0.0 && K < 1.4f ? FMath::Max(0.f, K) : -1.f; // au-delà de 1 : il amortit
+	const float T = float(Arc::Now(this) - Ride.Leap);
+	In.bHighBoard = Ride.bHigh;
+	In.Leap = Ride.Leap > 0.0 && T < ArcRide::Board(Ride.bHigh).End() + 0.4f ? FMath::Max(0.f, T) : -1.f; // un peu après l'arrivée : il amortit
 }
 
 bool AArcBandit::FillPack()
@@ -157,7 +243,7 @@ void AArcBandit::ThinkAI(float Dt)
 		if (!CanAct() || !Target.IsValid() || Target->IsDead()) ShotsLeft = 0;
 		else if (NextShot <= 0.f) { --ShotsLeft; NextShot = 0.2f; Shoot(5.f); }
 	}
-	bControlImmune = Ride.bOn || bHovering;
+	bControlImmune = (Ride.bOn || bHovering) && !IsHanging();
 	if (Ride.bOn) { RideAlong(Dt); return; }
 	if (bHovering) { Leap(Dt); return; }
 	if (Kind == EArcMonsterKind::BanditDynamite && WindupLeft <= 0.f && AttackCd <= Dt && AArcDynamite::NumLive(GetWorld()) >= ArcDyna::MaxLive) AttackCd = 0.4f + Dt;
@@ -167,20 +253,22 @@ void AArcBandit::ThinkAI(float Dt)
 void AArcBandit::RideAlong(float Dt)
 {
 	const FArcMonsterDef& D = Def(Kind);
-	RideAge += Dt;
+	const float RideAge = float(Arc::Now(this) - Ride.Start);
 	AttackCd -= Dt;
-	const FVector Fwd = FRotator(0, Ride.Yaw, 0).Vector();
-	// il rattrape le train, puis avance et recule un peu le long du wagon
-	auto Spot = [&](float T)
+	const FVector Fwd = RideFwd(Ride.Yaw);
+	const FVector Up(0, 0, D.HalfHeight);
+	FVector Next;
+	if (!Ride.bCart)
 	{
-		const float K = 1.f - FMath::Clamp(T / RiderCatchUp, 0.f, 1.f);
-		const float Settled = FMath::Clamp((T - RiderCatchUp) / 1.5f, 0.f, 1.f);
-		return Lane - Fwd * (CatchFrom * K * K) + Fwd * (110.f * FMath::Sin((T - RiderCatchUp) * 1.1f) * Settled);
-	};
+		const ArcRide::FSpot S = ArcRide::At(RideAge + 0.1f, ArcRide::Horse);
+		Next = Ride.Lane + Fwd * S.Along + Ride.Out * S.Out + Up + FVector(0, 0, ArcGalop::Seat);
+	}
+	else if (Cart.IsValid()) Next = Cart->PointAt(0.1f, Ride.Seat) + Up;
+	else { StartLeap(); return; }
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
-	M->Velocity = ((Spot(RideAge + 0.1f) - GetActorLocation()) / 0.1f).GetClampedToMaxSize(4000.f);
-	SetActorRotation(FRotator(0, Ride.Yaw, 0));
+	M->Velocity = ((Next - GetActorLocation()) / 0.1f).GetClampedToMaxSize(12000.f);
+	if (!Ride.bCart || Ride.bDriver) SetActorRotation(FRotator(0, Ride.Yaw, 0));
 
 	if (!CanAct())
 	{
@@ -191,7 +279,12 @@ void AArcBandit::RideAlong(float Dt)
 	AArcCharacterBase* T = Target.Get();
 	float Want = 0.f;
 	if (T) Want = FMath::Clamp(FMath::FindDeltaAngleDegrees(Ride.Yaw, float((T->GetActorLocation() - GetActorLocation()).Rotation().Yaw)), -110.f, 110.f);
+	if (Ride.bDriver) Want *= 0.35f; // il regarde la route, surtout
 	Twist = FMath::FInterpTo(Twist, Want, Dt, 7.f);
+	if (Ride.bCart && !Ride.bDriver)
+	{
+		SetActorRotation(FRotator(0, Ride.Yaw + Twist, 0)); // debout, il se tourne tout entier
+	}
 
 	if (WindupLeft > 0.f)
 	{
@@ -199,22 +292,17 @@ void AArcBandit::RideAlong(float Dt)
 		if (WindupLeft <= 0.f)
 		{
 			PerformAttack();
-			AttackCd = D.Cooldown * Pack.T.Cooldown;
+			AttackCd = D.Cooldown * Pack.T.Cooldown * (Ride.bCart ? 1.5f : 1.f); // à plusieurs dans le chariot, chacun tire moins souvent
 		}
 		return;
 	}
-	if (RideAge < RiderCatchUp || !T) return;
-	if (RideAge > RiderCatchUp + RideTime && ShotsLeft <= 0)
+	if (RideAge < ArcRide::Settled || !T) return;
+	if (RideAge > ArcRide::CatchUp + RideTime && ShotsLeft <= 0)
 	{
-		LeapFrom = GetActorLocation();
-		Ride.bOn = false;
-		Ride.Leap = Arc::Now(this);
-		Twist = 0.f;
-		ForceNetUpdate();
-		OnRep_Ride();
-		if (AArcGameState* G = ArcRules::GS(this)) G->MulticastTelegraph(FVector(Board.X, Board.Y, Board.Z - D.HalfHeight), 90.f, BoardTime); // on voit où il va tomber
+		StartLeap();
 		return;
 	}
+	if (Ride.bDriver) return; // les mains prises
 	const bool bFull = Kind == EArcMonsterKind::BanditDynamite && AArcDynamite::NumLive(GetWorld()) >= ArcDyna::MaxLive;
 	if (AttackCd <= 0.f && !bFull && FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) < D.Range + 250.f)
 	{
@@ -224,11 +312,55 @@ void AArcBandit::RideAlong(float Dt)
 	}
 }
 
+void AArcBandit::JumpNow()
+{
+	if (Ride.bOn && !IsDead()) StartLeap();
+}
+
+void AArcBandit::StartLeap()
+{
+	const FArcMonsterDef& D = Def(Kind);
+	WindupLeft = 0.f;
+	ShotsLeft = 0;
+	// où il va tomber : un endroit libre du wagon, à la hauteur demandée
+	const FVector Right = RideRight(Ride.Yaw);
+	const float Side = FVector::DotProduct(Ride.Out, Right) > 0.0 ? 1.f : -1.f, Want = float(Board.Z);
+	const FVector Here = RideFwd(Ride.Yaw) * FVector::DotProduct(GetActorLocation(), RideFwd(Ride.Yaw));
+	FVector On = AArcArena::Safe(FVector(Board.X, Board.Y, Want), D.Radius + 15.f);
+	const float Top = AArcArena::FloorHeight(FVector(On.X, On.Y, Want));
+	Board = FVector(On.X, On.Y, Top + D.HalfHeight + 4.f);
+	Ride.bHigh = Top - GetFeetZ() > ArcRide::HighFrom;
+	// il monte au bord en face de là, ou en face de lui si c'est le même wagon
+	FVector Mouth = RideFwd(Ride.Yaw) * FMath::Lerp(FVector::DotProduct(On, RideFwd(Ride.Yaw)), FVector::DotProduct(Here, RideFwd(Ride.Yaw)), 0.35);
+	Mouth += Right * Side * (ArcTrain::HalfWide + (Ride.bHigh ? ArcRide::HangOut : -ArcRide::ToeIn));
+	if (FMath::Abs(AArcArena::FloorHeight(FVector(Mouth.X, Mouth.Y, Want) - Right * Side * 60.f) - Top) > 30.f) // ce n'est pas le même dessus : droit sur sa place
+		Mouth = On + Right * (Side * (ArcTrain::HalfWide + (Ride.bHigh ? ArcRide::HangOut : -ArcRide::ToeIn)) - FVector::DotProduct(On, Right));
+	Edge = FVector(Mouth.X, Mouth.Y, Top + D.HalfHeight + 4.f - (Ride.bHigh ? ArcRide::HangLow : 0.f));
+
+	LeapFrom = GetActorLocation();
+	Ride.bOn = false;
+	Ride.Leap = Arc::Now(this);
+	if (!Ride.bCart) Ride.Go = WhenLoose(GetWorld(), Ride.Lane, Ride.Out, Ride.Yaw, Ride.Start, this);
+	Twist = 0.f;
+	Cart = nullptr;
+	ForceNetUpdate();
+	OnRep_Ride();
+	if (AArcGameState* G = ArcRules::GS(this)) G->MulticastTelegraph(FVector(Board.X, Board.Y, Top), 90.f, ArcRide::Board(Ride.bHigh).End()); // on voit où il va arriver
+}
+
+bool AArcBandit::IsHanging() const { return bHovering && !Ride.bOn && ArcRide::Hangs(float(Arc::Now(this) - Ride.Leap), Ride.bHigh); }
+
+void AArcBandit::OnStaggered()
+{
+	Super::OnStaggered();
+	if (HasAuthority() && !IsDead() && IsHanging()) Kill(LastHitBy.Get());
+}
+
 void AArcBandit::Leap(float Dt)
 {
-	const float K = float(Arc::Now(this) - Ride.Leap) / BoardTime;
+	const float T = float(Arc::Now(this) - Ride.Leap);
 	UCharacterMovementComponent* M = GetCharacterMovement();
-	if (K >= 1.f)
+	if (T >= ArcRide::Board(Ride.bHigh).End())
 	{
 		bHovering = false;
 		PassThrough(false);
@@ -239,10 +371,11 @@ void AArcBandit::Leap(float Dt)
 		return;
 	}
 	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
-	const float To = FMath::Min(1.f, K + 0.05f / BoardTime);
-	const FVector Next = FMath::Lerp(LeapFrom, Board, To) + FVector(0, 0, ArcDyna::Lob(To, 190.f));
+	const ArcRide::FLeap L = ArcRide::LeapAt(T + 0.05f, Ride.bHigh);
+	FVector Next = FMath::Lerp(LeapFrom, Edge, L.Reach);
+	Next += FVector((Board.X - Edge.X) * L.In, (Board.Y - Edge.Y) * L.In, (Board.Z - Edge.Z) * L.Up + L.Lob);
 	M->Velocity = ((Next - GetActorLocation()) / 0.05f).GetClampedToMaxSize(4000.f);
-	SetActorRotation(FRotator(0, (Board - LeapFrom).Rotation().Yaw, 0));
+	SetActorRotation(FRotator(0, (-Ride.Out).Rotation().Yaw, 0));
 }
 
 void AArcBandit::Shoot(float SpreadDeg)
@@ -295,14 +428,20 @@ void AArcBandit::PerformAttack()
 void AArcBandit::OnDied(AArcCharacterBase* Killer)
 {
 	Super::OnDied(Killer);
+	if (!Ride.bCart && !Ride.Lane.IsZero()) // son cheval continue seul, puis s'en va
+	{
+		if (Ride.Go <= 0.0) Ride.Go = WhenLoose(GetWorld(), Ride.Lane, Ride.Out, Ride.Yaw, Ride.Start, this);
+		SetLifeSpan(FMath::Max(2.5f, float(Ride.Go - Arc::Now(this)) + ArcRide::LeaveTime));
+		ForceNetUpdate();
+	}
 	if (!Ride.bOn && !bHovering) return;
-	// tombé de cheval : le train le laisse derrière
-	const FVector Fwd = FRotator(0, Ride.Yaw, 0).Vector();
+	// tombé de cheval, du chariot ou du bord : le train le laisse derrière
 	bHovering = false;
+	bOverboard = true;
 	PassThrough(true);
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->SetMovementMode(MOVE_Falling);
-	M->Velocity = Fwd * -650.f + FVector(0, 0, 420.f);
+	M->Velocity = RideFwd(Ride.Yaw) * -650.f + Ride.Out * 260.f + FVector(0, 0, 420.f);
 }
 
 void AArcBandit::Tick(float DeltaSeconds)
@@ -310,21 +449,19 @@ void AArcBandit::Tick(float DeltaSeconds)
 	Phase = FMath::Frac(Phase + ArcGalop::Hz * DeltaSeconds);
 	Super::Tick(DeltaSeconds);
 	UCharacterMovementComponent* M = GetCharacterMovement();
-	if (!HasAuthority() && bHovering && !Ride.bOn && Arc::Now(this) > Ride.Leap + BoardTime)
+	if (!HasAuthority() && bHovering && !Ride.bOn && Arc::Now(this) > Ride.Leap + ArcRide::Board(Ride.bHigh).End())
 	{
 		bHovering = false;
 		PassThrough(false);
 	}
-	if (HasAuthority() && IsDead() && !Lane.IsZero() && Ride.bOn && GetActorLocation().Z < Lane.Z - ArcGalop::Seat && M->MovementMode != MOVE_Flying)
+	if (HasAuthority() && IsDead() && bOverboard && GetFeetZ() < Ride.Lane.Z + 10.f && M->MovementMode != MOVE_Flying)
 	{
 		// il a touché le sable : il glisse derrière le train au lieu de s'y enfoncer
-		const FVector V = M->Velocity;
 		M->SetMovementMode(MOVE_Flying);
-		M->Velocity = FVector(V.X, V.Y, 0.f);
+		M->Velocity = RideFwd(Ride.Yaw) * -1800.f + FVector(Ride.Out) * 200.f;
 	}
 	if (GetNetMode() == NM_DedicatedServer) return;
-	if (IsDead()) DropHorse();
-	if (Horse) PoseHorse(DeltaSeconds);
+	if (Horse) PoseHorse();
 
 	if (!Model) return;
 	// le chapeau et le foulard ne sont pas dans les poses communes à tous les monstres
@@ -340,31 +477,37 @@ void AArcBandit::Tick(float DeltaSeconds)
 	else Model->Pose(TEXT("chapeau"), FRotator(Wind * 5.f * FMath::Sin(T * 11.f), 0.f, 0.f), FVector(0, 0, Wind * 3.f * FMath::Abs(FMath::Sin(T * 11.f))));
 }
 
-void AArcBandit::PoseHorse(float Dt)
+void AArcBandit::PoseHorse()
 {
-	if (HorseGone >= 0.f)
+	if (Ride.Go > 0.0 || !Ride.bOn || IsDead())
 	{
-		HorseGone += Dt;
-		if (HorseGone > 3.2f) { Horse->Clear(); Horse = nullptr; return; }
-		const FRotator Way(0, Ride.Yaw, 0);
-		HorseAt -= Way.Vector() * LeftBehind * FMath::Min(1.f, HorseGone * 1.5f) * Dt;
-		HorseRoot->SetWorldLocationAndRotation(HorseAt, Way);
+		// sans cavalier : sa place et son départ se calculent, chaque machine le voit au même endroit
+		const double Now = Arc::Now(this);
+		const float Since = Ride.Go > 0.0 ? float(Now - Ride.Go) : 0.f;
+		if (Since > ArcRide::LeaveTime) { Horse->Clear(); Horse = nullptr; return; }
+		const ArcRide::FSpot S = ArcRide::At(float(Now - Ride.Start), ArcRide::Horse), L = ArcRide::Leaves(FMath::Max(0.f, Since));
+		HorseRoot->SetWorldLocationAndRotation(Ride.Lane + RideFwd(Ride.Yaw) * (S.Along + L.Along) + Ride.Out * (S.Out + L.Out), FRotator(0, Ride.Yaw, 0));
 	}
-	const ArcGalop::FPose P = ArcGalop::At(Phase);
+	PoseGalop(*Horse, Phase);
+}
+
+void AArcBandit::PoseGalop(UArcModel& Mount, float At)
+{
+	const ArcGalop::FPose P = ArcGalop::At(At);
 	// les angles d'ArcGalop penchent vers l'avant ; ceux d'Unreal lèvent le nez
-	Horse->Pose(TEXT("corps"), FRotator(-P.Trunk, 0, 0), FVector(0, 0, P.Rise));
-	Horse->Pose(TEXT("cou"), FRotator(-P.Neck, 0, 0));
-	Horse->Pose(TEXT("tete"), FRotator(-P.Head, 0, 0));
-	Horse->Pose(TEXT("machoire"), FRotator(-P.Jaw, 0, 0));
-	Horse->Pose(TEXT("oreilleL"), FRotator(-P.Ear, 0, 0));
-	Horse->Pose(TEXT("oreilleR"), FRotator(-P.Ear, 0, 0));
-	Horse->Pose(TEXT("queue"), FRotator(-P.Tail, 0, 0));
-	Horse->Pose(TEXT("queue2"), FRotator(-P.Tail2, P.Tail2Yaw, 0));
+	Mount.Pose(TEXT("corps"), FRotator(-P.Trunk, 0, 0), FVector(0, 0, P.Rise));
+	Mount.Pose(TEXT("cou"), FRotator(-P.Neck, 0, 0));
+	Mount.Pose(TEXT("tete"), FRotator(-P.Head, 0, 0));
+	Mount.Pose(TEXT("machoire"), FRotator(-P.Jaw, 0, 0));
+	Mount.Pose(TEXT("oreilleL"), FRotator(-P.Ear, 0, 0));
+	Mount.Pose(TEXT("oreilleR"), FRotator(-P.Ear, 0, 0));
+	Mount.Pose(TEXT("queue"), FRotator(-P.Tail, 0, 0));
+	Mount.Pose(TEXT("queue2"), FRotator(-P.Tail2, P.Tail2Yaw, 0));
 	static const TCHAR* const Hips[] = { TEXT("avantL"), TEXT("avantR"), TEXT("arriereL"), TEXT("arriereR") };
 	static const TCHAR* const Knees[] = { TEXT("avantL2"), TEXT("avantR2"), TEXT("arriereL2"), TEXT("arriereR2") };
 	for (int32 i = 0; i < 4; ++i)
 	{
-		Horse->Pose(Hips[i], FRotator(-P.Legs[i].Hip, 0, 0));
-		Horse->Pose(Knees[i], FRotator(-P.Legs[i].Knee, 0, 0));
+		Mount.Pose(Hips[i], FRotator(-P.Legs[i].Hip, 0, 0));
+		Mount.Pose(Knees[i], FRotator(-P.Legs[i].Knee, 0, 0));
 	}
 }

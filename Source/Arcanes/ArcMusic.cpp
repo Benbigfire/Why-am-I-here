@@ -260,12 +260,12 @@ AArcCharacterBase* UArcMusic::PickEchoTarget(const AArcHero& Caster, const FArcA
 		AArcCharacterBase* C = *It;
 		if (C->IsDead() || !Caster.IsEnemyOf(C) || !C->IsWorthTargeting()) continue;
 		const FVector L = C->GetActorLocation();
-		if (FVector::Dist2D(L, From) - C->GetSimpleCollisionRadius() > Reach || FMath::Abs(L.Z - From.Z) > 450.f) continue;
+		if (FVector::Dist2D(L, From) - C->GetSimpleCollisionRadius() > Reach || (FMath::Abs(L.Z - From.Z) > 450.f && !C->IsOutboard())) continue;
 		// un tir a une épaisseur : il accroche les coins que la ligne droite évite
 		const bool bBlocked = E.Form == EArcForm::Projectile
 			? Caster.GetWorld()->SweepTestByObjectType(From, L, FQuat::Identity, O, FCollisionShape::MakeSphere(ArcLisible::MinHitRadius), P)
 			: Caster.GetWorld()->LineTraceTestByObjectType(From, L, O, P);
-		if (!C->bBoss && bBlocked) continue;
+		if (!C->bBoss && !C->IsOutboard() && bBlocked) continue;
 		Seen.Add(C);
 	}
 	AArcCharacterBase* Best = nullptr;
@@ -391,7 +391,7 @@ AArcCharacterBase* UArcMusic::Listener(const AArcProjectile& Note, const AArcCha
 		const float Gap = float(FVector::Dist(L, From));
 		if (Gap > ArcMusicData::NoteReach) continue;
 		const float D = Gap * FMath::FRandRange(0.7f, 1.f);
-		if (D >= BestD || (!C->bBoss && W->LineTraceTestByObjectType(From, L, O, P))) continue; // derrière un mur
+		if (D >= BestD || (!C->bBoss && !C->IsOutboard() && W->LineTraceTestByObjectType(From, L, O, P))) continue; // derrière un mur
 		BestD = D;
 		Best = C;
 	}

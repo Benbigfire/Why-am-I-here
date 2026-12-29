@@ -30,7 +30,7 @@ function pose(m,f,lift){ const R=delta(f.p[0]); R.t.y+=lift; // composition des 
     e.o.matrix.compose(e.t,e.q,e.s); } }
 const VIEW={gobelin:2.8,squelette:3.1,armure:3.7,follet:2.6,mutant:3,anguille:3.3,ogre:6,tentacule:8.5,pieuvre:7,dragon:14,micacael:5.6,micacael_volant:6.4,cavalier:6.6,chevalier:4,cri:3.9,peintre_copie:4.4,peintre:3.4,maitre_forge:6.4,maitre_forge_feu:7,danseuse_morte:2.3,danseur_mort:2.5,bandit_revolver:3.2,bandit_fusil:3.3,bandit_dynamite:3.2,bandit_revolver_selle:3.2,bandit_fusil_selle:3.3,bandit_dynamite_selle:3.2};
 const scenes={};
-async function scene(k,back){ const key=k+back; if(scenes[key])return scenes[key]; const S=new T.Scene(); S.background=new T.Color('#0a1a22'); const v=VIEW[k], m=await model(k);
+async function scene(k,back){ const key=k+back; if(scenes[key])return scenes[key]; const S=new T.Scene(); S.background=new T.Color('#0a1a22'); const v=VIEW[k]||4.6, m=await model(D[k].model);
   const holder=new T.Group(); holder.add(m.root); holder.rotation.y=(back?0:-.55); S.add(holder);
   const fl=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshStandardMaterial({color:k==='pieuvre'||k==='tentacule'?'#0f5a60':'#39454a',roughness:k==='pieuvre'?.3:.9,normalMap:nm})); fl.rotation.x=-Math.PI/2; fl.receiveShadow=true;
   const uv=fl.geometry.attributes.uv; for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*40,uv.getY(i)*40); S.add(fl);

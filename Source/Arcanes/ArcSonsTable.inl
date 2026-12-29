@@ -147,6 +147,7 @@
 { TEXT("meche"), 3, 0.40f, 2200.f, 0.06f },
 { TEXT("renvoi"), 4, 0.60f, 2600.f, 0.06f },
 { TEXT("coffre_fort_coup"), 4, 0.70f, 3000.f, 0.06f },
+{ TEXT("chariot_casse"), 2, 0.75f, 3600.f, 0.06f },
 { TEXT("coffre_fort_ouvre"), 2, 0.75f, 3400.f, 0.06f },
 { TEXT("train_sifflet"), 2, 0.60f, 6000.f, 0.06f },
 { TEXT("train_frein"), 2, 0.50f, 6000.f, 0.06f },

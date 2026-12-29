@@ -7,6 +7,7 @@
 #include "ArcJeuCore.h"
 #include "ArcMonster.h"
 #include "ArcReglagesEnJeu.h"
+#include "ArcRideCore.h"
 #include "ArcShopCore.h"
 #include "ArcVorgathCore.h"
 
@@ -307,6 +308,9 @@ void UArcReglagesJeu::Appliquer() const
 	ArcDyna::SafeCoins = PiecesCoffreFort;
 	ArcDyna::Fuse = MecheDynamite;
 	ArcDyna::KickPower = DegatsRenvoi;
+	ArcRide::CartLife = VieChariot;
+	ArcRide::CartFire = FeuChariot;
+	ArcRide::CartJump = SautChariot * 0.01f;
 
 	AArcMonster::Regler(EArcMonsterKind::Gobelin, VieGobelin, VitesseGobelin, DegatsGobelin);
 	AArcMonster::Regler(EArcMonsterKind::Squelette, VieSquelette, VitesseSquelette, DegatsSquelette);

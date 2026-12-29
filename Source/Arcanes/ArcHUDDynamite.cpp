@@ -1,0 +1,54 @@
+// Dynamite à renvoyer : la touche au-dessus d'elle et le chemin qu'elle prendra. Sur le coffre-fort, une boule par explosion reçue.
+#include "ArcHUD.h"
+#include "ArcCoffreFort.h"
+#include "ArcDynamite.h"
+#include "ArcDynamiteCore.h"
+#include "ArcHero.h"
+#include "ArcPad.h"
+#include "ArcPlayerController.h"
+#include "Engine/Canvas.h"
+#include "EngineUtils.h"
+
+void AArcHUD::DrawDynamites(const TArray<AArcHero*>& Heroes)
+{
+	bool bAny = false;
+	TArray<const AArcDynamite*> Told;
+	for (const AArcHero* H : Heroes)
+	{
+		if (!H || H->IsDead()) continue;
+		const AArcDynamite* D = AArcDynamite::Near(*H);
+		if (!D) continue;
+		bAny = true;
+		const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
+		const FLinearColor C = H->GetPlayerColor();
+		// des points le long du vol, qui avancent vers le but
+		const FVector Goal = H->DynamiteGoal();
+		const float March = FMath::Frac(float(GetWorld()->GetTimeSeconds()) * 2.2f);
+		constexpr int32 Dots = 9;
+		for (int32 i = 0; i < Dots; ++i)
+		{
+			const float K = (i + March) / Dots;
+			FVector S;
+			if (!ToView(D->PathTo(Goal, K), S)) continue;
+			const float R = (3.f + 4.f * K) * U;
+			DrawRect(FLinearColor(0.02f, 0.015f, 0.03f, 0.7f), float(S.X) - R - 1.5f * U, float(S.Y) - R - 1.5f * U, 2.f * R + 3.f * U, 2.f * R + 3.f * U);
+			DrawRect(C, float(S.X) - R, float(S.Y) - R, 2.f * R, 2.f * R);
+		}
+		if (Told.Contains(D)) continue; // deux héros dessus : une seule étiquette
+		Told.Add(D);
+		FVector S;
+		if (!ToView(D->Where() + FVector(0, 0, 95.f), S, 80.f * U)) continue;
+		const bool bPad = PC && PC->IsUsingGamepad();
+		const float X = float(S.X), Y = float(S.Y);
+		Key(bPad ? ArcPad::Key(PC, TEXT("LB")) : FString(TEXT("D")), X - 48.f * U, Y, 1.f);
+		Say(TEXT("Renvoyer"), X - 22.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
+	}
+	for (TActorIterator<AArcCoffreFort> It(GetWorld()); It; ++It)
+	{
+		// les coups ne s'affichent que si on peut s'en servir, ou s'il est déjà entamé
+		if (It->IsOpen() || (!bAny && It->GetHits() == 0)) continue;
+		FVector S;
+		const float D = 22.f * U;
+		if (ToView(It->GetActorLocation() + FVector(0, 0, 250.f), S, 60.f * U)) Balls(float(S.X) - D * 1.15f * It->GetNeeded() * 0.5f, float(S.Y), D, It->GetHits(), It->GetNeeded(), FLinearColor(1.f, 0.58f, 0.07f));
+	}
+}

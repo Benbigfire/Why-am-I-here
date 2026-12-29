@@ -90,7 +90,8 @@ private:
 	void OnQ() { CastSlot(1); }
 	void OnW() { CastSlot(2); }
 	void OnE();
-	void OnRelic() { CastSlot(4); }
+	/** La relique, ou la dynamite allumée à ses pieds : il la renvoie. */
+	void OnRelic();
 	/** Bouclier du guerrier ; à la manette, LT reste la relique pour les autres classes. */
 	void OnGuardStart(const FInputActionValue& V);
 	void OnGuardStop(const FInputActionValue& V);

@@ -22,7 +22,7 @@ namespace ArcDyna
 	constexpr float Early = 0.3f;     // encore en l'air, mais sur le point de tomber : la touche marche déjà
 	constexpr float Range = 1150.f;   // aussi loin qu'un héros l'envoie
 	constexpr float SafeRange = 1600.f; // le coffre l'attire d'encore plus loin
-	constexpr float SafeGrip = 120.f; // demi-largeur du coffre, ajoutée au rayon de l'explosion
+	constexpr float SafeGrip = 150.f; // demi-largeur du coffre, ajoutée au rayon de l'explosion
 
 	struct FPt { float X = 0.f, Y = 0.f; };
 
@@ -113,7 +113,7 @@ namespace ArcDyna
 		}
 		const float A = T - Spin;
 		const float Spring = std::exp(-A * 6.f) * std::cos(A * 13.f);
-		P.Door = 9.f + 112.f * (1.f - Spring);
+		P.Door = 9.f + 92.f * (1.f - Spring);
 		P.Sag = 4.f + 3.f * (1.f - Spring);
 		P.High *= 1.f + 0.12f * Spring;
 		P.Glow = 0.35f + 0.65f * std::exp(-A * 1.4f);

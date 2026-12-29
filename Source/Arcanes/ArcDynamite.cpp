@@ -19,8 +19,8 @@
 
 namespace
 {
-	ArcDyna::FPt Flat(const FVector& V) { return { float(V.X), float(V.Y) }; }
-	constexpr float Thick = 14.f; // posée sur le sol, pas enfoncée dedans
+	ArcDyna::FPt DynaFlat(const FVector& V) { return { float(V.X), float(V.Y) }; }
+	constexpr float DynaThick = 14.f; // posée sur le sol, pas enfoncée dedans
 }
 
 AArcDynamite::AArcDynamite()
@@ -48,7 +48,7 @@ AArcDynamite* AArcDynamite::Throw(UWorld* W, const FVector& From, const FVector&
 	D->Thrower = InThrower;
 	D->Damage = InDamage;
 	D->Vol.From = From;
-	D->Vol.To = ArcRules::GroundPoint(W, To) + FVector(0, 0, Thick);
+	D->Vol.To = ArcRules::GroundPoint(W, To) + FVector(0, 0, DynaThick);
 	D->Vol.Start = Arc::Now(W);
 	D->Vol.Time = ArcDyna::FlightTime(FVector::Dist2D(From, To)) + 0.25f; // un peu plus lente qu'un renvoi : on la voit venir
 	D->FinishSpawning(T);
@@ -97,7 +97,7 @@ FVector AArcDynamite::GoalFor(const AArcHero& H, const FVector& Aim, bool bPad, 
 	const FVector Me = H.GetActorLocation();
 	if (const AArcCoffreFort* Safe = AArcCoffreFort::Nearest(H.GetWorld(), Me, ArcDyna::SafeRange))
 	{
-		if (ArcDyna::WantsSafe(Flat(Me), Flat(Aim), Flat(Safe->GetActorLocation()), bPad, bSteering)) return Safe->Front();
+		if (ArcDyna::WantsSafe(DynaFlat(Me), DynaFlat(Aim), DynaFlat(Safe->GetActorLocation()), bPad, bSteering)) return Safe->Front();
 	}
 	// l'ennemi visé, ou celui que la manette a choisi s'il est du côté où pousse le stick
 	const AArcCharacterBase* Foe = nullptr;
@@ -119,11 +119,11 @@ FVector AArcDynamite::GoalFor(const AArcHero& H, const FVector& Aim, bool bPad, 
 	if (Foe && Far < ArcDyna::Range)
 	{
 		const FVector At = Foe->GetActorLocation() + Foe->GetVelocity() * ArcDyna::FlightTime(Far) * 0.8f;
-		return FVector(At.X, At.Y, Foe->GetFeetZ() + Thick);
+		return FVector(At.X, At.Y, Foe->GetFeetZ() + DynaThick);
 	}
-	const ArcDyna::FPt P = ArcDyna::Clip(Flat(Me), Flat(Aim));
+	const ArcDyna::FPt P = ArcDyna::Clip(DynaFlat(Me), DynaFlat(Aim));
 	const FVector On = AArcArena::Safe(FVector(P.X, P.Y, Me.Z), 40.f); // elle ne tombe pas dans le vide
-	return ArcRules::GroundPoint(H.GetWorld(), On) + FVector(0, 0, Thick);
+	return ArcRules::GroundPoint(H.GetWorld(), On) + FVector(0, 0, DynaThick);
 }
 
 void AArcDynamite::Kick(AArcHero& H, const FVector& Goal)
@@ -259,7 +259,10 @@ void AArcDynamite::Explode()
 	AArcHero* By = Vol.By;
 	AArcCharacterBase* Src = By ? static_cast<AArcCharacterBase*>(By) : Thrower.Get();
 	ArcRules::Explode(W, At, ArcDyna::Radius, By ? ArcDyna::KickPower * By->GetDamageScale() : Damage, EArcElement::None, Src);
-	if (AArcGameState* G = ArcRules::GS(this)) G->MulticastBurst(At + FVector(0, 0, 40), 210.f, Arc::ElementColor(EArcElement::Fire));
+	if (AArcGameState* G = ArcRules::GS(this))
+	{
+		G->MulticastBurst(At + FVector(0, 0, 40), 210.f, Arc::ElementColor(EArcElement::Fire));
+	}
 	// celle d'un bandit maladroit compte aussi : l'attirer près du coffre est une bonne idée
 	for (TActorIterator<AArcCoffreFort> It(W); It; ++It)
 	{

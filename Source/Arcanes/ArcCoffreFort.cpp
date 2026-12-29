@@ -18,8 +18,8 @@ AArcCoffreFort::AArcCoffreFort()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Racine"));
 	Block = CreateDefaultSubobject<UBoxComponent>(TEXT("Bloc"));
 	Block->SetupAttachment(RootComponent);
-	Block->SetBoxExtent(FVector(65.f, 75.f, 80.f));
-	Block->SetRelativeLocation(FVector(0, 0, 80.f));
+	Block->SetBoxExtent(FVector(85.f, 98.f, 104.f));
+	Block->SetRelativeLocation(FVector(0, 0, 104.f));
 	Block->SetCollisionProfileName(TEXT("BlockAll"));
 	Block->SetCanEverAffectNavigation(false);
 	Shake = CreateDefaultSubobject<USceneComponent>(TEXT("Secousse"));
@@ -55,22 +55,22 @@ void AArcCoffreFort::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AArcCoffreFort, Needed);
 }
 
-FVector AArcCoffreFort::Front() const { return GetActorLocation() + GetActorForwardVector() * 95.f + FVector(0, 0, 20.f); }
+FVector AArcCoffreFort::Front() const { return GetActorLocation() + GetActorForwardVector() * 125.f + FVector(0, 0, 20.f); }
 
 void AArcCoffreFort::BeginPlay()
 {
 	Super::BeginPlay();
 	if (IsOpen()) { Since = 100.f; bSpilled = true; } // un joueur qui arrive plus tard le trouve déjà ouvert
 	if (GetNetMode() == NM_DedicatedServer) return;
-	Body = UArcModel::Build(this, Shake, TEXT("train_coffre_fort"));
+	Body = UArcModel::Build(this, Shake, TEXT("train_coffre_fort"), 1.3f); // la taille des autres pièces du train
 	if (!Body)
 	{
-		Arc::AddPart(this, Shake, TEXT("Cube"), FVector(0, 0, 80), FVector(1.3f, 1.5f, 1.6f), FRotator::ZeroRotator, FLinearColor(0.12f, 0.15f, 0.2f));
-		Arc::AddPart(this, Shake, TEXT("Cylinder"), FVector(68, 0, 85), FVector(0.5f, 0.5f, 0.1f), FRotator(90, 0, 0), FLinearColor(1.f, 0.7f, 0.2f), 1.f);
+		Arc::AddPart(this, Shake, TEXT("Cube"), FVector(0, 0, 104), FVector(1.7f, 1.95f, 2.08f), FRotator::ZeroRotator, FLinearColor(0.12f, 0.15f, 0.2f));
+		Arc::AddPart(this, Shake, TEXT("Cylinder"), FVector(87, 0, 110), FVector(0.65f, 0.65f, 0.1f), FRotator(90, 0, 0), FLinearColor(1.f, 0.7f, 0.2f), 1.f);
 	}
 	Light = NewObject<UPointLightComponent>(this);
 	Light->SetupAttachment(RootComponent);
-	Light->SetRelativeLocation(FVector(110, 0, 90));
+	Light->SetRelativeLocation(FVector(140, 0, 115));
 	Light->SetIntensityUnits(ELightUnits::Candelas);
 	Light->SetIntensity(0.f);
 	Light->SetAttenuationRadius(700.f);
@@ -129,8 +129,8 @@ void AArcCoffreFort::Tick(float DeltaSeconds)
 	Shake->SetRelativeScale3D(FVector(P.Wide, P.Wide, P.High));
 	if (Body)
 	{
-		// la charnière est à gauche quand on regarde le coffre, donc à sa droite à lui
-		Body->Pose(TEXT("porte"), FRotator(0.f, P.Door, P.Sag));
+		// la charnière est à la gauche du coffre : la porte part de sa droite et s'ouvre vers l'avant
+		Body->Pose(TEXT("porte"), FRotator(0.f, -P.Door, P.Sag));
 		Body->Pose(TEXT("volant"), FRotator(0.f, 0.f, P.Wheel));
 		// noirci par les explosions
 		Arc::SetColor(Body->BodyMID, FMath::Lerp(FLinearColor::White, FLinearColor(0.5f, 0.47f, 0.45f), IsOpen() ? 0.6f : 0.6f * Part), 0.f);

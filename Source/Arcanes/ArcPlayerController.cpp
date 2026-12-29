@@ -453,6 +453,13 @@ void AArcPlayerController::OnPadGuardStart(const FInputActionValue& V)
 	else OnRelic();
 }
 
+void AArcPlayerController::OnRelic()
+{
+	AArcHero* H = GetHero();
+	if (H && !InIntro() && !GetWorld()->IsPaused() && H->KickDynamite()) return;
+	CastSlot(4);
+}
+
 bool AArcPlayerController::IsMyMenuOpen() const
 {
 	const AArcHUD* HUD = GetSharedHUD();

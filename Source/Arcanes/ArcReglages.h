@@ -374,6 +374,22 @@ public:
 	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Pièces dans le coffre marqué d'un X", ClampMin = "0", ClampMax = "1000"))
 	int32 PiecesCoffre = 10;
 
+	/** Valeur de départ : 3. */
+	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Explosions pour ouvrir le coffre-fort", ClampMin = "1", ClampMax = "9"))
+	int32 CoupsCoffreFort = 3;
+
+	/** Valeur de départ : 90. */
+	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Pièces dans le coffre-fort", ClampMin = "0", ClampMax = "1000"))
+	int32 PiecesCoffreFort = 90;
+
+	/** Valeur de départ : 3 s. */
+	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Temps avant qu'une dynamite au sol explose", ClampMin = "1", ClampMax = "15", ForceUnits = "s"))
+	float MecheDynamite = 3.f;
+
+	/** Valeur de départ : 90. */
+	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Dégâts d'une dynamite renvoyée", ClampMin = "0", ClampMax = "1000"))
+	float DegatsRenvoi = 90.f;
+
 protected:
 	virtual FString Aide() const override { return TEXT("Ennemis, héros et récompenses. Les ennemis déjà là gardent leurs valeurs : le changement se voit à partir des suivants."); }
 };

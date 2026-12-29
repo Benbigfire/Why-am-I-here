@@ -57,11 +57,13 @@ AArcGameState* AArcGameMode::GS() const
 	return GetGameState<AArcGameState>();
 }
 
+/** Secondes avant la première salle, une fois le héros choisi : Benjamin veut 7 à 10 s, 20 c'était beaucoup trop. */
+static constexpr double FirstRoomWait = 8.0;
+
 void AArcGameMode::StartPlay()
 {
 	Super::StartPlay();
-	// laisse le temps à la cinématique d'ouverture (~29 s, on peut la passer)
-	NextPhase = Arc::Now(this) + 32.0;
+	NextPhase = Arc::Now(this) + FirstRoomWait; // ne court qu'après la cinématique et le choix du héros (voir Tick)
 	bWaitingNext = true;
 	if (AArcGameState* G = GS())
 	{
@@ -538,14 +540,6 @@ void AArcGameMode::Defeat()
 	bRestartAsked = false;
 }
 
-void AArcGameMode::SkipIntroWait()
-{
-	AArcGameState* G = GS();
-	if (!G || G->Round > 0 || !bWaitingNext) return;
-	NextPhase = FMath::Min(NextPhase, Arc::Now(this) + 10.0);
-	G->PhaseEnd = NextPhase;
-}
-
 void AArcGameMode::ResetRun()
 {
 	AArcGameState* G = GS();
@@ -587,7 +581,7 @@ void AArcGameMode::ResetRun()
 		G->bTreasureFound = false;
 	}
 	SpawnTreasure();
-	NextPhase = Arc::Now(this) + 10.0;
+	NextPhase = Arc::Now(this) + FirstRoomWait;
 	if (G) G->PhaseEnd = NextPhase;
 	bWaitingNext = true;
 	RefreshOil();
@@ -621,10 +615,12 @@ void AArcGameMode::Tick(float DeltaSeconds)
 
 	if (bWaitingNext)
 	{
-		// personne n'a encore choisi son héros : la première manche attend, sinon on meurt devant l'écran de choix
-		if (G->Round == 0 && NumHeroes(false) > 0 && !Heroes().ContainsByPredicate([](const AArcHero* H) { return !H->NeedsClassChoice(); }))
+		// cinématique en cours (on peut la passer) ou personne n'a encore choisi son héros : la première manche attend,
+		// sinon on meurt devant l'écran de choix. Le compte à rebours part de là, jamais du lancement du jeu.
+		const bool bNobody = NumHeroes(false) > 0 && !Heroes().ContainsByPredicate([](const AArcHero* H) { return !H->NeedsClassChoice(); });
+		if (G->Round == 0 && (bNobody || AArcIntro::IsPlaying(GetWorld())))
 		{
-			NextPhase = FMath::Max(NextPhase, T + 12.0);
+			NextPhase = FMath::Max(NextPhase, T + FirstRoomWait);
 			G->PhaseEnd = NextPhase;
 		}
 		if (G->OpenGate >= 0) UpdateDoor();

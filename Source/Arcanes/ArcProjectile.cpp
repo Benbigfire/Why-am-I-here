@@ -613,6 +613,7 @@ void AArcProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Othe
 	if (!C || C == Source.Get() || C->IsDead()) return;
 	if (SourceTeam != EArcTeam::Neutral && C->GetTeam() == SourceTeam) return;
 	if (AlreadyHit.Contains(C)) return;
+	if (MaxReach > 0.f && FVector::Dist2D(C->GetActorLocation(), ReachFrom) > MaxReach) return;
 	HitCharacter(C);
 }
 

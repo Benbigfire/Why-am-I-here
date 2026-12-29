@@ -198,9 +198,7 @@ void UArcMenu::Play()
 	AArcPlayerController* PC = Controller();
 	if (!bOpen || !PC) return;
 	Close();
-	if (AArcIntro::Start(PC, false)) return;
-	// cinématique déjà vue : pas la peine d'attendre sa durée avant la première manche
-	if (AArcGameMode* GM = PC->GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->SkipIntroWait();
+	AArcIntro::Start(PC, false); // déjà vue, elle ne repart pas
 }
 
 void UArcMenu::Close()

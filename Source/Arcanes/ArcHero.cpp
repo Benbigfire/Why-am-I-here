@@ -1,4 +1,6 @@
 #include "ArcHero.h"
+#include "ArcDynamite.h"
+#include "ArcDynamiteCore.h"
 #include "ArcAnge.h"
 #include "ArcCouchFrame.h"
 #include "ArcGuard.h"
@@ -872,6 +874,27 @@ void AArcHero::ServerChooseClass_Implementation(FName NewClass)
 			GS->MulticastFeed(FString::Printf(TEXT("%s joue %s"), *GetDisplayName(), *C->Name), GetPlayerColor());
 		}
 	}
+}
+
+FVector AArcHero::DynamiteGoal() const
+{
+	const bool bSteering = StickMove.Size() > 0.2f;
+	const FVector Aim = bAutoAim ? GetActorLocation() + StickOrForward() * ArcDyna::Range * 0.8f : AimPoint;
+	return AArcDynamite::GoalFor(*this, Aim, bAutoAim, bSteering, GetAutoTarget());
+}
+
+bool AArcHero::KickDynamite()
+{
+	if (IsDead() || !CanAct()) return false;
+	AArcDynamite* D = AArcDynamite::Near(*this);
+	if (!D) return false;
+	ServerKick(D, DynamiteGoal());
+	return true;
+}
+
+void AArcHero::ServerKick_Implementation(AArcDynamite* D, FVector Goal)
+{
+	if (D) D->Kick(*this, Goal);
 }
 
 void AArcHero::ServerDodge_Implementation(FVector Dir)

@@ -108,6 +108,7 @@ POSES={
  'selle_cote':dict(L=(-.14,-.46,.40),R=(.60,-.16,.72),arme=(-6,0,78),corps=(10,4,14),tete=(-20,0,44),selle=1),
  'selle_lance':dict(L=(-.16,-.46,.40),R=(.46,.16,1.12),arme=(20,14,0),corps=(4,0,-10),tete=(-18,0,20),selle=1),
 }
+POSES['selle_repos']=dict(POSES['repos'],selle=1)   # à cheval dans le jeu : les bras au repos, animés par le code
 ARME={'revolver':revolver,'fusil':tromblon,'dynamite':dynamite}; COIFFE={'revolver':chapeau_cowboy,'fusil':chapeau_tuyau,'dynamite':chapeau_melon}
 def botte(e,z=0,selle=False):
     m=cuir(); lathe([(.0005,0),(.86,0),(1.,.3),(.86,.75),(.5,1.),(.0005,1.06)],m,e,scale=(.108,.185,.115),loc=(0,-.055,.02),wob=.008); box((0,.06,.018),(.12,.09,.045),c('ombre'),e,bevel=.014)
@@ -128,8 +129,8 @@ def bandit(loc=(0,0,0),yaw=0,scale=1.,variante='revolver',pose=None,tir=False,ve
     if pose is None: pose='repos'
     if pose=='vise' and variante=='fusil': pose='deux_mains'
     p=dict(POSES[pose]); selle=p.get('selle')
-    if pose=='repos' and variante=='fusil': p.update(R=(.40,-.24,.42),arme=(-78,16,0))
-    if pose=='repos' and variante=='dynamite': p.update(R=(.50,-.20,.52),arme=(6,14,0))
+    if pose.endswith('repos') and variante=='fusil': p.update(R=(.40,-.24,.42),arme=(-78,16,0))
+    if pose.endswith('repos') and variante=='dynamite': p.update(R=(.50,-.20,.52),arme=(6,14,0))
     if variante=='fusil' and pose=='selle_vise': p.update(L=(.10,-.74,.90),R=(.34,-.36,.82),arme=(0,0,-12))
     r=rig('bandit',loc,yaw,scale); b=r.body; r['pose']=None; gros={'dynamite':1.16,'fusil':.92}.get(variante,1.); haut={'dynamite':.93,'fusil':1.05}.get(variante,1.)
     M=c('manteau',.92); O=c('ombre',.92); vent=vent or (1. if pose=='court' or selle else .35)
@@ -308,7 +309,9 @@ def monte(loc=(0,0,0),yaw=0,scale=1.,robe='bai',variante='revolver',phase=0.,pos
 # ---------------------------------------------------------------- modèles pour le jeu (export_ue.py)
 def _b(v): return lambda **k: bandit(variante=v,pose='repos',**k)
 bandit_revolver,bandit_fusil,bandit_dynamite=_b('revolver'),_b('fusil'),_b('dynamite')
+def _s(v): return lambda **k: bandit(variante=v,pose='selle_repos',**k)
+bandit_revolver_selle,bandit_fusil_selle,bandit_dynamite_selle=_s('revolver'),_s('fusil'),_s('dynamite')   # jambes écartées sur la selle
 def _c(robe):
-    def f(**k): r=cheval(robe=robe,**k); selle(r); return r
+    def f(**k): r=cheval(robe=robe,**k); selle(r); r['body']=r.pop('tronc'); return r   # le jeu veut un morceau « corps » avec de la matière
     return f
 cheval_bai,cheval_creme,cheval_noir=_c('bai'),_c('creme'),_c('noir')

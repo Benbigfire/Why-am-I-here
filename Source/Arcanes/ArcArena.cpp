@@ -629,6 +629,11 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 }
 
 float AArcArena::MapExtent() { return ArcMap::Half; }
+UPrimitiveComponent* AArcArena::PostBarrier(const UWorld* W)
+{
+	for (TActorIterator<AArcArena> It(W); It; ++It) if (It->BarrierRound) return It->BarrierRound;
+	return nullptr;
+}
 bool AArcArena::IsInside(const FVector& P) { return CurrentMap().Walkable(P.X, P.Y); }
 
 FVector AArcArena::Safe(const FVector& P, float Radius)

@@ -50,6 +50,7 @@ private:
 	float LastHealth = -1.f;
 	float LastYaw = 0.f;
 	int32 LastCast = 0;
+	int32 LastJump = 0;
 	float SinceDash = 10.f;     // depuis la dernière charge, à ne pas prendre pour une roulade
 	bool bWasCasting = false;
 	bool bPlayed = false;       // geste lancé de l'extérieur : à montrer dès la prochaine image

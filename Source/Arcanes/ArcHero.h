@@ -71,7 +71,16 @@ public:
 	/** Dernier sort commencé, et compteur qui change à chaque nouveau geste : lus par les animations sur chaque machine. */
 	const FArcAbility& GetCastAbility() const { return CastAbility; }
 	int32 GetCastSerial() const { return CastSerial; }
+	/** Roulade ; devant un canal ou un obstacle bas, un saut qui le passe (ArcJumpCore.h). */
 	void TryDodge();
+	/** Saut en cours, sur chaque machine. On peut attaquer et lancer un sort en l'air : le saut n'annule rien. */
+	bool IsJumping() const { return bJump; }
+	/** Avancement du saut, 0 à 1 (0,5 : au sommet). */
+	float GetJumpAlpha() const;
+	/** Change à chaque nouveau saut. */
+	int32 GetJumpSerial() const { return JumpSerial; }
+	/** Reste suspendu au sommet ce temps de plus, pour un coup en l'air ; sans effet une fois le sommet passé. À appeler sur chaque machine. */
+	void HoldJump(float Seconds);
 	void ChooseOffer(int32 Index);
 	void ChooseClass(int32 Index);
 	/** Le héros d'un autre joueur qui a déjà pris cette classe, nul si elle est libre pour For. Rien n'est mémorisé : une classe
@@ -214,6 +223,15 @@ private:
 	void ServerDodge(FVector Dir);
 
 	UFUNCTION(Server, Reliable)
+	void ServerJump(FVector Dir, float Dist);
+
+	UFUNCTION()
+	void OnRep_Jump();
+
+	void StartJump(const FVector& Dir, float Dist);
+	void EndJump();
+
+	UFUNCTION(Server, Reliable)
 	void ServerChooseOffer(int32 Index);
 
 	UFUNCTION(Server, Reliable)
@@ -338,6 +356,10 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Cast)
 	uint8 CastCounter = 0;
 
+	/** Pour que les autres joueurs voient le saut. */
+	UPROPERTY(ReplicatedUsing = OnRep_Jump)
+	uint8 JumpCounter = 0;
+
 	FArcKit Kit;
 	FName BuiltClass;
 	TArray<double> LocalReady;
@@ -388,6 +410,11 @@ private:
 	bool bDashHits = false;
 	bool bLeap = false;     // bond en cours : l'atterrissage frappe
 	float LeapTime = 0.f;   // durée du bond, 0 = course au sol
+	bool bJump = false;     // petit saut en cours
+	float JumpLeft = 0.f;   // ce qu'il en reste
+	float JumpHold = 0.f;   // temps suspendu au sommet, pas encore pris
+	float JumpHeld = 0.f;   // demandé en tout depuis le départ
+	int32 JumpSerial = 0;
 	TSet<TWeakObjectPtr<AArcCharacterBase>> DashHit;
 
 	float CastAnim = 0.f;

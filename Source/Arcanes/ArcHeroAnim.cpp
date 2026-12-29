@@ -106,6 +106,15 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 		bCue = true;
 	}
 
+	// Saut : la pirouette de la roulade, en l'air, tant qu'il n'a pas son geste à lui.
+	if (Hero->GetJumpSerial() != LastJump)
+	{
+		LastJump = Hero->GetJumpSerial();
+		SinceDodge = 0.f;
+		if (!Hero->IsCasting()) Play(TEXT("roulade"));
+		bCue = true;
+	}
+
 	const int32 Level = Hero->GetLevel();
 	if (LastLevel > 0 && Level > LastLevel && !Hero->IsCasting())
 	{

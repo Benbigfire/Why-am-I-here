@@ -10,6 +10,7 @@ reset()
 m = D.materials.new('a'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; c = N.new('ShaderNodeVertexColor'); c.layer_name = 'Color'; b.inputs['Roughness'].default_value = .75
 L.new(c.outputs[0], b.inputs['Base Color']); L.new(c.outputs[0], b.inputs['Emission Color']); mu = N.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = 5; L.new(c.outputs[1], mu.inputs[0]); L.new(mu.outputs[0], b.inputs['Emission Strength'])
 CACHE, FAT, MANQUE = {}, {'v': [], 'f': []}, set()
+POINGS = not MOD and A[2:4] == ['0', '1']  # au saloon, les armes restent à l'entrée
 def charge(n):
     """sommets dans le repère du modèle importé dans Unreal (avant : +Y), en mètres"""
     if n in CACHE: return CACHE[n]
@@ -17,7 +18,7 @@ def charge(n):
     if not f: MANQUE.add(n); CACHE[n] = None; return None
     a = set(D.objects); bpy.ops.import_scene.gltf(filepath=f); bpy.context.view_layer.update(); V, F, C, k = [], [], [], 0
     for o in set(D.objects) - a:
-        if o.type != 'MESH' or (o.name.startswith('visage_') and 'neutre' not in o.name): continue
+        if o.type != 'MESH' or (o.name.startswith('visage_') and 'neutre' not in o.name) or (POINGS and o.name.split('.')[0] in ('arme', 'bouclier')): continue
         me = o.data; me.calc_loop_triangles(); v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); w = np.array(o.matrix_world); v = v @ w[:3, :3].T + w[:3, 3]
         t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('vertices', t); lo = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', lo)
         at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v)
@@ -49,8 +50,8 @@ else:
     for k, n in enumerate(heros): pose(n, hx - 90 * (k // 2), hy + 170 * (k % 2) - 85, 0, 0 if S == 0 else 90 + 60 * k)
     if S == 0 and A[4:5] == ['combat']:
         for k, (dx, dy) in enumerate(((520, 260), (760, -420), (950, 520), (1100, -150))): pose(['bandit_revolver', 'bandit_fusil', 'bandit_dynamite'][k % 3], hx + dx, hy + dy, 0, 180)
-    if S in (1, 2, 4):
-        for k in range(4): x, y = q.choice([p for p in J['spawns'] if (abs(p[1]) > 1200) and abs(p[0] - hx) < 1000 and p[1] * hy > 0]); pose('bandit_revolver', x, y, 0, 200 + 40 * k)
+    if S in (1, 2, 3, 4):
+        for k in range(4): x, y = q.choice([p for p in J['spawns'] if (abs(p[1]) > 1200) and abs(p[0] - hx) < 1000 and p[1] * hy > 0]); pose('squelette' if S == 3 else ['bandit_revolver', 'bandit_fusil'][k % 2], x, y, 0, 200 + 40 * k)
     oeil, P, fov = J['oeil'], J['angle'], 55
 if MANQUE: print('absents :', sorted(MANQUE))
 k = 0; F = []; C = []

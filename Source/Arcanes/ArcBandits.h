@@ -51,6 +51,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual bool FillPack() override;
 
+	/** Au saloon : ni revolver ni tromblon, il se bat à coups de poing. */
+	bool IsBare() const { return bBare; }
+	virtual const FArcMonsterDef& Own() const override;
 	bool IsMounted() const { return Ride.bOn; }
 	/** Ce que l'animation doit savoir de plus que pour un autre ennemi. */
 	void ReadAnim(ArcMAnim::FInput& In) const;
@@ -80,6 +83,9 @@ private:
 	/** Vers où il se tourne sur sa selle, par rapport au cheval (degrés). */
 	UPROPERTY(Replicated)
 	float Twist = 0.f;
+
+	UPROPERTY(Replicated)
+	bool bBare = false;
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> HorseRoot;

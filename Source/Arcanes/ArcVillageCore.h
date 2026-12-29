@@ -23,6 +23,9 @@ namespace ArcVillage
 	/** À nettoyer avant que le train entre en gare. */
 	constexpr int Needed = 1 << Saloon | 1 << Sheriff;
 
+	/** Où l'on en est (AArcGameState::VillageStep). */
+	enum EStep { StepArrive, StepFree, StepTrain, StepBoard }; // embuscade ; bâtiments au choix ; train à quai, dernier guet-apens ; on embarque
+
 	// ----- Mesures -----
 	constexpr float Wide = 1100.f;        // demi-largeur de la rue
 	constexpr float South = -4200.f;      // l'entrée du village
@@ -79,6 +82,9 @@ namespace ArcVillage
 	inline float SideOf(const FMap& M, int Room) { return M.Gates[Room - 1].P.Y > 0 ? 1.f : -1.f; }
 	/** Dedans, devant la porte par où l'on ressort. */
 	inline FPt Threshold(const FMap& M, int Room) { return { M.Gates[Room - 1].P.X, SideOf(M, Room) * (WallY + 130.f) }; }
+
+	/** D'où sort le mort numéro K des pompes funèbres : devant les cercueils debout. */
+	inline FPt CoffinSpot(const FMap& M, int K) { return { M.Box[Coffins].X0 + InHalf + 700.f, SideOf(M, Coffins) * (WallY + 520.f + 370.f * (K % 6)) }; }
 
 	struct FPlanner
 	{

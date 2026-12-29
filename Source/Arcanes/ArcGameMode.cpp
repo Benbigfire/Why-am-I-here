@@ -14,6 +14,7 @@
 #include "ArcMapCore.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
+#include "ArcVillageCore.h"
 #include "ArcBandits.h"
 #include "ArcDynamite.h"
 #include "ArcCoffreFort.h"
@@ -117,7 +118,7 @@ FVector AArcGameMode::ReturnPoint(int32 Slot, const AArcHero* Self) const
 {
 	const FVector Home = AArcArena::HeroSpawn(Slot, GS() ? GS()->Room : 0);
 	const UArcCouch* Couch = UArcCouch::Get(this);
-	if (!Couch || !Couch->IsActive()) return Home;
+	if (!AArcArena::IsVillage() && (!Couch || !Couch->IsActive())) return Home; // la rue est longue : au village, on revient toujours près des autres
 	for (const AArcHero* H : Heroes())
 	{
 		if (H == Self || H->IsDead()) continue;
@@ -221,6 +222,11 @@ void AArcGameMode::StartRound(int32 N)
 {
 	AArcGameState* G = GS();
 	if (!G) return;
+	if (AArcArena::IsVillage())
+	{
+		SkipVillage();
+		return;
+	}
 	if (AArcArena::IsTrain())
 	{
 		if (bTrainOver) LeaveTrain();
@@ -342,20 +348,23 @@ void AArcGameMode::SpawnFromQueue()
 	}
 	const int32 Burst = FMath::Min3(ArcBalance::Burst(NumHeroes(false)), Queue.Num(), FMath::Max(0, ArcJeu::MaxAlive(GS() ? GS()->Round : 1, NumHeroes(false)) - Alive));
 	const int32 Room = GS() ? GS()->Room : 0;
-	const TArray<FVector> Land = AArcArena::MonsterSpawns(Room);
+	// dans la rue, qui est bien plus longue que l'image, ils arrivent à portée de vue ; aux pompes funèbres, ils sortent des cercueils
+	const bool bRoad = AArcArena::IsVillage() && Room == ArcVillage::Street;
+	const TArray<FVector> Land = AArcArena::IsVillage() && Room == ArcVillage::Coffins ? CoffinSpawns() : AArcArena::MonsterSpawns(Room);
 	const TArray<FVector> Water = AArcArena::WaterSpawns(Room);
 	// une arrivée à l'écart des héros : la map est petite, on ne veut pas de monstre qui surgit sur eux
-	auto Pick = [this](const TArray<FVector>& From)
+	auto Pick = [this, bRoad](const TArray<FVector>& From)
 	{
 		FVector Best = From[FMath::RandRange(0, From.Num() - 1)];
-		float BestD = -1.f;
-		for (int32 Try = 0; Try < 5; ++Try)
+		float BestD = -1e9f;
+		for (int32 Try = 0; Try < (bRoad ? 30 : 5); ++Try)
 		{
 			const FVector P = From[FMath::RandRange(0, From.Num() - 1)];
 			float D = 1e9f;
 			for (AArcHero* H : Heroes()) if (!H->IsDead()) D = FMath::Min(D, float(FVector::Dist2D(P, H->GetActorLocation())));
-			if (D > 1100.f) return P;
-			if (D > BestD) { BestD = D; Best = P; }
+			if (D > 1100.f && (!bRoad || D < 2300.f)) return P;
+			const float Score = bRoad ? -FMath::Abs(D - 1700.f) : D;
+			if (Score > BestD) { BestD = Score; Best = P; }
 		}
 		return Best;
 	};
@@ -418,6 +427,11 @@ void AArcGameMode::EndRound()
 {
 	AArcGameState* G = GS();
 	if (!G) return;
+	if (AArcArena::IsVillage())
+	{
+		EndVillageFight();
+		return;
+	}
 	if (AArcArena::IsTrain())
 	{
 		EndTrainWave();
@@ -493,6 +507,11 @@ void AArcGameMode::StartPassage()
 void AArcGameMode::UpdatePassage()
 {
 	AArcGameState* G = GS();
+	if (AArcArena::IsVillage())
+	{
+		UpdateVillagePassage();
+		return;
+	}
 	const double T = Arc::Now(this);
 	if (!bCrossed)
 	{
@@ -631,6 +650,12 @@ void AArcGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (bWaitingNext && AArcArena::IsVillage())
+	{
+		UpdateVillage(DeltaSeconds);
+		return;
+	}
+
 	if (bWaitingNext)
 	{
 		// cinématique en cours (on peut la passer) ou personne n'a encore choisi son héros : la première manche attend,
@@ -658,7 +683,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	{
 		if (!It->IsDead() && !It->IsServant() && It->Kind != EArcMonsterKind::Tentacule) ++Alive;
 	}
-	G->EnemiesLeft = Alive + Queue.Num() + (AArcArena::IsTrain() ? UpdateTrain(DeltaSeconds) : 0);
+	G->EnemiesLeft = Alive + Queue.Num() + (AArcArena::IsTrain() ? UpdateTrain(DeltaSeconds) : AArcArena::IsVillage() ? UpdateBank(DeltaSeconds) : 0);
 	if (G->Phase == EArcPhase::Fight)
 	{
 		HurryLurker(DeltaSeconds);
@@ -863,7 +888,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		if (G) G->Boss = nullptr;
 		// après la salle du boss, la suivante est à l'étage du dessus
-		if (G && !AArcArena::IsTrain() && Arg.IsEmpty() && G->Round > 0 && G->Round % RoundsPerFloor == 0) GoToFloor(G->Floor + 1);
+		if (G && G->Floor < ArcMap::TrainFloor && Arg.IsEmpty() && G->Round > 0 && G->Round % RoundsPerFloor == 0) GoToFloor(G->Floor + 1);
 		const int32 N = Arg.IsEmpty() ? (G ? G->Round + 1 : 1) : FMath::Max(1, FCString::Atoi(*Arg));
 		StartRound(N);
 		for (AArcHero* Each : Heroes()) if (Each->IsDead()) Each->Revive(ReturnPoint(Each->PlayerSlot, Each)); // relancé depuis l'écran de défaite
@@ -881,6 +906,10 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		if (!Arg.IsEmpty() && ArcData::FindItem(FName(*Arg))) H->Equip(FName(*Arg));
 		else DropRandomItem(H->GetActorLocation() + FVector(200, 0, 0), FMath::FRand() < 0.4f);
+	}
+	else if (Cmd == TEXT("village") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("village")))
+	{
+		GoToVillage();
 	}
 	else if (Cmd == TEXT("train") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("train")))
 	{
@@ -918,7 +947,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		// de quoi tout essayer : la dernière salle de l'étage, comme après le boss
 		if (!G) return;
-		if (AArcArena::IsTrain()) LeaveTrain();
+		if (G->Floor >= ArcMap::TrainFloor) LeaveTrain();
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		Queue.Reset();
 		G->Boss = nullptr;
@@ -933,7 +962,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		UArcRelicBag::PayAll(W, 1000);
 		OpenStairs();
 	}
-	else if (Cmd == TEXT("etage") && G && AArcArena::IsTrain()) LeaveTrain();
+	else if (Cmd == TEXT("etage") && G && G->Floor >= ArcMap::TrainFloor) LeaveTrain();
 	else if (Cmd == TEXT("etage") && G)
 	{
 		G->Round = G->Floor * RoundsPerFloor; // la suivante sera la première salle du nouvel étage
@@ -953,7 +982,7 @@ void AArcGameMode::SpawnTreasure()
 	{
 		if (It->Kind == EArcPickupKind::Chest) It->Destroy();
 	}
-	if (!G->bTreasureFound && !AArcArena::IsTrain()) // au train, le trésor est dans le coffre-fort
+	if (!G->bTreasureFound && !AArcArena::IsTrain() && !AArcArena::IsVillage()) // au train, le trésor est dans le coffre-fort
 	{
 		AArcPickup::SpawnChest(GetWorld(), AArcArena::TreasureSpot(G->Floor));
 	}
@@ -1083,7 +1112,7 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 	G->PhaseEnd = NextPhase;
 	RefreshOil();
 	SpawnTreasure();
-	if (AArcArena::IsTrain()) return; // GoToTrain annonce la suite
+	if (AArcArena::IsTrain() || AArcArena::IsVillage()) return; // GoToTrain et GoToVillage annoncent la suite
 	G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
 	G->MulticastFeed(TEXT("Un coffre est caché quelque part : cherchez le X sur la carte"), FLinearColor(1.f, 0.8f, 0.35f));
 }
@@ -1106,8 +1135,8 @@ void AArcGameMode::GoToTrain()
 	UWorld* W = GetWorld();
 	if (!G) return;
 	for (AArcHero* Each : Heroes()) if (Each->NeedsClassChoice()) Each->SetClass(ArcData::Classes()[AArcHero::FreeClass(W, FMath::RandRange(0, ArcData::Classes().Num() - 1), Each)].Id);
-	if (!AArcArena::IsTrain()) TrainReturn = G->Floor;
-	else G->Floor = 0; // déjà à bord : l'étage est refait à neuf
+	if (G->Floor < ArcMap::TrainFloor) TrainReturn = G->Floor;
+	else if (AArcArena::IsTrain()) G->Floor = 0; // déjà à bord : l'étage est refait à neuf
 	TrainWave = 0;
 	bTrainOver = false;
 	G->Round = FMath::Max(G->Round, 5); // la force des bandits suit la manche où l'on était

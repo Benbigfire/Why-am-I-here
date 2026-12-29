@@ -5,6 +5,10 @@
 #include "ArcGalerie.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
+#include "ArcVillage.h"
+#include "ArcVillageCore.h"
+#include "ArcShop.h"
+#include "ArcCoffreFort.h"
 #include "ArcMapCore.h"
 #include "ArcTypes.h"
 #include "ArcModel.h"
@@ -101,7 +105,7 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 		Photo = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Arc/Photos/M_Photo_%d.M_Photo_%d"), Pic, Pic), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!Photo || !UArcModel::Mesh(Piece, TEXT("photo"))) { Decor(*FString::Printf(TEXT("tableau_%d"), Pic - 3), At, Yaw, Scale, Tint, bShadow, FromRoom); return; }
 	}
-	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
+	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && Piece != TEXT("western_rue") && Piece != TEXT("western_place") && Piece != TEXT("western_parquet") && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
 	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : on ne dessine que celle où l'on est (ShowRoom)
 	if (!I)
 	{
@@ -191,6 +195,7 @@ void AArcArena::BuildGeometry()
 	using namespace ArcMap;
 	const FMap& M = CurrentMap();
 	const bool bTrain = M.Kind == EKind::Train; // le sol se voit dans les wagons (UArcTrain) : ici, seulement de quoi marcher dessus
+	const bool bSet = bTrain || M.Kind == EKind::Village; // la rue et les planchers sont dans le décor
 	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
 	if (bClay && UArcDeck::IsFast() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"))->GetNumLODs() < 2)
@@ -211,7 +216,7 @@ void AArcArena::BuildGeometry()
 	}
 	auto Under = [&](const FRect& R) { return Dark[M.RoomAt((R.X0 + R.X1) * 0.5f, (R.Y0 + R.Y1) * 0.5f)].Get(); };
 	Stone = MakeISM(TEXT("Cube"), Th.Stone);
-	if (bTrain) Stone->SetVisibility(false);
+	if (bSet) Stone->SetVisibility(false);
 	Blocker = MakeISM(TEXT("Cube"), FLinearColor::Black);
 	Blocker->SetVisibility(false);
 	BlockerRound = MakeISM(TEXT("Cylinder"), FLinearColor::Black);
@@ -228,7 +233,7 @@ void AArcArena::BuildGeometry()
 	// autour et dessous, le vide : devant la caméra, on voit la tranche du sol (ArcMapCore, Enclosure)
 	for (const FRect& R : M.Ground)
 	{
-		if (bClay && !bTrain) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
+		if (bClay && !bSet) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	}
 	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour
@@ -288,7 +293,7 @@ void AArcArena::BuildGeometry()
 	{
 		FLinearColor Tint = Tints[int32(I.Tint)];
 		if (Th.Kind == 1 && I.Tint == ETint::Blanc) Tint = Th.Clay();
-		Decor(ANSI_TO_TCHAR(I.Name), FVector(I.X, I.Y, I.Z), I.Yaw, FVector(I.SX, I.SY, I.SZ), Tint, I.Tint != ETint::Sombre, I.Room);
+		Decor(ANSI_TO_TCHAR(I.Name), FVector(I.X, I.Y, I.Z), I.Yaw, FVector(I.SX, I.SY, I.SZ), Tint, I.Tint != ETint::Sombre && I.Room != Always, I.Room);
 	}
 	for (const FPost& P : M.Posts)
 	{
@@ -314,7 +319,7 @@ void AArcArena::BuildGeometry()
 
 void AArcArena::BuildDoors()
 {
-	if (Th.Kind == 5) return; // le train n'a pas de portes
+	if (Th.Kind >= 5) return; // le train n'a pas de portes ; celles du village sont dans ses façades
 	// L'arche est dans le décor (ArcMapCore, Doors). Ici, le battant, et la lumière qui dit « c'est ouvert ».
 	constexpr float Half = 69.f; // demi-largeur du battant
 	const ArcMap::FMap& M = CurrentMap();
@@ -383,6 +388,11 @@ void AArcArena::MoveDoors(float DeltaSeconds)
 		const auto Sort = [this](AActor* A) { const bool bAway = RoomAt(A->GetActorLocation()) != ShownRoom; if (A->IsHidden() != bAway) A->SetActorHiddenInGame(bAway); };
 		for (TActorIterator<AArcPickup> It(GetWorld()); It; ++It) Sort(*It);
 		for (TActorIterator<AArcWater> It(GetWorld()); It; ++It) Sort(*It);
+		if (IsVillage())
+		{
+			for (TActorIterator<AArcShop> It(GetWorld()); It; ++It) Sort(*It);
+			for (TActorIterator<AArcCoffreFort> It(GetWorld()); It; ++It) Sort(*It);
+		}
 	}
 	for (int32 k = 0; k < DoorOpen.Num(); ++k)
 	{
@@ -498,6 +508,8 @@ void AArcArena::BuildLighting()
 	const ArcMap::FMap& M = CurrentMap();
 	int32 Shadows[ArcMap::Rooms] = {};
 	for (const ArcMap::FPt& P : M.Fires) Fire(ToVector(P), Shadows[M.RoomAt(P.X, P.Y)]++ < MaxShadows);
+	// une seule grande lumière douce par bâtiment du village : dedans, tout doit se lire, sur Deck aussi
+	if (Th.Kind == 6) for (int32 k = 1; k < ArcMap::Rooms; ++k) Light(FVector((M.Box[k].X0 + M.Box[k].X1) * 0.5f - 250.f, (M.Box[k].Y0 + M.Box[k].Y1) * 0.5f, 420.f), FLinearColor(1.f, 0.72f, 0.42f), 60.f, 2400.f, false, 0.f);
 	if (bFast) return; // les bougies et les grillages brillent encore, sans éclairer autour
 	for (const ArcMap::FPt& P : M.Candles) Light(ToVector(P, 90) + FVector(-75, -60, 0), Th.Flame, 12.f, 450.f, false, 0.5f);
 	// clair de lune au pied des grillages
@@ -552,6 +564,7 @@ void AArcArena::BeginPlay()
 	BuildThemeDecor();
 	if (Th.Kind == 3) Galerie = UArcGalerie::Build(this);
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
+	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
 	BuildLighting();
 	SpawnWaters();
 	// le reste (braseros, lampes, cristaux) se voit depuis la salle où il est posé
@@ -688,11 +701,14 @@ namespace
 	FTransform OnWall(const ArcMap::FCanvas& C) { return FTransform(FRotator(0.f, C.Yaw, 0.f), FVector(C.X, C.Y, C.Z)); }
 }
 bool AArcArena::IsTrain() { return CurrentMap().Kind == ArcMap::EKind::Train; }
+bool AArcArena::IsVillage() { return CurrentMap().Kind == ArcMap::EKind::Village; }
+bool AArcArena::IsBrawl() { return IsVillage() && LockedRoom() == ArcVillage::Saloon; }
 FTransform AArcArena::VaultSpot() { return FTransform(FRotator(0.f, 152.f, 0.f), FVector(ArcTrain::VaultX, ArcTrain::VaultY, 0.f)); }
 FTransform AArcArena::BalconySpot() { return OnWall(CurrentMap().Balcony); }
 FTransform AArcArena::CanvasSpot(int32 I) { return OnWall(CurrentMap().Canvas[FMath::Clamp(I, 0, 3)]); }
 FVector AArcArena::GateSpot(int32 Gate)
 {
+	if (IsVillage() && LockedRoom() > 0) return ToVector(ArcVillage::Threshold(CurrentMap(), LockedRoom())); // dedans : la porte par où l'on ressort
 	return ToVector(CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)].Front);
 }
 FVector AArcArena::GateSide(int32 Gate) { return FRotator(0.f, CurrentMap().Gates[FMath::Clamp(Gate, 0, ArcMap::Rooms - 2)].Yaw, 0.f).Vector(); }
@@ -724,6 +740,18 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.72f, 0.46f); R.Sky = FLinearColor(0.62f, 0.5f, 0.85f);
 		R.Fog = FLinearColor(0.42f, 0.2f, 0.2f);
 		R.FogDensity = 0.012f; R.MoonIntensity = 5.5f;
+		return R;
+	}
+	if (R.Kind == 6)
+	{
+		// Le village, juste avant : le même soir, un peu plus clair et plus doré
+		R.Name = TEXT("Le Village");
+		R.Stone = FLinearColor(0.34f, 0.23f, 0.14f); R.Wall = FLinearColor(0.12f, 0.07f, 0.05f);
+		R.Moss = FLinearColor(0.3f, 0.2f, 0.12f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
+		R.Bone = FLinearColor(0.85f, 0.75f, 0.6f);
+		R.Flame = FLinearColor(1.f, 0.62f, 0.28f); R.Moon = FLinearColor(1.f, 0.78f, 0.5f); R.Sky = FLinearColor(0.66f, 0.55f, 0.82f);
+		R.Fog = FLinearColor(0.46f, 0.25f, 0.2f);
+		R.FogDensity = 0.008f; R.MoonIntensity = 5.5f;
 		return R;
 	}
 	switch (R.Kind)
@@ -770,5 +798,5 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 FString AArcArena::FloorName(int32 InFloor)
 {
 	const FString Base = Theme(InFloor).Name;
-	return InFloor > ArcMap::Floors && InFloor != ArcMap::TrainFloor ? FString::Printf(TEXT("%s, tour %d"), *Base, (InFloor - 1) / ArcMap::Floors + 1) : Base;
+	return InFloor > ArcMap::Floors && InFloor < ArcMap::TrainFloor ? FString::Printf(TEXT("%s, tour %d"), *Base, (InFloor - 1) / ArcMap::Floors + 1) : Base;
 }

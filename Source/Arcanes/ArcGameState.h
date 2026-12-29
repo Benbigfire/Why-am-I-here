@@ -84,6 +84,13 @@ public:
 	UPROPERTY(Replicated)
 	FArcTrainOrder TrainOrder;
 
+	/** Village western : bâtiments déjà nettoyés (un bit par salle), et où l'on en est (ArcVillage::EStep). */
+	UPROPERTY(Replicated)
+	uint8 VillageDone = 0;
+
+	UPROPERTY(Replicated)
+	uint8 VillageStep = 0;
+
 	/** Héros réunis en haut de l'escalier ou devant la porte / héros vivants (pour l'ATH). */
 	UPROPERTY(Replicated)
 	uint8 OnStairs = 0;

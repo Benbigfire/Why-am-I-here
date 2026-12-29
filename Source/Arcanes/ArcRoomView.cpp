@@ -9,6 +9,7 @@
 #include "ArcRules.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
+#include "ArcVillageView.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 
@@ -18,6 +19,13 @@ namespace
 	void AddRoom(TArray<ArcCouchFrame::FPoint>& Out, int32 Room)
 	{
 		for (const ArcMap::FSpot& P : AArcArena::Plan().Shown(Room, ArcCouchFrame::WallShown)) Out.Add({ P.X, P.Y, P.Z });
+	}
+
+	/** Dans la rue du village : 1 pendant un combat, 0 quand on se promène. */
+	float StreetFight(const UWorld* World)
+	{
+		const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
+		return G && G->Phase == EArcPhase::Fight ? 1.f : 0.f;
 	}
 
 	float AspectOf(const UWorld* World)
@@ -36,7 +44,7 @@ FVector2D FArcRoomView::StickToWorld(const FVector2D& S)
 	return FVector2D(S.X * C + S.Y * N, S.Y * C - S.X * N);
 }
 
-FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Heroes)
+FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Heroes, float InFight)
 {
 	FArcRoomView V;
 	if (Heroes.Num() == 0) return V;
@@ -45,6 +53,16 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	const int32 Room = AArcArena::RoomAt(Heroes[0]);
 	TArray<ArcCouchFrame::FPoint> Pts;
 	ArcCouchFrame::FAngle View;
+	if (AArcArena::IsVillage() && Room == ArcVillage::Street)
+	{
+		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
+		const ArcCouchFrame::FFrame Road = ArcVillage::StreetFrame(Pts.GetData(), Pts.Num(), Aspect, InFight >= 0.f ? InFight : StreetFight(World), View);
+		V.Pitch = View.Pitch;
+		V.Center = FVector(Road.Center.X, Road.Center.Y, Road.Center.Z);
+		V.Dist = Road.Dist;
+		V.bPlaced = true;
+		return V;
+	}
 	float Edge = 0.f;
 	if (AArcArena::IsTrain())
 	{
@@ -134,7 +152,9 @@ void FArcRoomView::FrameBoss(const UWorld* World, const TArray<FVector>& Heroes,
 
 void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds)
 {
-	FArcRoomView Want = Frame(World, Heroes);
+	const float Goal = StreetFight(World);
+	Fight = bPlaced ? FMath::FInterpTo(Fight, Goal, DeltaSeconds, 1.4f) : Goal; // l'horizon se baisse en douceur quand les bandits arrivent
+	FArcRoomView Want = Frame(World, Heroes, Fight);
 	if (!Want.bPlaced) return;
 	FrameBoss(World, Heroes, DeltaSeconds, Want);
 	// Partie lancée, étage changé, tout le groupe déplacé d'un coup : la caméra se pose, sans traverser la tour.

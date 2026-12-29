@@ -939,6 +939,37 @@ namespace ArcHeroPose
 				.At(0.15f, Accelere).Hit().Rot(Corps, 24, 0, 0).Sq(Corps, -0.2f).Pos(BrasD, 46, -14, 40).Rot(BrasD, 34, 0, 0).Pos(BrasG, 46, 14, 40).Rot(Tete, -20, 0, 0).Shake(2.f)
 				.At(0.42f, Freine).Sq(Corps, -0.04f).Shake(0)
 				.Rest(0.80f).C };
+			// Bagarre du saloon : gauche, droite, uppercut. Les mains sont vides, tout le corps suit le poing.
+			B["poings"] = {
+				FMaker().At(0.05f, Freine).Face(Attaque).Rot(Corps, -6, 30, 0).Pos(BrasG, -16, -6, 26).Rot(BrasG, 40, 0, 0).Pos(BrasD, 14, -8, 34).Rot(Tete, 0, -18, 0)
+					.At(0.10f, Accelere).Hit().Pos(Racine, 16, 0, 0).Rot(Corps, 12, -34, 0).Sq(Corps, -0.10f).Pos(BrasG, 62, 18, 36).Rot(BrasG, 78, 0, 0).Pos(BrasD, 6, 0, 36).Rot(Tete, -6, 24, 0).Pos(JambeG, 18, 0, 0)
+					.At(0.20f, Freine).Pos(BrasG, 50, 16, 36).Sq(Corps, -0.03f)
+					.Rest(0.42f).C,
+				FMaker().At(0.05f, Freine).Face(Attaque).Rot(Corps, -6, -34, 0).Pos(BrasD, -20, 8, 26).Rot(BrasD, 40, 0, 0).Pos(BrasG, 14, 8, 34).Rot(Tete, 0, 20, 0)
+					.At(0.10f, Accelere).Hit().Pos(Racine, 18, 0, 0).Rot(Corps, 14, 38, 0).Sq(Corps, -0.12f).Pos(BrasD, 66, -18, 36).Rot(BrasD, 80, 0, 0).Pos(BrasG, 6, 0, 36).Rot(Tete, -6, -26, 0).Pos(JambeD, 18, 0, 0)
+					.At(0.20f, Freine).Pos(BrasD, 52, -16, 36).Sq(Corps, -0.03f)
+					.Rest(0.42f).C,
+				FMaker().Legs().At(0.06f, Freine).Face(Attaque).Rot(Corps, 22, -26, 0).Sq(Corps, -0.24f).Pos(BrasD, -10, 6, -14).Rot(BrasD, 20, 0, 0).Pos(BrasG, 10, 4, 30)
+					.At(0.12f, Accelere).Hit().Pos(Racine, 14, 0, 34).Rot(Corps, -22, 26, 0).Sq(Corps, 0.26f).Pos(BrasD, 40, -16, 104).Rot(BrasD, 130, 0, 0).Pos(BrasG, -20, -10, 4).Rot(Tete, 18, -14, 0).Pos(JambeD, 0, 0, 14).Rot(JambeD, 26, 0, 0)
+					.At(0.26f, Freine).Pos(Racine, 10, 0, 20).Pos(BrasD, 30, -14, 96)
+					.At(0.36f, Accelere).Pos(Racine, 6, 0, 0).Sq(Corps, -0.16f).Rot(Corps, 6, 0, 0).Pos(JambeD, 0, 0, 0).Rot(JambeD, 0, 0, 0).Pos(BrasD, 10, 0, 30).Rot(BrasD, 30, 0, 0)
+					.Rest(0.56f, Depasse).C
+			};
+			// Coup d'épaule : il baisse la tête et devient un bélier.
+			B["epaule"] = { FMaker().Legs().At(0.05f, Freine).Face(Attaque).Rot(Corps, -18, -20, 0).Sq(Corps, -0.16f).Pos(BrasD, -16, 6, 10).Pos(BrasG, -10, -6, 10)
+				.At(0.10f, Accelere).Hit().Rot(Corps, 40, 44, 0).Sq(Corps, 0.10f).Pos(BrasD, -34, 10, 14).Rot(BrasD, -50, 0, 0).Pos(BrasG, 8, 10, 20).Rot(Tete, -22, -34, 0).Pos(JambeG, 34, 0, 8).Pos(JambeD, -34, 0, 14)
+				.At(0.17f, Lineaire).Pos(JambeG, -34, 0, 14).Pos(JambeD, 34, 0, 8)
+				.At(0.24f, Lineaire).Pos(JambeG, 34, 0, 8).Pos(JambeD, -34, 0, 14)
+				.At(0.31f, Lineaire).Pos(JambeG, 0, 0, 0).Pos(JambeD, 0, 0, 0).Rot(Corps, -12, 10, 0).Sq(Corps, -0.18f)
+				.Rest(0.54f, Depasse).C };
+			// Moulinet : deux tours, les bras à l'horizontale, puis la tête lui tourne.
+			B["moulinet"] = { FMaker().Legs().At(0.07f, Freine).Face(Attaque).Rot(Corps, 8, -50, 0).Sq(Corps, -0.2f).Pos(BrasD, 0, 12, 20).Pos(BrasG, 0, -12, 20)
+				.At(0.13f, Accelere).Hit().Rot(Racine, 0, 120, 0).Rot(Corps, 6, 0, 0).Sq(Corps, 0.1f).Pos(BrasD, 6, 36, 42).Rot(BrasD, 0, 0, 84).Pos(BrasG, 6, -36, 42).Rot(BrasG, 0, 0, -84)
+				.At(0.42f, Lineaire).Rot(Racine, 0, 720, 0)
+				.Unwind()
+				.At(0.52f, Freine).Face(Peur).Pos(BrasD, 0, 6, 10).Rot(BrasD, 0, 0, 20).Pos(BrasG, 0, -6, 10).Rot(BrasG, 0, 0, -20).Rot(Corps, 0, 0, 12).Rot(Tete, 0, 0, -16)
+				.At(0.66f).Rot(Corps, 0, 0, -8).Rot(Tete, 0, 0, 12)
+				.Rest(0.84f, Depasse).C };
 			// Dynamite renvoyée : un grand coup de pied, penché en arrière.
 			B["renvoi"] = { FMaker().Legs().At(0.03f, Freine).Face(Attaque).Rot(Corps, 10, 16, 0).Pos(JambeD, -22, 0, 10).Rot(JambeD, 34, 0, 0).Pos(BrasG, 10, 0, 8)
 				.At(0.09f, Accelere).Hit().Pos(Racine, 10, 0, 8).Rot(Corps, -20, -14, 0).Sq(Corps, 0.08f).Pos(JambeD, 44, 0, 34).Rot(JambeD, -62, 0, 0).Pos(BrasG, -8, -18, 22).Pos(BrasD, -10, 18, 18).Rot(Tete, 12, 0, 0)

@@ -89,6 +89,8 @@ public:
 	virtual float GetBodySize() const { return 1.f; }
 	/** Temps avant que le coup armé ne parte, 0 si rien ne se prépare (serveur). */
 	float GetWindupLeft() const { return WindupLeft; }
+	/** Ses chiffres : ceux de son espèce, sauf s'il se bat autrement (bandit à mains nues). */
+	virtual const FArcMonsterDef& Own() const { return Def(Kind); }
 	virtual int32 GetXP() const { return Def(Kind).XP; }
 	virtual float GetItemChance() const { return Kind == EArcMonsterKind::Ogre ? 0.35f : 0.02f; }
 

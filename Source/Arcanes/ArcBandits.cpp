@@ -10,6 +10,7 @@
 #include "ArcRules.h"
 #include "ArcTypes.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -44,6 +45,7 @@ void AArcBandit::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AArcBandit, Ride);
 	DOREPLIFETIME(AArcBandit, Twist);
+	DOREPLIFETIME(AArcBandit, bBare);
 }
 
 AArcBandit* AArcBandit::SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& InLane, const FVector& InBoard, float TrainYaw, float InHealthMul, float InDamageMul)
@@ -70,6 +72,27 @@ AArcBandit* AArcBandit::SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& 
 	return B;
 }
 
+const FArcMonsterDef& AArcBandit::Own() const
+{
+	if (!bBare) return Def(Kind);
+	// un par espèce : le gros du tromblon cogne plus fort et plus lentement
+	auto Fists = [](EArcMonsterKind K, float Damage, float Cooldown, float Windup, float Speed)
+	{
+		FArcMonsterDef D = Def(K);
+		D.Name = TEXT("Bagarreur");
+		D.bRanged = false;
+		D.Range = 125.f;
+		D.Damage = Damage;
+		D.Cooldown = Cooldown;
+		D.Windup = Windup;
+		D.Speed = Speed;
+		return D;
+	};
+	static const FArcMonsterDef Small = Fists(EArcMonsterKind::BanditRevolver, 9.f, 1.3f, 0.42f, 430.f);
+	static const FArcMonsterDef Big = Fists(EArcMonsterKind::BanditFusil, 14.f, 1.9f, 0.6f, 370.f);
+	return Kind == EArcMonsterKind::BanditFusil ? Big : Small;
+}
+
 void AArcBandit::ClearLanes(UWorld* W)
 {
 	for (TActorIterator<AArcBandit> It(W); It; ++It) It->RideTime = 0.f;
@@ -78,6 +101,7 @@ void AArcBandit::ClearLanes(UWorld* W)
 void AArcBandit::BeginPlay()
 {
 	bShownOn = Ride.bOn;
+	if (HasAuthority()) bBare = AArcArena::IsBrawl() && !Ride.bOn && Kind != EArcMonsterKind::BanditDynamite; // avant Super : ses chiffres et son corps en dépendent
 	Super::BeginPlay();
 	if (Ride.bOn) PassThrough(true);
 	bHovering = Ride.bOn;
@@ -94,7 +118,11 @@ void AArcBandit::PassThrough(bool bPass)
 void AArcBandit::BuildBody()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
-	if (BuildModel(BodyOf(Kind, Ride.bOn))) RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+	if (BuildModel(BodyOf(Kind, Ride.bOn)))
+	{
+		RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+		if (UStaticMeshComponent* Gun = bBare ? Model->Piece(TEXT("arme")) : nullptr) Gun->SetVisibility(false, true);
+	}
 	else if (!Model && Tints.Num() == 0)
 	{
 		const FLinearColor C = Def(Kind).Color;
@@ -130,6 +158,7 @@ void AArcBandit::DropHorse()
 void AArcBandit::ReadAnim(ArcMAnim::FInput& In) const
 {
 	In.bRiding = Ride.bOn;
+	In.bBare = bBare;
 	if (Ride.bOn)
 	{
 		const ArcGalop::FPose P = ArcGalop::At(Phase);
@@ -266,6 +295,7 @@ void AArcBandit::Shoot(float SpreadDeg)
 
 void AArcBandit::PerformAttack()
 {
+	if (bBare) { Super::PerformAttack(); return; } // un coup de poing : la mêlée ordinaire
 	const FArcMonsterDef& D = Def(Kind);
 	const AArcCharacterBase* T = Target.Get();
 	if (!T) return;

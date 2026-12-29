@@ -383,6 +383,7 @@ private:
 	uint8 JumpCounter = 0;
 
 	FArcKit Kit;
+	bool bBare = false;     // au saloon : les armes sont à l'entrée, les poings remplacent les sorts
 	FName BuiltClass;
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;

@@ -44,7 +44,7 @@ SALLE = int(float(sys.argv[7])) if vue == 'salle' else -1
 ici = lambda x, y: SALLE < 0 or any(b[0] - 1 <= x <= b[1] + 1 and b[2] - 1 <= y <= b[3] + 1 for b in [J['salles'][SALLE]])
 for i in J['items']:
     if SALLE < 0 or i[9] in (SALLE, -2): pose(*i[:9])
-for c in ('ground', 'water'): J[c] = [r for r in J[c] if ici((r[0] + r[1]) / 2, (r[2] + r[3]) / 2)]
+for c in ('ground', 'water', 'bridges'): J[c] = [r for r in J[c] if ici((r[0] + r[1]) / 2, (r[2] + r[3]) / 2)]
 for c in ('metal', 'fires', 'candles', 'windows', 'oil'): J[c] = [p for p in J[c] if ici(p[0], p[1])]
 def pave(r, z0, z1, m): box(((r[2] + r[3]) / 200, (r[0] + r[1]) / 200, (z0 + z1) / 200), ((r[3] - r[2]) / 100, (r[1] - r[0]) / 100, (z1 - z0) / 100), m, bevel=0)
 noir = mat('#0a0b0e', .95, wear=0, bump=0)
@@ -60,7 +60,9 @@ else:
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     box((0, 0, -40), (400, 400, .1), m, bevel=0)
 # chaque salle à sa hauteur, l'eau 24 cm plus bas
-for r in J['ground']: pave(r, r[4] - 70, r[4] - 7, noir)
+dessous = mat('#1c6a72', .35, emit=.12, wear=0, bump=0) if th == 0 else noir  # les égouts : l'eau se voit entre les briques et sous les ponts
+for r in J['ground']: pave(r, r[4] - 70, r[4] - (10 if th == 0 else 7), dessous)
+for r in J['bridges']: pave(r, r[4] - 70, r[4] - 14, dessous)
 for r in J['water']: pave(r, r[4] - 70, r[4] - 24, noir)
 # les carreaux d'eau de 1 m se raccordent tous les 2 m, comme dans ArcWater.cpp
 import bpy as _b

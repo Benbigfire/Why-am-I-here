@@ -29,7 +29,7 @@ struct FArcFloorTheme
 	FLinearColor Fog, Flame, Moon, Sky;
 	float FogDensity = 0.035f;
 	float MoonIntensity = 3.f;
-	int32 Kind = 0; // 0 égouts (pieuvre), 1 crypte, 2 forge, 3 galerie, 4 sommet (dragon)
+	int32 Kind = 0; // 0 égouts (pieuvre), 1 crypte, 2 forge, 3 galerie, 4 sommet (dragon), 5 l'attaque du train (hors de la tour)
 };
 
 /** Rectangle de la mini-carte (coordonnées monde). */
@@ -98,6 +98,10 @@ public:
 	/** En haut du grand escalier, devant la porte de l'étage suivant. */
 	static FVector StairsSpot(int32 Floor);
 	static bool AtExit(const FVector& P);
+	/** Où est posé le coffre-fort du train, tourné vers la caméra. */
+	static FTransform VaultSpot();
+	/** L'étage en cours est-il l'attaque du train ? */
+	static bool IsTrain();
 	/** Tas de crânes (la cinématique d'ouverture filme les trois premiers). */
 	static TArray<FVector> SkullPiles();
 	static const TArray<FArcMapRect>& MapRects();

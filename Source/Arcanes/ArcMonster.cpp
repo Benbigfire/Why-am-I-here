@@ -1,5 +1,6 @@
 #include "ArcMonster.h"
 #include "ArcBalanceCore.h"
+#include "ArcBandits.h"
 #include "ArcBossCore.h"
 #include "ArcModel.h"
 #include "ArcMonsterAnim.h"
@@ -24,7 +25,7 @@ namespace
 	TArray<FArcMonsterDef> BuildDefs()
 	{
 		TArray<FArcMonsterDef> D;
-		D.SetNum(int32(EArcMonsterKind::Forgeron) + 1);
+		D.SetNum(int32(EArcMonsterKind::BanditDynamite) + 1);
 		auto& Gob = D[int32(EArcMonsterKind::Gobelin)];
 		Gob.Name = TEXT("Gobelin"); Gob.Health = 60; Gob.Speed = 470; Gob.Damage = 10; Gob.Cooldown = 1.1f; Gob.Range = 170; Gob.Windup = 0.4f;
 		Gob.Radius = 32; Gob.HalfHeight = 62; Gob.XP = 10; Gob.Color = FLinearColor(0.24f, 0.33f, 0.5f);
@@ -91,6 +92,19 @@ namespace
 		auto& Fg = D[int32(EArcMonsterKind::Forgeron)];
 		Fg.Name = TEXT("Le Maître de forge"); Fg.Health = 5000; Fg.Speed = 300; Fg.Damage = 24; Fg.Cooldown = 1.6f; Fg.Range = 440;
 		Fg.Radius = 95; Fg.HalfHeight = 170; Fg.XP = 200; Fg.Color = FLinearColor(0.34f, 0.2f, 0.16f);
+
+		// Les bandits du train : leurs tirs sont dans ArcBandits.cpp, la dynamite dans ArcDynamiteCore.h.
+		auto& Br = D[int32(EArcMonsterKind::BanditRevolver)];
+		Br.Name = TEXT("Bandit au revolver"); Br.Health = 70; Br.Speed = 400; Br.Damage = 8; Br.Cooldown = 2.4f; Br.Range = 1200; Br.Windup = 0.6f;
+		Br.bRanged = true; Br.ProjSpeed = 1500; Br.ProjSize = 14; Br.Radius = 38; Br.HalfHeight = 88; Br.XP = 13; Br.Color = FLinearColor(0.2f, 0.27f, 0.4f);
+
+		auto& Bf = D[int32(EArcMonsterKind::BanditFusil)];
+		Bf.Name = TEXT("Bandit au tromblon"); Bf.Health = 110; Bf.Speed = 360; Bf.Damage = 7; Bf.Cooldown = 3.f; Bf.Range = 620; Bf.Windup = 0.85f;
+		Bf.bRanged = true; Bf.ProjSpeed = 1400; Bf.ProjSize = 13; Bf.Radius = 40; Bf.HalfHeight = 90; Bf.XP = 18; Bf.Color = FLinearColor(0.2f, 0.27f, 0.4f);
+
+		auto& Bd = D[int32(EArcMonsterKind::BanditDynamite)];
+		Bd.Name = TEXT("Dynamiteur"); Bd.Health = 80; Bd.Speed = 390; Bd.Damage = 26; Bd.Cooldown = 4.2f; Bd.Range = 1100; Bd.Windup = 0.9f;
+		Bd.bRanged = true; Bd.Radius = 42; Bd.HalfHeight = 86; Bd.XP = 18; Bd.Color = FLinearColor(0.2f, 0.27f, 0.4f);
 		return D;
 	}
 }
@@ -125,6 +139,9 @@ bool AArcMonster::ParseKind(const FString& S, EArcMonsterKind& Out)
 	if (L == TEXT("anguille") || L == TEXT("anguillard")) { Out = EArcMonsterKind::Anguille; return true; }
 	if (L == TEXT("ogre")) { Out = EArcMonsterKind::Ogre; return true; }
 	if (L == TEXT("tentacule")) { Out = EArcMonsterKind::Tentacule; return true; }
+	if (L == TEXT("bandit") || L == TEXT("revolver")) { Out = EArcMonsterKind::BanditRevolver; return true; }
+	if (L == TEXT("tromblon")) { Out = EArcMonsterKind::BanditFusil; return true; }
+	if (L == TEXT("dynamiteur")) { Out = EArcMonsterKind::BanditDynamite; return true; }
 	return false;
 }
 
@@ -144,7 +161,7 @@ AArcMonster* AArcMonster::SpawnMonster(UWorld* W, EArcMonsterKind K, const FVect
 	if (!W) return nullptr;
 	const FArcMonsterDef& D = Def(K);
 	const FTransform T(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), At + FVector(0, 0, D.HalfHeight + 10.f));
-	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(Class ? Class.Get() : AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	AArcMonster* M = W->SpawnActorDeferred<AArcMonster>(Class ? Class.Get() : AArcBandit::IsBandit(K) ? AArcBandit::StaticClass() : AArcMonster::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!M) return nullptr;
 	M->Kind = K;
 	M->HealthMul = InHealthMul;

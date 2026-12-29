@@ -345,6 +345,36 @@ def _(i, r): return drake(i, (1.4, 1.2, 1.5, 1.3)[i])[:int(.7 * SR)]
 @boss('dragon_mort', 1, 1.)
 def _(i, r): a = drake(0, .6); return salle(mix((a, 1), (drake(1, .5), .8, 1.7), (dalle(0, .45), 1.3, 4.4), (corps(30, 1.3, 60, .35), 1.5, 4.4), (bas(ton(lit('breath-3'), .5), 900), .6, 4.9)), 2.2, .35)
 
+# ------------------------------------------------------------------ le train : bandits, dynamite, coffre-fort
+def coup_de_feu(i, r, k, d): return mix((ton(lit(f'explosionCrunch_00{i % 5}'), k * var(r))[:int(d * SR)], .9), (corps(70, .18, 160, .05), .9), (haut(souffle(.09, 2500, 6000, i + 400, .05), 1500), .9))
+@son('revolver', 5, .5, 3000)
+def _(i, r): return salle(coup_de_feu(i, r, 1.75, .3), .7, .2, 3800)
+@son('tromblon', 4, .65, 3400)
+def _(i, r): return salle(mix((coup_de_feu(i, r, 1.05, .6), 1), (ton(lit(f'impactMetal_light_00{i % 3}'), .7), .25, .05), (corps(45, .4, 70, .12), .8)), .9, .22, 3200)
+@son('bandit_arme', 4, .3, 1800)
+def _(i, r): return mix((ton(lit(f'impactMetal_light_00{i % 3}'), 1.9 * var(r))[:int(.12 * SR)], .8), (ton(lit(f'impactMetal_light_00{(i + 1) % 3}'), 2.3 * var(r))[:int(.12 * SR)], .7, .11))
+voix('bandit_rire', 4, lambda i, r: mix(*[(ton(fd(au(['bgact', 'posit1', 'posit2'], i)), (1.55 - .07 * k) * var(r, .03))[:int(.13 * SR)], .9 - .12 * k, .15 * k) for k in range(4)]), .4)
+voix('bandit_mort', 4, lambda i, r: ton(fd(au(['podth3', 'bgdth2', 'dmpain', 'bgdth1'], i)), 1.12 * var(r)))
+@son('meche', 3, .4, 2200)
+def _(i, r): x = haut(np.resize(lit(f'hiss-{i + 1}'), int(1.6 * SR)), 1800); return mix((env(x, [(0, .2), (.1, 1), (1.2, .7), (1.6, 0)]), .8), (env(feu(1.6, i + 90, 300, 6000), [(0, .3), (1.6, 0)]), .3))
+@son('renvoi', 4, .6)
+def _(i, r): return mix((ton(lit(f'impactPunch_heavy_00{i}'), .95 * var(r)), 1), (corps(80, .2, 90, .05), .6), (souffle(.3, 500, 2400, i + 430, .3), .8, .05))
+@son('coffre_fort_coup', 4, .7, 3000)
+def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i}'), .7 * var(r)), 1), (ton(lit(f'impactBell_heavy_00{i}'), .55), .35), (ton(lit(f'creak{i % 3 + 1}'), .7), .35, .25)), 1., .22)
+@son('coffre_fort_ouvre', 2, .75, 3400)
+def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i + 1}'), .6), 1), (ton(lit(f'creak{i + 1}'), .55), .6, .05), *[(ton(lit(f'chain-{(k % 4) + 1}'), 1.7 * var(r, .15))[:int(.35 * SR)], .5 - .04 * k, .3 + .13 * k) for k in range(8)]), 1., .2)
+# le sifflet du train : trois tuyaux un peu faux, qui montent en pression puis retombent ; le frein : du fer qui crie
+@son('train_sifflet', 2, .6, 6000)
+def _(i, r):
+    d = (1.5, 1.1)[i]; m = lambda f: lambda t: f * (1 - .10 * np.exp(-t * 16) - .05 * np.clip((t - d + .3) / .3, 0, 1) + .006 * np.sin(2 * np.pi * 5.5 * t))
+    x = mix((sinus(d, m(466)), .5), (sinus(d, m(589)), .42), (sinus(d, m(702)), .36), (sinus(d, m(1180)), .1), (haut(souffle(d, 700, 5000, i + 520, .5), 900), .22))
+    return salle(env(x, [(0, 0), (.09, 1), (d - .28, .9), (d, 0)]), 2.2, .35)
+@son('train_frein', 2, .5, 6000)
+def _(i, r):
+    d = 1.5; m = lambda f: lambda t: f * (1 - .12 * t / d + .012 * np.sin(2 * np.pi * 23 * t))
+    x = mix((sinus(d, m(2210)), .16), (sinus(d, m(2950)), .1), (sinus(d, m(1540)), .14), (haut(souffle(d, 900, 6000, i + 540, .5), 1200), .5), (corps(80, .7, 70, .05), .4))
+    return salle(env(x, [(0, 0), (.12, 1), (.8, .7), (d, 0)]), 1.6, .3)
+
 # ------------------------------------------------------------------ ambiances : rares, lointaines, jamais deux fois la même à la suite
 def loin(x, d=2.2, sourd=1700, force=.7): return salle(bas(x, sourd), d, force, sourd)
 def ambiance(etage, liste):

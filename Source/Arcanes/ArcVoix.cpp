@@ -40,6 +40,9 @@ namespace ArcVoix
 		case K::Cri: return { TEXT("cri_touche") };
 		case K::Copie: return { nullptr, TEXT("copie_coup"), 0.2f };
 		case K::Peintre: return { nullptr, TEXT("peintre_coup"), 0.2f };
+		case K::BanditRevolver: return { TEXT("bandit_arme"), TEXT("revolver") };
+		case K::BanditFusil: return { TEXT("bandit_arme"), TEXT("tromblon") };
+		case K::BanditDynamite: return { TEXT("bandit_rire"), TEXT("lance_lourd"), 0.1f };
 		default: return {};
 		}
 	}
@@ -239,6 +242,9 @@ namespace ArcVoix
 		case K::Copie: return TEXT("copie_mort");
 		case K::Peintre: return TEXT("peintre_mort");
 		case K::Forgeron: return TEXT("forge_mort");
+		case K::BanditRevolver:
+		case K::BanditFusil:
+		case K::BanditDynamite: return TEXT("bandit_mort");
 		default: return nullptr;
 		}
 	}

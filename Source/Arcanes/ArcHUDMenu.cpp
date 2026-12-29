@@ -2,6 +2,7 @@
 // Les héros éveillés autour du feu montrent combien de joueurs vont jouer.
 // Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
 #include "ArcHUD.h"
+#include "ArcArena.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
 #include "ArcMenu.h"
@@ -103,7 +104,7 @@ float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
 	Say(bGroup ? TEXT("Vous avez échoué") : TEXT("Tu as échoué"), Mx, 150 * U, 104.f * U, MenuSalmon, 0.5f, true, Canvas->ClipX * 0.9f);
 	if (G)
 	{
-		const FString Reached = FString::Printf(TEXT("Étage %d, salle %d"), G->Floor, G->Room + 1);
+		const FString Reached = AArcArena::IsTrain() ? AArcArena::FloorName(G->Floor) : FString::Printf(TEXT("Étage %d, salle %d"), G->Floor, G->Room + 1);
 		Say(Reached, Mx, 246 * U, 36.f * U, MenuBone, 0.5f, true);
 	}
 	// classement, puis les boutons dessous

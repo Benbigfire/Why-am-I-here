@@ -5,6 +5,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "ArcSound.h"
 #include "ArcLisible.h"
+#include "ArcTrain.h"
 #include "ArcGameState.generated.h"
 
 class AArcCharacterBase;
@@ -78,6 +79,10 @@ public:
 	/** Le groupe passe la porte : image noire, chacun choisit son amélioration, puis tout le monde entre. */
 	UPROPERTY(Replicated)
 	bool bPassage = false;
+
+	/** Attaque du train : l'ordre de marche (UArcTrain::Order pour le changer). */
+	UPROPERTY(Replicated)
+	FArcTrainOrder TrainOrder;
 
 	/** Héros réunis en haut de l'escalier ou devant la porte / héros vivants (pour l'ATH). */
 	UPROPERTY(Replicated)

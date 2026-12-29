@@ -1,0 +1,155 @@
+// L'attaque du train, à l'écran : les wagons, la locomotive, le désert qui recule et les panneaux qui balaient les toits.
+// Tout est local à chaque joueur et suit la distance parcourue ; le serveur ne réplique que l'ordre de marche (FArcTrainOrder).
+// Pour agir sur le train depuis n'importe où : UArcTrain::Order(World, Cran), Speed, Distance. Seul le serveur donne les coups des panneaux.
+// Les mesures, le parcours et l'horaire sont dans ArcTrainCore.h, le sol et les murs dans ArcMapCore (PlanTrain), les vagues dans AArcGameMode.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/SceneComponent.h"
+#include "ArcTrain.generated.h"
+
+class AArcCharacterBase;
+class UDirectionalLightComponent;
+class UMaterialInstanceDynamic;
+
+namespace ArcTrain { struct FDrive; }
+
+/** Cran du levier. L'arrêt est réservé au mode de jeu : le levier ne le propose pas. */
+UENUM()
+enum class EArcTrainNotch : uint8 { Stop, Slow, Cruise, Full };
+
+/** L'ordre de marche, répliqué par AArcGameState : chaque machine en déduit la distance (ArcTrain::FDrive). */
+USTRUCT()
+struct FArcTrainOrder
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	double T0 = 0.0;
+
+	UPROPERTY()
+	double D0 = 0.0;
+
+	UPROPERTY()
+	float V0 = 0.f;
+
+	UPROPERTY()
+	EArcTrainNotch Notch = EArcTrainNotch::Cruise;
+};
+class UArcModel;
+class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
+
+UCLASS()
+class ARCANES_API UArcTrain : public USceneComponent
+{
+	GENERATED_BODY()
+
+public:
+	UArcTrain();
+	/** À appeler par l'arène quand l'étage du train est construit. */
+	static UArcTrain* Build(AActor* Arena, int32 Seed);
+
+	// ----- Conduire -----
+	static ArcTrain::FDrive Drive(const UObject* WorldContext);
+	static EArcTrainNotch Notch(const UObject* WorldContext);
+	/** Serveur : le train part d'ici, à l'arrêt, et prend sa vitesse de croisière. */
+	static void Depart(UWorld* W);
+	/** Serveur : change d'allure. */
+	static void Order(UWorld* W, EArcTrainNotch To);
+	/** Ce que fera le levier si on le tire maintenant. */
+	static EArcTrainNotch Next(EArcTrainNotch Now);
+	static const TCHAR* Verb(EArcTrainNotch To);
+	/** Le levier est-il à portée de ce héros ? */
+	static bool AtLever(const AArcCharacterBase& C);
+	static FVector LeverSpot();
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	USceneComponent* Hook(USceneComponent* Under, const FVector& At, float Yaw);
+	/** Un modèle du train : le nez vers +Y, l'origine sur le rail. */
+	UArcModel* Car(const TCHAR* Model, float Y);
+	/** Le paysage : la dalle numéro N remplit l'emplacement Slot avec sa terre, sa voie et son décor. */
+	void LayTile(int64 N, int32 Slot);
+	void PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTransform& At, bool bShadow);
+	/** Matière qui se courbe avec la voie. */
+	UMaterialInstanceDynamic* LandPaint(UObject* Outer);
+	void BuildCars();
+	void MoveLand(double Dist);
+	/** Pose sur la voie courbe une chose qui la suit. */
+	void OnRail(USceneComponent* H, float Y) const;
+	void MoveWheels(double Now, double Dist);
+	void MoveSmoke(double Now, float Pace);
+	void MoveSigns(double Now, double Dist, float V);
+	void MoveLever(float Dt);
+	void Strike(int32 Side, AArcCharacterBase& C);
+
+	/** Un panneau en route, ou en attente hors de vue. */
+	struct FBoard
+	{
+		int64 K = -1;
+		bool bArmed = false;    // décidé quand la bande rouge apparaît : pas de panneau entre deux vagues
+		bool bWarned = false;
+		float LastY = 0.f;
+		double HitAt = -10.0;
+	};
+	static constexpr int32 MaxBoards = 2;
+	FBoard Boards[MaxBoards];
+
+	/** Les deux enseignes de chaque emplacement ; une seule est visible. */
+	UPROPERTY()
+	TArray<TObjectPtr<UArcModel>> Signs;
+
+	UPROPERTY()
+	TArray<TObjectPtr<USceneComponent>> SignHooks;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UArcModel>> Cars;
+
+	UPROPERTY()
+	TObjectPtr<UArcModel> Loco;
+
+	UPROPERTY()
+	TObjectPtr<USceneComponent> LocoHook;
+
+	UPROPERTY()
+	TObjectPtr<USceneComponent> TenderHook;
+
+	UPROPERTY()
+	TObjectPtr<UArcModel> Lever;
+
+	/** Tout le paysage : un seul crochet qui recule. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Land;
+
+	/** Le bout du monde : ciel et mesas lointaines. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Rim;
+
+	/** Un lot par modèle ; chaque dalle y a ses places réservées, remplies à neuf quand elle arrive devant. */
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Lots;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> LandPaints;
+
+	UPROPERTY()
+	TObjectPtr<UDirectionalLightComponent> Sun;
+
+	static constexpr int32 Slots = 10;
+	int64 Laid[Slots];
+	int64 Epoch = -1;                 // voyage en cours : les places sont comptées depuis son départ
+	TMap<FName, int32> Used;          // places déjà prises par la dalle qu'on remplit
+	float Way = 0.f;                  // courbe de la voie en ce moment
+	float SunYaw = 0.f;
+	float LeverPitch = 0.f;
+	EArcTrainNotch Heard = EArcTrainNotch::Cruise;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Smoke;
+
+	/** Une même personne n'est touchée qu'une fois par panneau. */
+	TMap<TWeakObjectPtr<AArcCharacterBase>, double> Struck;
+	int32 Plan = 0;
+};

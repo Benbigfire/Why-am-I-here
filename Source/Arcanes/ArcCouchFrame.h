@@ -92,8 +92,24 @@ namespace ArcCouchFrame
 		return F;
 	}
 
+	/** Glisse la vue pour que le plus bas de ces points soit à Edge (0 : milieu, 1 : bord) sous le milieu de l'image : le reste va au paysage, derrière. */
+	inline FFrame Lower(FFrame F, const FPoint* P, int N, float Aspect, float Edge, FAngle View = {})
+	{
+		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = Edge * std::tan(Rad(FovDeg) * 0.5f) / Aspect;
+		float X = 1e9f;
+		for (int i = 0; i < N; ++i)
+		{
+			const FPoint Q = Turn(P[i], View.Yaw);
+			const float DZ = Q.Z - F.Center.Z;
+			X = std::fmin(X, Q.X + (T * (F.Dist - DZ * S) + DZ * C) / (S + T * C));
+		}
+		const FPoint Back = Turn({ N > 0 ? X : F.Center.X, Turn(F.Center, View.Yaw).Y, F.Center.Z }, -View.Yaw);
+		F.Center.X = Back.X; F.Center.Y = Back.Y;
+		return F;
+	}
+
 	/** Room, avancée vers le groupe. Deux vues de même angle qui montrent un héros le montrent aussi partout entre elles. */
-	inline FFrame Near(const FFrame& Room, const FPoint* Heroes, int N, float Aspect, FAngle View = {})
+	inline FFrame Near(const FFrame& Room, const FPoint* Heroes, int N, float Aspect, FAngle View = {}, float Tight = CloseDist, float Share = Closer)
 	{
 		if (N <= 0) return Room;
 		float X0 = 1e9f, X1 = -1e9f, Y0 = 1e9f, Y1 = -1e9f;
@@ -102,7 +118,7 @@ namespace ArcCouchFrame
 			X0 = std::fmin(X0, Heroes[i].X); X1 = std::fmax(X1, Heroes[i].X);
 			Y0 = std::fmin(Y0, Heroes[i].Y); Y1 = std::fmax(Y1, Heroes[i].Y);
 		}
-		FFrame Group{ { (X0 + X1) * 0.5f, (Y0 + Y1) * 0.5f, Room.Center.Z }, Room.Dist * CloseDist };
+		FFrame Group{ { (X0 + X1) * 0.5f, (Y0 + Y1) * 0.5f, Room.Center.Z }, Room.Dist * Tight };
 		auto Shows = [&]()
 		{
 			for (int i = 0; i < N; ++i) for (int k = 0; k < 8; ++k)
@@ -117,9 +133,9 @@ namespace ArcCouchFrame
 		for (int Step = 0; Step < 40 && !Shows(); ++Step) Group.Dist *= 1.04f; // groupe éparpillé : on recule
 		if (Group.Dist > Room.Dist) return Room;
 		FFrame F = Room;
-		F.Center.X += (Group.Center.X - Room.Center.X) * Closer;
-		F.Center.Y += (Group.Center.Y - Room.Center.Y) * Closer;
-		F.Dist += (Group.Dist - Room.Dist) * Closer;
+		F.Center.X += (Group.Center.X - Room.Center.X) * Share;
+		F.Center.Y += (Group.Center.Y - Room.Center.Y) * Share;
+		F.Dist += (Group.Dist - Room.Dist) * Share;
 		return F;
 	}
 

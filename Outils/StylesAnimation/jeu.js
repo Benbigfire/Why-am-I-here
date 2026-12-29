@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // ---- Réglages ----------------------------------------------------------------------------------
 const FILM = new URLSearchParams(location.search).get('film') || window.FILM; // rendu image par image, pour la vidéo
 const STYLES = ['Actuel', 'Moelleux', 'Nerveux', 'Comédien'];
-const MOTS = ['Le jeu tel qu\'il est aujourd\'hui, à 20 poses par seconde.', 'Une boule de pâte : tout rebondit, s\'écrase et dépasse.',
+const MOTS = ['Les animations d\'origine du jeu.', 'Une boule de pâte : tout rebondit, s\'écrase et dépasse.',
 	'Bas, rapide, tendu : le coup claque et tout s\'arrête une fraction de seconde.', 'Il en fait trop : grands élans, dérapages, il réagit à tout.', 'Les quatre styles font la même chose, en même temps.'];
 const HEROS = [
 	{ id: 'guerrier', nom: 'Guerrier', c: '#d8513c', base: ['taille', .18], sort: ['marteau', .32], loin: 0, fx: '#ffc27a', sortFx: '#b9c4cc' },
@@ -161,7 +161,7 @@ function avance(dt) {
 	if (dg > 6) J.vu = 0; else if (dg < 4.6 && !J.vu) { J.vu = 1; if (!J.frappe && !enAir && force < .1 && temps > 1) joue('surprise', 0, null); }
 	const c = Math.cos(J.lacet), s = Math.sin(J.lacet), bordD = Math.min(Math.abs(J.x - CANAL[0]), Math.abs(J.x - CANAL[1])), bord = !dansEau && !enAir && bordD < .34 && force < .1 ? 1 : 0;
 	A._input((J.vx * s + J.vz * c) * 100, (-J.vx * c + J.vz * s) * 100, J.vy * 100, -J.taux * 57.3, enAir && J.saut >= 0 ? 1 : 0, dansEau ? 1 : 0, J.pousse, bord, Math.abs(regard) > 115 ? 0 : regard, interet);
-	for (const i of actifs()) { const w = vues[i]; w.reste += dt; if (i || !w.pose || w.reste >= .05) { const p = A._update(i, w.reste) >> 2; w.pose = A.HEAPF32.slice(p, p + 101); w.reste = 0; } }
+	for (const i of actifs()) { const w = vues[i]; w.reste += dt; { const p = A._update(i, w.reste) >> 2; w.pose = A.HEAPF32.slice(p, p + 101); w.reste = 0; } }
 	// monde
 	G.t += dt; G.vx = vers(G.vx, clamp((G.hx - G.x) * 1.2, -1, 1), 5, dt); G.vz = vers(G.vz, clamp((G.hz - G.z) * 1.2, -1, 1), 5, dt); G.x += G.vx * dt; G.z += G.vz * dt;
 	if (coffre.t >= 0) { const o = coffre.t; coffre.t += dt; if (o < .6 && coffre.t >= .6) { eclats(new T.Vector3(coffre.x, .9, coffre.z + .2), 22, '#ffd25a', 1.7, .07, 4); } coffre.o = coffre.t < .6 ? Math.max(0, Math.sin(coffre.t * 60) * .04) : coffre.t < 4.5 ? 1 - Math.exp(-6 * (coffre.t - .6)) * Math.cos((coffre.t - .6) * 16) : Math.max(0, 1 - (coffre.t - 4.5) * 4); if (coffre.t > 5) coffre.t = -1; }

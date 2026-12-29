@@ -67,7 +67,11 @@ public:
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
 	bool IsCasting() const { return CastLeft > 0.f; }
 	/** Avancement de la préparation, 0 à 1 (0 si aucun sort ne se prépare). */
-	float GetCastAlpha() const { return IsCasting() ? 1.f - CastLeft / FMath::Max(0.01f, CastAbility.GetWindup()) : 0.f; }
+	float GetCastAlpha() const { return IsCasting() ? 1.f - CastLeft / FMath::Max(0.01f, CastWindup) : 0.f; }
+	/** Durée de cette préparation : celle du sort, ou le temps qu'il reste avant de toucher le sol pour un coup plongeant. */
+	float GetCastWindup() const { return CastWindup; }
+	/** Le geste en cours est une attaque en saut. */
+	bool IsAirCast() const { return bAirCast; }
 	/** Dernier sort commencé, et compteur qui change à chaque nouveau geste : lus par les animations sur chaque machine. */
 	const FArcAbility& GetCastAbility() const { return CastAbility; }
 	int32 GetCastSerial() const { return CastSerial; }
@@ -371,6 +375,9 @@ private:
 	int32 PreparedSlot = 0;
 	int32 CastSerial = 0;
 	float CastLeft = 0.f;
+	float CastWindup = 0.f;
+	bool bAirCast = false;  // attaque en saut
+	bool bJumpUsed = false; // un seul coup ou sort par saut
 	FVector CastAim = FVector::ZeroVector;
 	TWeakObjectPtr<AArcCharacterBase> CastTarget;
 	FVector CastTargetFrom = FVector::ZeroVector; // où était la cible au début du geste

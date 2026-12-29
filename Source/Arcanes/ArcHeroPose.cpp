@@ -1478,7 +1478,7 @@ namespace ArcHeroPose
 	}
 
 	/** Inertie : chaque morceau poursuit sa pose avec son propre poids, au lieu d'y être posé. */
-	void FAnimator::Follow(FPose& P, const FInput& In, float Dt)
+	void FAnimator::Inertia(FPose& P, const FInput& In, float Dt)
 	{
 		const FStyle& Y = Style(Look);
 		if (In.bAirborne) P.J[Racine].S += Clamp((std::fabs(In.VelUp) - 120.f) / 4500.f, 0.f, 0.08f) * Y.Squash;
@@ -1716,7 +1716,7 @@ namespace ArcHeroPose
 
 		if (bStyled)
 		{
-			Follow(P, In, Dt);
+			Inertia(P, In, Dt);
 			for (int i = 0; i < NumJoints; ++i) Add(P.J[i], Carry.J[i], 1.f); // la course garde son rythme, sans retard
 		}
 

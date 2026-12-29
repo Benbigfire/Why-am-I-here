@@ -39,6 +39,8 @@ public:
 
 	/** Joue un geste par son identifiant (« victoire », « cri »...). Windup : délai voulu avant l'impact (0 = celui du geste). */
 	bool Play(const FString& Id, float Windup = 0.f);
+	/** Réaction au monde (mur, eau, coffre, surprise) : jamais pendant un sort, coupée dès qu'il repart en courant. */
+	void React(const FString& Id, float Windup = 0.f);
 	/** Vrai une fois par pied posé, pour caler le bruit de pas. */
 	bool ConsumeStep() { return Animator.ConsumeStep(); }
 
@@ -57,4 +59,11 @@ private:
 	float SinceDodge = 10.f;
 	int32 LastLevel = 0;
 	int32 Face = 0;
+	// Réactions au monde, pour les nouveaux styles de mouvement
+	void WatchWorld(float Dt, const AArcHero& Hero, float Speed, float Yaw);
+	int32 Style = 0;
+	float Reacting = 0.f;       // temps qu'il reste à la réaction en cours
+	float SinceReact = 10.f;
+	float WetFor = 0.f, DryFor = 10.f, AloneFor = 0.f, LookWait = 0.f, LastSpeed = 0.f;
+	TWeakObjectPtr<const AActor> Watched;
 };

@@ -1,5 +1,6 @@
 ﻿#include "ArcPickup.h"
 #include "ArcHero.h"
+#include "ArcHeroAnim.h"
 #include "ArcAbilities.h"
 #include "ArcRules.h"
 #include "ArcRelics.h"
@@ -274,7 +275,20 @@ void AArcPickup::OpenChest()
 
 void AArcPickup::OnRep_Open()
 {
-	if (bOpen) ArcSound::Play(this, EArcSfx::ChestOpen, GetActorLocation(), 0.8f);
+	if (!bOpen) return;
+	ArcSound::Play(this, EArcSfx::ChestOpen, GetActorLocation(), 0.8f);
+	// le héros le plus proche est celui qui l'ouvre : il force, et le couvercle le fait partir en arrière
+	UArcHeroAnim* Opener = nullptr;
+	float Near = 260.f;
+	for (const AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), GetActorLocation(), Near))
+	{
+		const float D = float(FVector::Dist2D(C->GetActorLocation(), GetActorLocation()));
+		UArcHeroAnim* Anim = D < Near ? C->FindComponentByClass<UArcHeroAnim>() : nullptr;
+		if (!Anim) continue;
+		Near = D;
+		Opener = Anim;
+	}
+	if (Opener) Opener->React(TEXT("coffre"), ArcCoffre::Pop);
 }
 
 void AArcPickup::TickChest(float DeltaSeconds)

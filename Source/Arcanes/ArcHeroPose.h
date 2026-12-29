@@ -104,7 +104,7 @@ namespace ArcHeroPose
 		void AddMove(FPose& O, const FInput& In, float K) const;
 		float ClipTime(float At) const;
 		void AddStyleMove(FPose& O, const FInput& In, float K) const;
-		void Follow(FPose& P, const FInput& In, float Dt);
+		void Inertia(FPose& P, const FInput& In, float Dt);
 		void AddStates(FPose& O, const FInput& In) const;
 		EFace PickFace(const FInput& In, EFace ClipFace) const;
 		void Bake(const FPose& P);

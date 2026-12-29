@@ -1,10 +1,16 @@
 #include "ArcHeroAnim.h"
 #include "ArcGuard.h"
 #include "ArcNecro.h"
+#include "ArcArena.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
 #include "ArcModel.h"
+#include "ArcRules.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarArcHeroStyle(TEXT("arc.StyleHeros"), int32(ArcHeroPose::Comedien),
+	TEXT("Style de mouvement des héros : 0 = d'origine, 1 = moelleux, 2 = nerveux, 3 = comédien (choix de Benjamin)."));
 
 static_assert(int32(ArcHeroPose::NumFaces) == int32(EArcFace::Count), "mêmes expressions, dans le même ordre");
 
@@ -41,10 +47,13 @@ UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 		A = NewObject<UArcHeroAnim>(Hero);
 		A->RegisterComponent();
 	}
-	if (A->ModelName != Model)
+	const int32 Wanted = FMath::Clamp(CVarArcHeroStyle.GetValueOnGameThread(), 0, int32(ArcHeroPose::NumStyles) - 1);
+	if (A->ModelName != Model || A->Style != Wanted)
 	{
 		A->ModelName = Model;
-		A->Animator.Reset(ArcHeroPose::EHero(Class));
+		A->Style = Wanted;
+		A->Animator.Reset(ArcHeroPose::EHero(Class), ArcHeroPose::EStyle(Wanted));
+		A->LastJump = Hero->GetJumpSerial();
 		A->LastCast = Hero->GetCastSerial();
 		A->LastHealth = -1.f;
 	}
@@ -71,7 +80,9 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	{
 		LastCast = Hero->GetCastSerial();
 		const FArcAbility& A = Hero->GetCastAbility();
-		if (!Play(A.Id.ToString(), A.GetWindup())) Play(TEXT("relique"), A.GetWindup());
+		const float Windup = Hero->GetCastWindup();
+		Reacting = 0.f;
+		if (!(Style != 0 && Hero->IsAirCast() && Play(TEXT("saut_attaque"), Windup)) && !Play(A.Id.ToString(), Windup)) Play(TEXT("relique"), Windup);
 		if (A.Form == EArcForm::Dash) SinceDash = 0.f;
 		bCue = true;
 	}
@@ -106,12 +117,13 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 		bCue = true;
 	}
 
-	// Saut : la pirouette de la roulade, en l'air, tant qu'il n'a pas son geste à lui.
+	// Saut : à chaque héros le sien ; la pirouette de la roulade dans le style d'origine.
 	if (Hero->GetJumpSerial() != LastJump)
 	{
 		LastJump = Hero->GetJumpSerial();
 		SinceDodge = 0.f;
-		if (!Hero->IsCasting()) Play(TEXT("roulade"));
+		Reacting = 0.f;
+		if (!Hero->IsCasting()) Play(Style != 0 ? TEXT("saut") : TEXT("roulade"));
 		bCue = true;
 	}
 
@@ -140,12 +152,97 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	Input.Wake = AArcIntro::WakeAlpha(GetWorld());
 	Input.bSwimming = Movement->IsSwimming() || Hero->IsInDeepWater();
 	Input.bSinking = Hero->IsSinking();
-	Input.bAirborne = Movement->IsFalling();
+	Input.bAirborne = Movement->IsFalling() || Hero->IsJumping();
 	Input.bStunned = Hero->HasStatus(EArcStatus::Stunned) || Hero->HasStatus(EArcStatus::Staggered);
 	Input.bFrozen = Hero->HasStatus(EArcStatus::Frozen);
 	Input.bFrenzy = Hero->HasStatus(EArcStatus::Frenzy);
 	Input.bDead = Hero->IsDead();
-	return bCue;
+	if (Style != 0) WatchWorld(Dt, *Hero, Speed, Yaw);
+	return bCue || bPlayed;
+}
+
+void UArcHeroAnim::React(const FString& Id, float Windup)
+{
+	const AArcHero* Hero = Cast<AArcHero>(GetOwner());
+	if (Style == 0 || !Hero || Hero->IsCasting() || Hero->IsJumping() || !Hero->CanAct() || Hero->GetGuard()->IsUp() || Hero->GetNecro()->IsFlying()) return;
+	if (Play(Id, Windup))
+	{
+		Reacting = 1.6f;
+		SinceReact = 0.f;
+	}
+}
+
+/** Ce que le héros voit et touche : ennemi proche, eau, bord d'un canal, mur. */
+void UArcHeroAnim::WatchWorld(float Dt, const AArcHero& Hero, float Speed, float Yaw)
+{
+	SinceReact += Dt;
+	const FVector At = Hero.GetActorLocation();
+	const bool bCalm = !Hero.IsCasting() && !Hero.IsJumping() && !Hero.IsDead() && Input.Wake >= 1.f;
+
+	// L'ennemi le plus proche, cherché cinq fois par seconde.
+	LookWait -= Dt;
+	if (LookWait <= 0.f)
+	{
+		LookWait = 0.2f;
+		const AArcCharacterBase* Best = nullptr;
+		float Near = 800.f;
+		for (const AArcCharacterBase* C : ArcRules::CharactersIn(GetWorld(), At, Near, 300.f))
+		{
+			const float D = float(FVector::Dist2D(C->GetActorLocation(), At));
+			if (D >= Near || !Hero.IsEnemyOf(C)) continue;
+			Near = D;
+			Best = C;
+		}
+		if (Best && AloneFor > 4.f && Speed < 60.f && bCalm && SinceReact > 6.f) React(TEXT("surprise"));
+		Watched = Best;
+	}
+	AloneFor = Watched.IsValid() ? 0.f : AloneFor + Dt;
+	Input.LookK = 0.f;
+	if (const AActor* Seen = Watched.Get())
+	{
+		const FVector To = Seen->GetActorLocation() - At;
+		const float Side = float(FMath::FindDeltaAngleDegrees(double(Yaw), To.Rotation().Yaw));
+		Input.LookYaw = Side;
+		Input.LookK = FMath::Abs(Side) > 115.f ? 0.f : 1.f; // derrière lui : il ne se tord pas le cou
+	}
+
+	// L'eau : sur la pointe des pieds, puis il s'ébroue une fois au sec.
+	Input.bWading = Hero.IsInWater() && !Input.bSwimming && !Input.bAirborne;
+	if (Hero.IsInWater()) { WetFor += Dt; DryFor = 0.f; }
+	else if (!Hero.IsJumping())
+	{
+		DryFor += Dt;
+		if (WetFor > 0.4f && DryFor > 0.3f)
+		{
+			if (bCalm) React(TEXT("ebroue"));
+			WetFor = 0.f;
+		}
+	}
+
+	// Arrêté juste devant un canal : il mouline des bras.
+	const FVector Ahead = At + Hero.GetActorForwardVector() * 70.f;
+	const ArcMap::FMap& Map = AArcArena::Plan();
+	Input.Edge = bCalm && Speed < 30.f && !Watched.IsValid() && Map.At(float(At.X), float(At.Y)) == ArcMap::ECell::Sol && Map.At(float(Ahead.X), float(Ahead.Y)) == ArcMap::ECell::Eau ? 1.f : 0.f;
+
+	// Il court droit dans un mur. Jamais en plein combat, et pas à chaque fois.
+	const UCharacterMovementComponent* Movement = Hero.GetCharacterMovement();
+	if (bCalm && LastSpeed > 380.f && Speed < 120.f && SinceDodge > 1.f && SinceReact > 4.f && !Watched.IsValid() && Movement->IsMovingOnGround()
+		&& Movement->GetCurrentAcceleration().Size2D() > 100.f)
+	{
+		React(TEXT("mur"), 0.05f);
+	}
+	LastSpeed = Speed;
+
+	// Il repart : le jeu passe avant la comédie.
+	if (Reacting > 0.f)
+	{
+		Reacting -= Dt;
+		if (SinceReact > 0.15f && Speed > 150.f && WetFor <= 0.f && DryFor > 1.2f)
+		{
+			Animator.Stop();
+			Reacting = 0.f;
+		}
+	}
 }
 
 const TArray<FArcHeroPiece>& UArcHeroAnim::Evaluate(float Dt)

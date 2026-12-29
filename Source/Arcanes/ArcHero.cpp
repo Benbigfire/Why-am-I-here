@@ -431,7 +431,7 @@ void AArcHero::FaceTowards(const FVector& Point)
 bool AArcHero::TryCast(int32 Slot)
 {
 	if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) return false;
-	if (!CanAct() || NeedsClassChoice() || IsCasting()) return false;
+	if (!CanAct() || NeedsClassChoice() || IsCasting() || (bJump && bJumpUsed)) return false;
 	const FArcAbility& A = Kit.Abilities[Slot];
 	if (GetCooldownLeft(Slot) > 0.f) return false;
 	if (!CanPay(A)) return false;
@@ -911,6 +911,7 @@ void AArcHero::OnRep_Jump()
 	bJump = true;
 	JumpLeft = ArcJump::Time;
 	JumpHold = JumpHeld = 0.f;
+	bJumpUsed = false;
 	++JumpSerial;
 }
 
@@ -920,6 +921,7 @@ void AArcHero::StartJump(const FVector& Dir, float Dist)
 	bJump = true;
 	JumpLeft = ArcJump::Time;
 	JumpHold = JumpHeld = 0.f;
+	bJumpUsed = false;
 	++JumpSerial;
 	if (UPrimitiveComponent* Low = AArcArena::PostBarrier(GetWorld())) GetCapsuleComponent()->IgnoreComponentWhenMoving(Low, true);
 	GetCharacterMovement()->SetMovementMode(MOVE_Falling); // sinon la marche le garderait au sol
@@ -1257,7 +1259,25 @@ void AArcHero::BeginCast(int32 Slot, const FVector& Aim, AArcCharacterBase* AimT
 	CastTargetFrom = AimTarget ? AimTarget->GetActorLocation() : FVector::ZeroVector;
 	++CastSerial;
 	CastAnim = 0.25f;
-	CastLeft = CastAbility.GetWindup();
+	CastWindup = CastAbility.GetWindup();
+	bAirCast = false;
+	if (bJump && !bBotAim)
+	{
+		// Attaque en saut : au corps à corps il plonge et frappe en touchant le sol, de loin il reste suspendu et tire de là-haut.
+		bJumpUsed = true;
+		const float Land = JumpLeft + JumpHold;
+		if (CastAbility.Form == EArcForm::Melee)
+		{
+			bAirCast = Land > 0.12f;
+			if (bAirCast) CastWindup = Land;
+		}
+		else if (Land > CastWindup && (Slot == 0 || CastAbility.Form == EArcForm::Projectile))
+		{
+			bAirCast = true;
+			HoldJump(CastWindup);
+		}
+	}
+	CastLeft = CastWindup;
 	if (bBotAim) ReleaseCast(); // le banc d'essai compte les coups dès l'appui
 }
 
@@ -1285,6 +1305,10 @@ void AArcHero::ReleaseCast()
 	}
 	else if (A.Form == EArcForm::Leap) StartLeap(A, Aim);
 	if (A.Form == EArcForm::Melee) MeleeStep(A, Target);
+	if (bAirCast && A.Form == EArcForm::Melee && HasAuthority())
+	{
+		if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(ArcRules::GroundPoint(GetWorld(), GetActorLocation() + GetActorForwardVector() * 90.f) + FVector(0, 0, 30.f), 110.f, A.Color);
+	}
 }
 
 void AArcHero::CancelCast()

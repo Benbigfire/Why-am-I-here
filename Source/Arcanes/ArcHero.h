@@ -148,6 +148,12 @@ public:
 	FLinearColor GetPlayerColor() const { return SlotColor(PlayerSlot); }
 	static FLinearColor SlotColor(uint8 Slot);
 	FVector GetAimPoint() const { return AimPoint; }
+	/** Renvoie la dynamite allumée à portée ; faux s'il n'y en a pas. */
+	bool KickDynamite();
+	/** Attaque du train : tire le levier de conduite s'il est à portée ; faux sinon. */
+	bool PullTrainLever();
+	/** Où irait celle-ci s'il la renvoyait maintenant. */
+	FVector DynamiteGoal() const;
 	int32 XPToNext() const { return 100; } // en pour cent de la salle
 
 	/** Banc d'essai (ArcAimRange) : visée simulée et compteur de projectiles au but. */
@@ -172,6 +178,12 @@ protected:
 	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) override;
 
 private:
+	UFUNCTION(Server, Reliable)
+	void ServerKick(class AArcDynamite* D, FVector Goal);
+
+	UFUNCTION(Server, Reliable)
+	void ServerPullLever();
+
 	UFUNCTION(Server, Reliable)
 	void ServerCast(int32 Slot, FVector Aim, AArcCharacterBase* AimTarget);
 

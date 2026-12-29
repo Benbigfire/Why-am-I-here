@@ -26,7 +26,10 @@ enum class EArcMonsterKind : uint8
 	Cri,
 	Copie,
 	Peintre,    // boss
-	Forgeron    // boss
+	Forgeron,   // boss
+	BanditRevolver, // bandits du train (ArcBandits.h)
+	BanditFusil,
+	BanditDynamite
 };
 
 struct FArcMonsterDef

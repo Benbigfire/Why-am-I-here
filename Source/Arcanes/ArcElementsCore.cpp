@@ -68,7 +68,7 @@ namespace ArcElem
 			Ground[I] = Map.FloorAt(X, Y);
 			if (C == ArcMap::ECell::Vide || Map.WallGap(X, Y) < 0.f) continue;
 			// les marches restent sèches : l'eau n'y tient pas
-			if (std::fabs(Ground[I] - ArcMap::FMap::RoomZ(Map.RoomAt(X, Y))) > 1.f) continue;
+			if (std::fabs(Ground[I] - Map.LevelAt(X, Y)) > 1.f) continue;
 			Mat[I] = C == ArcMap::ECell::Eau ? EMat::Bassin : EMat::Pierre;
 		}
 		for (const ArcMap::FItem& It : Map.Items)

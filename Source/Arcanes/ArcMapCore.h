@@ -28,7 +28,10 @@ namespace ArcMap
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
 	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };
-	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet };
+	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train };
+	/** Numéro d'étage de l'attaque du train : hors de la tour, une seule salle, la 0 (ArcTrainCore.h). */
+	constexpr int TrainFloor = 100;
+	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
 
 	struct FPt { float X = 0, Y = 0; };
 	struct FSpot { float X, Y, Z; };
@@ -94,6 +97,8 @@ namespace ArcMap
 		/** Ce héros est-il arrivé en haut du grand escalier ? */
 		bool AtExit(float X, float Y) const { return X > Exit.X - ExitX && Y > Exit.Y - ExitY && Y < Exit.Y + ExitY; }
 		static float RoomZ(int Room) { return Room * StepH; }
+		/** Hauteur du sol plat ici, sans les marches ni les rampes. */
+		float LevelAt(float X, float Y) const;
 		/** Hauteur du sol sec, marches comprises. */
 		float FloorAt(float X, float Y) const;
 

@@ -2,6 +2,7 @@
 #include "ArcBossCore.h"
 #include "ArcChampionCore.h"
 #include "ArcChocCore.h"
+#include "ArcDynamiteCore.h"
 #include "ArcForgeCore.h"
 #include "ArcJeuCore.h"
 #include "ArcMonster.h"
@@ -302,6 +303,10 @@ void UArcReglagesJeu::Appliquer() const
 	ArcShop::CoinRound = PiecesSalle;
 	ArcShop::CoinBoss = PiecesBoss;
 	ArcShop::CoinChest = PiecesCoffre;
+	ArcDyna::SafeHits = CoupsCoffreFort;
+	ArcDyna::SafeCoins = PiecesCoffreFort;
+	ArcDyna::Fuse = MecheDynamite;
+	ArcDyna::KickPower = DegatsRenvoi;
 
 	AArcMonster::Regler(EArcMonsterKind::Gobelin, VieGobelin, VitesseGobelin, DegatsGobelin);
 	AArcMonster::Regler(EArcMonsterKind::Squelette, VieSquelette, VitesseSquelette, DegatsSquelette);

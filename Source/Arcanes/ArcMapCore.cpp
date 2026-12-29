@@ -1,5 +1,6 @@
 #include "ArcMapCore.h"
 #include "ArcIntroCore.h"
+#include "ArcTrainCore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -901,6 +902,7 @@ namespace ArcMap
 
 	int FMap::RoomAt(float X, float Y) const
 	{
+		if (Kind == EKind::Train) return 0;
 		if (X < Box[0].X0) return Y < Box[0].Y1 ? 1 : 2;
 		if (X < Box[0].X1) return Y < Box[0].Y1 ? 0 : 3;
 		return Y < Box[BossRoom].Y0 ? StairRoom : BossRoom;
@@ -941,7 +943,13 @@ namespace ArcMap
 			const float Dx = X - P.Foot.X, Dy = Y - P.Foot.Y, T = Dx * P.Dir.X + Dy * P.Dir.Y;
 			if (T > 0 && T < P.Len + (P.Flat > 0 ? P.Flat : WallT + 1) && std::abs(Dy * P.Dir.X - Dx * P.Dir.Y) < P.Side) return P.Z0 + (P.Z1 - P.Z0) * std::min(1.f, T / P.Len);
 		}
-		return RoomZ(RoomAt(X, Y));
+		return LevelAt(X, Y);
+	}
+
+	float FMap::LevelAt(float X, float Y) const
+	{
+		if (Kind == EKind::Train) for (const FRect& R : Ground) if (Y < R.Y1) return R.Z; // d'arrière en avant : plancher, toit, plancher, toit
+		return Kind == EKind::Train ? Ground.back().Z : RoomZ(RoomAt(X, Y));
 	}
 
 	ECell FMap::At(float X, float Y) const
@@ -999,13 +1007,67 @@ namespace ArcMap
 		return true;
 	}
 
+	/** L'attaque du train : rien au hasard, le plan est toujours le même. */
+	static void PlanTrain(FMap& M)
+	{
+		using namespace ArcTrain;
+		M.Kind = EKind::Train;
+		M.Hx = HalfWide; M.Hy = HalfLong;
+		for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
+		{
+			const FPt P = Mid(i, j);
+			M.Cells[i][j] = std::abs(P.X) < HalfWide + Cell * 0.5f && std::abs(P.Y) < HalfLong + Cell * 0.5f ? ECell::Sol : ECell::Vide; // At coupe au bord exact
+		}
+		const FRect All{ -HalfWide, HalfWide, -HalfLong, HalfLong, 0 };
+		for (FRect& B : M.Box) B = All;
+		for (int k = 0; k < Cars; ++k)
+		{
+			// entre deux wagons, le plus bas va jusqu'au pied du plus haut
+			const float Y0 = k ? M.Ground.back().Y1 : -HalfLong;
+			const float Y1 = k + 1 == Cars ? HalfLong : Train[k + 1].Top > Train[k].Top ? Train[k + 1].Rear : Train[k].Rear + Train[k].Long;
+			M.Ground.push_back({ -HalfWide, HalfWide, Y0, Y1, Train[k].Top });
+		}
+		for (const FRise& R : Rises)
+		{
+			M.Ramps.push_back({ { RampX, R.Foot() }, { 0, R.Dir }, R.Long, RampHalf, R.Z0, R.Z1, 2.f });
+			const float Side = RampX - RampHalf;
+			// pour les chemins seulement : on ne monte que par la rampe. Un héros, lui, peut sauter du toit (ArcArena ne pose pas ces murs)
+			M.Inner.push_back({ { Side, R.Foot() }, { Side, R.TopY }, 6.f, 0.f, 0.f });
+			M.Inner.push_back({ { -HalfWide, R.TopY }, { Side, R.TopY }, 6.f, 0.f, 0.f });
+		}
+		// le vide autour : une barrière qui n'arrête que les personnages
+		for (int s = -1; s <= 1; s += 2)
+		{
+			M.Rim.push_back({ { s * (HalfWide + WallT), 0 }, 0, 60, 2 * HalfLong + 4 * WallT, 0, 0, false });
+			M.Rim.push_back({ { 0, s * (HalfLong + WallT) }, 90, 60, 2 * HalfWide + 4 * WallT, 0, 0, false });
+		}
+		M.Posts.push_back({ VaultX, VaultY, VaultR, 100 }); // le coffre-fort : on tire par-dessus
+		M.Posts.push_back({ 255, Rear1 + 90, 60, 100 });    // une caisse de dynamite à la queue du train
+		M.Posts.push_back({ LeverX, LeverY, 40, 90 });      // le levier du poste de conduite
+
+		const FPt In{ 0, Rear1 + 330 };
+		for (FPt& P : M.Enter) P = In;
+		for (FPt& P : M.Prize) P = { -120, VaultY + 330 };
+		for (FGate& G : M.Gates) { G.P = { HalfWide, VaultY + 330 }; G.Yaw = 180; G.Z = 0; G.Front = { -120, VaultY + 330 }; }
+		M.Hero = In;
+		M.Loot = M.Chest = M.Stairs = M.Exit = M.Boss = M.Pool = { -120, VaultY + 330 };
+		for (const FPt& P : { FPt{ -50, Rear2 + 300 }, FPt{ -100, Rear2 + 700 }, FPt{ 0, Rear3 + 300 }, FPt{ 0, Rear3 + 800 }, FPt{ -100, Rear4 + 500 }, FPt{ -120, Rear4 + 750 },
+			FPt{ -50, Rear5 + 250 }, FPt{ -100, Rear5 + 650 }, FPt{ 0, Rear6 + 300 }, FPt{ -50, Rear6 + 800 } }) M.Spawns.push_back(P);
+	}
+
 	void Generate(FMap& Out, unsigned Seed, int Floor)
 	{
+		if (KindOf(Floor) == EKind::Train)
+		{
+			Out = FMap();
+			PlanTrain(Out);
+			return;
+		}
 		// On retire au sort jusqu'à une map qui passe toutes les règles : jamais une map douteuse en jeu.
 		for (unsigned Try = 0;; ++Try)
 		{
 			Out = FMap();
-			Out.Kind = EKind((std::max(1, Floor) - 1) % Floors);
+			Out.Kind = KindOf(Floor);
 			FBuilder B(Out, Seed * 7919u + unsigned(Floor) * 104729u + Try * 31u);
 			B.Plan();
 			if (B.bLost) continue;

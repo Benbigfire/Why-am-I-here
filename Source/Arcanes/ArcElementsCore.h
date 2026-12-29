@@ -67,9 +67,11 @@ namespace ArcElem
 		/** Chemin du courant depuis ce point. Vide si rien ne conduit ici. */
 		std::vector<FNode> Current(float X, float Y, float R, unsigned Seed) const;
 
+		/** Milieu de la grille : 0, sauf au train, plus long qu'elle, où elle suit le groupe. */
+		static inline float MidY = 0.f;
 		static int At(float X, float Y);
 		static float CX(int I) { return (I / G + 0.5f) * Cell - ArcMap::Half; }
-		static float CY(int I) { return (I % G + 0.5f) * Cell - ArcMap::Half; }
+		static float CY(int I) { return (I % G + 0.5f) * Cell - ArcMap::Half + MidY; }
 		bool Wet(int I) const { return I >= 0 && Ice[I] <= 0.f && Water[I] > WetFrom && Age[I] < WaterStay + 1.5f; }
 		bool Iced(int I) const { return I >= 0 && Ice[I] > 0.f; }
 		bool Burning(int I) const { return I >= 0 && Heat[I] > 0.25f; }

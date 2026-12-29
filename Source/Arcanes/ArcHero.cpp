@@ -1028,7 +1028,7 @@ void AArcHero::EndJump()
 	if (UPrimitiveComponent* Low = AArcArena::PostBarrier(GetWorld())) GetCapsuleComponent()->IgnoreComponentWhenMoving(Low, false);
 	// arrêté en chemin au-dessus d'un brasero ou d'une caisse : le point libre voisin
 	const FVector L = GetActorLocation();
-	if (!HasAuthority() || AArcArena::Plan().Free(float(L.X), float(L.Y), 30.f)) return;
+	if (!HasAuthority() || AArcArena::Plan().Free(float(L.X), float(L.Y), 30.f, AArcArena::Foot(L).Z)) return;
 	const FVector Out = AArcArena::Safe(L, GetSimpleCollisionRadius() + 5.f);
 	SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(L.Z, AArcArena::FloorHeight(Out) + GetSimpleCollisionHalfHeight() + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
 }

@@ -214,7 +214,7 @@ void AArcMinion::ThinkAI(float Dt)
 
 	const FVector At = T->GetActorLocation();
 	const float Gap = FVector::Dist2D(Here, At) - T->GetSimpleCollisionRadius();
-	const bool bSees = !D.bRanged || ArcPack::Clear(AArcArena::Plan(), { float(Here.X), float(Here.Y) }, { float(At.X), float(At.Y) });
+	const bool bSees = !D.bRanged || ArcPack::Clear(AArcArena::Plan(), AArcArena::Foot(Here), AArcArena::Foot(At));
 	Face(At, Dt);
 	if (Gap > Reach() * 0.85f || !bSees)
 	{

@@ -68,6 +68,8 @@ public:
 	static float FloorHeight(const FVector& P);
 	/** Point de la map le plus proche où un corps de ce rayon tient debout (garde Z). */
 	static FVector Safe(const FVector& P, float Radius);
+	/** Ce point pour les calculs de plan. Au train, sa hauteur est celle du sol sous lui : on sait alors s'il est à l'étage d'une galerie. */
+	static ArcMap::FPt Foot(const FVector& P);
 	/** Où marcher tout de suite pour aller de From à To en contournant murs et piliers. */
 	static FVector Steer(const FVector& From, const FVector& To, float Radius);
 
@@ -100,6 +102,9 @@ public:
 	static bool AtExit(const FVector& P);
 	/** Où est posé le coffre-fort du train, tourné vers la caméra. */
 	static FTransform VaultSpot();
+	/** Train : à quai (Y : le milieu du quai) ou en route. Ouvre ou referme le bord des wagons, chez chaque joueur. */
+	static void SetQuay(const UWorld* W, bool bOpen, float Y);
+	static bool AtQuay();
 	/** L'étage en cours est-il l'attaque du train ? */
 	static bool IsTrain();
 	/** Tas de crânes (la cinématique d'ouverture filme les trois premiers). */
@@ -160,6 +165,13 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> BarrierRound;
+
+	/** Train : le bord du fond, par morceaux de QuayStep, et le quai qui les remplace en gare (son sol, puis ses trois bords). */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> TrainSide;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> QuayParts;
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> DecorISM;

@@ -33,7 +33,8 @@ namespace ArcMap
 	constexpr int TrainFloor = 100;
 	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
 
-	struct FPt { float X = 0, Y = 0; };
+	/** Z ne sert qu'au train, où deux étages se superposent : la hauteur des pieds. Partout ailleurs, 0. */
+	struct FPt { float X = 0, Y = 0, Z = 0; };
 	struct FSpot { float X, Y, Z; };
 	struct FRect { float X0, X1, Y0, Y1, Z = 0; }; // Z : sol de la salle
 
@@ -70,6 +71,9 @@ namespace ArcMap
 		float Hx = 0, Hy = 0;          // demi-côtés intérieurs de la tour
 		float Cut = 0;                 // coins coupés de la tour, en biais
 		FRect Box[Rooms];              // les salles : elles pavent la tour, d'axe en axe des cloisons
+		std::vector<FRect> Decks;      // train : les étages des galeries, au-dessus d'un plancher
+		bool bQuay = false;            // train : en gare, un quai longe le côté du fond ; QuayY : son milieu
+		float QuayY = 0;
 		int Only = -1;                 // salle fermée : Safe ne sort plus de là (-1 : toutes ouvertes)
 		std::vector<FWall> Inner;      // cloisons entre les salles, sans passage
 		std::vector<FRim> Rim;
@@ -100,7 +104,9 @@ namespace ArcMap
 		/** Hauteur du sol plat ici, sans les marches ni les rampes. */
 		float LevelAt(float X, float Y) const;
 		/** Hauteur du sol sec, marches comprises. */
-		float FloorAt(float X, float Y) const;
+		float FloorAt(float X, float Y) const { return FloorAt(X, Y, 1e9f); }
+		/** Au train : le sol sous un corps qui est à la hauteur Z. L'étage d'une galerie ne compte que pour qui est dessus. */
+		float FloorAt(float X, float Y, float Z) const;
 
 		/** Coins du sol d'une salle. */
 		std::vector<FPt> Outline(int Room) const;
@@ -113,12 +119,16 @@ namespace ArcMap
 		float WallGap(float X, float Y) const;
 		float OuterGap(float X, float Y) const;
 		/** Un corps rond de rayon R tient-il ici ? */
-		bool Free(float X, float Y, float R) const;
+		bool Free(float X, float Y, float R, float Z = 0) const;
 		/** Un corps de rayon R, centré ici, est-il tout entier du côté de cette salle ? (portes comprises : il ne dépasse pas le seuil) */
 		bool Holds(int Room, float X, float Y, float R) const;
 		/** Point libre le plus proche (dans la salle Only s'il y en a une). */
 		FPt Safe(FPt P, float R) const;
 		bool LineFree(FPt A, FPt B, float R) const;
+		/** Train : ce point est-il à bord, ou sur le quai ? */
+		bool Aboard(float X, float Y) const;
+		/** Train : cette hauteur est-elle dans la matière d'un wagon ? (tirs et regards) */
+		bool Solid(float X, float Y, float Z) const;
 	};
 
 	void Generate(FMap& Out, unsigned Seed, int Floor);
@@ -132,13 +142,20 @@ namespace ArcMap
 		FPt Steer(FPt From, FPt To, float Radius);
 
 	private:
-		static constexpr int G = N;
-		static constexpr float Step = Cell;
 		struct FField { int Goal = -1; unsigned Used = 0; std::vector<short> Next; };
 		const FField& Field(int Goal);
 		int Nearest(FPt P) const;
-		static FPt Center(int I) { return { (I / G + 0.5f) * Step - Half, (I % G + 0.5f) * Step - Half }; }
+		FPt Place(int I) const;
+		FPt Center(int I) const { return Spots[size_t(I)]; }
+		int Num() const { return Nx * Ny * Nl; }
+		/** Peut-on passer d'une case à sa voisine ? */
+		bool Joined(int From, int To, int A, int B) const;
 
+		// la tour : N x N cases d'un mètre ; le train : une longue bande, sur deux étages
+		int Nx = N, Ny = N, Nl = 1;
+		float Step = Cell, X0 = -Half, Y0 = -Half;
+		std::vector<FPt> Spots;
+		std::vector<unsigned> Links;    // train : un bit par voisine
 		const FMap* M = nullptr;
 		std::vector<unsigned char> Open;
 		FField Cache[8];

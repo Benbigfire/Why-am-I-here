@@ -42,7 +42,7 @@ namespace
 	}
 
 	/** Up : au-dessus du sol sec à cet endroit. */
-	FVector ToVector(const ArcMap::FPt& P, float Up = 0.f) { return FVector(P.X, P.Y, GMap.FloorAt(P.X, P.Y) + Up); }
+	FVector ToVector(const ArcMap::FPt& P, float Up = 0.f) { return FVector(P.X, P.Y, GMap.FloorAt(P.X, P.Y, P.Z) + Up); }
 
 	/** Room : seulement ceux de cette salle (-1 : tous). */
 	TArray<FVector> ToVectors(const std::vector<ArcMap::FPt>& V, float Up, int32 Room = -1)
@@ -230,6 +230,28 @@ void AArcArena::BuildGeometry()
 	{
 		if (bClay && !bTrain) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
+	}
+	for (const FRect& R : M.Decks) Box(Blocker, R.X0, R.X1, R.Y0, R.Y1, R.Z - ArcTrain::DeckThick, R.Z);
+	if (bTrain)
+	{
+		// le bord du fond s'ouvre en gare : un cube invisible par morceau, comme les autres barrières
+		auto Hidden = [this](const FVector& C, const FVector& S, bool bFloor)
+		{
+			UStaticMeshComponent* P = Arc::AddPart(this, RootComponent, TEXT("Cube"), C, S / 100.f, FRotator::ZeroRotator, FLinearColor::Black);
+			P->SetVisibility(false);
+			P->SetCastShadow(false);
+			P->SetCollisionProfileName(TEXT("BlockAll"));
+			P->SetCollisionObjectType(bFloor ? ECC_WorldStatic : ECC_WorldDynamic);
+			return P;
+		};
+		using namespace ArcTrain;
+		for (float Y = -HalfLong; Y < HalfLong; Y += QuayStep) TrainSide.Add(Hidden(FVector(HalfWide + 42.f, Y + QuayStep * 0.5f, 1400.f), FVector(84.f, QuayStep, 3000.f), false));
+		const float Mid = HalfWide + QuayDeep * 0.5f;
+		QuayParts.Add(Hidden(FVector(Mid + 20.f, 0, -20.f), FVector(QuayDeep + 40.f, 2.f * QuayHalf, 40.f), true));
+		QuayParts.Add(Hidden(FVector(HalfWide + QuayDeep + 42.f, 0, 1400.f), FVector(84.f, 2.f * QuayHalf + 160.f, 3000.f), false));
+		for (int32 s = -1; s <= 1; s += 2) QuayParts.Add(Hidden(FVector(Mid + 42.f, s * (QuayHalf + 42.f), 1400.f), FVector(QuayDeep, 84.f, 3000.f), false));
+		for (UStaticMeshComponent* P : QuayParts) P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		GMap.bQuay = false;
 	}
 	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour
 	for (const FRect& R : M.Water) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z + BedZ);
@@ -607,6 +629,16 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	ArcMap::Generate(GMap, uint32(InSeed), InFloor);
 	GNav.Build(GMap);
 	GRects.Reset();
+	if (GMap.Kind == ArcMap::EKind::Train)
+	{
+		// la carte : chaque wagon, les plus hauts et les étages en plus foncé
+		for (const ArcTrain::FCar& C : ArcTrain::Train)
+		{
+			GRects.Add({ -ArcTrain::HalfWide, ArcTrain::HalfWide, C.Rear, C.Front(), 0 });
+			if (C.High()) GRects.Add({ C.bDeck ? ArcTrain::DeckX : -ArcTrain::HalfWide, ArcTrain::HalfWide, C.Rear, C.Front(), 4 });
+		}
+		return;
+	}
 	for (int32 i = 0; i < ArcMap::N; ++i) for (int32 j = 0; j < ArcMap::N; ++j)
 	{
 		// le sol par rangées de cases dont le centre est dans l'enceinte
@@ -640,7 +672,7 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	}
 }
 
-float AArcArena::MapExtent() { return ArcMap::Half; }
+float AArcArena::MapExtent() { return IsTrain() ? ArcTrain::HalfLong + 100.f : ArcMap::Half; }
 UPrimitiveComponent* AArcArena::PostBarrier(const UWorld* W)
 {
 	for (TActorIterator<AArcArena> It(W); It; ++It) if (It->BarrierRound) return It->BarrierRound;
@@ -650,14 +682,44 @@ bool AArcArena::IsInside(const FVector& P) { return CurrentMap().Walkable(P.X, P
 
 FVector AArcArena::Safe(const FVector& P, float Radius)
 {
-	const ArcMap::FPt S = CurrentMap().Safe({ float(P.X), float(P.Y) }, Radius);
-	return FVector(S.X, S.Y, P.Z);
+	const ArcMap::FPt S = CurrentMap().Safe(Foot(P), Radius);
+	return FVector(S.X, S.Y, FMath::Max(P.Z, double(S.Z))); // S.Z : 0 hors du train
 }
+
+ArcMap::FPt AArcArena::Foot(const FVector& P)
+{
+	return { float(P.X), float(P.Y), IsTrain() ? CurrentMap().FloorAt(float(P.X), float(P.Y), float(P.Z)) : 0.f };
+}
+
+void AArcArena::SetQuay(const UWorld* W, bool bOpen, float Y)
+{
+	using namespace ArcTrain;
+	if (!IsTrain() || (GMap.bQuay == bOpen && (!bOpen || GMap.QuayY == Y))) return;
+	GMap.bQuay = bOpen;
+	GMap.QuayY = Y;
+	for (TActorIterator<AArcArena> It(W); It; ++It)
+	{
+		for (UStaticMeshComponent* P : It->TrainSide)
+		{
+			const bool bGap = bOpen && FMath::Abs(P->GetRelativeLocation().Y - Y) < QuayHalf;
+			P->SetCollisionEnabled(bGap ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+		}
+		for (int32 i = 0; i < It->QuayParts.Num(); ++i)
+		{
+			UStaticMeshComponent* P = It->QuayParts[i];
+			FVector At = P->GetRelativeLocation();
+			At.Y = Y + (i == 2 ? -1.f : i == 3 ? 1.f : 0.f) * (QuayHalf + 42.f);
+			P->SetRelativeLocation(At);
+			P->SetCollisionEnabled(bOpen ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		}
+	}
+}
+bool AArcArena::AtQuay() { return IsTrain() && GMap.bQuay; }
 
 FVector AArcArena::Steer(const FVector& From, const FVector& To, float Radius)
 {
 	CurrentMap();
-	const ArcMap::FPt S = GNav.Steer({ float(From.X), float(From.Y) }, { float(To.X), float(To.Y) }, Radius);
+	const ArcMap::FPt S = GNav.Steer(Foot(From), Foot(To), Radius);
 	return FVector(S.X, S.Y, From.Z);
 }
 
@@ -674,7 +736,7 @@ int32 AArcArena::RoomAt(const FVector& P) { return CurrentMap().RoomAt(P.X, P.Y)
 void AArcArena::LockRoom(int32 Room) { CurrentMap(); GMap.Only = Room; }
 int32 AArcArena::LockedRoom() { return CurrentMap().Only; }
 bool AArcArena::Holds(int32 Room, const FVector& P, float Radius) { return CurrentMap().Holds(Room, P.X, P.Y, Radius); }
-float AArcArena::FloorHeight(const FVector& P) { return CurrentMap().FloorAt(P.X, P.Y); }
+float AArcArena::FloorHeight(const FVector& P) { return CurrentMap().FloorAt(P.X, P.Y, P.Z); }
 TArray<FVector> AArcArena::MonsterSpawns(int32 Room) { return ToVectors(CurrentMap().Spawns, 0.f, Room); }
 TArray<FVector> AArcArena::WaterSpawns(int32 Room) { return ToVectors(CurrentMap().WaterSpawns, ArcMap::WaterZ, Room); }
 TArray<FVector> AArcArena::OilSpots() { return ToVectors(CurrentMap().Oil, 0.f); }

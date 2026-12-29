@@ -73,7 +73,13 @@ namespace ArcTrain
 	constexpr float NearHalf = 2600.f;
 
 	// ----- Le quai d'une gare : il longe le train du côté du fond, à la hauteur des planchers -----
-	constexpr float QuayDeep = 1000.f, QuayHalf = 2100.f;
+	constexpr float QuayDeep = 1000.f, QuayStep = 500.f, QuayHalf = 4.f * QuayStep;
+	/** Où s'arrête le milieu du quai pour un groupe qui est là : calé sur les morceaux du bord (AArcArena::SetQuay). */
+	inline float QuayAt(float Y)
+	{
+		const float K = std::floor((std::fmin(std::fmax(Y, -HalfLong + QuayHalf), HalfLong - QuayHalf) + HalfLong) / QuayStep + 0.5f);
+		return -HalfLong + QuayStep * K;
+	}
 
 	// ----- La marche : tout ce qui bouge suit la distance parcourue, pas l'heure. Le train peut donc ralentir, repartir ou s'arrêter -----
 	constexpr float Speed = 21.f * Metre;         // vitesse de croisière, cm/s

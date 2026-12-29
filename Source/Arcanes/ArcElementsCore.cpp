@@ -30,14 +30,14 @@ namespace ArcElem
 
 	int FField::At(float X, float Y)
 	{
-		const int R = int(std::floor((X + ArcMap::Half) / Cell)), C = int(std::floor((Y + ArcMap::Half) / Cell));
+		const int R = int(std::floor((X + ArcMap::Half) / Cell)), C = int(std::floor((Y - MidY + ArcMap::Half) / Cell));
 		return R < 0 || C < 0 || R >= G || C >= G ? -1 : R * G + C;
 	}
 
 	template <class F> void FField::Disc(float X, float Y, float R, F Fn)
 	{
 		const int A0 = std::max(0, int((X - R + ArcMap::Half) / Cell)), A1 = std::min(G - 1, int((X + R + ArcMap::Half) / Cell));
-		const int B0 = std::max(0, int((Y - R + ArcMap::Half) / Cell)), B1 = std::min(G - 1, int((Y + R + ArcMap::Half) / Cell));
+		const int B0 = std::max(0, int((Y - MidY - R + ArcMap::Half) / Cell)), B1 = std::min(G - 1, int((Y - MidY + R + ArcMap::Half) / Cell));
 		const int Mid = At(X, Y);
 		const float Z = Mid >= 0 ? Ground[Mid] : 0.f;
 		for (int A = A0; A <= A1; ++A) for (int B = B0; B <= B1; ++B)
@@ -65,7 +65,7 @@ namespace ArcElem
 		{
 			const float X = CX(I), Y = CY(I);
 			const ArcMap::ECell C = Map.At(X, Y);
-			Ground[I] = Map.FloorAt(X, Y);
+			Ground[I] = Map.Kind == ArcMap::EKind::Train ? Map.FloorAt(X, Y, 0.f) : Map.FloorAt(X, Y); // sous l'étage d'une galerie : c'est le plancher qui mouille et qui brûle
 			if (C == ArcMap::ECell::Vide || Map.WallGap(X, Y) < 0.f) continue;
 			// les marches restent sèches : l'eau n'y tient pas
 			if (std::fabs(Ground[I] - Map.LevelAt(X, Y)) > 1.f) continue;
@@ -471,7 +471,7 @@ namespace ArcElem
 	{
 		if (R1 < 0) return false;
 		Out.X0 = (R0 - 1) * Cell - ArcMap::Half; Out.X1 = (R1 + 2) * Cell - ArcMap::Half;
-		Out.Y0 = (C0 - 1) * Cell - ArcMap::Half; Out.Y1 = (C1 + 2) * Cell - ArcMap::Half;
+		Out.Y0 = (C0 - 1) * Cell - ArcMap::Half + MidY; Out.Y1 = (C1 + 2) * Cell - ArcMap::Half + MidY;
 		Out.Z = 0.f;
 		return true;
 	}

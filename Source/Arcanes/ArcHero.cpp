@@ -1,5 +1,8 @@
 #include "ArcHero.h"
 #include "ArcJumpCore.h"
+#include "ArcDynamite.h"
+#include "ArcDynamiteCore.h"
+#include "ArcTrain.h"
 #include "ArcAnge.h"
 #include "ArcArena.h"
 #include "ArcCouchFrame.h"
@@ -406,6 +409,7 @@ void AArcHero::UpdateView(float Dt)
 	// la molette rapproche la caméra du héros ; par défaut, on voit toute la salle
 	const FVector Me(GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	CameraArm->SetWorldLocation(FMath::Lerp(RoomView.Center, Me, ZoomIn));
+	CameraArm->SetRelativeRotation(RoomView.Turned());
 	CameraArm->TargetArmLength = FMath::Lerp(RoomView.Dist, 1600.f, ZoomIn);
 	// la secousse garde sa taille à l'écran, quel que soit le recul
 	const float Far = CameraArm->TargetArmLength / 2000.f;
@@ -884,6 +888,43 @@ void AArcHero::ServerChooseClass_Implementation(FName NewClass)
 			GS->MulticastFeed(FString::Printf(TEXT("%s joue %s"), *GetDisplayName(), *C->Name), GetPlayerColor());
 		}
 	}
+}
+
+FVector AArcHero::DynamiteGoal() const
+{
+	const bool bSteering = StickMove.Size() > 0.2f;
+	const FVector Aim = bAutoAim ? GetActorLocation() + StickOrForward() * ArcDyna::Range * 0.8f : AimPoint;
+	return AArcDynamite::GoalFor(*this, Aim, bAutoAim, bSteering, GetAutoTarget());
+}
+
+bool AArcHero::KickDynamite()
+{
+	if (IsDead() || !CanAct()) return false;
+	AArcDynamite* D = AArcDynamite::Near(*this);
+	if (!D) return false;
+	ServerKick(D, DynamiteGoal());
+	return true;
+}
+
+bool AArcHero::PullTrainLever()
+{
+	if (IsDead() || !CanAct() || !UArcTrain::AtLever(*this)) return false;
+	ServerPullLever();
+	return true;
+}
+
+void AArcHero::ServerPullLever_Implementation()
+{
+	AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	if (!G || IsDead() || !UArcTrain::AtLever(*this) || Arc::Now(this) - G->TrainOrder.T0 < 0.8) return; // deux joueurs en même temps : un seul cran
+	const EArcTrainNotch To = UArcTrain::Next(G->TrainOrder.Notch);
+	UArcTrain::Order(GetWorld(), To);
+	G->MulticastFeed(FString::Printf(TEXT("Le train : %s"), UArcTrain::Verb(To)), FLinearColor(1.f, 0.8f, 0.35f));
+}
+
+void AArcHero::ServerKick_Implementation(AArcDynamite* D, FVector Goal)
+{
+	if (D) D->Kick(*this, Goal);
 }
 
 void AArcHero::ServerDodge_Implementation(FVector Dir)

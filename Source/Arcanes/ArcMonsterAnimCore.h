@@ -11,7 +11,7 @@
 namespace ArcMAnim
 {
 	/** Même ordre que EArcMonsterKind ; Danseur, à la fin, n'est pas une espèce : c'est le serviteur de la Danse macabre. */
-	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron, Danseur };
+	enum class EKind : unsigned char { Gobelin, Squelette, Armure, Follet, Mutant, Anguille, Ogre, Tentacule, Pieuvre, Dragon, Micacael, Cavalier, Cri, Copie, Peintre, Forgeron, BanditRevolver, BanditFusil, BanditDynamite, Danseur };
 
 	/** Même ordre que les objets visage_* des .glb. */
 	enum class EFace : unsigned char { Neutre, Attaque, Touche, Mort, Content, Peur, Nombre };
@@ -132,6 +132,10 @@ namespace ArcMAnim
 		float FlungLeft = 0.f;       // secondes avant qu'il soit de nouveau debout
 		float FlyX = 0.f, FlyY = 0.f; // vitesse dans son propre repère (avant, droite), cm/s
 		float DeathTime = 2.5f;      // durée avant la disparition du corps
+		bool bRiding = false;        // bandit à cheval : assis, il suit le dos du cheval
+		float SeatZ = 0.f, SeatPitch = 0.f; // le dos du cheval, par rapport au repos
+		float Twist = 0.f;           // le buste tourné vers sa cible, les jambes restent sur la selle
+		float Leap = -1.f;           // saut à bord : 0 départ, 1 arrivée, un peu plus : il amortit ; < 0 : rien
 	};
 
 	/**
@@ -239,6 +243,7 @@ namespace ArcMAnim
 		void Cri(const FInput& In);
 		void Peintre(const FInput& In);
 		void Forgeron(const FInput& In);
+		void Bandit(const FInput& In);
 		void Danseur(const FInput& In);
 
 		EKind Kind = EKind::Gobelin;

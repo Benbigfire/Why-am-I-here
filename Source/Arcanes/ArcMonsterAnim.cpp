@@ -1,4 +1,5 @@
 #include "ArcMonsterAnim.h"
+#include "ArcBandits.h"
 #include "ArcBosses.h"
 #include "ArcMicacael.h"
 #include "ArcForgeron.h"
@@ -12,7 +13,7 @@
 #include "Net/UnrealNetwork.h"
 
 static_assert(uint8(EArcMonsterAct::ForgeColere) == uint8(ArcMAnim::EAct::ForgeColere), "EArcMonsterAct doit suivre ArcMAnim::EAct");
-static_assert(uint8(EArcMonsterKind::Forgeron) == uint8(ArcMAnim::EKind::Forgeron), "EArcMonsterKind doit suivre ArcMAnim::EKind");
+static_assert(uint8(EArcMonsterKind::BanditDynamite) == uint8(ArcMAnim::EKind::BanditDynamite), "EArcMonsterKind doit suivre ArcMAnim::EKind");
 
 UArcMonsterAnim::UArcMonsterAnim()
 {
@@ -134,6 +135,7 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 		In.bStunned |= Mi->GetMove() == EArcMicaMove::Sonne; // la tête lui tourne après ses tourbillons
 	}
 	else if (const AArcBossForgeron* Fo = Cast<AArcBossForgeron>(M)) In.Boss = Fo->IsOnFire() ? ArcMAnim::EBoss::Colere : ArcMAnim::EBoss::Normal;
+	else if (const AArcBandit* Ba = Cast<AArcBandit>(M)) Ba->ReadAnim(In);
 	else if (const AArcCavalier* Ca = Cast<AArcCavalier>(M))
 	{
 		In.Boss = Ca->IsOnFoot() ? ArcMAnim::EBoss::APied : Ca->GetMove() == EArcCavMove::Fatigue ? ArcMAnim::EBoss::Fatigue : ArcMAnim::EBoss::Normal;

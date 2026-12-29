@@ -256,6 +256,7 @@ namespace ArcMAnim
 		case EKind::Copie: StrideLen = 235.f; MaxC = 1.9f; break;
 		case EKind::Peintre: StrideLen = 150.f; MaxC = 3.f; break;
 		case EKind::Forgeron: StrideLen = 260.f; MaxC = 1.9f; break;
+		case EKind::BanditRevolver: case EKind::BanditFusil: case EKind::BanditDynamite: StrideLen = 165.f; MaxC = 2.7f; break;
 		case EKind::Danseur: StrideLen = 150.f; MaxC = 3.2f; break;
 		default: break;
 		}
@@ -295,6 +296,7 @@ namespace ArcMAnim
 		case EKind::Cri: Cri(In); break;
 		case EKind::Copie: case EKind::Peintre: Peintre(In); break;
 		case EKind::Forgeron: Forgeron(In); break;
+		case EKind::BanditRevolver: case EKind::BanditFusil: case EKind::BanditDynamite: Bandit(In); break;
 		case EKind::Danseur: Danseur(In); break;
 		}
 	}
@@ -382,7 +384,7 @@ namespace ArcMAnim
 		if (Dead < 0.f)
 		{
 			// La caméra est haute : tout le monde lève un peu le menton pour montrer son visage.
-			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f, -16.f, -10.f, -14.f, -14.f, -14.f, -15.f, -24.f };
+			static const float LookUp[] = { -24.f, -20.f, -20.f, 0.f, 0.f, -22.f, -20.f, 0.f, 0.f, -12.f, -16.f, -10.f, -14.f, -14.f, -14.f, -15.f, -16.f, -16.f, -16.f, -24.f };
 			L(EPiece::Tete).Pitch += LookUp[int(Kind)];
 			if (Kind == EKind::Follet) L(EPiece::Corps).Pitch -= 24.f;
 			if (Kind == EKind::Mutant) L(EPiece::Corps).Pitch -= 13.f;
@@ -433,7 +435,7 @@ namespace ArcMAnim
 			if (In.bFrozen) L(EPiece::Racine).Move(0.f, 4.f * Wobble(HurtAge, 90.f, 9.f), 0.f);
 			// Naissance : une boule de pâte qui se déplie d'un coup.
 			const bool bPops = Kind != EKind::Tentacule && Kind != EKind::Pieuvre && Kind != EKind::Dragon && Kind != EKind::Danseur;
-			if (bPops && Life < 0.9f)
+			if (bPops && !In.bRiding && Life < 0.9f)
 			{
 				const float G = Ramp(Life, 0.f, 0.16f);
 				L(EPiece::Racine).Scale(Mix(0.15f, 1.f, G));
@@ -754,6 +756,128 @@ namespace ArcMAnim
 			AG.Rot(0.f, 0.f, 60.f * (1.f - Ramp(Life, 0.4f, 0.75f))); AD.Rot(0.f, 0.f, -60.f * (1.f - Ramp(Life, 0.4f, 0.75f)));
 		}
 		HurtLayer(1.f, 1.1f);
+	}
+
+	/** Bandits : le revolver fanfaronne, le tromblon encaisse son propre recul, le dynamiteur s'amuse. À pied ou en selle. */
+	void FAnimator::Bandit(const FInput& In)
+	{
+		FLayer& R = L(EPiece::Racine); FLayer& B = L(EPiece::Corps); FLayer& H = L(EPiece::Tete);
+		FLayer& AG = L(EPiece::BrasG); FLayer& AD = L(EPiece::BrasD); FLayer& Gun = L(EPiece::Arme);
+		FLayer& JG = L(EPiece::JambeG); FLayer& JD = L(EPiece::JambeD);
+		const bool bGun = Kind == EKind::BanditRevolver, bBlunder = Kind == EKind::BanditFusil, bBoom = Kind == EKind::BanditDynamite;
+		if (Dead >= 0.f)
+		{
+			// Il recule de deux pas en moulinant, puis tombe raide sur le dos, les bottes en l'air.
+			const float T = Dead, Fall = Ramp(T, 0.32f, 0.62f), Down = Ramp(T, 0.56f, 0.66f);
+			const float Spin = 1.f - Ramp(T, 0.3f, 0.6f);
+			R.Rot(-90.f * Fall, 0.f, 0.f);
+			R.Move(-46.f * Ramp(T, 0.f, 0.5f), 0.f, 24.f * Fall + 16.f * Bump(T, 0.62f, 0.86f));
+			B.Rot(-14.f * Bump(T, 0.f, 0.5f), 0.f, 0.f);
+			B.Squash(1.f - 0.3f * Wobble(T - 0.62f, 26.f, 6.f));
+			AG.Rot(-520.f * Ramp(T, 0.f, 0.6f) * Spin, 0.f, 62.f * Down); AD.Rot(-460.f * Ramp(T, 0.05f, 0.6f) * Spin, 0.f, -62.f * Down);
+			JG.Rot(34.f * std::sin(T * 24.f) * Spin - 62.f * Bump(T, 0.6f, 1.15f), 0.f, 0.f);
+			JD.Rot(-34.f * std::sin(T * 24.f) * Spin - 48.f * Bump(T, 0.66f, 1.25f), 0.f, 0.f);
+			H.Rot(24.f * Wobble(T - 0.62f, 20.f, 5.f), 0.f, 14.f * Down);
+			Melt(In, 0.6f);
+			return;
+		}
+		const float Foot = In.bRiding ? 0.f : 1.f;
+		const float I = 1.f - Move * Foot;
+		if (!In.bRiding)
+		{
+			if (bBlunder) Biped({19.f, 13.f, 9.f, 6.f, 10.f, 6.f}, Move);
+			else if (bBoom) Biped({18.f, 17.f, 12.f, 11.f, 8.f, 10.f}, Move);
+			else Biped({21.f, 15.f, 11.f, 7.f, 8.f, 9.f}, Move);
+			const float C = std::cos(Phase * Tau);
+			AG.Rot(28.f * C * Move, 0.f, 0.f);
+			if (bGun) AD.Rot(-22.f * C * Move, 0.f, 0.f);
+		}
+		Breathe(0.025f, bBoom ? 4.6f : 3.f, I);
+		AG.Rot(0.f, 0.f, 30.f * BurnW); AG.Rot(-120.f * BurnW, 0.f, 20.f * std::sin(Time * 24.f) * BurnW);
+
+		if (I > 0.5f && Act == EAct::Aucun && In.Leap < 0.f)
+		{
+			// Manies : le revolver fait tourner son arme, le tromblon s'endort debout, le dynamiteur pouffe.
+			H.Rot(0.f, 20.f * Noise(0.9f, 1.f) * I, 5.f * Noise(0.7f, 2.f) * I);
+			const float G = Gag(6.5f, bBlunder ? 1.8f : 1.2f, 0.25f);
+			if (G >= 0.f && Face == EFace::Neutre)
+			{
+				const float E = Bump(G, 0.f, 1.f);
+				if (bGun) { AD.Rot(-34.f * E, 0.f, 0.f); Gun.Rot(-720.f * Ramp(G, 0.1f, 0.8f), 0.f, 0.f); if (G > 0.6f) Face = EFace::Content; }
+				if (bBlunder) { H.Rot(26.f * Ramp(G, 0.f, 0.75f) * (1.f - Ramp(G, 0.78f, 0.84f)) - 14.f * Bump(G, 0.8f, 1.f), 0.f, 8.f * E); if (G > 0.8f) Face = EFace::Peur; }
+				if (bBoom) { Face = EFace::Content; B.Move(0.f, 0.f, 4.f * std::fabs(std::sin(G * 24.f)) * E); H.Rot(-9.f * E, 0.f, 6.f * std::sin(G * 24.f) * E); AD.Rot(-24.f * E, 0.f, 0.f); }
+			}
+		}
+
+		// Tir et lancer
+		const FStrike S = Strike(EAct::Attaque, bBoom ? 0.12f : 0.34f, 0.4f);
+		const float Aim = MinOf(1.f, S.Arm + S.Hit);
+		if (bGun)
+		{
+			// bras tendu, deux coups : l'arme saute à chaque fois
+			const float Kick = S.After >= 0.f ? std::exp(-S.After * 13.f) + (S.After > 0.2f ? std::exp(-(S.After - 0.2f) * 13.f) : 0.f) : 0.f;
+			AD.Rot(-60.f * Aim - 48.f * Kick, 0.f, 0.f);
+			AG.Rot(24.f * Aim, 0.f, 16.f * Aim);
+			B.Rot(4.f * Aim - 9.f * Kick, -14.f * Aim, 0.f);
+			H.Rot(-4.f * Aim, 14.f * Aim, -7.f * Aim);
+			R.Move(-7.f * Kick * Foot, 0.f, 0.f);
+		}
+		else if (bBlunder)
+		{
+			// il s'arc-boute, tremble, et le recul le soulève
+			const float Kick = S.After >= 0.f ? std::exp(-S.After * 6.f) : 0.f;
+			const float Q = S.Arm * std::sin(Time * 50.f) * 1.3f;
+			AD.Rot(-22.f * Aim - 16.f * Kick, 0.f, 0.f);
+			Gun.Rot(74.f * Aim - 46.f * Kick, 0.f, 0.f); // porté debout, il s'abaisse vers la cible
+			AG.Rot(-46.f * Aim - 30.f * Kick, 0.f, -10.f * Aim);
+			B.Rot(11.f * S.Arm - 30.f * Kick, 0.f, Q);
+			B.Squash(1.f - 0.13f * S.Arm - 0.2f * Wobble(S.After, 26.f, 7.f));
+			H.Rot(-8.f * S.Arm + 16.f * Kick, 0.f, 0.f);
+			R.Move(-34.f * Kick * Foot, 0.f, 16.f * Bump(S.After, 0.f, 0.22f) * Foot);
+			JG.Rot(-22.f * Kick * Foot, 0.f, 0.f); JD.Rot(-14.f * Kick * Foot, 0.f, 0.f);
+		}
+		else if (bBoom)
+		{
+			// moulinet par-dessus l'épaule ; la main reste vide le temps d'en rallumer une
+			AD.Rot(-150.f * S.Arm - 58.f * S.Hit, 0.f, -10.f * S.Arm);
+			AG.Rot(-62.f * S.Arm + 34.f * S.Hit, 0.f, 0.f);
+			B.Rot(-15.f * S.Arm + 24.f * S.Hit, 20.f * S.Arm - 24.f * S.Hit, 0.f);
+			B.Squash(1.f + 0.07f * S.Arm - 0.13f * S.Hit);
+			H.Rot(-15.f * S.Hit, -14.f * S.Arm + 16.f * S.Hit, 0.f);
+			R.Move((-9.f * S.Arm + 16.f * S.Hit) * Foot, 0.f, 0.f);
+			JG.Move(12.f * S.Hit * Foot, 0.f, 0.f);
+			if (Act == EAct::Attaque && S.After >= 0.f) Gun.Scale(Mix(0.02f, 1.f, Ramp(S.After, 0.9f, 1.2f)));
+		}
+
+		if (In.bRiding)
+		{
+			// Assis : il monte et descend avec le dos du cheval, avec un petit retard dans le buste.
+			R.Move(0.f, 0.f, In.SeatZ + 0.12f * (In.SeatZ > 0.f ? In.SeatZ : 0.f));
+			R.Rot(In.SeatPitch * 0.7f, 0.f, 0.f);
+			B.Rot(7.f - In.SeatPitch * 0.9f, In.Twist * 0.85f, 0.f);
+			H.Rot(-6.f, In.Twist * 0.15f, 0.f);
+			AG.Rot(-26.f + 0.4f * In.SeatZ, 0.f, 0.f);
+			// les jambes sont portées par le buste : on les ramène sur la selle
+			const float A = B.Yaw / 360.f * Tau, C = std::cos(A), Sn = std::sin(A), Px = 6.75f, Py = 59.4f;
+			auto Hold = [&](FLayer& J, float Side)
+			{
+				const float Y = Side * Py;
+				J.Move(Px * C + Y * Sn - Px, -Px * Sn + Y * C - Y, 0.f);
+				J.Rot(4.f * std::sin(Time * 12.f), -B.Yaw, 0.f);
+			};
+			Hold(JG, -1.f); Hold(JD, 1.f);
+		}
+		if (In.Leap >= 0.f)
+		{
+			// Saut à bord : un salto groupé, puis il s'écrase et se redresse.
+			const float K = In.Leap, Tuck = Bump(K, 0.05f, 0.95f);
+			R.PivotZ = 80.f * (1.f - Ramp(K, 0.85f, 1.f));
+			R.Pitch += K < 0.88f ? 360.f * Ramp(K, 0.08f, 0.88f) : 0.f;
+			JG.Rot(-70.f * Tuck, 0.f, 0.f); JD.Rot(-54.f * Tuck, 0.f, 0.f);
+			AG.Rot(-50.f * Tuck, 0.f, 40.f * Tuck); AD.Rot(-50.f * Tuck, 0.f, -40.f * Tuck);
+			B.Squash(1.f - 0.34f * Bump(K, 0.92f, 1.35f));
+		}
+		HurtLayer(1.f, In.bRiding ? 0.7f : 1.f);
 	}
 
 	/** Squelette : pantin raide ; sa tête tourne toute seule, il lance son os. */

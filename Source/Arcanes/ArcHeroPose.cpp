@@ -937,6 +937,12 @@ namespace ArcHeroPose
 				.At(0.15f, Accelere).Hit().Rot(Corps, 24, 0, 0).Sq(Corps, -0.2f).Pos(BrasD, 46, -14, 40).Rot(BrasD, 34, 0, 0).Pos(BrasG, 46, 14, 40).Rot(Tete, -20, 0, 0).Shake(2.f)
 				.At(0.42f, Freine).Sq(Corps, -0.04f).Shake(0)
 				.Rest(0.80f).C };
+			// Dynamite renvoyée : un grand coup de pied, penché en arrière.
+			B["renvoi"] = { FMaker().Legs().At(0.03f, Freine).Face(Attaque).Rot(Corps, 10, 16, 0).Pos(JambeD, -22, 0, 10).Rot(JambeD, 34, 0, 0).Pos(BrasG, 10, 0, 8)
+				.At(0.09f, Accelere).Hit().Pos(Racine, 10, 0, 8).Rot(Corps, -20, -14, 0).Sq(Corps, 0.08f).Pos(JambeD, 44, 0, 34).Rot(JambeD, -62, 0, 0).Pos(BrasG, -8, -18, 22).Pos(BrasD, -10, 18, 18).Rot(Tete, 12, 0, 0)
+				.At(0.22f, Freine).Pos(JambeD, 38, 0, 38).Rot(JambeD, -70, 0, 0)
+				.At(0.34f, Accelere).Pos(Racine, 4, 0, 0).Rot(Corps, 6, 0, 0).Sq(Corps, -0.1f).Pos(JambeD, 8, 0, 0).Rot(JambeD, 0, 0, 0)
+				.Rest(0.52f, Depasse).C };
 			// Résurrection : un bouchon qui saute.
 			B["releve"] = { FMaker().Face(Peur).Sq(Racine, -0.7f).At(0.16f, Freine).Sq(Racine, 0.35f).Pos(Racine, 0, 0, 40).Pos(BrasD, 0, 14, 50).Pos(BrasG, 0, -14, 50)
 				.At(0.32f, Accelere).Sq(Racine, -0.26f).Pos(Racine, 0, 0, 0).Pos(BrasD, 0, 10, 6).Pos(BrasG, 0, -10, 6)

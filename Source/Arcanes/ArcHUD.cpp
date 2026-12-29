@@ -349,6 +349,7 @@ void AArcHUD::DrawHUD()
 	TArray<AArcHero*> Shoppers;
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
+	if (!bChoosing) DrawDynamites(Shoppers);
 	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);
 	DrawSheets(Shoppers, bCouch, bChoosing);
@@ -543,11 +544,12 @@ void AArcHUD::DrawTop(float Dt)
 		const int32 Next = AArcArena::RoomOf(G->Round + 1) + 1;
 		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La porte est ouverte");
 		else if (G->OpenGate >= 0) Line = FString::Printf(TEXT("%d / %d à la porte  ·  %d s"), G->OnStairs, G->NeededOnStairs, Left);
+		else if (AArcArena::IsTrain()) Line = FString::Printf(TEXT("%s dans %d s"), G->bTreasureFound ? TEXT("Fin du voyage") : TEXT("Les bandits attaquent"), Left);
 		else Line = FString::Printf(TEXT("Salle %d dans %d s"), Next, Left);
 		break;
 	}
 	case EArcPhase::Fight:
-		Line = FString::Printf(TEXT("Salle %d"), G->Room + 1);
+		Line = AArcArena::IsTrain() ? FString(G->bTreasureFound ? TEXT("Repoussez les bandits") : TEXT("Renvoyez la dynamite sur le coffre")) : FString::Printf(TEXT("Salle %d"), G->Room + 1);
 		break;
 	case EArcPhase::Boss:
 		Line = TEXT("Salle du boss");
@@ -559,7 +561,7 @@ void AArcHUD::DrawTop(float Dt)
 		Line = FString::Printf(TEXT("Montez à la porte  ·  %d / %d héros en haut"), G->OnStairs, G->NeededOnStairs);
 		break;
 	}
-	Line = FString::Printf(TEXT("Étage %d  ·  "), G->Floor) + Line;
+	Line = (AArcArena::IsTrain() ? FString(TEXT("Le train  ·  ")) : FString::Printf(TEXT("Étage %d  ·  "), G->Floor)) + Line;
 	const float PlaqueW = FMath::Min(Room - 16 * U, (60.f + Line.Len() * 11.f) * U);
 	{
 		const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Etage));
@@ -847,7 +849,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	DrawLine(N.X + 4 * K, N.Y - 11 * K, N.X, N.Y - 16 * K, MapInk, 2.f);
 	DrawText(TEXT("N"), MapInk, N.X - 4 * K, N.Y + 1 * K, GEngine->GetSmallFont(), 0.8f * K);
 
-	const FString Title = FString::Printf(TEXT("Étage %d  ·  %s"), G->Floor, *AArcArena::FloorName(G->Floor));
+	const FString Title = AArcArena::IsTrain() ? AArcArena::FloorName(G->Floor) : FString::Printf(TEXT("Étage %d  ·  %s"), G->Floor, *AArcArena::FloorName(G->Floor));
 	Txt(Title, X0 + Size * 0.5f, Y0 + Size + 22 * U, Parchment, SmallPx, 1.2f * U, true);
 	{
 		Txt(TEXT("X : trésor caché  ·  marches bleues : escalier  ·  pièce : magasin  ·  M ou Tab : fermer"), X0 + Size * 0.5f, Y0 + Size + 48 * U, Dim, SmallPx, 0.95f * U, true);

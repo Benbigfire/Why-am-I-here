@@ -2,6 +2,7 @@
 // Compilation : g++ -std=c++17 -O1 -I../../Source/Arcanes apercu.cpp ../../Source/Arcanes/ArcMonsterAnimCore.cpp -o apercu
 // Usage : ./apercu > poses.json ; puis rendu.js.
 #include "ArcMonsterAnimCore.h"
+#include "ArcDynamiteCore.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -41,6 +42,14 @@ int main()
 	for (const char* N : {"danseuse_morte", "danseur_mort"}) // serviteurs de la Danse macabre : vitesse et coup du gobelin
 		Scenes.push_back({N, EKind::Danseur, N, 9.f, {{0, "vitesse", 0}, {3.6f, "vitesse", 540}, {5.6f, "vitesse", 0}, {5.7f, "attaque", .4f}, {7.f, "coup", 1}, {7.6f, "mort", 0}}});
 
+	for (int K = 0; K < 3; ++K) // bandits du train, à pied puis en selle
+	{
+		const char* N[] = {"bandit_revolver", "bandit_fusil", "bandit_dynamite"}; const char* Se[] = {"bandit_revolver_selle", "bandit_fusil_selle", "bandit_dynamite_selle"};
+		const EKind Es = EKind(int(EKind::BanditRevolver) + K); const float W[] = {.6f, .85f, .9f};
+		Scenes.push_back({N[K], Es, N[K], 9.f, {{0, "vitesse", 0}, {1.8f, "vitesse", 390}, {3.4f, "vitesse", 0}, {3.6f, "attaque", W[K]}, {6.4f, "coup", 1}, {7.2f, "mort", 0}}});
+		Scenes.push_back({Se[K], Es, Se[K], 5.f, {{0, "selle", 0}, {1.4f, "attaque", W[K]}, {2.f, "selle", 80}, {4.f, "coup", 1}}});
+	}
+
 	printf("{");
 	bool bFirst = true;
 	for (const FScene& S : Scenes)
@@ -61,6 +70,7 @@ int main()
 				if (!(E.T >= T - 0.001f && E.T < T + 1.f / Fps - 0.001f)) continue;
 				auto Is = [&](const char* N) { return !strcmp(E.What, N); };
 				if (Is("vitesse")) In.Speed = E.A;
+				if (Is("selle")) { In.bRiding = true; In.Twist = E.A; }
 				if (Is("attaque")) A.Play(EAct::Attaque, E.A);
 				if (Is("pouvoir")) A.Play(EAct::Pouvoir, E.A);
 				if (Is("coup")) A.Hurt(E.A);
@@ -116,6 +126,7 @@ int main()
 			if (In.Boss == EBoss::Sol) Height = 0.f;
 			if (In.Boss == EBoss::Monte) Height += 11.f;
 			In.GroundDist = Height;
+			if (In.bRiding) { const ArcGalop::FPose G = ArcGalop::At(T * ArcGalop::Hz); In.SeatZ = G.Rise; In.SeatPitch = G.Trunk; }
 			A.Update(In);
 			const FPose& P = A.GetPose();
 			printf("%s{\"f\":\"%s\",\"h\":%.1f,\"p\":[", F ? "," : "", FaceName(P.Face), Height);

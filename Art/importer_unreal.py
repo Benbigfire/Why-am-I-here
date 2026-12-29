@@ -39,13 +39,13 @@ def importer_normale():
     return tex
 
 
-def creer_materiau(tex):
-    chemin = RACINE + "/M_Argile"
+def creer_materiau(tex, nom="M_Argile"):
+    chemin = RACINE + "/" + nom
     if EAL.does_asset_exist(chemin):
         mat = EAL.load_asset(chemin)
         MEL.delete_all_material_expressions(mat)
     else:
-        mat = OUTILS.create_asset("M_Argile", RACINE, unreal.Material, unreal.MaterialFactoryNew())
+        mat = OUTILS.create_asset(nom, RACINE, unreal.Material, unreal.MaterialFactoryNew())
 
     def noeud(classe, x, y):
         return MEL.create_material_expression(mat, classe, x, y)
@@ -92,6 +92,42 @@ def creer_materiau(tex):
         if not MEL.connect_material_property(a, "", prop):
             raise RuntimeError("propriété %s" % prop)
     mat.set_editor_property("used_with_instanced_static_meshes", True)  # décor répété (dalles, murs)
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return mat
+
+
+# Le paysage du train se courbe quand la voie tourne. Mêmes calculs et mêmes nombres que ArcTrain::Curve (Source/Arcanes/ArcTrainCore.h).
+VIRAGE = """
+float Loin = max(0.0, abs(P.y) - %(depart).1f);
+float Retard = Virage * clamp(P.x, -1500.0, 6000.0) / 16000.0;
+return float3(0.5 * Virage * Loin * Loin / 5200.0, -P.y * Retard, 0.0);
+""" % {"depart": 2987.0}
+
+
+def creer_materiau_desert(tex):
+    """Copie de M_Argile, avec le déplacement des sommets en plus. Paramètre Virage : de -1 (à droite) à 1 (à gauche)."""
+    mat = creer_materiau(tex, "M_Desert")
+    monde = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -1100, 1100)
+    monde.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    court = MEL.create_material_expression(mat, unreal.MaterialExpressionTruncateLWC, -900, 1100)
+    virage = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 1250)
+    virage.set_editor_property("parameter_name", "Virage")
+    virage.set_editor_property("default_value", 0.0)
+    code = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -650, 1100)
+    code.set_editor_property("code", VIRAGE)
+    code.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    entrees = []
+    for nom in ("P", "Virage"):
+        e = unreal.CustomInput()
+        e.set_editor_property("input_name", nom)
+        entrees.append(e)
+    code.set_editor_property("inputs", entrees)
+    for a, b, entree in ((monde, court, ""), (court, code, "P"), (virage, code, "Virage")):
+        if not MEL.connect_material_expressions(a, "", b, entree):
+            raise RuntimeError("M_Desert : liaison vers %s.%s" % (b.get_name(), entree))
+    if not MEL.connect_material_property(code, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
+        raise RuntimeError("M_Desert : déplacement des sommets")
     MEL.recompile_material(mat)
     EAL.save_loaded_asset(mat)
     return mat
@@ -154,7 +190,9 @@ def importer_perso(chemin, mat):
 
 
 def principal():
-    mat = creer_materiau(importer_normale())
+    normale = importer_normale()
+    mat = creer_materiau(normale)
+    creer_materiau_desert(normale)
     with open(os.path.join(ART, "manifest.json"), encoding="utf-8") as f:
         fichiers = json.load(f)["fichiers"]
     seul = os.environ.get("ARC_SEUL")  # pour réimporter quelques modèles : "gobelin,ogre"

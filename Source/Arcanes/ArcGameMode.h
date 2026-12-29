@@ -66,6 +66,17 @@ private:
 	TArray<AArcHero*> Heroes() const;
 	/** Où un héros (re)vient : son point de départ, ou à côté d'un allié debout en couch coop. */
 	FVector ReturnPoint(int32 Slot, const AArcHero* Self) const;
+	// ----- L'attaque du train (ArcTrain.h) : trois vagues, et le coffre-fort à ouvrir à la dynamite -----
+	void GoToTrain();
+	void StartTrainWave();
+	/** Appelé pendant le combat : cavaliers, dynamiteur de secours, coffre ouvert. Renvoie les ennemis encore à venir. */
+	int32 UpdateTrain(float DeltaSeconds);
+	void EndTrainWave();
+	/** Retour dans la tour, au début de l'étage quitté. */
+	void LeaveTrain();
+	void ClearTrain();
+	void SpawnTrainRider();
+
 	void DropRandomItem(const FVector& At, bool bBoss);
 	EArcMonsterKind RollKind() const;
 	class AArcGameState* GS() const;
@@ -87,6 +98,17 @@ private:
 	float DescendHold = 0.f;
 	bool bChoicePause = false;
 	double ChoiceEnd = 0.0; // heure réelle : le temps du jeu est arrêté
+
+	int32 TrainWave = 0;
+	int32 TrainRiders = 0;      // cavaliers encore à venir dans cette vague
+	int32 TrainReturn = 1;      // étage de la tour d'où l'on vient
+	float TrainRiderCd = 0.f;
+	float TrainNoLane = 0.f;    // depuis quand il n'y a plus de place à côté du train (pont)
+	float TrainDynamiteCd = 0.f;
+	bool bTrainOver = false;
+
+	UPROPERTY()
+	TObjectPtr<class AArcCoffreFort> Vault = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<AArcStairs> Stairs = nullptr;

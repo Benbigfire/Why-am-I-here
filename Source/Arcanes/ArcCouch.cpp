@@ -502,7 +502,7 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 	for (const AArcHero* H : Shown) At.Add(H->GetActorLocation());
 	RoomView.Update(GetWorld(), At, DeltaSeconds);
 
-	const FRotator Rot = FArcRoomView::Rotation();
+	const FRotator Rot = RoomView.Turned();
 	ShakeOffset *= RoomView.Dist / 2000.f; // la secousse garde sa taille à l'écran, quel que soit le recul
 	SetActorLocationAndRotation(RoomView.Eye() + Rot.RotateVector(FVector(0.f, ShakeOffset.X, ShakeOffset.Y)), Rot);
 

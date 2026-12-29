@@ -674,6 +674,29 @@
    ]
   },
   {
+   "fichier": "decor/grille_eau.glb",
+   "triangles_affiches": 2000,
+   "hauteur_totale_m": 0.97,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2000,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/bougies.glb",
    "triangles_affiches": 900,
    "hauteur_totale_m": 0.33,
@@ -937,7 +960,7 @@
   },
   {
    "fichier": "decor/dalle_2.glb",
-   "triangles_affiches": 400,
+   "triangles_affiches": 1100,
    "hauteur_totale_m": 0.04,
    "objets": [
     {
@@ -953,7 +976,7 @@
       0.0,
       0.0
      ],
-     "triangles": 400,
+     "triangles": 1100,
      "visible_au_depart": true
     }
    ]

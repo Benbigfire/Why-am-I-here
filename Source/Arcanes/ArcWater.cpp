@@ -90,7 +90,7 @@ void AArcWater::BeginPlay()
 		SurfaceMID = Arc::Paint(Surface, bMurky ? FLinearColor(0.05f, 0.08f, 0.03f) : FLinearColor(0.02f, 0.2f, 0.19f), 0.15f);
 	}
 
-	if (UArcDeck::IsFast()) return; // une lueur de plus par bassin, à peine visible
+	if (UArcDeck::IsFast() || S.GetMin() < 350.f) return; // une lueur de plus par bassin, à peine visible ; aucune pour les morceaux de canal, trop nombreux
 	Glow = NewObject<UPointLightComponent>(this);
 	Glow->SetupAttachment(Surface);
 	Glow->SetUsingAbsoluteScale(true);

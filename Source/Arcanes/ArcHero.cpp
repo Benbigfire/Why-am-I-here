@@ -1,5 +1,7 @@
 #include "ArcHero.h"
+#include "ArcJumpCore.h"
 #include "ArcAnge.h"
+#include "ArcArena.h"
 #include "ArcCouchFrame.h"
 #include "ArcGuard.h"
 #include "ArcMusic.h"
@@ -90,6 +92,7 @@ void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 	DOREPLIFETIME(AArcHero, MaxResource);
 	DOREPLIFETIME(AArcHero, CastSlot);
 	DOREPLIFETIME(AArcHero, CastCounter);
+	DOREPLIFETIME(AArcHero, JumpCounter);
 	DOREPLIFETIME(AArcHero, PlayerSlot);
 	DOREPLIFETIME(AArcHero, bClassChosen);
 	DOREPLIFETIME_CONDITION(AArcHero, XP, COND_OwnerOnly);
@@ -787,7 +790,6 @@ void AArcHero::TryDodge()
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < DodgeReady) return;
 	DodgeReady = T + 1.1 * Relics->DodgeDelayMul();
-	CancelCast();
 	FVector D = GetLastMovementInputVector();
 	D.Z = 0;
 	if (D.SizeSquared() < 0.01f)
@@ -799,8 +801,18 @@ void AArcHero::TryDodge()
 	}
 	D = D.GetSafeNormal();
 	if (D.IsNearlyZero()) D = GetActorForwardVector();
-	StartDash(D, DodgeRange / DodgeTime, DodgeTime);
 	bHasMoveTarget = false;
+	const FVector Me = GetActorLocation();
+	if (const float Dist = ArcJump::Reach(AArcArena::Plan(), { float(Me.X), float(Me.Y) }, { float(D.X), float(D.Y) }); Dist > 0.f)
+	{
+		StartJump(D, Dist);
+		ArcSound::Cue(this, TEXT("roulade"), Me);
+		if (!HasAuthority()) ServerJump(D, Dist);
+		else ServerJump_Implementation(D, Dist);
+		return;
+	}
+	CancelCast();
+	StartDash(D, DodgeRange / DodgeTime, DodgeTime);
 	ArcSound::Cue(this, TEXT("roulade"), GetActorLocation());
 	ServerDodge(D);
 }
@@ -883,6 +895,63 @@ void AArcHero::ServerDodge_Implementation(FVector Dir)
 	Relics->OnDodge(Dir);
 }
 
+void AArcHero::ServerJump_Implementation(FVector Dir, float Dist)
+{
+	if (!CanAct() || Dir.ContainsNaN() || !FMath::IsFinite(Dist)) return;
+	if (!IsLocallyControlled()) StartJump(Dir, FMath::Clamp(Dist, ArcJump::Shortest, ArcJump::Longest));
+	++JumpCounter;
+	InvulnUntil = Arc::Now(this) + 0.3; // comme une roulade
+	Relics->OnDodge(Dir);
+}
+
+void AArcHero::OnRep_Jump()
+{
+	if (IsLocallyControlled()) return; // il a déjà sauté
+	// la position vient du serveur : ici, seulement le geste
+	bJump = true;
+	JumpLeft = ArcJump::Time;
+	JumpHold = JumpHeld = 0.f;
+	++JumpSerial;
+}
+
+void AArcHero::StartJump(const FVector& Dir, float Dist)
+{
+	StartDash(Dir, Dist / ArcJump::Time, ArcJump::Time);
+	bJump = true;
+	JumpLeft = ArcJump::Time;
+	JumpHold = JumpHeld = 0.f;
+	++JumpSerial;
+	if (UPrimitiveComponent* Low = AArcArena::PostBarrier(GetWorld())) GetCapsuleComponent()->IgnoreComponentWhenMoving(Low, true);
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling); // sinon la marche le garderait au sol
+}
+
+void AArcHero::EndJump()
+{
+	if (!bJump) return;
+	bJump = false;
+	JumpLeft = JumpHold = 0.f;
+	if (!HasAuthority() && !IsLocallyControlled()) return;
+	if (UPrimitiveComponent* Low = AArcArena::PostBarrier(GetWorld())) GetCapsuleComponent()->IgnoreComponentWhenMoving(Low, false);
+	// arrêté en chemin au-dessus d'un brasero ou d'une caisse : le point libre voisin
+	const FVector L = GetActorLocation();
+	if (!HasAuthority() || AArcArena::Plan().Free(float(L.X), float(L.Y), 30.f)) return;
+	const FVector Out = AArcArena::Safe(L, GetSimpleCollisionRadius() + 5.f);
+	SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(L.Z, AArcArena::FloorHeight(Out) + GetSimpleCollisionHalfHeight() + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+float AArcHero::GetJumpAlpha() const
+{
+	return bJump ? 1.f - FMath::Clamp(JumpLeft / ArcJump::Time, 0.f, 1.f) : 0.f;
+}
+
+void AArcHero::HoldJump(float Seconds)
+{
+	if (!bJump || GetJumpAlpha() > 0.55f) return;
+	const float More = FMath::Clamp(Seconds, 0.f, ArcJump::HoldMax - JumpHeld);
+	JumpHeld += More;
+	JumpHold += More;
+}
+
 float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 {
 	FArcHit H = Hit;
@@ -904,6 +973,7 @@ float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 
 void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
 {
+	EndJump(); // une charge ou un bond lancé en l'air prend la suite
 	DashDir = Dir.GetSafeNormal2D();
 	DashSpeed = Speed;
 	DashLeft = Duration;
@@ -1238,7 +1308,7 @@ void AArcHero::TickCast(float Dt)
 		CancelCast();
 		return;
 	}
-	if (DashLeft <= 0.f && !Music->IsStrolling() && (HasAuthority() || IsLocallyControlled())) FaceTowards(CastAim);
+	if ((DashLeft <= 0.f || bJump) && !Music->IsStrolling() && (HasAuthority() || IsLocallyControlled())) FaceTowards(CastAim);
 	CastLeft -= Dt;
 	if (CastLeft <= 0.f) ReleaseCast();
 }
@@ -1310,7 +1380,8 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 	Dir.Z = 0;
 	Dir = Dir.IsNearlyZero() ? GetActorForwardVector() : Dir.GetSafeNormal();
 	// un allié qui rejoue un sort regarde souvent ailleurs : le tir part quand même du côté de sa cible
-	const FVector Origin = GetActorLocation() + (Music->IsEchoing() ? Dir : GetActorForwardVector()) * 50.f + FVector(0, 0, 25.f);
+	FVector Origin = GetActorLocation() + (Music->IsEchoing() ? Dir : GetActorForwardVector()) * 50.f + FVector(0, 0, 25.f);
+	if (bJump && !AimTarget) Origin.Z = AArcArena::FloorHeight(GetActorLocation()) + GetSimpleCollisionHalfHeight() + 25.f; // en l'air, un tir droit passerait au-dessus des petits ennemis
 	const float DS = DamageScale();
 	const FVector CastFrom = GetActorLocation();
 	const ArcPerks::FScope Scope(&A);
@@ -1579,6 +1650,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	if (IsDead())
 	{
 		CastLeft = 0.f;
+		EndJump();
 		return;
 	}
 	TickCast(DeltaSeconds);
@@ -1617,8 +1689,15 @@ void AArcHero::Tick(float DeltaSeconds)
 		ArcPerks::TickStance(*this);
 	}
 
+	// Le saut : suspendu un instant au sommet si un coup part en l'air
+	const bool bHang = bJump && JumpHold > 0.f && JumpLeft <= ArcJump::Time * 0.5f;
+	if (bHang) JumpHold -= DeltaSeconds;
+	else if (bJump) JumpLeft -= DeltaSeconds;
+	if (bJump && JumpLeft <= 0.f && DashLeft <= 0.f) EndJump(); // héros d'un autre joueur
+
 	// Charge / roulade : vitesse imposée des deux côtés (serveur et joueur local)
-	if (DashLeft > 0.f)
+	if (bHang && DashLeft > 0.f) GetCharacterMovement()->Velocity = FVector::ZeroVector;
+	else if (DashLeft > 0.f)
 	{
 		// la dernière image ne compte que pour sa part : la course a la même longueur à 30 comme à 190 images par seconde
 		constexpr float Over = 1e-4f;
@@ -1626,9 +1705,9 @@ void AArcHero::Tick(float DeltaSeconds)
 		DashLeft = DashLeft <= Over ? 0.f : FMath::Max(Over, DashLeft - DeltaSeconds);
 		UCharacterMovementComponent* M = GetCharacterMovement();
 		// un bond monte puis redescend de deux mètres, quelle que soit la distance
-		const float Up = LeapTime > 0.f ? 4.f * 200.f / LeapTime * (2.f * FMath::Clamp(DashLeft / LeapTime, 0.f, 1.f) - 1.f) : M->Velocity.Z;
+		const float Up = LeapTime > 0.f ? 4.f * 200.f / LeapTime * (2.f * FMath::Clamp(DashLeft / LeapTime, 0.f, 1.f) - 1.f) : bJump ? ArcJump::Rise(DashLeft) : M->Velocity.Z;
 		M->Velocity = FVector(DashDir.X * DashSpeed * Part, DashDir.Y * DashSpeed * Part, Up);
-		SetActorRotation(FRotator(0, DashDir.Rotation().Yaw, 0));
+		if (!bJump || !IsCasting()) SetActorRotation(FRotator(0, DashDir.Rotation().Yaw, 0)); // en l'air, il se tourne vers ce qu'il attaque
 		if (HasAuthority() && bDashHits)
 		{
 			const ArcPerks::FScope Scope(&DashAbility);
@@ -1675,6 +1754,7 @@ void AArcHero::Tick(float DeltaSeconds)
 			bLeap = false;
 			LeapTime = 0.f;
 			M->Velocity = FVector(0, 0, M->Velocity.Z);
+			EndJump();
 		}
 	}
 	// le frottement du sol raccourcirait la course, et plus encore quand les images sont longues
@@ -1730,4 +1810,5 @@ void AArcHero::ClientResetMove_Implementation()
 	bHasMoveTarget = false;
 	StickMove = FVector2D::ZeroVector;
 	DashLeft = 0.f;
+	EndJump();
 }

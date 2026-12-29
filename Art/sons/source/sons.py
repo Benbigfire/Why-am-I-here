@@ -353,8 +353,12 @@ def _(i, r): return salle(coup_de_feu(i, r, 1.75, .3), .7, .2, 3800)
 def _(i, r): return salle(mix((coup_de_feu(i, r, 1.05, .6), 1), (ton(lit(f'impactMetal_light_00{i % 3}'), .7), .25, .05), (corps(45, .4, 70, .12), .8)), .9, .22, 3200)
 @son('bandit_arme', 4, .3, 1800)
 def _(i, r): return mix((ton(lit(f'impactMetal_light_00{i % 3}'), 1.9 * var(r))[:int(.12 * SR)], .8), (ton(lit(f'impactMetal_light_00{(i + 1) % 3}'), 2.3 * var(r))[:int(.12 * SR)], .7, .11))
-voix('bandit_rire', 4, lambda i, r: mix(*[(ton(fd(au(['bgact', 'posit1', 'posit2'], i)), (1.55 - .07 * k) * var(r, .03))[:int(.13 * SR)], .9 - .12 * k, .15 * k) for k in range(4)]), .4)
-voix('bandit_mort', 4, lambda i, r: ton(fd(au(['podth3', 'bgdth2', 'dmpain', 'bgdth1'], i)), 1.12 * var(r)))
+# les voix des bandits sont jouées par Benjamin (brut/bandit_1 à bandit_10) ; pour en changer une de rôle, déplacer son numéro
+BANDITS = {'rire': (6, 7, 3, 2), 'parole': (1, 5, 10, 4), 'douleur': (4, 5, 2), 'mort': (8, 9)}
+def bandit(role, prises, vol, ecart):
+    # le premier tour garde sa voix telle quelle ; les suivants la rendent un peu plus grave, puis un peu plus aiguë
+    S['bandit_' + role] = (prises, vol, 2800, ecart, lambda i, r: ton(lit(f'bandit_{au(BANDITS[role], i)}'), (1., .91, 1.08)[i // len(BANDITS[role]) % 3]))
+bandit('rire', 8, .5, .9); bandit('parole', 8, .42, 2.2); bandit('douleur', 6, .5, .45); bandit('mort', 4, .55, .25)
 @son('meche', 3, .4, 2200)
 def _(i, r): x = haut(np.resize(lit(f'hiss-{i + 1}'), int(1.6 * SR)), 1800); return mix((env(x, [(0, .2), (.1, 1), (1.2, .7), (1.6, 0)]), .8), (env(feu(1.6, i + 90, 300, 6000), [(0, .3), (1.6, 0)]), .3))
 @son('renvoi', 4, .6)

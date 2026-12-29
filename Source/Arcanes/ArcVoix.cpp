@@ -108,13 +108,23 @@ namespace ArcVoix
 	/** Les serviteurs du nécromancien font moins de bruit que les ennemis : ce sont eux qu'il faut entendre. */
 	float Loudness(const AArcMonster& M) { return M.IsServant() ? 0.45f : 1.f; }
 
+	bool IsBandit(K Kind) { return Kind == K::BanditRevolver || Kind == K::BanditFusil || Kind == K::BanditDynamite; }
+
+	/** Chaque bandit garde sa propre voix, plus grave ou plus aiguë : une bande, pas dix fois le même homme. */
+	float Tone(const AArcMonster& M)
+	{
+		if (!IsBandit(M.Kind)) return 1.f;
+		const float Own = FMath::Frac(float(M.GetUniqueID() % 1000) * 0.618f);
+		return (M.Kind == K::BanditFusil ? 0.86f : 0.94f) + 0.16f * Own;
+	}
+
 	void Act(const AArcMonster& M, EArcMonsterAct Which, float HitIn)
 	{
 		UWorld* W = M.GetWorld();
 		if (!W || W->GetNetMode() == NM_DedicatedServer) return;
 		const FActCue C = Find(M, Which);
 		const float Volume = Loudness(M);
-		if (C.Prepare) ArcSound::Cue(&M, C.Prepare, M.GetActorLocation(), Volume);
+		if (C.Prepare) ArcSound::Cue(&M, C.Prepare, M.GetActorLocation(), Volume, Tone(M));
 		if (!C.Strike) return;
 		const float Wait = HitIn - C.Lead;
 		if (Wait <= 0.02f)
@@ -181,6 +191,9 @@ namespace ArcVoix
 		case K::Dragon:
 			if (Mood == B::Sol) { Min = 6.f; Max = 11.f; return TEXT("dragon_gronde"); }
 			Min = 1.4f; Max = 2.8f; return Mood == B::Ciel ? TEXT("dragon_aile") : nullptr;
+		case K::BanditRevolver:
+		case K::BanditFusil:
+		case K::BanditDynamite: Min = 6.f; Max = 16.f; return TEXT("bandit_parole");
 		default: Min = Max = 5.f; return nullptr;
 		}
 	}
@@ -219,7 +232,7 @@ namespace ArcVoix
 		float Min = 5.f, Max = 5.f;
 		const TCHAR* Cue = Words(M.Kind, Mood, Min, Max);
 		S.NextWords = FMath::FRandRange(Min, Max);
-		if (Cue && M.CanAct()) ArcSound::Cue(&M, Cue, Here);
+		if (Cue && M.CanAct()) ArcSound::Cue(&M, Cue, Here, 1.f, Tone(M));
 	}
 
 	const TCHAR* DeathCue(K Kind)
@@ -260,6 +273,9 @@ namespace ArcVoix
 		case K::Cri: return TEXT("cri_touche");
 		case K::Peintre: return TEXT("peintre_touche");
 		case K::Forgeron: return TEXT("forge_touche");
+		case K::BanditRevolver:
+		case K::BanditFusil:
+		case K::BanditDynamite: return TEXT("bandit_douleur");
 		default: return nullptr;
 		}
 	}
@@ -269,9 +285,9 @@ namespace ArcVoix
 		if (!Victim || Amount < 1.f) return;
 		if (const AArcMonster* M = Cast<AArcMonster>(Victim))
 		{
-			// le coup lui-même s'entend déjà (ClientHitFeedback) ; seuls les boss réagissent, et pas à chaque fois
+			// le coup lui-même s'entend déjà (ClientHitFeedback) ; seuls les boss et les bandits réagissent, et pas à chaque fois
 			const TCHAR* Cue = M->IsServant() || M->IsDead() ? nullptr : HurtCue(M->Kind);
-			if (Cue && FMath::FRand() < 0.35f) ArcSound::Cue(Victim, Cue, At);
+			if (Cue && FMath::FRand() < (IsBandit(M->Kind) ? 0.6f : 0.35f)) ArcSound::Cue(Victim, Cue, At, 1.f, Tone(*M));
 			return;
 		}
 		if (const AArcHero* H = Cast<AArcHero>(Victim)) ArcSound::Cue(H, TEXT("heros_touche"), At, H->IsLocallyControlled() ? 1.2f : 0.6f);

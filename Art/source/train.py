@@ -34,7 +34,37 @@ def lanterne(p,loc,s=1.,lum=18):
     torus((0,0,.27),.055,.014,i_,e,rot=(90,0,0))
     if lum: plight((0,-.02,0),'#ffa040',lum,.12,e)
     return e
-def chassis(r,L,q,W=5.,c=BORD):
+LARGE=8.; ESSIEU=3.  # largeur des wagons ; leurs roues sont sur les rails du dehors, la locomotive roule sur ceux du dedans
+GRANDE=1.4          # la locomotive et le tender, agrandis pour rester plus imposants que les wagons
+FINI=set()          # ce qui a déjà sa largeur définitive : elargir n'y touche pas
+def fini(f):
+    def g(*a,**k):
+        avant=set(bpy.data.objects); x=f(*a,**k); FINI.update(o.name for o in set(bpy.data.objects)-avant); return x
+    return g
+def elargir(r,de=1.5,seuil=1.6):
+    """écarte les flancs d'un modèle de 5 m de large sans déformer leurs détails : le milieu s'étire, les bords se déplacent d'un bloc"""
+    bpy.context.view_layer.update(); vus=set()
+    def tout(e):
+        for o in e.children: yield o; yield from tout(o)
+    for o in list(tout(r.root)):
+        if o.type!='MESH' or o.name in FINI: continue
+        if o.data.users>1: o.data=o.data.copy()
+        M=o.matrix_world.copy(); I=M.inverted()
+        for v in o.data.vertices:
+            w=M@v.co; a=abs(w.y); w.y=(a*(seuil+de)/seuil if a<seuil else a+de)*(1 if w.y>0 else -1); v.co=I@w
+    return r
+def grandir(r,k):
+    def tout(e):
+        for o in e.children: yield o; yield from tout(o)
+    faits=set()
+    for o in list(tout(r.root)):
+        o.location*=k
+        if o.type=='MESH' and o.data.name not in faits: o.data.transform(Matrix.Scale(k,4)); faits.add(o.data.name)
+        for m in o.modifiers:
+            if m.type=='BEVEL': m.width*=k
+    return r
+@fini
+def chassis(r,L,q,W=LARGE,c=BORD):
     """longerons, traverses, bogies, marchepieds et tampons, communs aux wagons"""
     b=r.body
     for y in(-1,1): box((0,y*(W/2-.06),SOL-.24),(L+.06,.2,.42),mat(c,.75,scale=2),b,bevel=.05,wob=.025); box((0,y*(W/2+.03),SOL-.05),(L+.1,.1,.09),laiton(),b,bevel=.025,wob=.015)
@@ -45,10 +75,10 @@ def chassis(r,L,q,W=5.,c=BORD):
         for y in(-1,1): clou(b,(-L/2+.2+(L-.4)*i/n,y*(W/2+.05),SOL-.27),.05,laiton()).rotation_euler[0]=pi/2
     k=0
     for bx in(-L*.31,L*.31):
-        box((bx,0,.62),(1.75,1.7,.2),fonte(),b,bevel=.05)
+        box((bx,0,.62),(1.75,2*ESSIEU-.5,.2),fonte(),b,bevel=.05)
         for x in(-.52,.52):
-            for y in(-1.1,1.1): k+=1; roue(r,f'roue_{k}',bx+x,y,.44,6)
-        for y in(-1,1): box((bx,y*1.34,.55),(1.7,.1,.2),fonte(),b,bevel=.04); [box((bx+x,y*1.38,.46),(.26,.14,.28),acier(),b,bevel=.04) for x in(-.52,.52)]; box((bx,y*1.38,.72),(.5,.12,.12),mat('#7a4a2c',.7),b,bevel=.03)
+            for y in(-ESSIEU,ESSIEU): k+=1; roue(r,f'roue_{k}',bx+x,y,.44,6)
+        for y in(-1,1): box((bx,y*(ESSIEU+.24),.55),(1.7,.1,.2),fonte(),b,bevel=.04); [box((bx+x,y*(ESSIEU+.28),.46),(.26,.14,.28),acier(),b,bevel=.04) for x in(-.52,.52)]; box((bx,y*(ESSIEU+.28),.72),(.5,.12,.12),mat('#7a4a2c',.7),b,bevel=.03)
     for x in(-1,1):
         cyl((x*(L/2),0,SOL-.42),.1,.13,.36,acier(),b,rot=(0,x*90,0)); torus((x*(L/2+.4),0,SOL-.42),.1,.035,acier(),b,rot=(90,0,0))
         for y in(-.75,.75): cyl((x*L/2,y,SOL-.3),.08,.08,.18,fonte(),b,rot=(0,x*90,0)); sph((x*(L/2+.2),y,SOL-.3),(.05,.17,.17),acier(),b,seg=14)
@@ -108,7 +138,7 @@ def locomotive():
     skull(m,bone(),(0,-.06,1.36),(-10,0,6),1.05,14,glow=mat('#8fd8ff',emit=2.))
     lathe([(.37,0),(.4,.12),(.43,.24),(.3,.3),(.0005,.31)],mat('#4a5a6e',.95),m,loc=(0,-.02,1.56),rot=(-8,9,0),wob=.02); poly([(-.26,0),(.26,0),(.2,.2),(-.2,.2)],.045,mat('#3a4658',.95),m,loc=(-.01,-.34,1.6),rot=(98,0,0))
     tube([(.2,0,.9),(.42,-.2,.95),(.45,-.5,1.12)],.05,bone(),m); tube([(-.2,0,.9),(-.46,.02,1.2),(-.42,-.02,1.75)],.05,bone(),m); sph((-.42,-.02,1.8),(.08,.08,.08),bone(),m,seg=10); tube([(-.42,-.02,1.75),(-.42,0,2.55)],.015,mat('#c8b48a',.9),m)
-    return r
+    return grandir(r,GRANDE)
 def tender():
     r=base('tender'); b=r.body; q=random.Random(5); T=mat(TOLE,.6,.25,scale=2.2); L=2.9
     box((0,0,1.02),(L,1.9,.3),mat(BORD,.75,scale=2),b,bevel=.05); k=0
@@ -121,8 +151,9 @@ def tender():
         x=q.uniform(-1.25,1.1); y=q.uniform(-1.2,1.2); z=1.75+.75*(1-(x/1.7)**2)*(1-(y/1.7)**2)+q.uniform(-.05,.12); s=q.uniform(.17,.32); box((x,y,z),(s*1.5,s*1.3,s*1.2),mat(q.choice(['#23222c','#2d2b36','#1b1a22']),.5,.1),b,rot=(q.uniform(0,90),q.uniform(0,90),q.uniform(0,90)),bevel=.05,wob=.06)
     tube([(.9,-.7,2.1),(.35,-.75,2.75),(.1,-.78,3.05)],.035,wood(),b); box((1.02,-.69,1.95),(.36,.4,.05),acier(),b,rot=(0,62,0),bevel=.02) # pelle
     for x in(-1,1): cyl((x*L/2,0,.88),.1,.13,.3,acier(),b,rot=(0,x*90,0))
-    return r
+    return grandir(r,GRANDE)
 # ---------------------------------------------------------------- WAGONS
+@fini
 def plancher(b,L,W,q,cs,sens='x',trou=None):
     if sens=='x':
         n=round(W/.46); w=W/n
@@ -137,7 +168,7 @@ def plancher(b,L,W,q,cs,sens='x',trou=None):
             x=-L/2+w*(i+.5); planche(b,(x,q.uniform(-.03,.03),SOL-.05+q.uniform(-.01,.015)),(w-.035,W+q.uniform(-.04,.1),.13),q.choice(cs),q); [clou(b,(x+dx,y,SOL+.02),.026,fonte()) for y in(-W/2+.2,W/2-.2) for dx in(-.09,.09)]
 def wagon_plat():
     """Plateau à ridelles basses, une planche remplacée par une porte de placard"""
-    r=base('plat'); b=r.body; q=random.Random(11); L=7.; chassis(r,L,q,c=BORD2); plancher(b,L,5.,q,GRIS,'y')
+    r=base('plat'); b=r.body; q=random.Random(11); L=7.; chassis(r,L,q,c=BORD2); plancher(b,L,LARGE,q,GRIS,'y')
     for i in range(6): # ridelle du fond, abîmée
         x=-L/2+.12+i*(L-.24)/5; box((x,2.42,SOL+.45),(.17,.17,1.0+q.uniform(-.06,.1)),mat(BORD2,.85,scale=3),b,bevel=.04,wob=.02,rot=(0,q.uniform(-3,3),0))
     for i in range(5):
@@ -146,10 +177,10 @@ def wagon_plat():
             if (i,k) in((2,2),(3,2),(3,1)): continue
             planche(b,(x,2.36,SOL+z),(l+.08,.08,.26),q.choice([BORD,BORD2,'#7a3a30']),q,rot=(0,q.uniform(-1.5,1.5),0))
     box((-L/2+.12+3.18*(L-.24)/5,2.36,SOL+.6),(.6,.08,.24),mat(BORD,.85,scale=3),b,rot=(0,24,0),bevel=.03) # planche cassée qui pend
-    return r
+    return elargir(r)
 def voiture():
     """Voiture ouverte côté caméra. Le toit est un morceau à part (toit) pour pouvoir s'effacer dans le jeu."""
-    r=base('voiture'); b=r.body; q=random.Random(17); L=8.4; chassis(r,L,q); plancher(b,L,5.,q,PLANCHES)
+    r=base('voiture'); b=r.body; q=random.Random(17); L=8.4; chassis(r,L,q,5.); plancher(b,L,5.,q,PLANCHES)
     W1=mat(BORD,.8,scale=2); W2=mat(BORD2,.85,scale=2); C=mat(CREME,.8,scale=3); y=2.4; H_=2.72
     # mur du fond : soubassement à panneaux, quatre fenêtres sur le désert
     n=4; w=L/n
@@ -256,9 +287,9 @@ def sacs_or():
 def voie():
     """4 m de voie, se raccorde bout à bout le long de X"""
     r=base('voie'); b=r.body; q=random.Random(9)
-    for i in range(6): x=-2+(i+.5)*4/6; box((x,q.uniform(-.08,.08),-.14),(.36+q.uniform(-.03,.05),3.5+q.uniform(-.15,.25),.2),mat(q.choice(['#4a3428','#553c2c','#3f2e28']),.9,scale=3),b,rot=(0,0,q.uniform(-3,3)),bevel=.045,wob=.04); [box((x,y,-.045),(.24,.34,.05),fonte(),b,bevel=.015) for y in(-1.1,1.1)]
-    for y in(-1.1,1.1): box((0,y,-.0),(4.0,.14,.09),mat('#6a6570',.35,.6,scale=3),b,bevel=.02); box((0,y,-.06),(4.0,.07,.1),fonte(),b,bevel=0)
-    for i in range(34): s=q.uniform(.09,.2); x=q.uniform(-1.9,1.9); y=q.choice([-1,1])*q.uniform(.0,2.2); sph((x,y,-.2),(s*1.2,s,s*.7),mat(q.choice(['#6a4a40','#7a5648','#5a4040']),.95,scale=3),b,seg=8,rot=(0,0,q.uniform(0,180)))
+    for i in range(6): x=-2+(i+.5)*4/6; box((x,q.uniform(-.08,.08),-.14),(.36+q.uniform(-.03,.05),8.2+q.uniform(-.2,.35),.2),mat(q.choice(['#4a3428','#553c2c','#3f2e28']),.9,scale=3),b,rot=(0,0,q.uniform(-3,3)),bevel=.045,wob=.04); [box((x,y,-.045),(.24,.34,.05),fonte(),b,bevel=.015) for y in(-ESSIEU,-1.1*GRANDE,1.1*GRANDE,ESSIEU)]
+    for y in(-ESSIEU,-1.1*GRANDE,1.1*GRANDE,ESSIEU): box((0,y,-.0),(4.0,.14,.09),mat('#6a6570',.35,.6,scale=3),b,bevel=.02); box((0,y,-.06),(4.0,.07,.1),fonte(),b,bevel=0)
+    for i in range(48): s=q.uniform(.09,.2); x=q.uniform(-1.9,1.9); y=q.choice([-1,1])*q.uniform(.0,4.6); sph((x,y,-.2),(s*1.2,s,s*.7),mat(q.choice(['#6a4a40','#7a5648','#5a4040']),.95,scale=3),b,seg=8,rot=(0,0,q.uniform(0,180)))
     return r
 def cactus(v=0):
     """0 : mains en l'air, il a cru au hold-up ; 1 : colonne ; 2 : figuier rond en fleurs"""
@@ -332,9 +363,9 @@ def panneau(v=0):
     0 : planche rayée à tête de mort avec sa bosse ; 1 : enseigne de bottier, qui botte vraiment"""
     r=base('panneau'); b=r.body; q=random.Random(90+v); w=mat('#5f4433',.88,scale=3); w2=mat('#4a3429',.9,scale=3); C=mat('#cdb68a',.85,scale=3); N=mat('#2a2430',.85,scale=3)
     # potence : un seul poteau, derrière la voie, pour ne rien cacher à la caméra
-    tube([(0,3.95,-.5),(q.uniform(-.05,.05),3.9,3.4),(0,3.8,7.7)],[.26,.21,.18],w,b); tube([(0,3.85,5.3),(0,3.2,6.4),(0,1.9,7.1)],[.12,.11,.1],w2,b); [sph((q.uniform(-.3,.3),3.95+q.uniform(-.35,.35),-.2),(.36,.3,.24),mat(TERRE[k],.95,scale=2),b,seg=10,wob=.08) for k in range(4)]
-    for z in(3.2,3.31,3.42): torus((0,3.9,z),.23,.05,mat('#a8946c',.95),b)
-    box((0,.95,7.2),(.27,6.5,.3),w,b,bevel=.06,wob=.05,rot=(1.2,0,0)); tube([(0,3.8,7.6),(0,.6,7.42),(0,-2.1,7.3)],.035,mat('#a8946c',.95),b); e=noeud(r,'enseigne',b,(0,0,7.1))
+    tube([(0,4.75,-.5),(q.uniform(-.05,.05),4.7,3.4),(0,4.6,7.7)],[.26,.21,.18],w,b); tube([(0,4.65,5.3),(0,4.,6.4),(0,2.7,7.1)],[.12,.11,.1],w2,b); [sph((q.uniform(-.3,.3),4.75+q.uniform(-.35,.35),-.2),(.36,.3,.24),mat(TERRE[k],.95,scale=2),b,seg=10,wob=.08) for k in range(4)]
+    for z in(3.2,3.31,3.42): torus((0,4.7,z),.23,.05,mat('#a8946c',.95),b)
+    box((0,.6,7.2),(.27,8.8,.3),w,b,bevel=.06,wob=.05,rot=(1.2,0,0)); tube([(0,4.6,7.6),(0,.4,7.42),(0,-3.6,7.3)],.035,mat('#a8946c',.95),b); e=noeud(r,'enseigne',b,(0,0,7.1))
     for s in(-1,1): [torus((0,s*1.35,-.12-k*.13),.07,.022,acier(),e,rot=(90,0,90*(k%2)),scale=(1,1.25,1)) for k in range(3)]
     if v==0:
         for k in range(3): planche(e,(q.uniform(-.02,.02),q.uniform(-.06,.06),-.66-k*.4),(.15,3.7+q.uniform(-.25,.2),.38),['#7a5a40','#6b4d37','#836248'][k],q,rot=(q.uniform(-1.5,1.5),0,0),b=.04)
@@ -382,11 +413,11 @@ def voiture_fermee():
     for s in(-1,1): # bouts pleins, une porte clouée de planches
         x=s*(L/2-.06); box((x,0,SOL+H_/2),(.14,4.7,H_),W2,b,bevel=.04,wob=.02); box((x+s*.05,-.95,SOL+1.05),(.1,1.05,2.1),W1,b,bevel=.04); sph((x+s*.13,-.6,SOL+1.),(.06,.06,.06),laiton(),b,seg=10)
         for z,a in((.8,9),(1.5,-7)): planche(b,(x+s*.13,-.95,SOL+z),(.05,1.5,.2),q.choice(GRIS),q,rot=(a,0,0))
-    m=11; y1=2.62; pw=2*y1/m; g=lambda y:.05+.16*(1-(y/y1)**2); ts=['#3a565c','#33505a','#44616a','#2e4650','#3f5a58']
+    m=17; y1=4.12; pw=2*y1/m; avant=set(bpy.data.objects); g=lambda y:.05+.16*(1-(y/y1)**2); ts=['#3a565c','#33505a','#44616a','#2e4650','#3f5a58']
     for i in range(m): yy=-y1+pw*(i+.5); a=math.degrees(math.atan(-2*.16*yy/y1**2)); planche(b,(q.uniform(-.03,.03),yy,SOL+H_+g(yy)),(L+.56,pw-.02,.1),ts[(i*2+i//4)%5],q,rot=(a,0,0),b=.03)
     for x in(-L/2-.16,-1.45,1.45,L/2+.16): tube([(x,-y1+2*y1*i/8,SOL+H_+g(-y1+2*y1*i/8)+.045) for i in range(9)],.035,fonte(),b,res=2)
     for s in(-1,1): tube([(-L/2-.3,s*y1,SOL+H_+g(y1)),(0,s*y1,SOL+H_+g(y1)),(L/2+.3,s*y1,SOL+H_+g(y1))],.07,laiton(),b)
-    return r
+    FINI.update(o.name for o in set(bpy.data.objects)-avant); return elargir(r)
 def rampe(L=3.692,H_=2.92,caisses=True):
     """D'un dessus de wagon à l'autre : elle monte vers +X, 2,15 m de large. On voyage aussi dans les caisses, en clandestin."""
     r=base('rampe'); b=r.body; q=random.Random(31); W=2.15; a=math.degrees(math.atan2(H_,L)); pente=math.hypot(L,H_); n=max(5,round(pente*17/4.707))
@@ -413,7 +444,7 @@ def rampe(L=3.692,H_=2.92,caisses=True):
     return r
 def citerne():
     """Wagon-citerne : on court sur son pont de planches, 1,65 m au-dessus du plancher. Eau potable, dit l'écriteau ; le poisson n'est pas au courant."""
-    r=base('citerne'); b=r.body; q=random.Random(41); L=7.; chassis(r,L,q,c=BORD2); plancher(b,L,5.,q,GRIS,'y'); T=mat('#4d6b66',.55,.3,scale=1.8); T2=mat('#3d5753',.55,.3,scale=1.8); g=laiton(); z=SOL+.86
+    r=base('citerne'); b=r.body; q=random.Random(41); L=7.; chassis(r,L,q,c=BORD2); plancher(b,L,LARGE,q,GRIS,'y'); T=mat('#4d6b66',.55,.3,scale=1.8); T2=mat('#3d5753',.55,.3,scale=1.8); g=laiton(); z=SOL+.86
     def anneau(x0,x1,ry,rz,m,n=36):
         v=[(x,ry*cos(2*pi*i/n),z+rz*sin(2*pi*i/n)) for x in(x0,x1) for i in range(n)]; f=[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]+[tuple(range(n))[::-1],tuple(range(n,2*n))]; link(mesh(v,f),m,b,bevel=.04,wob=.02)
     anneau(-3.05,3.05,2.42,.66,T); [anneau(x-.07,x+.07,2.47,.7,fonte()) for x in(-2.9,-1.45,0,1.45,2.9)]; [anneau(s*3.05-.09,s*3.05+.09,2.1,.6,T2) for s in(-1,1)]
@@ -427,18 +458,20 @@ def citerne():
     tube([(2.3,-2.2,SOL+.52),(2.3,-2.62,SOL+.52),(2.3,-2.66,SOL+.36)],[.07,.07,.09],g,b); torus((2.3,-2.55,SOL+.68),.12,.03,mat(BORD,.7),b); lathe([(.0005,0),(.1,0),(.12,.16),(.09,.16),(.08,.03),(.0005,.03)],mat(CREME,.7),b,loc=(2.3,-2.62,SOL+.02),seg=12)
     # pont de planches, dessus à 1,65
     n=13; w=L/n
-    for i in range(n): planche(b,(-L/2+w*(i+.5),q.uniform(-.04,.04),SOL+1.6),(w-.03,5.+q.uniform(-.12,.1),.1),q.choice(PLANCHES),q)
+    for i in range(n): FINI.add(planche(b,(-L/2+w*(i+.5),q.uniform(-.04,.04),SOL+1.6),(w-.03,LARGE+q.uniform(-.12,.1),.1),q.choice(PLANCHES),q).name)
     for y in(-2.3,2.3): box((0,y,SOL+1.48),(L-.1,.16,.18),mat(BORD2,.8,scale=2),b,bevel=.03)
     for x in(-3.3,3.3):
         for y in(-2.3,2.3): box((x,y,SOL+.75),(.15,.15,1.5),mat(BORD2,.8,scale=2),b,bevel=.03)
-    return r
+    return elargir(r)
 def wagon_foin():
     """Tombereau plein de foin, dessus à 1 m du plancher. Quelqu'un s'est caché dedans, ses bottes non."""
     r=base('foin'); b=r.body; q=random.Random(43); L=7.; chassis(r,L,q,c=BORD); F_=['#b08a48','#a17c3e','#bd9853','#94713a']
+    avant=set(bpy.data.objects)
     for i in range(6):
-        for j in range(4):
-            x=-L/2+L*(i+.5)/6; y=-1.86+j*1.24; m=mat(q.choice(F_),.97,scale=5,bump=.6); box((x,y,SOL+.5),(L/6-.03,1.2,1.+q.uniform(-.05,.02)),m,b,bevel=.1,wob=.05,rot=(0,0,q.uniform(-2,2)))
-            if j in(0,3) or i in(0,5): [box((x+k*.3,y,SOL+.5),(.035,1.23,1.01),mat('#6b4a2a',.9),b,bevel=.01) for k in(-1,1)]
+        for j in range(6):
+            x=-L/2+L*(i+.5)/6; y=-3.3+j*1.32; m=mat(q.choice(F_),.97,scale=5,bump=.6); box((x,y,SOL+.5),(L/6-.03,1.28,1.+q.uniform(-.05,.02)),m,b,bevel=.1,wob=.05,rot=(0,0,q.uniform(-2,2)))
+            if j in(0,5) or i in(0,5): [box((x+k*.3,y,SOL+.5),(.035,1.31,1.01),mat('#6b4a2a',.9),b,bevel=.01) for k in(-1,1)]
+    FINI.update(o.name for o in set(bpy.data.objects)-avant)
     for s in(-1,1):
         for i in range(7): x=-L/2+.1+(L-.2)*i/6; box((x,s*2.46,SOL+.42),(.15,.14,1.0),mat(BORD2,.85,scale=3),b,bevel=.035,wob=.02)
         for z in(.2,.62): planche(b,(0,s*2.54,SOL+z),(L,.07,.24),'#7a3a30',q,rot=(0,q.uniform(-.4,.4),0))
@@ -446,7 +479,7 @@ def wagon_foin():
         x=q.uniform(-3.3,3.3); y=q.choice([-2.42,2.42]) if i%3 else q.uniform(-2.3,2.3); a=q.uniform(0,6.3); tube([(x,y,SOL+.97),(x+.14*cos(a),y+.14*sin(a),SOL+1.05),(x+.3*cos(a),y+.3*sin(a),SOL+.98)],.018,mat('#c9a45c',.95),b,res=1)
     for k,(x,a) in enumerate(((.95,8),(1.4,-14))): # les bottes
         e=empty('botte',b,(x,-2.5,SOL+.8),(0,a,0)); m=mat('#5a3826',.6,scale=3); tube([(0,.2,0),(0,-.12,0),(0,-.4,.03)],[.15,.16,.15],m,e); sph((0,-.48,.12),(.14,.12,.27),m,e,seg=14); box((0,-.6,.1),(.24,.05,.5),mat('#2a1c14',.9),e,bevel=.02); torus((0,-.22,.0),.165,.02,laiton(),e,rot=(90,0,0))
-    return r
+    return elargir(r)
 def wagon_prison():
     """Fourgon blindé, même toit que la voiture fermée. Le prisonnier du milieu a déjà scié ses barreaux, mais le train roule trop vite."""
     r=base('prison'); b=r.body; q=random.Random(47); L=8.4; H_=2.72; chassis(r,L,q,c=FONTE); A=mat('#4a5262',.5,.45,scale=1.8); B_=mat('#3b4250',.5,.45,scale=1.8); F_=fonte(); g=laiton(); n=6; w=L/n
@@ -472,10 +505,10 @@ def wagon_prison():
         else: tube([(x-.09,-2.47,z-.17),(x,-2.49,z-.13),(x+.09,-2.47,z-.17)],.022,void(),b,res=2)
     x=-L/2+w*2.5; torus((x,-2.52,SOL+1.55),.22,.05,g,b,rot=(90,0,0)); box((x,-2.54,SOL+1.27),(.5,.14,.4),g,b,bevel=.06); sph((x,-2.62,SOL+1.3),(.05,.02,.05),void(),b,seg=8); box((x,-2.62,SOL+1.22),(.035,.02,.12),void(),b,bevel=0) # cadenas
     for s in(-1,1): x=s*(L/2-.06); box((x,0,SOL+H_/2),(.16,4.7,H_),B_,b,bevel=.04,wob=.02); [box((x+s*.06,0,SOL+z),(.1,4.6,.14),F_,b,bevel=.03) for z in(.5,2.)]
-    y1=2.62; m=7; pw=(L+.5)/m
-    for i in range(m): box((-(L+.5)/2+pw*(i+.5),0,SOL+2.86),(pw-.03,2*y1,.12),mat(['#3f4857','#4a5262','#38404e'][i%3],.5,.45,scale=1.6),b,bevel=.035,wob=.03); [clou(b,(-(L+.5)/2+pw*(i+.5)+k*(pw/2-.09),yy,SOL+2.92),.05) for k in(-1,1) for yy in(-2.4,-1.2,0,1.2,2.4)]
+    y1=4.12; m=7; pw=(L+.5)/m; avant=set(bpy.data.objects)
+    for i in range(m): box((-(L+.5)/2+pw*(i+.5),0,SOL+2.86),(pw-.03,2*y1,.12),mat(['#3f4857','#4a5262','#38404e'][i%3],.5,.45,scale=1.6),b,bevel=.035,wob=.03); [clou(b,(-(L+.5)/2+pw*(i+.5)+k*(pw/2-.09),yy,SOL+2.92),.05) for k in(-1,1) for yy in(-3.9,-2.6,-1.3,0,1.3,2.6,3.9)]
     for s in(-1,1): box((0,s*y1,SOL+2.84),(L+.6,.12,.2),F_,b,bevel=.03)
-    return r
+    FINI.update(o.name for o in set(bpy.data.objects)-avant); return elargir(r)
 # ---------------------------------------------------------------- briques à tenons (jouet d'enfant géant) : pas de 0,8 m
 def brique(nx,ny,c):
     r=base('brique'); b=r.body; P=.8; H_=.96; m=mat(c,.42,scale=1.1,bump=.25)
@@ -486,8 +519,8 @@ def brique(nx,ny,c):
 def passerelle():
     """Tôle et chaînes entre deux wagons : 1 m de long"""
     r=base('passerelle'); b=r.body; q=random.Random(33)
-    for k in range(3): planche(b,((k-1)*.3,q.uniform(-.05,.05),-.05),(.27,3.9+q.uniform(-.3,.2),.08),GRIS[k],q,rot=(0,0,0),b=.03)
-    for y in(-1.5,1.5): box((0,y,-.13),(1.05,.16,.1),fonte(),b,bevel=.03); [clou(b,((k-1)*.3,y,.0),.045) for k in range(3)]
+    for k in range(3): planche(b,((k-1)*.3,q.uniform(-.05,.05),-.05),(.27,7.2+q.uniform(-.3,.2),.08),GRIS[k],q,rot=(0,0,0),b=.03)
+    for y in(-2.9,0,2.9): box((0,y,-.13),(1.05,.16,.1),fonte(),b,bevel=.03); [clou(b,((k-1)*.3,y,.0),.045) for k in range(3)]
     return r
 def levier():
     """Le poste de conduite, vissé au bout du dernier toit : un secteur cranté, un grand levier. Le mécanicien a remplacé le pommeau perdu par son canard de bain en bois."""
@@ -591,7 +624,179 @@ def pont():
         t0=k/5; z=-.95-(H_-1)*t0; l=1.8+3.8*t0; box((0,0,z),(.3,2*l,.28),w2,b,bevel=.03)
         if k<5: t1=(k+1)/5; z1=-.95-(H_-1)*t1; l1=1.8+3.8*t1; tube([(.2,-l,z),(.2,l1,z1)],.12,w2,b,res=1); tube([(-.2,l,z),(-.2,-l1,z1)],.12,w2,b,res=1)
     for y in(-2.6,2.6): tube([(-3.5,y*.8,-8.8),(0,y,-8.6),(3.5,y*.8,-8.8)],.12,w2,b,res=1); tube([(0,y,-8.6),(3.5,y*.7,-1.)],.13,w2,b,res=1); tube([(0,y,-8.6),(-3.5,y*.7,-1.)],.13,w2,b,res=1)
+    return elargir(r)
+# ---------------------------------------------------------------- GALERIES : un plancher où l'on passe en dessous, un étage du côté du fond (dessus à 2,92 m du plancher)
+ETAGE=2.92; BORD_ETAGE=-.46 # où commence l'étage, en travers
+def galerie(v):
+    """Deux étages, tout ouvert du côté de la caméra. 1 : le saloon, sous l'oeil d'un bison empaillé qui trouve son chapeau trop petit. 2 : les couchettes, où un géant dort avec les pieds dehors."""
+    r=base('galerie'); b=r.body; q=random.Random(60+v); L=8.4; Y=LARGE/2; chassis(r,L,q,c=BORD if v==1 else '#4d5a3f'); plancher(b,L,LARGE,q,PLANCHES if v==1 else GRIS)
+    W1=mat(BORD if v==1 else '#5a6648',.8,scale=2); W2=mat(BORD2 if v==1 else '#46513a',.85,scale=2); C=mat(CREME,.8,scale=3); F=fonte(); g=laiton(); Z=SOL+ETAGE; m0,m1=BORD_ETAGE,Y; cs=['#6a4a34','#5d4130','#775540'] if v==1 else ['#5b5a48','#4f5040','#68664f']
+    n=round(L/.42); w=L/n
+    for i in range(n): x=-L/2+w*(i+.5); planche(b,(x,(m0+m1)/2,Z-.05+q.uniform(-.01,.008)),(w-.03,m1-m0+q.uniform(-.03,.07),.12),q.choice(cs),q); [clou(b,(x,y,Z+.015),.026,F) for y in(m0+.2,m1-.25)]
+    box((0,m0+.1,Z-.2),(L,.2,.2),W1,b,bevel=.04,wob=.02); box((0,m0-.02,Z-.06),(L+.06,.1,.12),g,b,bevel=.03)
+    for i in range(14): x=-L/2+.3+(L-.6)*i/13; sph((x,m0+.06,Z-.33),(.25,.05,.17),C if i%2 else W2,b,seg=12) # lambrequin
+    for x in(-L/2+.16,L/2-.16):
+        box((x,m0+.12,SOL+ETAGE/2-.1),(.2,.2,ETAGE-.2),W1,b,bevel=.04,wob=.02); box((x,m0+.12,SOL+.12),(.3,.3,.24),g,b,bevel=.04)
+        for s in(-1,1): tube([(x,m0+.12,Z-.95),(x-.75*(1 if x>0 else -1),m0+.12,Z-.25)],.055,W1,b,res=1)
+    # le mur du fond : soubassement plein, trois grandes ouvertures sur le désert
+    k=3; w=L/k; box((0,Y-.08,SOL+.45),(L,.14,.9),W2,b,bevel=.03,wob=.02); box((0,Y-.1,SOL+.94),(L+.04,.26,.1),C,b,bevel=.03,wob=.015); box((0,Y-.08,Z-.24),(L,.16,.26),W1,b,bevel=.04)
+    for i in range(k+1): x=-L/2+.12+(L-.24)*i/k; box((x,Y-.1,SOL+ETAGE/2-.06),(.24,.24,ETAGE-.14),W1,b,bevel=.04,wob=.02); box((x,Y-.18,Z-.45),(.34,.16,.12),g,b,bevel=.03)
+    for i in range(k): [box((-L/2+w*(i+.5)+s*w*.23,Y-.17,SOL+.5),(w*.38,.07,.6),W1,b,bevel=.05,wob=.02) for s in(-1,1)]
+    # garde-corps du fond, à l'étage
+    for i in range(7): x=-L/2+.15+(L-.3)*i/6; box((x,Y-.07,Z+.3),(.1,.1,.62),W1,b,bevel=.03)
+    box((0,Y-.07,Z+.62),(L,.16,.09),g,b,bevel=.03); tube([(-L/2+.1,Y-.07,Z+.34),(0,Y-.07,Z+.3),(L/2-.1,Y-.07,Z+.34)],.028,F,b)
+    for i,x in enumerate((-2.8,0,2.8)): tube([(x,1.5,Z-.1),(x,1.5,Z-.42)],.012,F,b); lanterne(b,(x,1.5,Z-.68),1.2,0)
+    if v==1:
+        # l'étagère à bouteilles, à gauche ; la bête, au milieu
+        for z in(1.35,1.95): box((-2.8,Y-.26,SOL+z),(2.2,.24,.06),C,b,bevel=.015)
+        for i in range(13): x=-3.75+i*.158*(1 if i<7 else 1)+(.0 if i<7 else .0); zz=1.38 if i%2 else 1.98; c=q.choice(['#5a6b4a','#7a5638','#45606a','#8a6a3a']); h=q.uniform(.24,.36); lathe([(.0005,0),(.062,0),(.066,h*.6),(.024,h*.8),(.026,h),(.0005,h)],mat(c,.35),b,loc=(x,Y-.27,SOL+zz),seg=10)
+        e=empty('bison',b,(0,Y-.3,SOL+1.86)); P=mat('#5a4030',.95,scale=3,bump=.5); lathe([(.0005,0),(.55,0),(.52,.1),(.0005,.12)],mat(PLANCHES[1],.8),e,rot=(90,0,0),loc=(0,.12,0),seg=20)
+        sph((0,-.12,.05),(.44,.3,.46),P,e,wob=.05,seg=20); sph((0,-.4,-.14),(.27,.22,.24),mat('#7a5c46',.9),e,seg=16); [sph((s*.1,-.61,-.12),(.035,.02,.05),void(),e,seg=8) for s in(-1,1)]
+        for s in(-1,1): tube([(s*.36,-.14,.24),(s*.66,-.2,.3),(s*.7,-.24,.6)],[.1,.075,.02],mat('#c8b48a',.6),e); sph((s*.2,-.38,.13),(.095,.05,.11),mat('#f0e6cc',.5),e,seg=12); sph((s*.2-.03,-.425,.16),(.032,.02,.045),void(),e,seg=8)
+        cyl((.06,-.16,.52),.24,.24,.04,mat('#2f2630',.9),e,seg=18); cyl((.06,-.16,.62),.14,.16,.2,mat('#2f2630',.9),e,seg=16)
+        box((2.8,Y-.22,SOL+1.7),(1.5,.08,.95),mat('#3a2a22',.8),b,bevel=.05); box((2.8,Y-.27,SOL+1.7),(1.26,.05,.72),mat('#8fa0a0',.25,.3),b,bevel=.03) # le miroir
+        for i in range(5): torus((2.8+(i-2)*.29,Y-.29,SOL+2.24),.07,.02,g,b,rot=(90,0,0))
+    else:
+        for i,x in enumerate((-2.8,0,2.8)):
+            for j,z in enumerate((.62,1.68)):
+                box((x,Y-.36,SOL+z),(2.3,.6,.1),W1,b,bevel=.03); box((x,Y-.36,SOL+z+.13),(2.2,.54,.17),mat('#b8a888',.95,scale=3),b,bevel=.07,wob=.03); sph((x-.86,Y-.36,SOL+z+.27),(.24,.22,.1),C,b,seg=12)
+                if (i,j)!=(1,0): sph((x+.25,Y-.36,SOL+z+.27),(.78,.25,.2),mat(['#7c3a30','#4a5a6e','#6a6b45','#7a5638','#5b4a55','#6e5a3a'][i*2+j],.95,scale=3,bump=.5),b,wob=.06,seg=18)
+                if (i,j) in((0,1),(2,0)): sph((x-.72,Y-.4,SOL+z+.36),(.17,.17,.18),mat('#8a6a55',.9),b,seg=14); tube([(x-.75,Y-.42,SOL+z+.5),(x-.95,Y-.44,SOL+z+.58)],[.15,.03],mat('#6d7a86',.95),b)
+        # le géant : une montagne sous la couverture, et des pieds énormes qui dépassent
+        sph((.1,Y-.42,SOL+1.0),(1.15,.36,.42),mat('#4a5a6e',.95,scale=3,bump=.5),b,wob=.07,seg=22); peau=mat('#a07860',.9)
+        for s in(-1,1): e=empty('pied',b,(1.42,Y-.5+s*.17,SOL+.98),(0,0,0)); sph((0,0,0),(.13,.12,.24),peau,e,seg=14); [sph((.02+.0*t,(t-1.5)*.055,.25-.02*abs(t-1)),(.045,.034,.05),peau,e,seg=8) for t in range(4)]
+        tube([(-3.9,Y-.75,Z-.5),(-2.4,Y-.75,Z-.72),(-1.4,Y-.72,Z-.5)],.012,mat('#c9b894',.9),b) # le linge
+        for x,c in((-3.1,'#8a4038'),(-2.75,'#8a4038'),(-2.1,'#b8a888')): tube([(x,Y-.75,Z-.66),(x,Y-.76,Z-.95),(x+.13,Y-.78,Z-1.02)],[.07,.075,.07],mat(c,.95,scale=3),b)
     return r
+def wagon_betail():
+    """Longue plateforme à bestiaux. Il ne reste qu'un mouton : il a passé la tête entre les planches du fond pour voir le paysage, et elle ne ressort plus."""
+    r=base('betail'); b=r.body; q=random.Random(71); L=8.4; Y=LARGE/2; chassis(r,L,q,c=BORD2); plancher(b,L,LARGE,q,GRIS,'y')
+    for i in range(8):
+        x=-L/2+.12+(L-.24)*i/7; box((x,Y-.1,SOL+.62),(.16,.16,1.28+q.uniform(-.06,.08)),mat(BORD2,.85,scale=3),b,bevel=.035,wob=.02); box((x,-Y+.08,SOL+.1),(.16,.14,.34),mat(BORD2,.85,scale=3),b,bevel=.03)
+    for k,z in enumerate((.22,.6,.98)):
+        for x0,x1 in((-L/2,-.1),(.05,L/2)):
+            if k==1 and x0>0: x0=2.2; planche(b,(.62,Y-.16,SOL+z),(1.1,.08,.24),q.choice([BORD,'#7a3a30']),q)
+            planche(b,((x0+x1)/2,Y-.16,SOL+z+q.uniform(-.02,.02)),(x1-x0,.08,.24),q.choice([BORD,BORD2,'#7a3a30']),q,rot=(0,q.uniform(-.8,.8),0))
+    planche(b,(0,-Y+.06,SOL+.16),(L,.07,.2),BORD2,q)
+    e=empty('mouton',b,(1.65,Y-.62,SOL+.0),(0,0,-8)); lai=mat('#cfc4ae',1.,scale=4,bump=.7); no=mat('#3a3036',.9)
+    sph((0,0,.68),(.4,.52,.38),lai,e,wob=.1,seg=20)
+    for i in range(16): a=q.uniform(0,2*pi); t=q.uniform(-.9,.9); rr=math.sqrt(1-t*t); sph((.36*rr*cos(a),.46*t,.68+.34*rr*sin(a)),(.16,.16,.15),lai,e,seg=10,wob=.05)
+    sph((0,-.56,.78),(.11,.12,.13),lai,e,seg=10); [cyl((sx*.2,sy,.2),.055,.065,.42,no,e,seg=8) for sx in(-1,1) for sy in(-.26,.24)]; tube([(0,.4,.75),(0,.7,.82)],[.17,.15],no,e); sph((0,.86,.86),(.16,.24,.17),no,e,seg=14)
+    for i in range(16): x=q.uniform(-3.8,3.8); y=q.uniform(-3.4,3.2); a=q.uniform(0,6.3); tube([(x,y,SOL+.03),(x+.18*cos(a),y+.18*sin(a),SOL+.06),(x+.36*cos(a+.3),y+.36*sin(a+.3),SOL+.03)],.02,mat('#b8954e',.95),b,res=1)
+    lathe([(.0005,0),(.34,0),(.4,.3),(.36,.3),(.31,.06),(.0005,.06)],mat('#6b5a48',.85),b,loc=(3.3,Y-.7,SOL),seg=16); cyl((3.3,Y-.7,SOL+.2),.33,.33,.04,mat('#4f7480',.25),b,seg=16)
+    return r
+# ---------------------------------------------------------------- LA GARE : un quai à la hauteur des planchers, le bord des wagons à y=0, il s'étend vers +y
+QUAI_L=4000/130; QUAI_P=1000/130
+def quai():
+    r=base('quai'); b=r.body; q=random.Random(77); L=QUAI_L; P=QUAI_P; n=round(L/.6); w=L/n
+    for i in range(n): x=-L/2+w*(i+.5); planche(b,(x,P/2+.04,SOL-.05+q.uniform(-.01,.01)),(w-.03,P-.06+q.uniform(-.05,.08),.13),q.choice(PLANCHES),q)
+    box((0,.1,SOL-.22),(L,.2,.22),mat(BORD2,.8,scale=3),b,bevel=.04); box((0,.02,SOL-.02),(L+.04,.12,.12),laiton(),b,bevel=.03)
+    for i in range(9): x=-L/2+.4+(L-.8)*i/8; [box((x,y,.45),(.3,.3,1.5),mat('#4a3429',.9,scale=3),b,bevel=.04,wob=.03) for y in(.35,P-.3)]
+    for s in(-1,1): # barrières aux deux bouts et au fond, sauf devant la gare
+        for y in(.6,2.9,5.2,P-.15): box((s*(L/2-.12),y,SOL+.5),(.16,.16,1.02),mat(BORD2,.85,scale=3),b,bevel=.035)
+        for z in(.45,.86): planche(b,(s*(L/2-.12),P/2+.2,SOL+z),(.07,P-.7,.18),BORD,q)
+    for i in range(12):
+        x=-L/2+.2+(L-.4)*i/11
+        if abs(x)<5.2: continue
+        box((x,P-.12,SOL+.5),(.16,.16,1.02),mat(BORD2,.85,scale=3),b,bevel=.035)
+    for s in(-1,1): [planche(b,(s*(L/4+2.6),P-.12,SOL+z),(L/2-5.3,.07,.18),BORD,q) for z in(.45,.86)]
+    for x in(-12.6,-7.2,7.2,12.6): tube([(x,P-.5,SOL),(x,P-.5,SOL+2.5),(x,P-.85,SOL+2.75)],.07,fonte(),b); lanterne(b,(x,P-.95,SOL+2.42),1.35,0) # lanternes
+    # malles oubliées, dont une qui s'est assise pour attendre
+    for x,y,s,c in((-9.6,P-.7,.8,LEATH),(-9.,P-.75,.6,'#6a5a3a'),(-9.5,P-.7,.5,'#5a3030')): z=SOL+(0 if s!=.5 else .8*.62); box((x,y,z+s*.31),(s*1.3,s*.8,s*.6),mat(c,.8,scale=3),b,bevel=.06,wob=.03); [box((x+t*s*.4,y,z+s*.31),(.07,s*.84,s*.64),laiton(),b,bevel=.015) for t in(-1,1)]
+    planche(b,(9.8,P-.6,SOL+.45),(2.4,.5,.09),PLANCHES[2],q); planche(b,(9.8,P-.32,SOL+.85),(2.4,.07,.3),PLANCHES[1],q,rot=(-8,0,0)); [box((9.8+x,P-.6,SOL+.22),(.1,.42,.44),fonte(),b,bevel=.03) for x in(-1,1)]
+    m=empty('malle',b,(9.4,P-.6,SOL+.5)); box((0,0,.2),(.62,.36,.4),mat('#7a4a2c',.8,scale=3),m,bevel=.05); [sph((sx*.12,-.2,.27),(.06,.03,.075),mat('#f0e6cc',.5),m,seg=10) for sx in(-1,1)]; [sph((sx*.12+.01,-.225,.27),(.022,.014,.03),void(),m,seg=8) for sx in(-1,1)]; [tube([(sx*.16,-.15,.02),(sx*.16,-.34,.0),(sx*.16,-.36,-.3)],.035,mat('#5a3826',.7),m) for sx in(-1,1)]; lathe([(.2,0),(.13,.03),(.12,.16),(.0005,.17)],mat('#2f2630',.9),m,loc=(0,0,.4),seg=14)
+    return r
+def gare():
+    """La petite gare : un auvent, une porte, un guichet où le guichetier est un crâne qui n'a jamais vu passer un train à l'heure. Origine au sol du quai, au milieu de la façade ; elle regarde vers -y."""
+    r=base('gare'); b=r.body; q=random.Random(79); A=mat('#8a6a48',.85,scale=2); T=['#3a565c','#33505a','#44616a','#2e4650']; W=mat(BORD2,.85,scale=3); C=mat(CREME,.8,scale=3); L=9.6; H_=3.3
+    n=round(L/.4)
+    for i in range(n): x=-L/2+L*(i+.5)/n; planche(b,(x,.08,H_/2),(L/n-.02,.14,H_+q.uniform(-.03,.05)),q.choice(['#8a6a48','#7d5f40','#947352','#846545']),q)
+    box((0,1.9,H_/2-1.),(L-.1,3.4,H_+1.8),A,b,bevel=.04); box((0,-.02,.12),(L+.1,.16,.24),W,b,bevel=.03)
+    # fronton
+    P=[(-L/2-.1,H_-.1),(-L/2-.1,H_+.7),(-2.6,H_+.8),(-2.2,H_+1.75),(2.2,H_+1.75),(2.6,H_+.8),(L/2+.1,H_+.7),(L/2+.1,H_-.1)]; poly(P,.16,mat('#7d5f40',.85,scale=2),b,loc=(0,.1,0),bevel=.03)
+    for x0,x1,z in((-L/2-.2,-2.5,H_+.78),(-2.4,2.4,H_+1.82),(2.5,L/2+.2,H_+.78)): box(((x0+x1)/2,.05,z),(x1-x0,.36,.14),C,b,bevel=.03)
+    # au fronton, une petite locomotive et une horloge sans aiguilles
+    box((-.75,-.04,H_+1.15),(1.3,.1,.42),mat('#33505a',.7),b,bevel=.06); box((-1.2,-.04,H_+1.45),(.42,.1,.36),mat('#33505a',.7),b,bevel=.05); cyl((-.3,-.04,H_+1.5),.1,.07,.34,mat('#33505a',.7),b,seg=10); [torus((x,-.1,H_+.92),.13,.035,C,b,rot=(90,0,0)) for x in(-1.2,-.75,-.3)]
+    torus((1.1,-.06,H_+1.2),.42,.07,laiton(),b,rot=(90,0,0)); cyl((1.1,-.03,H_+1.2),.4,.4,.06,mat('#e0d2ac',.7),b,rot=(90,0,0),seg=24); [sph((1.1+.32*sin(k*pi/6),-.08,H_+1.2+.32*cos(k*pi/6)),(.025,.012,.025),void(),b,seg=6) for k in range(12)]
+    # auvent
+    for i in range(12): x=-L/2+L*(i+.5)/12; planche(b,(x,-.85,H_-.34),(L/12-.02,2.,.09),T[i%4],q,rot=(14,0,0))
+    for x in(-L/2+.3,L/2-.3): box((x,-1.65,(H_-.6)/2),(.16,.16,H_-.55),W,b,bevel=.03,wob=.02); tube([(x,-1.6,H_-1.2),(x,-.9,H_-.55)],.05,W,b,res=1)
+    # porte, fenêtre, guichet
+    box((-3.1,-.02,1.1),(1.25,.12,2.2),W,b,bevel=.04); box((-3.1,-.06,1.55),(.8,.06,.8),lueur('#e0953a',.5),b,bevel=.03); sph((-2.66,-.12,1.05),(.05,.05,.05),laiton(),b,seg=8)
+    box((3.2,-.02,1.65),(1.6,.12,1.2),C,b,bevel=.04); box((3.2,-.05,1.65),(1.36,.08,.96),lueur('#e0953a',.45),b,bevel=.02); [box((3.2+x,-.1,1.65),(.05,.05,.96),W,b,bevel=0) for x in(-.35,0,.35)]
+    box((0,-.02,1.62),(2.2,.12,1.5),C,b,bevel=.05); box((0,-.045,1.65),(1.86,.08,1.2),mat('#1c1418',.95),b,bevel=.02); box((0,-.25,.98),(2.3,.5,.1),W,b,bevel=.03)
+    e=empty('guichetier',b,(0,-.12,1.5)); skull(e,bone(),(0,.0,.1),(0,0,0),1.1,10,glow=mat('#8fd8ff',emit=1.6)); lathe([(.3,0),(.3,.05),(.2,.07),(.19,.2),(.0005,.21)],mat('#3a4658',.95),e,loc=(0,0,.36),seg=16)
+    [cyl((x,-.1,1.65),.02,.02,1.2,laiton(),b,seg=6) for x in(-.75,-.5,.5,.75)]
+    for x in(-1.7,1.7): lanterne(b,(x,-.4,2.5),1.1,0)
+    return r
+def annonce():
+    """Ce qui annonce la gare : une grande main de bois qui montre l'avant du train, sur deux poteaux très hauts, avec une petite locomotive dessous. Derrière la voie."""
+    r=base('annonce'); b=r.body; q=random.Random(83); w=mat('#5f4433',.88,scale=3); C=mat('#e0d2ac',.8,scale=3); M_=mat('#c9986a',.85,scale=3)
+    for x in(-1.6,1.6): tube([(x,.2,-.5),(x+q.uniform(-.06,.06),.2,8.3)],[.2,.15],w,b)
+    for k in range(4): planche(b,(q.uniform(-.05,.05),0,5.55+k*.62),(4.6+q.uniform(-.2,.2),.14,.58),['#33505a','#3a565c','#2e4650','#33505a'][k],q)
+    for z in(5.2,7.78): box((0,-.06,z),(4.8,.12,.12),C,b,bevel=.03)
+    box((-1.1,-.16,6.75),(1.3,.16,.85),M_,b,bevel=.14,wob=.03); tube([(-.6,-.18,6.98),(.6,-.18,7.0),(1.75,-.18,6.98)],[.2,.19,.15],M_,b); [tube([(-.55,-.2,6.72-k*.2),(.05,-.24,6.72-k*.2),(-.3,-.26,6.68-k*.2)],[.13,.13,.1],M_,b) for k in range(2)]; box((-1.85,-.16,6.72),(.4,.2,1.),C,b,bevel=.06)
+    box((.75,-.12,5.75),(1.2,.1,.36),C,b,bevel=.06); box((.35,-.12,6.05),(.4,.1,.36),C,b,bevel=.05); cyl((1.15,-.12,6.05),.1,.07,.3,C,b,seg=10); [torus((x,-.16,5.52),.12,.035,C,b,rot=(90,0,0)) for x in(.3,.75,1.2)]
+    return r
+# ---------------------------------------------------------------- LE LOINTAIN : le canyon qui longe la voie, et trois choses qu'on ne croise qu'une fois
+def _corniche(x,y): # x : 0 à 28, se répète
+    w=2*pi/28; u=y+2.2*sin(w*x)+1.3*sin(2*w*x+1.); t=max(0.,min(1.,(u-15)/20)); f=max(0.,min(1.,(u-66)/18)); t=t*(1-f); n=5; e=t*n; i=math.floor(e); k=min(1.,(i+max(0.,min(1.,(e-i-.45)/.3)))/n)
+    haut=_desert(x-14,min(y,40)) if u<50 else 1.5+.8*sin(w*x*2+y*.07)+.03*(y-84); return haut*(1-k)+(FOND+.6*sin(w*3*x+y*.3))*k,k,u
+def corniche(i):
+    """0 : le bord s'approche ; 1 : le canyon longe la voie (se répète) ; 2 : il s'éloigne"""
+    r=base('sol'); b=r.body; nx=26; Y=[-20,-14,-10.5,-8,-5.5,-3.8,-2.4,0,2.4,3.8,5.5,8,10,12,14,16,18,20,22,24.5,27,30,34,39,45,51,57,61,64,67,70,73,76,79,82,86,92,102,118,140]; v=[];C=[]
+    couches=[lin(c) for c in('#a8633f','#8e4d33','#b87a50','#7a3d30','#a35a36','#c08a5c','#6d3a30','#96543a')]; ha=[lin('#8e4d33'),lin('#a8633f')]; w=2*pi/28
+    for y in Y:
+        for m in range(nx+1):
+            x=28*m/nx; z,k,u=_corniche(x,y); t={0:m/nx,1:1.,2:1-m/nx}[i]; t=t*t*(3-2*t); d=_desert(x-14,y); z=d*(1-t)+z*t; k*=t; v.append((x-14,y,z)); s=.5+.5*sin(w*2*x+1.7*sin(y*.8)+y*.6)
+            if k<.02: c=[ha[0][j]*(1-s)+ha[1][j]*s for j in range(3)]
+            else: h=(z-FOND)/2.8+.4*sin(w*x*2+y*.05); c=couches[int(h)%8]
+            if k>.95: c=lin('#8a5a42') if abs(y-49-3*sin(w*x))>4 else lin('#2c5559')
+            f=min(.5,max(0,y-30)/200); pale=lin('#a77a80'); c=[c[j]*(1-f)+pale[j]*f for j in range(3)]; C.append((*c,0.))
+    N=nx+1; F=[(j*N+m,j*N+m+1,j*N+N+m+1,j*N+N+m) for j in range(len(Y)-1) for m in range(nx)]; o=link(mesh(v,F),mat('#8a4a32',.95),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT')
+    for q_,c in enumerate(C): at.data[q_].color=c
+    return r
+def avant():
+    """La terre devant, de 20 à 110 m : on ne la voit que de loin, au départ"""
+    r=base('sol'); b=r.body; nx=14; Y=[-112,-95,-80,-67,-56,-47,-39,-32,-26,-22,-20]; w=2*pi/28
+    v=[(-14+28*i/nx,y,_desert(-14+28*i/nx,y)-(.004*(abs(y)-20)**1.3)) for y in Y for i in range(nx+1)]; N=nx+1; F=[(j*N+i,j*N+i+1,j*N+N+i+1,j*N+N+i) for j in range(len(Y)-1) for i in range(nx)]
+    o=link(mesh(v,F),mat('#8a4a32',.95,scale=1.2),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT'); A,B_=[lin(c) for c in('#8e4d33','#a8633f')]
+    for i,(x,y,_) in enumerate(v): s=.5+.5*sin(w*2*x+1.7*sin(y*.8)+y*.6); at.data[i].color=(*[A[k]*(1-s)+B_[k]*s for k in range(3)],0.)
+    return r
+def arche():
+    """Une arche de roche haute de 17 m : on voit le ciel à travers"""
+    r=base('arche'); b=r.body; q=random.Random(86); cs=['#a35a36','#8e4a30','#b86c40','#7a3d30']
+    P=[(-10,0),(-9.6,4),(-8.6,8.5),(-5.6,12),(-1.,13.6),(3.6,13),(7.2,10.2),(8.8,5.6),(9.6,0)]; e=[3.6,3.,2.6,2.3,2.,2.2,2.5,3.1,4.]
+    for i in range(len(P)-1):
+        for t in(0,.5): x=P[i][0]*(1-t)+P[i+1][0]*t; z=P[i][1]*(1-t)+P[i+1][1]*t; s=e[i]*(1-t)+e[i+1]*t; sph((x,q.uniform(-.4,.4),z),(s,s*.95,s*.92),mat(cs[(i*2+int(t*2))%4],.95,scale=1.4,bump=.4),b,seg=16,wob=.22)
+    for i in range(7): a=q.uniform(-13,13); s=q.uniform(.6,1.6); sph((a,q.uniform(-3,3),.2),(s*1.2,s,s*.8),mat(q.choice(cs),.95,scale=2),b,seg=10,wob=.12)
+    return r
+def eolienne():
+    """Une éolienne de ranch : il lui manque deux pales, elle tourne quand même dans sa tête"""
+    r=base('eolienne'); b=r.body; q=random.Random(87); w=mat('#5f4433',.88,scale=3); a_=acier(); H_=7.6
+    for sx in(-1,1):
+        for sy in(-1,1): tube([(sx*1.1,sy*1.1,-.3),(sx*.2,sy*.2,H_)],[.11,.08],w,b,res=1)
+    for z in(1.6,3.4,5.2):
+        k=1.1-.9*(z+.3)/(H_+.3)
+        for s in(-1,1): box((0,s*k,z),(2*k+.1,.09,.12),w,b,bevel=.02); box((s*k,0,z),(.09,2*k+.1,.12),w,b,bevel=.02); tube([(-s*k,-k,z),(s*k*.8,-k*.8,z+1.7)],.035,w,b,res=1)
+    e=empty('tete',b,(0,-.35,H_+.15),(0,0,14)); cyl((0,.2,0),.13,.13,.9,a_,e,rot=(90,0,0),seg=12); poly([(0,-.1),(1.5,-.45),(1.7,0),(1.5,.45),(0,.1)],.05,mat('#7a3a30',.8),e,loc=(0,.55,0),rot=(0,0,70),bevel=.01)
+    for k in range(12):
+        if k in(3,8): continue
+        t=2*pi*k/12+.1; box((1.0*cos(t),-.26,1.0*sin(t)),(1.25,.05,.34),mat(q.choice(['#a89a80','#8f8570','#b8a888']),.7,scale=3),e,rot=(18,-math.degrees(t),0),bevel=.015)
+    torus((0,-.26,0),1.15,.035,a_,e,rot=(90,0,0)); sph((0,-.32,0),(.17,.12,.17),laiton(),e,seg=12)
+    lathe([(.0005,0),(1.1,0),(1.15,.9),(1.05,.9),(1.,.12),(.0005,.12)],mat('#6b5a48',.85,scale=2),b,loc=(2.6,-.4,-.05),seg=22,wob=.03); cyl((2.6,-.4,.6),1.02,1.02,.05,mat('#4f7480',.25),b,seg=22)
+    return r
+def carcasse():
+    """La cage thoracique d'une bête bien trop grande. Un vautour y a fait son nid, il trouve cela spacieux."""
+    r=base('carcasse'); b=r.body; q=random.Random(88); O=mat('#c8b48a',.75,scale=2,bump=.3)
+    tube([(-6.5,1.6,.2),(-3.5,2.4,1.6),(0,2.6,2.2),(3.5,2.3,1.6),(6.4,1.4,.1)],[.3,.55,.62,.5,.2],O,b,wob=.06)
+    for i in range(7):
+        x=-4.5+i*1.5; h=[3.2,4.6,5.6,6.,5.5,4.4,2.6][i]
+        if i==4: h=2.6 # celle-ci est cassée
+        tube([(x,2.4,1.7),(x+.2,1.2,h*.95),(x+.3,-1.,h),(x+.2,-2.5,h*.62 if i!=4 else h),(x,-2.7,-.4 if i!=4 else h-.3)],[.3,.3,.27,.22,.13],O,b)
+    e=empty('nid',b,(-.4,1.9,2.9)); [torus((0,0,k*.12),.5+.07*k,.09,mat('#7a5c3a',.95),e,rot=(q.uniform(-6,6),q.uniform(-6,6),0)) for k in range(3)]; [sph((x,0,.24),(.14,.14,.19),mat('#e0d2ac',.6),e,seg=10) for x in(-.2,.14)]
+    return r
+
 OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'train_wagon_plat':(wagon_plat,8000),'train_voiture':(voiture,13000),'train_echelle':(echelle,700),'train_coffre_fort':(coffre_fort,3000),'train_banquette':(banquette,1600),'train_dynamite':(dynamite,1800),'train_sacs_or':(sacs_or,2000),'train_voie':(voie,1600),
  'desert_cactus_1':(lambda:cactus(0),2600),'desert_cactus_2':(lambda:cactus(1),2200),'desert_cactus_3':(lambda:cactus(2),1800),'desert_butte_1':(lambda:butte(0),3500),'desert_butte_2':(lambda:butte(1),3500),'desert_butte_3':(lambda:butte(2),3500),'desert_rocher_1':(lambda:rocher(0),300),'desert_rocher_2':(lambda:rocher(1),700),'desert_rocher_3':(lambda:rocher(2),900),
  'train_panneau_1':(lambda:panneau(0),3200),'train_panneau_2':(lambda:panneau(1),2200),
@@ -599,6 +804,9 @@ OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'trai
  'train_citerne':(citerne,12500),'train_wagon_foin':(wagon_foin,8500),'train_wagon_prison':(wagon_prison,9500),
  'brique_1x1':(lambda:brique(1,1,'#a8402f'),500),'brique_2x2':(lambda:brique(2,2,'#c29a34'),900),'brique_4x4':(lambda:brique(4,4,'#3f6a8c'),1900),'brique_4x8':(lambda:brique(4,8,'#a8402f'),3400),
  'desert_sol':(desert_sol,5600),'desert_ciel':(ciel,3200),'train_levier':(levier,2600),
+ 'train_galerie_1':(lambda:galerie(1),12500),'train_galerie_2':(lambda:galerie(2),12500),'train_wagon_betail':(wagon_betail,10500),'train_rampe_6':(lambda:rampe(120/130,85/130,False),1500),
+ 'gare_quai':(quai,9000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
+ 'desert_corniche_1':(lambda:corniche(0),6000),'desert_corniche_2':(lambda:corniche(1),6000),'desert_corniche_3':(lambda:corniche(2),6000),'desert_avant':(avant,400),'desert_arche':(arche,4200),'desert_eolienne':(eolienne,2600),'desert_carcasse':(carcasse,2600),
  'desert_virevoltant':(virevoltant,1500),'desert_poteau':(poteau,900),'desert_vautour':(vautour,1800),'desert_crane_vache':(crane_vache,900),'train_volute':(volute,900)}
 def tourne(f):
     """le nez passe de +X à -Y, comme les autres modèles ; le miroir annule celui de l'export, pour que le côté ouvert reste à droite du sens de marche"""
@@ -609,5 +817,5 @@ if __name__=='__main__':
     fondre=X.gather
     for n,(f,bud) in OBJETS.items():
         if len(sys.argv)>1 and n not in sys.argv[1].split(','): continue
-        X.gather=(lambda o,dg,p,sc: (tenues.assemble(X,o,dg,p,sc),[])) if n.startswith(('desert_sol','desert_can','desert_ciel')) else fondre; X.MARBRURE=.12 if n.startswith(('desert_sol','desert_can','desert_ciel')) else 1.; X.TACHE=1.2 if 'butte' in n or n.startswith(('desert_sol','desert_can','desert_ciel')) else 3.
-        e=X.export(n,tourne(f) if n.startswith(('train_rampe','desert_canyon','train_pont')) or n in('train_citerne','train_wagon_foin','train_wagon_prison','train_locomotive','train_tender','train_wagon_plat','train_voiture','train_voie','train_panneau_1','train_panneau_2','train_rampe','train_passerelle','desert_sol','train_voiture_fermee') else f,None,bud,'decor'); json.dump(e,open(f'/home/user/art/man_z_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],len(e['objets']),flush=True)
+        X.gather=(lambda o,dg,p,sc: (tenues.assemble(X,o,dg,p,sc),[])) if n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else fondre; X.MARBRURE=.12 if n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else 1.; X.TACHE=1.2 if 'butte' in n or n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else 3.
+        e=X.export(n,tourne(f) if n.startswith(('train_rampe','train_galerie','train_wagon','gare_','desert_canyon','desert_corniche','desert_avant','train_pont')) or n in('train_citerne','train_wagon_foin','train_wagon_prison','train_locomotive','train_tender','train_wagon_plat','train_voiture','train_voie','train_panneau_1','train_panneau_2','train_rampe','train_passerelle','desert_sol','train_voiture_fermee') else f,None,bud,'decor'); json.dump(e,open(f'/home/user/art/man_z_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],len(e['objets']),flush=True)

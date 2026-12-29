@@ -7,8 +7,10 @@ sys.path.insert(0, os.path.join(ART, 'source'))
 from lib import *; import numpy as np
 sortie, N0, HY, HZ, PITCH = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5])
 W = int(sys.argv[6]) if len(sys.argv) > 6 else 960; SPP = int(sys.argv[7]) if len(sys.argv) > 7 else 6
-M, TILE, LOOP = 130., 3640., 40
-HALF = (4 * 910 + 2 * 1092 + 5 * 90) / 2; REAR = [-HALF, -HALF + 1000, -HALF + 2000, -HALF + 3182, -HALF + 4182, -HALF + 5182]; RAIL = -169.
+M, TILE, LOOP, RAIL = 130., 3640., 120, -169.
+MES = [l.split() for l in subprocess.run([os.environ.get('MESURES', '/tmp/mesures'), str(N0), str(HY)], capture_output=True, text=True).stdout.splitlines()]
+HALF, LARGE, WAY, CAP, TENDER, LOCO, PLAT, COFFRE = map(float, MES[0][1:]); FOCUS = HY; LEV = [float(x) for x in MES[1][1:]]
+WAGONS = [(l[1], *map(float, l[2:])) for l in MES if l[0] == 'wagon']; RAMPES = [(l[1], *map(float, l[2:])) for l in MES if l[0] == 'rampe']; DALLES = [tuple(map(int, l[1:])) for l in MES if l[0] == 'dalle']; REPERES = [(int(l[1]), l[2], *map(float, l[3:])) for l in MES if l[0] == 'repere']; OEIL = next(l for l in MES if l[0] == 'oeil')[1:]
 reset()
 m = D.materials.new('a'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; c = N.new('ShaderNodeVertexColor'); c.layer_name = 'Color'; b.inputs['Roughness'].default_value = .75
 L.new(c.outputs[0], b.inputs['Base Color']); L.new(c.outputs[0], b.inputs['Emission Color']); mu = N.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = 5; L.new(c.outputs[1], mu.inputs[0]); L.new(mu.outputs[0], b.inputs['Emission Strength'])
@@ -26,61 +28,68 @@ def charge(n):
     for o in set(D.objects) - a: D.objects.remove(o)
     v = np.concatenate(V); CACHE[n] = (np.stack([v[:, 0], -v[:, 1], v[:, 2]], 1), np.concatenate(F), np.concatenate(C)); return CACHE[n]
 FAT = {}
-def bend(d):
-    n = (d / TILE) % LOOP
-    for a, b_, w in ((3.5, 11, 1), (21, 27, -.7), (29, 38, 1)):
-        if a < n < b_: k = min(1, (n - a) / 2, (b_ - n) / 2); return w * k * k * (3 - 2 * k)
-    return 0
-WAY = bend(N0 * TILE)
 def courbe(P):
-    u = np.maximum(0, np.abs(P[:, 1]) - (HALF - 150)); lag = WAY / 16000 * np.clip(P[:, 0], -1500, 6000); return np.stack([P[:, 0] + .5 * WAY / 5200 * u * u, P[:, 1] * (1 - lag), P[:, 2]], 1)
+    d = P[:, 1] - FOCUS; u = np.maximum(0, np.abs(d) - PLAT); lag = WAY / 16000 * np.clip(P[:, 0], -1500, 6000); return np.stack([P[:, 0] + .5 * WAY / 5200 * u * u, P[:, 1] - d * lag, P[:, 2]], 1)
+def le_long(y): # ArcTrain::AlongCurve
+    v = y - FOCUS; s = abs(v) - PLAT; c = abs(WAY) / 5200; u = s
+    if s <= 0 or c < 1e-8: return y
+    for _ in range(5): q = math.sqrt(1 + c * c * u * u); u -= (.5 * (u * q + math.asinh(c * u) / c) - s) / q
+    return FOCUS + math.copysign(PLAT + u, v)
 def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False):
     """x, y, z en cm du jeu ; yaw comme dans le jeu (90 : comme sur la voie)"""
     v, f, col = charge(n); a = math.radians(yaw - 90); p, r = map(math.radians, tilt); P = v * 100 * s
     ca, sa = math.cos(p), math.sin(p); P = np.stack([P[:, 0], P[:, 1] * ca - P[:, 2] * sa, P[:, 1] * sa + P[:, 2] * ca], 1); ca, sa = math.cos(r), math.sin(r); P = np.stack([P[:, 0] * ca + P[:, 2] * sa, P[:, 1], -P[:, 0] * sa + P[:, 2] * ca], 1)
     ca, sa = math.cos(a), math.sin(a); P = np.stack([P[:, 0] * ca - P[:, 1] * sa, P[:, 0] * sa + P[:, 1] * ca, P[:, 2]], 1)
-    if rigide:
-        q = courbe(np.array([[0, y - 50, z], [0, y + 50, z]])); t = math.atan2(q[1, 0] - q[0, 0], q[1, 1] - q[0, 1]); P = np.stack([P[:, 0] * math.cos(t) + P[:, 1] * math.sin(t), P[:, 1] * math.cos(t) - P[:, 0] * math.sin(t), P[:, 2]], 1); P += q.mean(0) + (x, 0, 0)
+    if rigide is not False:
+        P[:, 1] += y - rigide; y = le_long(rigide); q = courbe(np.array([[0, y - 50, z], [0, y + 50, z]])); t = math.atan2(q[1, 0] - q[0, 0], q[1, 1] - q[0, 1]); P = np.stack([P[:, 0] * math.cos(t) + P[:, 1] * math.sin(t), P[:, 1] * math.cos(t) - P[:, 0] * math.sin(t), P[:, 2]], 1); P += q.mean(0) + (x, 0, 0)
     else: P = P + (x, y, z); P = courbe(P) if plie else P
     FAT.setdefault('v', []).append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FAT.setdefault('f', []).append((f, col))
 def sol(x, y): # ArcTrain::Ground
-    t = 2 * math.pi * x / 28; a = abs(y); r = min(1, max(0, (a - 3.2) / 5)); return -.05 + r * (.35 * math.sin(t + y * .25) + .22 * math.sin(2 * t - y * .4 + 1)) + .02 * max(0, y - 14)
-# --------------------------------------------------------------- le paysage
-REPERES = [(1, 'brique_4x8', 2, 12.5, -.5, 24, 35, 14), (6, 'brique_2x2', -6, -7.4, -.35, -12, 20, 16), (9, 'brique_1x1', 5, 7, -.3, 18, 50, -10), (11, 'brique_4x4', -4, 15, -.6, -20, 65, 12), (23, 'brique_2x2', 3, 9, -.4, 28, 10, 0), (28, 'brique_4x8', 0, 17, -1.3, 58, 80, 10), (33, 'brique_1x1', -8, -7, -.25, 10, 30, 20), (36, 'brique_4x4', 6, 11, -.3, 14, -25, -16)]
-for n in range(math.floor(N0 + .5) - 4, math.floor(N0 + .5) + 6):
-    h = n % LOOP; mid = (n - N0) * TILE; g = h - 14 if 15 <= h < 20 else 0; q = random.Random(h * 977 + 12); R = q.uniform
+    w = 2 * math.pi / 28; d = max(0, abs(y) - 3.2); k = min(1, d / 9)
+    return -.19 + .05 * math.sin(w * 3 * x + y * 1.3) * min(1, d) + k * (.28 * math.sin(w * 2 * x + y * .33) + .2 * math.sin(w * x - y * .21 + 1) + .16 * math.sin(w * 4 * x + y * .5)) + .55 * k * k * (1 if y > 0 else .3)
+# --------------------------------------------------------------- le paysage : comme LayTile (ArcTrain.cpp)
+GARE = float(os.environ['GARE']) if 'GARE' in os.environ else None # Y du milieu du quai
+for n, gorge, bord, zone in DALLES:
+    h = n % LOOP; mid = (n - N0) * TILE; q = random.Random(n * 977 + 12); R = q.uniform; C_, B_ = zone == 1, zone == 2
     put = lambda mod, al, aw, up, yaw=90., s=1., tilt=(0, 0): pose(mod, aw * M, mid + al * M, RAIL + up * M, yaw, 1.3 * s, tilt, True)
-    st = lambda mod, al, aw, up=0., *a: put(mod, al, aw, sol(al, aw) + up, *a)
-    put('desert_canyon_%d' % g if g else 'desert_sol', 0, 0, 0)
+    def st(mod, al, aw, up=0., *a):
+        if (bord and aw > 10.9) or (GARE is not None and 3 < aw < 19 and abs(mid + al * M - GARE) < 2350): return
+        put(mod, al, aw, sol(al, aw) + up, *a)
+    put('desert_canyon_%d' % gorge if gorge else 'desert_corniche_%d' % bord if bord else 'desert_sol', 0, 0, 0)
     for k in range(7): put('train_voie', (k - 3) * 4, 0, 0)
-    if g: [put('train_pont', -10.5 + 7 * k, 0, 0) for k in range(4)]; continue
-    for k in range(2): st('desert_poteau', -7 + 14 * k, 10, 0, 90 + R(-5, 5))
-    if h % 4 == 1: st('desert_vautour', 7, 10, 5.27, 180, 1.3)
-    for i in range(6):
-        a = (R(-13, 13), R(7, 24), 0, R(90, 270), R(.8, 1.25))
-        if h % 5 < 2 or i % 3 == h % 3: st('desert_cactus_%d' % (i % 3 + 1), *a)
-    for i in range(6): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), R(5.5, 30) if i < 4 else R(-9.5, -5), 0, R(0, 360), R(.35, 1.1))
-    for i in range(3):
-        loin = i == h % 3; a = (R(-9, 9), R(37, 46) if loin else R(27, 31), 0, R(0, 360), R(1.1, 1.6) if loin else R(.55, .8))
-        if loin or (h % 3 == 0 and i == (h + 1) % 3): st('desert_butte_%d' % (i + 1), *a)
-    if h % 6 == 3: st('desert_crane_vache', 4, -6.6, 0, 200, 1.2)
-    if h % 3 == 2: st('desert_virevoltant', R(-8, 8), -7 if h % 2 else 8, 0, R(0, 360), 1.1)
     for r in REPERES:
-        if r[0] == h: st(r[1], r[2], r[3], r[4], r[6], 1., (r[5], r[7]))
-def cap(d): # ArcTrain::Heading, en degrés
-    n = d / TILE; return 8 * sum(bend((i + .5) * .05 * TILE) * .05 for i in range(int(n / .05)))
-pose('desert_ciel', 0, 0, RAIL - 24 * M, 90 + cap(N0 * TILE))
+        if r[0] == h: (st if r[9] else put)(r[1], r[2], r[3], r[4], r[6] + 90, r[8], (r[5], r[7]))
+    if gorge: [put('train_pont', -10.5 + 7 * k, 0, 0) for k in range(4)]; continue
+    put('desert_avant', 0, 0, 0)
+    for k in range(2): st('desert_poteau', -7 + 14 * k, 10.8, 0, 90 + R(-5, 5))
+    if h % 7 == 1: st('desert_vautour', 7, 10.8, 5.27, 180, 1.3)
+    for i in range(12):
+        a = (R(-13, 13), R(11, 19) if i < 5 else R(18, 42), 0, R(90, 270), R(.8, 1.7 if C_ else 1.2))
+        if (i < 9 + h % 4) if C_ else i == h % 5: st('desert_cactus_%d' % (i % 3 + 1), *a)
+    for i in range(9 if B_ else 6): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), R(-16, -11) if i % 3 == 2 else R(11, 34), 0, R(0, 360), R(.35, 1.6 if B_ else 1.))
+    for i in range(12): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), (1 if i % 2 else -1) * R(4.8, 10), 0, R(0, 360), R(.1, .2))
+    for i in range(3):
+        loin = i == h % 3; al, t, k = R(-9, 9), R(0, 360), R(0, 1); m_ = 'desert_butte_%d' % (i + 1)
+        if bord: bord == 2 and loin and h % 2 == 0 and put(m_, al, 44 + 9 * k, -26.5, t, 1.5 + .5 * k)
+        elif B_: (loin or i == (h + 1) % 3) and st(m_, al, 38 + 9 * k if loin else 23 + 5 * k, 0, t, 1.4 + .6 * k if loin else .7 + .35 * k)
+        elif loin and h % 4: st(m_, al, 39 + 8 * k, 0, t, 1 + .5 * k)
+    if h % 9 == 3: st('desert_crane_vache', 4, -11.2, 0, 200, 1.5)
+    if h % 4 == 2: st('desert_virevoltant', R(-8, 8), -11 if h % 8 == 2 else 10.9, 0, R(0, 360), 1.1)
+pose('desert_ciel', 0, FOCUS, RAIL - 24 * M, 90 + CAP)
 # --------------------------------------------------------------- le train
-TOP = [0, 215, 380, 0, 130, 380]; LONG = [910, 910, 1092, 910, 910, 1092]; NOMS = ['wagon_plat', 'citerne', 'voiture_fermee', 'wagon_plat', 'wagon_foin', 'wagon_prison']
-for i in range(6): pose('train_' + NOMS[i], 0, REAR[i] + LONG[i] / 2, RAIL)
-for i in range(1, 6): pose('train_passerelle', 0, REAR[i] - 45, min(TOP[i - 1], TOP[i]))
-for mod, top, d, l, z in (('_2', REAR[1], 1, 290, 0), ('_3', REAR[2], 1, 215, 215), ('', REAR[2] + 1092, -1, 480, 0), ('_4', REAR[4], 1, 180, 0), ('_5', REAR[5], 1, 325, 130)): pose('train_rampe' + mod, 185, top - d * l / 2, z, d * 90)
-pose('train_tender', 0, HALF + 312, RAIL, rigide=True); pose('train_locomotive', 0, HALF + 949, RAIL, rigide=True)
-pose('train_coffre_fort', -190, REAR[3] + 45, 0, 152, 1.); pose('train_levier', 262, HALF - 62, 380, 180, 1.); pose('train_dynamite', 255, -HALF + 90, 0, 180, 1.)
+for i, (n, rear, long_, top, etage, _) in enumerate(WAGONS):
+    c = rear + long_ / 2; pose(n, 0, c, RAIL, rigide=c)
+    if i:
+        a = WAGONS[i - 1]; pose('train_passerelle', 0, rear - 45, min(a[3], top), rigide=c)
+        if (etage or top > 300) and (a[4] or a[3] > 300) and (etage or a[4]): pose('train_passerelle', 230, rear - 45, 380, s=.75, rigide=c)
+for n, x, y, z, d, haut in RAMPES: c = min((r + l / 2 for _, r, l, *_ in WAGONS), key=lambda c: abs(c - y)); pose(n, x, y, z, d * 90, rigide=c)
+pose('train_tender', 0, TENDER, RAIL, rigide=TENDER); pose('train_locomotive', 0, LOCO, RAIL, rigide=LOCO)
+pose('train_coffre_fort', LEV[3], COFFRE, 0, 152, 1.); pose('train_levier', LEV[0], LEV[1], LEV[2], 180, 1., rigide=HALF - 455); pose('train_dynamite', -400, -HALF + 90, 0, 180, 1.)
+if GARE is not None: pose('gare_quai', 520, GARE, RAIL); pose('gare_maison', 520 + 1000 + 30, GARE, 0, 90, 1.3); pose('gare_annonce', 520 + 190, GARE + 3600, RAIL, 90, 1.3)
 q = random.Random(5)
-for n, x, dy, k in (('guerrier', 0, 0, 0), ('mage', -120, -190, 0), ('bandit_revolver', -60, 420, 180), ('bandit_fusil', 120, 640, 180), ('bandit_dynamite', -100, -560, 0)):
-    y = HY + dy; i = max(j for j in range(6) if y >= REAR[j] - 1) if y > REAR[0] else 0
-    try: pose(n, x, y, TOP[i], 90 + k, 1.)
+for n, x, dy, k in (('guerrier', 0, 0, 0), ('mage', -220, -190, 0), ('bandit_revolver', -160, 420, 180), ('bandit_fusil', 320, 640, 180), ('bandit_dynamite', -200, -560, 0)):
+    y = HY + dy; w = max([w for w in WAGONS if y >= w[1] - 1] or WAGONS[:1], key=lambda w: w[1]); z = w[3] or (380 if w[4] and x > -60 and HZ > 300 else 0)
+    try: pose(n, x, y, z, 90 + k, 1.)
     except StopIteration: print('pas de', n)
 k = 0; F = []; C = []
 for v, (f, col) in zip(FAT['v'], FAT['f']): F.append(f + k); C.append(col); k += len(v)
@@ -91,6 +100,11 @@ bpy.context.collection.objects.link(D.objects.new('monde', me)); print('triangle
 l = bpy.data.lights.new('s', 'SUN'); l.color = lin('#ffc890'); l.energy = 4.2; l.angle = .05; o = bpy.data.objects.new('s', l); bpy.context.collection.objects.link(o); az = math.radians(35 + 24 * WAY); el = math.radians(48)
 o.rotation_euler = Vector((-math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
 e = [float(x) / 100 for x in subprocess.run(['/tmp/cam', '0', str(HY), str(HZ), str(PITCH)] + os.environ.get('CADRE', '1400 .8').split(), capture_output=True, text=True).stdout.split()]; p = math.radians(PITCH)
-cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55); cam.data.clip_end = 900
+
+if 'LOIN' in os.environ: # le plan d'ouverture, ou un œil au choix : LOIN=1 ou LOIN="x y z lacet inclinaison"
+    ex, ey, ez, la, inc = map(float, OEIL if os.environ['LOIN'] == '1' else os.environ['LOIN'].split()); la, inc = math.radians(la), math.radians(inc)
+    cam = camera((ey / 100, ex / 100, ez / 100), (ey / 100 + 10 * math.sin(la) * math.cos(inc), ex / 100 + 10 * math.cos(la) * math.cos(inc), ez / 100 - 10 * math.sin(inc)), fov=55)
+else: cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55)
+cam.data.clip_end = 900
 brume = bpy.context.scene.world
 render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#8a7ab0', ambs=.75)

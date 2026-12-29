@@ -50,7 +50,8 @@ namespace ArcTrain
 	constexpr float Front(int N) { return Train[N - 1].Rear + Train[N - 1].Long; }
 	/** Le wagon à cet endroit, de 0 à Cars - 1 (entre deux : celui de derrière). */
 	inline int CarAt(float Y) { int I = 0; while (I + 1 < Cars && Y >= Train[I + 1].Rear) ++I; return I; }
-	constexpr float TenderY = HalfLong + 2.4f * Metre, LocoY = HalfLong + 7.3f * Metre;
+	constexpr float TenderY = HalfLong + 3.f * Metre, LocoY = HalfLong + 9.9f * Metre; // agrandis 1,4 fois (GRANDE dans train.py)
+	constexpr float LocoSize = 1.4f;
 
 	/** Rampe d'un dessus à l'autre. X : son axe ; TopY : où elle touche le wagon le plus haut ; Dir : vers où elle monte. */
 	constexpr float RampHalf = 140.f, RampX = HalfWide - RampHalf;
@@ -113,11 +114,20 @@ namespace ArcTrain
 
 	// ----- Le parcours : des dalles de 28 m de modèle. Dalle 0 : là où est le milieu du train au départ -----
 	constexpr float Tile = 28.f * Metre;
-	constexpr int Loop = 40;                      // puis le même voyage recommence
-	constexpr int CanyonAt = 15, CanyonLong = 5;  // le pont traverse ces dalles
+	constexpr int Loop = 120;                     // 2 min 40 de voyage à vitesse de croisière, puis les mêmes lieux reviennent, garnis autrement
+	constexpr int CanyonAt = 44, CanyonLong = 5;  // le pont traverse ces dalles
+	constexpr float StartAt = 2.5f * 28.f * Metre; // le train part d'ici, dans une courbe : le plan d'ouverture le montre en entier
 	inline int Wrap(long long N) { return int(((N % Loop) + Loop) % Loop); }
 	/** 0 : désert ; 1 à 5 : la dalle du canyon. */
 	inline int Canyon(long long N) { const int K = Wrap(N) - CanyonAt; return K >= 0 && K < CanyonLong ? K + 1 : 0; }
+	/** Ce qu'on traverse. Corniche : le canyon longe la voie, du côté du fond. */
+	enum class EZone : unsigned char { Plaine, Cactus, Buttes, Corniche, Pont };
+	struct FZone { int From; EZone Zone; }; // jusqu'à la suivante
+	constexpr FZone Zones[] = { { 0, EZone::Plaine }, { 8, EZone::Cactus }, { 19, EZone::Corniche }, { 31, EZone::Buttes }, { CanyonAt, EZone::Pont }, { CanyonAt + CanyonLong, EZone::Plaine },
+		{ 60, EZone::Buttes }, { 68, EZone::Cactus }, { 81, EZone::Corniche }, { 97, EZone::Plaine }, { 107, EZone::Buttes }, { 117, EZone::Plaine } };
+	inline EZone ZoneOf(long long N) { const int K = Wrap(N); EZone Z = EZone::Plaine; for (const FZone& F : Zones) if (K >= F.From) Z = F.Zone; return Z; }
+	/** 0 : pas de corniche ; 1 : elle commence sur cette dalle ; 2 : elle continue ; 3 : elle finit. */
+	inline int Ledge(long long N) { return ZoneOf(N) != EZone::Corniche ? 0 : ZoneOf(N - 1) != EZone::Corniche ? 1 : ZoneOf(N + 1) != EZone::Corniche ? 3 : 2; }
 	/** Un cavalier ou un chariot a-t-il de la terre à côté du train, près de Focus (le Y du groupe), ici et sur les Ahead cm à venir ? */
 	inline bool HasLanes(double Dist, float Ahead, float Focus = 0.f)
 	{
@@ -126,7 +136,7 @@ namespace ArcTrain
 		return true;
 	}
 	struct FTurn { float From, To, Way; };
-	constexpr FTurn Turns[] = { { 3.5f, 11.f, 1.f }, { 21.f, 27.f, -0.7f }, { 29.f, 38.f, 1.f } };
+	constexpr FTurn Turns[] = { { 0.5f, 10.f, 0.6f }, { 20.f, 30.f, -0.6f }, { 33.f, 42.f, 1.f }, { 51.f, 60.f, -0.8f }, { 62.f, 70.f, 0.9f }, { 74.f, 82.f, -1.f }, { 86.f, 96.f, 0.7f }, { 99.f, 108.f, -0.8f }, { 110.f, 118.f, 1.f } };
 	/** Courbe de la voie, de -1 (à droite) à 1 (à gauche, vers le fond de l'image). Le pont est droit. */
 	inline float Bend(double Dist)
 	{
@@ -137,6 +147,16 @@ namespace ArcTrain
 			return T.Way * K * K * (3.f - 2.f * K);
 		}
 		return 0.f;
+	}
+	/** Peut-on s'arrêter en gare ici (milieu du quai) ? Voie droite, et de la terre derrière le quai. */
+	inline bool CanStop(double At)
+	{
+		for (double K = -0.8; K < 0.85; K += 0.2)
+		{
+			const EZone Z = ZoneOf((long long)std::floor(At / Tile + K + 0.5));
+			if (Bend(At + K * Tile) != 0.f || Z == EZone::Corniche || Z == EZone::Pont) return false;
+		}
+		return true;
 	}
 	/** Cap du train, en degrés, depuis le départ : le bout du monde tourne d'autant. */
 	constexpr float HeadingTile = 8.f; // par dalle de virage franc
@@ -175,12 +195,24 @@ namespace ArcTrain
 		Y -= V * Lag;
 	}
 
-	/** Ce qu'on croise une fois par voyage : les briques d'un enfant géant, perdues dans le sable. Along, Away, Up : en mètres de modèle. */
-	struct FLandmark { int Tile; const char* Model; float Along, Away, Up, Pitch, Yaw, Roll; };
+	/** Le long d'une voie qui tourne, les wagons gardent leur écart : où est, en Y, celui qui est à S cm du groupe en suivant les rails ? */
+	inline float AlongCurve(float Way, float Y, float Focus, float Plat)
+	{
+		const float V = Y - Focus, S = std::fabs(V) - Plat, C = std::fabs(Way) * BendMax;
+		if (S <= 0.f || C < 1e-8f) return Y;
+		float U = S;
+		for (int i = 0; i < 4; ++i) { const float Q = std::sqrt(1.f + C * C * U * U); U -= (0.5f * (U * Q + std::asinh(C * U) / C) - S) / Q; }
+		return Focus + (V > 0.f ? 1.f : -1.f) * (Plat + U);
+	}
+
+	/** Ce qu'on croise une fois par voyage. Along, Away, Up : en mètres de modèle ; bOnGround : Up part de la terre, sinon du rail.
+	 *  Les briques sont rares et presque enfouies : on doit pouvoir faire le voyage sans les remarquer. */
+	struct FLandmark { int Tile; const char* Model; float Along, Away, Up, Pitch, Yaw, Roll; float Scale; bool bOnGround; };
 	constexpr FLandmark Landmarks[] = {
-		{ 1, "brique_4x8", 2.f, 12.5f, -0.5f, 24.f, 35.f, 14.f }, { 6, "brique_2x2", -6.f, -7.4f, -0.35f, -12.f, 20.f, 16.f }, { 9, "brique_1x1", 5.f, 7.f, -0.3f, 18.f, 50.f, -10.f },
-		{ 11, "brique_4x4", -4.f, 15.f, -0.6f, -20.f, 65.f, 12.f }, { 23, "brique_2x2", 3.f, 9.f, -0.4f, 28.f, 10.f, 0.f }, { 28, "brique_4x8", 0.f, 17.f, -1.3f, 58.f, 80.f, 10.f },
-		{ 33, "brique_1x1", -8.f, -7.f, -0.25f, 10.f, 30.f, 20.f }, { 36, "brique_4x4", 6.f, 11.f, -0.3f, 14.f, -25.f, -16.f } };
+		{ 5, "desert_eolienne", 3.f, 19.f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 77.f, -9.5f, 62.f, 20.f, 12.f, 1.4f, false },
+		{ 35, "desert_arche", 0.f, 27.f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 20.f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 25.f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
+		{ 65, "desert_arche", 4.f, 36.f, -0.4f, 0.f, 70.f, 0.f, 1.35f, true }, { 78, "brique_4x4", -5.f, 31.f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
+		{ 104, "desert_carcasse", 5.f, 33.f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 30.f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };
 
 	/** Hauteur de la terre au-dessus du rail, en mètres de modèle : la même formule que desert_sol (Art/source/train.py).
 	 *  Along : le long de la voie depuis le milieu d'une dalle ; Away : vers le fond. */
@@ -191,6 +223,16 @@ namespace ArcTrain
 			+ K * (0.28f * std::sin(W * 2 * Along + Away * 0.33f) + 0.2f * std::sin(W * Along - Away * 0.21f + 1) + 0.16f * std::sin(W * 4 * Along + Away * 0.5f))
 			+ 0.55f * K * K * (Away > 0 ? 1.f : 0.3f);
 	}
+
+	// ----- Le plan d'ouverture : de loin, tout le train dans sa courbe, puis la caméra revient sur les héros -----
+	constexpr float OpenHold = 4.6f, OpenBack = 2.6f; // secondes
+	/** 1 : plan éloigné ; 0 : vue du jeu. Since : depuis que le train est parti. */
+	inline float Opening(double Since)
+	{
+		const float K = 1.f - float(std::fmin(1.0, std::fmax(0.0, (Since - OpenHold) / OpenBack)));
+		return Since < 0.0 ? 1.f : K * K * (3.f - 2.f * K);
+	}
+	constexpr float OpenX = -4200.f, OpenY = -9000.f, OpenZ = 2300.f, OpenYaw = 52.f, OpenPitch = 12.f; // l'oeil : près de la queue, il regarde vers l'avant
 
 	// ----- Les panneaux au-dessus des toits -----
 	constexpr float SignEvery = 9.f * Speed, SignSpread = 2.2f * Speed; // un toutes les 9 s environ à vitesse de croisière

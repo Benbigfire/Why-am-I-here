@@ -1,5 +1,6 @@
 #include "ArcMapCore.h"
 #include "ArcIntroCore.h"
+#include "ArcTrainCore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -901,6 +902,7 @@ namespace ArcMap
 
 	int FMap::RoomAt(float X, float Y) const
 	{
+		if (Kind == EKind::Train) return 0;
 		if (X < Box[0].X0) return Y < Box[0].Y1 ? 1 : 2;
 		if (X < Box[0].X1) return Y < Box[0].Y1 ? 0 : 3;
 		return Y < Box[BossRoom].Y0 ? StairRoom : BossRoom;
@@ -941,7 +943,13 @@ namespace ArcMap
 			const float Dx = X - P.Foot.X, Dy = Y - P.Foot.Y, T = Dx * P.Dir.X + Dy * P.Dir.Y;
 			if (T > 0 && T < P.Len + (P.Flat > 0 ? P.Flat : WallT + 1) && std::abs(Dy * P.Dir.X - Dx * P.Dir.Y) < P.Side) return P.Z0 + (P.Z1 - P.Z0) * std::min(1.f, T / P.Len);
 		}
-		return RoomZ(RoomAt(X, Y));
+		return LevelAt(X, Y);
+	}
+
+	float FMap::LevelAt(float X, float Y) const
+	{
+		if (Kind == EKind::Train) for (const FRect& R : Ground) if (Y < R.Y1) return R.Z; // d'arrière en avant : plancher, toit, plancher, toit
+		return Kind == EKind::Train ? Ground.back().Z : RoomZ(RoomAt(X, Y));
 	}
 
 	ECell FMap::At(float X, float Y) const
@@ -999,13 +1007,61 @@ namespace ArcMap
 		return true;
 	}
 
+	/** L'attaque du train : rien au hasard, le plan est toujours le même. */
+	static void PlanTrain(FMap& M)
+	{
+		using namespace ArcTrain;
+		M.Kind = EKind::Train;
+		M.Hx = HalfWide; M.Hy = HalfLong;
+		for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j)
+		{
+			const FPt P = Mid(i, j);
+			M.Cells[i][j] = std::abs(P.X) < HalfWide + Cell * 0.5f && std::abs(P.Y) < HalfLong + Cell * 0.5f ? ECell::Sol : ECell::Vide; // At coupe au bord exact
+		}
+		const FRect All{ -HalfWide, HalfWide, -HalfLong, HalfLong, 0 };
+		for (FRect& B : M.Box) B = All;
+		M.Ground = { { -HalfWide, HalfWide, -HalfLong, Coach1, 0 }, { -HalfWide, HalfWide, Coach1, Coach1 + Coach, RoofZ },
+			{ -HalfWide, HalfWide, Coach1 + Coach, Coach2, 0 }, { -HalfWide, HalfWide, Coach2, HalfLong, RoofZ } };
+		for (const FRise& R : Rises)
+		{
+			M.Ramps.push_back({ { RampX, R.FootY }, { 0, R.Dir }, RampLong, RampHalf, 0, RoofZ, 2.f });
+			const float Top = R.FootY + R.Dir * RampLong, Side = RampX - RampHalf;
+			// pour les chemins seulement : on ne monte que par la rampe. Un héros, lui, peut sauter du toit (ArcArena ne pose pas ces murs)
+			M.Inner.push_back({ { Side, R.FootY }, { Side, Top }, 6.f, 0.f, 0.f });
+			M.Inner.push_back({ { -HalfWide, Top }, { Side, Top }, 6.f, 0.f, 0.f });
+		}
+		// le vide autour : une barrière qui n'arrête que les personnages
+		for (int s = -1; s <= 1; s += 2)
+		{
+			M.Rim.push_back({ { s * (HalfWide + WallT), 0 }, 0, 60, 2 * HalfLong + 4 * WallT, 0, 0, false });
+			M.Rim.push_back({ { 0, s * (HalfLong + WallT) }, 90, 60, 2 * HalfWide + 4 * WallT, 0, 0, false });
+		}
+		M.Posts.push_back({ VaultX, VaultY, VaultR, 100 }); // le coffre-fort : on tire par-dessus
+		M.Posts.push_back({ 255, FlatA + 90, 60, 100 });    // une caisse de dynamite à la queue du train
+
+		const FPt In{ 0, FlatA + 330 };
+		for (FPt& P : M.Enter) P = In;
+		for (FPt& P : M.Prize) P = { -120, VaultY };
+		for (FGate& G : M.Gates) { G.P = { HalfWide, VaultY }; G.Yaw = 180; G.Z = 0; G.Front = { -120, VaultY }; }
+		M.Hero = In;
+		M.Loot = M.Chest = M.Stairs = M.Exit = M.Boss = M.Pool = { -120, VaultY };
+		for (const FPt& P : { FPt{ -100, FlatB + 420 }, FPt{ 0, Coach1 + 300 }, FPt{ 0, Coach1 + Coach - 250 }, FPt{ -120, FlatC + 250 }, FPt{ -120, FlatC + 700 }, FPt{ -100, FlatD + 380 },
+			FPt{ -150, FlatD + 800 }, FPt{ 0, Coach2 + 300 }, FPt{ 0, Coach2 + Coach - 250 } }) M.Spawns.push_back(P);
+	}
+
 	void Generate(FMap& Out, unsigned Seed, int Floor)
 	{
+		if (KindOf(Floor) == EKind::Train)
+		{
+			Out = FMap();
+			PlanTrain(Out);
+			return;
+		}
 		// On retire au sort jusqu'à une map qui passe toutes les règles : jamais une map douteuse en jeu.
 		for (unsigned Try = 0;; ++Try)
 		{
 			Out = FMap();
-			Out.Kind = EKind((std::max(1, Floor) - 1) % Floors);
+			Out.Kind = KindOf(Floor);
 			FBuilder B(Out, Seed * 7919u + unsigned(Floor) * 104729u + Try * 31u);
 			B.Plan();
 			if (B.bLost) continue;

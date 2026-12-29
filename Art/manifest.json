@@ -960,7 +960,7 @@
   },
   {
    "fichier": "decor/dalle_2.glb",
-   "triangles_affiches": 400,
+   "triangles_affiches": 1100,
    "hauteur_totale_m": 0.04,
    "objets": [
     {
@@ -976,7 +976,7 @@
       0.0,
       0.0
      ],
-     "triangles": 400,
+     "triangles": 1100,
      "visible_au_depart": true
     }
    ]

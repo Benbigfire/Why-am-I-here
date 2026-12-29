@@ -5,7 +5,11 @@ def dalle(i=0):
     r=base('d'); R.seed(20+i); w=[1.,1.,.96][i]
     box((0,0,-.1),(w*.97,.97,.2),mat(SC[i],.9),r.body,bevel=.045,wob=.05,sub=1)
     if i==2: tube([(-.3,-.45,.01),(-.1,-.1,.015),(-.18,.12,.015),(.1,.42,.01)],.014,void(),r.body)
-    if i==1: sph((.28,-.25,0),(.2,.15,.04),mat('#4a6a3a',.95),r.body,wob=.05)
+    if i==1:  # de la mousse en petits coussins, serrés sur le bord qui touche l'eau, plus rares vers le milieu
+        V=[mat(c,.95) for c in('#2f4a2c','#3d5a33','#4a683a')]
+        for k in range(26):
+            x=-.46+.92*(k+R.uniform(.1,.9))/26; e=R.random()**2.2*(.34 if x<.05 else .16); s=R.uniform(.035,.07)*(1.15-e)
+            sph((x,-.46+e,-.005),(s*R.uniform(1.,1.5),s*R.uniform(.8,1.2),s*.55),V[k%3],r.body,wob=.02,seg=10)
     return r
 def pilier():
     r=base('p'); R.seed(5); b=r.body; box((0,0,.17),(1.15,1.15,.34),mat(SC[2],.9),b,bevel=.07,wob=.05); z=.34
@@ -227,7 +231,7 @@ def herse():
 DECOR={'dalle_1':lambda:dalle(0),'dalle_2':lambda:dalle(1),'dalle_3':lambda:dalle(2),'pilier':pilier,'pilier_casse':pilier_casse,'brasero':brasero,'crane':crane,'tas_de_cranes':tas_de_cranes,'os':os_,'champignons':champignons,'bougies':bougies,'caisse':caisse,'pot':pot,'mur':mur,'planche':planche,'banniere':banniere,
  'mur_fenetre':mur_fenetre,'porte':porte,'tableau_1':tableau_1,'tableau_2':tableau_2,'tableau_3':tableau_3,'arche':arche,'bouche':bouche,'grille_eau':grille_eau,'fontaine':fontaine,'palissade':palissade,'tas_d_or':tas_d_or,'tombe':tombe,'enclume':enclume,'tapis':tapis,
  'pave_1':lambda:pave(0),'pave_2':lambda:pave(1),'pave_3':lambda:pave(2),'pave_4':lambda:pave(3),'bombe_puante':bombe_puante,'pot_chocolat':pot_chocolat,'marche':marche,'herse':herse}
-BUDD={'dalle_1':300,'dalle_2':400,'dalle_3':400,'pilier':1500,'pilier_casse':1500,'brasero':1800,'crane':1200,'tas_de_cranes':3000,'os':250,'champignons':1500,'bougies':900,'caisse':900,'pot':700,'mur':1500,'planche':200,'banniere':1400,
+BUDD={'dalle_1':300,'dalle_2':1100,'dalle_3':400,'pilier':1500,'pilier_casse':1500,'brasero':1800,'crane':1200,'tas_de_cranes':3000,'os':250,'champignons':1500,'bougies':900,'caisse':900,'pot':700,'mur':1500,'planche':200,'banniere':1400,
  'mur_fenetre':1900,'porte':1800,'tableau_1':1300,'tableau_2':1000,'tableau_3':1500,'arche':2200,'bouche':1700,'grille_eau':2000,'fontaine':3800,'palissade':1300,'tas_d_or':2200,'tombe':1300,'enclume':1200,'tapis':900,'pave_1':420,'pave_2':420,'pave_3':420,'pave_4':420,'bombe_puante':1200,'pot_chocolat':1500,'marche':300,'herse':1800}
 from meubles import MEUBLES,BUDGETS
 DECOR.update(MEUBLES); BUDD.update(BUDGETS)

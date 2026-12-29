@@ -86,6 +86,8 @@ public:
 
 	/** Hauteur visuelle pour les barres de vie et les textes. */
 	virtual float GetVisualHeight() const;
+	/** Où poser la barre de vie. ScreenUp : la direction du monde qui monte à l'écran. */
+	virtual FVector GetBarPoint(const FVector& ScreenUp) const { return GetActorLocation() + FVector(0, 0, GetVisualHeight() * 0.55f + 20.f); }
 	/** Couleur des morceaux de pâte qu'un coup lui arrache. */
 	virtual FLinearColor HitClay() const { return FLinearColor(0.8f, 0.6f, 0.45f); }
 	FVector GetCenter() const;

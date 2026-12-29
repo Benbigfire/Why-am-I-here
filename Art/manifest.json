@@ -24271,7 +24271,7 @@
   },
   {
    "fichier": "decor/desert_sol.glb",
-   "triangles_affiches": 5200,
+   "triangles_affiches": 5600,
    "hauteur_totale_m": 0.94,
    "objets": [
     {
@@ -24287,7 +24287,7 @@
       0.0,
       0.0
      ],
-     "triangles": 5200,
+     "triangles": 5600,
      "visible_au_depart": true
     }
    ]
@@ -25324,7 +25324,7 @@
   },
   {
    "fichier": "decor/desert_canyon_1.glb",
-   "triangles_affiches": 1904,
+   "triangles_affiches": 2040,
    "hauteur_totale_m": 0.92,
    "objets": [
     {
@@ -25340,14 +25340,14 @@
       0.0,
       0.0
      ],
-     "triangles": 1904,
+     "triangles": 2040,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_2.glb",
-   "triangles_affiches": 1568,
+   "triangles_affiches": 1680,
    "hauteur_totale_m": 0.91,
    "objets": [
     {
@@ -25363,14 +25363,14 @@
       0.0,
       0.0
      ],
-     "triangles": 1568,
+     "triangles": 1680,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_3.glb",
-   "triangles_affiches": 1264,
+   "triangles_affiches": 1332,
    "hauteur_totale_m": -25.2,
    "objets": [
     {
@@ -25386,15 +25386,15 @@
       0.0,
       0.0
      ],
-     "triangles": 1264,
+     "triangles": 1332,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_4.glb",
-   "triangles_affiches": 1568,
-   "hauteur_totale_m": 0.84,
+   "triangles_affiches": 1680,
+   "hauteur_totale_m": 0.54,
    "objets": [
     {
      "nom": "corps",
@@ -25409,15 +25409,15 @@
       0.0,
       0.0
      ],
-     "triangles": 1568,
+     "triangles": 1680,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_5.glb",
-   "triangles_affiches": 1904,
-   "hauteur_totale_m": 0.92,
+   "triangles_affiches": 2040,
+   "hauteur_totale_m": 0.87,
    "objets": [
     {
      "nom": "corps",
@@ -25432,7 +25432,7 @@
       0.0,
       0.0
      ],
-     "triangles": 1904,
+     "triangles": 2040,
      "visible_au_depart": true
     }
    ]
@@ -26040,6 +26040,29 @@
       0.3
      ],
      "triangles": 582,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/desert_ciel.glb",
+   "triangles_affiches": 3168,
+   "hauteur_totale_m": 120.0,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3168,
      "visible_au_depart": true
     }
    ]

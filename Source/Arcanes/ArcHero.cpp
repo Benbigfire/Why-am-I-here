@@ -406,6 +406,7 @@ void AArcHero::UpdateView(float Dt)
 	// la molette rapproche la caméra du héros ; par défaut, on voit toute la salle
 	const FVector Me(GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	CameraArm->SetWorldLocation(FMath::Lerp(RoomView.Center, Me, ZoomIn));
+	CameraArm->SetRelativeRotation(RoomView.Turned());
 	CameraArm->TargetArmLength = FMath::Lerp(RoomView.Dist, 1600.f, ZoomIn);
 	// la secousse garde sa taille à l'écran, quel que soit le recul
 	const float Far = CameraArm->TargetArmLength / 2000.f;

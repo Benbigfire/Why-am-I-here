@@ -82,11 +82,11 @@ namespace ArcTrain
 		for (long long N = A; N <= B; ++N) if (Canyon(N)) return false;
 		return true;
 	}
+	struct FTurn { float From, To, Way; };
+	constexpr FTurn Turns[] = { { 3.5f, 11.f, 1.f }, { 21.f, 27.f, -0.7f }, { 29.f, 38.f, 1.f } };
 	/** Courbe de la voie, de -1 (à droite) à 1 (à gauche, vers le fond de l'image). Le pont est droit. */
 	inline float Bend(double Dist)
 	{
-		struct FTurn { float From, To, Way; };
-		constexpr FTurn Turns[] = { { 3.5f, 11.f, 1.f }, { 21.f, 27.f, -0.7f }, { 29.f, 38.f, 1.f } };
 		const double N = Dist / Tile, At = N - Loop * std::floor(N / Loop);
 		for (const FTurn& T : Turns) if (At > T.From && At < T.To)
 		{
@@ -95,6 +95,31 @@ namespace ArcTrain
 		}
 		return 0.f;
 	}
+	/** Cap du train, en degrés, depuis le départ : le bout du monde tourne d'autant. */
+	constexpr float HeadingTile = 8.f; // par dalle de virage franc
+	inline float Heading(double Dist)
+	{
+		const double Trip = std::floor(Dist / (Tile * Loop)), At = Dist / Tile - Trip * Loop;
+		double Sum = 0.0, All = 0.0;
+		for (const FTurn& T : Turns)
+		{
+			const double Long = T.To - T.From, S = std::fmin(std::fmax(At - T.From, 0.0), Long);
+			auto Rise = [](double D) { const double K = std::fmin(D, 2.0) / 2.0; return 2.0 * (K * K * K - 0.5 * K * K * K * K) + std::fmax(0.0, D - 2.0); }; // l'aire sous la montée, puis le plein virage
+			const double Out = S > Long - 2.0 ? Rise(S) - (S - (Long - 2.0)) + (1.0 - Rise(Long - S)) : Rise(S);
+			Sum += T.Way * Out;
+			All += T.Way * (Long - 2.0);
+		}
+		return float(std::fmod(HeadingTile * (Trip * All + Sum), 360.0));
+	}
+	/** 1 au milieu du pont, 0 ailleurs, sans à-coup. */
+	inline float OnBridge(double Dist)
+	{
+		const double N = Dist / Tile, At = N - Loop * std::floor(N / Loop);
+		const float K = float(std::fmin(1.0, std::fmax(0.0, std::fmin((At - (CanyonAt - 1.4)) / 1.6, (CanyonAt + CanyonLong - At) / 1.6))));
+		return K * K * (3.f - 2.f * K);
+	}
+	// La vue à bord : plus rasante que dans la tour, pour voir l'horizon. Edge : où est le bas du train à l'image (0 milieu, 1 bord)
+	constexpr float ViewPitch = 21.f, ViewBridge = 18.f, ViewEdge = 0.8f, ViewEdgeBridge = 0.55f;
 	// Les wagons où l'on marche restent droits : la voie se courbe devant et derrière eux, la locomotive la suit, et le lointain
 	// défile moins vite que le premier plan, comme dans un vrai virage. Les mêmes calculs sont dans la matière M_Desert.
 	constexpr float BendMax = 1.f / 5200.f, BendFrom = HalfLong - 150.f, LagMax = 1.f / 16000.f, LagNear = -1500.f, LagFar = 6000.f;

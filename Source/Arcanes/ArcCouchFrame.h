@@ -92,6 +92,22 @@ namespace ArcCouchFrame
 		return F;
 	}
 
+	/** Glisse la vue pour que le plus bas de ces points soit à Edge (0 : milieu, 1 : bord) sous le milieu de l'image : le reste va au paysage, derrière. */
+	inline FFrame Lower(FFrame F, const FPoint* P, int N, float Aspect, float Edge, FAngle View = {})
+	{
+		const float A = Rad(View.Pitch), S = std::sin(A), C = std::cos(A), T = Edge * std::tan(Rad(FovDeg) * 0.5f) / Aspect;
+		float X = 1e9f;
+		for (int i = 0; i < N; ++i)
+		{
+			const FPoint Q = Turn(P[i], View.Yaw);
+			const float DZ = Q.Z - F.Center.Z;
+			X = std::fmin(X, Q.X + (T * (F.Dist - DZ * S) + DZ * C) / (S + T * C));
+		}
+		const FPoint Back = Turn({ N > 0 ? X : F.Center.X, Turn(F.Center, View.Yaw).Y, F.Center.Z }, -View.Yaw);
+		F.Center.X = Back.X; F.Center.Y = Back.Y;
+		return F;
+	}
+
 	/** Room, avancée vers le groupe. Deux vues de même angle qui montrent un héros le montrent aussi partout entre elles. */
 	inline FFrame Near(const FFrame& Room, const FPoint* Heroes, int N, float Aspect, FAngle View = {})
 	{

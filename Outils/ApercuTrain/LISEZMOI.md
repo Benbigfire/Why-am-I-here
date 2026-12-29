@@ -11,3 +11,7 @@ Les modèles et leur export sont dans `Art/source/train.py` (`Art/decor/train_*.
 Repères : dessus du rail à z = 0, plancher à 1,3 m, toit à 4,6 m, bas des panneaux à 5,45 m. Un bandit debout sur le toit est frappé, un héros accroupi passe dessous.
 Morceaux animables : `roue_*`, `motrice_*`, `porteuse_*` (tournent autour de l'essieu), `bielle_g/d`, `cloche`, `lanterne_*`, `mecanicien`, `volant` du coffre, `enseigne` des panneaux, et `toit` de la voiture (à effacer quand un héros est dessous).
 Après un import dans Unreal, relancer `Art/alleger.py`.
+
+## voyage.py : le train vu par la caméra du jeu
+`g++ -I../../Source/Arcanes camera.cpp -o /tmp/cam`, puis `CADRE="1400 .8" python3 voyage.py image.png 8 2900 380 21` : dalle 8 du parcours (en plein virage), héros à Y = 2900 sur un toit (Z = 380), caméra inclinée de 21 degrés.
+Sur le pont (dalles 15 à 19) : `CADRE="1450 .55"` et 18 degrés. Le parcours, la vue et les briques se règlent dans `ArcTrainCore.h` ; voyage.py en recopie les nombres.

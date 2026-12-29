@@ -123,6 +123,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Land;
 
+	/** Le bout du monde : ciel et mesas lointaines. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Rim;
+
 	/** Un lot par modèle ; chaque dalle y a ses places réservées, remplies à neuf quand elle arrive devant. */
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Lots;

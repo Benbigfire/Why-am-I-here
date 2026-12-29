@@ -87,6 +87,15 @@ int main()
 		if (ArcTrain::Canyon((long long)std::floor(N + 0.5))) Check(B == 0.f, "le pont tourne");
 		Jerk = std::fmax(Jerk, std::fabs(B - Last)); Last = B;
 	}
+	double Sum = 0; float Off = 0;
+	for (double N = 0; N < 2 * ArcTrain::Loop; N += 0.001)
+	{
+		Off = std::fmax(Off, std::fabs(std::remainder(float(Sum) - ArcTrain::Heading(N * ArcTrain::Tile), 360.f)));
+		Sum += ArcTrain::Bend((N + 0.0005) * ArcTrain::Tile) * ArcTrain::HeadingTile * 0.001;
+	}
+	printf("cap : %.1f degres par voyage, ecart de calcul %.3f\n", Sum / 2, Off);
+	Check(Off < 0.1f, "le cap ne suit pas la courbe");
+	Check(ArcTrain::OnBridge((ArcTrain::CanyonAt + 2) * ArcTrain::Tile) == 1.f && ArcTrain::OnBridge(5 * ArcTrain::Tile) == 0.f, "vue du pont");
 	Check(Jerk < 0.01f, "la voie se casse au lieu de tourner");
 	printf(Bad ? "%d fautes\n" : "tout est bon\n", Bad);
 	return Bad != 0;

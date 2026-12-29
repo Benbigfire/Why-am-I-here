@@ -47,6 +47,11 @@ UArcTrain* UArcTrain::Build(AActor* Arena, int32 Seed)
 	T->Sun = Arena->FindComponentByClass<UDirectionalLightComponent>();
 	if (T->Sun) T->SunYaw = float(T->Sun->GetRelativeRotation().Yaw);
 	T->BuildCars();
+	T->Rim = T->Hook(T, FVector(0, 0, ArcTrain::RailZ - 24.f * ArcTrain::Metre), 0.f); // l'horizon est plus bas que la voie : elle longe un plateau
+	if (UArcModel* Sky = UArcModel::Build(Arena, T->Rim, TEXT("desert_ciel"), ArcTrain::Size))
+	{
+		if (UStaticMeshComponent* Ring = Sky->Piece(TEXT("corps"))) Ring->SetCastShadow(false); // il cacherait le soleil
+	}
 	T->MoveLand(Drive(Arena).DistAt(Arc::Now(Arena)));
 	if (!T->Lots.Contains(TEXT("desert_sol"))) Arc::AddPart(Arena, T, TEXT("Cube"), FVector(2000, 0, ArcTrain::RailZ - 60), FVector(90.f, 260.f, 0.6f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.12f, 0.06f)); // pas encore importé
 	return T;
@@ -266,7 +271,7 @@ void UArcTrain::LayTile(int64 N, int32 Slot)
 	for (int32 i = 0; i < 6; ++i) Stand(Rock[i % 3], 2, bSand, R.FRandRange(-13.f, 13.f), i < 4 ? R.FRandRange(5.5f, 30.f) : R.FRandRange(-9.5f, -5.f), 0.f, Yaw(), R.FRandRange(0.35f, 1.1f), false);
 	// les buttes n'ont pas de voisine à chaque dalle : des trous laissent voir le ciel
 	const bool bNear = Here % 3 == 0;
-	for (int32 i = 0; i < 3; ++i) Stand(Butte[i], 1, bSand && (i == Here % 3 || (bNear && i == (Here + 1) % 3)), R.FRandRange(-9.f, 9.f), i == Here % 3 ? R.FRandRange(41.f, 49.f) : R.FRandRange(29.f, 33.f), 0.f, Yaw(), i == Here % 3 ? R.FRandRange(1.1f, 1.6f) : R.FRandRange(0.55f, 0.8f), false);
+	for (int32 i = 0; i < 3; ++i) Stand(Butte[i], 1, bSand && (i == Here % 3 || (bNear && i == (Here + 1) % 3)), R.FRandRange(-9.f, 9.f), i == Here % 3 ? R.FRandRange(37.f, 46.f) : R.FRandRange(27.f, 31.f), 0.f, Yaw(), i == Here % 3 ? R.FRandRange(1.1f, 1.6f) : R.FRandRange(0.55f, 0.8f), false);
 	Stand(TEXT("desert_crane_vache"), 1, bSand && Here % 6 == 3, 4.f, -6.6f, 0.f, FRotator(0.f, 200.f, 0.f), 1.2f, false);
 	Stand(TEXT("desert_virevoltant"), 1, bSand && Here % 3 == 2, R.FRandRange(-8.f, 8.f), Here % 2 ? -7.f : 8.f, 0.f, Yaw(), 1.1f, true);
 	for (const TCHAR* Brick : { TEXT("brique_1x1"), TEXT("brique_2x2"), TEXT("brique_4x4"), TEXT("brique_4x8") })
@@ -305,6 +310,7 @@ void UArcTrain::MoveLand(double Dist)
 		for (UMaterialInstanceDynamic* P : LandPaints) if (P) P->SetScalarParameterValue(TEXT("Virage"), Way);
 		if (Sun) Sun->SetRelativeRotation(FRotator(Sun->GetRelativeRotation().Pitch, SunYaw + SunSwing * Way, 0.f)); // les ombres tournent : c'est ce qui fait croire au virage
 	}
+	if (Rim) Rim->SetRelativeRotation(FRotator(0.f, Heading(Dist), 0.f));
 	OnRail(LocoHook, LocoY);
 	OnRail(TenderHook, TenderY);
 }

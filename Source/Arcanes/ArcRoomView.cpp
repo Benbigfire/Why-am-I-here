@@ -7,6 +7,7 @@
 #include "ArcGameState.h"
 #include "ArcMapCore.h"
 #include "ArcRules.h"
+#include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -43,10 +44,15 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 
 	const int32 Room = AArcArena::RoomAt(Heroes[0]);
 	TArray<ArcCouchFrame::FPoint> Pts;
+	ArcCouchFrame::FAngle View;
+	float Edge = 0.f;
 	if (AArcArena::IsTrain())
 	{
 		// Le train est bien plus long que l'image : on en montre un morceau qui suit le groupe, sans dépasser la locomotive ni la queue
-		constexpr float Half = 1150.f, High = 260.f;
+		constexpr float Half = 1400.f, High = 260.f;
+		const float Bridge = ArcTrain::OnBridge(UArcTrain::Drive(World).DistAt(Arc::Now(World)));
+		View.Pitch = FMath::Lerp(ArcTrain::ViewPitch, ArcTrain::ViewBridge, Bridge);
+		Edge = FMath::Lerp(ArcTrain::ViewEdge, ArcTrain::ViewEdgeBridge, Bridge); // sur le pont, on voit aussi ce qu'il y a dessous
 		float Mid = 0.f;
 		for (const FVector& P : Heroes) Mid += float(P.Y) / Heroes.Num();
 		Mid = FMath::Clamp(Mid, -ArcTrain::HalfLong + Half - 250.f, ArcTrain::HalfLong - Half + 350.f);
@@ -57,7 +63,8 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 		}
 	}
 	else AddRoom(Pts, Room);
-	ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(Pts.GetData(), Pts.Num(), Aspect);
+	const TArray<ArcCouchFrame::FPoint> Whole = Pts;
+	ArcCouchFrame::FFrame F = ArcCouchFrame::Fit(Pts.GetData(), Pts.Num(), Aspect, View);
 	if (Heroes.ContainsByPredicate([Room](const FVector& P) { return AArcArena::RoomAt(P) != Room; }))
 	{
 		// le groupe passe d'une salle à l'autre
@@ -75,11 +82,13 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	{
 		Pts.Reset();
 		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
-		F = ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect);
+		F = ArcCouchFrame::Near(F, Pts.GetData(), Pts.Num(), Aspect, View);
 	}
+	if (Edge > 0.f) F = ArcCouchFrame::Lower(F, Whole.GetData(), Whole.Num(), Aspect, Edge, View);
 	Pts.Reset();
 	for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
-	F = ArcCouchFrame::UnderBanner(F, Pts.GetData(), Pts.Num(), Aspect);
+	F = ArcCouchFrame::UnderBanner(F, Pts.GetData(), Pts.Num(), Aspect, View);
+	V.Pitch = View.Pitch;
 	V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	V.Dist = F.Dist;
 	V.bPlaced = true;
@@ -136,7 +145,8 @@ void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, fl
 	}
 	// de l'autre côté d'une porte, aussi : les deux salles ne se touchent pas pour le joueur
 	const int32 Room = AArcArena::RoomAt(Heroes[0]);
-	bJump |= Room != LastRoom;
+	bJump |= Room != LastRoom || FMath::Abs(Pitch - Want.Pitch) > 5.f; // monté à bord, ou descendu du train
+	Pitch = Want.Pitch;
 	LastRoom = Room;
 	Last = Heroes;
 	Age += DeltaSeconds;

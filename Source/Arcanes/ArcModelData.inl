@@ -1247,3 +1247,4 @@
 { TEXT("train_wagon_prison"), TEXT("roue_8"), TEXT(""), FVector(110.00, 312.40, 44.00) },
 { TEXT("train_levier"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("train_levier"), TEXT("manche"), TEXT("corps"), FVector(0.00, -0.00, 30.00) },
+{ TEXT("desert_ciel"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },

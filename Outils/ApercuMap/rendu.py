@@ -60,9 +60,8 @@ else:
     L.new(g.outputs['Position'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1
     box((0, 0, -40), (400, 400, .1), m, bevel=0)
 # chaque salle à sa hauteur, l'eau 24 cm plus bas
-dessous = mat('#1c6a72', .35, emit=.12, wear=0, bump=0) if th == 0 else noir  # les égouts : l'eau se voit entre les briques et sous les ponts
-for r in J['ground']: pave(r, r[4] - 70, r[4] - (10 if th == 0 else 7), dessous)
-for r in J['bridges']: pave(r, r[4] - 70, r[4] - 14, dessous)
+for r in J['ground']: pave(r, r[4] - 70, r[4] - 7, noir)
+for r in J['bridges']: pave(r, r[4] - 70, r[4] - 14, noir)
 for r in J['water']: pave(r, r[4] - 70, r[4] - 24, noir)
 # les carreaux d'eau de 1 m se raccordent tous les 2 m, comme dans ArcWater.cpp
 import bpy as _b

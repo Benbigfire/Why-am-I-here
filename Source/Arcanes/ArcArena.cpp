@@ -198,7 +198,6 @@ void AArcArena::BuildGeometry()
 	for (int32 k = 0; k < Rooms; ++k)
 	{
 		UInstancedStaticMeshComponent* Under = MakeISM(TEXT("Cube"), Th.Wall * 0.25f);
-		if (bClay && Th.Kind == 0) Arc::Paint(Under, FLinearColor(0.02f, 0.2f, 0.19f), 0.15f); // les égouts : l'eau se voit entre les briques et sous les ponts
 		Under->SetCastShadow(false); // sous les pavés
 		Dark.Add(Under);
 		RoomViews.Add(k, Under);
@@ -225,7 +224,7 @@ void AArcArena::BuildGeometry()
 	// autour et dessous, le vide : devant la caméra, on voit la tranche du sol (ArcMapCore, Enclosure)
 	for (const FRect& R : M.Ground)
 	{
-		if (bClay) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - (Th.Kind == 0 ? 10.f : 7.f)); // joints sombres entre les pavés
+		if (bClay) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
 	}
 	// le fond des bassins, dans la salle d'entrée aussi : sans lui, un héros étourdi ou en armure tombait sous la tour

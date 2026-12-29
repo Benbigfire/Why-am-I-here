@@ -60,8 +60,8 @@ namespace ArcMap
 			std::vector<FSide> Sides; // les murs de chaque salle, salle après salle ; In : vers elle
 			std::vector<FKeep> Keep;  // places à laisser dégagées (arrivées, escalier, coffre, butin, passages)
 			std::vector<FPt> Basins;  // fontaines
-			struct FOutlet { FPt P, In; };
-			std::vector<FOutlet> Outlets; // arrivées d'eau dans le mur ; In : vers la salle
+			struct FOutlet { FPt P, In; bool bDrain = false; }; // bDrain : l'eau s'en va, par une grille
+			std::vector<FOutlet> Outlets; // arrivées et sorties d'eau dans le mur ; In : vers la salle
 			bool Canal[N][N] = {};    // cases creusées par Dig, ponts compris
 			struct FBridge { FPt C; bool bAlongX; int Wide; };
 			std::vector<FBridge> Spans; // petits ponts de planches ; bAlongX : on le passe en suivant X ; Wide : largeur du canal, en cases
@@ -246,10 +246,10 @@ namespace ArcMap
 
 		void FBuilder::Plan()
 		{
-			M.Hx = 3400.f; M.Hy = 2900.f; M.Cut = 600.f;
+			M.Hx = 4100.f; M.Hy = 3500.f; M.Cut = 700.f;
 			// Comme sur le dessin : la salle 1 à gauche, on tourne par le bas, le boss en haut à droite, l'escalier en haut à gauche.
 			// Les cloisons tombent sur les bords des cases ; elles bougent un peu d'un étage à l'autre.
-			const float Xa = -1300 + 100.f * R.I(0, 1), Xb = 900, Ym = 100.f * R.I(-1, 1), Sy = -500 + 100.f * R.I(-1, 1);
+			const float Xa = -1500 + 100.f * R.I(0, 1), Xb = 1100, Ym = 100.f * R.I(-1, 1), Sy = -600 + 100.f * R.I(-1, 1);
 			M.Box[0] = { Xa, Xb, -M.Hy, Ym }; M.Box[1] = { -M.Hx, Xa, -M.Hy, Ym }; M.Box[2] = { -M.Hx, Xa, Ym, M.Hy };
 			M.Box[3] = { Xa, Xb, Ym, M.Hy }; M.Box[BossRoom] = { Xb, M.Hx, Sy, M.Hy }; M.Box[StairRoom] = { Xb, M.Hx, -M.Hy, Sy };
 			for (int k = 0; k < Rooms; ++k) M.Box[k].Z = M.RoomZ(k);
@@ -330,6 +330,7 @@ namespace ArcMap
 		void FBuilder::Canals()
 		{
 			// Les égouts : dans chaque salle, un canal coule d'un mur à l'autre, parfois avec un coude, et un bras y descend du mur du fond.
+			// L'eau arrive par une seule bouche, au bout du bras (sinon à gauche), et repart par des grilles.
 			// On a pied partout (mouillé et ralenti) ; de petits ponts de planches le passent au sec. Tout est calé sur les cases, comme les briques.
 			auto Dig = [&](int I0, int I1, int J0, int J1) { for (int i = I0; i <= I1; ++i) for (int j = J0; j <= J1; ++j) if (Get(i, j) != ECell::Vide) { M.Cells[i][j] = ECell::Eau; Canal[i][j] = true; } };
 			auto Index = [](float V) { return int(std::lround((V + Half) / Cell)); };
@@ -341,12 +342,12 @@ namespace ArcMap
 				for (int i = I; i < I + Di; ++i) for (int j = J; j < J + Dj; ++j) if (Get(i, j) == ECell::Eau) M.Cells[i][j] = ECell::Pont;
 				Spans.push_back({ { Edge(I) + Di * Cell / 2, Edge(J) + Dj * Cell / 2 }, bAlongX, Wide });
 			};
-			auto Mouth = [&](int Room, int Side, float At)
+			auto Mouth = [&](int Room, int Side, float At, bool bDrain)
 			{
 				FPt In;
 				const FRect& B = M.Box[Room];
 				const FPt P = OnWall(Room, Side, Side == Fond ? (At - B.Y0) / (B.Y1 - B.Y0) : (At - B.X0) / (B.X1 - B.X0), In);
-				Outlets.push_back({ P, In });
+				Outlets.push_back({ P, In, bDrain });
 			};
 			const int BranchIn[] = { R.I(0, 1), R.I(2, 3) }; // au moins deux salles avec un bras
 			for (int Room = 0; Room < Fights; ++Room)
@@ -363,8 +364,6 @@ namespace ArcMap
 				Dig(Ia, Ia + Wide - 1, J0, Bend + Wide - 1);
 				Dig(Ib, Ib + Wide - 1, Bend, J1 - 1);
 				Dig(std::min(Ia, Ib), std::max(Ia, Ib) + Wide - 1, Bend, Bend + Wide - 1);
-				Mouth(Room, Gauche, Edge(Ia) + Wide * Cell / 2);
-				Mouth(Room, Droite, Edge(Ib) + Wide * Cell / 2);
 				// le bras, du mur du fond jusqu'au canal
 				int Jc = -100;
 				if (Room == BranchIn[0] || Room == BranchIn[1] || R.Chance(0.3f)) for (int t = 0; t < 40 && Jc < 0; ++t)
@@ -374,11 +373,13 @@ namespace ArcMap
 					if (std::abs(Y - M.Gates[Room].P.Y) < 460 || (Room == 0 && std::abs(Y - M.Enter[0].Y) < 460) || std::abs(J - Bend) < 4) continue;
 					Jc = J;
 				}
+				Mouth(Room, Gauche, Edge(Ia) + Wide * Cell / 2, Jc >= 0);
+				Mouth(Room, Droite, Edge(Ib) + Wide * Cell / 2, true);
 				if (Jc >= 0)
 				{
 					const int From = (Jc < Bend ? Ia : Ib) + Wide, To = Index(B.X1) - 1;
 					Dig(From, To, Jc, Jc + 1);
-					Mouth(Room, Fond, Edge(Jc) + Cell);
+					Mouth(Room, Fond, Edge(Jc) + Cell, false);
 					if (To - From > 5) Bridge((From + To) / 2 - 1 + R.I(-1, 1), Jc, 2, false);
 				}
 				// Des ponts régulièrement espacés, jamais sur le coude ni à l'arrivée du bras
@@ -396,8 +397,8 @@ namespace ArcMap
 			const int I = Index(M.Pool.X) - 1, Jl = Index(M.Pool.Y - Pool - 100), Jr = Index(M.Pool.Y + Pool + 100);
 			Dig(I, I + 1, Index(B.Y0), Jl);
 			Dig(I, I + 1, Jr - 1, Index(B.Y1) - 1);
-			Mouth(BossRoom, Gauche, Edge(I) + Cell);
-			Mouth(BossRoom, Droite, Edge(I) + Cell);
+			Mouth(BossRoom, Gauche, Edge(I) + Cell, true);
+			Mouth(BossRoom, Droite, Edge(I) + Cell, true);
 			Bridge(I, (Index(B.Y0) + Jl) / 2 - 1, 2, true);
 			Bridge(I, (Index(B.Y1) + Jr) / 2 - 2, 2, true);
 		}
@@ -691,7 +692,7 @@ namespace ArcMap
 				else if (What[1] == 'r') Put(What, F, 0, Yaw, 1.3f);
 				else Put(What, F, 150, Yaw + R.R(-1.f, 1.f), 1.5f);
 			}
-			for (const FOutlet& O : Outlets) Put("bouche", Add(O.P, O.In, 4), 0, Deg(Angle(O.In)), 1.7f, ETint::Pierre);
+			for (const FOutlet& O : Outlets) Put(O.bDrain ? "grille_eau" : "bouche", Add(O.P, O.In, 4), 0, Deg(Angle(O.In)), 1.7f, ETint::Pierre);
 		}
 
 		void FBuilder::Obstacles()
@@ -714,7 +715,7 @@ namespace ArcMap
 				// Braseros, espacés
 				int Fires = 0;
 				auto Near = [&](FPt Q, float D) { for (const FPt& F : M.Fires) if (M.RoomAt(F.X, F.Y) == Room && Dist(F, Q) < D) return true; return false; };
-				for (int t = 0; t < 400 && Fires < (bBoss ? 4 : 3); ++t)
+				for (int t = 0; t < 400 && Fires < 4; ++t)
 				{
 					const int Side = R.I(Fond, Devant);
 					const float T = R.F();
@@ -769,7 +770,7 @@ namespace ArcMap
 		void FBuilder::FloorTiles()
 		{
 			// Pavés aux bords ronds, comme dans le menu principal : en cercles au sommet, en rangées ailleurs.
-			// Dans les égouts, de grosses briques serrées, calées sur les canaux ; l'eau passe dessous et se voit dans les joints (ArcArena).
+			// Dans les égouts, de grosses briques serrées, calées sur les canaux : on ne voit l'eau que dans les canaux.
 			const char* Names[] = { "pave_1", "pave_2", "pave_3", "pave_4" };
 			const char* Bricks[] = { "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_1", "dalle_2", "dalle_3" };
 			const bool bBrick = M.Kind == EKind::Egouts;
@@ -782,7 +783,7 @@ namespace ArcMap
 				{
 					if (bBrick)
 					{
-						constexpr float Gap = 6.f; // assez pour voir l'eau, trop peu pour casser le sol
+						constexpr float Gap = 3.f;
 						M.Items.push_back({ Bricks[R.I(0, 7)], P.X, P.Y, Z + Up + R.R(-3.f, 1.f), Yaw + (R.Chance(0.5f) ? 0.f : 180.f) + R.R(-0.7f, 0.7f), (W - Gap) / 97.f, (D - Gap) / 97.f, 1.f, R.Chance(0.2f) ? ETint::Sombre : ETint::Pierre });
 						return;
 					}

@@ -13,7 +13,7 @@
 
 namespace ArcMap
 {
-	constexpr int N = 70;               // cases par côté
+	constexpr int N = 84;               // cases par côté
 	constexpr float Cell = 100.f;       // côté d'une case
 	constexpr int Floors = 5;           // étages de la tour, du fond des égouts jusqu'au dragon
 	constexpr int Fights = 4;           // salles de combat avant celle du boss

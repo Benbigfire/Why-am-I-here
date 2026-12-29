@@ -240,7 +240,7 @@ def rue():
     from mathutils import noise as Z_
     for i in range(n+1):
         for j in range(m+1):
-            x=-L/2+L*i/n; y=-W/2+W*j/m; e=min(1,min(L/2-abs(x),W/2-abs(y))/1.); o=-.045*sum(math.exp(-((y-c)/.2)**2) for c in(-4.6,-3.,2.4,4.)); v.append((x,y,-.02+o+e*.03*Z_.noise(Vector((x*.9,y*.9,3)))))
+            x=-L/2+L*i/n; y=-W/2+W*j/m; e=min(1,min(L/2-abs(x),W/2-abs(y))/1.); o=-.045*sum(math.exp(-((y-c)/.2)**2) for c in(-4.,-2.4,2.4,4.)); v.append((x,y,-.02+o+e*.03*Z_.noise(Vector((x*.9,y*.9,3)))))
     for i in range(n):
         for j in range(m): a=i*(m+1)+j; f.append((a,a+m+1,a+m+2,a+1))
     link(mesh(v,f),mat('#8d5a3e',.95,scale=1.5),r.body)

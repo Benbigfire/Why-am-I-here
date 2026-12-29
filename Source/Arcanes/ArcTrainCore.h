@@ -256,7 +256,7 @@ namespace ArcTrain
 		const float K = float(std::fmax(0.0, std::fmin(1.0, std::fmin(T / ShowIn, (ShowIn + ShowHold + ShowOut - T) / ShowOut))));
 		return K * K * (3.f - 2.f * K);
 	}
-	constexpr float ShowX = -2900.f, ShowY = -1150.f, ShowZ = 1050.f, ShowYaw = 14.f, ShowPitch = 6.f; // l'oeil, Y depuis le milieu du quai
+	constexpr float ShowX = -3450.f, ShowY = -1200.f, ShowZ = 1180.f, ShowYaw = 13.f, ShowPitch = 6.5f; // l'oeil, Y depuis le milieu du quai ; assez loin pour garder un héros resté au bord du premier wagon
 
 	// ----- Les panneaux au-dessus des toits -----
 	constexpr float SignEvery = 9.f * Speed, SignSpread = 2.2f * Speed; // un toutes les 9 s environ à vitesse de croisière

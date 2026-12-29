@@ -235,17 +235,17 @@ def enseigne(kind):
     return r
 # ---------------------------------------------------------------- LA RUE
 def rue():
-    """11 m de terre battue : deux ornières au tiers de la rue, le bord monte vers le trottoir"""
-    r=base('rue'); L=11.; n=26; v=[];f=[]; Q=random.Random(4)
+    """Toute la largeur de la rue (22 m) sur 11 m de long : une seule pièce, sinon une couture court au milieu de l'image"""
+    r=base('rue'); L=11.; n=26; W=22.; m=2*n; v=[];f=[]; Q=random.Random(4)
     from mathutils import noise as Z_
     for i in range(n+1):
-        for j in range(n+1):
-            x=-L/2+L*i/n; y=-L/2+L*j/n; e=min(1,min(L/2-abs(x),L/2-abs(y))/1.); o=-.045*sum(math.exp(-((y-c)/.2)**2) for c in(-2.9,-1.3)); v.append((x,y,-.02+o+e*.03*Z_.noise(Vector((x*.9,y*.9,3)))))
+        for j in range(m+1):
+            x=-L/2+L*i/n; y=-W/2+W*j/m; e=min(1,min(L/2-abs(x),W/2-abs(y))/1.); o=-.045*sum(math.exp(-((y-c)/.2)**2) for c in(-4.6,-3.,2.4,4.)); v.append((x,y,-.02+o+e*.03*Z_.noise(Vector((x*.9,y*.9,3)))))
     for i in range(n):
-        for j in range(n): a=i*(n+1)+j; f.append((a,a+n+1,a+n+2,a+1))
+        for j in range(m): a=i*(m+1)+j; f.append((a,a+m+1,a+m+2,a+1))
     link(mesh(v,f),mat('#8d5a3e',.95,scale=1.5),r.body)
-    for k in range(16): s=Q.uniform(.03,.1); sph((Q.uniform(-5.2,5.2),Q.uniform(-5.2,5.2),-.01),(s,s*.8,s*.5),mat(TERRE[k%5],.95),r.body,seg=6)
-    for k in range(9): x=-4.8+1.1*k; y=2.2+.25*(k%2); torus((x,y,-.012),.07,.02,mat('#6d4230',.95),r.body)
+    for k in range(32): s=Q.uniform(.03,.1); sph((Q.uniform(-5.2,5.2),Q.uniform(-10.5,10.5),-.01),(s,s*.8,s*.5),mat(TERRE[k%5],.95),r.body,seg=6)
+    for k in range(9): x=-4.8+1.1*k; y=.6+.25*(k%2); torus((x,y,-.012),.07,.02,mat('#6d4230',.95),r.body)
     return r
 def place():
     r=base('place'); L=11.; n=20; v=[];f=[]; Q=random.Random(9)
@@ -471,7 +471,7 @@ def rayon():
     # tout en haut : le dernier chapeau du chef, bien trop grand
     lathe([(.0005,.38),(.2,.36),(.24,.1),(.27,.03),(.52,.0),(.52,-.02),(.0005,-.02)],mat('#5a4436',.9),b,loc=(1.2,-.3,2.4),seg=20); return r
 OBJ={'saloon':(saloon,9000),'battant':(battant,500),'sherif':(sherif,8000),'pompes':(pompes,8000),'banque':(banque,8500),'magasin':(magasin,8500),'hotel':(hotel,8500),'barbier':(barbier,6500),'maison':(maison,6000),'ecurie':(ecurie,7500),'eglise':(eglise,7500),'gare':(gare,9000),
- 'rue':(rue,3000),'place':(place,2000),'desert':(desert,1000),'trottoir':(trottoir,350),'palissade':(palissade,300),'quai':(quai,420),'abreuvoir':(abreuvoir,1500),'attache':(attache,700),'tonneau':(tonneau,900),'caisses':(caisses,900),'foin':(foin,1200),'chariot':(chariot,3500),'bagages':(bagages,1800),'chateau_eau':(chateau_eau,3500),'fanal':(fanal,1200),
+ 'rue':(rue,5500),'place':(place,2000),'desert':(desert,1000),'trottoir':(trottoir,350),'palissade':(palissade,300),'quai':(quai,420),'abreuvoir':(abreuvoir,1500),'attache':(attache,700),'tonneau':(tonneau,900),'caisses':(caisses,900),'foin':(foin,1200),'chariot':(chariot,3500),'bagages':(bagages,1800),'chateau_eau':(chateau_eau,3500),'fanal':(fanal,1200),
  'mur':(mur,420),'mur_fenetre':(lambda:mur('fenetre'),560),'mur_porte':(lambda:mur('porte'),420),'parquet':(parquet,560),'applique':(applique,700),'comptoir':(comptoir,1100),'etagere':(etagere,3000),'tabouret':(tabouret,600),'table_1':(lambda:table(1),2600),'table_2':(lambda:table(2),2400),'piano':(piano,2600),'ratelier':(ratelier,2200),'lustre':(lustre,1500),
  'cellule':(cellule,2200),'cellule_ouverte':(lambda:cellule(True),2000),'bureau':(bureau,2600),'avis':(avis,3200),'poele':(poele,1500),'cercueil':(cercueil,700),'cercueil_ouvert':(lambda:cercueil(True),1100),'treteaux':(treteaux,1100),'couronne':(couronne,2200),'guichet':(guichet,1800),'or':(sacs,1500),'rayon':(rayon,3500)}
 OBJ.update({f'enseigne_{k}':((lambda k:lambda:enseigne(k))(k),1300) for k in('saloon','sherif','pompes','banque','magasin')})

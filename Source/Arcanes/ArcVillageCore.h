@@ -365,7 +365,7 @@ namespace ArcVillage
 		}
 		void Ground()
 		{
-			for (int i = -1; i < 7; ++i) for (int j = 0; j < 2; ++j) Put("western_rue", South + 1100.f * (i + 0.5f), j ? 550.f : -550.f, j ? 0.f : 180.f);
+			for (int i = -1; i < 7; ++i) Put("western_rue", South + 1100.f * (i + 0.5f), 0, i & 1 ? 90.f : 270.f);
 			for (int i = 0; i < 2; ++i) for (int j = -2; j <= 2; ++j) Put("western_place", 4050.f - 1100.f * (i + 0.5f), 300.f + 1100.f * j, 90.f * R.I(0, 3));
 		}
 		/** Le désert tout autour, visible de partout : même dans un bâtiment, on n'est jamais dans une boîte noire. */

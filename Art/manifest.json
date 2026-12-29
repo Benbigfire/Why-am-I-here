@@ -5981,7 +5981,7 @@
   },
   {
    "fichier": "decor/western_rue.glb",
-   "triangles_affiches": 3000,
+   "triangles_affiches": 5500,
    "hauteur_totale_m": 0.04,
    "objets": [
     {
@@ -5997,7 +5997,7 @@
       0.0,
       0.0
      ],
-     "triangles": 3000,
+     "triangles": 5500,
      "visible_au_depart": true
     }
    ]

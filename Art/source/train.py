@@ -199,21 +199,37 @@ def echelle():
     return r
 # ---------------------------------------------------------------- CHARGEMENT
 def coffre_fort():
-    """Il a vu venir les bandits."""
-    r=base('coffre'); b=r.body; m=mat('#3a3f4e',.5,.4,scale=2.5); m2=mat('#4a5062',.5,.4,scale=2.5); g=laiton()
-    box((0,0,.86),(1.5,1.3,1.5),m,b,bevel=.09,wob=.035); box((0,-.66,.86),(1.24,.1,1.24),m2,b,bevel=.06,wob=.015); [box((x*.6,-.02,.06),(.26,1.1,.16),fonte(),b,bevel=.04) for x in(-1,1)]
+    """Il a vu venir les bandits. La porte tourne autour de sa charnière, à gauche vu de face ; le visage et le volant sont sur elle, l'or est derrière."""
+    r=base('coffre'); b=r.body; m=mat('#3a3f4e',.5,.4,scale=2.5); m2=mat('#4a5062',.5,.4,scale=2.5); g=laiton(); noir=mat('#14151d',.9,scale=3); q=random.Random(12)
+    # caisse ouverte devant
+    for x in(-1,1): box((x*.66,.02,.86),(.18,1.24,1.5),m,b,bevel=.05,wob=.025)
+    for z in(.18,1.54): box((0,.02,z),(1.5,1.24,.16),m,b,bevel=.05,wob=.025)
+    box((0,.58,.86),(1.36,.12,1.4),m,b,bevel=.03); box((0,.51,.86),(1.16,.02,1.22),noir,b,bevel=0); [box((x*.6,-.02,.06),(.26,1.1,.16),fonte(),b,bevel=.04) for x in(-1,1)]
     for x in(-1,1):
-        for z in(-1,1): box((x*.7,-.58,.86+z*.7),(.24,.24,.24),g,b,bevel=.05); 
-        cyl((.64,-.72,.86+x*.36),.06,.06,.26,g,b)
-    e=empty('v',b,(0,-.72,.86)); FC.faces(r,e,('plan',0),ball=mat('#f0e6cc',.5),dx=.25,z=.26,rx=.12,rz=.14,mz=-.2,mw=.2,mcol=void(),bcol=g,bz=.21,bl=.12,bt=.035,ey=-.01,exprs=['peur'],nm=False)
-    for n in list(r): 
+        for z in(-1,1): box((x*.7,.56,.86+z*.7),(.2,.2,.2),g,b,bevel=.05)
+    for z in(-1,1): cyl((-.7,-.66,.86+z*.36),.055,.055,.3,g,b)
+    # dedans : une étagère, des lingots, des pièces, et la chaussette où il garde ses propres économies
+    box((0,.02,.92),(1.16,.94,.06),m2,b,bevel=.015); or_=mat(GOLD,.35,.6); lu=lueur('#e0a030',.5)
+    def lingot(x,y,z,a=0): e=empty('i',b,(x,y,z),(0,0,a)); o=box((0,0,.05),(.3,.15,.1),or_,e,bevel=.02)
+    for z,N in((.27,3),(.38,2),(.49,1)): [lingot(-.27+(k-(N-1)/2)*.17,-.2,z,90+q.uniform(-5,5)) for k in range(N)]
+    for z,N in((.95,3),(1.06,2)): [lingot(.05+(k-(N-1)/2)*.33,-.22,z,q.uniform(-7,7)) for k in range(N)]
+    sph((.3,.0,.24),(.28,.32,.15),lu,b,seg=14)
+    for i in range(20): a=i*2.4; d=.04+.24*(i%5)/4; cyl((.3+d*cos(a),-.04+d*sin(a),.41-d*d*1.6),.085,.085,.03,or_,b,rot=((i*37)%50-25,(i*53)%50-25,0),seg=10,bevel=0)
+    tube([(-.42,-.3,1.33),(-.42,-.31,1.13),(-.36,-.36,1.0),(-.27,-.42,1.0)],[.06,.075,.085,.05],mat('#8a7f78',.95,scale=4),b)
+    # la porte : pivot à la charnière
+    p=noeud(r,'porte',b,(-.7,-.66,.86)); c=.7
+    box((c,0,0),(1.32,.14,1.36),m,p,bevel=.06,wob=.02); box((c,-.06,0),(1.16,.1,1.18),m2,p,bevel=.05,wob=.015); box((c,.09,0),(1.02,.06,1.06),noir,p,bevel=.02)
+    for z in(-.3,0,.3): cyl((1.33,.06,z),.04,.04,.14,acier(),p,rot=(0,90,0))
+    for x in(0,1.4):
+        for z in(-1,1): box((x if x else .08,-.02,z*.62),(.2,.2,.2),g,p,bevel=.05)
+    e=empty('v',p,(c,-.13,0)); FC.faces(r,e,('plan',0),ball=mat('#f0e6cc',.5),dx=.25,z=.26,rx=.12,rz=.14,mz=-.2,mw=.2,mcol=void(),bcol=g,bz=.21,bl=.12,bt=.035,ey=-.01,exprs=['peur'],nm=False)
+    for n in list(r):
         if n=='visage_peur':
             for o in D.objects:
                 if o.parent is r[n]: o.hide_render=False
             del r[n]
     # le volant est sa bouche en O
-    v=empty('volant',b,(0,-.78,.66)); r['volant']=v; torus((0,0,0),.21,.045,g,v,rot=(90,0,0)); sph((0,.02,0),(.17,.05,.17),void(),v); [tube([(.2*cos(a),0,.2*sin(a)),(.33*cos(a),-.03,.33*sin(a))],.03,g,v,res=2) for a in(.5,1.55,2.6,3.7,4.7,5.8)]
-    for s in(-1,1): tube([(s*.72,-.2,1.64),(s*.3,-.62,1.63),(-s*.35,-.7,1.3),(-s*.72,-.6,1.0)] if s>0 else [(-.78,-.62,.4),(0,-.76,.3),(.78,-.62,.36)],.035,acier(),b)
+    v=empty('volant',p,(c,-.17,-.2)); r['volant']=v; torus((0,0,0),.21,.045,g,v,rot=(90,0,0)); sph((0,.02,0),(.17,.05,.17),void(),v); [tube([(.2*cos(a),0,.2*sin(a)),(.33*cos(a),-.03,.33*sin(a))],.03,g,v,res=2) for a in(.5,1.55,2.6,3.7,4.7,5.8)]
     return r
 def banquette():
     r=base('banc'); b=r.body; v=mat('#7a2c30',.95,scale=3); w=mat(PLANCHES[3],.85,scale=3); g=laiton()

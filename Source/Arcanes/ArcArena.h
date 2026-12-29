@@ -10,7 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "ArcArena.generated.h"
 
-namespace ArcMap { struct FMap; class FNav; }
+namespace ArcMap { struct FMap; struct FPt; class FNav; }
 class UInstancedStaticMeshComponent;
 class UArcModel;
 class UPointLightComponent;

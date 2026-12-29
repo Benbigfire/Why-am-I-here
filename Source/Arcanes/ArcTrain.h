@@ -174,7 +174,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Sun;
 
-	static constexpr int32 Slots = 12, Behind = 4; // dalles posées, dont derrière le groupe
+	static constexpr int32 Slots = 12;  // dalles posées
+	static constexpr int32 Behind = 4;  // dont derrière le groupe
 	int64 Laid[Slots];
 	int64 Epoch = -1;                 // voyage en cours : les places sont comptées depuis son départ
 	TMap<FName, int32> Used;          // places déjà prises par la dalle qu'on remplit

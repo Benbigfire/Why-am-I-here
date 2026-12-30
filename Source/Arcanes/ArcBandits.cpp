@@ -354,7 +354,7 @@ void AArcBandit::RideAlong(float Dt)
 	else { StartLeap(); return; }
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
-	M->Velocity = ((Next - GetActorLocation()) / 0.1f).GetClampedToMaxSize(12000.f);
+	M->Velocity = ((Next - GetActorLocation()) / ArcRide::CatchTime(GetWorld()->GetDeltaSeconds(), 0.1f)).GetClampedToMaxSize(12000.f);
 	if (!Ride.bCart || Ride.bDriver) SetActorRotation(FRotator(0, Ride.Yaw, 0));
 
 	if (!CanAct())
@@ -421,7 +421,7 @@ void AArcBandit::LeaveCabin()
 	const ArcRide::FCabin S = ArcRide::FromCabin(Age + 0.1f);
 	const FVector Next(FMath::Lerp(double(CabinX), Ride.Seat.X, double(S.Out)), Ride.Seat.Y, RoofZ + CabinStep - CabinDeep * (1.f - S.Up) - CabinStep * ArcRide::Ramp(S.Out, 0.55f, 0.85f));
 	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
-	M->Velocity = ((Next + Up - GetActorLocation()) / 0.1f).GetClampedToMaxSize(2000.f);
+	M->Velocity = ((Next + Up - GetActorLocation()) / ArcRide::CatchTime(GetWorld()->GetDeltaSeconds(), 0.1f)).GetClampedToMaxSize(2000.f);
 	SetActorRotation(FRotator(0, 180.f, 0));
 }
 
@@ -434,7 +434,7 @@ void AArcBandit::WaitAtWindow(float Dt)
 	const FVector Next(FMath::Lerp(From.X, Ride.Seat.X, S.Walk), Ride.Seat.Y, FMath::Lerp(From.Z, Ride.Seat.Z, S.Step));
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
-	M->Velocity = ((Next + Up - GetActorLocation()) / 0.1f).GetClampedToMaxSize(2000.f);
+	M->Velocity = ((Next + Up - GetActorLocation()) / ArcRide::CatchTime(GetWorld()->GetDeltaSeconds(), 0.1f)).GetClampedToMaxSize(2000.f);
 	// il guette dehors, d'un côté puis de l'autre
 	SetActorRotation(FRotator(0, 180.f + (Age > ArcRide::WindowWalk ? 32.f * FMath::Sin((Age - ArcRide::WindowWalk) * 1.9f) : 0.f), 0));
 	if (!CanAct() || Age < ArcRide::WindowWalk) return;
@@ -513,7 +513,7 @@ void AArcBandit::Leap(float Dt)
 		Next = FVector(FMath::Lerp(LeapFrom.X, Edge.X, O.Out), FMath::Lerp(LeapFrom.Y, Edge.Y, O.Rise), FMath::Lerp(LeapFrom.Z, Edge.Z, O.Rise) + O.Lob - L.Lob);
 	}
 	Next += FVector((Board.X - Edge.X) * L.In, (Board.Y - Edge.Y) * L.In, (Board.Z - Edge.Z) * L.Up + L.Lob);
-	M->Velocity = ((Next - GetActorLocation()) / 0.05f).GetClampedToMaxSize(4000.f);
+	M->Velocity = ((Next - GetActorLocation()) / ArcRide::CatchTime(GetWorld()->GetDeltaSeconds(), 0.05f)).GetClampedToMaxSize(4000.f);
 	SetActorRotation(FRotator(0, (-Ride.Out).Rotation().Yaw, 0));
 }
 

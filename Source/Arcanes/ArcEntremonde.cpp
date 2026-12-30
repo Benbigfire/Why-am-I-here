@@ -5,6 +5,7 @@
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
+#include "ArcJeuCore.h"
 #include "ArcMapCore.h"
 #include "ArcModel.h"
 #include "ArcSound.h"
@@ -33,6 +34,8 @@ namespace ArcEntreLook
 	static TAutoConsoleVariable<int32> CVarCalm(TEXT("arc.EntremondeCalme"), 0, TEXT("1 : moins de roulis, de zoom et de flou entre la tour et le désert"));
 
 	static TAutoConsoleVariable<float> CVarForce(TEXT("arc.EntremondeForce"), 1.35f, TEXT("Lumière de la spirale, de la rivière et du ciel entre la tour et le désert"));
+
+	static TAutoConsoleVariable<float> CVarWhite(TEXT("arc.EntremondeBlanc"), 0.35f, TEXT("Lumière de plus sur la page blanche de l'entremonde ; 0 : comme le reste du jeu"));
 
 	static FVector Vec(const FVec& P) { return FVector(P.X, P.Y, P.Z); }
 	static FLinearColor Tone(const FRgb& P) { return FLinearColor(FColor(P.R, P.G, P.B)); }
@@ -310,7 +313,15 @@ void AArcEntremonde::MoveCamera(float DeltaSeconds)
 	UCameraComponent* Lens = Cam->GetCameraComponent();
 	Lens->SetFieldOfView(S.Fov);
 	// l'arène coupe le flou de mouvement ; ici, c'est lui qui fait la vitesse
-	Lens->PostProcessBlendWeight = S.Blur > 0.01f ? 1.f : 0.f;
+	// la page doit être blanche : la courbe de film de l'image rend tout blanc gris clair, et le bord de l'image l'assombrit encore
+	const bool bPage = World(Step) == EWorld::Page;
+	Lens->PostProcessBlendWeight = S.Blur > 0.01f || bPage ? 1.f : 0.f;
+	Lens->PostProcessSettings.bOverride_ToneCurveAmount = bPage;
+	Lens->PostProcessSettings.ToneCurveAmount = 0.3f;
+	Lens->PostProcessSettings.bOverride_AutoExposureBias = bPage;
+	Lens->PostProcessSettings.AutoExposureBias = ArcLumiere::Exposure + CVarWhite.GetValueOnGameThread();
+	Lens->PostProcessSettings.bOverride_VignetteIntensity = bPage;
+	Lens->PostProcessSettings.VignetteIntensity = 0.f;
 	Lens->PostProcessSettings.bOverride_MotionBlurAmount = true;
 	Lens->PostProcessSettings.MotionBlurAmount = 0.6f * S.Blur;
 	Lens->PostProcessSettings.bOverride_MotionBlurMax = true;
@@ -339,7 +350,7 @@ UMaterialInstanceDynamic* AArcEntremonde::Paint(const TCHAR* Name, const FLinear
 	return MID;
 }
 
-UProceduralMeshComponent* AArcEntremonde::AddSheet(int32 Nu, int32 Nv, TFunctionRef<FVector(float, float)> At, UMaterialInterface* Look, const FLinearColor& Color)
+UProceduralMeshComponent* AArcEntremonde::AddSheet(int32 Nu, int32 Nv, TFunctionRef<FVector(float, float)> At, UMaterialInterface* Look, const FLinearColor& Color, const TFunction<FVector(float, float)>& Normal)
 {
 	TArray<FVector> Points, Normals;
 	TArray<FVector2D> UVs;
@@ -351,9 +362,9 @@ UProceduralMeshComponent* AArcEntremonde::AddSheet(int32 Nu, int32 Nv, TFunction
 		const float U = float(i) / Nu, V = float(j) / Nv, E = 0.002f;
 		Points.Add(At(U, V));
 		const FVector Du = At(U + E, V) - At(U - E, V), Dv = At(U, V + E) - At(U, FMath::Max(0.f, V - E));
-		Normals.Add(FVector::CrossProduct(Du, Dv).GetSafeNormal());
+		Normals.Add(Normal ? Normal(U, V) : FVector::CrossProduct(Du, Dv).GetSafeNormal());
 		UVs.Add(FVector2D(U, V));
-		Colors.Add(FLinearColor(Color.R, Color.G, Color.B, 0.f)); // A : la lueur du modèle (M_ArgileBD)
+		Colors.Add(Color);
 		Tangents.Add(FProcMeshTangent(1.f, 0.f, 0.f));
 	}
 	for (int32 i = 0; i < Nu; ++i) for (int32 j = 0; j < Nv; ++j)
@@ -409,7 +420,7 @@ void AArcEntremonde::BuildWorld()
 
 	// ----- La spirale, et la nuit au bout -----
 	SpiralPaint = Paint(TEXT("M_EntreSpirale"), Tone(WaveColor(3)));
-	TunnelParts.Add(AddSheet(TunnelAround, TunnelAlong, [](float U, float V) { return Vec(TunnelWall(U, FMath::Clamp(V, 0.f, 1.f))) + FVector(0, 0, TunnelZ); }, SpiralPaint, FLinearColor::White));
+	TunnelParts.Add(AddSheet(TunnelAround, TunnelAlong, [](float U, float V) { return Vec(TunnelWall(U, FMath::Clamp(V, 0.f, 1.f))) + FVector(0, 0, TunnelZ); }, SpiralPaint, FLinearColor::Transparent));
 	Night = NewObject<USceneComponent>(this);
 	Night->SetMobility(EComponentMobility::Movable);
 	Night->SetupAttachment(RootComponent);
@@ -423,7 +434,7 @@ void AArcEntremonde::BuildWorld()
 	// ----- La rivière de nuit, son galet, les étoiles -----
 	RiverPaint = Paint(TEXT("M_EntreNuit"), Dark);
 	static constexpr float Far = 11400.f;
-	RiverParts.Add(AddSheet(24, 24, [](float U, float V) { return FVector((U * 2 - 1) * Far, (V * 2 - 1) * Far, RiverZ); }, RiverPaint, FLinearColor::White));
+	RiverParts.Add(AddSheet(24, 24, [](float U, float V) { return FVector((U * 2 - 1) * Far, (V * 2 - 1) * Far, RiverZ); }, RiverPaint, FLinearColor::Transparent));
 	RiverParts.Add(AddStars(RootComponent, SkyStars, 20.f, [](int32 I) { return Vec(SkyStar(I)); }));
 	Pebble = AddModel(TEXT("entre_ile"), TEXT("Cylinder"), FVector::ZeroVector, FVector::OneVector, FVector(13.f, 13.f, 1.f), FLinearColor(FColor(91, 74, 168)));
 	if (!UArcModel::Mesh(TEXT("entre_ile"), TEXT("corps"))) Pebble->SetRelativeLocation(FVector(0, 0, -50.f));
@@ -439,7 +450,7 @@ void AArcEntremonde::BuildWorld()
 		const auto Wide = [](float K) { K = K * 2 - 1; return Far * K * (0.25f + 0.75f * K * K); };
 		const float X = Wide(U), Y = Wide(V);
 		return FVector(X, Y, PageGround(X, Y));
-	}, PagePaint, FLinearColor(0.767f, 0.351f, 0.095f)));
+	}, PagePaint, FLinearColor(0.767f, 0.351f, 0.095f, 0.f)));
 	for (const FProp& P : Props)
 	{
 		UStaticMesh* M = UArcModel::Mesh(ANSI_TO_TCHAR(P.Model), TEXT("corps"));
@@ -479,6 +490,21 @@ void AArcEntremonde::BuildWorld()
 		PotMesh = AddModel(TEXT("entre_pot"), TEXT("Cylinder"), FVector::ZeroVector, FVector::OneVector, FVector::OneVector, FLinearColor::White);
 		PotMesh->SetVisibility(false);
 	}
+	// l'anneau de ciel du désert (desert_ciel, posé par ArcVilleCore.h) est ouvert en haut : en jeu on ne regarde jamais si haut, mais ici on lève les yeux vers le pot.
+	// Même matière, même couleur, même lueur et même éclairage que son bord : la jointure ne se voit pas
+	if (UMaterialInterface* Clay = UArcModel::Clay())
+	{
+		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Clay, this);
+		Arc::SetColor(MID, FLinearColor::White, 0.f);
+		Dome = AddSheet(144, 11, [](float U, float V)
+		{
+			constexpr float Rim = 17800.f * 1.3f, Top = 12000.f * 1.3f - 2500.f;
+			const float A = -2 * Pi * U, K = V * 11 - 1; // vu d'en dessous ; la première rangée descend un peu derrière l'anneau
+			const float R = K < 0 ? Rim * (1 - 0.004f * K) : Rim * FMath::Cos(K / 10 * Pi / 2), Z = K < 0 ? Top + 500 * K : Top + 9000 * FMath::Sin(K / 10 * Pi / 2);
+			return FVector(R * FMath::Cos(A), R * FMath::Sin(A), Z);
+		}, MID, FLinearColor(0.032f, 0.028f, 0.102f, 0.06f), [](float U, float) { return FVector(-FMath::Cos(2 * Pi * U), FMath::Sin(2 * Pi * U), 0); });
+		Dome->SetVisibility(false);
+	}
 }
 
 /** Le bon décor pour ce moment, à sa lumière. */
@@ -491,6 +517,7 @@ void AArcEntremonde::DrawWorld()
 	for (USceneComponent* S : TunnelParts) Show(S, Now == EWorld::Tunnel);
 	for (USceneComponent* S : RiverParts) Show(S, Now == EWorld::River && (S != Pebble.Get() || Step != EStep::Drift)); // tant qu'il flotte, rien que la rivière
 	for (USceneComponent* S : PageParts) Show(S, Now == EWorld::Page);
+	Show(Dome, Step == EStep::Fall);
 	Show(Sky, Now == EWorld::River || Now == EWorld::Page);
 
 	const float Force = CVarForce.GetValueOnGameThread();

@@ -96,6 +96,6 @@ def peindre(d):
 rend(sortie, W, H, Q, 1., retouche=peindre)
 im = np.asarray(Image.open(sortie).convert('RGB')).astype('f4'); h, w = im.shape[:2]; *vc, va = J['voile']; im = im * (1 - va) + np.array(vc) * va; e = J['yeux']
 if e < .99:   # paupières
-    yy, xx = np.mgrid[:h, :w]; u = (xx / w - .5) * 2; q = np.abs(yy / h - .5) * 2; m = np.clip((e * 1.5 * np.sqrt(np.maximum(0, 1.25 - u * u)) - q) / .12, 0, 1)[..., None]; im = im * m + np.array([38, 20, 30]) * (1 - m)
+    yy, xx = np.mgrid[:h, :w]; u = (xx / w - .5) * 2; q = np.abs(yy / h - .5) * 2; m = np.clip((e * (1.5 + e ** 4) * np.sqrt(np.maximum(0, 1.25 - u * u)) - q) / .12, 0, 1)[..., None]; im = im * m + np.array([38, 20, 30]) * (1 - m)
 Image.fromarray(im.clip(0, 255).astype('u1')).save(sortie)
 os.remove(os.path.splitext(sortie)[0] + '.exr'); print('OK', sortie)

@@ -79,8 +79,8 @@ private:
 	void Draw(float DeltaSeconds);
 	void Hold(bool bHeld);
 	void BuildWorld();
-	/** Une nappe de triangles : At(u, v), de 0 à 1. */
-	UProceduralMeshComponent* AddSheet(int32 Nu, int32 Nv, TFunctionRef<FVector(float, float)> At, UMaterialInterface* Paint, const FLinearColor& Color);
+	/** Une nappe de triangles : At(u, v), de 0 à 1. A de Color : la lueur de la pâte, 0 d'habitude. Normal : pour l'éclairer autrement que selon sa forme. */
+	UProceduralMeshComponent* AddSheet(int32 Nu, int32 Nv, TFunctionRef<FVector(float, float)> At, UMaterialInterface* Look, const FLinearColor& Color, const TFunction<FVector(float, float)>& Normal = nullptr);
 	UInstancedStaticMeshComponent* AddStars(USceneComponent* Parent, int32 Count, float Size, TFunctionRef<FVector(int32)> At);
 	/** Une des matières de l'entremonde (M_Entre...) ; sans elle, une couleur unie. */
 	UMaterialInstanceDynamic* Paint(const TCHAR* Name, const FLinearColor& Fallback);
@@ -120,6 +120,8 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> WispMesh;
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> PotMesh;
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> Dome; // le haut du ciel du désert, le temps de l'arrivée
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> SpiralPaint;
 	UPROPERTY()

@@ -2,6 +2,9 @@
 #include "ArcJeuCore.h"
 #include "ArcGameState.h"
 #include "ArcQuetes.h"
+#include "ArcForge.h"
+#include "ArcSac.h"
+#include "ArcTable.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
 #include "ArcNecro.h"
@@ -1059,7 +1062,19 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	else if (Cmd == TEXT("fabriquer"))
 	{
 		// comme si la table venait de finir cet objet
-		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Made(FName(Arg.IsEmpty() ? TEXT("pioche") : *Arg));
+		const FName Form(Arg.IsEmpty() ? TEXT("pioche") : *Arg);
+		if (H) H->GetForge()->PutExample(Form);
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Made(Form);
+	}
+	else if (Cmd == TEXT("table") && H)
+	{
+		// de quoi essayer, puis la table ; dans la tour, il faut d'abord aller sur la grande carte
+		if (UArcSac* Sac = UArcSac::Of(H); Sac && AArcArena::IsOuest())
+		{
+			Sac->Grow(ArcPate::BagMost);
+			for (int32 c = 0; c < ArcPate::Colors; ++c) Sac->Add(c, 4);
+		}
+		if (UArcTable* Table = UArcTable::Get(this)) Table->Ask(PC);
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{

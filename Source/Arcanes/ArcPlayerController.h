@@ -106,6 +106,7 @@ private:
 	/** Déplace la sélection du sac. Faux : il n'est pas ouvert. */
 	bool MoveBag(int32 Tabs, int32 Rows);
 	void OnBag();
+	void OnTable();
 	void OnBagUp() { MoveBag(0, -1); }
 	void OnBagDown() { MoveBag(0, 1); }
 	void OnBagLeft() { MoveBag(-1, 0); }

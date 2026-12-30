@@ -14,6 +14,7 @@
 #include "ArcOuestCore.h"
 #include "ArcParole.h"
 #include "ArcQuetes.h"
+#include "ArcTable.h"
 #include "ArcRelics.h"
 #include "ArcTypes.h"
 #include "Engine/StreamableManager.h"
@@ -175,6 +176,14 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 	}
 
 	StreamPate(At, Left);
+
+	// ----- L'établi, sur la grand-place -----
+	const float Bench = Away(ArcOuest::Bench, At);
+	if (WestBench.IsValid() ? Bench > ArcOuest::DropAt : Bench < ArcOuest::LoadAt && Left > 0)
+	{
+		if (WestBench.IsValid()) WestBench->Destroy();
+		else { WestBench = AArcEtabli::Spawn(W, FVector(ArcOuest::Bench.X, ArcOuest::Bench.Y, 0.f), 180.f, false); --Left; }
+	}
 
 	// ----- Les gens à qui parler -----
 	for (int32 i = 0; i < int32(M.Folks.size()); ++i)
@@ -347,6 +356,7 @@ void AArcGameMode::ClearOuest()
 	for (const TPair<int32, TWeakObjectPtr<AArcCasse>>& C : WestCrates) if (C.Value.IsValid()) C.Value->Destroy();
 	WestCrates.Reset();
 	ClearPate();
+	if (WestBench.IsValid()) WestBench->Destroy();
 	for (const TPair<int32, TWeakObjectPtr<AArcHabitant>>& F : WestFolks) if (F.Value.IsValid()) F.Value->Destroy();
 	WestFolks.Reset();
 	ForgetCamps();

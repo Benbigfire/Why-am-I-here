@@ -39,6 +39,29 @@ struct FArcSavedQuest
 	UPROPERTY() TArray<FName> Dead; // groupes battus, « étape.solution »
 };
 
+/** Un morceau d'une arme fabriquée (ArcTableCore.h, FPiece). */
+USTRUCT()
+struct FArcForgedPiece
+{
+	GENERATED_BODY()
+
+	UPROPERTY() uint8 Kind = 0;
+	UPROPERTY() uint8 Size = 0;
+	UPROPERTY() uint8 Color = 0;
+	UPROPERTY() float X = 0.f;
+	UPROPERTY() float Y = 0.f;
+	UPROPERTY() float R = 0.f;
+};
+
+USTRUCT()
+struct FArcForged
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName Form; // epee, pioche...
+	UPROPERTY() TArray<FArcForgedPiece> Pieces;
+};
+
 USTRUCT()
 struct FArcSavedRun
 {
@@ -66,6 +89,10 @@ struct FArcSavedRun
 	// ----- Son sac de pâte (ArcSac.h) -----
 	UPROPERTY() TArray<int32> Clay; // boules par couleur, dans l'ordre d'ArcPate::EColor
 	UPROPERTY() int32 ClayMax = 0;  // 0 : partie d'avant le sac
+
+	// ----- Ses armes fabriquées (ArcForge.h) -----
+	UPROPERTY() TArray<FArcForged> Forged;
+	UPROPERTY() int32 ForgedInHand = INDEX_NONE;
 
 	// ----- Son score -----
 	UPROPERTY() float Damage = 0.f;

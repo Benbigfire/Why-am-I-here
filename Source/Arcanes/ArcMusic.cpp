@@ -1,4 +1,5 @@
 #include "ArcMusic.h"
+#include "ArcForge.h"
 #include "ArcAbilities.h"
 #include "ArcAim.h"
 #include "ArcFx.h"
@@ -74,7 +75,7 @@ bool UArcMusic::CanUse() const
 {
 	const AArcHero* H = Hero();
 	const FArcClassDef* C = H && !H->NeedsClassChoice() ? H->GetClassDef() : nullptr;
-	return C && C->Id == TEXT("musicien");
+	return C && C->Id == TEXT("musicien") && !H->GetForge()->IsWorn(); // une arme fabriquée remplace ses deux modes
 }
 
 // ------------------------------------------------------------------------------------------------

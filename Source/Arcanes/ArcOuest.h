@@ -2,7 +2,7 @@
 // Le plan est dans ArcOuestCore.h, le déroulement (caisses, ennemis, sauvegarde) dans ArcGameModeOuest.cpp.
 // L'arène garde les murs et les obstacles de toute la carte. Ici : le relief (on marche dessus), et tout ce qui se voit.
 // Un bâtiment se voit de dehors tant que le héros n'y est pas ; dedans, ses murs et son toit laissent la place à l'intérieur. S'il cache
-// le héros ou un ennemi qui l'attaque, il s'aplatit au sol.
+// le héros ou un ennemi qui l'attaque, un rond s'ouvre autour d'eux (sans la matière M_ArgileFenetre, il s'aplatit au sol).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -41,9 +41,10 @@ public:
 	/** Ce quartier est-il entièrement posé ? */
 	bool IsUp(int32 Quarter) const { return Views.IsValidIndex(Quarter) && Views[Quarter].bDone; }
 
-	/** Le héros est-il dans ce bâtiment (sa place dans FMap::Houses) ? Est-il aplati parce qu'il cachait quelqu'un ? */
+	/** Le héros est-il dans ce bâtiment (sa place dans FMap::Houses) ? Cache-t-il quelqu'un ? Est-il aplati pour cela ? */
 	bool IsInside(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].bInside; }
-	bool IsFlat(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].Goal > 0.f; }
+	bool IsCovering(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].Goal > 0.f; }
+	bool IsFlat(int32 House) const { return !Window && IsCovering(House); }
 
 	static const TCHAR* QuarterName(int32 Quarter);
 	/** Ce nom gardé par la sauvegarde ; INDEX_NONE : inconnu. */
@@ -104,6 +105,11 @@ private:
 	TArray<FHome> Homes;
 	float VeilWait = 0.f;
 
+	/** Les ronds ouverts dans les bâtiments : le héros d'abord, puis trois ennemis au plus. */
+	struct FHole { TWeakObjectPtr<AActor> Who; FVector At = FVector::ZeroVector; float Open = 0.f; bool bWanted = false; };
+	FHole Holes[4];
+	void Pierce(float DeltaSeconds, bool bNow);
+
 	/** Le relief ; les façades, une par bâtiment, toujours là ; et ce qui est posé dedans. */
 	UPROPERTY()
 	TArray<TObjectPtr<class UProceduralMeshComponent>> Lands;
@@ -119,4 +125,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> Paint;
+
+	/** La même, avec les ronds ; vide si la matière n'est pas importée. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Window;
 };

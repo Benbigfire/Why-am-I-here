@@ -169,7 +169,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		break;
 	}
 	case 12:
-		Check(O->IsFlat(Saloon) && !O->IsInside(Jail), TEXT("derriere le saloon, il s'aplatit"));
+		Check(O->IsCovering(Saloon) && !O->IsInside(Jail), TEXT("derriere le saloon, un rond s'ouvre"));
 		Go(M.Passages[Bridge].A.X - 120.f, M.Passages[Bridge].A.Y);
 		Next(3.0);
 		break;

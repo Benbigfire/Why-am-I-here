@@ -7605,7 +7605,7 @@
   },
   {
    "fichier": "decor/western_cellule.glb",
-   "triangles_affiches": 2600,
+   "triangles_affiches": 3000,
    "hauteur_totale_m": 2.9,
    "objets": [
     {
@@ -7621,7 +7621,7 @@
       0.0,
       0.0
      ],
-     "triangles": 2600,
+     "triangles": 3000,
      "visible_au_depart": true
     }
    ]

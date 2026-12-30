@@ -433,6 +433,9 @@ namespace ArcOuest
 		{
 			Put("western_cellule", U, Deep - 28);
 			Bar(U - 318 + JailD / 2, Deep - 28 - JailD / 2, U + 318 - JailD / 2, Deep - 28 - JailD / 2, JailD / 2, 280);
+			// un mur a les bouts ronds : sans les barreaux eux-mêmes, on entrait dans les coins
+			for (int s = -1; s <= 1; s += 2) Bar(U + s * 310, Deep - 28 - JailD, U + s * 310, Deep - WallT, 9, 280);
+			Bar(U - 310, Deep - 28 - JailD, U + 310, Deep - 28 - JailD, 9, 280);
 			P.M.Jails.push_back({ Id, Camp, P.Q, Index, At(H(), U, Deep - 28 - JailD), H().Yaw, H().Z, {} });
 		}
 		/** Un éboulis qui ferme un passage de large en large, entre deux obstacles : à la pioche ou à l'explosif (ArcCasse::Eboulis). Id : un numéro de caisse neuf. */

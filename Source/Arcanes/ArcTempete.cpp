@@ -5,6 +5,8 @@
 #include "ArcClay.h"
 #include "ArcDeck.h"
 #include "ArcGameState.h"
+#include "ArcOuest.h"
+#include "ArcOuestCore.h"
 #include "ArcSound.h"
 #include "ArcTrain.h"
 #include "ArcTypes.h"
@@ -32,6 +34,7 @@ namespace Tempete
 	constexpr int32 RaysPerFrame = 16;                   // chaque grain relancé en demande deux ou trois
 	constexpr float NearEye = 900.f;                     // plus près, un grain cacherait le jeu
 	constexpr float Bounce = 0.45f, PuffLife = 0.6f;
+	constexpr float RoomEdge = 24.f;                     // les murs de la pièce, comptés avec elle
 	const FLinearColor Sand(0.8f, 0.5f, 0.28f);          // la couleur du sable, avant la lumière
 
 	bool Solid(const UWorld* W, const FVector& A, const FVector& B, FHitResult& Hit)
@@ -214,6 +217,9 @@ void UArcTempete::Open(const AArcGameState& G)
 
 	if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Effets/M_Tempete.M_Tempete"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
+		FLinearColor Known;
+		bMask = M->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Demi")), Known);
+		if (!bMask) UE_LOG(LogArcanes, Warning, TEXT("Tempete : M_Tempete trop ancienne, relancer Art/importer_tempete.py"));
 		Fog = NewObject<UPostProcessComponent>(Stage);
 		Fog->SetupAttachment(Root);
 		Fog->bUnbound = true;
@@ -253,6 +259,8 @@ void UArcTempete::Show(const AArcGameState& G, float Dt)
 	// où sont la caméra et le héros de ce joueur ; écran coupé : la plus éloignée des deux vues
 	float Far = 0.f, Low = 1e9f, North = -1e9f;
 	bool bCellar = false;
+	Cabin = INDEX_NONE;
+	const UArcOuest* West = AArcArena::IsOuest() ? UArcOuest::Get(GetWorld()) : nullptr;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		const APlayerController* PC = It->Get();
@@ -262,6 +270,8 @@ void UArcTempete::Show(const AArcGameState& G, float Dt)
 		Far = FMath::Max(Far, float(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), P->GetActorLocation())));
 		North = FMath::Max(North, float(P->GetActorLocation().X));
 		bCellar |= AArcArena::CellarAt(P->GetActorLocation()) >= 0;
+		if (West) for (int32 k = 0; k < int32(AArcArena::Plan().Houses.size()) && Cabin == INDEX_NONE; ++k) if (West->IsInside(k)) Cabin = k;
+		CabinEye = PC->PlayerCameraManager->GetCameraLocation();
 		if (const AArcCharacterBase* C = Cast<AArcCharacterBase>(P)) Low = FMath::Min(Low, C->GetFeetZ());
 	}
 	if (Far > 0.f) Focus = FMath::Clamp(Far, 1200.f, 20000.f);
@@ -283,7 +293,7 @@ void UArcTempete::Show(const AArcGameState& G, float Dt)
 	const auto Ease = [Go](float& A, float B) { A += (B - A) * Go; };
 	Ease(Now.Force, Goal.Force); Ease(Now.Near, Goal.Near); Ease(Now.Far, Goal.Far); Ease(Now.Full, Goal.Full); Ease(Now.Low, Goal.Low);
 	Ease(Now.Grains, Goal.Grains); Ease(Now.Speed, Goal.Speed); Ease(Now.Wind, Goal.Wind); Ease(Now.Sand, Goal.Sand); Ease(Now.Hit, Goal.Hit);
-	Ease(Muffle, bInside ? 1.f : 0.f);
+	Ease(Muffle, bInside || Cabin != INDEX_NONE ? 1.f : 0.f);
 	Gust = ArcTempete::Gust(GetWorld()->GetTimeSeconds());
 
 	MoveFog(G, Dt);
@@ -297,7 +307,7 @@ void UArcTempete::MoveFog(const AArcGameState& G, float Dt)
 	// la place parcourue, pas la vitesse fois l'heure : une rafale n'y fait pas de saut
 	for (int32 i = 0; i < 3; ++i) Slide[i] = FMath::Fmod(Slide[i] + double(Pace * ArcTempete::Pace[i] * Dt / ArcTempete::Tile[i]), 1.0);
 	if (!Fog || !FogPaint) return;
-	const bool bOn = Now.Force > 0.01f && !bInside;
+	const bool bOn = Now.Force > 0.01f && !bInside && (Cabin == INDEX_NONE || bMask); // une matière importée avant ce masque : aucun brouillard quand on est dedans
 	Fog->bEnabled = bOn; // par beau temps, elle ne coûte rien
 	if (!bOn) return;
 
@@ -314,6 +324,16 @@ void UArcTempete::MoveFog(const AArcGameState& G, float Dt)
 		Lit = Tempete::Sand * Light;
 	}
 	FogPaint->SetVectorParameterValue(TEXT("Sable"), Lit);
+	FLinearColor Piece(0.f, 0.f, 0.f, 0.f), Half(0.f, 0.f, 0.f, 0.f);
+	if (Cabin != INDEX_NONE)
+	{
+		const ArcMap::FHouse& H = AArcArena::Plan().Houses[Cabin];
+		const ArcMap::FPt Mid = ArcOuest::At(H, 0.f, H.Deep * 0.5f);
+		Piece = FLinearColor(Mid.X, Mid.Y, FMath::DegreesToRadians(H.Yaw), 0.f);
+		Half = FLinearColor(H.Deep * 0.5f + Tempete::RoomEdge, H.Wide * 0.5f + Tempete::RoomEdge, 1.f, 0.f); // l'angle est celui de la façade : d'abord la profondeur
+	}
+	FogPaint->SetVectorParameterValue(TEXT("Piece"), Piece);
+	FogPaint->SetVectorParameterValue(TEXT("Demi"), Half);
 	FogPaint->SetVectorParameterValue(TEXT("Vent"), FLinearColor(float(Wind.X), float(Wind.Y), 0.f, 0.f));
 	FogPaint->SetVectorParameterValue(TEXT("Glisse"), FLinearColor(float(Slide[0]), float(Slide[1]), float(Slide[2]), 0.f));
 	FogPaint->SetScalarParameterValue(TEXT("Force"), Now.Force);
@@ -382,6 +402,18 @@ bool UArcTempete::Throw(FGrain& G)
 	return true;
 }
 
+bool UArcTempete::InRoom(const FVector& P) const
+{
+	if (Cabin == INDEX_NONE) return false;
+	const ArcMap::FHouse& H = AArcArena::Plan().Houses[Cabin];
+	if (ArcOuest::Gap(H, float(P.X), float(P.Y)) < Tempete::RoomEdge) return true;
+	// au-dessus du trottoir, un grain passerait à l'écran devant le plancher
+	const double Fall = CabinEye.Z - P.Z;
+	if (Fall < 1.0) return false;
+	const FVector On = CabinEye + (P - CabinEye) * ((CabinEye.Z - H.Z) / Fall);
+	return ArcOuest::Gap(H, float(On.X), float(On.Y)) < Tempete::RoomEdge;
+}
+
 void UArcTempete::MoveGrains(float Dt)
 {
 	if (!GrainMesh || !PuffMesh) return;
@@ -398,7 +430,7 @@ void UArcTempete::MoveGrains(float Dt)
 	{
 		FGrain& G = Grains[i];
 		if (!G.bLive && i < Want && Rays > 0) Throw(G);
-		if (bInside) G.bLive = false;
+		if (bInside || (G.bLive && InRoom(G.At))) G.bLive = false;
 		if (!G.bLive) { Poses[i] = Away; continue; }
 		++Live;
 		G.Age += Dt;
@@ -448,7 +480,7 @@ void UArcTempete::MoveGrains(float Dt)
 	{
 		FPuff& P = Puffs[i];
 		P.Age += Dt;
-		if (P.Age > Tempete::PuffLife || bInside) { Poses[i] = Away; continue; }
+		if (P.Age > Tempete::PuffLife || bInside || InRoom(P.At)) { Poses[i] = Away; continue; }
 		++Live;
 		const float K = P.Age / Tempete::PuffLife;
 		P.At += P.Drift * Dt;

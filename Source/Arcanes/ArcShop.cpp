@@ -198,7 +198,8 @@ void AArcShop::MulticastSold_Implementation(uint8 Stand)
 	const TCHAR* Thanks[] = { TEXT("Bon choix ! Aucun remboursement."), TEXT("Il appartenait à un héros. Enfin, presque."), TEXT("Prends-en soin. Ou pas."), TEXT("Merci ! Je m'offre une feuille de salade."), TEXT("Garanti sans malédiction. Je crois.") };
 	Speak(Thanks[FMath::RandRange(0, int32(UE_ARRAY_COUNT(Thanks)) - 1)], 4.f);
 	if (GetNetMode() == NM_DedicatedServer) return;
-	ArcSound::Play(this, EArcSfx::Chest, StandLocation(Stand), 0.6f, 1.25f);
+	ArcSound::Play(this, EArcSfx::Chest, StandLocation(Stand), 0.35f, 1.25f);
+	ArcSound::Cue(this, TEXT("marchand_vendu"), MerchantLocation());
 }
 
 void AArcShop::FreePickups()
@@ -241,6 +242,11 @@ void AArcShop::AnimateMerchant(float Dt)
 	{
 		const float D = FVector::Dist2D(It->GetActorLocation(), MerchantLocation());
 		if (!It->IsDead() && D < Near) { Near = D; Client = *It; }
+	}
+	if (Client && !bGreeted && Born > 0.9f)
+	{
+		bGreeted = true;
+		ArcSound::Cue(this, TEXT("marchand_bonjour"), MerchantLocation());
 	}
 	float Want = 0.f;
 	if (Client)

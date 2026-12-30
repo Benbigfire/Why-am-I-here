@@ -85,4 +85,5 @@ private:
 	float Look = 0.f;
 	float Pop[4] = {};
 	bool bFreed = false;
+	bool bGreeted = false; // il a déjà salué son premier client, sur cette machine
 };

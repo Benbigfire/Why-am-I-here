@@ -5,6 +5,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "ArcSound.h"
 #include "ArcLisible.h"
+#include "ArcTempete.h"
 #include "ArcTrain.h"
 #include "ArcGameState.generated.h"
 
@@ -83,6 +84,10 @@ public:
 	/** Attaque du train : l'ordre de marche (UArcTrain::Order pour le changer). */
 	UPROPERTY(Replicated)
 	FArcTrainOrder TrainOrder;
+
+	/** La tempête de sable en cours (UArcTempete::Launch pour en lancer une). */
+	UPROPERTY(Replicated)
+	FArcStorm Storm;
 
 	/** Village western : bâtiments déjà nettoyés (un bit par salle), et où l'on en est (ArcVillage::EStep). */
 	UPROPERTY(Replicated)

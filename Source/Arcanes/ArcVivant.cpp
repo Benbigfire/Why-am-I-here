@@ -5,6 +5,7 @@
 #include "ArcHero.h"
 #include "ArcMapCore.h"
 #include "ArcModel.h"
+#include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -120,6 +121,7 @@ void UArcVivant::PoseFlies(float Dt)
 	{
 		if (SpotRoom[s] != Shown) continue;
 		const bool bNear = Feet.ContainsByPredicate([&](const FVector& F) { return FVector::DistSquared2D(F, Spots[s]) < FMath::Square(150.f); });
+		if (bNear && Dt > 0.f && Scare[s] < 0.1f) ArcSound::Cue(this, TEXT("mouches"), Spots[s]);
 		Scare[s] = FMath::FInterpTo(Scare[s], bNear ? 1.f : 0.f, Dt, bNear ? 9.f : 1.2f); // elles filent d'un coup, et reviennent doucement
 		for (int32 i = 0; i < FliesPerSpot; ++i)
 		{

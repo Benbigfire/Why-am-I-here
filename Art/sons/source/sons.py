@@ -51,8 +51,6 @@ def _(i, r): return mix((souffle(.55, 220, 1500, i + 30, .3), 1), (dalle(i, .9),
 def _(i, r): return mix(*[(souffle(.3, 500 + 80 * k, 2300 + 200 * k, i * 5 + k + 40), .9 - .12 * k, .15 * k) for k in range(3)], (lit('drawKnife2'), .25))
 @son('lance_lourd', 3, .55)
 def _(i, r): return mix((souffle(.42, 300, 1100, i + 50, .3), 1), (souffle(.25, 400, 1500, i + 55), .6, .2))
-@son('cri_guerre', 2, .7, 3400)
-def _(i, r): x = ton(lit(f'voix_cri{i + 1}'), .84); return salle(sature(mix((x, 1), (ton(x, .75), .5), (fd('sgtsit'), .25)), 1.6), .9, .22)
 @son('trait', 5, .38)
 def _(i, r):
     k = (1, 1.12, .94, 1.19, 1.06)[i]; x = sinus(.32, lambda t: 520 * k + 900 * k * np.exp(-t * 16)) * np.exp(-np.arange(int(.32 * SR)) / SR / .07)
@@ -112,8 +110,6 @@ def _(i, r): return mix((ton(lit(f'impactPunch_medium_00{i % 5}'), 1.1 * var(r))
 def _(i, r): return mix((ton(lit(f'impactPunch_heavy_00{i}'), .92 * var(r)), 1), (corps(60, .26, 130, .06), 1), (dalle(i), .4))
 @son('acheve', 5, .55, 2600, .05)
 def _(i, r): return mix((ton(lit(f'impactPunch_heavy_00{i}'), 1.05), .9), (corps(52, .3, 170, .08), 1), (mouille(i), .35, .03), (haut(ton(lit(f'impactPlank_medium_00{i}'), 1.5), 600), .35, .02))
-@son('heros_touche', 6, .6, 2600, .12)     # on doit sentir qu'on vient de prendre un coup
-def _(i, r): return mix((ton(lit(f'impactPunch_heavy_00{i % 5}'), .8 * var(r)), 1), (corps(70, .22, 90, .055), 1.1), (lit(au(['handleSmallLeather', 'cloth1', 'dropLeather'], i)), .45, .01), (haut(ton(lit(f'chain-{(2, 4)[i % 2]}'), .8), 2000), .08, .02))
 @son('heros_tombe', 3, .7)
 def _(i, r): return salle(mix((ton(lit('dropLeather'), .8), 1), (corps(50, .4, 80, .1), .9), (ton(lit('impactPlate_medium_00%d' % i), .8), .3, .08), (lit('breath-%d' % (i % 2 + 1)), .3, .1)), .8, .25)
 @son('explosion', 5, .7, 3400)
@@ -131,10 +127,6 @@ def _(i, r): return salle(mix((ton(lit('impactBell_heavy_004'), .5 + .06 * i), 1
 
 # ------------------------------------------------------------------ petits ennemis : un son pour l'attaque, un pour la chute
 def voix(nom, prises, f, vol=.45): S[nom] = (prises, vol, 2400, .16, f)
-voix('gobelin_attaque', 4, lambda i, r: mix((ton(fd(au(['posit1', 'bgact', 'popain', 'dmpain'], i)), 1.45 * var(r))[:int(.55 * SR)], 1), (souffle(.22, 900, 2600, i + 300), .4, .15)))
-voix('gobelin_mort', 3, lambda i, r: ton(fd(au(['bgdth1', 'bgdth2', 'podth3'], i)), 1.4 * var(r)))
-voix('squelette_attaque', 4, lambda i, r: mix((haut(ton(lit(f'impactWood_light_00{i}'), 1.5), 500), .7), (haut(ton(lit(f'impactWood_light_00{i + 1}'), 1.7), 500), .5, .07), (sinus(.2, 230 + 20 * i) * np.exp(-np.arange(int(.2 * SR)) / SR / .03), .5, .16), (haut(souffle(.25, 1800, 4000, i + 310, .2), 900), .6, .17)))
-voix('squelette_mort', 3, lambda i, r: mix(*[(ton(lit(f'impactWood_light_00{(i + k) % 5}'), r.uniform(1.2, 2)), .9 - .09 * k, .055 * k + r.uniform(0, .03)) for k in range(8)], (ton(fd('skedth'), 1.3), .25)))
 voix('armure_attaque', 4, lambda i, r: mix((ton(lit(f'metalPot{i % 3 + 1}'), .8 * var(r))[:int(.4 * SR)], .4), (souffle(.32, 300, 1500, i + 320), 1, .12), (ton(lit('chain-%d' % (i % 4 + 1), 0, .4), .8), .2)))
 voix('armure_mort', 3, lambda i, r: mix(*[(ton(lit(f'impactPlate_{("heavy", "medium", "light")[k % 3]}_00{(i + k) % 5}'), r.uniform(.75, 1.1)), .9 - .13 * k, .1 * k + r.uniform(0, .05)) for k in range(5)]))
 voix('follet_attaque', 4, lambda i, r: mix((env(feu(.45, i + 60, 200, 4500), [(0, 0), (.06, 1), (.45, 0)]), 1), (sinus(.35, lambda t: 700 + 90 * i + 500 * t * 3) * np.exp(-np.arange(int(.35 * SR)) / SR / .09), .25)))
@@ -143,8 +135,6 @@ voix('mutant_attaque', 4, lambda i, r: mix((ton(lit(au(['bubbles-2', 'bubbles-5'
 voix('mutant_mort', 3, lambda i, r: mix((ton(fd('slop'), .9 + .12 * i), 1), (ton(lit(f'zombie-{(5, 3, 4)[i]}'), .9), .6)))
 voix('anguille_attaque', 4, lambda i, r: mix((S['eclair'][4](i, r), .7), (mouille(i, 1.1), .6), (ton(lit(f'hiss-{i + 1}'), .8), .35)))
 voix('anguille_mort', 3, lambda i, r: mix((mouille(i, .7), 1), (S['eclair'][4](i + 1, r), .5, .1), (ton(lit(f'hiss-{i + 1}'), .6), .4)))
-voix('ogre_attaque', 4, lambda i, r: salle(mix((ton(lit(f'roar-{(4, 5, 4, 5)[i]}'), (.95, 1.0, .85, .9)[i]), 1), (souffle(.6, 180, 800, i + 330, .8), .7, .3)), .6, .15), .6)
-voix('ogre_mort', 2, lambda i, r: salle(mix((ton(lit(f'zombie-{(2, 1)[i]}'), .7), 1), (dalle(i, .6), 1, .9), (corps(42, .5, 50, .15), 1, .9)), .8, .2), .65)
 voix('alerte', 5, lambda i, r: ton(fd(au(['posit2', 'posit3', 'posit1', 'bgsit1', 'bgsit2'], i)), 1.25 * var(r)), .3)
 
 # ------------------------------------------------------------------ étage 1 : la Matriarche (pieuvre). Visqueux, sous l'eau, énorme
@@ -192,16 +182,6 @@ def ange(v, i=0, accord=(392, 494, 587), grave=.86, sale=.3, ciel=.22, colere=0)
     """sa voix : l'homme au milieu, l'écho d'église autour, la boue dessous"""
     x = ton(lit('voix_mica_' + v), grave); x = sature(x, 1 + 2.5 * colere) if colere else x; d = len(x) / SR
     return halo(mix((x, 1), (bas(ton(lit('voix_mica_' + v), grave * .8), 700), .28 + .3 * colere), (choeur(d + .8, accord, i), ciel), (prout(i, .8, .45), sale, max(0, d - .18))), .28 + .1 * colere, 1.5)
-@boss('mica_question', 3)
-def _(i, r): return ange(f'question{i + 1}', i, ((392, 494, 587), (440, 554, 659), (349, 440, 523))[i], .9, 0, .3)
-@boss('mica_merde', 4)
-def _(i, r): return ange(f'merde{i + 1}', i, ((294, 349, 415), (277, 330, 392))[i % 2], .82, .55, .2)
-@boss('mica_noupila', 3)
-def _(i, r): return halo(mix((ange(f'noupila{i + 1}', i, (523, 659, 784), .95, 0, .26), 1), (S['soin'][4](i, r), .3, .1)), .2)
-@boss('mica_merde_rage', 4, .95)
-def _(i, r): return mix((ange(f'merde{4 - i}', i, (277, 330, 392, 466), .72, .7, .2, 1), 1), (ton(lit(f'roar-{4 + i % 2}'), .9), .35))
-@boss('mica_noupila_rage', 2, .95)
-def _(i, r): return ange(f'noupila{3 - i}', i, (523, 622, 740), .8, .3, .3, .8)
 @boss('mica_arrive', 1, .9)
 def _(i, r): return mix((choeur(3.4, (262, 330, 392, 523)), .45), (ange('arrive', 0, (523, 659, 784), .84, .8, .2), 1, .9), (lit('chime-2'), .25, .1))
 @boss('mica_poing', 5, .65)
@@ -260,8 +240,6 @@ def _(i, r): return salle(mix((ton(lit('roar-2'), .65), 1), (fer(0, .42), 1, 2.6
 # ------------------------------------------------------------------ étage 4 : le peintre, ses toiles
 def artiste(v, k=1.12): x = ton(lit('voix_peintre_' + v), k); return salle(haut(x, 170), .5, .1, 4000)
 def pate(i, k=1.): return mix((mouille(i, .95 * k), 1), (ton(lit(au(['slap-1', 'pop-1', 'pop-5'], i)), k), .5))
-@boss('peintre_bla', 8, .75)
-def _(i, r): return artiste(f'bla{i + 1}', (1.12, 1.16, 1.1, 1.14)[i % 4])
 @boss('peintre_rire', 2, .75)
 def _(i, r): return artiste(f'rire{i + 1}', 1.1)
 @boss('peintre_colere', 3, .85)
@@ -270,8 +248,6 @@ def _(i, r): return artiste(f'colere{i + 1}', 1.14)
 def _(i, r): return mix((artiste('saut'), 1), (souffle(.9, 300, 1200, 540, .4), .5, .3))
 @boss('peintre_coup', 5, .7)
 def _(i, r): return mix((artiste(f'han{i % 3 + 1}', 1.08 + .04 * (i % 2)), .9), (souffle(.3, 500, 1800, i + 545), .6, .12))
-@boss('peintre_touche', 4, .75, 1.)
-def _(i, r): return mix((artiste(f'aie{i % 3 + 1}', (1.1, 1.14, 1.1, 1.2)[i]), 1), (pate(i), .3))
 @boss('peintre_mort', 1, .9)
 def _(i, r): return mix((artiste('fin', 1.05), 1), (dalle(1, .9), .6, 1.4), (ton(lit('impactWood_light_001'), 1.4), .5, 1.6), (ton(lit('impactWood_light_002'), 1.5), .4, 1.75))
 @boss('peinture_jet', 4, .65)
@@ -280,8 +256,6 @@ def _(i, r): return mix((souffle(.45, 400, 1500, i + 550, .35), .8), (mouille(i,
 def _(i, r): return mix((pate(i, .8 * var(r)), 1), (ton(lit(f'splash-{(2, 4, 5, 1, 2)[i]}', 0, .6), .9), .5), (corps(65, .2, 80, .05), .7))
 @boss('toile_sort', 3, .7)
 def _(i, r): return halo(mix((ton(lit(f'cloth{i + 1}'), .6), .8), (lit('creak%d' % (i + 1)), .4), (pate(i, .6), .7, .3), (env(souffle(1.1, 200, 1700, i + 560, .7), [(0, .2), (.8, 1), (1.1, 0)]), .7)), .3)
-@boss('copie_bla', 4, .8)            # l'autoportrait : la même voix, mais creuse et fausse
-def _(i, r): x = ton(lit(f'voix_peintre_bla{i * 2 + 1}'), .8); return salle(mix((x, 1), (ton(x, 1.03), .5, .012), (ton(x, .75), .35)), 1., .25)
 @boss('copie_coup', 4, .75)
 def _(i, r): return mix((ton(lit(f'voix_peintre_han{i % 3 + 1}'), .75), .8), (souffle(.45, 250, 1200, i + 570), .9, .1), (mouille(i, .7), .3, .15))
 @boss('machoire', 3, .8)
@@ -354,11 +328,12 @@ def _(i, r): return salle(mix((coup_de_feu(i, r, 1.05, .6), 1), (ton(lit(f'impac
 @son('bandit_arme', 4, .3, 1800)
 def _(i, r): return mix((ton(lit(f'impactMetal_light_00{i % 3}'), 1.9 * var(r))[:int(.12 * SR)], .8), (ton(lit(f'impactMetal_light_00{(i + 1) % 3}'), 2.3 * var(r))[:int(.12 * SR)], .7, .11))
 # les voix des bandits sont jouées par Benjamin (brut/bandit_1 à bandit_10) ; pour en changer une de rôle, déplacer son numéro
-BANDITS = {'rire': (6, 7, 3, 2), 'parole': (1, 10), 'douleur': (4, 5), 'mort': (8, 9)}   # classés par lui
+BANDITS = {'rire': (6, 7, 3, 2), 'parole': (1, 10, 's1', 's2'), 'douleur': (4, 5, 's1', 's2', 's3'), 'mort': (8, 9)}   # classés par lui ; s1 : première prise du studio
 def bandit(role, prises, vol, ecart):
+    prise = lambda q: f'studio_bandit_{role}_{q[1:]}' if isinstance(q, str) else f'bandit_{q}'
     # le premier tour garde sa voix telle quelle ; les suivants la rendent un peu plus grave, puis un peu plus aiguë
-    S['bandit_' + role] = (prises, vol, 2800, ecart, lambda i, r: ton(lit(f'bandit_{au(BANDITS[role], i)}'), (1., .91, 1.08)[i // len(BANDITS[role]) % 3]))
-bandit('rire', 8, .5, .9); bandit('parole', 6, .42, 2.2); bandit('douleur', 6, .5, .45); bandit('mort', 6, .55, .25)
+    S['bandit_' + role] = (prises, vol, 2800, ecart, lambda i, r: ton(lit(prise(au(BANDITS[role], i))), (1., .91, 1.08)[i // len(BANDITS[role]) % 3]))
+bandit('rire', 8, .5, .9); bandit('parole', 8, .42, 2.2); bandit('douleur', 5, .5, .45); bandit('mort', 6, .55, .25)
 @son('meche', 3, .4, 2200)
 def _(i, r): x = haut(np.resize(lit(f'hiss-{i + 1}'), int(1.6 * SR)), 1800); return mix((env(x, [(0, .2), (.1, 1), (1.2, .7), (1.6, 0)]), .8), (env(feu(1.6, i + 90, 300, 6000), [(0, .3), (1.6, 0)]), .3))
 @son('renvoi', 4, .6)
@@ -370,12 +345,6 @@ def _(i, r): return mix((ton(lit(f'impactWood_heavy_00{i}'), .6), 1), (ton(lit('
 @son('coffre_fort_ouvre', 2, .75, 3400)
 def _(i, r): return salle(mix((ton(lit(f'impactPlate_heavy_00{i + 1}'), .6), 1), (ton(lit(f'creak{i + 1}'), .55), .6, .05), *[(ton(lit(f'chain-{(k % 4) + 1}'), 1.7 * var(r, .15))[:int(.35 * SR)], .5 - .04 * k, .3 + .13 * k) for k in range(8)]), 1., .2)
 # ce qui se brise : du bois qui éclate, de la terre cuite qui tombe en morceaux ; puis les pièces dans la bourse
-@son('casse_bois', 5, .5, 2600, .05)
-def _(i, r): return salle(mix((ton(lit(f'impactPlank_medium_00{i}'), .85 * var(r, .1)), 1), (ton(lit(f'impactWood_heavy_00{i % 4}'), 1.1 * var(r, .1)), .7), (corps(80, .2, 50, .04), .5), *[(ton(lit(f'impactPlank_medium_00{(i + k) % 5}'), 1.5 * var(r, .25))[:int(.18 * SR)], .28 - .07 * k, .11 + .09 * k + r.uniform(0, .04)) for k in range(3)]), .5, .14)
-@son('casse_pot', 5, .5, 2600, .05)
-def _(i, r): return salle(mix((ton(lit(f'impactMining_00{i}'), 1.25 * var(r, .08)), .8), (bas(ton(lit(f'impactGlass_light_00{i}'), .62 * var(r, .08)), 3800), .8), (corps(140, .15, 60, .03), .4), *[(bas(ton(lit(f'impactGlass_light_00{(i + k + 1) % 5}'), .95 * var(r, .25)), 4200)[:int(.2 * SR)], .3 - .06 * k, .1 + .08 * k + r.uniform(0, .05)) for k in range(4)]), .5, .14)
-@son('casse_pieces', 5, .4, 3200, .09)
-def _(i, r): return halo(mix(*[(sinus(.3, lambda t, f=f: f * var(r, .015)) * np.exp(-np.arange(int(.3 * SR)) / SR / (.05 + .02 * k)), .4, .07 * k + r.uniform(0, .02)) for k, f in enumerate((1980, 2640, 2960)[:2 + i % 2])], *[(haut(ton(lit(f'impactPlate_light_00{(i + k) % 5}'), 1.9 * var(r, .1)), 1800)[:int(.2 * SR)], .35, .06 * k + .01) for k in range(2)]), .18, .6)
 # le sifflet du train : trois tuyaux un peu faux, qui montent en pression puis retombent ; le frein : du fer qui crie
 @son('train_sifflet', 2, .6, 6000)
 def _(i, r):
@@ -388,6 +357,39 @@ def _(i, r):
     x = mix((sinus(d, m(2210)), .16), (sinus(d, m(2950)), .1), (sinus(d, m(1540)), .14), (haut(souffle(d, 900, 6000, i + 540, .5), 1200), .5), (corps(80, .7, 70, .05), .4))
     return salle(env(x, [(0, 0), (.12, 1), (.8, .7), (d, 0)]), 1.6, .3)
 
+# ------------------------------------------------------------------ les bruits faits à la bouche par Benjamin (brut/studio_<nom>_<n>), ses effets déjà appliqués
+STUDIO = {}
+def studio(nom, n, vol, portee, ecart):
+    # au moins cinq prises : on rejoue les siennes un rien plus graves, puis plus aiguës
+    assert nom not in S, nom; STUDIO[nom] = n
+    S[nom] = (n * -(-5 // n), vol, portee, ecart, lambda i, r: ton(lit(f'studio_{nom}_{i % n + 1}'), (1., .94, 1.06)[i // n]))
+studio('casse_bois', 2, 0.5, 2600, 0.05)
+studio('casse_pieces', 3, 0.4, 3200, 0.09)
+studio('casse_pot', 2, 0.5, 2600, 0.05)
+studio('cri_guerre', 2, 0.7, 3400, 0.06)
+studio('gobelin_attaque', 3, 0.45, 2400, 0.16)
+studio('gobelin_mort', 3, 0.45, 2400, 0.16)
+studio('heros_touche', 3, 0.6, 2600, 0.12)
+studio('mica_merde', 4, 0.85, 4800, 0.1)
+studio('mica_noupila', 2, 0.85, 4800, 0.1)
+studio('mica_question', 2, 0.85, 4800, 0.1)
+studio('ogre_attaque', 4, 0.6, 2400, 0.16)
+studio('ogre_mort', 3, 0.65, 2400, 0.16)
+studio('peintre_bla', 6, 0.75, 4800, 0.1)
+studio('peintre_touche', 3, 0.75, 4800, 1)
+studio('squelette_attaque', 4, 0.45, 2400, 0.16)
+studio('squelette_mort', 3, 0.45, 2400, 0.16)
+studio('mouches', 3, .4, 2200, 3)               # quand on dérange une nuée
+studio('marchand_bonjour', 3, .7, 3000, 2)
+studio('marchand_vendu', 2, .65, 3000, 1.2)
+# les mêmes voix, transformées : Micacaël furieux, et l'autoportrait, creux et faux
+@boss('mica_merde_rage', 4, .95)
+def _(i, r): x = ton(lit(f'studio_mica_merde_{4 - i}'), .84); return halo(mix((sature(x, 3), 1), (ton(x, .75), .35), (ton(lit(f'roar-{4 + i % 2}'), .9), .3)), .35, 1.5)
+@boss('mica_noupila_rage', 2, .95)
+def _(i, r): x = ton(lit(f'studio_mica_noupila_{2 - i}'), .84); return halo(mix((sature(x, 3), 1), (ton(x, .75), .35)), .35, 1.5)
+@boss('copie_bla', 4, .8)
+def _(i, r): x = ton(lit(f'studio_peintre_bla_{i + 1}'), .8); return salle(mix((x, 1), (ton(x, 1.03), .5, .012), (ton(x, .75), .35)), 1., .25)
+
 # ------------------------------------------------------------------ ambiances : rares, lointaines, jamais deux fois la même à la suite
 def loin(x, d=2.2, sourd=1700, force=.7): return salle(bas(x, sourd), d, force, sourd)
 def ambiance(etage, liste):
@@ -396,16 +398,22 @@ goutte = lambda f: lambda r: salle(sinus(.12, lambda t: f + 1.9 * f * np.exp(-t 
 ambiance('egouts', [goutte(620), goutte(880), goutte(480), lambda r: loin(ton(lit('bubbles-1', 0, 1.4), .7)), lambda r: loin(ton(lit('water_flow-1', 0, 2.5), .8)), lambda r: loin(ton(lit('splash-4'), .7)), lambda r: loin(ton(lit('clang-1'), .6), 3), lambda r: loin(ton(lit('frog-2'), .55)), lambda r: loin(ton(lit('ambi_lunar_land', 1, 4), .5), 3)])
 ambiance('crypte', [lambda r: loin(ton(lit('wind-1', 0, 4), .8)), lambda r: loin(ton(lit('wind-2', 0, 4), 1.2)), lambda r: loin(lit('ice-1'), 2.5, 3000), lambda r: loin(ton(lit('ice-2'), .8), 2.5, 3000), lambda r: loin(ton(lit('impactBell_heavy_001'), .45), 4), lambda r: loin(choeur(3.5, (220, 262, 330)), 3), lambda r: loin(ton(lit('doorClose_4'), .6), 3), lambda r: loin(ton(lit('ambi_glass_rub'), .7), 3, 2200), lambda r: loin(ton(lit('breath-3'), .75), 2.5, 1300)])
 ambiance('forge', [lambda r: loin(fer(1, .7), 3), lambda r: loin(mix((fer(0, .8), 1), (fer(2, .8), .8, .62), (fer(3, .8), .9, 1.25)), 3), lambda r: loin(ton(lit('chain-1'), .5), 2.2, 2500), lambda r: loin(ton(lit('hiss-3'), .4), 2, 2600), lambda r: loin(ton(lit('lowFrequency_explosion_000'), .9), 3), lambda r: loin(feu(1.6, 131, 60, 1200) * np.hanning(int(1.6 * SR)), 1.5), lambda r: loin(ton(lit('creak2'), .45), 2.5), lambda r: loin(ton(lit('bubbles-1', 0, 2), .4), 2)])
-ambiance('galerie', [lambda r: loin(lit('creak1'), 2, 2600), lambda r: loin(ton(lit('creak3'), .7), 2, 2600), lambda r: loin(lit('clock_tick-1'), 2, 3500), lambda r: loin(ton(lit('page_turn-5'), .9), 1.6, 3500), lambda r: loin(ton(lit('voix_peintre_rire1'), 1.1), 3), lambda r: loin(ton(lit('voix_peintre_bla8'), 1.1), 3, 1200), lambda r: loin(ton(lit('impactWood_light_002'), .9), 2.5, 2600), lambda r: loin(ton(lit('chime-3'), .8), 3), lambda r: loin(ton(lit('cloth1'), .7), 1.6)])
+ambiance('galerie', [lambda r: loin(lit('creak1'), 2, 2600), lambda r: loin(ton(lit('creak3'), .7), 2, 2600), lambda r: loin(lit('clock_tick-1'), 2, 3500), lambda r: loin(ton(lit('page_turn-5'), .9), 1.6, 3500), lambda r: loin(ton(lit('voix_peintre_rire1'), 1.1), 3), lambda r: loin(ton(lit('studio_peintre_bla_2'), 1.1), 3, 1200), lambda r: loin(ton(lit('impactWood_light_002'), .9), 2.5, 2600), lambda r: loin(ton(lit('chime-3'), .8), 3), lambda r: loin(ton(lit('cloth1'), .7), 1.6)])
 ambiance('sommet', [lambda r: loin(ton(lit('wind-2', 0, 5), .9), 1.5, 2600), lambda r: loin(ton(lit('wind-1', 1, 6), 1.3), 1.5, 2600), lambda r: loin(lit('misc_crow'), 2, 2600), lambda r: loin(mix((lit('crow-1'), 1), (ton(lit('crow-1'), .92), .7, .8)), 2, 2400), lambda r: loin(ton(lit('thunder-1'), .8), 2.5, 700), lambda r: loin(ton(lit('thunder-1', .5, 4), 1.05), 2.5, 500), lambda r: loin(ton(lit('leaves-4'), .6), 1.2, 2600), lambda r: loin(aile(2, .8), 2)])
 
+# ------------------------------------------------------------------ tempêtes de sable : bourrasques et sable contre les planches, faits à la bouche par Benjamin
+# (le vent qui souffle sans arrêt est dans tempete.py : deux boucles qui ne tombent jamais ensemble)
+studio('tempete_frappe', 4, .5, 3200, .12)
+studio('tempete_bourrasque', 5, .55, 6000, 4.)
 
-NIVEAU = {'amb_': -24., 'pas_': -19., 'dragon_gronde': -20., 'drain': -21.}
-MAX = {'dragon_rugit': 3.6, 'pieuvre_surface': 3.8, 'pieuvre_plonge': 3., 'pieuvre_appel': 3., 'dragon_pose': 3., 'dragon_envol': 3.2, 'dragon_mort': 8.5, 'apparition': 1.4, 'tentacule_mort': 1.8, 'forge_arrive': 4.2}   # au-delà, on éteint doucement
+NIVEAU = {'tempete_frappe': -21., 'tempete_bourrasque': -19., 'amb_': -24., 'pas_': -19., 'dragon_gronde': -20., 'drain': -21.}
+BAISSE = {'gobelin_mort_1': -5., 'ogre_attaque_3': -6.}   # celles que Benjamin a voulues plus faibles
+MAX = {'mica_merde_rage': 2.6, 'mica_noupila_rage': 2.6, 'dragon_rugit': 3.6, 'pieuvre_surface': 3.8, 'pieuvre_plonge': 3., 'pieuvre_appel': 3., 'dragon_pose': 3., 'dragon_envol': 3.2, 'dragon_mort': 8.5, 'apparition': 1.4, 'tentacule_mort': 1.8, 'forge_arrive': 4.2}   # au-delà, on éteint doucement
 def fait(a):
     nom, i = a; f = S[nom][4]; x = f(i, np.random.default_rng(sum(map(ord, nom)) * 31 + i)); m = MAX.get(nom)
     if m and len(x) > m * SR: x = env(x[:int(m * SR)], [(0, 1), (m * .6, 1), (m, 0)])
-    x = ecrit(f'SON_{nom}_{i + 1}', x, next((v for k, v in NIVEAU.items() if nom.startswith(k)), -17.)); return nom, i, len(x) / SR, float(np.abs(x).max())
+    baisse = BAISSE.get(f'{nom}_{i % STUDIO[nom] + 1}', 0) if nom in STUDIO else 0
+    x = ecrit(f'SON_{nom}_{i + 1}', x, baisse + next((v for k, v in NIVEAU.items() if nom.startswith(k)), -17.)); return nom, i, len(x) / SR, float(np.abs(x).max())
 
 
 if __name__ == '__main__':

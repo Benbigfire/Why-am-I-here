@@ -77,7 +77,7 @@ public:
 	bool IsHeld() const { return Build.bHeld; }
 	float GetPart() const { return Build.Part(Plan.Num); }
 	/** Au-dessus du tas : l'étiquette part de là. */
-	FVector GetTop() const { return FVector(Plan.Pile.X, Plan.Pile.Y, Plan.Pile.Z + 125.f); }
+	FVector GetTop() const { return FVector(Plan.Pile.X, Plan.Pile.Y, Plan.Pile.Z + 165.f); }
 
 private:
 	void Draw();

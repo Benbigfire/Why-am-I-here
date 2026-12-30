@@ -90,7 +90,7 @@ namespace ArcPate
 	constexpr int MostBalls = 6;       // dans un tas
 	constexpr int Bits = 6;            // bosses par boule
 	constexpr float Reach = 260.f;     // du tas, ou d'un bout de l'ouvrage
-	constexpr float Every = 0.28f;     // une boule part à chaque fois, tant qu'on maintient
+	constexpr float Every = 0.5f;     // une boule part à chaque fois, tant qu'on maintient
 	constexpr float Travel = 0.45f;    // et met ce temps à prendre sa place
 
 	/** Un pont, de A à B, au-dessus du vide. */
@@ -109,9 +109,9 @@ namespace ArcPate
 		const FVec Set{ W.A.X + Ux * S - Uy * Col, W.A.Y + Uy * S + Ux * Col, W.A.Z + (W.B.Z - W.A.Z) * (S / Len) - 15.f + 2.f * Rnd(I * 7 + J, 9) };
 		const FVec SetR{ bAlongX ? Along : Wide, bAlongX ? Wide : Along, 16.f };
 		// le tas : trois boules en bas, le reste dessus
-		const float A = I * 2.1f + 0.4f, Out = W.Num == 1 || I >= 3 ? 9.f * (I - 2) : 30.f, a = J * 1.05f, Hop = Shy * std::max(0.f, std::sin(Shy * 19.f + I * 1.7f)) * 6.f;
-		const FVec Heap{ W.Pile.X + std::cos(A) * Out + std::cos(a) * 9.f, W.Pile.Y + std::sin(A) * Out + std::sin(a) * 9.f, W.Pile.Z + (I >= 3 ? 50.f + 14.f * (I - 3) : 19.f) + (J % 2 ? 5.f : -3.f) + Hop };
-		const FVec HeapR{ 21.f, 21.f, 18.f + Hop * 0.5f };
+		const float A = I * 2.1f + 0.4f, Out = W.Num == 1 || I >= 3 ? 12.f * (I - 2) : 46.f, a = J * 1.05f, Hop = Shy * std::max(0.f, std::sin(Shy * 19.f + I * 1.7f)) * 6.f;
+		const FVec Heap{ W.Pile.X + std::cos(A) * Out + std::cos(a) * 14.f, W.Pile.Y + std::sin(A) * Out + std::sin(a) * 14.f, W.Pile.Z + (I >= 3 ? 80.f + 20.f * (I - 3) : 31.f) + (J % 2 ? 6.f : -4.f) + Hop };
+		const FVec HeapR{ 33.f, 33.f, 29.f + Hop * 0.5f };
 		const float E = Smooth(K);
 		L.P = Mix(Heap, Set, E);
 		L.P.Z += 170.f * 4.f * E * (1.f - E) * (0.7f + 0.3f * Rnd(I * 7 + J, 10));

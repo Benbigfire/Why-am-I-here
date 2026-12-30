@@ -1441,17 +1441,20 @@ AActor* AArcGameMode::SpawnTrainRider(bool bCart, float Late)
 {
 	using namespace ArcTrain;
 	// un chariot vient toujours du côté de la caméra : de l'autre, les wagons hauts le cacheraient ; ceux qu'on filme aussi
-	const float Mid = TrainGroupY(), Side = !bCart && Late <= 0.f && FMath::RandBool() ? 1.f : -1.f;
+	const float Mid = TrainGroupY();
+	float Side = !bCart && Late <= 0.f && FMath::RandBool() ? 1.f : -1.f;
 	const float Edge = HalfLong - 500.f, Pad = bCart ? 260.f : 150.f;
 	// loin des rampes et du coffre : on saute à bord là où le plancher est libre
-	auto Clear = [Side, Pad](float Y)
+	auto Clear = [&Side, Pad](float Y)
 	{
 		for (const FRise& R : Rises) if (R.X * Side > 0.f && Y > FMath::Min(R.TopY, R.Foot()) - Pad && Y < FMath::Max(R.TopY, R.Foot()) + Pad) return false;
+		if (Side > 0.f && Train[CarAt(Y)].bDeck) return false; // le mur du fond d'un wagon à étage le cacherait
 		return Side > 0.f || FMath::Abs(Y - VaultY) > VaultR + Pad;
 	};
 	float Y = Mid;
 	for (int32 Try = 0; Try < 20; ++Try)
 	{
+		if (Try == 10) Side = -1.f; // pas de place au fond : du côté de la caméra
 		// ses chevaux sont 6 m devant lui : un peu en arrière du groupe, l'attelage entier est à l'image
 		Y = FMath::Clamp(Mid + (bCart ? FMath::FRandRange(-500.f - 40.f * Try, 150.f + 40.f * Try) : FMath::FRandRange(-1500.f, 1500.f)), -Edge, Edge);
 		if (Clear(Y)) break;

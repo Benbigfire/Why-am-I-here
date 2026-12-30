@@ -449,7 +449,7 @@ def vigie():
     """Cabine à toit posée sur un wagon haut : une porte et une fenêtre du côté de la caméra, d'où sortent des bandits. Peureuse : à l'approche d'un panneau, elle rentre dans le wagon sur son soufflet de cuir. Origine sur le toit."""
     r=base('vigie'); b=r.body; q=random.Random(57); W,D,H=3.0,2.5,1.95; W1=mat(BORD,.8,scale=2); W2=mat(BORD2,.85,scale=2); C=mat(CREME,.8,scale=3); cuir=mat('#5a3a2a',.9,scale=3); g=laiton(); y0,y1=-D/2,D/2
     for i in range(3): box((0,0,.06+.1*i),(W+.24-.1*(i%2),D+.24-.1*(i%2),.1),cuir,b,bevel=.045,wob=.02)
-    z=.34; box((0,0,z),(W,D,.08),mat('#7a4e2c',.9,scale=3),b,bevel=.02); box((0,y1-.06,z+H/2),(W,.12,H),lueur('#c08038',.34),b,bevel=0)
+    z=.34; box((0,0,z),(W,D,.08),mat('#7a4e2c',.9,scale=3),b,bevel=.02); box((0,y1-.06,z+H/2),(W,.12,H),lueur('#c08038',.34),b,bevel=0); box((0,y1+.025,z+H/2),(W-.02,.05,H),W2,b,bevel=.015)
     for s in(-1,1):
         box((s*(W/2-.06),0,z+.4),(.12,D,.8),W2,b,bevel=.03,wob=.015); box((s*(W/2-.06),0,z+H-.12),(.14,D,.26),W1,b,bevel=.03)
         for y in(y0+.08,y1-.08): box((s*(W/2-.08),y,z+H/2),(.2,.2,H),W1,b,bevel=.035,wob=.015); box((s*(W/2-.08),y-.02,z+H-.3),(.26,.24,.1),g,b,bevel=.025)
@@ -681,10 +681,14 @@ def galerie(v):
     for x in(-L/2+.16,L/2-.16):
         box((x,m0+.12,SOL+ETAGE/2-.1),(.2,.2,ETAGE-.2),W1,b,bevel=.04,wob=.02); box((x,m0+.12,SOL+.12),(.3,.3,.24),g,b,bevel=.04)
         for s in(-1,1): tube([(x,m0+.12,Z-.95),(x-.75*(1 if x>0 else -1),m0+.12,Z-.25)],.055,W1,b,res=1)
-    # le mur du fond : soubassement plein, trois grandes ouvertures sur le désert
+    # le mur du fond : soubassement plein, planches jusqu'au plafond ; tout ce qui est accroché touche ce mur
     k=3; w=L/k; box((0,Y-.08,SOL+.45),(L,.14,.9),W2,b,bevel=.03,wob=.02); box((0,Y-.1,SOL+.94),(L+.04,.26,.1),C,b,bevel=.03,wob=.015); box((0,Y-.08,Z-.24),(L,.16,.26),W1,b,bevel=.04)
     for i in range(k+1): x=-L/2+.12+(L-.24)*i/k; box((x,Y-.1,SOL+ETAGE/2-.06),(.24,.24,ETAGE-.14),W1,b,bevel=.04,wob=.02); box((x,Y-.18,Z-.45),(.34,.16,.12),g,b,bevel=.03)
     for i in range(k): [box((-L/2+w*(i+.5)+s*w*.23,Y-.17,SOL+.5),(w*.38,.07,.6),W1,b,bevel=.05,wob=.02) for s in(-1,1)]
+    m=22; pw=L/m; mur=[lueur(c,.2) for c in(('#9a6c3e','#8f6237','#a47646') if v==1 else ('#868258','#7b784f','#918c62'))] # éclairé par les lanternes : ceux qui sont dessous se détachent
+    for i in range(m): box((-L/2+pw*(i+.5),Y-.1+q.uniform(-.008,.008),SOL+(.94+ETAGE-.3)/2),(pw-.012,.1,ETAGE-.3-.9),mur[(i*2+i//4)%3],b,bevel=.018,wob=.008)
+    box((0,Y-.03,SOL+(.9+ETAGE-.2)/2),(L-.06,.05,ETAGE-1.1),W2,b,bevel=0) # dehors, du bois sombre ; pas un jour aux joints
+    box((0,(m0+m1)/2,Z-.125),(L-.08,m1-m0-.1,.03),W2,b,bevel=0) # et sous l'étage
     # garde-corps du fond, à l'étage
     for i in range(7): x=-L/2+.15+(L-.3)*i/6; box((x,Y-.07,Z+.3),(.1,.1,.62),W1,b,bevel=.03)
     box((0,Y-.07,Z+.62),(L,.16,.09),g,b,bevel=.03); tube([(-L/2+.1,Y-.07,Z+.34),(0,Y-.07,Z+.3),(L/2-.1,Y-.07,Z+.34)],.028,F,b)

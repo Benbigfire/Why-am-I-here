@@ -105,7 +105,7 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 	// Rien de visible ne reçoit l'ombre du sol ni celle des grands murs : les dessiner pour la lune doublait leur coût.
 	const int32 Room = FromRoom == ArcMap::ByPlace ? RoomAt(At) : FromRoom;
 	const FString Piece(Name);
-	// Cadres à photo (4 à 6) et parodies (7 à 12) : les photos restent hors du dépôt. Sans image importée, un tableau ordinaire prend la place.
+	// Cadres à photo (4 à 6) et parodies (7 à 15) : les photos restent hors du dépôt. Sans image importée, un tableau ordinaire prend la place.
 	const int32 Pic = Piece.StartsWith(TEXT("tableau_")) ? FCString::Atoi(Name + 8) : 0;
 	UMaterialInterface* Photo = nullptr;
 	if (Pic >= 4)

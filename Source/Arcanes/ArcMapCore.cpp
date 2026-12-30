@@ -665,11 +665,11 @@ namespace ArcMap
 			}
 			// Un sac de décors propre à l'étage, tiré au sort sans répéter deux voisins
 			struct FBag { const char* Name; int Count; };
-			const FBag Bags[5][14] = { // tableau_4 à 6 : les photos de la maison ; 7 à 12 : les parodies (Art/importer_photos.py)
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "banniere", 5 }, { "chaines", 4 } },
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "banniere", 3 }, { "tableau_1", 2 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
-				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "trophee", 4 }, { "tableau_1", 2 }, { "tableau_2", 3 }, { "tableau_3", 2 }, { "mur_fenetre", 6 } },
+			const FBag Bags[5][17] = { // tableau_4 à 6 : les photos de la maison ; 7 à 15 : les parodies (Art/importer_photos.py)
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "tableau_13", 1 }, { "tableau_14", 1 }, { "tableau_15", 1 }, { "banniere", 5 }, { "chaines", 4 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "tableau_13", 1 }, { "tableau_14", 1 }, { "tableau_15", 1 }, { "banniere", 3 }, { "tableau_1", 2 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "tableau_13", 1 }, { "tableau_14", 1 }, { "tableau_15", 1 }, { "banniere", 4 }, { "trophee", 3 }, { "chaines", 4 }, { "mur_fenetre", 6 } },
+				{ { "tableau_4", 1 }, { "tableau_5", 1 }, { "tableau_6", 1 }, { "tableau_7", 1 }, { "tableau_8", 1 }, { "tableau_9", 1 }, { "tableau_10", 1 }, { "tableau_11", 1 }, { "tableau_12", 1 }, { "tableau_13", 1 }, { "tableau_14", 1 }, { "tableau_15", 1 }, { "trophee", 4 }, { "tableau_1", 2 }, { "tableau_2", 3 }, { "tableau_3", 2 }, { "mur_fenetre", 6 } },
 				{ { "banniere", 3 }, { "trophee", 2 } } };
 			for (const FBag& B : Bags[int(M.Kind)]) for (int n = 0; n < B.Count; ++n) for (int t = 0; t < 60; ++t)
 			{

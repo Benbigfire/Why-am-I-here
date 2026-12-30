@@ -1,6 +1,6 @@
 """Les images dessinees : etiquettes du plateau et foret derriere la vitre."""
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-import random, sys
+import math, random, sys
 D = sys.argv[1]; P = '/usr/share/fonts/opentype/inter/'
 def F(t, n='InterDisplay-BlackItalic.otf'):
     try: return ImageFont.truetype(P + n, t)
@@ -38,3 +38,22 @@ im = Image.new('RGB', (1400, 900)); d = ImageDraw.Draw(im)   # desert flou, derr
 for y in range(900): t = y / 900; a, b, k = ((150, 178, 205), (222, 214, 196), t / .5) if t < .5 else ((206, 160, 104), (150, 104, 62), (t - .5) / .5); d.line((0, y, 1400, y), fill=tuple(int(p + (q - p) * k) for p, q in zip(a, b)))
 d.polygon([(0, 450), (0, 330), (160, 320), (210, 450)], fill='#b98a62'); d.polygon([(1100, 450), (1150, 300), (1400, 290), (1400, 450)], fill='#b98a62')
 im.filter(ImageFilter.GaussianBlur(10)).save(D + '/desert.png')
+random.seed(8); im = Image.new('RGB', (900, 1200), '#e9dccb'); d = ImageDraw.Draw(im)   # feuillage clair et flou, en plein soleil
+for i in range(90): x, y, r = random.uniform(0, 900), random.uniform(0, 1200), random.uniform(25, 110); d.ellipse((x - r, y - r * .7, x + r, y + r * .7), fill=random.choice(['#f6eee0', '#dccdb8', '#c9b796', '#f2e6d2', '#8d8350', '#a89a68', '#efe2cc']))
+im.filter(ImageFilter.GaussianBlur(26)).save(D + '/feuillage.png')
+im = Image.new('RGB', (1500, 1340)); d = ImageDraw.Draw(im)   # ciel d'eruption
+for y in range(1340): t = y / 1340; d.line((0, y, 1500, y), fill=tuple(int(a + (b - a) * t) for a, b in zip((62, 88, 98), (104, 112, 128))))
+def nuages(n, x0, x1, y0, y1, tons):
+    for i in range(n): x, y, r = random.uniform(x0, x1), random.uniform(y0, y1), random.uniform(30, 95); c = random.choice(tons); d.ellipse((x - r, y - r, x + r, y + r), fill=c); d.ellipse((x - r * .7, y - r * .85, x + r * .5, y + r * .3), fill=tuple(min(255, int(int(c[k:k + 2], 16) * 1.18)) for k in (1, 3, 5)))
+nuages(70, -40, 400, -40, 330, ['#4a4a4c', '#5a5856', '#3e4044']); nuages(60, 1020, 1540, -40, 300, ['#4a4a4c', '#605c58', '#45474a']); nuages(30, -60, 160, 520, 900, ['#4a4a4c', '#55504c'])
+for cx, cy, l, h in ((1290, 560, 800, 800), (170, 420, 420, 950)):
+    d.polygon([(cx - l, cy + h), (cx - 90, cy), (cx + 90, cy), (cx + l, cy + h)], fill='#4b4650')
+    for k in range(9):
+        x, y = cx + random.uniform(-80, 80), cy; p = [(x, y)]; s = random.uniform(-.75, .75)
+        for q in range(9): x += s * 70 + random.uniform(-16, 16); y += random.uniform(50, 80); p.append((x, y))
+        d.line(p, fill='#e8502a', width=13, joint='curve'); d.line(p, fill='#ffb648', width=5, joint='curve')
+    for k in range(16): a = random.uniform(-1.1, 1.1); r = random.uniform(120, 420); d.line((cx, cy, cx + r * math.sin(a), cy - r * math.cos(a)), fill='#ff7a30', width=random.randint(4, 10))
+    d.ellipse((cx - 95, cy - 26, cx + 95, cy + 26), fill='#ffcf5a')
+im.filter(ImageFilter.GaussianBlur(3)).save(D + '/volcans.png')
+im = Image.new('RGB', (500, 420), '#efece4'); d = ImageDraw.Draw(im); mot(im, 'VIVE', (250, 120), 150, '#c8283c'); mot(im, 'LA LAVE', (250, 285), 120, '#c8283c'); im.save(D + '/lave.png')
+im = Image.new('RGB', (520, 200), '#f6f2e6'); mot(im, 'CACA 1', (260, 100), 120, '#26272b'); im.save(D + '/plaque.png')

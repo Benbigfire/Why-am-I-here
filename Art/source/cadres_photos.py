@@ -1,4 +1,4 @@
-# Cadres en pate a modeler pour des photos : tableau_4 a 6 (photos) et tableau_7 a 12 (parodies) (python seul, sans Blender).
+# Cadres en pate a modeler pour des photos : tableau_4 a 6 (photos) et tableau_7 a 15 (parodies) (python seul, sans Blender).
 # Chaque modele a deux objets : corps (le cadre) et photo (la toile, avec ses UV). Les photos n'y sont pas.
 # Usage : python cadres_photos.py <dossier Art>
 import json
@@ -89,7 +89,7 @@ def cadre(w, h, coul, orne):
         a, b, c = (m.p[i] for i in m.f[k])
         g = [(a[i] + b[i] + c[i]) / 3 for i in range(3)]
         dx, dy = abs(g[0]) - w / 2, abs(g[1]) - h / 2
-        s = [math.copysign(dx - L / 2, 1) * math.copysign(1, g[0]) if dx > dy else 0, math.copysign(1, g[1]) * (dy - L / 2) if dy >= dx else 0, g[2]]
+        s = [math.copysign(1, g[0]) * (dx - L / 2) if dx > dy else 0, math.copysign(1, g[1]) * (dy - L / 2) if dy >= dx else 0, g[2]]
         u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
         n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
         if sum(n[i] * s[i] for i in range(3)) < 0:
@@ -136,7 +136,8 @@ def ecrire(chemin, objets):
 # largeur et hauteur de la photo, couleur du cadre, couleur des boules
 CADRES = {"tableau_4": (.92, 1.15, "#c8922e", "#7a2a30"), "tableau_5": (.75, 1.16, "#6a4a9a", "#e0b040"), "tableau_6": (1.2, 1.03, "#2f7a4a", "#e0b040"),
           "tableau_7": (.86, 1.147, "#8a3226", "#e0b040"), "tableau_8": (.86, 1.147, "#2f4f7a", "#d8d2c0"), "tableau_9": (1.05, 1.05, "#8d8f98", "#4a3a5a"), "tableau_10": (1.06, 1.152, "#c8922e", "#4a4fae"),
-          "tableau_11": (1.26, 1.05, "#7a4a2c", "#dfe3ec"), "tableau_12": (1.05, 1.05, "#5a3a9a", "#e0b040")}
+          "tableau_11": (1.26, 1.05, "#7a4a2c", "#dfe3ec"), "tableau_12": (1.05, 1.05, "#5a3a9a", "#e0b040"),
+          "tableau_13": (.86, 1.147, "#b06a2c", "#4a4a5c"), "tableau_14": (1.24, 1.112, "#3a4654", "#f08a2c"), "tableau_15": (1.28, 1.05, "#dc3a2a", "#f4c21e")}
 
 if __name__ == "__main__":
     art = sys.argv[1]

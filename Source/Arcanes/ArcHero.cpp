@@ -11,6 +11,8 @@
 #include "ArcArena.h"
 #include "ArcCouchFrame.h"
 #include "ArcGuard.h"
+#include "ArcMenu.h"
+#include "ArcSoulCore.h"
 #include "ArcMusic.h"
 #include "ArcPinata.h"
 #include "ArcStatusComponent.h"
@@ -880,15 +882,20 @@ void AArcHero::ClientHitFeedback_Implementation(bool bHeavy, bool bKilled)
 
 void AArcHero::UpdateShake(float Dt)
 {
-	if (Trauma <= 0.f)
+	// Soûl : l'image glisse tout doucement, sans jamais tourner. Se réduit ou se coupe dans les options.
+	ShakeOffset = FVector2D::ZeroVector;
+	DrunkSway = ArcSoul::Fade(DrunkSway, IsDrunk() && !IsDead(), Dt);
+	if (DrunkSway > 0.f)
 	{
-		ShakeOffset = FVector2D::ZeroVector;
-		return;
+		const UArcMenu* Menu = UArcMenu::Get(this);
+		const ArcSoul::FSway S = ArcSoul::SwayAt(GetWorld()->GetTimeSeconds(), DrunkSway * DrunkScreen() * (Menu ? Menu->DrunkScale() : 1.f));
+		ShakeOffset = FVector2D(S.X, S.Y);
 	}
+	if (Trauma <= 0.f) return;
 	Trauma = FMath::Max(0.f, Trauma - 2.4f * Dt);
 	const float K = Trauma * Trauma * 60.f * CVarArcShake.GetValueOnGameThread(); // cm, vu à 20 m : quelques pixels
 	const float T = GetWorld()->GetTimeSeconds();
-	ShakeOffset = FVector2D(K * FMath::PerlinNoise1D(T * 28.f), K * FMath::PerlinNoise1D(T * 28.f + 57.3f));
+	ShakeOffset += FVector2D(K * FMath::PerlinNoise1D(T * 28.f), K * FMath::PerlinNoise1D(T * 28.f + 57.3f));
 }
 
 void AArcHero::TryDodge()

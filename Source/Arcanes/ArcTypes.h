@@ -50,6 +50,7 @@ enum class EArcStatus : uint8
 	Asleep,     // Endormi : ne fait rien ; le premier coup le réveille et fait bien plus mal
 	Staggered,  // Déséquilibré : un coup vient d'arrêter son geste, un instant (ArcChocCore)
 	Flung,      // Projeté par une explosion : il vole, retombe, puis se relève
+	Drunk,      // Soûl : l'image d'un héros tangue un peu ; un ennemi titube et rate des coups (ArcSoulCore)
 	MAX UMETA(Hidden)
 };
 

@@ -2,6 +2,7 @@
 #include "ArcArena.h"
 #include "ArcBalanceCore.h"
 #include "ArcModel.h"
+#include "ArcSoulCore.h"
 #include "ArcStatusComponent.h"
 #include "ArcWater.h"
 #include "ArcElements.h"
@@ -217,6 +218,21 @@ void AArcCharacterBase::AddStatus(EArcStatus S, float Duration)
 		FloatText(Arc::StatusName(S), Arc::StatusColor(S));
 	}
 	Status->Add(S, Duration);
+}
+
+void AArcCharacterBase::SetDrunk(float Seconds)
+{
+	if (!HasAuthority() || bDead || bBoss || Seconds == 0.f) return;
+	const bool bHero = Team == EArcTeam::Heroes;
+	const float Left = Status->Remaining(EArcStatus::Drunk);
+	if (Seconds < 0.f) Seconds = ArcSoul::Forever;
+	else if (bHero) Seconds = FMath::Min(Left + Seconds, FMath::Max(Seconds, ArcSoul::HeroMax)); // boire encore prolonge, jusqu'à une limite
+	if (Left <= 0.f)
+	{
+		NextHic = GetWorld()->GetTimeSeconds() + FMath::FRandRange(ArcSoul::HicMin, ArcSoul::HicMax);
+		if (bHero) FloatText(Arc::StatusName(EArcStatus::Drunk), Arc::StatusColor(EArcStatus::Drunk));
+	}
+	AddStatus(EArcStatus::Drunk, Seconds);
 }
 
 void AArcCharacterBase::FallAsleep(float Duration, float Blow, float Blast, float BlastRadius, AArcCharacterBase* Singer)
@@ -718,6 +734,12 @@ void AArcCharacterBase::Tick(float DeltaSeconds)
 
 	if (HasAuthority())
 	{
+		if (IsDrunk() && GetWorld()->GetTimeSeconds() >= NextHic)
+		{
+			NextHic = GetWorld()->GetTimeSeconds() + FMath::FRandRange(ArcSoul::HicMin, ArcSoul::HicMax);
+			FloatText(TEXT("Hic !"), Arc::StatusColor(EArcStatus::Drunk));
+			if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastCue(TEXT("hoquet"), GetActorLocation());
+		}
 		// Dernier filet : passé sous le sol, on revient au point libre voisin au lieu de tomber sans fin.
 		const FVector L = GetActorLocation();
 		const bool bRider = AArcArena::IsTrain() && GetCharacterMovement()->MovementMode == MOVE_Flying; // un cavalier longe le train, plus bas que les toits

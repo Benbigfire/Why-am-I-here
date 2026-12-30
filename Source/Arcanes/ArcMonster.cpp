@@ -7,6 +7,7 @@
 #include "ArcVoix.h"
 #include "ArcStatusComponent.h"
 #include "ArcProjectile.h"
+#include "ArcSoulCore.h"
 #include "ArcRules.h"
 #include "ArcArena.h"
 #include "ArcWater.h"
@@ -510,7 +511,14 @@ void AArcMonster::ThinkAI(float Dt)
 		if (!D.AoE) Face(T->GetActorLocation(), Dt, 3.f);
 		if (WindupLeft <= 0.f)
 		{
-			PerformAttack();
+			if (IsDrunk() && ArcSoul::Misses(FMath::FRand(), DrunkClumsy()))
+			{
+				// soûl : le geste part, mais dans le vide, et l'élan l'emporte
+				FloatText(TEXT("Raté !"), Arc::StatusColor(EArcStatus::Drunk));
+				LaunchCharacter(GetActorForwardVector().RotateAngleAxis(FMath::RandBool() ? 35.f : -35.f, FVector::UpVector) * 320.f, true, false);
+				AddStatus(EArcStatus::Staggered, ArcSoul::Stumble);
+			}
+			else PerformAttack();
 			AttackCd = D.Cooldown * (bBoss ? 1.f : Pack.T.Cooldown);
 			ArcPack::Struck(Pack);
 		}
@@ -607,7 +615,8 @@ void AArcMonster::Walk(float Dt)
 		SetActorLocation(FVector(Out.X, Out.Y, FMath::Max(Here.Z, AArcArena::FloorHeight(Out) + D.HalfHeight + 5.f)), false, nullptr, ETeleportType::TeleportPhysics);
 		return;
 	}
-	const FVector Way(Dir.X, Dir.Y, 0.f); // la hauteur des volants est réglée dans ThinkAI
+	FVector Way(Dir.X, Dir.Y, 0.f); // la hauteur des volants est réglée dans ThinkAI
+	if (IsDrunk()) Way = Way.RotateAngleAxis(ArcSoul::VeerAt(Arc::Now(this), float(GetUniqueID() % 97), DrunkClumsy()), FVector::UpVector);
 	if (!Way.IsNearlyZero()) AddMovementInput(Way.GetSafeNormal(), float(Way.Size()));
 }
 

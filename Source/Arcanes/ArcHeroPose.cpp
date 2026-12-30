@@ -1336,6 +1336,14 @@ namespace ArcHeroPose
 			O.J[JambeG].X += 16.f * std::sin(P * 1.4f) * Swim;
 			O.J[JambeD].X -= 16.f * std::sin(P * 1.4f) * Swim;
 		}
+		if (Drunk > 0.01f)
+		{
+			// Soûl : il tangue lentement, la tête en retard sur le corps.
+			O.J[Corps].R += 6.f * std::sin(T * 2.3f) * Drunk;
+			O.J[Corps].P += 3.f * std::sin(T * 1.6f) * Drunk;
+			O.J[Tete].R += 11.f * std::sin(T * 2.3f - 1.1f) * Drunk;
+			O.J[Tete].P += 4.f * std::sin(T * 1.6f - 0.9f) * Drunk;
+		}
 		if (Stun > 0.01f)
 		{
 			// Tête qui tourne, corps mou.
@@ -1629,6 +1637,7 @@ namespace ArcHeroPose
 		Ride = Approach(Ride, In.bRide && !In.bDead ? 1.f : 0.f, 14.f, Dt);
 		Swim = Approach(Swim, In.bSwimming ? 1.f : 0.f, 7.f, Dt);
 		Stun = Approach(Stun, In.bStunned && !In.bDead ? 1.f : 0.f, 12.f, Dt);
+		Drunk = Approach(Drunk, In.bDrunk && !In.bStunned && !In.bDead ? 1.f : 0.f, 4.f, Dt);
 		if (In.bGuard) StanceHold = std::max(StanceHold, 0.6f);
 		StanceHold = std::max(0.f, StanceHold - Dt);
 		Guard = Approach(Guard, In.bGuard && !In.bDead ? 1.f : 0.f, In.bGuard ? 32.f : 18.f, Dt); // levé en moins d'un dixième de seconde

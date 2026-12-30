@@ -11,6 +11,7 @@
 #include "ArcMapCore.h"
 #include "ArcReglagesEnJeu.h"
 #include "ArcRelics.h"
+#include "ArcSoulCore.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Engine/Engine.h"
@@ -116,6 +117,7 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 		GConfig->GetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 		int32 Buttons = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("Boutons"), Buttons, GGameUserSettingsIni)) ArcPad::SetChoice(Buttons);
+		if (GConfig->GetInt(MenuSection, TEXT("EffetSoul"), DrunkChoice, GGameUserSettingsIni)) DrunkChoice = FMath::Clamp(DrunkChoice, 0, 2);
 		int32 Stop = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("ImageParImage"), Stop, GGameUserSettingsIni))
 		{
@@ -415,6 +417,7 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::PadButtons, TEXT("Boutons de manette"), ArcPad::ChoiceName(ArcPad::GetChoice()) });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::Drunk, TEXT("Effet soûl"), DrunkChoice == 2 ? TEXT("Coupé") : DrunkChoice == 1 ? TEXT("Léger") : TEXT("Normal") });
 		Items.Add({ A::Graphics, TEXT("Graphismes") });
 		Items.Add({ A::Interface, TEXT("Interface") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
@@ -688,6 +691,10 @@ void UArcMenu::Activate(int32 Direction)
 		if (IConsoleVariable* V = StopMotionVar()) V->Set(V->GetInt() == 0 ? 1 : 0, ECVF_SetByConsole);
 		Rebuild();
 		break;
+	case EArcMenuAction::Drunk:
+		DrunkChoice = (DrunkChoice + (Direction < 0 ? 2 : 1)) % 3;
+		Rebuild();
+		break;
 	case EArcMenuAction::Graphics:
 		Show(EArcMenuPage::Graphics);
 		break;
@@ -836,6 +843,11 @@ bool UArcMenu::HandleBossKey(const FKeyEvent& E)
 	return true;
 }
 
+float UArcMenu::DrunkScale() const
+{
+	return ArcSoul::ScreenChoice(DrunkChoice);
+}
+
 void UArcMenu::SaveOptions() const
 {
 	if (!GConfig) return;
@@ -846,6 +858,7 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetInt(MenuSection, TEXT("Pas"), ArcSound::GetStepStyle(), GGameUserSettingsIni);
 	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("Boutons"), ArcPad::GetChoice(), GGameUserSettingsIni);
+	GConfig->SetInt(MenuSection, TEXT("EffetSoul"), DrunkChoice, GGameUserSettingsIni);
 	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
 	SaveLayout();

@@ -25,6 +25,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Rythme | `Haste` | `#FFE9A8` | `effets/T_Effet_Haste.png` |
 | Danse | `Dancing` | `#FF9AE0` | `effets/T_Effet_Dancing.png` |
 | Endormi | `Asleep` | `#A8A8FF` | `effets/T_Effet_Asleep.png` |
+| Soûl | `Drunk` | `#F2C14A` | `effets/T_Effet_Drunk.png` |
 | Soin | `Heal` | `#4FD983` | `effets/T_Effet_Heal.png` |
 | Recul | `Push` | `#F0DFC0` | `effets/T_Effet_Push.png` |
 

@@ -523,7 +523,8 @@ int32 AArcGameMode::RiseFromCast(int32& Alive)
 		const int32 Same = Queue.Find(K);
 		Queue.RemoveAt(Same != INDEX_NONE ? Same : Queue.Num() - 1);
 		G->VillageRisen |= 1 << i;
-		AArcBandit::SpawnFromCast(GetWorld(), K, AArcArena::Safe(At, AArcMonster::Def(K).Radius + 5.f), A.Yaw, FName(ANSI_TO_TCHAR(A.Model)), HealthScale(), DamageScale());
+		AArcBandit* Up = AArcBandit::SpawnFromCast(GetWorld(), K, AArcArena::Safe(At, AArcMonster::Def(K).Radius + 5.f), A.Yaw, FName(ANSI_TO_TCHAR(A.Model)), HealthScale(), DamageScale());
+		if (Up && A.Act == ArcMap::EAct::Soul) Up->SetDrunk(-1.f); // il buvait au bar : il rate ses coups, et lance des bouteilles
 		++Alive;
 	}
 	return Kept;

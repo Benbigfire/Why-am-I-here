@@ -1,4 +1,5 @@
 #include "ArcPlayerController.h"
+#include "ArcCine.h"
 #include "ArcSkill.h"
 #include "ArcHero.h"
 #include "ArcRelics.h"
@@ -83,17 +84,23 @@ void AArcPlayerController::BeginPlay()
 
 bool AArcPlayerController::InIntro() const
 {
-	return AArcIntro::IsPlaying(GetWorld()) || UArcMenu::IsOpen(this);
+	return AArcIntro::IsPlaying(GetWorld()) || AArcCine::IsPlaying(GetWorld()) || UArcMenu::IsOpen(this);
 }
 
 void AArcPlayerController::OnSkip()
 {
 	if (AArcIntro* I = AArcIntro::Get(GetWorld())) I->Skip();
+	else if (AArcCine* C = AArcCine::Get(GetWorld()); C && !UArcMenu::IsOpen(this)) C->Press(this);
+}
+
+void AArcPlayerController::ServerSkipScene_Implementation()
+{
+	if (AArcCine* C = AArcCine::Get(GetWorld())) C->Vote(this);
 }
 
 void AArcPlayerController::OnPause()
 {
-	if (AArcIntro::Get(GetWorld())) OnSkip();
+	if (AArcIntro::Get(GetWorld()) || (AArcCine::IsPlaying(GetWorld()) && !UArcMenu::IsOpen(this))) OnSkip();
 	else if (!UArcMenu::IsOpen(this) && (CloseSheet() || StopTalk())) return; // Échap ferme d'abord ce qu'on lit
 	else if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenPause();
 }

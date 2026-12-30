@@ -1,5 +1,6 @@
 #include "ArcHero.h"
 #include "ArcBagarre.h"
+#include "ArcCine.h"
 #include "ArcCasse.h"
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
@@ -1269,7 +1270,7 @@ bool AArcHero::HoldsFirm() const
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 {
-	return Arc::Now(this) < InvulnUntil || IsOverboard() ? 0.f : Relics->IncomingMul(Hit);
+	return Arc::Now(this) < InvulnUntil || IsOverboard() || AArcCine::IsPlaying(GetWorld()) ? 0.f : Relics->IncomingMul(Hit);
 }
 
 void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
@@ -2106,7 +2107,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	GetCharacterMovement()->GroundFriction = DashLeft > 0.f ? 0.f : WalkFriction;
 	GetCharacterMovement()->BrakingDecelerationWalking = DashLeft > 0.f ? 0.f : WalkBrake;
 
-	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()))
+	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()) && !AArcCine::IsPlaying(GetWorld()))
 	{
 		// déplacement : stick prioritaire, sinon clic droit
 		if (!StickMove.IsNearlyZero(0.15f))
@@ -2148,6 +2149,11 @@ void AArcHero::Tick(float DeltaSeconds)
 		const float K = FMath::Sin((CastAnim / 0.25f) * PI);
 		WeaponPivot->SetRelativeRotation(FRotator(-60.f * K, -40.f * K, 0));
 	}
+}
+
+void AArcHero::Spare(float Seconds)
+{
+	InvulnUntil = FMath::Max(InvulnUntil, Arc::Now(this) + Seconds);
 }
 
 void AArcHero::ClientResetMove_Implementation()

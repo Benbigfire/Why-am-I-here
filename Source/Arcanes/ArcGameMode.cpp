@@ -1,4 +1,5 @@
 #include "ArcGameMode.h"
+#include "ArcCine.h"
 #include "ArcJeuCore.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
@@ -677,6 +678,7 @@ bool AArcGameMode::ResumeRun()
 void AArcGameMode::ResetRun(const FArcSavedRun* From)
 {
 	AArcGameState* G = GS();
+	AArcCine::Stop(GetWorld());
 	bRestartAsked = false;
 	Queue.Reset();
 	ClearOuest();
@@ -792,7 +794,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 
-	SpawnCd -= DeltaSeconds;
+	if (!AArcCine::HoldsFoes(GetWorld())) SpawnCd -= DeltaSeconds;
 	if (SpawnCd <= 0.f && Queue.Num() > 0)
 	{
 		SpawnFromQueue();
@@ -851,7 +853,7 @@ void AArcGameMode::UpdateChoicePause()
 	TArray<AArcHero*> Choosing;
 	// en ligne, le menu pause de l'hôte n'arrête pas le choix des autres
 	const bool bMenu = UArcMenu::IsOpen(this) && GetNetMode() == NM_Standalone;
-	if (!AArcIntro::IsPlaying(GetWorld()) && !bMenu)
+	if (!AArcIntro::IsPlaying(GetWorld()) && !AArcCine::IsPlaying(GetWorld()) && !bMenu)
 	{
 		for (AArcHero* H : Heroes())
 		{
@@ -958,6 +960,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	AArcHero* H = PC ? PC->GetHero() : nullptr;
 	UWorld* W = GetWorld();
 	AArcGameState* G = GS();
+	if (Cmd == TEXT("manche") || Cmd == TEXT("magasin")) AArcCine::Stop(W); // on change de salle
 
 	if (Cmd == TEXT("dieu") && H)
 	{
@@ -1224,6 +1227,7 @@ void AArcGameMode::UpdateDescent(float DeltaSeconds)
 
 void AArcGameMode::ClearFloor()
 {
+	AArcCine::Stop(GetWorld());
 	Queue.Reset();
 	ClearOuest();
 	ClearTrain();

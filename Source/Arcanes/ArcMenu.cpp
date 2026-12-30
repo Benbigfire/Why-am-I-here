@@ -1,4 +1,5 @@
 #include "ArcMenu.h"
+#include "ArcCine.h"
 #include "ArcCouch.h"
 #include "ArcDeck.h"
 #include "ArcGameMode.h"
@@ -233,7 +234,7 @@ bool UArcMenu::CanOpen() const
 {
 	const AArcPlayerController* PC = Controller();
 	const UArcCouch* Couch = UArcCouch::Get(PC);
-	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
+	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || AArcCine::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
 	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
 	return !G || G->Phase != EArcPhase::Defeat; // l'écran de défaite arrive
 }

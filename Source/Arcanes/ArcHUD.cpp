@@ -1,4 +1,5 @@
 #include "ArcHUD.h"
+#include "ArcCine.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
 #include "ArcMenu.h"
@@ -224,6 +225,12 @@ void AArcHUD::DrawHUD()
 	{
 		DrawIntro(Intro);
 		HelpAge = 0.f; // l'aide des commandes attend que l'on puisse jouer
+		return;
+	}
+
+	if (const AArcCine* Scene = AArcCine::Get(GetWorld()))
+	{
+		DrawCine(*Scene);
 		return;
 	}
 

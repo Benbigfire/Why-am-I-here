@@ -4,6 +4,7 @@
 #include "ArcBagarreCore.h"
 #include "ArcCasse.h"
 #include "ArcDynamiteCore.h"
+#include "ArcGameMode.h"
 #include "ArcHero.h"
 #include "ArcHeroAnim.h"
 #include "ArcMapCore.h"
@@ -25,6 +26,12 @@ namespace
 
 	/** Une boule tient-elle ici ? Les meubles et les murs l'arrêtent. */
 	bool BallFree(float X, float Y) { return AArcArena::Plan().Free(X, Y, 14.f); }
+
+	/** Serveur : lancer ou tirer quoi que ce soit dans un saloon silencieux déclenche la bagarre. */
+	void StartFight(AArcHero* Who)
+	{
+		if (AArcGameMode* GM = Who ? Who->GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr) GM->StartBrawl(Who);
+	}
 }
 
 AArcBricole::AArcBricole()
@@ -179,6 +186,7 @@ void AArcBricole::Use(AArcHero& H, const FVector& Goal)
 	Vol.bFresh = true;
 	Vol.Start += ArcBagarre::Late;
 	Changed();
+	StartFight(&H);
 }
 
 void AArcBricole::Hurl(const FVector& Goal)
@@ -205,6 +213,7 @@ void AArcBricole::Hurl(const FVector& Goal)
 	bFalling = false;
 	Touched.Reset();
 	Changed();
+	StartFight(Cast<AArcHero>(C));
 }
 
 void AArcBricole::NextShot(const FVector& From, const FVector& Dir)

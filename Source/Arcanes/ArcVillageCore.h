@@ -121,22 +121,22 @@ namespace ArcVillage
 		switch (Room)
 		{
 		case Saloon:
-			Add(2.6f, { 90, 1750, 165 }, { 90, 1000, 150 }, { 560, 1330, 120 }, { 520, 1050, 120 }, 48, 44);        // le long du bar : les deux soûls, le barman
+			Add(2.6f, { 190, 1640, 150 }, { 130, 1480, 140 }, { 450, 1200, 125 }, { 460, 1170, 125 }, 52, 46);        // le long du bar : les deux soûls, le barman
 			Add(2.1f, { -860, 1950, 330 }, { -820, 1800, 280 }, { 0, 950, 60 }, { -40, 900, 70 }, 62, 52);          // toute la salle, bruyante
-			Add(1.4f, { Door - 330, 560, 150 }, { Door - 290, 500, 145 }, { Door, 60, 120 }, { Door, 60, 125 }, 44, 38); // la porte s'ouvre : c'est nous
+			Add(1.4f, { Door - 330, 800, 150 }, { Door - 280, 720, 140 }, { Door, 200, 95 }, { Door, 200, 95 }, 46, 40); // la porte s'ouvre : c'est nous
 			Add(2.4f, { Door - 20, 60, 255 }, { Door - 20, 130, 235 }, { 0, 1150, 70 }, { 0, 1150, 80 }, 64, 46);   // dans notre dos : tous nous regardent
 			break;
 		case Sheriff:
-			Add(2.5f, { -330, 900, 150 }, { -240, 1000, 135 }, { 70, 1250, 95 }, { 70, 1250, 100 }, 50, 40);        // trois qui remplissent leur sac
-			Add(2.2f, { 180, 980, 170 }, { 180, 1560, 165 }, { 690, 1230, 105 }, { 690, 1830, 105 }, 50, 46);       // d'une cellule à l'autre : les shérifs en joue
-			Add(1.6f, { -860, 1130, 150 }, { -820, 1200, 130 }, { -530, 1445, 85 }, { -530, 1445, 90 }, 48, 36);    // celui qui dort
-			Add(1.9f, { Door - 40, 90, 230 }, { Door - 20, 230, 190 }, { 80, 1220, 90 }, { 80, 1220, 105 }, 54, 34); // ils nous voient
+			Add(2.5f, { -400, 1000, 190 }, { -300, 1060, 165 }, { 100, 1235, 90 }, { 100, 1235, 95 }, 50, 42);        // trois qui remplissent leur sac
+			Add(2.2f, { 270, 990, 175 }, { 270, 1610, 170 }, { 690, 1230, 105 }, { 690, 1850, 105 }, 54, 50);       // d'une cellule à l'autre : les shérifs en joue
+			Add(1.6f, { -900, 1660, 165 }, { -850, 1610, 150 }, { -530, 1440, 85 }, { -530, 1440, 90 }, 50, 38);    // celui qui dort
+			Add(1.9f, { Door - 120, 40, 350 }, { Door - 60, 300, 300 }, { 90, 1230, 90 }, { 90, 1230, 100 }, 50, 34); // ils nous voient
 			break;
 		case Bank:
-			Add(2.4f, { 330, 560, 190 }, { 420, 640, 165 }, { 690, 880, 90 }, { 680, 880, 95 }, 58, 48);            // le coffre déjà vidé
-			Add(2.2f, { 470, 1010, 150 }, { 430, 1090, 130 }, { 700, 1250, 70 }, { 690, 1250, 70 }, 56, 36);        // la dynamite sur l'autre
-			Add(1.7f, { 300, 1600, 170 }, { 330, 1690, 160 }, { 720, 1960, 95 }, { 740, 1985, 100 }, 52, 44);       // le directeur, sous son bureau
-			Add(1.9f, { Door - 30, 90, 240 }, { Door - 10, 210, 215 }, { 500, 1150, 90 }, { 540, 1150, 100 }, 56, 36); // stupéfaits
+			Add(2.4f, { 430, 400, 210 }, { 500, 460, 185 }, { 650, 880, 85 }, { 650, 880, 90 }, 54, 46);            // le coffre déjà vidé
+			Add(2.2f, { 430, 1590, 170 }, { 460, 1530, 145 }, { 640, 1250, 75 }, { 640, 1250, 75 }, 52, 38);        // la dynamite sur l'autre
+			Add(1.7f, { 250, 1850, 190 }, { 290, 1860, 175 }, { 660, 1990, 95 }, { 680, 1990, 95 }, 52, 44);       // le directeur, sous son bureau
+			Add(1.9f, { Door - 60, 30, 370 }, { Door - 20, 260, 330 }, { 540, 1100, 80 }, { 560, 1100, 90 }, 54, 36); // stupéfaits
 			break;
 		default: break;
 		}
@@ -379,7 +379,7 @@ namespace ArcVillage
 			if (Spot(112, 165, -700, 300, 450, 700, U, D)) { InPost(U, D, 112, 80); In("western_table_1", U, D, R.R(0, 360)); In("western_or", U + 30, D + 145, 170, 0.7f); }
 			for (int k = 0; k < 4; ++k) In("western_papiers", R.R(-450, 480), R.R(500, 1900), R.R(0, 360));
 			// les bandits, avant qu'ils nous voient : trois remplissent un sac en riant, deux tiennent la loi en joue, un dernier dort
-			Play("bandit_revolver", -60, 1190, 60, 1230, ArcMap::EAct::Sac, 0); Play("bandit_revolver", 70, 1400, 60, 1240, ArcMap::EAct::Rit, 0); Play("bandit_fusil", 185, 1190, 60, 1230, ArcMap::EAct::Rit, 1);
+			Play("bandit_revolver", 50, 1070, 60, 1230, ArcMap::EAct::Sac, 0); Play("bandit_revolver", 70, 1400, 60, 1240, ArcMap::EAct::Rit, 0); Play("bandit_fusil", 195, 1230, 40, 1230, ArcMap::EAct::Rit, 1);
 			Play("bandit_fusil", 500, CellD(0) + 60, CellU + 115, CellD(0) - 40, ArcMap::EAct::Vise, 1); Play("bandit_revolver", 500, CellD(1) - 60, CellU + 115, CellD(1) - 20, ArcMap::EAct::Vise, 0);
 			Play("bandit_revolver", -520, 1445, -700, 1445, ArcMap::EAct::Dort, 0, SeatUp);
 			Frames("western_etoile", "western_avis", 160.f, 110.f, 0.9f); Clutter("western_caisses", "western_tonneau", 300, 760);
@@ -431,7 +431,7 @@ namespace ArcVillage
 			{ const FPt P = At(740, 880); M.Emptied = { P.X, P.Y, 180.f, 0.f }; InPost(740, 880, 95, 118); }
 			Play("bandit_revolver", 575, 800, 720, 880, ArcMap::EAct::Sac, 0); Play("bandit_revolver", 560, 960, 720, 900, ArcMap::EAct::Rit, 0);
 			Play("bandit_dynamite", 600, 1250, 740, 1250, ArcMap::EAct::Mine, 2);
-			Play("bandit_fusil", 560, 1640, 760, 1985, ArcMap::EAct::Vise, 1); Play("bandit_revolver", -40, 1640, DoorU(), 200, ArcMap::EAct::Guette, 0);
+			Play("bandit_fusil", 470, 2010, 760, 1985, ArcMap::EAct::Vise, 1); Play("bandit_revolver", -40, 1640, DoorU(), 200, ArcMap::EAct::Guette, 0);
 			In("western_chambre_forte", 944, 1088, 180.f);
 			for (int k = 0; k < 3; ++k) { In("western_casiers", 944, 542.f + 160.f * k - 5.f, 180.f); In("western_casiers", 944, 1319.f + 160.f * k, 180.f); }
 			BackBlock(455, 1720, 270, 22);

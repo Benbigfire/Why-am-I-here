@@ -145,9 +145,9 @@ void AArcHUD::Fill(float X, float Y, float W, float H, float Pct, const FLinearC
 	Tile(T, X - P + Cw + FMath::Max(0.f, Mid), Y - P, Cw, Hh, C, FBox2D(FVector2D(1.f - Uc, 0), FVector2D(1, 1)));
 }
 
-FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align, bool bOutline, float MaxW, bool bLight)
+/** La police d'un texte : celle de Content/Arc/Police quand elle existe. */
+static const FString& FontFile(bool bLight, bool bMenu)
 {
-	if (S.IsEmpty() || !FSlateApplication::IsInitialized()) return FVector2D::ZeroVector;
 	static const FString Heavy = []()
 	{
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Titre.ttf");
@@ -163,13 +163,26 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Menu.ttf");
 		return IFileManager::Get().FileExists(*Own) ? Own : Heavy;
 	}();
+	return bLight ? Light : bMenu ? Menu : Heavy;
+}
+
+float AArcHUD::TextWidth(const FString& S, float Px) const
+{
+	if (S.IsEmpty() || !FSlateApplication::IsInitialized()) return 0.f;
+	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	return float(Measure->Measure(S, FSlateFontInfo(FontFile(false, bMenuFont), FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)))).X);
+}
+
+FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align, bool bOutline, float MaxW, bool bLight)
+{
+	if (S.IsEmpty() || !FSlateApplication::IsInitialized()) return FVector2D::ZeroVector;
 	// agrandi ou réduit par le joueur : la police change de corps, le texte reste net
 	X = Shift.X(X);
 	CenterY = Shift.Y(CenterY);
 	Px *= Shift.S;
 	MaxW *= Shift.S;
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	FSlateFontInfo Font(bLight ? Light : bMenuFont ? Menu : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
+	FSlateFontInfo Font(FontFile(bLight, bMenuFont), FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
 	FVector2D Size(Measure->Measure(S, Font));
 	if (MaxW > 0.f && Size.X > MaxW)
 	{

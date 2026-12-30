@@ -58,7 +58,7 @@ for h in J['maisons']:
         for i in h['items'] + h.get('mobiles', []): pose(*i)
     else: pose(h['front'], h['x'], h['y'], h['z'], h['yaw'], sx, sy, sz * (.06 if e == 1 else 1))
 J['caisses'] = [c for c in J['caisses'] if HAUT or not any(h['etat'] == 2 and h['fermee'] >= 0 and c[0] in ('western_porte_barree', 'distillerie_porte') and math.hypot(h['x'] - c[1], h['y'] - c[2]) < 300 for h in J['maisons'])]
-for n, x, y, yaw in J['caisses']: k = 1 if n == 'distillerie_porte' else 1.25; pose(n, x, y, sol(x, y), yaw, k, k, k)
+for n, x, y, yaw, la in J['caisses']: k = 1 if n == 'distillerie_porte' else 1.25; pose(n, x, y, sol(x, y), yaw, k * la, k, k * (1 + (la - 1) / 2))
 for x, y, *nb in [] if 'ARC_LIBRE' in os.environ else J['camps']:  # ARC_LIBRE=1 : bandits battus, cellule ouverte
     k = 0
     for n, c in zip(('bandit_revolver', 'bandit_fusil', 'bandit_dynamite', 'squelette'), nb):

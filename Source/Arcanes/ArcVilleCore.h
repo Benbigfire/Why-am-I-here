@@ -14,19 +14,20 @@ namespace ArcVille
 	inline void TakenSheriff(FInside& I) 
 	{
 		ArcInterieurs::SheriffIn(I);
-		I.Foes(3, -30, 255, 2, 1, 0, 0);
-		I.Jail(60, 3, -118);
-		I.Captive("sherif_adjoint", -205, -330, 300); I.Captive("citoyen_croquemort", -30, 90, 320);
+		I.Foes(3, -40, 420, 2, 1, 0, 0);
+		const float U = 352 - I.W; // la cellule touche le mur de gauche
+		I.Jail(60, 3, U);
+		I.Captive("sherif_adjoint", U - 87, U - 60, 480); I.Captive("citoyen_croquemort", U + 88, U + 230, 520);
 	}
 	/** L'attaque de la banque. */
-	inline void RobbedBank(FInside& I) { ArcInterieurs::BankIn(I); I.Foes(4, 250, 210, 2, 0, 1, 0); I.Crate(23, 380, I.Deep - 115, 0); }
+	inline void RobbedBank(FInside& I) { ArcInterieurs::BankIn(I); I.Foes(4, 180, 330, 2, 0, 1, 0); I.Crate(23, I.W - 113, I.Deep - 115, 0); }
 	/** Le saloon : le barman est derrière son comptoir. */
 	inline void MainSaloon(FInside& I) { ArcInterieurs::SaloonIn(I); I.Folk("barman", "citoyen_barman", 0, I.Deep - 120); }
-	inline void Hideout(FInside& I) { ArcInterieurs::HomeIn(I); I.Foes(1, 90, 250, 2, 0, 0, 0); I.Crate(5, -300, I.Deep - 160, 1); }
+	inline void Hideout(FInside& I) { ArcInterieurs::HomeIn(I); I.Foes(1, 130, 350, 2, 0, 0, 0); I.Crate(5, 81 - I.W, I.Deep - 160, 1); }
 	inline void Cache(FInside& I) { ArcInterieurs::BarnIn(I); I.Foes(1, 60, 300, 2, 1, 0, 0); I.Crate(6, 250, I.Deep - 260, 0); }
 	/** La distillerie à bonbons, derrière sa porte 50 : le camp 2, et les numéros 51 à 53 pour les bonbons. */
 	inline void Distillery(FInside& I) { ArcDistillerie::Lay(I, 50, 2); }
-	inline void Haunted(FInside& I) { ArcInterieurs::CoffinsIn(I); I.Foes(1, 200, 330, 0, 0, 0, 3); }
+	inline void Haunted(FInside& I) { ArcInterieurs::CoffinsIn(I); I.Foes(1, 200, 440, 0, 0, 0, 3); }
 
 	inline void Roads(FPlanner& P)
 	{
@@ -49,7 +50,7 @@ namespace ArcVille
 		P.Begin(Place); P.Bump(0, 0, 1500, -75); P.Bump(-2700, -2600, 700, 95); P.Hole(-2350, 2850, 330, 75); P.Bump(3000, 3100, 650, 90); P.Hole(2900, 200, 260, 55);
 		P.Begin(Stables); P.Bump(-2300, 2300, 900, 120); P.Hole(-900, -2500, 380, 80); P.Bump(2800, -2700, 800, 110); P.Hole(2500, 1500, 300, 65); P.Bump(-3000, -900, 600, 80);
 		P.Begin(Church); P.Bump(1500, 2300, 1700, 130); P.Bump(-2500, -700, 800, 105); P.Hole(-2100, 2100, 420, 85); P.Bump(2900, -900, 700, 90);
-		P.Begin(Suburb); P.Bump(2200, 700, 800, 105); P.Hole(300, -2700, 360, 75); P.Bump(-2700, 2600, 900, 115); P.Hole(2700, 2400, 300, 70); P.Bump(-600, 900, 650, 70);
+		P.Begin(Suburb); P.Bump(2250, 550, 800, 85); P.Hole(300, -2700, 360, 75); P.Bump(-2700, 2600, 900, 115); P.Hole(2700, 2400, 300, 70); P.Bump(-600, 900, 650, 70);
 		P.Begin(LowStreet); P.Bump(-1800, -2500, 800, 110); P.Hole(-1500, 2900, 340, 75); P.Bump(-2700, 1500, 600, 80); P.Hole(2500, 700, 300, 60);
 		P.Begin(Stores); P.Bump(2400, 200, 900, 115); P.Hole(-900, -2700, 380, 80); P.Bump(-2700, -300, 750, 100); P.Hole(-1300, 2500, 330, 70);
 		P.Begin(Camp); P.Bump(-300, 2600, 900, 110); P.Bump(2600, 1500, 800, 120); P.Hole(-900, -2900, 380, 80); P.Hole(1500, -1500, 300, 65);
@@ -61,9 +62,9 @@ namespace ArcVille
 	{
 		P.Begin(Place);
 		P.House("saloon", Saloon, 1500, -1500, 168, 0, MainSaloon);
-		P.House("sherif", Sheriff, 1650, 1250, 193, 21, TakenSheriff);
+		P.House("sherif", Sheriff, 1650, 1250, 193, 21, TakenSheriff, 1.35f);
 		P.House("hotel", Hotel, 1100, 2700, 212);
-		P.House("banque", Bank, 850, -2830, 150, 22, RobbedBank);
+		P.House("banque", Bank, 850, -2830, 150, 22, RobbedBank, 1.2f);
 		P.House("magasin", Shop, -1350, -1700, 118);
 		P.House("barbier", Barber, -900, 1750, 236);
 		P.House("maison_place_1", Home, -2650, -1000, 197);
@@ -108,7 +109,7 @@ namespace ArcVille
 	{
 		P.Begin(Church);
 		P.House("eglise", Chapel, 1050, 250, 183);
-		P.House("pompes", Coffins, 900, -1500, 163, 21, Haunted);
+		P.House("pompes", Coffins, 900, -1500, 163, 21, Haunted, 1.25f);
 		P.House("maison_eglise_1", Home, -1500, -2300, 158);
 		P.House("maison_eglise_2", Home, -1400, 500, 200);
 		P.House("maison_eglise_3", Home, -1600, 2600, 190);
@@ -126,7 +127,7 @@ namespace ArcVille
 		P.Begin(Suburb);
 		P.House("maison_faubourg_1", Home, 1150, -2500, 165);
 		P.House("maison_faubourg_2", Home, 1350, -1150, 196);
-		P.House("maison_faubourg_3", Home, 900, 1650, 172, 21, Hideout);
+		P.House("maison_faubourg_3", Home, 900, 1650, 172, 21, Hideout, 1.3f);
 		P.House("maison_faubourg_4", Home, -900, -2300, 200);
 		P.House("maison_faubourg_5", Home, -1150, 300, 158);
 		P.House("maison_faubourg_6", Home, -1500, 2300, 187);

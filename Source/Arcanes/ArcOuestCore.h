@@ -118,6 +118,8 @@ namespace ArcOuest
 	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif" };
 	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre" };
 	constexpr float BigWide = 1.12f, BigDeep = 1.5f; // agrandis, et surtout plus profonds : on entre vraiment dedans
+	/** Un bâtiment agrandi gagne moins en hauteur qu'en largeur. */
+	constexpr float TallOf(float Grow) { return 1.f + (Grow - 1.f) * 0.5f; }
 	constexpr float WallT = 22.f, WallHigh = 330.f, DoorFree = 240.f; // DoorFree : largeur où passer
 
 	constexpr float JailD = 250.f, JailReach = 200.f; // profondeur d'une cellule ; d'où l'on ouvre sa grille
@@ -254,8 +256,9 @@ namespace ArcOuest
 
 		/** Un bâtiment où l'on entre. X, Y : le milieu de sa façade ; Yaw : où elle regarde, 180 vers la caméra (rester entre 90 et 270 : une porte de
 		    dos ne se voit pas). DoorId : 0, la porte est ouverte ; sinon elle est barrée, et c'est son numéro dans la sauvegarde, pris parmi ceux des
-		    caisses du quartier. Fill : ce qu'il y a dedans ; rien : l'intérieur habituel de ce genre de bâtiment. Voir ArcInterieursCore.h. */
-		int House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId = 0, FFill Fill = nullptr, const char* Front = nullptr);
+		    caisses du quartier. Fill : ce qu'il y a dedans ; rien : l'intérieur habituel de ce genre de bâtiment.
+		    Grow : plus grand que d'habitude (1,35 : près de deux fois plus de place) ; à donner aux salles où l'on se bat. Voir ArcInterieursCore.h. */
+		int House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId = 0, FFill Fill = nullptr, float Grow = 1.f, const char* Front = nullptr);
 
 		/** Assez de place ici pour un obstacle de ce rayon ? Le reste : distance gardée avec tout ce qui est déjà posé. */
 		bool Clear(float X, float Y, float Rad, float Rest) const
@@ -353,15 +356,15 @@ namespace ArcOuest
 
 namespace ArcOuest
 {
-	inline int FPlanner::House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId, FFill Fill, const char* Front)
+	inline int FPlanner::House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId, FFill Fill, float Grow, const char* Front)
 	{
 		const FBuilding& B = Of[Kind];
 		const int Index = int(M.Houses.size());
 		FHouse N{};
 		N.Id = Id; N.Quarter = Q; N.Door = { X + Ox, Y + Oy }; N.Yaw = Yaw;
-		const float Big = Kind == Candy ? 1.f : BigWide, Long = Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep;
-		N.Wide = B.Wide * Big; N.Deep = B.Deep * Long; N.High = B.High * Big; N.DoorU = B.DoorU * Big;
-		N.Front = Front ? Front : B.Front; N.SX = N.SZ = Big; N.SY = Long;
+		const float Big = Kind == Candy ? 1.f : BigWide * Grow, Long = Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep * Grow, Gate = 130.f * Grow, Free = DoorFree * Grow;
+		N.Wide = B.Wide * Big; N.Deep = B.Deep * Long; N.High = B.High * (Kind == Candy ? 1.f : BigWide * TallOf(Grow)); N.DoorU = B.DoorU * Big;
+		N.Front = Front ? Front : B.Front; N.SX = Big; N.SZ = N.High / B.High; N.SY = Long;
 		{ const FPt C = At(N, 0, N.Deep / 2); N.Z = Raw(C.X, C.Y) + 6.f; }
 		{
 			FHouse Pad = N; Pad.Door = At(N, 0, -230); Pad.Deep += 230; Pads.push_back(Pad); // le trottoir aussi est plat
@@ -369,10 +372,10 @@ namespace ArcOuest
 		if (DoorId > 0)
 		{
 			N.Passage = int(M.Passages.size());
-			const FPt A = At(N, N.DoorU - 130, 0), C = At(N, N.DoorU + 130, 0), O = At(N, N.DoorU, Kind == Candy ? ArcDistillerie::DoorU : -12.f);
+			const FPt A = At(N, N.DoorU - Gate, 0), C = At(N, N.DoorU + Gate, 0), O = At(N, N.DoorU, Kind == Candy ? ArcDistillerie::DoorU : -12.f);
 			M.Passages.push_back({ DoorId, Q, ArcMap::EPassage::Porte, A, C, WallT, N.Z });
 			M.Inner.push_back({ A, C, WallT, 260.f, 0.f, false, short(N.Passage), short(Index) });
-			M.Stashes.push_back({ DoorId, Q, O, Yaw, Kind == Candy ? 7 : 4 }); // ArcCasse::Savonnerie, ArcCasse::Porte
+			M.Stashes.push_back({ DoorId, Q, O, Yaw, Kind == Candy ? 7 : 4, Grow }); // ArcCasse::Savonnerie, ArcCasse::Porte
 		}
 		M.Houses.push_back(N);
 		FInside In{ *this, Index, N.Wide / 2, N.Deep };
@@ -380,7 +383,7 @@ namespace ArcOuest
 		// ----- Les murs : pleins sur les côtés et au fond, au ras du sol du côté de la caméra -----
 		const float W = N.Wide / 2, D = N.Deep, T = WallT;
 		In.Bar(-W, T, -W, D - T, T, 260); In.Bar(W, T, W, D - T, T, 260); In.Bar(-W, D - T, W, D - T, T, 260);
-		In.Bar(-W, T, N.DoorU - DoorFree / 2 - T, T, T, 260); In.Bar(N.DoorU + DoorFree / 2 + T, T, W, T, T, 260);
+		In.Bar(-W, T, N.DoorU - Free / 2 - T, T, T, 260); In.Bar(N.DoorU + Free / 2 + T, T, W, T, T, 260);
 		auto Piece = [&](const char* Name, float U, float V, float Turn, float Part, float High) { const FPt A = At(N, U, V); M.Houses[Index].Items.push_back({ Name, A.X, A.Y, 0, Yaw + Turn, Part / 300.f, 1, High, ETint::Blanc, 0 }); };
 		auto Run = [&](EWall On, float A, float C)
 		{
@@ -395,8 +398,8 @@ namespace ArcOuest
 			}
 		};
 		Run(WallBack, -W, W); Run(WallLeft, 0, D); Run(WallRight, 0, D);
-		if (N.DoorU - 120 + W > 60) Run(WallDoor, -W, N.DoorU - 120);
-		if (W - N.DoorU - 120 > 60) Run(WallDoor, N.DoorU + 120, W);
+		if (N.DoorU - Free / 2 + W > 60) Run(WallDoor, -W, N.DoorU - Free / 2);
+		if (W - N.DoorU - Free / 2 > 60) Run(WallDoor, N.DoorU + Free / 2, W);
 		{
 			const int A = std::max(1, int(2 * W / 390 + 0.5f)), C = std::max(1, int(D / 380 + 0.5f));
 			for (int i = 0; i < A; ++i) for (int j = 0; j < C; ++j)

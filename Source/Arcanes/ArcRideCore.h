@@ -111,6 +111,9 @@ namespace ArcRide
 		return { 2.f * std::sin(T * 17.f) + 9.f * Bump, 1.1f * std::sin(T * 11.f + 0.7f) + 2.4f * Bump, 1.3f * std::sin(T * 6.3f) };
 	}
 
+	/** Le temps par lequel diviser l'écart à rattraper, quand on vise Ahead secondes plus loin. Jamais moins que l'image : sinon, au ralenti, il dépasse son but et repart de plus en plus loin. */
+	inline float CatchTime(float Dt, float Ahead) { return std::max(Dt, Ahead); }
+
 	// ----- Le saut à bord -----
 	constexpr float HighFrom = 110.f;    // un bord plus haut que cela au-dessus de ses pieds : il s'y agrippe
 	constexpr float HangLow = 158.f;     // suspendu : ses pieds, sous le bord

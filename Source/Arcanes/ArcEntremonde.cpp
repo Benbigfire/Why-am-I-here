@@ -176,7 +176,7 @@ void AArcEntremonde::Go(EStep Next)
 	}
 	if (Next == EStep::Lift) PagePaint->SetVectorParameterValue(TEXT("Centre"), FLinearColor(float(Base.X), float(Base.Y), 0.f)); // la couleur part de sous lui
 	DrawWorld();
-	if (Next == EStep::Gather) PlaceClay();
+	if (Next == EStep::Rise || (Next == EStep::Gather && Picks.IsEmpty())) PlaceClay(); // les boules sont déjà là quand il ouvre les yeux
 	if (Next == EStep::Table) PlaceTable();
 
 	switch (Next)
@@ -262,7 +262,8 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 
 	// ----- Ce que fait le joueur -----
 	bool bNext = Length(Step) > 0.f && Time >= Length(Step);
-	if (Step == EStep::Gather) { Picked = TakeClay(DeltaSeconds); bNext = Picked >= PickCount; }
+	if (Step == EStep::Gather) { Picked = TakeClay(DeltaSeconds); bNext = Picked >= PickCount && !Picks.ContainsByPredicate([](const TObjectPtr<UStaticMeshComponent>& P) { return P && P->IsVisible(); }); } // la dernière finit d'arriver dans sa main
+	if (Step == EStep::Table && !bArmed) GrowTable();
 	if (Step == EStep::Table && !bArmed && MakeWeapon(DeltaSeconds)) { bArmed = true; Time = 0.f; ArcSound::Play2D(this, EArcSfx::Anvil, 0.9f); }
 	if (Step == EStep::Table) bNext = bArmed && Time > 1.6f; // le temps de la voir dans sa main
 
@@ -513,7 +514,7 @@ void AArcEntremonde::BuildWorld()
 		Arc::SetColor(MID, FLinearColor::White, 0.f);
 		Dome = AddSheet(144, 11, [](float U, float V)
 		{
-			constexpr float Rim = 17800.f * 1.3f, Top = 12000.f * 1.3f - 2500.f;
+			constexpr float Rim = 17800.f * ArcMap::SkyWide, Top = 12000.f * ArcMap::SkyTall + ArcMap::SkyFoot; // l'anneau, tel que la ville le pose
 			const float A = -2 * Pi * U, K = V * 11 - 1; // vu d'en dessous ; la première rangée descend un peu derrière l'anneau
 			const float R = K < 0 ? Rim * (1 - 0.004f * K) : Rim * FMath::Cos(K / 10 * Pi / 2), Z = K < 0 ? Top + 500 * K : Top + 9000 * FMath::Sin(K / 10 * Pi / 2);
 			return FVector(R * FMath::Cos(A), R * FMath::Sin(A), Z);

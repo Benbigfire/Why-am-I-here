@@ -98,12 +98,12 @@ namespace ArcEntremonde
 		const float A = 2 * Pi * U, D = TunnelDeep(V), R = 680 + 80 * std::sin(D * 0.22f + A);
 		return TunnelAxis(D) + FVec{ 0, R * std::cos(A), R * std::sin(A) };
 	}
-	/** Au bout, la nuit : une boule d'étoiles qui vient à lui et finit par tout remplir. */
+	/** Au bout, la nuit : une boule d'étoiles qui vient à lui et finit par tout remplir. Elle s'arrête juste devant la caméra : si la caméra y entrait, on reverrait la spirale d'un coup. */
 	constexpr float NightR = 900;
 	inline FVec NightBall(float T)
 	{
 		const float W = Smooth(6.5f, 12, T), K = W * W;
-		return TunnelAxis(Mix(66, 4.8f, K)) + FVec{ 0, 0, TunnelZ };
+		return TunnelAxis(Mix(66, 6.2f, K)) + FVec{ 0, 0, TunnelZ };
 	}
 	constexpr int NightStars = 26;
 	inline FVec NightStar(int I)
@@ -304,6 +304,8 @@ namespace ArcEntremonde
 		return V;
 	}
 
+	/** L'intérieur des paupières ; un moment passé qui finit les yeux fermés se couvre de cette même couleur. */
+	constexpr FRgb LidColor = { 39, 22, 34 };
 	/** Paupières : 0 fermées, 1 ouvertes. */
 	inline float Eyes(EStep S, float T)
 	{
@@ -336,7 +338,7 @@ namespace ArcEntremonde
 			Dt = std::min(Dt, 1 / 30.f);
 			const bool bClose = bSkip && !Rushed(S);
 			FVeil V = Veil(S, bClose ? Length(S) : T);
-			if (bClose && V.A < 0.5f) V.C = { 21, 18, 60 }; // ce moment finit les yeux fermés : la nuit
+			if (bClose && V.A < 0.5f) V.C = LidColor; // ce moment finit les yeux fermés
 			if (bClose || V.A > 0)
 			{
 				const float K = A <= 0.01f ? 1 : std::min(1.f, Dt * 14);

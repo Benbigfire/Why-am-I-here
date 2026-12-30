@@ -13,6 +13,9 @@
 
 namespace ArcMap
 {
+	/** L'anneau de ciel de la grande carte (desert_ciel) : agrandissement en large et en haut, hauteur de son pied. L'entremonde le ferme par le dessus avec ces mêmes nombres. */
+	constexpr float SkyWide = 2, SkyTall = 1.6f, SkyFoot = -2500;
+
 	constexpr int N = 84;               // cases par côté
 	constexpr float Cell = 100.f;       // côté d'une case
 	constexpr int Floors = 5;           // étages de la tour, du fond des égouts jusqu'au dragon

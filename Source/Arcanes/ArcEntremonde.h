@@ -91,6 +91,7 @@ private:
 
 	// ----- Pâte et table (ArcEntremondeTable.cpp) -----
 	void PlaceClay();
+	void GrowTable();
 	/** Boules ramassées jusqu'ici. */
 	int32 TakeClay(float DeltaSeconds);
 	void PlaceTable();

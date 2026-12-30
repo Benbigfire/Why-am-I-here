@@ -510,7 +510,7 @@ namespace ArcVille
 	{
 		auto Always = [&](const char* Name, float X, float Y, float Z, float Yaw, float Big, float High) { P.M.Items.push_back({ Name, X, Y, Z, Yaw, Big, Big, High, ETint::Blanc, ArcMap::Always }); };
 		Always("western_desert", 0, 0, -400, 90, 1.6f, 0.3f);
-		Always("desert_ciel", 0, 0, -2500, 90, 2.f, 1.6f); // plus loin que le coin le plus éloigné
+		Always("desert_ciel", 0, 0, ArcMap::SkyFoot, 90, ArcMap::SkyWide, ArcMap::SkyTall); // plus loin que le coin le plus éloigné
 		static const char* const Buttes[] = { "desert_butte_1", "desert_butte_2", "desert_butte_3" };
 		for (int k = 0; k < 7; ++k)
 		{

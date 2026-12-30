@@ -1,4 +1,5 @@
 #include "ArcCharacterBase.h"
+#include "ArcCine.h"
 #include "ArcArena.h"
 #include "ArcBalanceCore.h"
 #include "ArcModel.h"
@@ -893,6 +894,7 @@ void AArcCharacterBase::ServerStatusTick(float Dt)
 	DotAccum += Dt;
 	if (DotAccum < 0.5f) return;
 	DotAccum -= 0.5f;
+	if (AArcCine::IsPlaying(GetWorld())) return; // pendant une cinématique, personne ne brûle
 
 	float Dps = 0.f;
 	EArcElement El = EArcElement::None;

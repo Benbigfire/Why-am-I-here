@@ -157,6 +157,9 @@ public:
 	/** Tiré par son harpon ; frappe ce qu'il traverse, sauf Skip, déjà touché. S'arrête au bord s'il tomberait. */
 	void Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip);
 
+	/** Intouchable encore quelques secondes. */
+	void Spare(float Seconds);
+
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
 	UFUNCTION(Client, Reliable)
 	void ClientResetMove();

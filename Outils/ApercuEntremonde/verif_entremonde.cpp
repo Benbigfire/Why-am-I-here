@@ -56,7 +56,7 @@ static void Json(EStep S, float T)
 	if (S == EStep::Dream) for (int I = 0; I < Dreams; ++I) { const FBall D = Dream(I, T); Put(D, ClayColor(D.Color)); }
 	if (In == EWorld::River && S != EStep::Dream) for (int I = 0; I < Lumps; ++I) Put(Bubble(I, C), BubbleColor(I));
 	if (S == EStep::Lift) for (int I = 0; I < Drops; ++I) { FBall D = Drop(I, T); D.P = D.P + Spot; Put(D, I ? WaveColor(I) : ClayColor(1)); }
-	if (S == EStep::Gather) for (int I = 0; I < PickCount; ++I) Put(FBall{ PickPlace(I) + FVec{ 0, 0, 45 }, 30, 0 }, ClayColor(PickColor(I)));
+	if (S == EStep::Rise || S == EStep::Gather) for (int I = 0; I < PickCount; ++I) Put(FBall{ PickPlace(I) + FVec{ 0, 0, 45 }, 30, 0 }, ClayColor(PickColor(I)));
 	First = true; std::printf("],\"nuages\":[");
 	for (int I = 0; M.bShown && I < Puffs; ++I) { const FPuff U = Puff(I); Put(M.Place + Facing(U.P), { U.R, U.R, U.Tall }, { 201, 196, 228 }); }
 	for (int I = 0; I < Wisps; ++I) { const FCloud U = Wisp(I, S, T); Put(From + U.P, U.R, { 255, 247, 234 }); }
@@ -108,6 +108,13 @@ int main(int N, char** A)
 		}
 		const FView V = View(S, End, false); const float He = Off(V, Body(S, End).Off + FVec{ 0, 0, 80 }), Bout = Off(V, bSky ? Mouth(S, End).Place : NightBall(End));
 		std::printf("aspire, %s : a la fin, lui a %.1f et le bout a %.1f degres du milieu, %.0f cm\n", Name(S), He, Bout, Near); Check(He < 5 && Bout < 5, "il n'arrive pas au milieu", Name(S), He);
+	}
+	// la nuit, au bout du tube : la caméra n'y entre jamais, et à la fin elle remplit l'image jusqu'aux coins
+	for (float T = 0; T <= 12; T += 1 / 60.f) for (int Calm = 0; Calm < 2; ++Calm)
+	{
+		const FView V = View(EStep::Waves, T, Calm); const float D = Len(Less(NightBall(T), V.Eye)); Check(D > NightR + 40, "la camera entre dans la nuit", "", T);
+		const float Edge = std::asin(std::min(1.f, NightR * 0.98f / D)) * 180 / Pi - Off(V, NightBall(T)), Corner = std::atan(std::tan(V.Fov * Pi / 360) * std::hypot(1.f, 1 / 1.6f)) * 180 / Pi;
+		if (T > 11.95f) Check(Edge > Corner + 2, "la nuit ne remplit pas l'image", "", Edge - Corner);
 	}
 	// la page blanche : le décor ne saute pas, laisse la place de marcher et ne passe pas devant la caméra
 	for (int I = 0; I < PropCount; ++I)
@@ -173,6 +180,7 @@ int main(int N, char** A)
 			if (T < (Length(S) > 0 ? Length(S) : 1)) continue;
 			const bool bCut = !Playable(S) && !Playable(EStep(K + 1)); if (K + 1 == int(EStep::Done)) break;
 			if (bCut) Check(1 - Eyes(S, T) > 0.95f || O.A > 0.95f, "coupure visible", Name(S), T);
+			if (bCut && Eyes(EStep(K + 1), 0) < 0.05f && Eyes(S, T) > 0.05f) Check(std::abs(O.R - LidColor.R) + std::abs(O.G - LidColor.G) + std::abs(O.B - LidColor.B) < 8, "le voile n'a pas la couleur des paupieres", Name(S), T);
 			const FCover Q = O; ++K; T = 0; bSkip = false; Fresh = Playable(EStep(K)) || EStep(K) == EStep::Lift ? 0 : 3; O.Move(EStep(K), 0, 0, false);
 			if (Q.A > 0.03f && Eyes(EStep(K), 0) > 0.02f) Check(std::abs(O.A - Q.A) < 0.09f && std::abs(O.R - Q.R) < 20, "eclair au changement", Name(EStep(K)), O.A - Q.A);
 		}

@@ -102,7 +102,7 @@ void AArcCoffreFort::BeginPlay()
 	{
 		Block->SetBoxExtent(FVector(46.f, 67.f, 69.f));
 		Block->SetRelativeLocation(FVector(0, 0, 69.f));
-		Block->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); // la barrière du plan arrête les héros sur toute la hauteur : rien sur quoi monter
+		Block->SetCollisionEnabled(ECollisionEnabled::NoCollision); // la barrière du plan arrête les héros, le mur du fond arrête les tirs : rien sur quoi grimper
 	}
 	if (IsOpen()) { Since = 100.f; bSpilled = true; } // un joueur qui arrive plus tard le trouve déjà ouvert
 	if (GetNetMode() == NM_DedicatedServer) return;

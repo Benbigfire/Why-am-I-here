@@ -57,7 +57,16 @@ void AArcEntremonde::PlaceTable()
 	const bool bClear = FVector::Dist2D(Hero->GetActorLocation(), At) > 160.f; // s'il est juste là, elle n'arrête personne
 	Bench = AArcEtabli::Spawn(GetWorld(), At, 180.f, bClear);
 	if (Bench) Bench->Mode = EArcTableMode::First;
+	GrowTable();
 	Owned = Hero->GetForge()->Num();
+}
+
+/** La table sort doucement du sol, au lieu d'apparaître d'un coup. */
+void AArcEntremonde::GrowTable()
+{
+	using namespace ArcEntreAtelier;
+	const float Big = FMath::Max(0.02f, Smooth(0.f, 0.75f, Time));
+	if (Bench && Bench->GetActorScale3D().X != Big) Bench->SetActorScale3D(FVector(Big));
 }
 
 bool AArcEntremonde::MakeWeapon(float)

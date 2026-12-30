@@ -1,4 +1,4 @@
-// Petits films des capacités de l'arbre, hors d'Unreal : vrais modèles, vrais gestes, scènes écrites à la main (6 scènes de 4 s).
+// Petits films des capacités de l'arbre, hors d'Unreal : vrais modèles, vrais gestes, scènes écrites à la main (8 scènes de 4 s).
 //   g++ -O1 -std=c++17 -I../../Source/Arcanes film.cpp ../../Source/Arcanes/ArcMonsterAnimCore.cpp ../../Source/Arcanes/ArcHeroPose.cpp -o film && ./film > f.json   puis rendu.js
 #include "ArcHeroPose.h"
 #include "ArcMonsterAnimCore.h"
@@ -48,10 +48,10 @@ static float Pop(float U) { U = std::clamp(U, 0.f, 1.f); const float C = 1.9f, W
 
 int main()
 {
-	const H::EHero Who[] = { H::Mage, H::Mage, H::Mage, H::Mage, H::Guerrier, H::Necromancien };
-	const char* Name[] = { "mage", "mage", "mage", "mage", "guerrier", "necromancien" };
+	const H::EHero Who[] = { H::Mage, H::Mage, H::Mage, H::Mage, H::Guerrier, H::Necromancien, H::Mage, H::Archer };
+	const char* Name[] = { "mage", "mage", "mage", "mage", "guerrier", "necromancien", "mage", "archer" };
 	printf("{\"frames\":[");
-	for (int s = 0; s < 6; ++s)
+	for (int s = 0; s < 8; ++s)
 	{
 		H::FAnimator A; A.Reset(Who[s]); H::FInput In; In.MaxSpeed = 590; for (int i = 0; i < 40; ++i) A.Update(1 / 30.f, In);
 		std::vector<FFoe> F, Bones; float Hx = s < 2 ? -260.f : s == 4 ? -480.f : -380.f, Hy = 0, Hz = 0, K = 1;
@@ -61,6 +61,7 @@ int main()
 		if (s == 3) for (int i = 0; i < 9; ++i) F.emplace_back(i, i < 5 ? 250 + 170 * std::cos(i * 1.257f) : 620 + 70 * (i % 2), i < 5 ? 190 * std::sin(i * 1.257f) : -210 + 140 * (i - 5), 180);
 		if (s == 4) for (int i = 0; i < 7; ++i) { const float X = -230.f + 112 * i; F.emplace_back(i, X, 130 * std::sin((X + 480) * .0085f) + (i % 2 ? 62 : -62), 180); }
 		if (s == 5) { for (int i = 0; i < 6; ++i) F.emplace_back(i, 610 + 90 * (i % 2), -300 + 120 * i, 180); for (int i = 0; i < 5; ++i) Bones.emplace_back(i, 100 + 190 * std::cos(i * 1.257f), 230 * std::sin(i * 1.257f), 0, "squelette", M::EKind::Squelette); }
+		if (s >= 6) Hx = s == 6 ? -700 : -520; float Yaw = 0; FFoe Flame(3, -610, 75, 0, "follet", M::EKind::Follet);
 		FFoe Giant(9, 130, 0, 0, "squelette", M::EKind::Squelette);
 		for (int f = 0; f < Len; ++f)
 		{
@@ -94,9 +95,29 @@ int main()
 				if (f > 58) Giant.X += 2.2f;
 				for (int i = 0; i < 6; ++i) if (f == (i < 3 ? 71 : 107)) F[i].Fling(Giant.X, 0, 1050);
 			}
+			if (s == 6) // il court, saute sur son nuage et file entre les maisons
+			{
+				const float Go = f < 18 ? 590 : 590 + 1000 * std::min(1.f, (f - 18) / 14.f), Ox = Hx, Oy = Hy;
+				Hx += Go / 30; Hy = f < 18 ? 0 : 170 * std::sin((Hx + 346) * .0036f);
+				Yaw = std::atan2(Hy - Oy, Hx - Ox) * 57.3f; In.VelForward = f < 18 ? 590 : 0; In.bRide = f >= 24;
+				Hz = f < 16 ? 0 : f < 24 ? 62 * Pop((f - 15) / 9.f) : 62 + 7 * std::sin(f * .3f);
+				In.bAirborne = f >= 16 && f < 24;
+			}
+			if (s == 7) // la petite flamme trotte derrière, sent quelque chose, court et saute sur place
+			{
+				const bool bWalk = f < 52; if (bWalk) Hx += 8; else if (f < 74 && f > 60) Hx += 8; In.VelForward = bWalk || (f < 74 && f > 60) ? 330 : 0;
+				if (f == 88) A.Play("victoire");
+				float Tx = Hx - 95, Ty = 75; if (f >= 36) { Tx = 330; Ty = 0; }
+				const float Dx = Tx - Flame.X, Dy = Ty - Flame.Y, L = std::hypot(Dx, Dy), St = std::min(L, f < 36 ? 13.f : 24.f);
+				if (L > 1) { Flame.X += Dx / L * St; Flame.Y += Dy / L * St; Flame.Yaw = std::atan2(Dy, Dx) * 57.3f; }
+				Flame.Z = 45 + (f > 28 && f < 36 ? 45 * std::fabs(std::sin((f - 28) * .39f)) : 0);
+				if (f > 58 && f < 86) { Flame.Yaw = 180; Flame.Z = 40 + 85 * std::fabs(std::sin((f - 58) * .34f)); }
+				if (f >= 86) { Flame.X = 330 + 150 * std::min(1.f, (f - 86) / 8.f); Flame.Y = -110 * std::min(1.f, (f - 86) / 8.f); Flame.Yaw = 180; }
+				Flame.In.Speed = St * 30;
+			}
 			const bool bIn = s == 4 && Ball.R > 0;
 			printf("%s{\"s\":%d,\"i\":%d,\"r\":%.1f,\"b\":[%.1f,%.1f],\"a\":[", s || f ? "," : "", s, f, Ball.R, Ball.X, Ball.Y);
-			PutHero(Name[s], A.Update(1 / 30.f, In), Hx, Hy, Hz, 0, K, bIn);
+			PutHero(Name[s], A.Update(1 / 30.f, In), Hx, Hy, Hz, Yaw, K, bIn); if (s == 7) Flame.Put();
 			for (FFoe& E : F) E.Put();
 			if (s == 5) { if (f < 40) for (FFoe& B : Bones) B.Put(); if (f >= 34) Giant.Put(); }
 			printf("]}");

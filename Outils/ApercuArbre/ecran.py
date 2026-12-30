@@ -1,8 +1,8 @@
-"""L'arbre avec son panneau d'aperçu, en film (maquette). python3 ecran.py <Roboto-Bold.ttf> <dossier des captures> <images de rendu.js> <sortie.mp4> [une seule vue, 0 à 5, jouée trois fois]"""
+"""L'arbre avec son panneau d'aperçu, en film (maquette). python3 ecran.py <Roboto-Bold.ttf> <dossier des captures> <images de rendu.js> <sortie.mp4> [les vues à montrer, « 67 » par exemple, jouées deux fois]"""
 import sys, os, subprocess, textwrap
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
-ROB, CAP, CLIPS, OUT = sys.argv[1:5]; SEULE = int(sys.argv[5]) if len(sys.argv) > 5 else None
+ROB, CAP, CLIPS, OUT = sys.argv[1:5]; SEULES = [int(c) for c in sys.argv[5]] if len(sys.argv) > 5 else None
 sys.argv = [sys.argv[0], ROB, CAP, '.']; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../VerifConfort')); sys.dont_write_bytecode = True
 import images as I
 # s : sort, p : passif, 2 : au choix, f : grand pouvoir ; de bas en haut
@@ -15,7 +15,9 @@ VUES = [(0, 0, 'Sort', "Un éclair saute d'un ennemi à l'autre, trois fois.", '
         (0, 5, 'Grand pouvoir', 'Tu deviens la tempête. Le nuage te suit et la foudre tombe sur tout ce qui approche.', 'Se charge avec tes combos eau et foudre.'),
         (1, 5, 'Grand pouvoir', 'Un volcan sort de terre et sa lave court vers les ennemis.', 'Se charge avec tes combos huile et feu.'),
         (2, 5, 'Grand pouvoir', "Tu roules en boule de pâte. Les ennemis se collent à toi, puis tout explose.", 'Se charge avec tes coups de près.'),
-        (3, 5, 'Grand pouvoir', "Tes morts se collent ensemble en un seul géant qui se bat pour toi.", 'Plus tu as de serviteurs, plus il est gros.')]
+        (3, 5, 'Grand pouvoir', "Tes morts se collent ensemble en un seul géant qui se bat pour toi.", 'Plus tu as de serviteurs, plus il est gros.'),
+        (0, 6, 'Pour explorer', "Hors combat, tu sautes sur un petit nuage et tu files bien plus vite.", "Gratuit, à la moitié de la voie.", 'Le nuage-monture'),
+        (1, 6, 'Pour explorer', "Une petite flamme vivante te suit. Près d'une cachette, elle s'énerve et te montre où creuser.", "Gratuit, à la moitié de la voie.", 'La petite flamme')]
 W, X0, GAP, STEP = 226, 40, 12, 137
 CX, CY, CW, CH = 1030, 168, 832, 468
 y = lambda i: 916 - i * STEP + (8 if i == 5 else 0)
@@ -42,14 +44,14 @@ def base():
     return e.im
 B = base()
 def vue(j):
-    v, s, tag, dit, combo = VUES[j]; nom, col, N = V[v]; e = I.Ecran('', 1, B.copy()); x = X0 + v * (W + GAP); cx = x + W / 2
+    v, s, tag, dit, combo = VUES[j][:5]; libre = s == 6; s = min(s, 2) if libre else s; nom, col, N = V[v]; e = I.Ecran('', 1, B.copy()); x = X0 + v * (W + GAP); cx = x + W / 2
     for q in range(s + 1):
         k, n, t = N[q]; st = 'vise' if q == s else 'pris'
         if q: e.im.paste(Image.new('RGBA', (8, 20), (255, 178, 46, 255)), (int(cx - 4), int(y(q) + (84 if q == 5 else 72))))
         if k == '2': noeud(e, k, n[0], cx - 40, y(q), st, col)
         else: noeud(e, k, n, cx, y(q), st, col, 1.06 if q == s else 1)
     for q in range(s + 1): e.say(N[q][2], cx, y(q) + (72 if q == 5 else 58), 18, I.OS, .5, True, maxw=W - 24)
-    t = N[s][2]; big = s == 5
+    t = VUES[j][5] if libre else N[s][2]; big = s == 5 or libre
     e.say(t, CX + 4, 688, 50, I.OS, 0, True, maxw=560); w = e.font(23).getlength(tag) + 44
     e.piece('onglet', CX + CW - w, 666, w, 44, (.85, .5, .05) if big else tuple(c * .8 for c in col)); e.say(tag, CX + CW - w / 2, 688, 23, (255, 255, 255), .5, True)
     for i, l in enumerate(textwrap.wrap(dit, 56)): e.say(l, CX + 4, 752 + 38 * i, 29, I.OS)
@@ -63,7 +65,7 @@ def image(n):
     im = S[n // 120].copy(); im.paste(Image.open(f'{CLIPS}/{n:04}.jpg').resize((CW, CH), Image.LANCZOS), (CX, CY)); return im.tobytes()
 ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080', '-r', '30', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '19', '-movflags', '+faststart', OUT], stdin=subprocess.PIPE)
 with ThreadPoolExecutor(4) as ex:
-    L = list(range(720)) if SEULE is None else [SEULE * 120 + n for n in range(120)] * 3
+    L = list(range(720)) if SEULES is None else [v * 120 + n for v in SEULES for n in range(120)] * 2
     for a in range(0, len(L), 60):
         for b in ex.map(image, L[a:a + 60]): ff.stdin.write(b)
 ff.stdin.close(); ff.wait()

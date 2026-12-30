@@ -25,7 +25,8 @@ enum class EArcProjLook : uint8
 	Book,   // son livre, parti croquer tout seul
 	Note,
 	Bubble, // bulle du clerc
-	Blade   // onde du coup de grâce
+	Blade,  // onde du coup de grâce
+	Bullet  // balle des bandits
 };
 
 /** Une pièce de pâte du projectile, animée par une formule du temps (rejouable par paliers). */
@@ -151,6 +152,7 @@ private:
 	void BuildBubble(float K);
 	void BuildBlade(float K);
 	void BuildDanger();
+	void BuildBullet();
 	UFUNCTION()
 	void OnRep_Hostile();
 	void PoseLook();

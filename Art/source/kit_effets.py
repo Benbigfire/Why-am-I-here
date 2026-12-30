@@ -399,6 +399,24 @@ def pointe(e):
     lathe([(.0005, .03), (.07, -.02), (.27, -.1), (.2, .1), (.0005, .5)], P(), o, seg=4, smooth=False, bevel=.018, scale=(.6, 1, 1))
 
 
+def ogive(e, prof, m, **k):
+    o = empty('o', e, (0, 0, 0), (0, 90, 0))
+    lathe(prof, m, o, seg=20, **k)
+
+
+@piece(700)
+def balle(e):
+    """Balle de revolver, trop grosse, deja coloree : metal presque noir, une gorge, l'ogive a peine plus claire. 1 m de long, vers +X."""
+    ogive(e, [(.0005, -.5), (.18, -.5), (.2, -.47), (.2, -.16), (.16, -.14), (.16, -.08), (.2, -.06), (.2, .06)], T('#2b2a31'))
+    ogive(e, [(.0005, .0), (.19, .02), (.2, .06), (.19, .16), (.165, .27), (.12, .38), (.06, .47), (.0005, .5)], T('#4a4650'))
+
+
+@piece(400)
+def balle_contour(e):
+    """Coque retournee autour de la balle : on n'en voit que le bord, comme un trait d'encre (materiau M_Contour, une seule face)."""
+    ogive(e, [(.0005, -.585), (.25, -.585), (.285, -.55), (.285, .08), (.27, .2), (.24, .31), (.185, .43), (.12, .53), (.06, .58), (.0005, .6)], P(), bevel=0, wob=0)
+
+
 @piece(400)
 def plumes(e):
     for a in (90, 210, 330):
@@ -935,6 +953,15 @@ def piste(e):
 for n_, t_ in (('pan_feu', ((1.35, .62, .5), (.62, .4, .5))), ('pan_choc', ((.72, .66, .64), (1.2, 1.18, 1.15)))):
     RETOUCHE[n_] = marbrer(*t_, vert=.62 if n_ == 'pan_feu' else 9.)
 RETOUCHE['pan_eau'] = peindre_eau
+
+
+def retourner(d):
+    """Les faces regardent vers l'interieur : de la camera, on ne voit que le fond de la coque, donc un trait autour de la piece."""
+    P_, N, U, C, I = d
+    return P_, [(-a, -b, -c) for a, b, c in N], U, C, [i for k in range(0, len(I), 3) for i in (I[k], I[k + 2], I[k + 1])]
+
+
+RETOUCHE['balle_contour'] = retourner
 
 
 def exporter(nom):

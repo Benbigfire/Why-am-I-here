@@ -118,6 +118,29 @@ def creer_materiau(tex, masques):
     return mat
 
 
+def creer_contour():
+    """Trait d'encre autour d'une piece : uni, sans lumiere, une seule face (ArcClay::Ink)."""
+    chemin = RACINE + "/M_Contour"
+    if EAL.does_asset_exist(chemin):
+        mat = EAL.load_asset(chemin)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = OUTILS.create_asset("M_Contour", RACINE, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", False)
+    c = MEL.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -600, 0)
+    c.set_editor_property("parameter_name", "Color")
+    c.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+    g = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -600, 250)
+    g.set_editor_property("parameter_name", "Glow")
+    g.set_editor_property("default_value", 1.0)
+    m = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -300, 0)
+    if not (MEL.connect_material_expressions(c, "", m, "A") and MEL.connect_material_expressions(g, "", m, "B")
+            and MEL.connect_material_property(m, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)):
+        raise RuntimeError("liaisons de M_Contour")
+    EAL.save_loaded_asset(mat)
+
+
 def importer_piece(chemin, mat):
     nom = os.path.splitext(os.path.basename(chemin))[0]
     dossier = RACINE + "/_import"
@@ -166,6 +189,8 @@ def principal():
         mat = EAL.load_asset(chemin_mat)
     else:
         mat = creer_materiau(importer_texture("argile_fx_n.png", "T_ArgileFx_N", True), importer_texture("argile_fx_c.png", "T_ArgileFx_C", False))
+    if not seul or "matiere" in seul or not EAL.does_asset_exist(RACINE + "/M_Contour"):
+        creer_contour()
     fichiers = sorted(glob.glob(os.path.join(ART, "effets", "*.glb")))
     for f in fichiers:
         if not seul or os.path.splitext(os.path.basename(f))[0] in seul:

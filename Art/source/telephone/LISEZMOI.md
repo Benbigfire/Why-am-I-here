@@ -13,3 +13,5 @@ Avant la première fois, sur une machine neuve : `pip install bpy numpy pillow s
 - Tout le monde a le visage du sage (`sages.py`) en d'autres couleurs. S'il change : `tetes.py`, puis `scenes.py`.
 - Un mème donne l'idée, jamais l'image : pas de photo d'origine copiée, pas de marque, pas de vrai visage.
 - `cadre.svg` : le téléphone, rendu en 840 x 1560 dans `cadre.png`. `coeur.png` et `coeur_plein.png` sont dessinés, sans script.
+- Changer seulement les mots d'une image déjà rendue sur cette machine : `TEXTE=1 python3 scenes.py nom`. Le prénom dans `refus`, `dauphins` et `filtre` : `NOM=...` (Justin a donné son accord, 2026-12-30).
+- `fusil` prend beaucoup de mémoire : le rendre seul, avec `Q=.8`.

@@ -12,7 +12,7 @@
 # Le fil mélange tout, puis recommence sans fin. Une ligne qui commence par # n'est jamais lue.
 # Nom de code d'une publication : minuscules sans accent, chiffres et _ . Ne pas le changer ensuite : les « j'aime » du joueur s'en servent.
 #
-# Les quatre premières photos sont des ESSAIS de Claude, les textes aussi.
+# caisse, lave, choix, saloon, pensee et os : des ESSAIS de Claude. Les autres viennent des mèmes de Benjamin.
 
 @le_vrai_sage : plant
 @bob_lave : ancien
@@ -66,3 +66,111 @@ j'aime : 206
 Trois cents ans sans dormir. Le secret : pas de paupières.
 > josee_quete : Tu devrais lâcher ton téléphone.
 > os_court : Toi d'abord.
+
+[boisson] le_vrai_sage
+photo : boisson
+j'aime : 3
+Ma boisson est arrivée au magasin général. Du vrai raisin, presque.
+> bob_lave : Ça goûte la pisse.
+> le_vrai_sage : De raisin ?
+> bob_lave : Non.
+> os_court : J'ai tout bu. C'est passé tout droit.
+
+[refus] ginette_lasso
+photo : refus
+j'aime : 1876
+On lui a offert une quête avec une histoire, des choix et une fin.
+> heros_du_93 : Il y a un duel dedans ?
+> ginette_lasso : Non.
+> heros_du_93 : Je le comprends.
+
+[affiche] bob_lave
+photo : affiche
+j'aime : 41
+Je n'ai pas de programme, mais j'ai une mèche.
+> josee_quete : Et les écoles ?
+> bob_lave : Dynamite.
+> prof_violet : Je suis prof, et je vote pour.
+
+[dauphins] prof_violet
+photo : dauphins
+j'aime : 8812
+Ça a duré onze secondes. J'ai pleuré.
+> ginette_lasso : Il a recommencé à parler.
+> prof_violet : Je sais.
+
+[filtre] heros_du_93
+photo : filtre
+j'aime : 677
+Aucun filtre. C'est l'éclairage du chantier.
+> josee_quete : Ton menton dépasse de la photo.
+> heros_du_93 : Il est naturel.
+> caisse_no_4 : On dirait moi.
+
+[rangs] caisse_no_4
+photo : rangs
+j'aime : 5020
+Avis totalement objectif.
+> bob_lave : Le dragon dans les pires ?
+> caisse_no_4 : Il brûle les caisses.
+> os_court : Je suis dans les A. Merci. Je n'ai plus de larmes, mais merci.
+
+[fusil] ginette_lasso
+photo : fusil
+j'aime : 3340
+J'ai juste demandé s'il restait du jus de fruits.
+> bob_lave : Tu as dit « fusil ».
+> ginette_lasso : FRUITS.
+> bob_lave : Trop tard, on est tous venus.
+
+[boule_magique] heros_du_93
+photo : boule_magique
+j'aime : 9104
+La boule magique va remplacer tous les peintres, qu'ils disaient.
+> prof_violet : Compte les doigts.
+> heros_du_93 : J'ai arrêté à neuf.
+> le_vrai_sage : Le cheval a l'air content.
+
+[direct] le_vrai_sage
+photo : direct
+j'aime : 260
+Comment on éteint ça ?
+> josee_quete : Ça fait quatre heures.
+> le_vrai_sage : Quatre heures que quoi ?
+
+[langue] josee_quete
+photo : langue
+j'aime : 1450
+Lui, quand il goûte la pâte pour voir si c'est de la pâte.
+> caisse_no_4 : C'en était ?
+> josee_quete : Il ne sait toujours pas.
+
+[camion] os_court
+photo : camion
+j'aime : 2208
+Il transporte des meubles. Il ne se plaint jamais.
+> ginette_lasso : Il m'a souri au péage.
+> prof_violet : Il n'a pas de conducteur.
+> ginette_lasso : Je sais.
+
+[architecte] heros_du_93
+photo : architecte
+j'aime : 7001
+J'ai posé une planche.
+> bob_lave : Elle est croche.
+> heros_du_93 : C'EST UN STYLE.
+
+[chien] ginette_lasso
+photo : chien
+j'aime : 3999
+Il est rentré tout seul. Il a bu dans le bol. On fait quoi ?
+> le_vrai_sage : Il s'appelle Réjean.
+> ginette_lasso : Tu le connais ?
+> le_vrai_sage : Non.
+
+[plan] prof_violet
+photo : plan
+j'aime : 6120
+Il ne sait construire qu'une seule chose, mais il la construit vite.
+> caisse_no_4 : L'escalier mène où ?
+> prof_violet : À un autre escalier.

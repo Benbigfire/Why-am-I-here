@@ -18,8 +18,8 @@ namespace ArcVille
 	inline void MainSaloon(FInside& I) { ArcInterieurs::SaloonIn(I); I.Folk("barman", "citoyen_barman", 0, I.Deep - 120); }
 	inline void Hideout(FInside& I) { ArcInterieurs::HomeIn(I); I.Foes(1, 90, 250, 2, 0, 0, 0); I.Crate(5, -300, I.Deep - 160, 1); }
 	inline void Cache(FInside& I) { ArcInterieurs::BarnIn(I); I.Foes(1, 60, 300, 2, 1, 0, 0); I.Crate(6, 250, I.Deep - 260, 0); }
-	/** La distillerie : meublée par ArcDistillerie, plus tard. Vide pour l'instant. */
-	inline void Distillery(FInside&) {}
+	/** La distillerie à bonbons, derrière sa porte 50 : le camp 2, et les numéros 51 à 53 pour les bonbons. */
+	inline void Distillery(FInside& I) { ArcDistillerie::Lay(I, 50, 2); }
 	inline void Haunted(FInside& I) { ArcInterieurs::CoffinsIn(I); I.Foes(1, 200, 330, 0, 0, 0, 3); }
 
 	inline void Roads(FPlanner& P)
@@ -152,7 +152,7 @@ namespace ArcVille
 	inline void Sheds(FPlanner& P)
 	{
 		P.Begin(Stores);
-		P.House("distillerie", Barn, 1300, 1450, 178, 21, Distillery);
+		P.House("distillerie", Candy, 1300, 1450, 178, 50, Distillery);
 		P.House("entrepot_1", Barn, 1150, -1350, 166, 22, Cache);
 		P.House("entrepot_2", Barn, -1700, -1200, 199);
 		P.House("magasin_entrepots", Shop, -1700, 650, 165);

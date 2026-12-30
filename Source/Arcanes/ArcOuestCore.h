@@ -16,6 +16,7 @@
 // LE SOL N'EST PAS PLAT, et le terrain plat est à la hauteur Base, pas à 0 : partout dans le jeu, FMap::FloorAt (ou AArcArena::FloorHeight).
 #pragma once
 
+#include "ArcDistillerieCore.h"
 #include "ArcMapCore.h"
 
 #include <algorithm>
@@ -106,12 +107,13 @@ namespace ArcOuest
 		return T0 < T1;
 	}
 
-	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Buildings };
+	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Candy, Buildings };
 	/** Wide, Deep, High : le modèle, avant agrandissement. DoorU : où est sa porte. */
 	struct FBuilding { const char* Front; float Wide, Deep, High, DoorU; };
 	constexpr FBuilding Of[Buildings] = {
 		{ "western_hotel", 980, 540, 850, 0 }, { "western_saloon", 1180, 520, 800, 0 }, { "western_barbier", 600, 440, 480, -140 }, { "western_banque", 880, 480, 640, 0 }, { "western_maison", 680, 500, 560, 80 },
-		{ "western_ecurie", 940, 600, 700, 0 }, { "western_magasin", 880, 480, 560, 0 }, { "western_pompes", 800, 460, 660, 0 }, { "western_eglise", 700, 600, 700, 0 }, { "western_sherif", 840, 460, 560, 0 } };
+		{ "western_ecurie", 940, 600, 700, 0 }, { "western_magasin", 880, 480, 560, 0 }, { "western_pompes", 800, 460, 660, 0 }, { "western_eglise", 700, 600, 700, 0 }, { "western_sherif", 840, 460, 560, 0 },
+		{ "western_distillerie", ArcDistillerie::Half * 2, 574, 925, 0 } }; // la distillerie est déjà à la bonne taille
 	constexpr float BigWide = 1.12f, BigDeep = 1.5f; // agrandis, et surtout plus profonds : on entre vraiment dedans
 	constexpr float WallT = 22.f, WallHigh = 330.f, DoorFree = 240.f; // DoorFree : largeur où passer
 
@@ -342,8 +344,9 @@ namespace ArcOuest
 		const int Index = int(M.Houses.size());
 		FHouse N{};
 		N.Id = Id; N.Quarter = Q; N.Door = { X + Ox, Y + Oy }; N.Yaw = Yaw;
-		N.Wide = B.Wide * BigWide; N.Deep = B.Deep * BigDeep; N.High = B.High * BigWide; N.DoorU = B.DoorU * BigWide;
-		N.Front = Front ? Front : B.Front; N.SX = N.SZ = BigWide; N.SY = BigDeep;
+		const float Big = Kind == Candy ? 1.f : BigWide, Long = Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep;
+		N.Wide = B.Wide * Big; N.Deep = B.Deep * Long; N.High = B.High * Big; N.DoorU = B.DoorU * Big;
+		N.Front = Front ? Front : B.Front; N.SX = N.SZ = Big; N.SY = Long;
 		{ const FPt C = At(N, 0, N.Deep / 2); N.Z = Raw(C.X, C.Y) + 6.f; }
 		{
 			FHouse Pad = N; Pad.Door = At(N, 0, -230); Pad.Deep += 230; Pads.push_back(Pad); // le trottoir aussi est plat
@@ -351,10 +354,10 @@ namespace ArcOuest
 		if (DoorId > 0)
 		{
 			N.Passage = int(M.Passages.size());
-			const FPt A = At(N, N.DoorU - 130, 0), C = At(N, N.DoorU + 130, 0), O = At(N, N.DoorU, -12);
+			const FPt A = At(N, N.DoorU - 130, 0), C = At(N, N.DoorU + 130, 0), O = At(N, N.DoorU, Kind == Candy ? ArcDistillerie::DoorU : -12.f);
 			M.Passages.push_back({ DoorId, Q, ArcMap::EPassage::Porte, A, C, WallT, N.Z });
 			M.Inner.push_back({ A, C, WallT, 260.f, 0.f, false, short(N.Passage), short(Index) });
-			M.Stashes.push_back({ DoorId, Q, O, Yaw, 4 }); // 4 : ArcCasse::Porte
+			M.Stashes.push_back({ DoorId, Q, O, Yaw, Kind == Candy ? 7 : 4 }); // ArcCasse::Savonnerie, ArcCasse::Porte
 		}
 		M.Houses.push_back(N);
 		FInside In{ *this, Index, N.Wide / 2, N.Deep };
@@ -363,17 +366,17 @@ namespace ArcOuest
 		const float W = N.Wide / 2, D = N.Deep, T = WallT;
 		In.Bar(-W, T, -W, D - T, T, 260); In.Bar(W, T, W, D - T, T, 260); In.Bar(-W, D - T, W, D - T, T, 260);
 		In.Bar(-W, T, N.DoorU - DoorFree / 2 - T, T, T, 260); In.Bar(N.DoorU + DoorFree / 2 + T, T, W, T, T, 260);
-		auto Piece = [&](const char* Name, float U, float V, float Turn, float Long, float High) { const FPt A = At(N, U, V); M.Houses[Index].Items.push_back({ Name, A.X, A.Y, 0, Yaw + Turn, Long / 300.f, 1, High, ETint::Blanc, 0 }); };
+		auto Piece = [&](const char* Name, float U, float V, float Turn, float Part, float High) { const FPt A = At(N, U, V); M.Houses[Index].Items.push_back({ Name, A.X, A.Y, 0, Yaw + Turn, Part / 300.f, 1, High, ETint::Blanc, 0 }); };
 		auto Run = [&](EWall On, float A, float C)
 		{
 			const int K = std::max(1, int((C - A) / 300.f + 0.5f));
 			const bool bLow = In.Low(On);
 			for (int k = 0; k < K; ++k)
 			{
-				const float P = A + (C - A) * (k + 0.5f) / K, Long = (C - A) / K;
+				const float P = A + (C - A) * (k + 0.5f) / K, Part = (C - A) / K;
 				const char* Name = !bLow && k % 3 == 1 ? "western_mur_fenetre" : "western_mur";
-				if (On == WallBack || On == WallDoor) Piece(Name, P, On == WallBack ? D : 0, On == WallBack ? 0.f : 180.f, Long, bLow ? 0.13f : 1.f);
-				else Piece(Name, On == WallLeft ? -W : W, P, On == WallLeft ? -90.f : 90.f, Long, bLow ? 0.13f : 1.f);
+				if (On == WallBack || On == WallDoor) Piece(Name, P, On == WallBack ? D : 0, On == WallBack ? 0.f : 180.f, Part, bLow ? 0.13f : 1.f);
+				else Piece(Name, On == WallLeft ? -W : W, P, On == WallLeft ? -90.f : 90.f, Part, bLow ? 0.13f : 1.f);
 			}
 		};
 		Run(WallBack, -W, W); Run(WallLeft, 0, D); Run(WallRight, 0, D);

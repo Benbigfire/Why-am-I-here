@@ -141,6 +141,8 @@ private:
 	void StreamPate(const FVector& At, int32& Left);
 	void NotePate();
 	void ClearPate();
+	/** Les distilleries proches ; retient les bonbons mangés. bLeave : on s'en va, elles disparaissent toutes. */
+	void StreamDistils(const FVector& At, bool bLeave = false);
 	void CampCleared(const ArcMap::FCamp& Camp);
 public:
 	/** Grande carte : ce pont vient d'être construit (sa place dans FMap::Passages). On y passe, et la sauvegarde le retient. */
@@ -214,6 +216,7 @@ private:
 	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks
+	TMap<int32, TWeakObjectPtr<class AArcDistillerie>> WestDistils; // par leur place dans FMap::Distils
 	TArray<FName> Heard; // aussi quand on est dans la tour
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
 	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros

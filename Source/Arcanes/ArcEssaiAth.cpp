@@ -83,6 +83,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	else if (ClassName == TEXT("icones")) Icons(PC, H);
 	else if (ClassName == TEXT("sauvegarde")) Saves(PC, H);
 	else if (ClassName == TEXT("ouest")) West(PC, H);
+	else if (ClassName == TEXT("distillerie")) Sugar(PC, H);
 	else if (ClassName == TEXT("paroles")) Talks(PC, H);
 	else if (ClassName == TEXT("pate")) Clay(PC, H);
 	else if (ClassName == TEXT("table")) Craft(PC, H);

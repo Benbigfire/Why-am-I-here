@@ -13,6 +13,8 @@ namespace ArcCasse
 {
 	enum EKind : int { Caisse, Tonneau, Vase, Urne, Porte, Kinds }; // Porte : barrée par des planches, plate et tournée vers Yaw ; elle ouvre un passage de la grande carte
 
+	constexpr float Scale = 1.25f; // du modèle : la salle se voit de loin (R et H en tiennent compte)
+
 	struct FModel
 	{
 		const char* Name;     // modèle dans Art/decor
@@ -20,6 +22,8 @@ namespace ArcCasse
 		float H;              // hauteur
 		bool bWood;           // le bois prend feu ; la terre cuite, non
 		float Tint[3];        // couleur des morceaux
+		float Size = Scale;   // échelle du modèle
+		int Hits = 1;         // coups pour le briser
 	};
 	constexpr FModel Models[Kinds] = {
 		{ "casse_caisse", 57.f, 112.f, true, { 1.f, 1.f, 1.f } },
@@ -28,11 +32,13 @@ namespace ArcCasse
 		{ "casse_urne", 44.f, 112.f, false, { 0.66f, 0.78f, 0.86f } },
 		{ "western_porte_barree", 88.f, 250.f, true, { 1.f, 1.f, 1.f } },
 	};
-	/** Un reste de pâte (ArcPateCore.h), petit ou gros : il rend ses boules, pas de pièces. 4 est pris par les portes. */
-	enum { Reste = 5, Gros = 6 };
-	constexpr FModel Clays[2] = { { "", 44.f, 62.f, false, { 1.f, 1.f, 1.f } }, { "", 62.f, 84.f, false, { 1.f, 1.f, 1.f } } };
-	constexpr float Scale = 1.25f; // du modèle : la salle se voit de loin (R et H en tiennent compte)
-	inline const FModel& Of(int Kind) { return Kind == Reste || Kind == Gros ? Clays[Kind - Reste] : Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }
+	/** Un reste de pâte (ArcPateCore.h), petit ou gros : il rend ses boules, pas de pièces. 4 est pris par les portes. Savonnerie : la porte de la
+	    distillerie, qui ouvre un passage comme les autres mais tient trois coups. */
+	enum { Reste = 5, Gros = 6, Savonnerie = 7 };
+	constexpr FModel Others[3] = { { "", 44.f, 62.f, false, { 1.f, 1.f, 1.f } }, { "", 62.f, 84.f, false, { 1.f, 1.f, 1.f } }, { "distillerie_porte", 95.f, 255.f, true, { 0.8f, 0.62f, 0.5f }, 1.f, 3 } };
+	constexpr float HitGap = 0.25f; // deux dégâts plus rapprochés ne font qu'un coup sur ce qui en demande plusieurs
+	inline bool IsDoor(int Kind) { return Kind == Porte || Kind == Savonnerie; }
+	inline const FModel& Of(int Kind) { return Kind >= Reste && Kind <= Savonnerie ? Others[Kind - Reste] : Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }
 
 	constexpr int DefaultCoins = 2;     // par objet, pour chaque héros
 	constexpr int Chunks = 9;           // morceaux qui volent

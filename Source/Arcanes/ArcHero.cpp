@@ -10,6 +10,7 @@
 #include "ArcAnge.h"
 #include "ArcArena.h"
 #include "ArcCouchFrame.h"
+#include "ArcBonbon.h"
 #include "ArcGuard.h"
 #include "ArcMusic.h"
 #include "ArcPinata.h"
@@ -75,6 +76,7 @@ AArcHero::AArcHero()
 	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
 	Necro = CreateDefaultSubobject<UArcNecro>(TEXT("Necro"));
 	Music = CreateDefaultSubobject<UArcMusic>(TEXT("Music"));
+	Sucre = CreateDefaultSubobject<UArcSucre>(TEXT("Sucre"));
 	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
 	Forge = CreateDefaultSubobject<UArcForge>(TEXT("Forge"));
 
@@ -1218,6 +1220,7 @@ void AArcHero::HoldJump(float Seconds)
 
 float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 {
+	if (HasAuthority() && Sucre->IsOn()) return 0.f; // bonbon magique : rien ne l'atteint
 	FArcHit H = Hit;
 	if (HasAuthority() && !IsDead() && Guard->Stop(H, Source)) return 0.f; // paré
 	const float Taken = Super::ReceiveHit(H, Source);
@@ -1227,7 +1230,7 @@ float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 
 bool AArcHero::HoldsFirm() const
 {
-	return Super::HoldsFirm() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
+	return Super::HoldsFirm() || Sucre->IsOn() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
 }
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
@@ -1624,7 +1627,7 @@ void AArcHero::UpdateMovementSpeed()
 		GetCharacterMovement()->MaxWalkSpeed *= 0.4f;
 		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
 	}
-	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale();
+	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale() * Sucre->MoveScale();
 	GetCharacterMovement()->MaxFlySpeed *= Necro->FlySpeed();
 	GetCharacterMovement()->bOrientRotationToMovement = (!IsCasting() || Music->IsStrolling()) && !Guard->IsUp();
 }

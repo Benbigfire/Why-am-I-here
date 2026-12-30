@@ -83,6 +83,7 @@ def corps(nom,pal,peau,poil,jambes='pantalon',mains=((-.40,-.10,.38),(.42,-.12,.
     if nez: y=surf(S,0,-.045); sph((0,y-nez[1]*.55,-.045),nez,uni(PEAU['rouge'] if peau=='rose' else PEAU[peau]),h,seg=20)
     for s in(-1,1): sph((s*.278,.01,-.01),(.035,.05,.062),q,h,seg=14)
     with palette(**dict(pal,cuir=PEAU[peau],**({'manteau':manches} if manches else {}))):
+        tube([(-.20,0,.555),(-.10,0,.585),(.10,0,.585),(.20,0,.555)],[.095,.10,.10,.095],c('manteau',.9),t)   # les épaules, sous les bras
         bras_(r,'handL',(-.215*gros,0,.565),mains[0]); m=bras_(r,'handR',(.215*gros,0,.565),mains[1])
     rot(h,*tete); r['base']=(0,0,0); r['chap']=[0,0,0]; return r,t,h,m
 def calot(h,m,R=1.045,bas=.05,recul=.03,inc=-14,**k):

@@ -303,7 +303,8 @@ void UArcTempete::MoveFog(const AArcGameState& G, float Dt)
 	FLinearColor Lit = Tempete::Sand;
 	if (AActor* Arena = G.Arena)
 	{
-		const UDirectionalLightComponent* Sun = Arena->FindComponentByClass<UDirectionalLightComponent>();
+		const AArcArena* Place = Cast<AArcArena>(Arena);
+		const UDirectionalLightComponent* Sun = Place ? Place->GetSun() : nullptr;
 		const USkyLightComponent* Sky = Arena->FindComponentByClass<USkyLightComponent>();
 		FLinearColor Light = FLinearColor::Black;
 		if (Sun) Light += Sun->GetLightColor() * (Sun->Intensity * 0.6f / PI);

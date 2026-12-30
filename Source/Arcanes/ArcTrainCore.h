@@ -72,19 +72,10 @@ namespace ArcTrain
 	constexpr float DoorX = -30.f;                   // d'où il vient : derrière le rideau du couloir, en face
 	constexpr float WindowY(int I) { return Rear(CoachCar) + Coach * (float(I) + 0.5f) / float(NumWindows); }
 
-	// ----- Les cabines à toit, sur deux wagons hauts : des bandits montent de l'intérieur et sortent par la porte. À l'approche d'un panneau qui balaie leur côté, elles rentrent dans le wagon -----
-	constexpr int NumCabins = 2;
-	constexpr float CabinX = 330.f, CabinR = 160.f, CabinOff = 45.f, CabinHigh = 250.f; // deux cercles l'entourent, de part et d'autre de son milieu
-	constexpr float CabinY(int I) { return I ? Rear(CoachCar) + Coach * 0.5f + 175.f : Rear(7) + Coach * 0.5f; } // un passage libre à chaque bout, pour les rampes et les étages
-	constexpr int CabinCar(int I) { return I ? CoachCar : 7; }
-	constexpr float CabinDoor = -86.f, CabinOut = 80.f, CabinStep = 44.f, CabinDeep = 200.f; // la porte, depuis son milieu ; où l'on sort ; son plancher au-dessus du toit ; d'où l'on monte
-	constexpr float CabinSink = 205.f;            // rentrée, il n'en dépasse que le toit : le bas d'un panneau passe 160 cm au-dessus du wagon
-	/** 0 : dehors ; 1 : rentrée. Wait : dans combien de secondes le panneau sera sur elle, négatif s'il est passé. */
-	inline float Duck(float Wait)
-	{
-		const float K = std::fmax(0.f, std::fmin(1.f, Wait > 0.f ? (1.f - Wait) / 0.45f : (1.f + Wait) / 0.6f));
-		return K * K * (3.f - 2.f * K);
-	}
+	// ----- La petite porte au bout du wagon-prison : des bandits en sortent de plain-pied, sur le wagon à bétail -----
+	constexpr int ExitCar = 7;
+	constexpr float ExitX = -104.f;                              // son milieu, à côté de la rampe
+	constexpr float ExitIn = Front(ExitCar) - 95.f, ExitOut = Rear(ExitCar + 1) + 125.f; // d'où il part, dans le sas ; où il arrive
 
 	constexpr int VaultCar = 5;
 	constexpr float VaultX = -290.f, VaultY = Rear(VaultCar) + Flat * 0.5f, VaultR = 120.f; // on en fait le tour
@@ -210,7 +201,7 @@ namespace ArcTrain
 	inline double CallAt(double StationAt) { return StationAt - BrakeLong - Speed * (CallTime - 0.7f); }
 	/** Cap du train, en degrés, depuis le départ : le bout du monde tourne d'autant. */
 	constexpr float HeadingTile = 8.f; // par dalle de virage franc
-	inline float Heading(double Dist)
+	inline double HeadingAll(double Dist) // sans repartir de zéro après un tour
 	{
 		const double Trip = std::floor(Dist / (Tile * Loop)), At = Dist / Tile - Trip * Loop;
 		double Sum = 0.0, All = 0.0;
@@ -222,8 +213,9 @@ namespace ArcTrain
 			Sum += T.Way * Out;
 			All += T.Way * (Long - 2.0);
 		}
-		return float(std::fmod(HeadingTile * (Trip * All + Sum), 360.0));
+		return HeadingTile * (Trip * All + Sum);
 	}
+	inline float Heading(double Dist) { return float(std::fmod(HeadingAll(Dist), 360.0)); }
 	/** 1 au milieu du pont, 0 ailleurs, sans à-coup. */
 	inline float OnBridge(double Dist)
 	{
@@ -232,7 +224,7 @@ namespace ArcTrain
 		return K * K * (3.f - 2.f * K);
 	}
 	// La vue à bord : plus rasante que dans la tour, pour voir l'horizon. Edge : où est le bas du train à l'image (0 milieu, 1 bord)
-	constexpr float ViewPitch = 21.f, ViewBridge = 18.f, ViewEdge = 0.8f, ViewEdgeBridge = 0.55f;
+	constexpr float ViewPitch = 18.f, ViewBridge = 18.f, ViewEdge = 0.8f, ViewEdgeBridge = 0.55f;
 	constexpr float ViewHoof = 0.66f; // quand on galope devant le train : où sont les sabots
 	constexpr float ViewTight = 0.66f, ViewShare = 0.5f; // comme CloseDist et Closer (ArcCouchFrame.h)
 	// Les wagons où l'on marche restent droits : la voie se courbe devant et derrière eux, la locomotive la suit, et le lointain
@@ -244,6 +236,75 @@ namespace ArcTrain
 		const float V = Y - Focus, U = std::fmax(0.f, std::fabs(V) - Plat), Lag = Way * LagMax * std::fmin(LagFar, std::fmax(LagNear, X));
 		X += 0.5f * Way * BendMax * U * U;
 		Y -= V * Lag;
+	}
+
+	// ----- L'arrière-plan : la vallée au pied du plateau. Quatre images superposées qui se répètent (Art/source/fond.py), plates, sans éclairage à calculer -----
+	/** X : où elle est ; High, Low, Long : son haut, son bas et sa longueur avant répétition ; Rate : la part de la vitesse du train à laquelle elle défile. */
+	struct FFond { const char* Image; float X, High, Low, Long, Rate; };
+	constexpr float RimSize = 2.2f * Size, RimZ = RailZ - 24.f * 100.f * RimSize; // l'anneau du ciel, assez loin pour que les montagnes passent devant
+	constexpr int NumFonds = 4;
+	constexpr FFond Fonds[NumFonds] = { { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f }, { "T_Fond_mesas", 13500.f, 500.f, -4300.f, 48000.f, 0.07f },
+		{ "T_Fond_vallee", 9500.f, 600.f, -3800.f, 36000.f, 0.26f }, { "T_Fond_pres", 5400.f, 500.f, -4200.f, 23000.f, 0.7f } };
+	/** Où en est cette image, en longueurs d'image, de 0 à 1. Elle recule avec le train, suit en partie le regard, et tourne un peu avec la voie. */
+	inline float FondAt(int I, double Dist, float Focus)
+	{
+		const FFond& F = Fonds[I];
+		const double Turn = 0.08 * F.X / 57.29578 / F.Long; // bien moins que dans la réalité : le lointain doit rester calme, même dans un virage
+		const double U = F.Rate * Dist / F.Long - (1.0 - F.Rate) * Focus / F.Long - Turn * HeadingAll(Dist + Focus);
+		return float(U - std::floor(U));
+	}
+
+	// ----- Ce que le train soulève : la fumée qui file au-dessus de lui, la poussière sous ses roues, les cailloux qui sautent -----
+	/** Une bouffée ou un caillou : sa place, dans le repère du train, et sa taille (0 : rien). */
+	struct FPuff { float X, Y, Z, Scale, Yaw; };
+	/** Un nombre de 0 à 1, toujours le même pour la même chose. */
+	inline float Chance(long long N, int K) { const double S = std::sin(double(N % 100003) * 12.9898 + K * 78.233) * 43758.5453; return float(S - std::floor(S)); }
+	/** Le numéro et le Y de la chose I d'une rangée posée tous les Step cm sur le sol qui recule, autour du regard. */
+	inline long long InRow(int I, int Num, float Step, double Gone, float Focus, float& Y)
+	{
+		const long long N = (long long)std::floor((Gone + Focus) / Step) - Num / 2 + I;
+		Y = float(double(N) * Step - Gone);
+		return N;
+	}
+	constexpr float PipeZ = RailZ + 5.f * LocoSize * Metre, PipeY = LocoY + 1.98f * LocoSize * Metre;
+	constexpr int NumPlume = 30, NumDust = 72, NumGrit = 26;
+	/** La fumée passe loin derrière le train, par paquets, avec des trous pour voir la vallée. Pace : 1 à la vitesse de croisière. */
+	inline FPuff Plume(int I, double Dist, float Focus, float Pace)
+	{
+		FPuff P;
+		const long long N = InRow(I, NumPlume, 270.f, Dist, Focus, P.Y);
+		const float Behind = PipeY - P.Y, Grow = 1.f - std::exp(-std::fmax(0.f, Behind) / 2600.f), Wave = std::sin(float(N % 100003) * 0.33f), A = Chance(N, 1), B = Chance(N, 2);
+		const float On = std::fmax(0.f, std::fmin(1.f, (Pace - 0.15f) / 0.5f)) * std::fmax(0.f, std::fmin(1.f, Behind / 500.f)) * std::fmax(0.f, std::fmin(1.f, (Wave - 0.05f) / 0.6f));
+		P.X = 1500.f * Grow + 260.f * (A - 0.5f);
+		P.Z = PipeZ - 160.f * Grow + 130.f * (B - 0.5f) + 30.f * Wave;
+		P.Scale = On * (0.9f + 0.5f * Grow + 0.8f * A);
+		P.Yaw = 360.f * B + 0.05f * Behind;
+		return P;
+	}
+	/** La poussière naît aux roues et se défait 7 m plus loin. Elle reste sous le plancher : elle ne cache jamais un combat. */
+	inline FPuff Dust(int I, double Dist, float Focus, float Pace)
+	{
+		FPuff P;
+		const bool bNear = I % 2 == 0;
+		const long long N = InRow(I / 2, NumDust / 2, 150.f, Dist * 0.85, Focus, P.Y);
+		const float A = Chance(N, bNear ? 3 : 4), B = Chance(N, bNear ? 5 : 6), F = -P.Y / 700.f + 0.35f * A, Age = F - std::floor(F);
+		P.Scale = std::fmax(0.f, std::fmin(1.5f, Pace)) * (0.14f + 0.36f * A * A) * std::sin(3.14159f * std::pow(Age, 0.6f));
+		P.X = (bNear ? -1.f : 1.f) * (HalfWide + 40.f + 190.f * Age + 60.f * B);
+		P.Z = RailZ + 15.f + 55.f * Age + 25.f * B;
+		P.Yaw = 360.f * A + 120.f * Age;
+		return P;
+	}
+	/** Des cailloux qui roulent et rebondissent le long de la voie, du côté de la caméra surtout. */
+	inline FPuff Grit(int I, double Dist, float Focus, float Pace)
+	{
+		FPuff P;
+		const long long N = InRow(I, NumGrit, 260.f, Dist * 0.93, Focus, P.Y);
+		const float A = Chance(N, 7), B = Chance(N, 8), Hop = std::fabs(std::sin(P.Y / (170.f + 130.f * A) + 6.f * B));
+		P.X = (N % 4 ? -1.f : 1.f) * (HalfWide + 60.f + 420.f * A);
+		P.Z = RailZ + 95.f * Hop * B;
+		P.Scale = std::fmin(1.f, Pace * 2.f) * (0.08f + 0.1f * B);
+		P.Yaw = P.Y * 0.6f;
+		return P;
 	}
 
 	/** Le long d'une voie qui tourne, les wagons gardent leur écart : où est, en Y, celui qui est à S cm du groupe en suivant les rails ? */
@@ -260,10 +321,10 @@ namespace ArcTrain
 	 *  Les briques sont rares et presque enfouies : on doit pouvoir faire le voyage sans les remarquer. */
 	struct FLandmark { int Tile; const char* Model; float Along, Away, Up, Pitch, Yaw, Roll; float Scale; bool bOnGround; };
 	constexpr FLandmark Landmarks[] = {
-		{ 5, "desert_eolienne", 3.f, 19.f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 78.5f, -10.5f, 68.f, 20.f, 12.f, 1.f, false },
-		{ 35, "desert_arche", 0.f, 27.f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 20.f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 25.f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
-		{ 65, "desert_arche", 4.f, 36.f, -0.4f, 0.f, 70.f, 0.f, 1.35f, true }, { 78, "brique_4x4", -5.f, 31.f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
-		{ 104, "desert_carcasse", 5.f, 33.f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 30.f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };
+		{ 5, "desert_eolienne", 3.f, 19.f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 33.f, -25.2f, 68.f, 20.f, 12.f, 1.f, false },
+		{ 35, "desert_arche", 0.f, 20.5f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 20.f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 19.f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
+		{ 65, "desert_arche", 4.f, 20.5f, -0.4f, 0.f, 90.f, 0.f, 1.1f, true }, { 78, "brique_4x4", -5.f, 20.f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
+		{ 104, "desert_carcasse", 5.f, 18.f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 18.f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };
 
 	/** Hauteur de la terre au-dessus du rail, en mètres de modèle : la même formule que desert_sol (Art/source/train.py).
 	 *  Along : le long de la voie depuis le milieu d'une dalle ; Away : vers le fond. */

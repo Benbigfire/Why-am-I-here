@@ -198,7 +198,7 @@ AArcBandit* AArcBandit::SpawnPassenger(AArcChariot& InCart, EArcMonsterKind K, c
 bool AArcBandit::IsWindowTaken(UWorld* W, int32 Window)
 {
 	for (TActorIterator<AArcBandit> It(W); It; ++It)
-		if (It->Ride.bWindow && !It->Ride.bCabin && !It->IsDead() && (It->Ride.bOn || It->bHovering) && FMath::Abs(It->Ride.Seat.Y - ArcTrain::WindowY(Window)) < 1.0) return true;
+		if (It->Ride.bWindow && !It->Ride.bDoor && !It->IsDead() && (It->Ride.bOn || It->bHovering) && FMath::Abs(It->Ride.Seat.Y - ArcTrain::WindowY(Window)) < 1.0) return true;
 	return false;
 }
 
@@ -227,13 +227,17 @@ AArcBandit* AArcBandit::SpawnAtWindow(UWorld* W, EArcMonsterKind K, int32 Window
 	return B;
 }
 
-AArcBandit* AArcBandit::SpawnInCabin(UWorld* W, EArcMonsterKind K, int32 Cabin, float InHealthMul, float InDamageMul)
+bool AArcBandit::IsAtDoor(const UWorld* W)
+{
+	for (TActorIterator<AArcBandit> It(W); It; ++It) if (It->Ride.bOn && It->Ride.bDoor && !It->IsDead()) return true;
+	return false;
+}
+
+AArcBandit* AArcBandit::SpawnAtDoor(UWorld* W, EArcMonsterKind K, float InHealthMul, float InDamageMul)
 {
 	using namespace ArcTrain;
-	if (!W || !IsBandit(K) || !UArcTrain::CabinReady(W, Cabin)) return nullptr;
-	const float Y = CabinY(Cabin) + CabinDoor;
-	for (TActorIterator<AArcBandit> It(W); It; ++It) if (It->Ride.bOn && It->Ride.bCabin && !It->IsDead() && FMath::Abs(It->Ride.Seat.Y - Y) < 1.0) return nullptr;
-	const FTransform T(FRotator(0, 180.f, 0), FVector(CabinX, Y, RoofZ + CabinStep - CabinDeep + Def(K).HalfHeight));
+	if (!W || !IsBandit(K) || IsAtDoor(W)) return nullptr;
+	const FTransform T(FRotator(0, 90.f, 0), FVector(ExitX, ExitIn, Def(K).HalfHeight + 4.f));
 	AArcBandit* B = W->SpawnActorDeferred<AArcBandit>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!B) return nullptr;
 	B->Kind = K;
@@ -241,11 +245,11 @@ AArcBandit* AArcBandit::SpawnInCabin(UWorld* W, EArcMonsterKind K, int32 Cabin, 
 	B->DamageMul = InDamageMul;
 	B->Pack.T = ArcPack::RollTemper(uint32(FMath::Rand()));
 	B->Pack.T.Mood = ArcPack::EMood::Chasse;
-	B->Ride.bOn = B->Ride.bCart = B->Ride.bWindow = B->Ride.bCabin = true;
+	B->Ride.bOn = B->Ride.bCart = B->Ride.bWindow = B->Ride.bDoor = true;
 	B->Ride.Yaw = 90.f;
-	B->Ride.Lane = FVector(-LaneX, Y, RailZ - 20.f);
+	B->Ride.Lane = FVector(-LaneX, ExitOut, RailZ - 20.f);
 	B->Ride.Out = FVector(-1, 0, 0);
-	B->Ride.Seat = FVector(CabinOut, Y, RoofZ);
+	B->Ride.Seat = FVector(ExitX, ExitOut, 0.f);
 	B->Ride.Start = Arc::Now(W);
 	B->FinishSpawning(T);
 	return B;
@@ -462,13 +466,12 @@ void AArcBandit::RideAlong(float Dt)
 	}
 }
 
-void AArcBandit::LeaveCabin()
+void AArcBandit::LeaveDoor()
 {
-	using namespace ArcTrain;
 	const float Age = float(Arc::Now(this) - Ride.Start);
 	const FVector Up(0, 0, Def(Kind).HalfHeight + 4.f);
 	UCharacterMovementComponent* M = GetCharacterMovement();
-	if (Age >= ArcRide::CabinTime)
+	if (Age >= ArcRide::DoorTime)
 	{
 		// dehors : à partir d'ici, un bandit à pied comme un autre
 		Ride.bOn = false;
@@ -481,16 +484,15 @@ void AArcBandit::LeaveCabin()
 		ForceNetUpdate();
 		return;
 	}
-	const ArcRide::FCabin S = ArcRide::FromCabin(Age + 0.1f);
-	const FVector Next(FMath::Lerp(double(CabinX), Ride.Seat.X, double(S.Out)), Ride.Seat.Y, RoofZ + CabinStep - CabinDeep * (1.f - S.Up) - CabinStep * ArcRide::Ramp(S.Out, 0.55f, 0.85f));
+	const FVector Next(Ride.Seat.X, FMath::Lerp(double(ArcTrain::ExitIn), Ride.Seat.Y, double(ArcRide::FromDoor(Age + 0.1f))), Ride.Seat.Z);
 	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
 	M->Velocity = ((Next + Up - GetActorLocation()) / ArcRide::CatchTime(GetWorld()->GetDeltaSeconds(), 0.1f)).GetClampedToMaxSize(2000.f);
-	SetActorRotation(FRotator(0, 180.f, 0));
+	SetActorRotation(FRotator(0, 90.f, 0));
 }
 
 void AArcBandit::WaitAtWindow(float Dt)
 {
-	if (Ride.bCabin) { LeaveCabin(); return; }
+	if (Ride.bDoor) { LeaveDoor(); return; }
 	const float Age = float(Arc::Now(this) - Ride.Start);
 	const FVector Up(0, 0, Def(Kind).HalfHeight), From(ArcTrain::DoorX, Ride.Seat.Y, 0.f);
 	const ArcRide::FStep S = ArcRide::ToWindow(Age + 0.1f);
@@ -515,7 +517,7 @@ void AArcBandit::JumpNow()
 
 void AArcBandit::StartLeap()
 {
-	if (Ride.bCabin) return; // il sort par la porte, à pied
+	if (Ride.bDoor) return; // il sort par la porte, à pied
 	const FArcMonsterDef& D = Def(Kind);
 	WindupLeft = 0.f;
 	ShotsLeft = 0;
@@ -640,7 +642,7 @@ void AArcBandit::OnDied(AArcCharacterBase* Killer)
 		ForceNetUpdate();
 	}
 	if (!Ride.bOn && !bHovering) return;
-	if (Ride.bCabin) // il tombe sur le toit, pas du train
+	if (Ride.bDoor) // il tombe devant la porte, pas du train
 	{
 		Ride.bOn = bHovering = false;
 		PassThrough(false);

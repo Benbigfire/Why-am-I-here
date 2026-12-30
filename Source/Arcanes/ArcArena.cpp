@@ -43,6 +43,8 @@
 
 namespace
 {
+	/** Le flou de vitesse du train : 0 = aucun. Lu quand le train est construit. */
+	TAutoConsoleVariable<float> CVarArcTrainBlur(TEXT("arc.TrainFlou"), 0.5f, TEXT("Attaque du train : flou du sol qui file, de 0 a 1"));
 
 	// Plan de l'étage en cours. Le même tirage donne la même map sur toutes les machines.
 	ArcMap::FMap GMap;
@@ -512,6 +514,8 @@ void AArcArena::ApplyLight()
 	for (int32 i = 0; i < Flames.Num(); ++i) if (Flames[i] && FlameOfFloor[i]) Flames[i]->SetLightColor(T.Flame);
 }
 
+UDirectionalLightComponent* AArcArena::GetSun() const { return Moon; }
+
 void AArcArena::BuildLighting()
 {
 	// Lune froide et brume bleutée ; la chaleur vient des braseros. La lumière soutient l'action sans la dominer.
@@ -520,6 +524,7 @@ void AArcArena::BuildLighting()
 	Moon->SetupAttachment(RootComponent);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
+	if (Th.Kind == 5) Moon->SetRelativeRotation(FRotator(-31.f, 35.f, 0.f)); // au train, le soleil se couche : ombres longues
 	if (UArcDeck::IsFast()) Moon->SetDynamicShadowDistanceMovableLight(6500.f); // la salle et sa voisine, pas toute la tour ; ombres plus nettes
 	Moon->SetShadowAmount(0.65f); // l'ombre d'un mur ne doit pas faire un trou noir dans le sol
 
@@ -533,7 +538,25 @@ void AArcArena::BuildLighting()
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetRelativeLocation(FVector(0, 0, -200));
 	Fog->SetFogHeightFalloff(0.35f);
-	Fog->SetVolumetricFog(true);
+	Fog->SetVolumetricFog(Th.Kind != 5);
+	if (Th.Kind == 5)
+	{
+		// au train, la brume commence derrière lui : le combat reste net, la vallée se perd dans le soir
+		Fog->SetStartDistance(3200.f);
+		Fog->SetFogMaxOpacity(0.55f);
+		// et le ciel rend un contre-jour violet, sans ombre, donc presque gratuit : c'est lui qui détache les silhouettes
+		UDirectionalLightComponent* Back = NewObject<UDirectionalLightComponent>(this);
+		Back->SetMobility(EComponentMobility::Movable);
+		Back->SetupAttachment(RootComponent);
+		Back->SetRelativeRotation(FRotator(-26.f, 135.f, 0.f));
+		Back->SetIntensity(2.f);
+		Back->SetLightColor(FLinearColor(0.28f, 0.32f, 1.f));
+		Back->SetCastShadows(false);
+		Back->SetAtmosphereSunLight(false);
+		Back->ForwardShadingPriority = -1; // le soleil garde la première place
+		Back->ComponentTags.Add(TEXT("ContreJour"));
+		Back->RegisterComponent();
+	}
 
 	PP = NewObject<UPostProcessComponent>(this);
 	PP->SetupAttachment(RootComponent);
@@ -549,6 +572,15 @@ void AArcArena::BuildLighting()
 	// Pas de flou de mouvement : il efface les empreintes de la pâte sur tout ce qui bouge vite.
 	PP->Settings.bOverride_MotionBlurAmount = true;
 	PP->Settings.MotionBlurAmount = 0.f;
+	if (Th.Kind == 5)
+	{
+		// sauf au train : le sol file dessous à 27 m/s, et c'est son flou qui donne la vitesse. Court et borné : ceux qui se battent ne bougent presque pas à l'image, ils restent nets
+		PP->Settings.MotionBlurAmount = FMath::Clamp(CVarArcTrainBlur.GetValueOnGameThread(), 0.f, 1.f);
+		PP->Settings.bOverride_MotionBlurMax = true;
+		PP->Settings.MotionBlurMax = 3.f;
+		PP->Settings.bOverride_MotionBlurTargetFPS = true;
+		PP->Settings.MotionBlurTargetFPS = 30;
+	}
 	PP->Settings.bOverride_ColorSaturation = true;
 	ApplyLight();
 	ArcEncre::Attach(PP);
@@ -920,9 +952,9 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Stone = FLinearColor(0.3f, 0.2f, 0.12f); R.Wall = FLinearColor(0.12f, 0.07f, 0.05f);
 		R.Moss = FLinearColor(0.3f, 0.2f, 0.12f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
 		R.Bone = FLinearColor(0.85f, 0.75f, 0.6f);
-		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.72f, 0.46f); R.Sky = FLinearColor(0.62f, 0.5f, 0.85f);
-		R.Fog = FLinearColor(0.42f, 0.2f, 0.2f);
-		R.FogDensity = 0.012f; R.MoonIntensity = 5.5f;
+		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.62f, 0.32f); R.Sky = FLinearColor(0.52f, 0.46f, 0.95f);
+		R.Fog = FLinearColor(0.46f, 0.2f, 0.24f);
+		R.FogDensity = 0.022f; R.MoonIntensity = 7.2f;
 		return R;
 	}
 	if (R.Kind == 6)

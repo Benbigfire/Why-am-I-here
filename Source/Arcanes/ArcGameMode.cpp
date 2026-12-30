@@ -437,20 +437,20 @@ void AArcGameMode::SpawnFromQueue()
 			const ArcMap::FPt Spot = ArcPack::HideSpot(AArcArena::Plan(), Preys, AArcMonster::Def(K).Radius, uint32(FMath::Rand()));
 			P = FVector(Spot.X, Spot.Y, AArcArena::FloorHeight(FVector(Spot.X, Spot.Y, 0.f)));
 		}
-		// la voiture des voyageurs ou une cabine est là : il en sort. Fenêtre hors de l'image : elle se remplit toujours ; sinon, une fois sur deux, il arrive comme les autres
+		// la voiture des voyageurs ou la petite porte du wagon-prison est là : il en sort. Fenêtre hors de l'image : elle se remplit toujours ; sinon, une fois sur deux, il arrive comme les autres
 		if (bFight && AArcArena::IsTrain())
 		{
 			using namespace ArcTrain;
 			const float Mid = TrainGroupY();
-			const int32 Exits = NumWindows + NumCabins, First = FMath::RandRange(0, Exits - 1);
+			const int32 Exits = NumWindows + 1, First = FMath::RandRange(0, Exits - 1);
 			const bool bPlain = FMath::RandBool();
 			bool bOut = false;
 			for (int32 w = 0; w < Exits && !bOut; ++w)
 			{
-				const int32 Door = (First + w) % Exits, Cabin = Door - NumWindows;
-				const float Far = FMath::Abs((Cabin < 0 ? WindowY(Door) : CabinY(Cabin)) - Mid);
-				if (Cabin >= 0) bOut = !bPlain && Far < 1700.f && AArcBandit::SpawnInCabin(GetWorld(), K, Cabin, HealthScale(), DamageScale()); // on le voit monter : seulement si la cabine est à l'image
-				else bOut = Far < NearHalf && !(bPlain && Far < 1700.f) && AArcBandit::SpawnAtWindow(GetWorld(), K, Door, HealthScale(), DamageScale());
+				const int32 Way = (First + w) % Exits;
+				const float Far = FMath::Abs((Way < NumWindows ? WindowY(Way) : ExitOut) - Mid);
+				if (Way == NumWindows) bOut = !bPlain && Far < NearHalf && AArcBandit::SpawnAtDoor(GetWorld(), K, HealthScale(), DamageScale());
+				else bOut = Far < NearHalf && !(bPlain && Far < 1700.f) && AArcBandit::SpawnAtWindow(GetWorld(), K, Way, HealthScale(), DamageScale());
 			}
 			if (bOut) continue;
 		}

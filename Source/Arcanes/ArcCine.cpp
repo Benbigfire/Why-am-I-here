@@ -46,9 +46,9 @@ AArcCine::AArcCine()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-void AArcCine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+void AArcCine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-	Super::GetLifetimeReplicatedProps(Out);
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(AArcCine, Scene, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(AArcCine, StartClock, COND_InitialOnly);
 	DOREPLIFETIME(AArcCine, bDone);

@@ -171,7 +171,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 17:
 		Check(!E && AArcArena::IsOuest() && ArcOuest::Gap(AArcArena::Plan().Quarters[ArcOuest::Desert].Box, float(H->GetActorLocation().X), float(H->GetActorLocation().Y)) <= 0.f, TEXT("il est dans le desert"));
-		Check(FMath::Abs(H->GetFeetZ()) < 20.f && !H->bRaw && !H->bBare && H->GetForge()->IsWorn() && Spells() == 0, TEXT("debout, arme, sans aucun sort"));
+		Check(FMath::Abs(H->GetFeetZ() - AArcArena::FloorHeight(H->GetActorLocation())) < 20.f && !H->bRaw && !H->bBare && H->GetForge()->IsWorn() && Spells() == 0, TEXT("debout, arme, sans aucun sort"));
 		Photo(TEXT("10_desert"));
 		Next(1.0);
 		break;

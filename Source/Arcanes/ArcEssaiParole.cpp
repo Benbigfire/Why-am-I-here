@@ -82,7 +82,7 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 	case 8:
 		Check(UArcSave::Read(Kept) && Kept.Heard.Num() == 1, TEXT("elle est dans la sauvegarde"));
 		Talk->Stop();
-		Join("barman", 150.f); // derriere lui
+		Join("barman", -150.f); // devant lui : derriere, c'est le mur du saloon
 		Next(1.0);
 		break;
 	case 9:

@@ -111,7 +111,8 @@ def feuille(p,L=.5,n=7,loc=(0,0,0),rot_=(0,0,0),c=FEUILLE,ouv=128):
         pts=bordd+[(0,l)]+[(-x,z) for x,z in reversed(bordd)]; poly(pts,.026,uni(c if i%2 else FEUILLE2 if c==FEUILLE else c),f,bevel=.008)
         tube([(0,-.016,0),(0,-.018,l*.55),(0,-.014,l*.86)],[.011,.009,.003],uni('#a9c982'),f,res=1)
     return e
-def langue_(p,m,P=((0,-.17,.050),(0,-.30,.062),(.004,-.372,.030),(.020,-.392,-.045),(.045,-.385,-.125),(.066,-.378,-.190)),W=.098,E=.026):
+LANGUE=((0,-.17,.050),(0,-.30,.062),(.004,-.372,.030),(.020,-.392,-.045),(.045,-.385,-.125),(.066,-.378,-.190))
+def langue_(p,m,P=LANGUE,W=.098,E=.026):
     """une seule pièce qui sort de la bouche, passe la lèvre et pend de travers : bords parallèles, bout rond, à peine creusée au milieu, aucun trait"""
     from tenues import courbe
     n,N=26,28; A,_=courbe(P,[1]*len(P),n); v=[];f=[]
@@ -130,7 +131,6 @@ def grimace(r,h,S,k,peau,poil,encre_,langue):
     W=.232; haut=lambda x:.135+.055*(x/W)**2; bas=lambda x:.19-.225*(1-(x/W)**2)**.62
     n=14; X=[W*(-1+2*i/n) for i in range(n+1)]; disc(S,[(x,haut(x)) for x in X]+[(x,bas(x)) for x in reversed(X[1:-1])],uni('#4a1f2a'),p,off=.004,bulge=.004)
     for i in range(6): x=(i-2.5)*.062; box(q(x,haut(x)-.017,.016),(.056,.02,.036),uni(LAINE,.4),p,bevel=.008)
-    langue_(p,langue)
     tube([q(x,haut(x),.012) for x in X],[.012]*len(X),peau,p,res=2); tube([q(x,bas(x),.012) for x in X],[.016]*len(X),peau,p,res=2)
     for s in(-1,1):
         sph(q(s*.225,.225,-.012),(.070,.052,.056),peau,p,seg=16)          # la joue remonte
@@ -168,7 +168,8 @@ def sage_plant(**k):
     e=empty('casquette',h,(0,.035,.50),(-20,0,5)); r['chapeau']=e; C_=uni('#3c3a4a'); lathe([(.292,-.03),(.298,.03),(.27,.12),(.20,.185),(.11,.21),(.0005,.21)],C_,e,seg=28); torus((0,0,-.02),.292,.018,uni('#2c2a38'),e)
     surface(lambda u,v:((.285+.0*v)*cos(-pi/2+(u-.5)*2.1)*(1+.05*v),-.10-(.19+.20*v)*cos((u-.5)*2.1),-.015+.075*v-.05*(2*u-1)**2),18,6,C_,e,th=.026,ferme=False)
     # les grandes feuilles : une collerette derrière la tête
-    feuille(h,.86,7,(0,.21,.38),(-8,0,0),ouv=118); [feuille(h,.74,7,(s*.15,.17,.20),(-10,s*68,0),ouv=112) for s in(-1,1)]
+    for n_,L_,P_l,R_l,o_ in(('feuille_haut',.86,(0,.21,.38),(-8,0,0),118),('feuille_g',.74,(-.15,.17,.20),(-10,-68,0),112),('feuille_d',.74,(.15,.17,.20),(-10,68,0),112)): e=empty(n_,h,P_l); r[n_]=e; feuille(e,L_,7,(0,0,0),R_l,ouv=o_)
+    g_=empty('langue',h,(0,-.17,.050)); r['langue']=g_; langue_(g_,LG,[(x,y+.17,z-.05) for x,y,z in LANGUE])   # à part : le jeu la cache et dessine la sienne, molle (ArcSageCore.h)
     # ce qu'il a dans la bouche : un morceau à part (« joint »), facile à remplacer ; sa fumée aussi (« fumee »)
     j=empty('joint',h,(-.165,-.262,.112),(74,0,-34)); r['joint']=j; lathe([(.0005,-.05),(.017,-.05),(.021,.06),(.034,.24),(.036,.30),(.0005,.30)],uni(LAINE),j,seg=14); torus((0,0,.045),.021,.006,uni('#d9b27a'),j); lathe([(.0005,.0),(.035,.0),(.029,.028),(.0005,.036)],mat('#ff7a2a',emit=1.1),j,loc=(0,0,.298),seg=12)
     f=empty('fumee',j,(0,0,.34)); f.rotation_euler=(math.radians(-74),0,0); r['fumee']=f

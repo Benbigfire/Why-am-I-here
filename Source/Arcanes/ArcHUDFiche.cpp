@@ -121,7 +121,7 @@ bool AArcHUD::IsSheetOpen(const AArcHero* H) const
 
 bool AArcHUD::AnySheetOpen() const
 {
-	if (Bag.bOpen) return true; // le sac couvre l'écran comme une fiche
+	if (Satchel.bOpen) return true; // le sac couvre l'écran comme une fiche
 	for (const auto& Each : Sheets) if (Each.Value.Page != INDEX_NONE) return true;
 	return false;
 }

@@ -110,6 +110,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		GM->HandleDebug(PC, TEXT("camera"), TEXT("0"), FVector::ZeroVector);
 		Next(3.5);
 		break;
+	}
 	case 4:
 		Check(UArcPassants::Get(W) && UArcPassants::Get(W)->Any() && UArcPassants::Get(W)->Any()->OnFeet(), TEXT("le passant s'est releve"));
 		Check(Seen() && High() > 1100.f, TEXT("l'ancienne camera est toujours la"));

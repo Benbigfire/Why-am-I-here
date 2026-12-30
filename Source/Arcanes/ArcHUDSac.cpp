@@ -36,21 +36,21 @@ namespace
 
 bool AArcHUD::ToggleBag(AArcHero* H)
 {
-	if (Bag.bOpen) { CloseBag(); return true; }
+	if (Satchel.bOpen) { CloseBag(); return true; }
 	const AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
 	const UArcCouch* Couch = UArcCouch::Get(this);
 	if (!H || H->NeedsClassChoice() || !GM || !GM->IsSolo() || (Couch && Couch->IsActive())) return false;
 	if (H->IsDead() || H->IsChoosing() || bBigMap || ShouldShowScores()) return true; // pas maintenant, mais ce bouton reste celui du sac
 	CloseSheet(H);
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Load();
-	Bag.bOpen = true;
-	Bag.Slide = 0.f;
-	Bag.Row = Bag.First = 0;
-	Bag.Owner = H;
-	Bag.Heard.Reset();
+	Satchel.bOpen = true;
+	Satchel.Slide = 0.f;
+	Satchel.Row = Satchel.First = 0;
+	Satchel.Owner = H;
+	Satchel.Heard.Reset();
 	if (UArcParole* Talk = UArcParole::Get(this)) for (const ArcParole::FSpeaker& S : Talk->GetBook().Speakers)
 	{
-		for (const ArcParole::FTalk& T : S.Talks) if (!T.bAlways && GM->HasHeard(FName(*SacText(ArcParole::KeyOf(S, T))))) { Bag.Heard.Add(SacText(S.Id)); break; }
+		for (const ArcParole::FTalk& T : S.Talks) if (!T.bAlways && GM->HasHeard(FName(*SacText(ArcParole::KeyOf(S, T))))) { Satchel.Heard.Add(SacText(S.Id)); break; }
 	}
 	H->ServerSetReading(true);
 	return true;
@@ -58,9 +58,9 @@ bool AArcHUD::ToggleBag(AArcHero* H)
 
 bool AArcHUD::CloseBag()
 {
-	if (!Bag.bOpen) return false;
-	Bag.bOpen = false;
-	if (AArcHero* H = Bag.Owner.Get()) H->ServerSetReading(false);
+	if (!Satchel.bOpen) return false;
+	Satchel.bOpen = false;
+	if (AArcHero* H = Satchel.Owner.Get()) H->ServerSetReading(false);
 	return true;
 }
 
@@ -69,7 +69,7 @@ TArray<FString> AArcHUD::BagRows(TArray<FName>& OutIds) const
 	TArray<FString> Out;
 	OutIds.Reset();
 	UArcQuetes* Quests = UArcQuetes::Get(this);
-	if (Bag.Tab == 0 && Quests)
+	if (Satchel.Tab == 0 && Quests)
 	{
 		// celles en cours d'abord, puis celles qui sont finies
 		for (const bool bDone : { false, true }) for (const ArcQuete::FQuest& Q : Quests->GetBook().Quests)
@@ -79,15 +79,15 @@ TArray<FString> AArcHUD::BagRows(TArray<FName>& OutIds) const
 			OutIds.Add(FName(*SacText(Q.Id)));
 		}
 	}
-	else if (Bag.Tab == 1 && Quests)
+	else if (Satchel.Tab == 1 && Quests)
 	{
-		for (const FString& Id : Bag.Heard)
+		for (const FString& Id : Satchel.Heard)
 		{
 			Out.Add(Quests->NameOf(FName(*Id)));
 			OutIds.Add(FName(*Id));
 		}
 	}
-	else if (Bag.Tab == 2 && UArcQuetes::Craft().List)
+	else if (Satchel.Tab == 2 && UArcQuetes::Craft().List)
 	{
 		int32 Held = INDEX_NONE;
 		Out = UArcQuetes::Craft().List(this, Held);
@@ -98,21 +98,21 @@ TArray<FString> AArcHUD::BagRows(TArray<FName>& OutIds) const
 
 void AArcHUD::MoveBag(int32 Tabs, int32 Rows)
 {
-	if (!Bag.bOpen) return;
+	if (!Satchel.bOpen) return;
 	if (Tabs != 0)
 	{
-		Bag.Tab = (Bag.Tab + Tabs + SacTabs) % SacTabs;
-		Bag.Row = Bag.First = 0;
+		Satchel.Tab = (Satchel.Tab + Tabs + SacTabs) % SacTabs;
+		Satchel.Row = Satchel.First = 0;
 	}
 	TArray<FName> Ids;
 	const int32 Num = BagRows(Ids).Num();
-	if (Rows != 0 && Num > 0) Bag.Row = FMath::Clamp(Bag.Row + Rows, 0, Num - 1);
+	if (Rows != 0 && Num > 0) Satchel.Row = FMath::Clamp(Satchel.Row + Rows, 0, Num - 1);
 }
 
 void AArcHUD::UseBag()
 {
-	if (!Bag.bOpen) return;
-	if (Bag.Tab == 2)
+	if (!Satchel.bOpen) return;
+	if (Satchel.Tab == 2)
 	{
 		AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 		if (!UArcQuetes::Craft().Open || !PC) return;
@@ -123,17 +123,17 @@ void AArcHUD::UseBag()
 	TArray<FName> Ids;
 	BagRows(Ids);
 	UArcQuetes* Quests = UArcQuetes::Get(this);
-	if (Bag.Tab != 0 || !Quests || !Ids.IsValidIndex(Bag.Row)) return;
-	const ArcQuete::FQuest* Q = Quests->GetBook().Find(std::string(TCHAR_TO_UTF8(*Ids[Bag.Row].ToString().ToLower())));
-	if (Q && Quests->GetBoard().IsActive(*Q)) Quests->Follow(Ids[Bag.Row]);
+	if (Satchel.Tab != 0 || !Quests || !Ids.IsValidIndex(Satchel.Row)) return;
+	const ArcQuete::FQuest* Q = Quests->GetBook().Find(std::string(TCHAR_TO_UTF8(*Ids[Satchel.Row].ToString().ToLower())));
+	if (Q && Quests->GetBoard().IsActive(*Q)) Quests->Follow(Ids[Satchel.Row]);
 }
 
 void AArcHUD::ClickBag()
 {
-	if (Bag.OverTab != INDEX_NONE) MoveBag(Bag.OverTab - Bag.Tab, 0);
-	else if (Bag.OverRow != INDEX_NONE) Bag.Row = Bag.OverRow;
-	else if (Bag.bOverUse) UseBag();
-	else if (Bag.bOverOut) CloseBag();
+	if (Satchel.OverTab != INDEX_NONE) MoveBag(Satchel.OverTab - Satchel.Tab, 0);
+	else if (Satchel.OverRow != INDEX_NONE) Satchel.Row = Satchel.OverRow;
+	else if (Satchel.bOverUse) UseBag();
+	else if (Satchel.bOverOut) CloseBag();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -142,19 +142,19 @@ void AArcHUD::ClickBag()
 
 void AArcHUD::DrawBag(AArcHero* H, bool bChoosing)
 {
-	if (!Bag.bOpen) return;
-	if (!H || Bag.Owner.Get() != H || H->IsDead() || bChoosing || bBigMap || ShouldShowScores()) { CloseBag(); return; } // un sac qu'on ne voit pas ne retient pas le jeu
-	Bag.Slide = FMath::FInterpTo(Bag.Slide, 1.f, float(FApp::GetDeltaTime()), 16.f); // au temps réel : le jeu est en pause
+	if (!Satchel.bOpen) return;
+	if (!H || Satchel.Owner.Get() != H || H->IsDead() || bChoosing || bBigMap || ShouldShowScores()) { CloseBag(); return; } // un sac qu'on ne voit pas ne retient pas le jeu
+	Satchel.Slide = FMath::FInterpTo(Satchel.Slide, 1.f, float(FApp::GetDeltaTime()), 16.f); // au temps réel : le jeu est en pause
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 	const bool bPad = PC && PC->IsUsingGamepad();
 	float Mx = -1.f, My = -1.f;
 	if (PlayerOwner && !bPad) PlayerOwner->GetMousePosition(Mx, My);
 	const auto Over = [&](float X, float Y, float W, float Ht) { return Mx >= X && Mx <= X + W && My >= Y && My <= Y + Ht; };
-	Bag.OverTab = Bag.OverRow = INDEX_NONE;
-	Bag.bOverUse = Bag.bOverOut = false;
+	Satchel.OverTab = Satchel.OverRow = INDEX_NONE;
+	Satchel.bOverUse = Satchel.bOverOut = false;
 
 	const float W = FMath::Min(1180.f * U, Canvas->ClipX - 40.f * U), Ht = 760.f * U;
-	const float X = (Canvas->ClipX - W) * 0.5f, Y = (Canvas->ClipY - Ht) * 0.5f + (1.f - Bag.Slide) * 60.f * U;
+	const float X = (Canvas->ClipX - W) * 0.5f, Y = (Canvas->ClipY - Ht) * 0.5f + (1.f - Satchel.Slide) * 60.f * U;
 	Piece(TEXT("choix_bord"), X - 6.f * U, Y - 6.f * U, W + 12.f * U, Ht + 12.f * U, H->GetPlayerColor());
 	Piece(TEXT("texte"), X, Y, W, Ht);
 
@@ -164,8 +164,8 @@ void AArcHUD::DrawBag(AArcHero* H, bool bChoosing)
 	for (int32 i = 0; i < SacTabs; ++i)
 	{
 		const float At = Tx + i * (Tw + 12.f * U);
-		const bool bOn = i == Bag.Tab, bHover = Over(At, Ty, Tw, Th);
-		if (bHover) Bag.OverTab = i;
+		const bool bOn = i == Satchel.Tab, bHover = Over(At, Ty, Tw, Th);
+		if (bHover) Satchel.OverTab = i;
 		Piece(TEXT("plaque"), At, Ty, Tw, Th, bOn ? SacGold : bHover ? FLinearColor(0.8f, 0.8f, 0.8f) : FLinearColor(0.45f, 0.45f, 0.45f));
 		Say(Names[i], At + Tw * 0.5f, Ty + Th * 0.5f, 27.f * U, bOn ? SacBone : SacSoft, 0.5f, true, Tw - 24.f * U);
 	}
@@ -175,30 +175,30 @@ void AArcHUD::DrawBag(AArcHero* H, bool bChoosing)
 	const TArray<FString> Rows = BagRows(Ids);
 	UArcQuetes* Quests = UArcQuetes::Get(this);
 	const float Lx = X + 28.f * U, Lw = 370.f * U, Top = Y + 104.f * U, Step = 60.f * U, Bottom = Y + Ht - 74.f * U;
-	Bag.Row = FMath::Clamp(Bag.Row, 0, FMath::Max(0, Rows.Num() - 1));
-	Bag.First = FMath::Clamp(Bag.First, FMath::Max(0, Bag.Row - SacRows + 1), Bag.Row);
-	for (int32 i = Bag.First; i < FMath::Min(Rows.Num(), Bag.First + SacRows); ++i)
+	Satchel.Row = FMath::Clamp(Satchel.Row, 0, FMath::Max(0, Rows.Num() - 1));
+	Satchel.First = FMath::Clamp(Satchel.First, FMath::Max(0, Satchel.Row - SacRows + 1), Satchel.Row);
+	for (int32 i = Satchel.First; i < FMath::Min(Rows.Num(), Satchel.First + SacRows); ++i)
 	{
-		const float Ry = Top + (i - Bag.First) * Step;
-		const bool bOn = i == Bag.Row, bHover = Over(Lx, Ry, Lw, Step - 8.f * U);
-		if (bHover) Bag.OverRow = i;
+		const float Ry = Top + (i - Satchel.First) * Step;
+		const bool bOn = i == Satchel.Row, bHover = Over(Lx, Ry, Lw, Step - 8.f * U);
+		if (bHover) Satchel.OverRow = i;
 		if (bOn || bHover) Piece(TEXT("plaque"), Lx, Ry, Lw, Step - 8.f * U, bOn ? FLinearColor::White : FLinearColor(0.5f, 0.5f, 0.5f));
 		const std::string Id(TCHAR_TO_UTF8(*Ids[i].ToString().ToLower()));
-		const bool bDone = Bag.Tab == 0 && Quests && Quests->GetBoard().IsDone(Id);
-		const ArcQuete::FQuest* Followed = Bag.Tab == 0 && Quests ? Quests->GetFollowed() : nullptr;
+		const bool bDone = Satchel.Tab == 0 && Quests && Quests->GetBoard().IsDone(Id);
+		const ArcQuete::FQuest* Followed = Satchel.Tab == 0 && Quests ? Quests->GetFollowed() : nullptr;
 		const bool bLit = (Followed && Followed->Id == Id) || Ids[i] == TEXT("en_main");
 		const float Dot = 18.f * U;
-		if (Bag.Tab != 1) Piece(TEXT("bille"), Lx + 16.f * U, Ry + (Step - 8.f * U - Dot) * 0.5f, Dot, Dot, bLit ? SacGold : bDone ? SacLime : FLinearColor(0.25f, 0.22f, 0.3f));
-		Say(Rows[i], Lx + (Bag.Tab != 1 ? 46.f : 20.f) * U, Ry + (Step - 8.f * U) * 0.5f, 25.f * U, bDone && !bOn ? SacSoft : SacBone, 0.f, false, Lw - 64.f * U);
+		if (Satchel.Tab != 1) Piece(TEXT("bille"), Lx + 16.f * U, Ry + (Step - 8.f * U - Dot) * 0.5f, Dot, Dot, bLit ? SacGold : bDone ? SacLime : FLinearColor(0.25f, 0.22f, 0.3f));
+		Say(Rows[i], Lx + (Satchel.Tab != 1 ? 46.f : 20.f) * U, Ry + (Step - 8.f * U) * 0.5f, 25.f * U, bDone && !bOn ? SacSoft : SacBone, 0.f, false, Lw - 64.f * U);
 	}
-	if (Rows.Num() > SacRows) Say(FString::Printf(TEXT("%d / %d"), Bag.Row + 1, Rows.Num()), Lx + Lw * 0.5f, Bottom + 2.f * U, 18.f * U, SacSoft, 0.5f, false, 0.f, true);
+	if (Rows.Num() > SacRows) Say(FString::Printf(TEXT("%d / %d"), Satchel.Row + 1, Rows.Num()), Lx + Lw * 0.5f, Bottom + 2.f * U, 18.f * U, SacSoft, 0.5f, false, 0.f, true);
 
 	// ----- Le détail -----
 	const float Dx = Lx + Lw + 34.f * U, Dw = X + W - 34.f * U - Dx;
 	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.12f), Dx - 18.f * U, Top, 2.f * U, Bottom - Top);
 	FString Action;
-	if (Bag.Tab == 0) Action = DrawBagQuest(Ids.IsValidIndex(Bag.Row) ? Ids[Bag.Row] : FName(NAME_None), Dx, Top, Dw, Bottom);
-	else if (Bag.Tab == 1) DrawBagWords(Ids.IsValidIndex(Bag.Row) ? Ids[Bag.Row] : FName(NAME_None), Dx, Top, Dw, Bottom);
+	if (Satchel.Tab == 0) Action = DrawBagQuest(Ids.IsValidIndex(Satchel.Row) ? Ids[Satchel.Row] : FName(NAME_None), Dx, Top, Dw, Bottom);
+	else if (Satchel.Tab == 1) DrawBagWords(Ids.IsValidIndex(Satchel.Row) ? Ids[Satchel.Row] : FName(NAME_None), Dx, Top, Dw, Bottom);
 	else
 	{
 		const bool bTable = bool(UArcQuetes::Craft().Open);
@@ -215,13 +215,13 @@ void AArcHUD::DrawBag(AArcHero* H, bool bChoosing)
 	{
 		Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), Bx + (bPad ? 20.f : 34.f) * U, By, 0.85f);
 		const float Aw = Say(Action, Bx + (bPad ? 50.f : 78.f) * U, By, 24.f * U, SacGold, 0.f, false, Dw * 0.6f).X + 78.f * U;
-		Bag.bOverUse = Over(Bx, By - 24.f * U, Aw, 48.f * U);
+		Satchel.bOverUse = Over(Bx, By - 24.f * U, Aw, 48.f * U);
 		Bx += Aw;
 	}
 	const float Ox = X + W - 34.f * U;
 	const float Ow = Say(TEXT("Fermer"), Ox, By, 24.f * U, SacSoft, 1.f).X;
 	Key(bPad ? ArcPad::Key(PC, TEXT("B")) : FString(TEXT("Échap")), Ox - Ow - (bPad ? 30.f : 44.f) * U, By, 0.85f);
-	Bag.bOverOut = Over(Ox - Ow - 90.f * U, By - 24.f * U, Ow + 90.f * U, 48.f * U);
+	Satchel.bOverOut = Over(Ox - Ow - 90.f * U, By - 24.f * U, Ow + 90.f * U, 48.f * U);
 	Say(bPad ? TEXT("Gauche et droite : changer de page") : TEXT("Flèches ou souris"), Lx, By, 19.f * U, SacSoft, 0.f, false, Lw, true);
 }
 

@@ -5,6 +5,8 @@
 #include "ArcTrain.h"
 #include "ArcVillage.h"
 #include "ArcJumpCore.h"
+#include "ArcChuteCore.h"
+#include "ArcFx.h"
 #include "ArcAnge.h"
 #include "ArcArena.h"
 #include "ArcCouchFrame.h"
@@ -99,6 +101,7 @@ void AArcHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetime
 	DOREPLIFETIME(AArcHero, CastSlot);
 	DOREPLIFETIME(AArcHero, CastCounter);
 	DOREPLIFETIME(AArcHero, JumpCounter);
+	DOREPLIFETIME(AArcHero, Plongeon);
 	DOREPLIFETIME(AArcHero, PlayerSlot);
 	DOREPLIFETIME(AArcHero, bClassChosen);
 	DOREPLIFETIME_CONDITION(AArcHero, XP, COND_OwnerOnly);
@@ -896,6 +899,7 @@ void AArcHero::TryDodge()
 	DodgeReady = T + 1.1 * Relics->DodgeDelayMul();
 	FVector D = GetLastMovementInputVector();
 	D.Z = 0;
+	if (JumpOff(D.GetSafeNormal())) return; // seulement si le joueur pousse vers le vide, jamais d'après la visée
 	if (D.SizeSquared() < 0.01f)
 	{
 		D = AimPoint - GetActorLocation();
@@ -1071,6 +1075,109 @@ void AArcHero::StartJump(const FVector& Dir, float Dist)
 	GetCharacterMovement()->SetMovementMode(MOVE_Falling); // sinon la marche le garderait au sol
 }
 
+bool AArcHero::IsOverboard() const
+{
+	return Plongeon.At > 0.0 && !IsDead() && AArcArena::IsTrain() && Arc::Now(this) < Plongeon.At + ArcChute::Total;
+}
+
+bool AArcHero::PlanJumpOff(const FVector& Dir, FArcPlongeon& Out) const
+{
+	if (!AArcArena::IsTrain() || !CanAct() || bJump || Necro->IsFlying() || !GetCharacterMovement()->IsMovingOnGround()) return false;
+	const FVector Me = GetActorLocation();
+	const ArcChute::FSide S = ArcChute::Leaves(float(Me.X), float(Me.Y), float(Dir.X), float(Dir.Y), AArcArena::AtQuay());
+	if (!S.Any()) return false;
+	Out.At = Arc::Now(this);
+	Out.Side = FVector2D(S.X, S.Y);
+	Out.bDeep = ArcChute::Deep(UArcTrain::Drive(this).DistAt(Out.At + ArcChute::LandAt(GetFeetZ())), float(Me.Y));
+	return true;
+}
+
+bool AArcHero::JumpOff(const FVector& Dir)
+{
+	FArcPlongeon P;
+	if (!PlanJumpOff(Dir, P)) return false;
+	Plongeon = P;
+	if (!HasAuthority()) ServerJumpOff(P); // tout de suite chez lui ; le serveur garde la même heure
+	TickOverboard();
+	return true;
+}
+
+void AArcHero::ServerJumpOff_Implementation(FArcPlongeon Jump)
+{
+	FArcPlongeon P;
+	if (!FMath::IsFinite(Jump.At) || Jump.Side.ContainsNaN() || !PlanJumpOff(FVector(Jump.Side.X, Jump.Side.Y, 0.0).GetSafeNormal2D(), P)) return;
+	P.At = FMath::Clamp(Jump.At, P.At - 0.4, P.At + 0.1);
+	P.bDeep = Jump.bDeep;
+	Plongeon = P;
+	ForceNetUpdate();
+	TickOverboard();
+}
+
+void AArcHero::TickOverboard()
+{
+	if (!IsOverboard())
+	{
+		if (bOff) EndOverboard();
+		return;
+	}
+	UWorld* W = GetWorld();
+	const float T = FMath::Max(0.f, float(Arc::Now(this) - Plongeon.At));
+	const double Dist = UArcTrain::Drive(this).DistAt(Arc::Now(this));
+	if (!bOff)
+	{
+		bOff = true;
+		bOffLanded = Plongeon.bDeep;
+		OffDist = Dist;
+		CancelCast();
+		EndJump();
+		DashLeft = 0.f;
+		bDashHits = bLeap = false;
+		bHasMoveTarget = false;
+		BufferedSlot = INDEX_NONE;
+		++JumpSerial; // le geste du saut
+		GetCharacterMovement()->StopMovementImmediately();
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		SetActorRotation(FRotator(0.f, FVector(Plongeon.Side.X, Plongeon.Side.Y, 0.0).Rotation().Yaw, 0.f));
+		ArcSound::Cue(this, TEXT("roulade"), GetActorLocation());
+	}
+	if (!Visual) return;
+	const FVector Me = GetActorLocation(), Side(Plongeon.Side.X, Plongeon.Side.Y, 0.0);
+	const float Feet = GetFeetZ();
+	const float Gap = Side.X != 0.0 ? ArcTrain::HalfWide - FMath::Abs(float(Me.X)) : float(Me.Y) + ArcTrain::HalfLong;
+	const ArcChute::FPose P = ArcChute::At(T, Feet, Gap, Plongeon.bDeep);
+	const FVector At = FVector(Me.X, Me.Y - (Dist - OffDist) * P.Behind, P.Z) + Side * P.Away;
+	// en remontant, il regarde vers le train ; il roule autour de son ventre, pas de ses pieds
+	const FQuat Face = (T >= ArcChute::Climb ? -Side : Side).Rotation().Quaternion() * FRotator(-360.f * P.Spin, 0.f, 0.f).Quaternion();
+	const FVector Belly(0.0, 0.0, 85.0);
+	Visual->SetWorldLocationAndRotation(At + Belly - Face.RotateVector(Belly), Face);
+	if (bOffHidden == P.bShown) { bOffHidden = !P.bShown; Visual->SetHiddenInGame(bOffHidden, true); }
+	if (!bOffLanded && T >= ArcChute::LandAt(Feet))
+	{
+		bOffLanded = true;
+		if (GetNetMode() != NM_DedicatedServer) AArcFx::Burst(W, At + FVector(0, 0, 30), 130.f, FLinearColor(0.75f, 0.5f, 0.3f));
+	}
+}
+
+void AArcHero::EndOverboard()
+{
+	bOff = bOffHidden = false;
+	if (!Plongeon.Side.IsNearlyZero()) SetActorRotation(FRotator(0.f, FVector(-Plongeon.Side.X, -Plongeon.Side.Y, 0.0).Rotation().Yaw, 0.f)); // il est remonté face au train
+	if (Visual)
+	{
+		Visual->SetRelativeLocation(FVector(0, 0, -92.f));
+		Visual->SetRelativeRotation(FRotator::ZeroRotator);
+		Visual->SetHiddenInGame(false, true);
+	}
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, IsDead() || Necro->IsFlying() ? ECR_Ignore : ECR_Block);
+	if (!HasAuthority() || IsDead() || !AArcArena::IsTrain()) return;
+	// ce que coûte la chute (ArcChuteCore.h)
+	InvulnUntil = Arc::Now(this) + ArcChute::Safe;
+	const float Loss = bGodMode ? 0.f : FMath::Min(Health - 1.f, MaxHealth * ArcChute::Cost);
+	if (Loss < 1.f) return;
+	Health -= Loss;
+	FloatText(FString::Printf(TEXT("-%d"), FMath::RoundToInt32(Loss)), FLinearColor(1.f, 0.45f, 0.4f), true);
+}
+
 void AArcHero::EndJump()
 {
 	if (!bJump) return;
@@ -1114,7 +1221,7 @@ bool AArcHero::HoldsFirm() const
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 {
-	return Arc::Now(this) < InvulnUntil ? 0.f : Relics->IncomingMul(Hit);
+	return Arc::Now(this) < InvulnUntil || IsOverboard() ? 0.f : Relics->IncomingMul(Hit);
 }
 
 void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
@@ -1822,8 +1929,10 @@ void AArcHero::Tick(float DeltaSeconds)
 	{
 		CastLeft = 0.f;
 		EndJump();
+		if (bOff) EndOverboard();
 		return;
 	}
+	TickOverboard();
 	TickCast(DeltaSeconds);
 
 	// entré au saloon ou ressorti : pendant l'image noire, il pose ses armes ou les reprend

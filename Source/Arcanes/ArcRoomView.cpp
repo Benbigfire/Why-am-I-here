@@ -37,8 +37,9 @@ namespace
 		for (const FVector& P : Heroes) Mid += P.Y / Heroes.Num();
 		for (TActorIterator<AArcCharacterBase> It(World); It; ++It)
 		{
-			if (It->IsDead() || !It->IsOutboard()) continue;
 			const FVector L = It->GetActorLocation();
+			if (It->IsOverboard() && L.X < 0.0) return true; // un héros saute de ce côté : on le voit tomber
+			if (It->IsDead() || !It->IsOutboard()) continue;
 			if (L.X < -ArcTrain::HalfWide - 100.f && FMath::Abs(L.Y - Mid) < 2000.0) return true;
 		}
 		return false;

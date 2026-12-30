@@ -321,7 +321,7 @@ void AArcHUD::DrawHUD()
 				const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Panneaux, i));
 				DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
 			}
-			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead()) DrawAim(H, H->GetPlayerColor());
+			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead() && !H->IsOverboard()) DrawAim(H, H->GetPlayerColor());
 		}
 		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
 		{
@@ -347,7 +347,7 @@ void AArcHUD::DrawHUD()
 		{
 			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
-		if (PC->IsUsingGamepad() && !Me->IsDead()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
+		if (PC->IsUsingGamepad() && !Me->IsDead() && !Me->IsOverboard()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
 	}
 
 	TArray<AArcHero*> Shoppers;
@@ -483,7 +483,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
 		AArcCharacterBase* C = *It;
-		if (C->IsDead() || C->bBoss) continue;
+		if (C->IsDead() || C->IsOverboard() || C->bBoss) continue;
 		const bool bServant = C->IsServant();
 		const bool bHero = C->GetTeam() == EArcTeam::Heroes && !bServant;
 		const bool bFullLife = C->GetHealthPct() >= 0.999f;

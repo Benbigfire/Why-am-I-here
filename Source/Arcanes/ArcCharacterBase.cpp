@@ -148,7 +148,7 @@ bool AArcCharacterBase::HasStatus(EArcStatus S) const
 bool AArcCharacterBase::CanAct() const
 {
 	return !bDead && !HasStatus(EArcStatus::Stunned) && !HasStatus(EArcStatus::Frozen) && !HasStatus(EArcStatus::Dancing) && !HasStatus(EArcStatus::Asleep)
-		&& !HasStatus(EArcStatus::Staggered) && !HasStatus(EArcStatus::Flung);
+		&& !HasStatus(EArcStatus::Staggered) && !HasStatus(EArcStatus::Flung) && !IsOverboard();
 }
 
 bool AArcCharacterBase::IsConductive() const

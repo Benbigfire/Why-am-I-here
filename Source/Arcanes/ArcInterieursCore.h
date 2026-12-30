@@ -24,6 +24,7 @@ namespace ArcInterieurs
 		I.Bar(-390, I.Deep - 210, 390, I.Deep - 210, 44, 105); I.Bar(-440, I.Deep - 30, 440, I.Deep - 30, 24, 260);
 		for (int k = -2; k <= 2; ++k) I.Put("western_tabouret", k * 150.f + 20.f * (k & 1), I.Deep - 295, k * 25.f);
 		I.Against(WallLeft, 330, "western_piano", 170, 126, 118);
+		I.Folk("pianiste", "citoyen_pianiste", 131 - I.W, 330, 90, ArcMap::EHabit::Piano); // sur le tabouret du piano, face au mur
 		I.Solid("western_table_1", 420, 330, 20, 108, 80); I.Solid("western_table_2", -190, 330, 70, 108, 80);
 		I.Against(WallRight, 160, "western_ratelier", 222, 24, 200); I.Against(WallRight, 560, "western_applique", 0, 0, 0, 210); I.Against(WallLeft, 560, "western_applique", 0, 0, 0, 210);
 	}
@@ -120,6 +121,9 @@ namespace ArcInterieurs
 		for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 2; ++k) { I.Put("train_banquette", s * 235.f, 330.f + 200.f * k, 180); I.Post(s * 235.f, 330.f + 200.f * k, 62, 90); }
 		I.Put("western_bureau", 0, I.Deep - 150); I.Post(0, I.Deep - 150, 90, 80); I.Solid("bougies", -260, I.Deep - 90, 0, 40, 60); I.Solid("bougies", 260, I.Deep - 90, 0, 40, 60);
 		I.Against(WallBack, 0, "western_couronne", 0, 0, 0, 190); I.Put("tapis", 0, 330, 90);
+		// le prêtre derrière son bureau ; les fidèles viennent s'asseoir sur les bancs, tournés vers lui
+		I.Folk("pretre", "citoyen_pretre", 0, I.Deep - 75, 0, ArcMap::EHabit::Preche);
+		for (int k = 0; k < 2; ++k) for (int s = -1; s <= 1; s += 2) I.Place(ArcMap::EPlace::Priere, s * 235.f, 330.f + 200.f * k, 180, s * 120.f, 330.f + 200.f * k, 40);
 	}
 
 	// ----- D'autres maisons -----

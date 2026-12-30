@@ -54,6 +54,8 @@ public:
 	// ----- Pièces (serveur) -----
 	/** Rend ce qui est vraiment entré dans la bourse, tirelire comprise. */
 	int32 AddGold(int32 Amount);
+	/** Donne cette somme à quelqu'un. Faux, et rien ne bouge, si la bourse est trop légère. */
+	bool Pay(int32 Amount) { if (Amount < 0 || Gold < Amount) return false; Gold -= Amount; return true; }
 	/** La même somme à chaque héros : la coop ne se dispute pas le butin. Elle s'affiche en or au-dessus de lui. */
 	static void PayAll(const UWorld* W, int32 Amount);
 	/** Un joueur arrivé en cours de partie reçoit ce que les autres ont déjà gagné. */

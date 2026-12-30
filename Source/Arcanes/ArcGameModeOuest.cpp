@@ -209,7 +209,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (!Have && D < ArcOuest::LoadAt && Left > 0)
 		{
-			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), WestGround(F.P), F.Yaw));
+			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), WestGround(F.P), F.Yaw, F.Habit));
 			--Left;
 		}
 	}

@@ -153,7 +153,7 @@ namespace ArcOuest
 		void Wall(FPt A, FPt B, float High) { M.Inner.push_back({ { A.X + Ox, A.Y + Oy }, { B.X + Ox, B.Y + Oy }, Thick, High, 0.f }); }
 		void Crate(int Id, float X, float Y, int Kind, float Yaw = 180.f) { M.Stashes.push_back({ Id, Q, { X + Ox, Y + Oy }, Yaw, Kind }); }
 		void Foes(int Id, float X, float Y, int Revolvers, int Rifles, int Bombers, int Bones) { M.Camps.push_back({ Id, Q, { X + Ox, Y + Oy }, Revolvers, Rifles, Bombers, Bones }); M.Spawns.push_back({ X + Ox, Y + Oy }); }
-		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw) { M.Folks.push_back({ Id, Model, Q, { X + Ox, Y + Oy }, Yaw }); Post(X, Y, 42, 175); }
+		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw, ArcMap::EHabit Habit = ArcMap::EHabit::Rien) { M.Folks.push_back({ Id, Model, Q, { X + Ox, Y + Oy }, Yaw, Habit }); Post(X, Y, 42, 175); }
 		/** Un endroit nommé, pour les quêtes : dégagé sur deux mètres, on y pose un objet, quelqu'un ou des ennemis. Id : jamais changé. */
 		void Lieu(const char* Id, const char* Name, float X, float Y) { M.Lieux.push_back({ Id, Name, Q, { X + Ox, Y + Oy } }); }
 		void Lamp(float X, float Y, float Yaw) { Solid("western_fanal", X, Y, Yaw, 25, 110); M.Quarters[Q].Lamps.push_back({ X + Ox, Y + Oy, 230.f }); }
@@ -369,7 +369,9 @@ namespace ArcOuest
 			return true;
 		}
 		/** Quelqu'un à qui parler (ArcParole). */
-		void Folk(const char* Id, const char* Model, float U, float D, float Turn = 0) { const FPt A = To(U, D); P.Folk(Id, Model, A.X, A.Y, H().Yaw + Turn); }
+		void Folk(const char* Id, const char* Model, float U, float D, float Turn = 0, ArcMap::EHabit Habit = ArcMap::EHabit::Rien) { const FPt A = To(U, D); P.Folk(Id, Model, A.X, A.Y, H().Yaw + Turn, Habit); }
+		/** Une place où les passants viennent (FPlace). FromU, FromD : l'endroit libre, à côté, d'où ils s'y glissent. Rise : la hauteur du siège. */
+		void Place(ArcMap::EPlace Kind, float U, float D, float Turn, float FromU, float FromD, float Rise = 0) { P.M.Places.push_back({ Kind, P.Q, Index, At(H(), U, D), At(H(), FromU, FromD), H().Yaw + Turn, Rise }); }
 		/** Une cellule contre le mur du fond, large de 6,4 m et profonde de 2,6 m, sa grille au milieu. Id : un numéro de caisse neuf. Camp : les ennemis à
 		    battre avant de pouvoir l'ouvrir. Y mettre du monde avec Captive, juste après. */
 		void Jail(int Id, int Camp, float U)
@@ -465,5 +467,21 @@ namespace ArcOuest
 
 namespace ArcOuest
 {
-	inline void Plan(FMap& M) { FPlanner P{ M }; ArcVille::Plan(P); }
+	/** Devant chaque tombe, une place pour quelqu'un qui apporte des fleurs. */
+	inline void Graves(FMap& M)
+	{
+		for (int q = 0; q < int(M.Quarters.size()); ++q) for (const ArcMap::FItem& I : M.Quarters[q].Items)
+		{
+			if (std::strcmp(I.Name, "tombe") != 0) continue;
+			for (const float Turn : { 0.f, 25.f, -25.f, 50.f, -50.f, 75.f, -75.f })
+			{
+				const float A = (I.Yaw + Turn) * 0.0174533f;
+				const FPt P{ I.X + std::cos(A) * 150.f, I.Y + std::sin(A) * 150.f };
+				if (!M.Free(P.X, P.Y, 50.f)) continue;
+				M.Places.push_back({ ArcMap::EPlace::Tombe, q, -1, P, P, I.Yaw + Turn + 180.f, 0.f });
+				break;
+			}
+		}
+	}
+	inline void Plan(FMap& M) { FPlanner P{ M }; ArcVille::Plan(P); Graves(M); }
 }

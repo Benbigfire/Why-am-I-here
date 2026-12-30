@@ -1,4 +1,6 @@
 #include "ArcMenu.h"
+#include "ArcDeblocage.h"
+#include "ArcCine.h"
 #include "ArcCouch.h"
 #include "ArcDeck.h"
 #include "ArcGameMode.h"
@@ -12,6 +14,7 @@
 #include "ArcMapCore.h"
 #include "ArcReglagesEnJeu.h"
 #include "ArcRelics.h"
+#include "ArcSoulCore.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Engine/Engine.h"
@@ -117,6 +120,7 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 		GConfig->GetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 		int32 Buttons = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("Boutons"), Buttons, GGameUserSettingsIni)) ArcPad::SetChoice(Buttons);
+		if (GConfig->GetInt(MenuSection, TEXT("EffetSoul"), DrunkChoice, GGameUserSettingsIni)) DrunkChoice = FMath::Clamp(DrunkChoice, 0, 2);
 		int32 Stop = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("ImageParImage"), Stop, GGameUserSettingsIni))
 		{
@@ -232,7 +236,7 @@ bool UArcMenu::CanOpen() const
 {
 	const AArcPlayerController* PC = Controller();
 	const UArcCouch* Couch = UArcCouch::Get(PC);
-	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || AArcEntremonde::IsWatching(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
+	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || AArcEntremonde::IsWatching(PC->GetWorld()) || AArcCine::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
 	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
 	return !G || G->Phase != EArcPhase::Defeat; // l'écran de défaite arrive
 }
@@ -281,7 +285,7 @@ void UArcMenu::RunDebug(const FArcMenuItem& It)
 		Arg = All[AArcHero::FreeClass(PC->GetWorld(), At + 1, H)].Id.ToString();
 	}
 	// les réglages du héros gardent le menu ouvert, pour enchaîner avec un boss ; le reste se passe dans la salle
-	const bool bStay = Cmd == TEXT("stuff") || Cmd == TEXT("classe") || Cmd == TEXT("dieu");
+	const bool bStay = Cmd == TEXT("stuff") || Cmd == TEXT("classe") || Cmd == TEXT("dieu") || Cmd == TEXT("pistolero");
 	if (!bStay) Close();
 	GM->HandleDebug(PC, Cmd, Arg, H ? H->GetAimPoint() : FVector::ZeroVector);
 	if (!bStay) return;
@@ -416,6 +420,7 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::PadButtons, TEXT("Boutons de manette"), ArcPad::ChoiceName(ArcPad::GetChoice()) });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::Drunk, TEXT("Effet soûl"), DrunkChoice == 2 ? TEXT("Coupé") : DrunkChoice == 1 ? TEXT("Léger") : TEXT("Normal") });
 		Items.Add({ A::Graphics, TEXT("Graphismes") });
 		Items.Add({ A::Interface, TEXT("Interface") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
@@ -470,7 +475,7 @@ void UArcMenu::Rebuild()
 		{
 			Items.Add({ A::DebugRun, Label, Value, 0, false, Cmd, Arg });
 		};
-		// neuf par colonne (DebugRows) : boss, héros, donjon
+		// dix par colonne (DebugRows) : boss, héros, donjon
 		Add(TEXT("Matriarche"), TEXT("Étage 1"), TEXT("boss"), TEXT("pieuvre"));
 		Add(TEXT("Micacaël"), TEXT("Étage 2"), TEXT("boss"), TEXT("micacael"));
 		Add(TEXT("Maître de forge"), TEXT("Étage 3"), TEXT("boss"), TEXT("forge"));
@@ -479,6 +484,7 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Bosses, TEXT("Régler les boss") });
 		Add(TEXT("Refaire dialogues et quêtes"), FString(), TEXT("oublier"), TEXT(""));
 		Add(TEXT("Tempête de sable"), UArcTempete::DebugNext(PC ? PC->GetWorld() : nullptr), TEXT("tempete"), TEXT(""));
+		Items.Add({ A::Title, FString() }); // place vide
 		Items.Add({ A::Title, FString() }); // place vide
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
@@ -489,7 +495,8 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 		Add(TEXT("Caméra solo"), FArcRoomView::SoloName(), TEXT("camera"), TEXT("")); // sur la grande carte
 		Add(TEXT("Fabriquer une pioche"), TEXT("Pour les quêtes"), TEXT("fabriquer"), TEXT("pioche"));
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("Bonbon magique"), TEXT("Devant le héros"), TEXT("bonbon"), TEXT(""));
+		Add(TEXT("Pistolero"), ArcDeblocage::IsOpen(PC ? PC->GetWorld() : nullptr, TEXT("pistolero")) ? TEXT("Débloqué") : TEXT("Verrouillé"), TEXT("pistolero"), TEXT(""));
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));
@@ -499,6 +506,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("La grande carte"), TEXT("Essai, seul"), TEXT("ouest"), TEXT("0"));
 		Add(TEXT("L'entremonde"), TEXT("Après la tour, seul"), TEXT("entremonde"), TEXT(""));
 		Add(TEXT("Table de fabrication"), TEXT("4 boules de chaque"), TEXT("table"), TEXT(""));
+		Add(TEXT("La distillerie"), TEXT("Devant la porte"), TEXT("distillerie"), TEXT(""));
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
 		// une entrée de trop tomberait dans une colonne hors de l'écran : augmenter DebugRows, et combler les places vides avec A::Title
 		ensureMsgf(Items.Num() == 3 * DebugRows, TEXT("Menu debug : %d entrées pour 3 colonnes de %d"), Items.Num(), DebugRows);
@@ -692,6 +700,10 @@ void UArcMenu::Activate(int32 Direction)
 		if (IConsoleVariable* V = StopMotionVar()) V->Set(V->GetInt() == 0 ? 1 : 0, ECVF_SetByConsole);
 		Rebuild();
 		break;
+	case EArcMenuAction::Drunk:
+		DrunkChoice = (DrunkChoice + (Direction < 0 ? 2 : 1)) % 3;
+		Rebuild();
+		break;
 	case EArcMenuAction::Graphics:
 		Show(EArcMenuPage::Graphics);
 		break;
@@ -840,6 +852,11 @@ bool UArcMenu::HandleBossKey(const FKeyEvent& E)
 	return true;
 }
 
+float UArcMenu::DrunkScale() const
+{
+	return ArcSoul::ScreenChoice(DrunkChoice);
+}
+
 void UArcMenu::SaveOptions() const
 {
 	if (!GConfig) return;
@@ -850,6 +867,7 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetInt(MenuSection, TEXT("Pas"), ArcSound::GetStepStyle(), GGameUserSettingsIni);
 	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("Boutons"), ArcPad::GetChoice(), GGameUserSettingsIni);
+	GConfig->SetInt(MenuSection, TEXT("EffetSoul"), DrunkChoice, GGameUserSettingsIni);
 	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
 	SaveLayout();

@@ -141,7 +141,7 @@ void UArcParole::Tick(float DeltaTime)
 	if (bCalm) for (TActorIterator<AArcHabitant> It(W); It; ++It)
 	{
 		const float D = float(FVector::Dist2D(H->GetActorLocation(), It->GetActorLocation()));
-		if (D < Closest && FMath::Abs(It->GetActorLocation().Z - H->GetFeetZ()) < 150.f) { Closest = D; Best = *It; }
+		if (D < Closest && !It->IsHidden() && FMath::Abs(It->GetActorLocation().Z - H->GetFeetZ()) < 150.f) { Closest = D; Best = *It; }
 	}
 	if (Best && Best != Near.Get()) Load();
 	const UArcQuetes* Quests = UArcQuetes::Get(this);

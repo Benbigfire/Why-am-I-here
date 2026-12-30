@@ -2,6 +2,7 @@
 #include "ArcAbilities.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
+#include "ArcCine.h"
 #include "ArcDeck.h"
 #include "ArcFx.h"
 #include "ArcGameState.h"
@@ -10,10 +11,12 @@
 #include "ArcTrainCore.h"
 #include "ArcTypes.h"
 #include "ArcVillageCore.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -40,6 +43,7 @@ UArcVillage* UArcVillage::Build(AActor* Arena, int32 Seed)
 	V->BuildTrain();
 	V->BuildDoor();
 	V->BuildWind(Seed);
+	V->BuildGate();
 	return V;
 }
 
@@ -135,8 +139,8 @@ void UArcVillage::BuildDoor()
 	const float S = P.Y > 0.f ? 1.f : -1.f;
 	for (int32 k = -1; k <= 1; k += 2)
 	{
-		// le battant du modèle part de sa charnière vers -X
-		USceneComponent* H = Hook(this, FVector(P.X + k * 84.f, P.Y - S * 4.f, 0.f), k > 0 ? 0.f : 180.f);
+		// le battant du modèle part de sa charnière vers +X : chacun revient vers le milieu de la porte
+		USceneComponent* H = Hook(this, FVector(P.X + k * 84.f, P.Y - S * 4.f, 0.f), k > 0 ? 180.f : 0.f);
 		if (UArcModel* M = UArcModel::Build(GetOwner(), H, TEXT("western_battant")))
 		{
 			Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
@@ -160,8 +164,8 @@ void UArcVillage::MoveDoor(float Dt)
 	SwingV += (-46.f * Swing - 2.2f * SwingV + Push * 900.f * (0.6f + 0.4f * FMath::Sin(Time * 7.f))) * Step;
 	Swing = FMath::Clamp(Swing + SwingV * Step, -70.f, 70.f);
 	const float Side = At.Y > 0.f ? 1.f : -1.f;
-	Leaves[0]->SetRelativeRotation(FRotator(0.f, 180.f + Side * Swing, 0.f));
-	Leaves[1]->SetRelativeRotation(FRotator(0.f, -Side * Swing * 0.85f, 0.f));
+	Leaves[0]->SetRelativeRotation(FRotator(0.f, Side * Swing, 0.f));
+	Leaves[1]->SetRelativeRotation(FRotator(0.f, 180.f - Side * Swing * 0.85f, 0.f));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -226,6 +230,40 @@ void UArcVillage::MoveWind(float Dt)
 	Bird->SetRelativeRotation(FRotator(12.f, FMath::RadiansToDegrees(FMath::Atan2(450.f * FMath::Cos(K * 0.9f), 420.f + 180.f * K)), 18.f * FMath::Sin(K * 9.f)));
 }
 
+// ------------------------------------------------------------------------------------------------
+// Le portail de l'entrée
+// ------------------------------------------------------------------------------------------------
+
+void UArcVillage::BuildGate()
+{
+	Entry = Hook(this, FVector(ArcVillage::GateX, 0.f, 0.f), 180.f);
+	if (UArcModel* M = UArcModel::Build(GetOwner(), Entry, TEXT("western_entree"))) Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
+}
+
+void UArcVillage::MoveGate(float Dt)
+{
+	if (!Entry) return;
+	bool bHides = false;
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC && PC->PlayerCameraManager && !AArcCine::IsPlaying(GetWorld()))
+	{
+		const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It && !bHides; ++It)
+		{
+			if (It->IsDead()) continue;
+			const FVector At = It->GetActorLocation();
+			const double K = (ArcVillage::GateX - Eye.X) / FMath::Max(1.0, At.X - Eye.X);
+			if (K <= 0.0 || K >= 1.0) continue; // le portail n'est pas entre lui et la caméra
+			const double Y = FMath::Lerp(Eye.Y, At.Y, K), Z = FMath::Lerp(Eye.Z, At.Z, K);
+			bHides = FMath::Abs(Y) < 480.0 && Z > ArcVillage::GateLow - 90.0 && Z < ArcVillage::GateHigh + 60.0;
+		}
+	}
+	const float Want = bHides ? 1.f : 0.f;
+	if (Flat == Want) return;
+	Flat = FMath::FInterpConstantTo(Flat, Want, Dt, 4.f);
+	Entry->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Lerp(1.f, 0.02f, FMath::SmoothStep(0.f, 1.f, Flat))));
+}
+
 void UArcVillage::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -234,6 +272,7 @@ void UArcVillage::TickComponent(float DeltaTime, ELevelTick TickType, FActorComp
 	if (AArcArena::LockedRoom() > 0) return; // dans un bâtiment, on ne voit pas la rue
 	MoveDoor(DeltaTime);
 	MoveWind(DeltaTime);
+	MoveGate(DeltaTime);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -275,6 +314,39 @@ void UArcVillage::BareHands(FArcKit& Kit)
 // Textes
 // ------------------------------------------------------------------------------------------------
 
+FVector UArcVillage::CellSpot(int32 Cell)
+{
+	const ArcMap::FPt P = ArcVillage::CellSpot(AArcArena::Plan(), Cell);
+	return FVector(P.X, P.Y, 0.f);
+}
+
+int32 UArcVillage::CellNear(const AArcCharacterBase& C)
+{
+	const UWorld* W = C.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || C.IsDead() || !AArcArena::IsVillage() || G->Room != ArcVillage::Sheriff || G->Phase == EArcPhase::Fight || G->bPassage || (G->VillageDone & (1 << ArcVillage::Sheriff)) == 0) return -1;
+	int32 Best = -1;
+	double Reach = ArcVillage::CellReach;
+	for (int32 k = 0; k < ArcVillage::Cells; ++k)
+	{
+		const double D = FVector::Dist2D(C.GetActorLocation(), CellSpot(k));
+		if ((G->VillageFree & (1 << k)) != 0 || D > Reach) continue;
+		Reach = D;
+		Best = k;
+	}
+	return Best;
+}
+
+bool UArcVillage::AtBar(const AArcCharacterBase& C)
+{
+	const UWorld* W = C.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || C.IsDead() || !AArcArena::IsVillage() || G->Room != ArcVillage::Saloon || G->Phase == EArcPhase::Fight || G->bPassage || G->VillageScene != ArcVillage::SceneStare) return false;
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const FVector A(M.Bar[0].X, M.Bar[0].Y, 0.f), B(M.Bar[1].X, M.Bar[1].Y, 0.f), P(C.GetActorLocation().X, C.GetActorLocation().Y, 0.f);
+	return FMath::PointDistToSegment(P, A, B) < ArcVillage::BarReach;
+}
+
 const TCHAR* UArcVillage::RoomName(int32 Room)
 {
 	switch (Room)
@@ -300,6 +372,8 @@ FString UArcVillage::Status(const AArcGameState& G, int32 Left)
 	}
 	if (G.OnStairs > 0 && G.VillageStep == StepBoard && G.Room == Street && G.OpenGate < 0) return FString::Printf(TEXT("%d / %d à bord"), G.OnStairs, G.NeededOnStairs) + Late;
 	if (G.OnStairs > 0) return FString::Printf(TEXT("%d / %d à la porte"), G.OnStairs, G.NeededOnStairs) + Late;
+	if (G.Room == Saloon && G.VillageScene == SceneStare) return TEXT("Tout le monde vous regarde  ·  le comptoir est au fond");
+	if (G.Room == Sheriff && (G.VillageDone & (1 << Sheriff)) != 0 && G.VillageFree != (1 << Cells) - 1) return TEXT("Ouvrez les cellules pour libérer les prisonniers");
 	if (G.Room != Street) return FString::Printf(TEXT("%s  ·  ressortez par la porte"), RoomName(G.Room));
 	switch (G.VillageStep)
 	{

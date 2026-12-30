@@ -47,18 +47,18 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 	UArcQuetes* Quests = UArcQuetes::Get(W);
 	AArcHUD* HUD = Cast<AArcHUD>(PC->GetHUD());
 	if (!GM || !Talk || !Quests || !HUD) { Check(false, TEXT("pas de quetes")); Finish(); return; }
-	const auto Go = [H](const FVector& P) { H->TeleportTo(P + FVector(0.f, 0.f, 150.f), FRotator::ZeroRotator); H->ClientResetMove(); };
-	const auto Place = [](const char* Id) { const ArcMap::FLieu* L = ArcQuete::PlaceOf(AArcArena::Plan(), Id); return L ? FVector(L->P.X, L->P.Y, 0.f) : FVector::ZeroVector; };
+	const auto Go = [H](const FVector& To) { FVector P = AArcArena::Safe(FVector(To.X, To.Y, 0.f), 45.f); P.Z = AArcArena::FloorHeight(P) + 150.f; H->TeleportTo(P, FRotator::ZeroRotator); H->ClientResetMove(); };
+	const auto Place = [](const char* Id) { const ArcMap::FLieu* L = ArcQuete::PlaceOf(AArcArena::Plan(), Id); return L ? FVector(L->P.X, L->P.Y, AArcArena::Plan().FloorAt(L->P.X, L->P.Y)) : FVector::ZeroVector; };
 	const auto Lili = [W]() -> AArcHabitant*
 	{
 		for (TActorIterator<AArcHabitant> It(W); It; ++It) if (It->GetId() == FName(TEXT("essai_lili"))) return *It;
 		return nullptr;
 	};
 	const auto StageOf = [Quests](const char* Id) { const ArcQuete::FState* S = Quests->GetBoard().Find(Id); return S ? S->Stage : 0; };
-	const auto Kill = [W, H](const FVector& Near)
+	const auto Kill = [W, H](const FVector& Near, float Within = 1500.f)
 	{
 		int32 Num = 0;
-		for (TActorIterator<AArcMonster> It(W); It; ++It) if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), Near) < 1500.f) { It->Kill(H); ++Num; }
+		for (TActorIterator<AArcMonster> It(W); It; ++It) if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), Near) < Within) { It->Kill(H); ++Num; }
 		return Num;
 	};
 
@@ -184,10 +184,11 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		Next(2.5);
 		break;
 	case 21:
-		Check(Kill(Place("ruelle")) == 1, TEXT("le groupe etait la avant sa quete"));
+		Check(Kill(Place("ruelle"), 400.f) == 1, TEXT("le groupe etait la avant sa quete")); // un camp est juste a cote
 		Next(4.0);
 		break;
 	case 22:
+		if (!Lili()) { Go(Place("grand_place")); Next(2.5); --Step; break; } // trop loin, elle n'existe pas encore
 		if (const AArcHabitant* Who = Lili()) Go(Who->GetActorLocation() + FVector(-150.f, 0.f, 0.f));
 		Next(3.0); // le calme revient
 		break;

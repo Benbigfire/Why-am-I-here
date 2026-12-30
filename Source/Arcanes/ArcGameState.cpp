@@ -1,5 +1,6 @@
 #include "ArcGameState.h"
 #include "ArcVoix.h"
+#include "ArcDeblocage.h"
 #include "ArcFx.h"
 #include "ArcVitrine.h"
 #include "ArcEssaiAth.h"
@@ -49,11 +50,16 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, OnStairs);
 	DOREPLIFETIME(AArcGameState, NeededOnStairs);
 	DOREPLIFETIME(AArcGameState, ChoiceSeconds);
+	DOREPLIFETIME(AArcGameState, OpenClasses);
 	DOREPLIFETIME(AArcGameState, MapSeed);
 	DOREPLIFETIME(AArcGameState, TrainOrder);
 	DOREPLIFETIME(AArcGameState, Storm);
 	DOREPLIFETIME(AArcGameState, VillageDone);
 	DOREPLIFETIME(AArcGameState, VillageStep);
+	DOREPLIFETIME(AArcGameState, VillageFree);
+	DOREPLIFETIME(AArcGameState, VillageFlee);
+	DOREPLIFETIME(AArcGameState, VillageScene);
+	DOREPLIFETIME(AArcGameState, VillageRisen);
 	DOREPLIFETIME(AArcGameState, Elements);
 	DOREPLIFETIME(AArcGameState, BossSettings);
 }
@@ -66,6 +72,7 @@ void AArcGameState::PostInitializeComponents()
 	if (!HasAuthority()) return; // les clients reçoivent la graine
 	// avant l'arrivée du premier joueur : son point de réveil dépend du plan
 	MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);
+	OpenClasses = ArcDeblocage::Read();
 	AArcArena::SetMap(MapSeed, Floor);
 	ShareBossSettings();
 }

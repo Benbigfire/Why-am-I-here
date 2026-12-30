@@ -68,6 +68,8 @@ public:
 	void ApplyTo(FArcKit& Kit);
 	/** L'attaque de base du kit est celle de l'arme. */
 	bool IsWorn() const { return Applied != 0; }
+	/** Change à chaque arme prise en main ; 0 : aucune. */
+	int32 WornSerial() const { return Applied; }
 	/** L'arme, le lieu ou le mode a changé depuis : le kit est à refaire. */
 	bool IsStale() const { return Applied != Wanted(); }
 	/** Met l'arme dans la main de ce corps et cache celle de la classe. Rend ce qui a été ajouté, et la matière à teinter avec le reste. */
@@ -98,4 +100,5 @@ private:
 	TObjectPtr<UStaticMesh> SkinLeft; // gros poings : l'autre main
 
 	int32 SkinOf = 0;
+	float SkinScale = 1.f; // jamais plus grand que 1,5 fois le héros
 };

@@ -166,7 +166,12 @@ namespace
 			A8.Windup = 0.30f;
 			A8.Radius = 420; A8.Heal = 3; A8.bHasSelfStatus = true; A8.SelfStatus = EArcStatus::Haste; A8.SelfStatusDur = 5; A8.Perk.bBless = true; A8.Color = FLinearColor(1.f, 0.85f, 0.4f);
 
-			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8 };
+			// Drunken Master : toute la force vient de l'ivresse (AArcHero::Drink, ArcJeuCore.h)
+			FArcAbility A9 = Make(TEXT("vin_messe"), TEXT("Vin de messe"), EArcForm::Stance, 14, 25, 0, TEXT("Drunken Master : soûl, tu frappes bien plus fort mais soignes moins."));
+			A9.Windup = 0.45f;
+			A9.Range = 520; A9.AngleDeg = 70; A9.Perk.Drunk = 1; A9.Color = FLinearColor(0.62f, 0.08f, 0.2f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8, A9 };
 			C.Start = { TEXT("priere"), TEXT("vague") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -304,6 +309,49 @@ namespace
 
 			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8 };
 			C.Start = { TEXT("danse"), TEXT("pinata") };
+			C.Upgrades = ArcUpgrades::For(C.Id);
+			Out.Add(C);
+		}
+		// ---------------- PISTOLERO ---------------- (se débloque à la fin de la zone 2 : ArcDeblocage)
+		{
+			FArcClassDef C;
+			C.Id = TEXT("pistolero"); C.Name = TEXT("Pistolero"); C.ResourceName = TEXT("Sang-froid");
+			C.Desc = TEXT("Revolver de loin, tromblon de près, et de la dynamite plein les poches.");
+			C.Health = 175; C.Resource = 120; C.Regen = 15; C.Speed = 595;
+			C.Color = FLinearColor(0.75f, 0.2f, 0.03f); C.Trim = FLinearColor(0.13f, 0.03f, 0.12f);
+			const FLinearColor Brass(1.f, 0.55f, 0.08f), Rope(0.85f, 0.6f, 0.25f);
+
+			// Deux armes, LT pour changer. Ici le revolver ; ArcPistolero en tire le tromblon et l'akimbo, ArcPistoleroCore les chargeurs.
+			FArcAbility A0 = Make(TEXT("revolver"), TEXT("Revolver"), EArcForm::Projectile, 0.31f, 0, 13, TEXT("Six balles rapides, puis il recharge."));
+			A0.Windup = 0.06f;
+			A0.Speed = 4200; A0.Size = 24; A0.Life = 0.35f; A0.Color = Brass;
+
+			FArcAbility A1 = Make(TEXT("dynamite"), TEXT("Dynamite"), EArcForm::Bomb, 4, 25, 34, TEXT("Un bâton lancé où tu vises. Il éclate au premier ennemi touché."));
+			A1.Windup = 0.24f;
+			A1.Range = 1100; A1.Radius = 420; A1.bHeavy = true; A1.Color = FLinearColor(1.f, 0.4f, 0.05f);
+
+			FArcAbility A2 = Make(TEXT("barillet"), TEXT("Vide-barillet"), EArcForm::Projectile, 4.5f, 25, 9, TEXT("Six balles d'un coup, réparties entre les ennemis devant toi."));
+			A2.Windup = 0.20f;
+			A2.Speed = 4200; A2.Size = 26; A2.Life = 0.35f; A2.Count = 6; A2.Color = Brass;
+
+			FArcAbility A3 = Make(TEXT("lasso"), TEXT("Lasso"), EArcForm::Hook, 5, 20, 16, TEXT("Attrape un ennemi et le ramène à portée de tromblon."));
+			A3.Windup = 0.32f;
+			A3.Range = 1100; A3.Radius = 110; A3.Stun = 0.8f; A3.Color = Rope;
+
+			FArcAbility A4 = Make(TEXT("recul"), TEXT("Coup de recul"), EArcForm::Cone, 5, 25, 42, TEXT("Un énorme coup de tromblon, qui t'envoie en arrière."));
+			A4.Windup = 0.26f;
+			A4.Range = 620; A4.AngleDeg = 70; A4.Push = 1100; A4.bHeavy = true; A4.Perk.Recoil = 900; A4.Color = FLinearColor(1.f, 0.45f, 0.1f);
+
+			FArcAbility A5 = Make(TEXT("ricochet"), TEXT("Balle folle"), EArcForm::Projectile, 3.5f, 20, 30, TEXT("Une balle qui rebondit d'un ennemi à l'autre, trois fois."));
+			A5.Windup = 0.28f;
+			A5.Speed = 3600; A5.Size = 30; A5.Life = 0.9f; A5.Bounces = 3; A5.Color = FLinearColor(1.f, 0.8f, 0.2f);
+
+			FArcAbility A6 = Make(TEXT("midi_pile"), TEXT("Midi pile"), EArcForm::Noon, 13, 50, 45, TEXT("Une balle pour chaque ennemi que tu vois, tous en même temps."));
+			A6.Windup = 0.48f;
+			A6.Speed = 4600; A6.Size = 16; A6.Life = 0.5f; A6.Range = 1200; A6.bHeavy = true; A6.bRare = true; A6.Color = FLinearColor(1.f, 0.7f, 0.15f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6 };
+			C.Start = { TEXT("dynamite"), TEXT("barillet") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
 		}
@@ -627,6 +675,14 @@ namespace ArcData
 		}
 	}
 
+	float DrunkPower(float Part) { return 1.f + (ArcJeu::DrunkDamage - 1.f) * Part; }
+
+	/** « 1,8 », « 2 ». */
+	static FString Times(float X)
+	{
+		return FMath::IsNearlyEqual(X, FMath::RoundToFloat(X), 0.05f) ? FString::Printf(TEXT("%.0f"), X) : FString::Printf(TEXT("%.1f"), X).Replace(TEXT("."), TEXT(","));
+	}
+
 	TArray<FArcEffectInfo> Effects(const FArcAbility& A)
 	{
 		TArray<FArcEffectInfo> Out;
@@ -641,6 +697,11 @@ namespace ArcData
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Frenzy) AddEffect(Out, EArcStatus::Frenzy, TEXT("Tu frappes 35 % plus fort"), A.SelfStatusDur);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Haste) AddEffect(Out, EArcStatus::Haste, TEXT("Avance et attaque plus vite"), A.SelfStatusDur);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Shielded) AddEffect(Out, EArcStatus::Shielded, TEXT("Tu subis 2 fois moins de dégâts"), A.SelfStatusDur);
+		if (A.Perk.Drunk > 0.f)
+		{
+			AddEffect(Out, EArcStatus::Drunk, FString::Printf(TEXT("Tous tes dégâts x%s"), *Times(DrunkPower(A.Perk.Drunk))), ArcJeu::DrunkTime);
+			Out.Add({ TEXT("Heal"), TEXT("Soins"), FString::Printf(TEXT("Soûl, tu soignes à %.0f %%"), ArcJeu::DrunkHeal * 100.f), FLinearColor::FromSRGBColor(FColor(0x4F, 0xD9, 0x83)), ArcJeu::DrunkTime });
+		}
 		if (bZone && A.ZoneKind == EArcZoneKind::Fiesta)
 		{
 			if (A.Perk.bDanceFloor) AddEffect(Out, EArcStatus::Dancing, TEXT("Les ennemis dansent par moments"), A.ZoneDuration);
@@ -687,6 +748,11 @@ namespace ArcData
 			if (A.Perk.EndBlast > 0.f) return FString::Printf(TEXT("Premier coup x%.0f, puis %.0f dégâts autour"), A.SleepBlow, A.Perk.EndBlast * Scale);
 			return FString::Printf(TEXT("Premier coup : dégâts x%.0f"), A.SleepBlow);
 		}
+		if (A.Perk.Drunk > 0.f)
+		{
+			const FString Hit = FString::Printf(TEXT("dégâts x%s pendant %s"), *Times(DrunkPower(A.Perk.Drunk)), *Secs(ArcJeu::DrunkTime));
+			return D > 0.f ? FString::Printf(TEXT("%.0f dégâts, puis "), D) + Hit : TEXT("Tes ") + Hit;
+		}
 		if (A.Perk.bRiposteHeal) return FString(TEXT("Les coups encaissés deviennent ta vie"));
 		if (D <= 0.f || A.Form == EArcForm::Chord) return FString();
 		if (A.Form == EArcForm::Spirit) return FString::Printf(TEXT("%.0f dégâts par tir pendant %s"), D, *Secs(A.ZoneDuration)) + (A.Count > 1 ? FString::Printf(TEXT(", %d anges"), A.Count) : FString());
@@ -698,6 +764,9 @@ namespace ArcData
 		if (A.Form == EArcForm::Drain) return FString::Printf(TEXT("%.0f dégâts par seconde"), D / FMath::Max(0.1f, A.Cooldown));
 		if (A.Form == EArcForm::Sacrifice) return FString::Printf(TEXT("%.0f dégâts par serviteur"), D);
 		if (A.Form == EArcForm::Fly) return FString::Printf(TEXT("%.0f dégâts par morsure, %s de vol"), D, *Secs(A.ZoneDuration));
+		if (A.Form == EArcForm::Noon) return FString::Printf(TEXT("%.0f dégâts à %s ennemi"), D, A.Perk.bDuel ? TEXT("un seul") : TEXT("chaque")) + (A.Hits > 1 ? FString::Printf(TEXT(", %d fois"), A.Hits) : FString());
+		if (A.Form == EArcForm::Bomb && A.Perk.Split > 0) return FString::Printf(TEXT("%.0f dégâts, puis %d petits bâtons"), D, A.Perk.Split);
+		if (A.Perk.bAkimbo && A.Count <= 1) return FString::Printf(TEXT("2 tirs de %.0f dégâts"), D);
 		if (A.Form == EArcForm::Zone)
 		{
 			const TCHAR* Per = A.ZoneKind == EArcZoneKind::StormCloud ? TEXT("par éclair") : A.ZoneKind == EArcZoneKind::Tentacles ? TEXT("par coup") : TEXT("par seconde");

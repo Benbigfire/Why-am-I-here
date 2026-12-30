@@ -94,6 +94,23 @@ def saloon():
     for s in(-1,1): e=empty('b',b,(4.35+.13*s,-.45,1.35),(70,0,s*8)); cyl((0,0,0),.09,.1,.55,mat('#4a3040',.85),e,seg=10); box((0,-.05,.62),(.17,.34,.15),leath(),e,bevel=.04)
     for x in(-1.6,1.6): lanterne(b,(x,-.35,2.55),1.1,0)
     return r
+def nom_village():
+    """le nom est écrit une seule fois, dans ArcVillageCore.h (TownName)"""
+    import re,os; s=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../Source/Arcanes/ArcVillageCore.h'),encoding='utf-8').read(); return re.search(r'TownName = "([^"]+)"',s)[1]
+def entree():
+    """le portail au bout de la rue : deux gros poteaux, une poutre, et la pancarte avec le nom du village"""
+    r=base('entree'); b=r.body; c='#7a5238'; L=6.4
+    for s in(-1,1):
+        cyl((s*L,0,0),.25,.2,7.6,mat(teinte(c,.8),.9),b,seg=10); cyl((s*L,0,0),.46,.4,.5,mat('#8d8478',.9),b,seg=10)
+        for z in(1.6,4.9): torus((s*L,0,z),.24,.05,mat('#c9a56b',.9),b)
+        pl(b,(s*(L-.8),0,6.55),(2.,.16,.2),teinte(c,.75),rot=(0,s*42,0))
+    pl(b,(0,0,7.2),(2*L+1.7,.34,.36),c,n=5); pl(b,(0,0,7.5),(2*L+.6,.24,.2),teinte(c,.8),n=5)
+    for x in(-3.3,3.3): cyl((x,-.05,6.7),.04,.04,.5,fonte(),b,seg=8)
+    panneau_nom(b,nom_village().upper(),8.2,5.95,1.7,'#e2cd9c','#4a2230')
+    # le crâne de vache a gardé son chapeau
+    e=empty('crane',b,(0,-.2,7.95)); os_=mat('#efe4cc',.8); sph((0,-.1,0),(.42,.34,.4),os_,e,seg=16); sph((0,-.32,-.36),(.25,.24,.26),os_,e,seg=14)
+    for s in(-1,1): sph((s*.19,-.38,.03),(.1,.07,.12),mat(SOMBRE),e,seg=10); tube([(s*.36,0,.12),(s*.85,0,.2),(s*1.1,0,.62)],.09,mat('#d8c39a',.8),e)
+    lathe([(.0005,.44),(.24,.42),(.29,.12),(.33,.04),(.66,.0),(.66,-.03),(.0005,-.03)],mat('#8a3b34',.9),e,loc=(.05,0,.36),seg=20); return r
 def battant():
     """un battant de saloon : son gond est à x=0, il s'étend vers +X"""
     r=base('battant'); b=r.body; c='#7d5a3a'; W=.8
@@ -428,25 +445,6 @@ def chateau_eau():
 def fanal():
     r=base('fanal'); b=r.body; tube([(0,0,0),(0,0,2.6)],.07,fonte(),b,res=2); cyl((0,0,0),.2,.12,.25,fonte(),b,seg=12); tube([(0,0,2.55),(.0,-.25,2.75),(0,-.4,2.6)],.035,fonte(),b,res=2); lanterne(b,(0,-.4,2.25),1.3,0); return r
 # ---------------------------------------------------------------- LES INTÉRIEURS
-def mur(kind=''):
-    """3 m de cloison ; la salle est du côté -Y, le dos est à y=0"""
-    r=base('mur'); b=r.body; H_=3.3; c='#6d5140'; trou=[]
-    if kind=='fenetre': trou=[(-.6,.6,1.25,2.55)]
-    if kind=='porte': trou=[(-.85,.85,0,2.45)]
-    def lambris(i): x=-1.5+3/11*(i+.5); return x,any(a<x<b_ for a,b_,_,_ in trou)
-    for i in range(11):
-        x,t=lambris(i); w=3/11*.97
-        if not t: pl(b,(x,.1,.55),(w,.1,1.1),teinte(c,.72),n=2); pl(b,(x,.12,2.2),(w,.08,2.2),c,n=3); continue
-        a,b_,z0,z1=trou[0]
-        if z0>1: pl(b,(x,.1,.6),(w,.1,1.2),teinte(c,.72),n=2)
-        pl(b,(x,.12,(z1+H_)/2),(w,.08,H_-z1),c,n=1)
-    if kind!='porte': pl(b,(0,.0,1.13),(3.,.16,.12),teinte(c,.55)); pl(b,(0,.02,.1),(3.,.14,.2),teinte(c,.5))
-    else:
-        for s in(-1,1): pl(b,(s*1.2,.0,1.13),(.6,.16,.12),teinte(c,.55)); pl(b,(s*1.2,.02,.1),(.6,.14,.2),teinte(c,.5)); pl(b,(s*.9,.0,1.25),(.16,.26,2.5),CREME)
-        pl(b,(0,.0,2.55),(2.,.26,.18),CREME); box((0,.35,1.22),(1.75,.04,2.45),lueur('#ffcf8a',.9),b,bevel=0)
-    pl(b,(0,.04,H_),(3.,.24,.16),teinte(c,.5))
-    if kind=='fenetre': box((0,.2,1.9),(1.2,.03,1.3),lueur('#ffc47a',.95),b,bevel=0); [pl(b,(s*.62,0,1.9),(.12,.18,1.5),CREME,n=1) for s in(-1,1)]; [pl(b,(0,0,z),(1.45,.2,.12),CREME,n=1) for z in(1.2,2.6)]; pl(b,(0,.08,1.9),(.06,.06,1.3),CREME,n=1); pl(b,(0,.08,2.),(1.2,.06,.06),CREME,n=1); [poly([(s*.6,2.55),(s*.6,1.3),(s*.42,1.75),(s*.12,2.55)],.04,mat('#7a5048',.95),b,loc=(0,-.04,0),bevel=0) for s in(-1,1)]
-    return r
 def parquet():
     """4 m sur 3,8 m, lattes le long de X"""
     r=base('parquet'); b=r.body; n=13
@@ -492,21 +490,6 @@ def ratelier():
 def lustre():
     r=base('lustre'); b=r.body; torus((0,0,.0),.85,.07,wood(),b); [tube([(-.85*cos(a),-.85*sin(a),0),(.85*cos(a),.85*sin(a),0)],.045,wood(),b,res=1) for a in(0,1.05,2.1)]; torus((0,0,0),.92,.02,fonte(),b)
     for i in range(6): a=i*pi/3; cyl((.85*cos(a),.85*sin(a),.06),.05,.045,.2,mat('#d6c7a0',.7),b,seg=8); lathe([(.0005,0),(.035,.05),(.0005,.14)],lueur('#ffc060',1.25),b,loc=(.85*cos(a),.85*sin(a),.26),seg=8)
-    return r
-def cellule(ouverte=False):
-    """2,1 m de barreaux jusqu'au mur ; la grille est à y=-1.55, le dos à y=0"""
-    r=base('cellule'); b=r.body; F=mat('#4c5058',.45,.4); L=6.3/3; y=-1.5
-    for z in(.06,1.5,2.75): pl(b,(0,y,z),(L*3.03,.09,.1),'#4c5058',n=4)
-    for i in range(21):
-        x=-3.15+.3*i+.15
-        if ouverte and abs(x)<.62: continue
-        cyl((x,y,.05),.032,.032,2.7,F,b,seg=8)
-    [pl(b,(s*3.13,y,1.42),(.12,.12,2.85),'#3f434b') for s in(-1,1)]; [cyl((-3.13,y+.3*(i+1),.05),.032,.032,2.7,F,b,seg=8) for i in range(4)]
-    pl(b,(-1.4,-.4,.42),(2.1,.7,.1),PLANCHES[0]); box((-1.4,-.4,.52),(2.,.66,.12),mat('#8a7a64',.95),b,bevel=.04); box((-2.1,-.4,.62),(.42,.5,.12),mat('#a3967e',.95),b,bevel=.05); cyl((2.4,-.4,0),.18,.22,.34,mat('#59606c',.5,.4),b,seg=12)
-    if ouverte: # la porte a été sciée proprement, avec une lime à ongles
-        e=empty('p',b,(.62,y,0),(0,0,-62)); [cyl((-.28*i-.05,0,.05),.032,.032,2.35,F,e,seg=8) for i in range(5)]; [pl(e,(-.6,0,z),(1.25,.08,.1),'#4c5058',n=1) for z in(.1,1.3,2.4)]
-    else: box((.0,y-.07,1.35),(.22,.12,.3),laiton(),b,bevel=.02); e=empty('os',b,(1.2,-.55,.02)); sph((0,0,.16),(.17,.18,.16),bone(),e,seg=14); [sph((s*.07,-.16,.18),(.045,.03,.05),void(),e,seg=8) for s in(-1,1)]; tube([(.3,0,.05),(.75,-.1,.05)],.04,bone(),e,res=1)
-    for k in range(9): pl(b,(1.6+.08*k,-.02,1.7),(.02,.02,.3),'#cfc3a2',n=1,rot=(0,q.uniform(-4,4) if k%5<4 else 60,0))
     return r
 def bureau():
     r=base('bureau'); b=r.body; box((0,0,.78),(1.9,1.,.08),mat('#6b4630',.55,scale=3),b,bevel=.025); [pl(b,(s*.7,0,.38),(.44,.85,.74),'#553726',n=2) for s in(-1,1)]; [box((s*.7,-.45,z),(.36,.04,.18),mat('#74503a',.7),b,bevel=.01) for s in(-1,1) for z in(.2,.42,.64)]; pl(b,(0,.38,.5),(1.,.05,.5),'#553726',n=1)
@@ -560,10 +543,10 @@ def rayon():
             x+=w+q.uniform(.03,.12)
     # tout en haut : le dernier chapeau du chef, bien trop grand
     lathe([(.0005,.38),(.2,.36),(.24,.1),(.27,.03),(.52,.0),(.52,-.02),(.0005,-.02)],mat('#5a4436',.9),b,loc=(1.2,-.3,2.4),seg=20); return r
-OBJ={'saloon':(saloon,9000),'battant':(battant,500),'sherif':(sherif,8000),'pompes':(pompes,8000),'banque':(banque,8500),'magasin':(magasin,8500),'hotel':(hotel,8500),'barbier':(barbier,6500),'maison':(maison,6000),'ecurie':(ecurie,7500),'eglise':(eglise,7500),'gare':(gare,9000),'grande_gare':(grande_gare,9000),'voiture_express':(voiture_express,5000),'marchepied':(marchepied,900),'semaphore':(semaphore,900),
+OBJ={'entree':(entree,3200),'saloon':(saloon,9000),'battant':(battant,500),'sherif':(sherif,8000),'pompes':(pompes,8000),'banque':(banque,8500),'magasin':(magasin,8500),'hotel':(hotel,8500),'barbier':(barbier,6500),'maison':(maison,6000),'ecurie':(ecurie,7500),'eglise':(eglise,7500),'gare':(gare,9000),'grande_gare':(grande_gare,9000),'voiture_express':(voiture_express,5000),'marchepied':(marchepied,900),'semaphore':(semaphore,900),
  'rue':(rue,5500),'place':(place,2000),'desert':(desert,1000),'trottoir':(trottoir,350),'palissade':(palissade,300),'quai':(quai,420),'abreuvoir':(abreuvoir,1500),'attache':(attache,700),'tonneau':(tonneau,900),'caisses':(caisses,900),'foin':(foin,1200),'chariot':(chariot,3500),'bagages':(bagages,1800),'chateau_eau':(chateau_eau,3500),'fanal':(fanal,1200),
- 'mur':(mur,420),'mur_fenetre':(lambda:mur('fenetre'),560),'mur_porte':(lambda:mur('porte'),420),'parquet':(parquet,560),'applique':(applique,700),'comptoir':(comptoir,1100),'etagere':(etagere,3000),'tabouret':(tabouret,600),'table_1':(lambda:table(1),2600),'table_2':(lambda:table(2),2400),'piano':(piano,2600),'ratelier':(ratelier,2200),'lustre':(lustre,1500),
- 'cellule':(cellule,2200),'cellule_ouverte':(lambda:cellule(True),2000),'bureau':(bureau,2600),'avis':(avis,3200),'poele':(poele,1500),'cercueil':(cercueil,700),'cercueil_ouvert':(lambda:cercueil(True),1100),'treteaux':(treteaux,1100),'couronne':(couronne,2200),'guichet':(guichet,1800),'or':(sacs,1500),'rayon':(rayon,3500)}
+ 'parquet':(parquet,560),'applique':(applique,700),'comptoir':(comptoir,1100),'etagere':(etagere,3000),'tabouret':(tabouret,600),'table_1':(lambda:table(1),2600),'table_2':(lambda:table(2),2400),'piano':(piano,2600),'ratelier':(ratelier,2200),'lustre':(lustre,1500),
+ 'bureau':(bureau,2600),'avis':(avis,3200),'poele':(poele,1500),'cercueil':(cercueil,700),'cercueil_ouvert':(lambda:cercueil(True),1100),'treteaux':(treteaux,1100),'couronne':(couronne,2200),'guichet':(guichet,1800),'or':(sacs,1500),'rayon':(rayon,3500)}
 OBJ.update({f'enseigne_{k}':((lambda k:lambda:enseigne(k))(k),1300) for k in('saloon','sherif','pompes','banque','magasin')})
 if __name__=='__main__':
     import sys,json,export_ue as X

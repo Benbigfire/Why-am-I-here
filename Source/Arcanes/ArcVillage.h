@@ -7,6 +7,7 @@
 #include "Components/SceneComponent.h"
 #include "ArcVillage.generated.h"
 
+class AArcCharacterBase;
 class AArcGameState;
 class UArcModel;
 class UStaticMeshComponent;
@@ -29,6 +30,13 @@ public:
 	/** Le nom d'un bâtiment, pour les annonces. */
 	static const TCHAR* RoomName(int32 Room);
 
+	/** La cellule que ce héros peut ouvrir d'où il est, une fois le poste repris ; -1 : aucune. */
+	static int32 CellNear(const AArcCharacterBase& C);
+	/** Au saloon, avant la bagarre : assez près du comptoir pour demander une bière. */
+	static bool AtBar(const AArcCharacterBase& C);
+	/** Le milieu de sa grille, au sol. */
+	static FVector CellSpot(int32 Cell);
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
@@ -36,6 +44,9 @@ private:
 	void BuildTrain();
 	void BuildDoor();
 	void BuildWind(int32 Seed);
+	void BuildGate();
+	/** Le portail s'aplatit tant que sa pancarte passe devant un héros. */
+	void MoveGate(float Dt);
 	void MoveTrain(float Dt);
 	void MoveDoor(float Dt);
 	void MoveWind(float Dt);
@@ -46,6 +57,10 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Smoke;
+
+	/** Le portail de l'entrée, avec le nom du village. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Entry;
 
 	/** Les deux battants du saloon. */
 	UPROPERTY()
@@ -65,5 +80,6 @@ private:
 	float TrainAge = -1.f;    // depuis que le train arrive ; < 0 : la voie est vide
 	bool bBraked = false;
 	float Swing = 0.f, SwingV = 0.f;
+	float Flat = 0.f; // le portail : 0 debout, 1 aplati
 	float Time = 0.f;
 };

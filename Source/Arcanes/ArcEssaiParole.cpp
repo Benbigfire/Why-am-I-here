@@ -18,7 +18,8 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 	AArcGameMode* GM = W->GetAuthGameMode<AArcGameMode>();
 	UArcParole* Talk = UArcParole::Get(W);
 	if (!GM || !Talk) { Check(false, TEXT("pas de dialogues")); Finish(); return; }
-	const auto Go = [H](float X, float Y) { H->TeleportTo(FVector(X, Y, 150.f), FRotator::ZeroRotator); H->ClientResetMove(); };
+	// sur ses pieds, a la place libre la plus proche
+	const auto Go = [H](float X, float Y) { FVector P = AArcArena::Safe(FVector(X, Y, 0.f), 45.f); P.Z = AArcArena::FloorHeight(P) + 150.f; H->TeleportTo(P, FRotator::ZeroRotator); H->ClientResetMove(); };
 	// a cote de quelqu'un ; Dx : 150 derriere lui, -150 devant
 	const auto Join = [Go](const char* Id, float Dx)
 	{
@@ -81,7 +82,7 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 	case 8:
 		Check(UArcSave::Read(Kept) && Kept.Heard.Num() == 1, TEXT("elle est dans la sauvegarde"));
 		Talk->Stop();
-		Join("barman", 150.f); // derriere lui
+		Join("barman", -150.f); // devant lui : derriere, c'est le mur du saloon
 		Next(1.0);
 		break;
 	case 9:
@@ -93,7 +94,7 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 		Next(0.5);
 		break;
 	case 11:
-		Go(-5600.f, -3700.f);
+		Go(-1700.f, 100.f);
 		Next(0.5);
 		break;
 	case 12:
@@ -104,7 +105,7 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 	case 13:
 		H->bGodMode = true; // un heros neuf
 		Check(AArcArena::IsOuest() && Kept.Heard.Num() == 1 && GM->HasHeard(Kept.Heard[0]), TEXT("la partie reprise s'en souvient"));
-		Go(-2520.f, -6560.f); // chez les bandits
+		Go(8050.f, 1500.f); // chez les bandits
 		Next(3.0);
 		break;
 	case 14:

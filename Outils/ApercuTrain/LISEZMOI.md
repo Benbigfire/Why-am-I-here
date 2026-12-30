@@ -14,7 +14,16 @@ Après un import dans Unreal, relancer `Art/alleger.py`.
 
 ## voyage.py : le train vu par la caméra du jeu
     g++ -I../../Source/Arcanes camera.cpp -o /tmp/cam ; g++ -std=c++17 -I../../Source/Arcanes mesures.cpp ../../Source/Arcanes/ArcMapCore.cpp ../../Source/Arcanes/ArcShopCore.cpp -o /tmp/mesures
-    CADRE="1400 .8" python3 voyage.py image.png 25 0 380 21 1280 12     # dalle 25 du parcours, héros à Y = 0 sur un toit (Z = 380), caméra à 21 degrés, 1280 px, 12 rayons
+    CADRE="1400 .8" python3 voyage.py image.png 25 0 380 16 1280 12     # dalle 25 du parcours, héros à Y = 0 sur un toit (Z = 380), caméra à 16 degrés, 1280 px, 12 rayons
     LOIN=1 python3 voyage.py image.png 2.5 -7081 0 21 1280 12           # le plan d'ouverture ; LOIN="x y z lacet inclinaison" : un œil au choix
     GARE=-2000 ...                                                      # avec une gare, le milieu du quai à Y = -2000
-Sur le pont (dalles 44 à 48) : `CADRE="1450 .55"` et 18 degrés. Le parcours, la vue et les briques se règlent dans `ArcTrainCore.h` ; mesures.cpp les donne à voyage.py.
+Sur le pont (dalles 44 à 48) : `CADRE="1450 .55"`. Partout, 16 degrés. Le parcours, la vue et les briques se règlent dans `ArcTrainCore.h` ; mesures.cpp les donne à voyage.py.
+
+## La vallée derrière le train
+Cinq images qui se répètent (`Art/fond/T_Fond_*.png`), superposées, chacune à sa vitesse. Places et vitesses : `ArcTrain::Fonds` dans `ArcTrainCore.h` ; elles doivent garder la même longueur, le même haut et le même bas que `COUCHES` dans `Art/source/fond.py`.
+
+    python3 ../../Art/source/fond.py ../../Art/fond 4096 24            # les refaire (environ 30 s) ; ajouter un nom (nuages, loin, mesas, vallee, pres) pour une seule
+    g++ -O2 -std=c++17 -I../../Source/Arcanes fonds.cpp -o /tmp/fonds && /tmp/fonds   # aucun saut, poussière sous le plancher
+    PORTE=1 python3 voyage.py …                                       # la petite porte du wagon-prison ouverte
+Dans Unreal : `Art/importer_fonds.py` (matières `M_Fond` et `M_Ciel`, et les cinq images), puis les dalles `desert_*` à réimporter. `arc.TrainFlou 0` enlève le flou de vitesse.
+Le ciel et son gros soleil se calculent d'après la direction du regard : couleurs dans `Art/source/ciel.py`, place du soleil dans `ArcTrain::SunSide`, `SunUp`, `SunSize`. voyage.py s'en sert aussi.

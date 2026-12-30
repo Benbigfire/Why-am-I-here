@@ -96,6 +96,22 @@ public:
 	UPROPERTY(Replicated)
 	uint8 VillageStep = 0;
 
+	/** Quand les habitants ont commencé à se sauver, à l'heure du serveur (ArcFuite) ; 0 : pas encore. */
+	UPROPERTY(Replicated)
+	double VillageFlee = 0.0;
+
+	/** La mise en scène du bâtiment où l'on entre (ArcVillage::EScene). */
+	UPROPERTY(Replicated)
+	uint8 VillageScene = 0;
+
+	/** Ceux de FMap::Cast dont un vrai ennemi a pris la place, un bit chacun. */
+	UPROPERTY(Replicated)
+	int32 VillageRisen = 0;
+
+	/** Cellules du shérif déjà ouvertes par les héros, un bit chacune. */
+	UPROPERTY(Replicated)
+	uint8 VillageFree = 0;
+
 	/** Héros réunis en haut de l'escalier ou devant la porte / héros vivants (pour l'ATH). */
 	UPROPERTY(Replicated)
 	uint8 OnStairs = 0;
@@ -106,6 +122,10 @@ public:
 	/** À plusieurs : secondes restantes pour choisir sa capacité (0 = pas de limite). */
 	UPROPERTY(Replicated)
 	uint8 ChoiceSeconds = 0;
+
+	/** Classes débloquées par l'hôte (ArcDeblocage). */
+	UPROPERTY(Replicated)
+	TArray<FName> OpenClasses;
 
 	/** Reconstruit le décor pour l'étage courant (serveur : appelé par le mode de jeu ; clients : à la réplication). */
 	void RebuildArena(bool bAnew = false); // bAnew : même si c'est déjà cet étage (caisses et décor remis à neuf)

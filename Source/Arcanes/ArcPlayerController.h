@@ -74,6 +74,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerDebug(const FString& Cmd, const FString& Arg, FVector Aim);
 
+	/** Cette machine veut passer la cinématique (AArcCine::Press). */
+	UFUNCTION(Server, Reliable)
+	void ServerSkipScene();
+
 private:
 	UInputAction* MakeAction(const TCHAR* Name, bool bAxis2D = false, bool bAxis1D = false);
 	void MapKey(UInputAction* A, const FKey& K, bool bDeadZone = false);
@@ -143,7 +147,9 @@ private:
 	/** Share : le sac quand on est seul ; sinon, comme J, l'écran « Qui joue ? ». */
 	void OnCouch();
 	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
+public:
 	class AArcHUD* GetSharedHUD() const;
+private:
 	bool InIntro() const;
 	void OnDbgFloor() { Debug(TEXT("etage")); }
 	void Debug(FString Cmd, FString Arg = FString());

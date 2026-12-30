@@ -1,10 +1,12 @@
 #include "ArcCasse.h"
+#include "ArcArena.h"
 #include "ArcCasseCore.h"
 #include "ArcClay.h"
 #include "ArcElements.h"
 #include "ArcHero.h"
 #include "ArcModel.h"
 #include "ArcMonster.h"
+#include "ArcPassants.h"
 #include "ArcPate.h"
 #include "ArcRelics.h"
 #include "ArcSound.h"
@@ -97,7 +99,8 @@ void AArcCasse::BeginPlay()
 {
 	Super::BeginPlay();
 	const ArcCasse::FModel& M = ModelOf(Kind);
-	Block->SetBoxExtent(FVector(M.R * 0.92f, M.R * 0.92f, BlockTall * 0.5f));
+	const bool bDoor = IsDoor();
+	Block->SetBoxExtent(FVector(bDoor ? 24.f : M.R * 0.92f, M.R * (bDoor ? 1.4f : 0.92f), BlockTall * 0.5f));
 	Block->SetRelativeLocation(FVector(0, 0, BlockTall * 0.5f));
 	Check = FMath::FRand() * 0.1f; // pas tous à la même image
 	if (bBroken && !HasAuthority() && Since <= 0.f)
@@ -109,12 +112,12 @@ void AArcCasse::BeginPlay()
 	}
 	if (GetNetMode() == NM_DedicatedServer) return;
 	if (IsClay()) { Mould(); return; }
-	Body = UArcModel::Build(this, Shake, ANSI_TO_TCHAR(M.Name), ArcCasse::Scale);
+	Body = UArcModel::Build(this, Shake, ANSI_TO_TCHAR(M.Name), M.Size);
 	if (!Body)
 	{
 		// modèles pas encore importés
-		const FLinearColor Clay = M.bWood ? FLinearColor(0.35f, 0.2f, 0.1f) : FLinearColor(0.45f, 0.24f, 0.14f);
-		Arc::AddPart(this, Shake, M.bWood ? TEXT("Cube") : TEXT("Cylinder"), FVector(0, 0, M.H * 0.48f), FVector(M.R / 52.f, M.R / 52.f, M.H / 105.f), FRotator::ZeroRotator, Clay);
+		const FLinearColor Plain = M.bWood ? FLinearColor(0.35f, 0.2f, 0.1f) : FLinearColor(0.45f, 0.24f, 0.14f);
+		Arc::AddPart(this, Shake, M.bWood ? TEXT("Cube") : TEXT("Cylinder"), FVector(0, 0, M.H * 0.48f), FVector(M.R / 52.f, M.R / 52.f, M.H / 105.f), FRotator::ZeroRotator, Plain);
 		Arc::AddPart(this, Shake, TEXT("Cylinder"), FVector(0, 0, M.H), FVector(0.5f, 0.5f, 0.08f), FRotator::ZeroRotator, FLinearColor(1.f, 0.62f, 0.1f), 0.5f);
 	}
 }
@@ -129,6 +132,7 @@ void AArcCasse::EndPlay(const EEndPlayReason::Type Reason)
 int32 AArcCasse::Smash(const UWorld* W, const FVector& At, float Radius, const FVector& Dir, float CosHalf)
 {
 	if (!W || W->GetNetMode() == NM_Client) return 0;
+	UArcPassants::Strike(W, At, Radius, Dir, CosHalf); // sur la grande carte, les passants aussi
 	int32 N = 0;
 	for (TActorIterator<AArcCasse> It(W); It; ++It)
 	{
@@ -152,6 +156,7 @@ int32 AArcCasse::Smash(const UWorld* W, const FVector& At, float Radius, const F
 int32 AArcCasse::SmashLine(const UWorld* W, const FVector& From, const FVector& To, float Radius)
 {
 	if (!W || W->GetNetMode() == NM_Client) return 0;
+	UArcPassants::StrikeLine(W, From, To, Radius);
 	int32 N = 0;
 	for (TActorIterator<AArcCasse> It(W); It; ++It)
 	{
@@ -186,8 +191,19 @@ AArcCasse* AArcCasse::Nearest(const UWorld* W, const FVector& At, float Range, c
 void AArcCasse::Break(const FVector& Dir)
 {
 	if (!HasAuthority() || bBroken) return;
+	if (Struck + 1 < ModelOf(Kind).Hits)
+	{
+		// une porte tient quelques coups : elle tremble, le bois craque
+		if (StruckAge < ArcCasse::HitGap) return;
+		++Struck;
+		StruckAge = Wobbling = 0.f;
+		if (!ArcSound::Cue(this, TEXT("casse_bois"), GetActorLocation(), 0.6f, 0.75f)) ArcSound::Play(this, EArcSfx::HitHeavy, GetActorLocation(), 0.7f, 0.8f);
+		return;
+	}
+	if (StruckAge < ArcCasse::HitGap) return;
 	Push = Dir.GetSafeNormal2D();
 	bBroken = true;
+	if (IsDoor()) AArcArena::OpenPassage(GetWorld(), AArcArena::PassageAt(GetActorLocation()));
 	SetLifeSpan(ArcCasse::Life + 0.6f); // les invités ont le temps de tout voir
 	ForceNetUpdate();
 	OnRep_Broken();
@@ -308,6 +324,7 @@ void AArcCasse::Tick(float DeltaSeconds)
 
 	const ArcCasse::FModel& M = ModelOf(Kind);
 	const FVector At = GetActorLocation();
+	StruckAge += DeltaSeconds;
 	if (Wobbling < 0.6f)
 	{
 		Wobbling += DeltaSeconds;
@@ -335,6 +352,7 @@ void AArcCasse::Tick(float DeltaSeconds)
 
 	if (!HasAuthority() || (Check -= DeltaSeconds) > 0.f) return;
 	Check = 0.1f;
+	if (IsDoor()) return; // une porte barrée ne cède qu'à un vrai coup
 	// un ennemi qui s'y cogne le brise : personne ne reste coincé derrière
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{

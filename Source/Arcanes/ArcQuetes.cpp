@@ -161,7 +161,7 @@ bool UArcQuetes::Locate(const std::string& Id, FVector& Out) const
 {
 	ArcMap::FPt P;
 	if (Id.empty() || !AArcArena::IsOuest() || !ArcQuete::Locate(AArcArena::Plan(), Book, Id, P)) return false;
-	Out = FVector(P.X, P.Y, 0.f);
+	Out = FVector(P.X, P.Y, AArcArena::Plan().FloorAt(P.X, P.Y));
 	return true;
 }
 

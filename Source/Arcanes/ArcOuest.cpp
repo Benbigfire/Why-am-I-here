@@ -3,12 +3,18 @@
 #include "ArcArena.h"
 #include "ArcDeck.h"
 #include "ArcGameState.h"
+#include "ArcHero.h"
 #include "ArcMapCore.h"
 #include "ArcModel.h"
+#include "ArcMonster.h"
 #include "ArcOuestCore.h"
+#include "ArcParole.h"
+#include "ArcSoloCore.h"
 #include "ArcTypes.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
@@ -17,13 +23,24 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 
 namespace
 {
+	constexpr double OuestJump = 700.0;    // cm en une image
 	constexpr double OuestBudget = 0.0015; // secondes par image pour construire : au-delà, la suite à l'image d'après
 
 	/** Rien ne voit l'ombre du sol : la dessiner doublait son coût (voir AArcArena::Decor). */
-	bool CastsShadow(const FString& Model) { return Model != TEXT("western_place") && Model != TEXT("western_trottoir"); }
+	bool CastsShadow(const FString& Model) { return Model != TEXT("western_trottoir") && Model != TEXT("western_parquet") && Model != TEXT("western_herbe") && Model != TEXT("desert_rocher_1") && Model != TEXT("western_potager") && !Model.StartsWith(TEXT("western_tapis_")); }
+
+	constexpr float OuestFlat = 0.035f;       // hauteur d'un bâtiment aplati, en part de la sienne
+	constexpr float OuestFlatTime = 0.22f;   // le temps de s'aplatir ou de se relever
+	constexpr float OuestFlatHold = 0.35f;
+	constexpr float OuestTorso = 110.f;      // du héros : c'est ce qu'on ne doit jamais perdre de vue
+	constexpr float OuestFrontsAt = 7200.f;  // de la caméra : plus loin, un bâtiment n'est plus dessiné
+
+	/** Les modèles regardent vers +Y. */
+	FTransform OuestSpot(const ArcMap::FItem& I) { return FTransform(FRotator(0.f, I.Yaw - 90.f, 0.f), FVector(I.X, I.Y, I.Z), FVector(I.SX, I.SY, I.SZ)); }
 }
 
 UArcOuest::UArcOuest()
@@ -42,7 +59,87 @@ UArcOuest* UArcOuest::Build(AActor* Arena)
 	const int32 Num = int32(AArcArena::Plan().Quarters.size());
 	O->Views.SetNum(Num);
 	O->Looks.SetNum(Num);
+	O->BuildLand();
+	O->BuildFronts();
 	return O;
+}
+
+void UArcOuest::BuildLand()
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const int32 N = M.ReliefN, Side = FMath::RoundToInt32(ArcOuest::Chunk / M.ReliefStep);
+	if (N < 2) return;
+	// les couleurs du sable, de la rue tassée et du fond des creux ; l'alpha allume la matière (UArcModel::Clay), il reste à 0
+	const FLinearColor Sand = FLinearColor::FromSRGBColor(FColor(0x94, 0x60, 0x3f)), Road = FLinearColor::FromSRGBColor(FColor(0xab, 0x77, 0x50)), Deep = FLinearColor::FromSRGBColor(FColor(0x6e, 0x43, 0x2f));
+	const auto High = [&M, N](int32 I, int32 J) { return M.Relief[size_t(FMath::Clamp(I, 0, N - 1)) * N + FMath::Clamp(J, 0, N - 1)]; };
+	for (int32 A = 0; A + 1 < N; A += Side) for (int32 B = 0; B + 1 < N; B += Side)
+	{
+		const int32 Ni = FMath::Min(Side, N - 1 - A), Nj = FMath::Min(Side, N - 1 - B);
+		TArray<FVector> Points, Normals;
+		TArray<FVector2D> UVs;
+		TArray<FLinearColor> Colors;
+		TArray<FProcMeshTangent> Tangents;
+		TArray<int32> Faces;
+		const FVector Corner(M.ReliefFrom + A * M.ReliefStep, M.ReliefFrom + B * M.ReliefStep, 0.f);
+		for (int32 i = 0; i <= Ni; ++i) for (int32 j = 0; j <= Nj; ++j)
+		{
+			const int32 I = A + i, J = B + j;
+			const float H = High(I, J);
+			Points.Add(FVector(i * M.ReliefStep, j * M.ReliefStep, H));
+			Normals.Add(FVector(High(I - 1, J) - High(I + 1, J), High(I, J - 1) - High(I, J + 1), 2.f * M.ReliefStep).GetSafeNormal());
+			UVs.Add(FVector2D(I, J));
+			FLinearColor C = FMath::Lerp(FMath::Lerp(Sand, Road, M.Trodden[size_t(I) * N + J] / 255.f), Deep, FMath::Clamp((100.f - H) / 140.f, 0.f, 1.f));
+			C.A = 0.f;
+			Colors.Add(C);
+			Tangents.Add(FProcMeshTangent(1.f, 0.f, 0.f));
+		}
+		// les deux mêmes triangles par case que FMap::ReliefAt : ce qui est calculé est exactement ce qu'on foule
+		for (int32 i = 0; i < Ni; ++i) for (int32 j = 0; j < Nj; ++j)
+		{
+			const int32 P00 = i * (Nj + 1) + j, P01 = P00 + 1, P10 = P00 + Nj + 1, P11 = P10 + 1;
+			Faces.Append({ P00, P01, P11, P00, P11, P10 });
+		}
+		UProceduralMeshComponent* Land = NewObject<UProceduralMeshComponent>(GetOwner());
+		Land->SetupAttachment(this);
+		Land->SetMobility(EComponentMobility::Movable);
+		Land->bUseAsyncCooking = false; // le héros est posé dessus tout de suite après
+		Land->bUseComplexAsSimpleCollision = true;
+		Land->SetCollisionProfileName(TEXT("BlockAll"));
+		Land->SetCollisionObjectType(ECC_WorldStatic);
+		Land->SetCanEverAffectNavigation(false);
+		Land->SetCastShadow(false);
+		Land->SetRelativeLocation(Corner);
+		Land->RegisterComponent();
+		Land->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UVs, Colors, Tangents, true, false);
+		Land->SetMaterial(0, Paint);
+		Lands.Add(Land);
+	}
+	UE_LOG(LogArcanes, Display, TEXT("Ouest : relief pose, %d morceaux"), Lands.Num());
+}
+
+void UArcOuest::BuildFronts()
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	Homes.SetNum(int32(M.Houses.size()));
+	Rooms.SetNum(Homes.Num());
+	for (const ArcMap::FHouse& H : M.Houses)
+	{
+		UStaticMesh* Mesh = UArcModel::Mesh(ANSI_TO_TCHAR(H.Front), TEXT("corps"));
+		if (!Mesh) UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele absent, %s"), ANSI_TO_TCHAR(H.Front));
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(GetOwner());
+		C->SetStaticMesh(Mesh);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCullDistance(OuestFrontsAt);
+		UArcDeck::Simplify(C);
+		C->SetupAttachment(this);
+		C->SetRelativeTransform(FTransform(FRotator(0.f, H.Yaw - 90.f, 0.f), FVector(H.Door.X, H.Door.Y, H.Z), FVector(H.SX, H.SY, H.SZ)));
+		if (Mesh) C->SetMaterial(0, Paint);
+		C->RegisterComponent();
+		Fronts.Add(C);
+	}
 }
 
 UArcOuest* UArcOuest::Get(const UWorld* W)
@@ -60,6 +157,7 @@ void UArcOuest::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompon
 		if (const APawn* P = PC && PC->IsLocalController() ? PC->GetPawn() : nullptr)
 		{
 			Stream(P->GetActorLocation(), false);
+			MoveHouses(P->GetActorLocation(), DeltaTime, false);
 			return;
 		}
 	}
@@ -69,22 +167,30 @@ void UArcOuest::Stream(const FVector& At, bool bNow)
 {
 	const ArcMap::FMap& M = AArcArena::Plan();
 	if (!AArcArena::IsOuest() || Views.Num() != int32(M.Quarters.size())) return; // la carte vient de changer : cette arène va disparaître
+	const bool bJump = FVector::Dist2D(At, LastAt) > OuestJump; // téléporté : l'image attend, et c'est normal
+	LastAt = At;
 	const double Until = FPlatformTime::Seconds() + OuestBudget;
-	for (int32 k = 0; k < Views.Num(); ++k)
+	// le plus proche d'abord : c'est lui qui sera à l'image
+	TArray<int32, TInlineAllocator<16>> Order;
+	for (int32 k = 0; k < Views.Num(); ++k) Order.Add(k);
+	Order.Sort([&M, &At](int32 A, int32 B) { return ArcOuest::Gap(M.Quarters[A], float(At.X), float(At.Y)) < ArcOuest::Gap(M.Quarters[B], float(At.X), float(At.Y)); });
+	bool bSpent = false;
+	for (const int32 k : Order)
 	{
 		FView& V = Views[k];
 		const float Gap = ArcOuest::Gap(M.Quarters[k], float(At.X), float(At.Y));
-		if (Gap > ArcOuest::DropAt)
+		if (Gap > ArcOuest::LeaveAt)
 		{
 			if (V.bAsked) Drop(k);
 			continue;
 		}
-		if (V.bDone || (!V.bAsked && Gap > ArcOuest::LoadAt)) continue;
+		if (V.bDone || (!V.bAsked && Gap > ArcOuest::AskAt)) continue;
 		if (!V.bAsked) Ask(k);
 		// assez près pour être à l'image, et pas encore fini : l'image attend, plutôt qu'un trou
 		const bool bLate = !bNow && Gap < ArcOuest::MustAt;
 		const bool bFinish = bNow || bLate;
-		if (bLate) UE_LOG(LogArcanes, Warning, TEXT("Ouest : %s n'etait pas pret a temps, l'image a attendu"), ANSI_TO_TCHAR(M.Quarters[k].Id));
+		if (bLate && !bJump) UE_LOG(LogArcanes, Warning, TEXT("Ouest : %s n'etait pas pret a temps, l'image a attendu"), ANSI_TO_TCHAR(M.Quarters[k].Id));
+		if (bSpent && !bFinish) continue;
 		bool bReady = true;
 		for (const TSharedPtr<FStreamableHandle>& H : V.Wait)
 		{
@@ -98,20 +204,105 @@ void UArcOuest::Stream(const FVector& At, bool bNow)
 			AddNext(k);
 			if (!bFinish && FPlatformTime::Seconds() > Until) break;
 		}
-		if (V.Next <= V.Lots.Num()) return;
+		if (V.Next <= V.Lots.Num()) { bSpent = true; continue; }
 		V.bDone = true;
 		UE_LOG(LogArcanes, Display, TEXT("Ouest : %s est la, %d lots"), ANSI_TO_TCHAR(M.Quarters[k].Id), V.Lots.Num());
 	}
 }
 
-void UArcOuest::Ask(int32 Quarter)
+void UArcOuest::MoveHouses(const FVector& At, float DeltaSeconds, bool bNow)
 {
-	FView& V = Views[Quarter];
+	const ArcMap::FMap& M = AArcArena::Plan();
+	if (!AArcArena::IsOuest() || Homes.Num() != int32(M.Houses.size())) return;
+	const float X = float(At.X), Y = float(At.Y);
+
+	// ----- Qui ne doit pas être caché : le héros, et ceux qui l'attaquent -----
+	TArray<ArcMap::FSpot> Seen;
+	Seen.Add({ X, Y, AArcArena::FloorHeight(At) + OuestTorso });
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	if (G && G->Phase == EArcPhase::Fight) for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
+	{
+		const FVector P = It->GetActorLocation();
+		if (!It->IsDead() && !It->IsServant() && It->Pack.T.Mood == ArcPack::EMood::Chasse && FVector::Dist2D(P, At) < ArcSolo::FoeNear) Seen.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) + OuestTorso });
+	}
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const FVector Look = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : At + FVector(-1450.f, 0.f, 800.f);
+	const ArcMap::FSpot Eye{ float(Look.X), float(Look.Y), float(Look.Z) };
+
+	for (int32 k = 0; k < Homes.Num(); ++k)
+	{
+		const ArcMap::FHouse& H = M.Houses[k];
+		FHome& Home = Homes[k];
+		const float Gap = ArcOuest::Gap(H, X, Y);
+		if (Gap > ArcOuest::DropAt && !Home.In.bAsked && Home.Flat <= 0.f && !Home.bInside) continue;
+
+		// ----- Dedans ou dehors -----
+		const bool bInside = ArcOuest::Inside(M, H, X, Y, Home.bInside);
+		if (Gap < ArcOuest::InsideAt || bInside) { if (!Home.In.bDone) Furnish(k, bInside || bNow); }
+		else if (Gap > ArcOuest::InsideAt + 600.f && Home.In.bAsked) Empty(k);
+		if (bInside != Home.bInside)
+		{
+			Home.bInside = bInside;
+			Fronts[k]->SetVisibility(!bInside);
+			for (const TObjectPtr<USceneComponent>& C : Rooms[k].Parts) if (C) C->SetVisibility(bInside);
+		}
+
+		// ----- Aplati s'il cache quelqu'un. Ceux qui sont dedans ne comptent pas : on ne les voit qu'en entrant -----
+		bool bCovers = false;
+		if (!bInside && ArcOuest::Gap(H, X, Y) < ArcSolo::FoeNear * 2.f) for (int32 i = 0; i < Seen.Num() && !bCovers; ++i)
+		{
+			bCovers = (i == 0 || ArcOuest::Gap(H, Seen[i].X, Seen[i].Y) > 0.f) && ArcOuest::Covers(H, Seen[i], Eye, H.High, Home.Goal > 0.f ? 90.f : 60.f);
+		}
+		Home.Hold = bCovers ? OuestFlatHold : Home.Hold - DeltaSeconds;
+		const float Goal = Home.Hold > 0.f ? 1.f : 0.f;
+		if (Goal != Home.Goal)
+		{
+			// celui qui vit là ne dépasse pas du toit posé par terre
+			for (TActorIterator<AArcHabitant> It(GetWorld()); It; ++It) if (ArcOuest::Gap(H, float(It->GetActorLocation().X), float(It->GetActorLocation().Y)) <= 0.f) It->SetActorHiddenInGame(Goal > 0.f);
+		}
+		Home.Goal = Goal;
+		if (Home.Flat == Home.Goal) continue;
+		Home.Flat = bNow ? Home.Goal : FMath::FInterpConstantTo(Home.Flat, Home.Goal, DeltaSeconds, 1.f / OuestFlatTime);
+		Fronts[k]->SetRelativeScale3D(FVector(H.SX, H.SY, H.SZ * FMath::Lerp(1.f, OuestFlat, FMath::SmoothStep(0.f, 1.f, Home.Flat))));
+	}
+}
+
+void UArcOuest::Furnish(int32 House, bool bFinish)
+{
+	FView& V = Homes[House].In;
+	if (!V.bAsked) Sort(V, AArcArena::Plan().Houses[House].Items);
+	for (const TSharedPtr<FStreamableHandle>& H : V.Wait)
+	{
+		if (!H.IsValid() || H->HasLoadCompleted()) continue;
+		if (!bFinish) return;
+		H->WaitUntilComplete();
+	}
+	const double Until = FPlatformTime::Seconds() + OuestBudget * 0.5;
+	while (V.Next < V.Lots.Num())
+	{
+		const FLot& Lot = V.Lots[V.Next++];
+		AddLot(Lot.Model, Lot.At, Rooms[House].Parts, Homes[House].bInside);
+		if (!bFinish && FPlatformTime::Seconds() > Until) break;
+	}
+	V.bDone = V.Next >= V.Lots.Num();
+}
+
+void UArcOuest::Empty(int32 House)
+{
+	for (const TObjectPtr<USceneComponent>& C : Rooms[House].Parts) if (C) C->DestroyComponent();
+	Rooms[House].Parts.Reset();
+	Homes[House].In = FView();
+}
+
+void UArcOuest::Ask(int32 Quarter) { Sort(Views[Quarter], AArcArena::Plan().Quarters[Quarter].Items); }
+
+void UArcOuest::Sort(FView& V, const std::vector<ArcMap::FItem>& Items)
+{
 	V.bAsked = true;
 	V.Next = 0;
 	V.Lots.Reset();
 	TMap<FString, int32> Known;
-	for (const ArcMap::FItem& I : AArcArena::Plan().Quarters[Quarter].Items)
+	for (const ArcMap::FItem& I : Items)
 	{
 		const FString Model = ANSI_TO_TCHAR(I.Name);
 		int32* Lot = Known.Find(Model);
@@ -121,7 +312,7 @@ void UArcOuest::Ask(int32 Quarter)
 			V.Lots.Last().Model = Model;
 			V.Wait.Add(UArcModel::Preload(*Model));
 		}
-		V.Lots[*Lot].At.Add(FTransform(FRotator(0.f, I.Yaw - 90.f, 0.f), FVector(I.X, I.Y, I.Z), FVector(I.SX, I.SY, I.SZ))); // les modèles regardent vers +Y
+		V.Lots[*Lot].At.Add(OuestSpot(I));
 	}
 }
 
@@ -151,25 +342,39 @@ void UArcOuest::AddNext(int32 Quarter)
 		}
 		return;
 	}
-	const FLot& Lot = V.Lots[At];
-	UStaticMesh* Mesh = UArcModel::Mesh(Lot.Model, TEXT("corps"));
-	if (!Mesh)
+	AddLot(V.Lots[At].Model, V.Lots[At].At, Parts);
+}
+
+void UArcOuest::AddLot(const FString& Model, const TArray<FTransform>& Spots, TArray<TObjectPtr<USceneComponent>>& Parts, bool bShown)
+{
+	// presque tous tiennent en une pièce ; le virevoltant (une boule sur un pied vide) et le coffre-fort (sa porte, son volant) en ont plusieurs
+	TMap<FString, FVector> Pivots;
+	bool bAny = false;
+	UArcModel::ForEachDef(*Model, [&](const TCHAR* Piece, const TCHAR* Up, const FVector& Pivot)
 	{
-		UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele absent, %s"), *Lot.Model);
-		return;
-	}
-	const bool bShadow = CastsShadow(Lot.Model);
-	UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
-	I->SetStaticMesh(Mesh);
-	I->SetMobility(EComponentMobility::Movable);
-	I->SetCollisionEnabled(ECollisionEnabled::NoCollision); // les obstacles sont dans l'arène
-	I->SetCastShadow(bShadow);
-	UArcDeck::Simplify(I);
-	I->SetupAttachment(this);
-	I->SetMaterial(0, Paint);
-	I->RegisterComponent();
-	I->AddInstances(Lot.At, false);
-	Parts.Add(I);
+		const FVector* Base = Pivots.Find(Up);
+		const FVector At = Base ? *Base + Pivot : Pivot;
+		Pivots.Add(Piece, At);
+		UStaticMesh* Mesh = UArcModel::Mesh(Model, Piece);
+		if (!Mesh) return;
+		bAny = true;
+		TArray<FTransform> Moved;
+		Moved.Reserve(Spots.Num());
+		for (const FTransform& Spot : Spots) Moved.Add(FTransform(At) * Spot);
+		UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
+		I->SetStaticMesh(Mesh);
+		I->SetMobility(EComponentMobility::Movable);
+		I->SetCollisionEnabled(ECollisionEnabled::NoCollision); // les obstacles sont dans l'arène
+		I->SetCastShadow(CastsShadow(Model));
+		UArcDeck::Simplify(I);
+		I->SetupAttachment(this);
+		I->SetMaterial(0, Paint);
+		I->RegisterComponent();
+		I->AddInstances(Moved, false);
+		I->SetVisibility(bShown);
+		Parts.Add(I);
+	});
+	if (!bAny) UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele absent, %s"), *Model);
 }
 
 void UArcOuest::Drop(int32 Quarter)
@@ -186,6 +391,12 @@ const TCHAR* UArcOuest::QuarterName(int32 Quarter)
 	{
 	case ArcOuest::Desert: return TEXT("Le désert");
 	case ArcOuest::Camp: return TEXT("Le campement");
+	case ArcOuest::Stables: return TEXT("Les écuries");
+	case ArcOuest::Church: return TEXT("L'église");
+	case ArcOuest::Suburb: return TEXT("Le faubourg");
+	case ArcOuest::LowStreet: return TEXT("La rue basse");
+	case ArcOuest::Stores: return TEXT("Les entrepôts");
+	case ArcOuest::Ravine: return TEXT("Le ravin");
 	default: return TEXT("La grand-place");
 	}
 }
@@ -194,6 +405,14 @@ int32 UArcOuest::QuarterOf(FName Id)
 {
 	for (int32 k = 0; k < ArcOuest::Quarters; ++k) if (Id == FName(ANSI_TO_TCHAR(ArcOuest::Ids[k]))) return k;
 	return INDEX_NONE;
+}
+
+bool UArcOuest::AtTrail(const AArcHero& H)
+{
+	const UWorld* W = H.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	return G && !H.IsDead() && AArcArena::IsOuest() && G->Phase != EArcPhase::Fight && !G->bPassage
+		&& FVector::Dist2D(H.GetActorLocation(), FVector(ArcOuest::Trail.X, ArcOuest::Trail.Y, 0.f)) < ArcOuest::TrailReach;
 }
 
 FString UArcOuest::Status(const AArcGameState& G, const FVector& Me)

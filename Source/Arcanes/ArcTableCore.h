@@ -102,6 +102,10 @@ namespace ArcTable
 	std::array<float, 3> ClayColor(int C);
 	/** Fond les morceaux. Step : finesse (0,085 pour l'arme du jeu). Force : 0 morceaux séparés, 1 fondus. */
 	FMesh Melt(const FPieces& Ps, double Step, double Force = 1);
+	/** Tailles montrées sur le héros, en fois sa hauteur : chaque grosse main, et toute autre arme. Les deux mains et lui font alors 1,5 fois le personnage. */
+	constexpr double HeroCm = 184.0, MaxFist = 0.6, MaxWeapon = 1.5;
+	/** Réduction du modèle pour ne pas dépasser ces tailles : 1 s'il est déjà assez petit. La force et la portée ne changent pas. */
+	double Fit(const FMesh& M, int Form);
 
 	/** Le maillage vu de face, prêt à peindre du fond vers l'avant : trois sommets par triangle, trait noir puis couleurs. */
 	struct FFront

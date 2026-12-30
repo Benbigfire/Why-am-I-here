@@ -163,10 +163,11 @@ void AArcEntremonde::Go(EStep Next)
 
 	switch (Next)
 	{
-	case EStep::Aspire: ArcSound::Play2D(this, EArcSfx::Wind, 1.f, 0.7f); ArcSound::Play2D(this, EArcSfx::Drone, 0.5f, 0.8f); break;
-	case EStep::Waves: ArcSound::Play2D(this, EArcSfx::Whoosh, 0.9f, 0.45f); break;
-	case EStep::Wake: ArcSound::Play2D(this, EArcSfx::Drip, 0.7f); break;
-	case EStep::Lift: ArcSound::Play2D(this, EArcSfx::Wind, 1.f, 0.85f); break;
+	case EStep::Aspire: if (!ArcSound::Cue2D(this, TEXT("entre_aspire"))) ArcSound::Play2D(this, EArcSfx::Wind, 1.f, 0.7f); break;
+	case EStep::Waves: if (!ArcSound::Cue2D(this, TEXT("entre_vague"))) ArcSound::Play2D(this, EArcSfx::Whoosh, 0.9f, 0.45f); break;
+	case EStep::Wake: case EStep::Rise: if (!ArcSound::Cue2D(this, TEXT("entre_reveil"))) ArcSound::Play2D(this, EArcSfx::Drip, 0.7f); break;
+	case EStep::Sleep: ArcSound::Cue2D(this, TEXT("entre_souffle")); break;
+	case EStep::Lift: if (!ArcSound::Cue2D(this, TEXT("entre_couleur"))) ArcSound::Play2D(this, EArcSfx::Wind, 1.f, 0.85f); break;
 	default: break;
 	}
 }
@@ -220,7 +221,6 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 	if (Inside(Step) && !bSaved) if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) bSaved = GM->StoreRun(false);
 
 	// ----- Les sons et la poussière des scènes -----
-	if (Step == EStep::Aspire && Passed(2.2f)) ArcSound::Play2D(this, EArcSfx::Whoosh, 0.8f, 0.6f);
 	if (Step == EStep::Dream)
 	{
 		if (Passed(DreamBreak)) { if (!ArcSound::Cue2D(this, TEXT("casse_pot"))) ArcSound::Play2D(this, EArcSfx::HitHeavy, 0.9f); }
@@ -228,9 +228,9 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 		if (Passed(DreamAt[3])) ArcSound::Play2D(this, EArcSfx::Guitar, 0.5f);
 		if (Passed(DreamAt[4])) ArcSound::Play2D(this, EArcSfx::Anvil, 0.6f, 1.2f);
 	}
-	if (Step == EStep::Fall && Passed(1.45f))
+	if (Step == EStep::Fall && Passed(LandAt))
 	{
-		ArcSound::Play2D(this, EArcSfx::Thump, 1.f);
+		if (!ArcSound::Cue2D(this, TEXT("entre_monde"))) ArcSound::Play2D(this, EArcSfx::Thump, 1.f);
 		if (AArcGameState* G = GetWorld()->GetGameState<AArcGameState>()) G->MulticastBurst(Base + FVector(0, 0, 40), 260.f, FLinearColor(0.9f, 0.7f, 0.42f));
 	}
 
@@ -351,7 +351,7 @@ void AArcEntremonde::BuildWorld()
 	Lit = -1.f;
 }
 
-void AArcEntremonde::ShowBall(int32 I, const FBall& B, const FLinearColor& Color)
+void AArcEntremonde::ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLinearColor& Color)
 {
 	using namespace ArcEntreLook;
 	UStaticMeshComponent* S = Balls.IsValidIndex(I) ? Balls[I].Get() : nullptr;

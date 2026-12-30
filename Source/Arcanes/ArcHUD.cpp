@@ -1,4 +1,5 @@
 #include "ArcHUD.h"
+#include "ArcCine.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
 #include "ArcMenu.h"
@@ -235,6 +236,11 @@ void AArcHUD::DrawHUD()
 		return;
 	}
 
+	if (const AArcCine* Scene = AArcCine::Get(GetWorld()))
+	{
+		DrawCine(*Scene);
+		return;
+	}
 	if (const AArcEntremonde* Between = AArcEntremonde::Get(GetWorld()))
 	{
 		DrawEntremonde(*Between);
@@ -370,6 +376,7 @@ void AArcHUD::DrawHUD()
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
 	if (!bChoosing) DrawDynamites(Shoppers);
+	if (!bChoosing) DrawBricoles(Shoppers);
 	if (!bChoosing && !bCouch && !bBigMap && !AnySheetOpen())
 	{
 		DrawQuestGuide(Me);
@@ -416,7 +423,7 @@ void AArcHUD::DrawHUD()
 	if (bChoiceOver && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
-	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); }) || Bag.bOpen;
+	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); }) || Satchel.bOpen;
 	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);

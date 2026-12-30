@@ -135,8 +135,8 @@ int32 AArcHUD::DrawDebugPage(const UArcMenu& Menu, float Mx, float My)
 {
 	const TCHAR* Titles[] = { TEXT("Aller au boss"), TEXT("Héros"), TEXT("Donjon") };
 	constexpr int32 Cols = 3;
-	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 60.f * U;
-	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 290.f * U; // neuf lignes tiennent au-dessus de la note
+	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 54.f * U;
+	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 290.f * U; // dix lignes tiennent au-dessus de la note
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
 	int32 Over = INDEX_NONE;
 	for (int32 c = 0; c < Cols; ++c) Say(Titles[c], Left + c * (W + Gap) + W * 0.5f, Top - 38 * U, 38.f * U, MenuGold, 0.5f, true, W);
@@ -213,7 +213,7 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	int32 Over = bDebug ? DrawDebugPage(Menu, Mx, My) : INDEX_NONE;
 	int32 Small = 0;
 	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics || Menu.GetPage() == EArcMenuPage::Options; // neuf lignes : plus basses, avec des réglages en toutes lettres
-	const float RowH = Menu.GetPage() == EArcMenuPage::Options ? 52.f : 60.f; // la place d'une explication sous les options
+	const float RowH = Menu.GetPage() == EArcMenuPage::Options ? 47.f : 60.f; // dix lignes, et la place d'une explication sous les options
 	for (int32 i = 0; i < Items.Num() && !bDebug; ++i)
 	{
 		const FArcMenuItem& It = Items[i];
@@ -264,6 +264,10 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	{
 		Paragraph(ArcPad::GetChoice() == 0 ? TEXT("Le jeu reconnaît la manette de chaque joueur. S'il se trompe, choisis ici.") : TEXT("Les mêmes boutons pour toutes les manettes."),
 			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+	}
+	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::Drunk)
+	{
+		Paragraph(TEXT("Quand ton héros est soûl, l'image tangue un peu. Si ça te dérange, réduis cet effet ou coupe-le."), X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
 	}
 	if (bInGame)
 	{

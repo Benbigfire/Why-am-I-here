@@ -86,6 +86,11 @@
    "couleur": "#A8A8FF",
    "fichier": "effets/T_Effet_Asleep.png"
   },
+  "Drunk": {
+   "nom": "Soûl",
+   "couleur": "#F2C14A",
+   "fichier": "effets/T_Effet_Drunk.png"
+  },
   "Heal": {
    "nom": "Soin",
    "couleur": "#4FD983",
@@ -315,6 +320,16 @@
    ],
    "fichier": "sorts/T_Sort_arme_benie.png"
   },
+  "vin_messe": {
+   "nom": "Vin de messe",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Drunk",
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_vin_messe.png"
+  },
   "tir": {
    "nom": "Tir",
    "classe": "archer",
@@ -445,6 +460,75 @@
    ],
    "fichier": "sorts/T_Sort_bolero.png"
   },
+  "revolver": {
+   "nom": "Revolver",
+   "classe": "pistolero",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_revolver.png"
+  },
+  "tromblon": {
+   "nom": "Tromblon",
+   "classe": "pistolero",
+   "emplacement": 0,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_tromblon.png"
+  },
+  "akimbo": {
+   "nom": "Deux revolvers",
+   "classe": "pistolero",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_akimbo.png"
+  },
+  "dynamite": {
+   "nom": "Dynamite",
+   "classe": "pistolero",
+   "emplacement": 1,
+   "effets": [],
+   "fichier": "sorts/T_Sort_dynamite.png"
+  },
+  "barillet": {
+   "nom": "Vide-barillet",
+   "classe": "pistolero",
+   "emplacement": 2,
+   "effets": [],
+   "fichier": "sorts/T_Sort_barillet.png"
+  },
+  "lasso": {
+   "nom": "Lasso",
+   "classe": "pistolero",
+   "emplacement": 3,
+   "effets": [
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_lasso.png"
+  },
+  "recul": {
+   "nom": "Coup de recul",
+   "classe": "pistolero",
+   "emplacement": 4,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_recul.png"
+  },
+  "ricochet": {
+   "nom": "Balle folle",
+   "classe": "pistolero",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_ricochet.png"
+  },
+  "midi_pile": {
+   "nom": "Midi pile",
+   "classe": "pistolero",
+   "emplacement": 4,
+   "effets": [],
+   "fichier": "sorts/T_Sort_midi_pile.png"
+  },
   "drain": {
    "nom": "Rayon de vie",
    "classe": "necromancien",
@@ -557,6 +641,40 @@
     "Shocked"
    ],
    "fichier": "sorts/T_Sort_tonnerre.png"
+  },
+  "coup_bouteille": {
+   "nom": "Coup de bouteille",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_coup_bouteille.png"
+  },
+  "coup_verre": {
+   "nom": "Coup de chope",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Drunk"
+   ],
+   "fichier": "sorts/T_Sort_coup_verre.png"
+  },
+  "coup_baguette": {
+   "nom": "Coup de baguette",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_coup_baguette.png"
+  },
+  "coup_boule": {
+   "nom": "Coup de boule",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_coup_boule.png"
   },
   "hasard": {
    "nom": "Un sort au hasard (départ)",
@@ -811,6 +929,18 @@
    "sort": "arme_benie",
    "fichier": "ameliorations/T_Amel_arme_orage.png"
   },
+  "pas_titubant": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_pas_titubant.png"
+  },
+  "encore_un_verre": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_encore_un_verre.png"
+  },
+  "cracheur_feu": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_cracheur_feu.png"
+  },
   "salve_givre": {
    "sort": "givre",
    "fichier": "ameliorations/T_Amel_salve_givre.png"
@@ -954,6 +1084,94 @@
   "bolero_ardent": {
    "sort": "bolero",
    "fichier": "ameliorations/T_Amel_bolero_ardent.png"
+  },
+  "gros_barillet": {
+   "sort": "revolver",
+   "fichier": "ameliorations/T_Amel_gros_barillet.png"
+  },
+  "triple_canon": {
+   "sort": "revolver",
+   "fichier": "ameliorations/T_Amel_triple_canon.png"
+  },
+  "akimbo": {
+   "sort": "revolver",
+   "fichier": "ameliorations/T_Amel_akimbo.png"
+  },
+  "eclats": {
+   "sort": "dynamite",
+   "fichier": "ameliorations/T_Amel_eclats.png"
+  },
+  "collante": {
+   "sort": "dynamite",
+   "fichier": "ameliorations/T_Amel_collante.png"
+  },
+  "detonateur": {
+   "sort": "dynamite",
+   "fichier": "ameliorations/T_Amel_detonateur.png"
+  },
+  "dynamite_ardente": {
+   "sort": "dynamite",
+   "fichier": "ameliorations/T_Amel_dynamite_ardente.png"
+  },
+  "dix_coups": {
+   "sort": "barillet",
+   "fichier": "ameliorations/T_Amel_dix_coups.png"
+  },
+  "balles_percantes": {
+   "sort": "barillet",
+   "fichier": "ameliorations/T_Amel_balles_percantes.png"
+  },
+  "balles_ardentes": {
+   "sort": "barillet",
+   "fichier": "ameliorations/T_Amel_balles_ardentes.png"
+  },
+  "grand_lasso": {
+   "sort": "lasso",
+   "fichier": "ameliorations/T_Amel_grand_lasso.png"
+  },
+  "noeud_serre": {
+   "sort": "lasso",
+   "fichier": "ameliorations/T_Amel_noeud_serre.png"
+  },
+  "rodeo": {
+   "sort": "lasso",
+   "fichier": "ameliorations/T_Amel_rodeo.png"
+  },
+  "double_canon": {
+   "sort": "recul",
+   "fichier": "ameliorations/T_Amel_double_canon.png"
+  },
+  "recul_charge": {
+   "sort": "recul",
+   "fichier": "ameliorations/T_Amel_recul_charge.png"
+  },
+  "tir_au_sol": {
+   "sort": "recul",
+   "fichier": "ameliorations/T_Amel_tir_au_sol.png"
+  },
+  "billard": {
+   "sort": "ricochet",
+   "fichier": "ameliorations/T_Amel_billard.png"
+  },
+  "encore_une": {
+   "sort": "ricochet",
+   "fichier": "ameliorations/T_Amel_encore_une.png"
+  },
+  "balle_givre": {
+   "sort": "ricochet",
+   "fichier": "ameliorations/T_Amel_balle_givre.png"
+  },
+  "deuxieme_coup": {
+   "sort": "midi_pile",
+   "fichier": "ameliorations/T_Amel_deuxieme_coup.png"
+  },
+  "pas_de_quartier": {
+   "sort": "midi_pile",
+   "fichier": "ameliorations/T_Amel_pas_de_quartier.png"
+  },
+  "duel": {
+   "sort": "midi_pile",
+   "fichier": "ameliorations/T_Amel_duel.png"
   },
   "legion": {
    "sort": "relever",
@@ -1126,6 +1344,13 @@
    "touche": "portraits/T_Portrait_musicien_touche.png",
    "content": "portraits/T_Portrait_musicien_content.png",
    "mort": "portraits/T_Portrait_musicien_mort.png"
+  },
+  "pistolero": {
+   "couleur": "#FF8A2A",
+   "neutre": "portraits/T_Portrait_pistolero.png",
+   "touche": "portraits/T_Portrait_pistolero_touche.png",
+   "content": "portraits/T_Portrait_pistolero_content.png",
+   "mort": "portraits/T_Portrait_pistolero_mort.png"
   }
  },
  "geometrie": {

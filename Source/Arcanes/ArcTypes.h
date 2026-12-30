@@ -50,6 +50,7 @@ enum class EArcStatus : uint8
 	Asleep,     // Endormi : ne fait rien ; le premier coup le réveille et fait bien plus mal
 	Staggered,  // Déséquilibré : un coup vient d'arrêter son geste, un instant (ArcChocCore)
 	Flung,      // Projeté par une explosion : il vole, retombe, puis se relève
+	Drunk,      // Soûl : l'image d'un héros tangue un peu ; un ennemi titube et rate des coups (ArcSoulCore)
 	MAX UMETA(Hidden)
 };
 
@@ -86,7 +87,9 @@ enum class EArcForm : uint8
 	Echo,        // rejoue le dernier sort d'un allié, en plus faible
 	Hook,        // harpon : ramène un ennemi, ou tire le lanceur vers un boss
 	Stance,      // quelques secondes où le lanceur se bat autrement (représailles, arme bénie)
-	Spirit       // petit compagnon qui suit le lanceur, soigne et tire tout seul
+	Spirit,      // petit compagnon qui suit le lanceur, soigne et tire tout seul
+	Bomb,        // bâton de dynamite lancé au réticule (ArcPetard)
+	Noon         // une balle pour chaque ennemi visible autour de soi
 };
 
 UENUM()

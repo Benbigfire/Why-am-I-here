@@ -59,7 +59,7 @@ public:
 	bool ToggleBag(AArcHero* H);
 	/** Faux s'il n'était pas ouvert. */
 	bool CloseBag();
-	bool IsBagOpen() const { return Bag.bOpen; }
+	bool IsBagOpen() const { return Satchel.bOpen; }
 	void MoveBag(int32 Tabs, int32 Rows);
 	/** Le bouton de la page : suivre cette quête, ouvrir la table. */
 	void UseBag();
@@ -129,7 +129,7 @@ private:
 		int32 OverTab = INDEX_NONE, OverRow = INDEX_NONE; // sous la souris
 		bool bOverUse = false, bOverOut = false;
 	};
-	FBag Bag;
+	FBag Satchel;
 	TArray<FString> BagRows(TArray<FName>& OutIds) const;
 	void DrawBag(AArcHero* H, bool bChoosing);
 	/** Rend ce que fait le bouton. */
@@ -146,6 +146,9 @@ private:
 	void DrawBuild(const AArcHero* H);
 	/** Dynamite à renvoyer : la touche, et où elle ira. Coups reçus par le coffre-fort. ArcHUDDynamite.cpp. */
 	void DrawDynamites(const TArray<AArcHero*>& Heroes);
+	/** Bagarre du saloon : ce que ferait la touche (ramasser, lancer, tirer) et le chemin. ArcHUDBagarre.cpp. */
+	void DrawBricoles(const TArray<AArcHero*>& Heroes);
+	TMap<TWeakObjectPtr<const AArcHero>, double> HeldSince; // l'étiquette « Lancer » ne reste que le temps de l'apprendre
 	struct FLootTag { TWeakObjectPtr<const AActor> Item; int32 Side = -1; FVector2D Shift = FVector2D::ZeroVector; float Fade = 1.f; }; // Shift : écart avec la place « au-dessus »
 	TMap<TWeakObjectPtr<const AArcHero>, FLootTag> LootTags;
 	void DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt);
@@ -204,6 +207,8 @@ private:
 	void Piece(const TCHAR* Name, float X, float Y, float W, float H, const FLinearColor& C = FLinearColor::White, float V0 = 0.f, float V1 = 1.f);
 	void Fill(float X, float Y, float W, float H, float Pct, const FLinearColor& C);
 	FVector2D Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align = 0.f, bool bOutline = false, float MaxW = 0.f, bool bLight = false);
+	/** Largeur d'un texte de Say, en gras ou dans la police du menu. */
+	float TextWidth(const FString& S, float Px) const;
 	float Paragraph(const FString& S, float CenterX, float Y, float W, float Px, const FLinearColor& C, int32 MaxLines, float Align);
 	void Icon(FName Name, float Cx, float Cy, float Size, const FLinearColor& Fallback, float Alpha = 1.f);
 	void Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FLinearColor& C);
@@ -232,6 +237,10 @@ private:
 	static FString BossStateLine(const class AArcCharacterBase& Boss);
 	void LoadBossImages(ArcBossBar::ETheme Theme);
 	void DrawIntro(class AArcIntro* Intro);
+	/** Cinématiques : ArcHUDCine.cpp. */
+	void DrawCine(const class AArcCine& Cine);
+	void DrawSceneLine(const struct FArcSceneText& T, float Age, float Bottom);
+	void DrawNameCard(const struct FArcSceneText& T, float Age);
 	/** Entre la tour et le désert : paupières, voile, phrases. Rien d'autre à l'écran. */
 	void DrawEntremonde(const class AArcEntremonde& E);
 	void DrawMap(AArcHero* Me);

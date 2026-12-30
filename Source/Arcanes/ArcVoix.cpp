@@ -304,6 +304,7 @@ namespace ArcVoix
 		static const FSpell Spells[] =
 		{
 			{ TEXT("poings"), TEXT("coup") }, { TEXT("epaule"), TEXT("charge") }, { TEXT("moulinet"), TEXT("tourbillon") },
+			{ TEXT("coup_bouteille"), TEXT("masse") }, { TEXT("coup_verre"), TEXT("coup") }, { TEXT("coup_baguette"), TEXT("lance_lourd") }, { TEXT("coup_boule"), TEXT("coup") },
 			// les armes fabriquées (ArcForge)
 			{ TEXT("forge_epee"), TEXT("epee") }, { TEXT("forge_marteau"), TEXT("masse") }, { TEXT("forge_lance"), TEXT("epee") }, { TEXT("forge_hache"), TEXT("epee") }, { TEXT("forge_arc"), TEXT("arc") }, { TEXT("forge_bouclier"), TEXT("coup") },
 			{ TEXT("forge_arbalete"), TEXT("arc") }, { TEXT("forge_lancepierre"), TEXT("arc") }, { TEXT("forge_baton"), TEXT("trait") }, { TEXT("forge_poings"), TEXT("coup") }, { TEXT("forge_pioche"), TEXT("masse") }, { TEXT("forge_truc"), TEXT("coup") },
@@ -311,10 +312,12 @@ namespace ArcVoix
 			{ TEXT("bond"), TEXT("charge") }, { TEXT("harpon"), TEXT("lance_lourd") }, { TEXT("represailles"), TEXT("cri_guerre") }, { TEXT("coup_de_grace"), TEXT("epee") },
 			{ TEXT("trait"), TEXT("trait") }, { TEXT("chaine"), nullptr }, { TEXT("orage"), TEXT("orage") }, { TEXT("boule_feu"), TEXT("feu_lance") }, { TEXT("pas_foudre"), TEXT("eclair") },
 			{ TEXT("masse"), TEXT("masse") }, { TEXT("vague"), TEXT("vague") }, { TEXT("priere"), TEXT("soin") }, { TEXT("marteau_sacre"), TEXT("sacre") }, { TEXT("sanctuaire"), TEXT("soin") },
-			{ TEXT("surf"), TEXT("vague") }, { TEXT("bulles"), TEXT("vague") }, { TEXT("ange"), TEXT("sacre") }, { TEXT("arme_benie"), TEXT("sacre") },
+			{ TEXT("surf"), TEXT("vague") }, { TEXT("bulles"), TEXT("vague") }, { TEXT("ange"), TEXT("sacre") }, { TEXT("arme_benie"), TEXT("sacre") }, { TEXT("vin_messe"), TEXT("huile") },
 			{ TEXT("tir"), TEXT("arc") }, { TEXT("givre"), TEXT("givre") }, { TEXT("explosive"), TEXT("arc") }, { TEXT("huile"), TEXT("huile") }, { TEXT("pluie"), TEXT("pluie_fleches") },
 			{ TEXT("drain"), TEXT("drain") }, { TEXT("relever"), TEXT("relever") }, { TEXT("lance_sang"), TEXT("sang") }, { TEXT("mare_sang"), TEXT("sang") }, { TEXT("sacrifice"), TEXT("sacrifice") },
 			{ TEXT("morsure"), TEXT("morsure") }, { TEXT("vol_livre"), TEXT("livre_vol") }, { TEXT("festin"), TEXT("festin") },
+			{ TEXT("revolver"), TEXT("revolver") }, { TEXT("akimbo"), TEXT("revolver") }, { TEXT("barillet"), TEXT("revolver") }, { TEXT("ricochet"), TEXT("revolver") }, { TEXT("midi_pile"), TEXT("tromblon") },
+			{ TEXT("tromblon"), TEXT("tromblon") }, { TEXT("recul"), TEXT("tromblon") }, { TEXT("dynamite"), TEXT("lance_lourd") }, { TEXT("lasso"), TEXT("lance_lourd") },
 			{ TEXT("tentacules"), TEXT("tentacule_sort") }, { TEXT("souffle"), TEXT("dragon_feu") }, { TEXT("glas"), TEXT("givre") }, { TEXT("tonnerre"), nullptr }, // les éclairs font déjà leur bruit (MulticastBeam)
 		};
 		for (const FSpell& S : Spells)

@@ -83,6 +83,7 @@ def corps(nom,pal,peau,poil,jambes='pantalon',mains=((-.40,-.10,.38),(.42,-.12,.
     if nez: y=surf(S,0,-.045); sph((0,y-nez[1]*.55,-.045),nez,uni(PEAU['rouge'] if peau=='rose' else PEAU[peau]),h,seg=20)
     for s in(-1,1): sph((s*.278,.01,-.01),(.035,.05,.062),q,h,seg=14)
     with palette(**dict(pal,cuir=PEAU[peau],**({'manteau':manches} if manches else {}))):
+        tube([(-.20,0,.555),(-.10,0,.585),(.10,0,.585),(.20,0,.555)],[.095,.10,.10,.095],c('manteau',.9),t)   # les épaules, sous les bras
         bras_(r,'handL',(-.215*gros,0,.565),mains[0]); m=bras_(r,'handR',(.215*gros,0,.565),mains[1])
     rot(h,*tete); r['base']=(0,0,0); r['chap']=[0,0,0]; return r,t,h,m
 def calot(h,m,R=1.045,bas=.05,recul=.03,inc=-14,**k):
@@ -195,4 +196,87 @@ def citoyen_barman(**k):
         for s in(-1,1): tube([(s*.265,.03,.06),(s*.285,-.03,-.02),(s*.27,-.09,-.10)],[.05,.045,.015],n,h)
         w=empty('weapon',m,(0,-.02,0),(0,0,0)); r['weapon']=w; g=uni('#a9c4c4',.25); lathe([(.0005,0),(.075,0),(.085,.02),(.095,.19),(.082,.19),(.072,.04),(.0005,.04)],g,w,loc=(0,-.05,.03)); lathe([(.0005,0),(.075,0),(.08,.09),(.0005,.09)],uni('#c98a3a'),w,loc=(0,-.05,.055)); sph((.02,-.05,.16),(.085,.085,.04),uni('#efe6d2'),w)
         k_=r['main_handL']; surface(lambda u,v:((u-.5)*.20+.02*math.sin(v*6),-.09-.02*math.sin(v*5),.03-.34*v),5,8,uni('#b9c4cc'),k_,th=.028,ferme=False,wob=.012)
+    return r
+# ---------------------------------------------------------------- les passants de la ville
+def tablier(t,m,R=.262,z0=.40,z1=.16,ouv=70):
+    def f(u,v): a=math.radians(-90-ouv+2*ouv*u); return ((R+.03*v)*math.cos(a),(R+.03*v)*math.sin(a),z0+(z1-z0)*v)
+    surface(f,24,6,m,t,th=.028,ferme=False); torus((0,0,z0),R-.006,.028,m,t)
+def jupe(t,m,bas=.09,R=.39): lathe([(.0005,bas),(R-.04,bas-.005),(R,bas+.025),(R-.02,.18),(.32,.27),(.235,.35),(.205,.41),(.22,.50),(.18,.59),(.12,.65),(.0005,.67)],m,t,wob=.012)
+def noeud_cou(t,m,z=.60,y=-.225):
+    for s in(-1,1): e=empty('noeud',t,(0,y,z),(0,s*90,0)); lathe([(.0005,0),(.3,.1),(1,.8),(.9,1),(.0005,1)],m,e,scale=(.05,.028,.10),seg=16)
+def lunettes(h,m,dx=.1,z=.03,R=.085):
+    for s in(-1,1): torus((s*dx,surf(S,s*dx,z)-.055,z),R,.016,m,h,rot=(82,0,s*14))
+    tube([(-.03,-.315,.05),(0,-.325,.06),(.03,-.315,.05)],.014,m,h)
+def outil(m,rot_=(0,0,0)): return empty('weapon',m,(0,-.02,0),rot_)
+def citoyen_fermier(**k):
+    """le fermier : salopette, chapeau de paille où une carotte a pris racine, et sa fourche"""
+    pal=dict(manteau='#c97b4a',ombre='#56708c',chapeau='#e0bf6c',clair='#a4483a',cuir='#5a3a2a',boucle=LAITON,acier='#8a95a6')
+    r,t,h,m=corps('fermier',pal,'rouge','#b98a3e',gros=1.08,mains=((-.42,-.10,.36),(.44,-.18,.42)),yeux=dict(rx=.066,rz=.08,mw=.09,mz=-.17,mcol=uni('#8e3a34')),nez=(.06,.065,.052))
+    with palette(**pal):
+        q=uni('#56708c'); buste(t,uni('#c97b4a'),.24); lathe([(.2,.19),(.255,.26),(.268,.36),(.26,.41),(.24,.41),(.0005,.40)],q,t,wob=.01)
+        box((0,-.245,.475),(.24,.045,.19),q,t,rot=(-8,0,0),bevel=.03)
+        for s in(-1,1): tube([(s*.10,-.25,.54),(s*.12,-.14,.635),(s*.11,.05,.65),(s*.09,.21,.52),(s*.06,.245,.40)],.028,q,t); sph((s*.10,-.272,.535),(.026,.018,.026),uni(LAITON,.4),t,seg=10)
+        calot(h,uni('#b98a3e'),bas=-.10,R=1.05); tube([(.05,-.28,-.165),(.13,-.37,-.18),(.22,-.42,-.12)],[.012,.012,.02],uni('#d9b24e'),h)
+        e=poser(h,-14,6); r['chapeau']=e; q=c('chapeau'); bord(e,.25,.56,q,.04,.10,-.07,wob=.03); calotte(e,.275,.30,q,pince=0.); torus((0,0,.045),.283,.032,c('clair'),e,scale=(1,1.08,.95))
+        g=empty('carotte',e,(.02,.02,.30),(0,10,0)); lathe([(.0005,-.04),(.06,-.02),(.065,.06),(.0005,.09)],uni('#d9702e'),g,seg=14)
+        for i in(-1,0,1): tube([(0,0,.07),(i*.05,0,.16),(i*.10,.01,.22)],[.018,.028,.01],uni('#6f8a45'),g)
+        w=outil(m,(6,0,0)); r['weapon']=w; f=c('acier',.4); tube([(0,0,-.42),(0,0,.42)],.026,uni('#8a5a38'),w); tube([(-.12,0,.50),(-.10,0,.43),(.10,0,.43),(.12,0,.50)],.022,f,w); [tube([(x,0,.44),(x,-.02,.58),(x,-.05,.70)],[.02,.018,.006],f,w) for x in(-.12,0,.12)]
+    return r
+def citoyenne_vachere(**k):
+    """la vachère : gilet de cuir à franges, deux tresses rousses, son lasso ; elle dompte surtout les chaises"""
+    pal=dict(manteau='#4f7f86',ombre='#7a4a34',chapeau='#a4583f',clair='#e2d6bc',cuir='#6a4030',boucle=LAITON)
+    r,t,h,m=corps('vachere',pal,'brun','#7a3420',gros=.95,mains=((-.40,-.10,.40),(.42,-.22,.44)),yeux=dict(rx=.07,rz=.09,mw=.08,mz=-.155,mcol=uni('#8e3a34')),sourcil=(.12,.065,.02),nez=(.036,.042,.034))
+    with palette(**pal):
+        q=uni('#7a3420'); buste(t,c('manteau'),.225); collet(t,uni('#a86a3c',.7),z1=.36,R0=.16,R1=.31,frange=.08,ouv=36); foulard_cou(t,uni('#d9a93e')); torus((0,0,.30),.232,.034,c('cuir'),t); box((0,-.245,.30),(.13,.04,.10),uni(LAITON,.4),t,bevel=.02)
+        calot(h,q,R=1.07,bas=-.12,inc=-22)
+        for s in(-1,1):
+            [sph((s*(.275+.012*i),-.06-.03*i,-.12-.085*i),(.062-.004*i,.06-.004*i,.06),q,h,wob=.01,seg=16) for i in range(4)]; sph((s*.32,-.18,-.43),(.05,.045,.035),uni('#d9a93e'),h,seg=12); sph((s*.325,-.20,-.49),(.045,.04,.05),q,h,seg=12)
+        e=poser(h,-15,-5); r['chapeau']=e; q=c('chapeau'); bord(e,.25,.56,q,.20,.10,-.05); calotte(e,.28,.40,q,pince=.10); torus((0,0,.045),.288,.034,c('clair'),e,scale=(1,1.08,.95))
+        w=outil(m); r['weapon']=w; n=uni('#d9b57a'); [torus((0,-.02,-.13+.012*i),.155-.008*i,.024,n,w,rot=(80+7*i,8*i,0)) for i in range(3)]
+    return r
+def citoyen_croquemort(**k):
+    """le croque-mort : tout en noir, une marguerite au chapeau ; il prend vos mesures, au cas où"""
+    pal=dict(manteau='#4a4552',ombre='#33303c',chapeau='#33303c',clair='#e6e0d4',cuir='#2a2630',boucle='#c9a24e')
+    r,t,h,m=corps('croquemort',pal,'mat','#33303c',gros=.88,mains=((-.36,-.24,.44),(.36,-.26,.44)),yeux=dict(rx=.064,rz=.07,mw=.05,mz=-.19),sourcil=(.13,.075,.022),nez=(.036,.075,.046))
+    with palette(**pal):
+        buste(t,uni('#e6e0d4'),.22)
+        def pan(u,v):
+            a=math.radians(-90+20+(360-40)*u); R=.165+.17*(1-v)**.8; return (R*math.cos(a),R*.96*math.sin(a),.645-.50*(1-v))
+        surface(pan,36,8,c('manteau'),t,th=.036,ferme=False,wob=.01); torus((0,0,.60),.165,.045,c('ombre'),t); noeud_cou(t,uni('#33303c')); boutons(t,uni('#c9a24e'),2,.25)
+        q=uni('#33303c'); calot(h,q,bas=-.02); [tube([(s*.265,.0,.06),(s*.29,-.04,-.06),(s*.27,-.10,-.17)],[.045,.055,.02],q,h) for s in(-1,1)]
+        e=poser(h,-12,4); r['chapeau']=e; q=c('chapeau'); bord(e,.24,.42,q,.05,.03,.0); lathe([(.255,0),(.24,.14),(.235,.34),(.25,.52),(.24,.56),(.0005,.55)],q,e,wob=.01); torus((0,0,.055),.262,.036,uni('#7a6a86'),e)
+        g=empty('fleur',e,(.13,-.255,.16),(-10,0,24)); [sph((.055*math.cos(i*1.2566),0,.055*math.sin(i*1.2566)),(.042,.02,.042),uni('#f6efe0'),g,seg=12) for i in range(5)]; sph((0,-.02,0),(.035,.024,.035),uni('#e8b23a'),g,seg=12)
+        w=outil(m); r['weapon']=w; y=uni('#e8c65a'); lathe([(.0005,-.035),(.075,-.035),(.08,0),(.075,.035),(.0005,.035)],uni('#a4583f'),w,loc=(0,-.03,.02),rot=(90,0,0)); surface(lambda u,v:((u-.5)*.055+.03*math.sin(v*5),-.09-.03*math.sin(v*3),.0-.40*v),3,10,y,w,th=.016,ferme=False)
+    return r
+def citoyenne_mamie(**k):
+    """la grand-mère : chignon, lunettes, châle, et un rouleau à pâtisserie dont tout le village a peur"""
+    pal=dict(manteau='#8a5f7c',ombre='#e2d6bc',chapeau='#e6e0d4',clair='#e2d6bc',cuir='#5a3a2a',boucle='#c9a24e')
+    r,t,h,m=corps('mamie',pal,'rose','#d8d2c8',jambes=None,mains=((-.38,-.16,.40),(.40,-.22,.46)),yeux=dict(rx=.055,rz=.066,mw=.07,mz=-.165,mcol=uni('#8e3a34')),sourcil=(.13,.06,.02),nez=(.04,.05,.036))
+    with palette(**pal):
+        jupe(t,c('manteau')); torus((0,0,.105),.385,.03,uni('#6d4a62'),t,wob=.012); tablier(t,uni('#efe6d2'),.25,.40,.14,48); collet(t,uni('#6f8a86'),z1=.40,R0=.15,R1=.30,frange=.06,ouv=20); sph((0,-.24,.56),(.04,.025,.04),uni(LAITON,.4),t,seg=12)
+        q=uni('#d8d2c8'); calot(h,q,R=1.08,bas=-.02,inc=-20); e=empty('chapeau',h,(0,.05,.28),(-6,0,0)); r['chapeau']=e; sph((0,.02,.06),(.155,.15,.13),q,e,wob=.015); torus((0,.02,-.02),.12,.03,uni('#a4483a'),e); tube([(-.24,.03,.10),(.24,.0,.04)],.014,uni('#c9a24e'),e); [sph((s*.24,.015-.015*-s,.07-.03*s),(.028,.028,.028),uni('#a4483a'),e,seg=10) for s in(-1,1)]
+        lunettes(h,uni(LAITON,.4),z=.03,R=.08); w=outil(m,(12,0,0)); r['weapon']=w; b_=uni('#d9b57a'); lathe([(.0005,-.05),(.065,-.045),(.072,0),(.072,.30),(.065,.345),(.0005,.35)],b_,w,loc=(0,0,.10)); [lathe([(.0005,0),(.028,.0),(.033,.05),(.024,.11),(.0005,.12)],uni('#a4583f'),w,loc=(0,0,z)) for z in(-.05,.44)]
+    return r
+def citoyen_cuisinier(**k):
+    """le cuisinier du saloon : une toque trop haute, une louche, et une souris qui goûte tout avant lui"""
+    pal=dict(manteau='#efe6d2',ombre='#6a7486',chapeau='#f6efe0',clair='#a4483a',cuir='#4a3128',boucle='#c9a24e',acier='#8a95a6')
+    r,t,h,m=corps('cuisinier',pal,'rouge','#33272a',gros=1.24,mains=((-.42,-.14,.40),(.40,-.28,.46)),yeux=dict(rx=.058,rz=.072,mz=-.2,mw=.05),sourcil=(.115,.07,.03),nez=(.058,.06,.05))
+    with palette(**pal):
+        buste(t,uni('#efe6d2'),.255); tablier(t,uni('#b9c4cc'),.272,.42,.14); foulard_cou(t,uni('#a4483a'))
+        for s in(-1,1): [sph((s*.075,-.25+.02*(i==0),.555-.065*i),(.022,.014,.022),uni('#6a7486'),t,seg=10) for i in range(2)]
+        n=uni('#33272a'); moustache(h,-.29,-.115,.85,-.75,n); calot(h,n,bas=-.02)
+        e=poser(h,-10,-7); r['chapeau']=e; q=c('chapeau'); lathe([(.27,-.02),(.275,.0),(.265,.17),(.25,.18),(.0005,.17)],q,e); [sph((.17*math.cos(i*1.0472),.17*math.sin(i*1.0472),.30),(.15,.15,.16),q,e,wob=.012,seg=18) for i in range(6)]; sph((0,0,.38),(.20,.20,.13),q,e,wob=.012)
+        g=empty('souris',e,(.12,-.16,.47),(0,0,20)); u=uni('#9a8f98'); sph((0,.02,0),(.07,.09,.065),u,g,seg=16); sph((0,-.07,.045),(.05,.055,.048),u,g,seg=14); [sph((s*.045,-.055,.095),(.035,.014,.035),uni('#d9a0a0'),g,seg=12) for s in(-1,1)]; [sph((s*.022,-.115,.06),(.01,.008,.013),uni(ENCRE),g,seg=8) for s in(-1,1)]; tube([(0,.10,.0),(.05,.17,.03),(.02,.22,.09)],[.014,.012,.006],uni('#d9a0a0'),g)
+        w=outil(m,(10,0,0)); r['weapon']=w; f=c('acier',.4); tube([(0,0,-.10),(0,0,.40)],.022,f,w); lathe([(.0005,-.07),(.07,-.05),(.10,.02),(.085,.02),(.06,-.03),(.0005,-.045)],f,w,loc=(0,-.09,.42),rot=(-20,0,0)); sph((0,-.09,.425),(.08,.08,.025),uni('#c98a3a'),w)
+    return r
+def citoyen_gamin(**k):
+    """le gamin : une étoile de shérif en bois, un lance-pierre, une dent en moins"""
+    pal=dict(manteau='#d9a93e',ombre='#5f7068',chapeau='#8a5330',clair='#a4483a',cuir='#6a4630',boucle='#c9a24e')
+    r,t,h,m=corps('gamin',pal,'rose','#8a4a2c',gros=.86,mains=((-.38,-.10,.40),(.40,-.22,.46)),yeux=dict(rx=.082,rz=.10,z=.02,mw=.10,mz=-.165,mcol=uni('#8e3a34')),sourcil=(.12,.055,.022),nez=(.032,.036,.03))
+    with palette(**pal):
+        buste(t,c('manteau'),.22); [tube([(s*.11,-.215,.34),(s*.115,-.205,.50),(s*.11,-.11,.625),(s*.10,.05,.645),(s*.05,.225,.38)],.024,c('clair'),t) for s in(-1,1)]; lathe([(.2,.19),(.235,.26),(.24,.33),(.225,.35),(.0005,.34)],c('ombre'),t)
+        etoile(t,.13,uni('#b98a54'),(.10,-.265,.45),(-20,0,14),.034); q=uni('#8a4a2c'); calot(h,q,R=1.08,bas=-.08,inc=-20)
+        for i,x in enumerate((-.12,-.03,.07,.15)): tube([(x,-.16,.20),(x*1.15,-.255,.155),(x*1.2+.02,-.285,.10)],[.04,.045,.012],q,h)
+        e=poser(h,-20,12,.17,.05); r['chapeau']=e; q=c('chapeau'); lathe([(.265,-.01),(.285,.03),(.27,.13),(.17,.20),(.0005,.21)],q,e,wob=.012); sph((0,-.24,.025),(.19,.14,.025),q,e); sph((0,0,.215),(.035,.035,.025),c('clair'),e,seg=12)
+        sph((.045,-.282,-.135),(.022,.012,.028),uni('#f6efe0'),h,seg=10); w=outil(m,(8,0,0)); r['weapon']=w; b_=uni('#8a5a38'); tube([(0,0,-.10),(0,0,.12)],.028,b_,w); [tube([(0,0,.11),(s*.07,0,.17),(s*.085,0,.27)],[.028,.026,.022],b_,w) for s in(-1,1)]; tube([(-.085,0,.255),(0,.09,.22),(.085,0,.255)],.012,uni('#a4483a'),w)
     return r

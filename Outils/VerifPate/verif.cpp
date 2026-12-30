@@ -105,7 +105,29 @@ int main(int argc, char** argv)
 		if (Done != 1 || !K.bDone || (!bAll && (L.Part(Num) > 0 || L.bDone))) Check(false, "construction de " + std::to_string(Num));
 		if (Num == 4 && Dt < 0.05f) Check(true, "quatre boules : " + std::to_string(T).substr(0, 4) + " s ; relache, le tas se refait");
 	}
-	W.Num = 6;
+	for (const FWorkSpot& S : Works)
+	{
+		const ArcMap::FPassage* K = nullptr;
+		for (const auto& P : M.Passages) if (P.Kind == ArcMap::EPassage::Pont && P.Id == S.Id && !std::strcmp(M.Quarters[P.Quarter].Id, S.Quarter)) K = &P;
+		Check(K != nullptr, std::string("un passage attend le tas : ") + S.Quarter);
+		if (!K) continue;
+		const FWork Real{ { K->A.X, K->A.Y, M.ReliefAt(K->A.X, K->A.Y) + 8 }, { K->B.X, K->B.Y, M.ReliefAt(K->B.X, K->B.Y) + 8 }, { S.X, S.Y, M.ReliefAt(S.X, S.Y) }, K->Half, {}, S.Num };
+		W = Real;
+		const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, Len = std::hypot(Dx, Dy);
+		int Open = 0, N = 0; float Over = -1e9f;
+		for (float T = 0; T <= Len; T += 5) for (float Y = -W.Half; Y <= W.Half; Y += 5)
+		{
+			const float X0 = W.A.X + Dx / Len * T - Dy / Len * Y, Y0 = W.A.Y + Dy / Len * T + Dx / Len * Y; bool c = false;
+			for (int i = 0; i < W.Num; ++i) for (int j = 0; j < Bits; ++j) { const FLump L = Bit(W, i, j, 1, 0); const float A = L.Yaw / 57.29578f, U = X0 - L.P.X, V = Y0 - L.P.Y; c |= std::pow((U * std::cos(A) + V * std::sin(A)) / L.R.X, 2) + std::pow((V * std::cos(A) - U * std::sin(A)) / L.R.Y, 2) < 1; }
+			Open += !c; ++N; Over = std::max(Over, M.ReliefAt(X0, Y0) - (W.A.Z + (W.B.Z - W.A.Z) * T / Len));
+		}
+		Check(100.f * Open / N < 12 && Over < 25, "pont du ravin : " + std::to_string(int(Len)) + " cm, " + std::to_string(int(100.f * Open / N)) + " % de jour, le sol depasse de " + std::to_string(int(Over)) + " cm au plus");
+		const ArcMap::FPt Mid{ (K->A.X + K->B.X) / 2, (K->A.Y + K->B.Y) / 2 };
+		ArcMap::FMap Built = M; Built.Passages[size_t(K - M.Passages.data())].bOpen = true;
+		bool bCross = true; for (float T = 0; T <= Len; T += 20) bCross &= Built.Free(K->A.X + Dx / Len * T, K->A.Y + Dy / Len * T, 60);
+		Check(!M.Free(Mid.X, Mid.Y, 45) && bCross && M.Free(S.X, S.Y, 60), "ferme sans pont, libre d'un bout a l'autre avec ; la place du tas est libre");
+	}
+	W = FWork{}; W.A = { -250, 0, 0 }; W.B = { 250, 0, 0 }; W.Pile = { -420, -120, 0 };
 	for (int Pass = 0; Pass < 2; ++Pass)
 	{
 		W.Num = Pass ? 6 : 4;

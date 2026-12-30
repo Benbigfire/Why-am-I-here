@@ -357,6 +357,7 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 		const ArcTable::FMesh Mesh = ArcTable::Melt(W.Ps, 0.085);
 		Skin = BuildMesh(this, Mesh);
 		SkinLeft = bFists ? BuildMesh(this, Mesh, true) : nullptr;
+		SkinScale = float(ArcTable::Fit(Mesh, W.Form));
 		SkinOf = Serial;
 	}
 	if (!Skin) return Out; // il garde l'arme de sa classe plutôt que rien
@@ -389,6 +390,7 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 		P->SetReceivesDecals(false);
 		P->SetupAttachment(Under);
 		P->SetRelativeRotation(FRotator(0.f, Turn, 0.f));
+		P->SetRelativeScale3D(FVector(SkinScale));
 		P->SetMaterial(0, OutMID);
 		P->RegisterComponent();
 		Out.Add(P);

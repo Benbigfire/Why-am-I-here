@@ -41,6 +41,7 @@ struct FFight
 	std::vector<FFoe> Foes; std::vector<FShot> Shots; std::vector<FGround> Ground; std::vector<FLater> Later;
 	P2 Me; float T = 0, Hurt = 0, Frenzy = 0, Shield = 0, Res = 120, Busy = 0, Ready[5] = {}, Extra[5] = {}; int Miss[5] = {}, Oil = 0, Depth = 0;
 	const FArcAbility* Cur = nullptr;
+	float Drunk = 0; FArcAbility Wine; // AArcHero::Drink
 	FArcAbility Stance; float StanceLeft = 0, Stored = 0; // ArcPerks::StartStance
 	struct FAnge { FArcAbility A; float Left, Next; }; std::vector<FAnge> Anges; // AArcAnge
 
@@ -69,7 +70,7 @@ struct FFight
 	void Raw(int I, float D, EArcElement E, bool bHeavy = false, float Stun = 0, float Bleed = 0, float Mark = 0)
 	{
 		FFoe& F = Foes[I]; if (!F.Alive()) return;
-		float M = Kit.DamageMul * (Frenzy > 0 ? 1.35f : 1);
+		float M = Kit.DamageMul * (Frenzy > 0 ? 1.35f : 1) * (Drunk > 0 ? ArcData::DrunkPower(Wine.Perk.Drunk) : 1);
 		if (F.Mark > 0) M *= 1.3f;
 		if (bHeavy && F.Frozen > 0) { M *= 1.8f; F.Frozen = 0; }
 		if (E == EArcElement::Lightning && F.Wet > 0) M *= 1.5f;
@@ -88,6 +89,7 @@ struct FFight
 	void Killed(int I)
 	{
 		if (Life > 0 && Dead.size() < 16) Dead.push_back(Foes[I]);
+		if (Drunk > 0) Drunk = std::max(Drunk, std::min(Drunk + Wine.Perk.DrunkKill, ArcJeu::DrunkTime));
 		if (Cur && Cur->Perk.bKillReady) { const int K = SlotOf(Cur->Id); if (K > 0) Ready[K] = T; }
 		if (Cur && Cur->Perk.KillLife > 0) Heal(Cur->Perk.KillLife * Life);
 		if (Frenzy > 0) for (auto& A : Kit.Abilities) if (A.Perk.FrenzyKill > 0) Frenzy = std::min(8.f, Frenzy + A.Perk.FrenzyKill);
@@ -189,11 +191,11 @@ struct FFight
 	void Charge(const FArcAbility& A, int Slot) { if (A.Perk.Charges > 1) { if (Extra[Slot] <= 0 || T - Extra[Slot] > A.Cooldown) { Extra[Slot] = T; Ready[Slot] = T + 0.25f; } else Extra[Slot] = 0; } }
 	void Cast(int Slot, int Target)
 	{
-		const FArcAbility A = Kit.Abilities[Slot]; Cur = &A; const P2 At = Foes[Target].At, Dir = (At - Me).Unit(), From = Me;
+		FArcAbility A = Kit.Abilities[Slot]; if (Drunk > 0) { A.Heal *= ArcJeu::DrunkHeal; A.SelfHeal *= ArcJeu::DrunkHeal; } Cur = &A; const P2 At = Foes[Target].At, Dir = (At - Me).Unit(), From = Me;
 		switch (A.Form)
 		{
 		case EArcForm::Melee: Cone(A, Dir, A.Range + 80, 1, false); Heal(A.SelfHeal); if (Slot == 0 && StanceLeft > 0 && Stance.Perk.bBless) { FArcAbility B = Stance; B.Heal = 0; Nova(B, Me + Dir * (A.Range * 0.6f)); Heal(Stance.Heal); Cur = &A; } for (int i = 1; i < A.Hits; ++i) Later.push_back({ T + 0.22f * i, [this, A, Dir] { Cur = &A; Cone(A, Dir, A.Range, 1, false); Cur = nullptr; } }); break;
-		case EArcForm::Stance: Stance = A; StanceLeft = A.SelfStatusDur; Stored = 0; if (A.SelfStatus == EArcStatus::Shielded) Shield = std::max(Shield, A.SelfStatusDur); break;
+		case EArcForm::Stance: if (A.Perk.Drunk > 0) { Drunk = ArcJeu::DrunkTime; Wine = A; if (A.Damage > 0) Cone(A, Dir, A.Range, 1, false); break; } Stance = A; StanceLeft = A.SelfStatusDur; Stored = 0; if (A.SelfStatus == EArcStatus::Shielded) Shield = std::max(Shield, A.SelfStatusDur); break;
 		case EArcForm::Spirit: Anges.clear(); for (int i = 0; i < std::max(1, A.Count); ++i) Anges.push_back({ A, A.ZoneDuration, 0.5f + A.Perk.SpiritEvery * i / std::max(1, A.Count) }); break;
 		case EArcForm::Leap: Me = Me + Dir * std::min(A.Range, (At - Me).Len()); Later.push_back({ T + 0.5f, [this, A] { Nova(A, Me); Leave(A, Me); } }); Charge(A, Slot); break;
 		case EArcForm::Hook:
@@ -380,14 +382,14 @@ struct FFight
 		{
 			bool bAny = false; for (auto& F : Foes) bAny |= F.Alive(); if (!bAny) break;
 			for (size_t i = 0; i < Later.size(); ++i) if (Later[i].At <= T) { auto Do = Later[i].Do; Later.erase(Later.begin() + i); --i; Do(); }
-			Frenzy -= Dt; Shield -= Dt; Busy -= Dt; Res = std::min(120.f, Res + Regen * Dt);
+			Drunk -= Dt; Frenzy -= Dt; Shield -= Dt; Busy -= Dt; Res = std::min(120.f, Res + Regen * Dt);
 			auto By = Near(Me, 1e6f); if (By.empty()) break; int Close = By[0]; P2 D = Foes[Close].At - Me; float L = D.Len();
 			// le héros de mêlée va au contact, les autres gardent leurs distances en tournant
 			if (bMelee ? L > 200 : L > 900) Me = Me + D.Unit() * ((Busy > 0 ? 0.4f : 1) * 580 * Dt); else if (!bMelee && L < 500) Me = Me + Turned(D.Unit() * -1, 50) * ((Busy > 0 ? 0.4f : 1) * 580 * Dt);
 			if (Busy <= 0) for (int k : { 1, 2, 3, 0 })
 			{
 				const FArcAbility& A = Kit.Abilities[k]; if (!A.IsValid() || Ready[k] > T || (Life > 0 ? !Wants(A) : Res < A.Cost)) continue;
-				float Reach = A.Form == EArcForm::Nova || (A.Form == EArcForm::Stance && !A.Perk.bBless) ? A.Radius * 0.8f : A.Form == EArcForm::Stance ? Kit.Abilities[0].Range : A.Form == EArcForm::Projectile ? (A.Perk.bOrbit ? 420 : std::min(1400.f, A.Speed * A.Life)) : A.Form == EArcForm::Blink ? 350 : A.Form == EArcForm::Raise || A.Form == EArcForm::Sacrifice ? 1100 : A.Form == EArcForm::Fly ? 500 : A.Form == EArcForm::Heal ? (A.Damage > 0 ? 500 : 1e6f) : std::min(1400.f, A.Range);
+				float Reach = A.Form == EArcForm::Nova || (A.Form == EArcForm::Stance && !A.Perk.bBless && A.Perk.Drunk <= 0) ? A.Radius * 0.8f : A.Form == EArcForm::Stance ? Kit.Abilities[0].Range : A.Form == EArcForm::Projectile ? (A.Perk.bOrbit ? 420 : std::min(1400.f, A.Speed * A.Life)) : A.Form == EArcForm::Blink ? 350 : A.Form == EArcForm::Raise || A.Form == EArcForm::Sacrifice ? 1100 : A.Form == EArcForm::Fly ? 500 : A.Form == EArcForm::Heal ? (A.Damage > 0 ? 500 : 1e6f) : std::min(1400.f, A.Range);
 				if (A.Perk.bFollow) Reach = A.Radius; if (L > Reach) continue; if (A.Form == EArcForm::Heal && A.Damage <= 0 && Hurt < 40) continue;
 				if (Life > 0) { Hurt += A.LifeCost * Life; Gone += A.LifeCost * Life; } else Res -= A.Cost;
 				Ready[k] = T + A.Cooldown; Busy = A.GetWindup() + 0.08f; int Target = Close;
@@ -404,7 +406,7 @@ struct FFight
 				if (!bCan) continue; P2 To = Me - F.At; F.Next -= Dt; FServant* Prey = nullptr; // un serviteur sur le chemin prend le coup (FPrey.Shy)
 				for (FServant& S : Servants) if ((S.At - F.At).Len() + 180 < To.Len()) { To = S.At - F.At; Prey = &S; }
 				if (To.Len() > F.Range * 0.85f) F.At = F.At + To.Unit() * (F.Speed * (F.Chill > 0 ? 0.6f : 1) * Dt);
-				else if (F.Next <= 0) { F.Next = F.Cd; if (!F.bRanged || R(0, 1) < 0.45f) { if (Prey) Prey->Hp -= F.Dmg; else if (Fly <= 0 || F.bRanged) { const float D = F.Dmg * (Shield > 0 ? 0.5f : 1); Hurt += D; if (StanceLeft > 0) Stored += D * 0.5f; Gone = std::min(Gone + D * 0.33f, Life); } } }
+				else if (F.Next <= 0) { F.Next = F.Cd; if (!F.bRanged || R(0, 1) < 0.45f) { if (Prey) Prey->Hp -= F.Dmg; else if ((Fly <= 0 || F.bRanged) && !(Drunk > 0 && R(0, 1) < Wine.Perk.DrunkDodge)) { const float D = F.Dmg * (Shield > 0 ? 0.5f : 1); Hurt += D; if (StanceLeft > 0) Stored += D * 0.5f; Gone = std::min(Gone + D * 0.33f, Life); } } }
 			}
 			// ils ne se marchent pas dessus
 			for (size_t i = 0; i < Foes.size(); ++i) for (size_t j = i + 1; j < Foes.size(); ++j) if (Foes[i].Alive() && Foes[j].Alive()) { P2 X = Foes[i].At - Foes[j].At; float G = X.Len(); if (G < 75) { P2 U = X.Unit() * ((75 - G) * 0.3f); Foes[i].At = Foes[i].At + U; Foes[j].At = Foes[j].At - U; } }

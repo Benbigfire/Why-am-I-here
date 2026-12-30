@@ -6,6 +6,8 @@
 #include "ArcModel.h"
 #include "ArcTrainCore.h"
 #include "ArcTypes.h"
+#include "ArcVillage.h"
+#include "ArcVillageCore.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -59,6 +61,7 @@ void UArcGens::Village(AActor* Arena)
 {
 	UArcGens* G = Start(Arena);
 	if (!G) return;
+	G->BuildGates();
 	for (const ArcMap::FGuest& F : AArcArena::Plan().Guests)
 	{
 		FWho W;
@@ -68,8 +71,41 @@ void UArcGens::Village(AActor* Arena)
 		W.Yaw = F.Yaw;
 		W.Room = F.Room;
 		W.bLow = F.bLow;
+		W.Cell = F.Cell;
 		// accroché droit à l'arène : elle le range avec sa salle et le cache avec elle
 		G->Add(UTF8_TO_TCHAR(F.Model), Arena->GetRootComponent(), W);
+	}
+}
+
+void UArcGens::BuildGates()
+{
+	for (int32 k = 0; k < ArcVillage::Cells; ++k)
+	{
+		// la grille du modèle part de sa charnière vers -X : fermée, elle barre le passage le long de Y
+		USceneComponent* H = NewObject<USceneComponent>(GetOwner());
+		H->SetMobility(EComponentMobility::Movable);
+		H->SetupAttachment(GetOwner()->GetRootComponent());
+		H->SetRelativeLocationAndRotation(UArcVillage::CellSpot(k) + FVector(0.f, 62.f, 0.f), FRotator(0.f, 90.f, 0.f));
+		H->RegisterComponent();
+		if (UArcModel* M = UArcModel::Build(GetOwner(), H, TEXT("western_grille")))
+		{
+			Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
+			M->SetRelativeRotation(FRotator::ZeroRotator); // sans le quart de tour des personnages
+		}
+		Gates.Add(H);
+		GateOpen.Add(0.f);
+	}
+}
+
+void UArcGens::MoveGates(const AArcGameState& GS, float Dt)
+{
+	for (int32 k = 0; k < Gates.Num(); ++k)
+	{
+		const float Goal = (GS.VillageFree & (1 << k)) != 0 ? 1.f : 0.f;
+		if (GateOpen[k] == Goal) continue;
+		GateOpen[k] = FMath::FInterpConstantTo(GateOpen[k], Goal, Dt, 1.6f);
+		const float K = GateOpen[k], Rebound = 8.f * FMath::Sin(PI * FMath::Clamp((K - 0.75f) * 4.f, 0.f, 1.f)); // elle va un peu trop loin, puis revient
+		Gates[k]->SetRelativeRotation(FRotator(0.f, 90.f - 100.f * FMath::SmoothStep(0.f, 0.85f, K) - Rebound, 0.f));
 	}
 }
 
@@ -94,6 +130,7 @@ void UArcGens::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 	Time += DeltaTime;
 	const AArcGameState* GS = GetWorld()->GetGameState<AArcGameState>();
 	if (!GS) return;
+	MoveGates(*GS, DeltaTime);
 	for (int32 i = 0; i < People.Num(); ++i)
 	{
 		FWho& W = People[i];
@@ -110,13 +147,16 @@ void UArcGens::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if (!Near) continue;
 
 		const bool bDanger = W.Room >= 0 ? (GS->VillageDone & (1 << W.Room)) == 0 : GS->Phase == EArcPhase::Fight && !GS->TrainOrder.bStation;
-		W.Fear = FMath::FInterpConstantTo(W.Fear, bDanger ? 1.f : 0.f, DeltaTime, bDanger ? 4.f : 1.2f);
+		// au saloon, avant la bagarre, le barman et la chanteuse n'ont pas encore peur : eux aussi nous regardent, sans un geste
+		const bool bCalm = W.Room == ArcVillage::Saloon && GS->VillageScene != ArcVillage::SceneNone;
+		if (bCalm) { W.Fear = 0.f; W.Wave = WaveTime; }
+		else W.Fear = FMath::FInterpConstantTo(W.Fear, bDanger ? 1.f : 0.f, DeltaTime, bDanger ? 4.f : 1.2f);
 
 		FArcPose P;
 		P.Face = W.Fear > 0.5f ? EArcFace::Peur : EArcFace::Content;
-		// il sort quand tout est calme ; il ne recule pas si l'on se bat encore ailleurs
+		// il sort quand tout est calme, et une fois sa cellule ouverte ; il ne recule pas si l'on se bat encore ailleurs
 		const double Path = FVector::Dist2D(W.Home, W.Out);
-		if (Path > 1.0 && W.Fear <= 0.f && W.Way < 1.f)
+		if (Path > 1.0 && W.Fear <= 0.f && (W.Cell < 0 || (GateOpen.IsValidIndex(W.Cell) && GateOpen[W.Cell] >= 0.8f)) && W.Way < 1.f)
 		{
 			W.Way = FMath::Min(1.f, W.Way + DeltaTime * WalkSpeed / float(Path));
 			P.Speed = WalkSpeed;

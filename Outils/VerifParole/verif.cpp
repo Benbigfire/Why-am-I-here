@@ -1,5 +1,5 @@
 // Vérifie les dialogues sans Unreal : la lecture du fichier, le choix de la conversation, l'enchaînement des bulles.
-//   g++ -O2 -std=c++20 -Wall -Wextra -Wshadow -I../../Source/Arcanes verif.cpp -o /tmp/verif_parole
+//   g++ -O2 -std=c++20 -Wall -Wextra -Wshadow -I../../Source/Arcanes verif.cpp ../../Source/Arcanes/ArcMapCore.cpp -o /tmp/verif_parole
 //   /tmp/verif_parole ../../Content/Arc/Textes/dialogues.txt      dit aussi ce qui ne va pas dans ce fichier
 #include "ArcMapCore.h"
 #include "ArcOuestCore.h"

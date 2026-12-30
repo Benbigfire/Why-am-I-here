@@ -30,8 +30,8 @@ namespace ArcPate
 	inline float Rnd(int I, int K) { const float S = std::sin(I * 91.7f + K * 247.3f + 3.1f) * 43758.5453f; return S - std::floor(S); }
 	inline float Smooth(float K) { K = std::clamp(K, 0.f, 1.f); return K * K * (3 - 2 * K); }
 
-	/** Une bosse de pâte : son centre et ses trois demi-tailles, en cm. */
-	struct FLump { FVec P; FVec R; int Color = 0; };
+	/** Une bosse de pâte : son centre et ses trois demi-tailles, en cm. Yaw : tournée d'autant, en degrés. */
+	struct FLump { FVec P; FVec R; int Color = 0; float Yaw = 0; };
 
 	// ----- Les restes -----
 	constexpr int MostLumps = 6;
@@ -100,14 +100,14 @@ namespace ArcPate
 	inline FLump Bit(const FWork& W, int I, int J, float K, float Shy)
 	{
 		const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, Len = std::max(1.f, std::hypot(Dx, Dy)), Ux = Dx / Len, Uy = Dy / Len;
-		const bool bAlongX = std::fabs(Ux) >= std::fabs(Uy); // les bosses ne tournent pas : leurs tailles suivent l'axe le plus proche
 		const float Part = Len / W.Num, Row = J / 3 ? 0.25f : -0.25f, Col = float(J % 3 - 1) * W.Half * 0.62f, S = (I + 0.5f + Row) * Part;
 		FLump L;
 		L.Color = W.Balls[I];
+		L.Yaw = std::atan2(Uy, Ux) * 57.29578f; // rondes dans le tas : leur sens ne s'y voit pas
 		const float Along = Part * 0.42f + 6.f * Rnd(I * 7 + J, 5), Wide = W.Half * 0.42f + 5.f * Rnd(I * 7 + J, 6);
 		// le dessus des bosses affleure le tablier, jamais plus haut que 3 cm : on marche dessus, pas dedans
 		const FVec Set{ W.A.X + Ux * S - Uy * Col, W.A.Y + Uy * S + Ux * Col, W.A.Z + (W.B.Z - W.A.Z) * (S / Len) - 15.f + 2.f * Rnd(I * 7 + J, 9) };
-		const FVec SetR{ bAlongX ? Along : Wide, bAlongX ? Wide : Along, 16.f };
+		const FVec SetR{ Along, Wide, 16.f };
 		// le tas : trois boules en bas, le reste dessus
 		const float A = I * 2.1f + 0.4f, Out = W.Num == 1 || I >= 3 ? 12.f * (I - 2) : 46.f, a = J * 1.05f, Hop = Shy * std::max(0.f, std::sin(Shy * 19.f + I * 1.7f)) * 6.f;
 		const FVec Heap{ W.Pile.X + std::cos(A) * Out + std::cos(a) * 14.f, W.Pile.Y + std::sin(A) * Out + std::sin(a) * 14.f, W.Pile.Z + (I >= 3 ? 80.f + 20.f * (I - 3) : 31.f) + (J % 2 ? 6.f : -4.f) + Hop };
@@ -152,18 +152,36 @@ namespace ArcPate
 	/** Quarter : le nom du quartier (ArcOuestCore.h). Num : combien de boules, 3 au plus. */
 	struct FResteSpot { const char* Quarter; int Id; float X, Y; bool bBig; int Num; int Balls[3]; };
 	constexpr FResteSpot Restes[] = {
-		{ "grand_place", 1, -4700.f, -3350.f, false, 2, { Grise, Orange, 0 } },
-		{ "grand_place", 2, -5350.f, -3950.f, true, 3, { Orange, Jaune, Grise } },
-		{ "grand_place", 3, -2900.f, -2650.f, false, 1, { Bleue, 0, 0 } },
-		{ "grand_place", 4, -3900.f, -5650.f, false, 2, { Bleue, Grise, 0 } },
-		{ "grand_place", 5, -6300.f, -3500.f, false, 1, { Grise, 0, 0 } },
-		{ "desert", 1, 2500.f, 500.f, false, 1, { Grise, 0, 0 } },
-		{ "desert", 2, 2850.f, -300.f, false, 2, { Orange, Grise, 0 } },
-		{ "desert", 3, 3700.f, 500.f, true, 3, { Orange, Orange, Jaune } },
-		{ "desert", 4, 4300.f, 1700.f, false, 1, { Bleue, 0, 0 } },
-		{ "desert", 5, 5300.f, -2000.f, false, 2, { Jaune, Grise, 0 } },
-		{ "campement", 1, -5400.f, 2700.f, false, 1, { Grise, 0, 0 } },
-		{ "campement", 2, -5000.f, 3500.f, true, 3, { Jaune, Bleue, Grise } },
-		{ "campement", 3, -3700.f, 2900.f, false, 2, { Orange, Grise, 0 } },
+		{ "grand_place", 1, 990.f, -70.f, false, 2, { Grise, Orange, 0 } },
+		{ "grand_place", 2, -2280.f, 250.f, true, 3, { Orange, Jaune, Grise } },
+		{ "grand_place", 3, 60.f, -640.f, false, 1, { Bleue, 0, 0 } },
+		{ "grand_place", 4, 1210.f, 1820.f, false, 2, { Bleue, Grise, 0 } },
+		{ "grand_place", 5, 2200.f, 210.f, false, 1, { Grise, 0, 0 } },
+		{ "desert", 1, 8230.f, 1474.f, false, 1, { Grise, 0, 0 } },
+		{ "desert", 2, 6880.f, -180.f, false, 2, { Orange, Grise, 0 } },
+		{ "desert", 3, 7250.f, 1380.f, true, 3, { Orange, Orange, Jaune } },
+		{ "desert", 4, 4139.f, 2203.f, false, 1, { Bleue, 0, 0 } },
+		{ "desert", 5, 4050.f, -380.f, false, 2, { Jaune, Grise, 0 } },
+		{ "campement", 1, 4780.f, -9260.f, false, 1, { Grise, 0, 0 } },
+		{ "campement", 2, 6580.f, -5110.f, true, 3, { Jaune, Bleue, Grise } },
+		{ "campement", 3, 7840.f, -10000.f, false, 2, { Orange, Grise, 0 } },
+		{ "ecuries", 1, -937.f, -7693.f, false, 2, { Orange, Grise, 0 } },
+		{ "ecuries", 2, 2920.f, -7653.f, false, 1, { Jaune, 0, 0 } },
+		{ "eglise", 1, -484.f, 4875.f, false, 2, { Bleue, Grise, 0 } },
+		{ "eglise", 2, 2599.f, 9979.f, true, 3, { Bleue, Jaune, Bleue } },
+		{ "faubourg", 1, -6900.f, -6707.f, false, 2, { Grise, Orange, 0 } },
+		{ "faubourg", 2, -9972.f, -10303.f, true, 3, { Jaune, Orange, Grise } },
+		{ "rue_basse", 1, -8497.f, -16.f, false, 1, { Bleue, 0, 0 } },
+		{ "rue_basse", 2, -7457.f, 1690.f, false, 2, { Jaune, Grise, 0 } },
+		{ "entrepots", 1, -7561.f, 4894.f, false, 2, { Grise, Bleue, 0 } },
+		{ "entrepots", 2, -4688.f, 9864.f, true, 3, { Orange, Bleue, Jaune } },
+		{ "ravin", 1, 6953.f, 7559.f, false, 2, { Orange, Jaune, 0 } },
+		{ "ravin", 2, 9733.f, 8911.f, true, 3, { Jaune, Bleue, Orange } }, // de l'autre côté du pont
+	};
+
+	/** Un tas à construire. Id : celui de son passage (FMap::Passages), qui donne les deux bouts et la largeur. (X, Y) : où est le tas. */
+	struct FWorkSpot { const char* Quarter; int Id; float X, Y; int Num; int Balls[MostBalls]; };
+	constexpr FWorkSpot Works[] = {
+		{ "ravin", 1, 7850.f, 7850.f, 6, { Orange, Jaune, Bleue, Grise, Orange, Jaune } },
 	};
 }

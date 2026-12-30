@@ -77,6 +77,12 @@ void AArcBossOctopus::SetSurfaced(bool b)
 	}
 }
 
+void AArcBossOctopus::ShowOff(bool bUp)
+{
+	bSurfaced = bUp;
+	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSplash(GetActorLocation(), 700.f);
+}
+
 void AArcBossOctopus::OnTentacleKilled()
 {
 	if (!HasAuthority() || IsDead()) return;

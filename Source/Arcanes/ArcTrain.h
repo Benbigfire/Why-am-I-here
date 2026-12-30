@@ -91,9 +91,6 @@ public:
 	/** Le levier est-il à portée de ce héros ? */
 	static bool AtLever(const AArcCharacterBase& C);
 	static FVector LeverSpot();
-	/** Serveur : cette cabine est dehors, et aucun panneau ne va la faire rentrer pendant qu'un bandit en sort. */
-	static bool CabinReady(const UWorld* W, int32 Cabin);
-
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
@@ -109,6 +106,12 @@ private:
 	UMaterialInstanceDynamic* LandPaint(UObject* Outer);
 	void BuildCars();
 	void MoveLand(double Dist);
+	/** La vallée : des images plates superposées, chacune à sa vitesse (ArcTrain::Fonds). */
+	void BuildFonds();
+	void MoveFonds(double Dist);
+	/** Fumée au-dessus du train, poussière et cailloux le long des roues : trois lots, déplacés à chaque image. */
+	void BuildRush();
+	void MoveRush(double Dist, float Pace);
 	/** Pose sur la voie courbe une chose qui la suit. */
 	void OnRail(USceneComponent* H, float Y, float Z) const;
 	/** Le milieu de ce que montre l'image : c'est autour de lui que la voie se courbe. */
@@ -165,17 +168,31 @@ private:
 	UPROPERTY()
 	TObjectPtr<UArcModel> Lever;
 
-	/** Les cabines à toit ; Sunk : de combien elles sont rentrées, Calm : aucun panneau n'arrive sur elles. */
-	UPROPERTY()
-	TArray<TObjectPtr<USceneComponent>> Cabins;
-	float Sunk[ArcTrain::NumCabins] = {};
-	bool Calm[ArcTrain::NumCabins] = {};
+	/** La petite porte du wagon-prison, de 0 (fermée) à 1. */
+	float Ajar = 0.f;
 
 	/** Tout le paysage : un seul crochet qui recule. */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Land;
 
-	/** Le bout du monde : ciel et mesas lointaines. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Fonds;
+	/** Ce qui monte à bord plus tard, gardé en mémoire tant que le train existe. */
+	TArray<TSharedPtr<struct FStreamableHandle>> Ready;
+	/** Le ciel peint, avec son soleil. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SkyPaint;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> FondPaints;
+
+	/** Fumée, poussière, cailloux. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rush;
+	TArray<FTransform> RushAt;
+	bool bRushed = false;
+
+	/** Le bout du monde : le ciel. */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Rim;
 

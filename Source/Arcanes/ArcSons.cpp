@@ -61,6 +61,8 @@ namespace ArcSons
 	int32 Draw(FCue& C)
 	{
 		if (C.Row->Takes < 2) return 0;
+		// ces deux-là montent d'une note à chaque fois : dans l'ordre, puis on recommence
+		if (FCString::Strcmp(C.Row->Name, TEXT("entre_boule")) == 0 || FCString::Strcmp(C.Row->Name, TEXT("entre_couleur")) == 0) return (C.Last + 1) % C.Row->Takes;
 		if (C.Bag.Num() == 0)
 		{
 			for (int32 i = 0; i < C.Row->Takes; ++i) C.Bag.Add(i);

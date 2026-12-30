@@ -9,9 +9,12 @@
 #include "ArcVivant.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
+#include "ArcTroupe.h"
+#include "ArcFuite.h"
 #include "ArcVillage.h"
 #include "ArcVillageCore.h"
 #include "ArcOuest.h"
+#include "ArcPassants.h"
 #include "ArcOuestCore.h"
 #include "ArcShop.h"
 #include "ArcCoffreFort.h"
@@ -24,6 +27,7 @@
 #include "ArcPickup.h"
 #include "ArcDeck.h"
 #include "ArcEncre.h"
+#include "ArcFaune.h"
 #include "ArcGameState.h"
 #include "ArcGens.h"
 #include "ArcSound.h"
@@ -39,6 +43,8 @@
 
 namespace
 {
+	/** Le flou de vitesse du train : 0 = aucun. Lu quand le train est construit. */
+	TAutoConsoleVariable<float> CVarArcTrainBlur(TEXT("arc.TrainFlou"), 0.5f, TEXT("Attaque du train : flou du sol qui file, de 0 a 1"));
 
 	// Plan de l'étage en cours. Le même tirage donne la même map sur toutes les machines.
 	ArcMap::FMap GMap;
@@ -113,7 +119,7 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 		Photo = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Arc/Photos/M_Photo_%d.M_Photo_%d"), Pic, Pic), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!Photo || !UArcModel::Mesh(Piece, TEXT("photo"))) { Decor(*FString::Printf(TEXT("tableau_%d"), (Pic - 4) % 3 + 1), At, Yaw, Scale, Tint, bShadow, FromRoom); return; }
 	}
-	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && Piece != TEXT("western_rue") && Piece != TEXT("western_place") && Piece != TEXT("western_parquet") && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
+	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && Piece != TEXT("western_rue") && Piece != TEXT("western_place") && Piece != TEXT("western_parquet") && Piece != TEXT("western_carrelage") && Piece != TEXT("western_papiers") && !Piece.StartsWith(TEXT("western_tapis_")) && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
 	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : on ne dessine que celle où l'on est (ShowRoom)
 	if (!I)
 	{
@@ -239,7 +245,7 @@ void AArcArena::BuildGeometry()
 
 	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 24 cm plus bas -----
 	// autour et dessous, le vide : devant la caméra, on voit la tranche du sol (ArcMapCore, Enclosure)
-	for (const FRect& R : M.Ground)
+	if (M.Kind != EKind::Ouest) for (const FRect& R : M.Ground) // le relief de la grande carte est dans UArcOuest
 	{
 		if (bClay && !bSet) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
@@ -315,6 +321,24 @@ void AArcArena::BuildGeometry()
 	if (!bTrain) for (const FWall& W : M.Inner) // au train, ils ne servent qu'aux chemins : le toit et la rampe arrêtent déjà les corps, et un héros peut sauter du toit
 	{
 		const float Long = FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y));
+		if (W.Passage >= 0)
+		{
+			// à part : il disparaît quand le passage s'ouvre
+			const FRotator R(0.f, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)), 0.f);
+			for (int32 k = 0; k < (W.H > ShotH ? 2 : 1); ++k)
+			{
+				const float Tall = k == 0 ? BarrierTall : W.H, Low = k == 0 ? W.Z - 40.f : W.Z;
+				UStaticMeshComponent* P = Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector((W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f, Low + Tall * 0.5f), FVector(Long / 100.f, 2.f * W.T / 100.f, Tall / 100.f), R, FLinearColor::Black);
+				P->SetVisibility(false);
+				P->SetCastShadow(false);
+				P->SetCollisionProfileName(TEXT("BlockAll"));
+				P->SetCollisionObjectType(k == 0 ? ECC_WorldDynamic : ECC_WorldStatic);
+				if (M.Passages[W.Passage].bOpen) P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				PassageWalls.Add(P);
+				PassageOf.Add(W.Passage);
+			}
+			continue;
+		}
 		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H, W.Z);
 	}
 
@@ -490,6 +514,8 @@ void AArcArena::ApplyLight()
 	for (int32 i = 0; i < Flames.Num(); ++i) if (Flames[i] && FlameOfFloor[i]) Flames[i]->SetLightColor(T.Flame);
 }
 
+UDirectionalLightComponent* AArcArena::GetSun() const { return Moon; }
+
 void AArcArena::BuildLighting()
 {
 	// Lune froide et brume bleutée ; la chaleur vient des braseros. La lumière soutient l'action sans la dominer.
@@ -498,6 +524,7 @@ void AArcArena::BuildLighting()
 	Moon->SetupAttachment(RootComponent);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
+	if (Th.Kind == 5) Moon->SetRelativeRotation(FRotator(ArcTrain::KeyPitch, ArcTrain::KeyYaw, 0.f)); // au train, le soleil se couche : ombres longues
 	if (UArcDeck::IsFast()) Moon->SetDynamicShadowDistanceMovableLight(6500.f); // la salle et sa voisine, pas toute la tour ; ombres plus nettes
 	Moon->SetShadowAmount(0.65f); // l'ombre d'un mur ne doit pas faire un trou noir dans le sol
 
@@ -511,7 +538,26 @@ void AArcArena::BuildLighting()
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetRelativeLocation(FVector(0, 0, -200));
 	Fog->SetFogHeightFalloff(0.35f);
-	Fog->SetVolumetricFog(true);
+	Fog->SetVolumetricFog(Th.Kind != 5);
+	if (Th.Kind == 5)
+	{
+		// au train, la brume commence derrière lui : le combat reste net, la vallée se perd dans le soir
+		Fog->SetStartDistance(3200.f);
+		Fog->SetFogMaxOpacity(0.55f);
+		Fog->SetFogCutoffDistance(ArcTrain::FogEnd); // la vallée et le ciel sont peints avec leur brume : une deuxième les délaverait
+		// et le soleil couchant, derrière la vallée, dore les silhouettes : un contre-jour sans ombre, donc presque gratuit
+		UDirectionalLightComponent* Back = NewObject<UDirectionalLightComponent>(this);
+		Back->SetMobility(EComponentMobility::Movable);
+		Back->SetupAttachment(RootComponent);
+		Back->SetRelativeRotation(FRotator(ArcTrain::GlowPitch, ArcTrain::GlowYaw, 0.f));
+		Back->SetIntensity(2.6f);
+		Back->SetLightColor(FLinearColor(1.f, 0.5f, 0.2f));
+		Back->SetCastShadows(false);
+		Back->SetAtmosphereSunLight(false);
+		Back->ForwardShadingPriority = -1; // le soleil garde la première place
+		Back->ComponentTags.Add(TEXT("ContreJour"));
+		Back->RegisterComponent();
+	}
 
 	PP = NewObject<UPostProcessComponent>(this);
 	PP->SetupAttachment(RootComponent);
@@ -527,6 +573,15 @@ void AArcArena::BuildLighting()
 	// Pas de flou de mouvement : il efface les empreintes de la pâte sur tout ce qui bouge vite.
 	PP->Settings.bOverride_MotionBlurAmount = true;
 	PP->Settings.MotionBlurAmount = 0.f;
+	if (Th.Kind == 5)
+	{
+		// sauf au train : le sol file dessous à 27 m/s, et c'est son flou qui donne la vitesse. Court et borné : ceux qui se battent ne bougent presque pas à l'image, ils restent nets
+		PP->Settings.MotionBlurAmount = FMath::Clamp(CVarArcTrainBlur.GetValueOnGameThread(), 0.f, 1.f);
+		PP->Settings.bOverride_MotionBlurMax = true;
+		PP->Settings.MotionBlurMax = 3.f;
+		PP->Settings.bOverride_MotionBlurTargetFPS = true;
+		PP->Settings.MotionBlurTargetFPS = 30;
+	}
 	PP->Settings.bOverride_ColorSaturation = true;
 	ApplyLight();
 	ArcEncre::Attach(PP);
@@ -617,7 +672,14 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
 	if (Th.Kind == 6) UArcGens::Village(this);
-	if (Th.Kind == 7) UArcOuest::Build(this);
+	if (Th.Kind == 6) UArcTroupe::Build(this);
+	if (Th.Kind == 6) UArcFuite::Build(this);
+	if (Th.Kind == 7)
+	{
+		UArcOuest::Build(this);
+		UArcPassants::Build(this);
+		UArcFaune::Build(this);
+	}
 	BuildLighting();
 	SpawnWaters();
 	SpawnBreaks();
@@ -688,12 +750,24 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	}
 	if (GMap.Kind == ArcMap::EKind::Ouest)
 	{
-		// la carte : les quartiers, leurs passages, et les murs à l'intérieur ; le bord du sol se voit déjà
-		for (const ArcMap::FRect& R : GMap.Ground) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 0 });
+		// la carte : le terrain et les bâtiments, en rectangles droits ; ils sont peu tournés, et de si loin cela ne se voit pas. Puis le ravin
+		GRects.Add({ -ArcOuest::Far, ArcOuest::Far, -ArcOuest::Far, ArcOuest::Far, 0 });
+		for (const ArcMap::FHouse& H : GMap.Houses)
+		{
+			const ArcMap::FPt C = ArcOuest::At(H, 0.f, H.Deep * 0.5f), I = ArcOuest::Into(H.Yaw);
+			const bool bSide = FMath::Abs(I.Y) > FMath::Abs(I.X);
+			const float X = 0.5f * (bSide ? H.Wide : H.Deep), Y = 0.5f * (bSide ? H.Deep : H.Wide);
+			GRects.Add({ C.X - X, C.X + X, C.Y - Y, C.Y + Y, 5 });
+		}
 		for (const ArcMap::FWall& W : GMap.Inner)
 		{
-			const float T = 60.f;
-			GRects.Add({ FMath::Min(W.A.X, W.B.X) - T, FMath::Max(W.A.X, W.B.X) + T, FMath::Min(W.A.Y, W.B.Y) - T, FMath::Max(W.A.Y, W.B.Y) + T, 5 });
+			if (W.House >= 0 || W.H > 45.f || FMath::Max(FMath::Abs(W.A.X), FMath::Abs(W.B.X)) > ArcOuest::Far) continue; // seulement les rives
+			const int32 K = FMath::Max(1, FMath::CeilToInt(FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y)) / 150.f));
+			for (int32 k = 0; k <= K; ++k)
+			{
+				const float T = float(k) / K, X = FMath::Lerp(W.A.X, W.B.X, T), Y = FMath::Lerp(W.A.Y, W.B.Y, T);
+				GRects.Add({ X - 80.f, X + 80.f, Y - 80.f, Y + 80.f, 5 });
+			}
 		}
 		return;
 	}
@@ -819,6 +893,31 @@ void AArcArena::Follow(const FVector& P)
 	GMap.MidY = FMath::RoundToFloat(float(P.Y) / ArcMap::Cell) * ArcMap::Cell;
 	GNav.Build(GMap);
 }
+void AArcArena::OpenPassage(const UWorld* W, int32 Index, bool bOpen)
+{
+	if (!IsOuest() || Index < 0 || Index >= int32(GMap.Passages.size())) return;
+	if (GMap.Passages[Index].bOpen != bOpen)
+	{
+		GMap.Passages[Index].bOpen = bOpen;
+		GNav.Build(GMap);
+	}
+	if (W) for (TActorIterator<AArcArena> It(W); It; ++It)
+	{
+		for (int32 i = 0; i < It->PassageWalls.Num(); ++i) if (It->PassageOf[i] == Index && It->PassageWalls[i]) It->PassageWalls[i]->SetCollisionEnabled(bOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	}
+}
+int32 AArcArena::PassageAt(const FVector& P)
+{
+	int32 Best = INDEX_NONE;
+	float Near = 300.f;
+	if (IsOuest()) for (int32 i = 0; i < int32(GMap.Passages.size()); ++i)
+	{
+		const ArcMap::FPassage& K = GMap.Passages[i];
+		const float D = ArcOuest::SegDist({ float(P.X), float(P.Y) }, K.A, K.B);
+		if (D < Near) { Near = D; Best = i; }
+	}
+	return Best;
+}
 bool AArcArena::IsBrawl() { return IsVillage() && LockedRoom() == ArcVillage::Saloon; }
 FTransform AArcArena::VaultSpot() { return FTransform(FRotator(0.f, 152.f, 0.f), FVector(ArcTrain::VaultX, ArcTrain::VaultY, 0.f)); }
 FTransform AArcArena::BalconySpot() { return OnWall(CurrentMap().Balcony); }
@@ -854,15 +953,15 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Stone = FLinearColor(0.3f, 0.2f, 0.12f); R.Wall = FLinearColor(0.12f, 0.07f, 0.05f);
 		R.Moss = FLinearColor(0.3f, 0.2f, 0.12f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
 		R.Bone = FLinearColor(0.85f, 0.75f, 0.6f);
-		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.72f, 0.46f); R.Sky = FLinearColor(0.62f, 0.5f, 0.85f);
-		R.Fog = FLinearColor(0.42f, 0.2f, 0.2f);
-		R.FogDensity = 0.012f; R.MoonIntensity = 5.5f;
+		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.69f, 0.38f); R.Sky = FLinearColor(0.64f, 0.54f, 1.f);
+		R.Fog = FLinearColor(0.46f, 0.2f, 0.24f);
+		R.FogDensity = 0.022f; R.MoonIntensity = 7.2f;
 		return R;
 	}
 	if (R.Kind == 6)
 	{
 		// Le village, juste avant : le même soir, un peu plus clair et plus doré
-		R.Name = TEXT("Le Village");
+		R.Name = UTF8_TO_TCHAR(ArcVillage::TownName);
 		R.Stone = FLinearColor(0.34f, 0.23f, 0.14f); R.Wall = FLinearColor(0.12f, 0.07f, 0.05f);
 		R.Moss = FLinearColor(0.3f, 0.2f, 0.12f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
 		R.Bone = FLinearColor(0.85f, 0.75f, 0.6f);

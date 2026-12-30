@@ -39,7 +39,7 @@ int32 AArcEntremonde::TakeClay(float DeltaSeconds)
 		const FVector At = P->GetComponentLocation();
 		const float Size = float(P->GetComponentScale().X);
 		if (Size > 0.66f && FVector::Dist2D(At, Me) > PickReach) continue;
-		if (Size > 0.66f) { ++Picked; ArcSound::Play2D(this, EArcSfx::Drip, 0.8f, 0.9f + 0.12f * Picked); } // un peu plus aigu à chaque boule
+		if (Size > 0.66f) { ++Picked; if (!ArcSound::Cue2D(this, TEXT("entre_boule"))) ArcSound::Play2D(this, EArcSfx::Drip, 0.8f, 0.9f + 0.12f * Picked); } // un peu plus aigu à chaque boule
 		// elle file vers lui en rapetissant
 		P->SetWorldLocation(FMath::VInterpTo(At, Me, DeltaSeconds, 14.f));
 		P->SetWorldScale3D(FVector(FMath::Max(0.f, Size - 2.4f * DeltaSeconds - 0.03f)));

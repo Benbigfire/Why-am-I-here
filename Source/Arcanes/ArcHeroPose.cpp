@@ -2083,7 +2083,7 @@ namespace ArcHeroPose
 		if (In.Float > 0.f || In.Raise > 0.f)
 		{
 			// rien ne le presse : chaque membre dérive à son rythme
-			const auto Sway = [this](float Every, float From) { return std::sin(float(std::fmod(double(Time), double(Every))) / Every * 2.f * Pi + From); };
+			const auto Sway = [this](float Every, float Phase) { return std::sin(float(std::fmod(double(Time), double(Every))) / Every * 2.f * Pi + Phase); };
 			const float K = In.Float, Left = 1.f - In.Raise;
 			FJoint& G = P.J[BrasG]; G.Y -= K * (6.f + 3.f * Sway(4.8f, 0.f)); G.Z += K * (16.f + 7.f * Sway(4.4f, 1.f)); G.R -= K * 18.f;
 			FJoint& R = P.J[BrasD]; R.Y += K * Left * (6.f + 3.f * Sway(5.2f, 2.f)); R.Z += K * Left * (14.f + 7.f * Sway(4.1f, 3.f)); R.R += K * Left * 18.f;

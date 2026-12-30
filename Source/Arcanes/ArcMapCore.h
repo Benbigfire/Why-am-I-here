@@ -94,6 +94,10 @@ namespace ArcMap
 	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : passants autour du héros, 8 au plus
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; float Wide = 1.f; }; // Wide : une porte plus large que d'habitude
+	/** Un reste de pâte (ArcPateCore.h), dehors ou dans un bâtiment. Id : propre à son quartier, jamais changé. Balls : ce qu'il rend, une couleur par boule. */
+	struct FClay { int Id, Quarter; FPt P; bool bBig; int Num; int Balls[3]; };
+	/** Une arme à ramasser, posée dans un bâtiment. Shape : un nom de forme d'ArcTableCore.h. Id : comme pour un reste. */
+	struct FRelic { int Id, Quarter; FPt P; float Yaw; const char* Shape; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
 	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; int Door = 0; }; // Door : le numéro de la porte à briser avant qu'il existe, 0 : aucune
 	/** Une distillerie (ArcDistillerieCore.h). P : le seuil, Z : son sol, Yaw : où regarde la façade, House : sa place dans Houses. Door, Camp : ses numéros dans la sauvegarde ; ses bonbons suivent celui de la porte. */
@@ -162,6 +166,8 @@ namespace ArcMap
 		std::vector<FPt> Nooks;        // village : les ruelles entre deux façades
 		std::vector<FQuarter> Quarters; // grande carte : tout ce qui suit est vide ailleurs
 		std::vector<FStash> Stashes;
+		std::vector<FClay> Clays;
+		std::vector<FRelic> Relics;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
 		std::vector<FLieu> Lieux;

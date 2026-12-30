@@ -66,6 +66,8 @@ private:
 	void BuildLand();
 	void BuildFronts();
 	void MoveHouses(const FVector& At, float DeltaSeconds, bool bNow);
+	/** Les bandits et les caisses d'un bâtiment ne se voient qu'une fois dedans. Les habitants et les prisonniers s'en chargent eux-mêmes. */
+	void Veil();
 	/** Pose l'intérieur de ce bâtiment, ou le retire. */
 	void Furnish(int32 House, bool bFinish);
 	void Empty(int32 House);
@@ -100,6 +102,7 @@ private:
 		bool bInside = false;
 	};
 	TArray<FHome> Homes;
+	float VeilWait = 0.f;
 
 	/** Le relief ; les façades, une par bâtiment, toujours là ; et ce qui est posé dedans. */
 	UPROPERTY()

@@ -18,9 +18,11 @@
 
 #include "ArcDistillerieCore.h"
 #include "ArcMapCore.h"
+#include "ArcPateCore.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace ArcOuest
 {
@@ -220,6 +222,33 @@ namespace ArcOuest
 		}
 		void Flat(float X, float Y, float Yaw, float Wide, float Deep) { FHouse P{}; P.Yaw = Yaw; P.Wide = Wide; P.Deep = Deep; const FPt I = Into(Yaw); P.Door = { X + Ox - I.X * Deep / 2, Y + Oy - I.Y * Deep / 2 }; P.Z = Raw(X + Ox, Y + Oy); Pads.push_back(P); }
 		void Street(std::vector<FPt> P, float Half) { Streets.push_back({ P, Half }); }
+		/** Le point de rue le plus proche. Out : demi-largeur de cette rue. Lanes : les sentiers comptent aussi. */
+		FPt OnStreet(FPt P, float& Out, bool bLanes = false) const
+		{
+			FPt Best = P; float Least = 1e9f; Out = 0.f;
+			for (const FStreet& T : Streets) if (bLanes || T.Half > 100.f) for (size_t k = 1; k < T.P.size(); ++k)
+			{
+				const FPt A = T.P[k - 1], B = T.P[k];
+				const float Dx = B.X - A.X, Dy = B.Y - A.Y, U = std::min(1.f, std::max(0.f, ((P.X - A.X) * Dx + (P.Y - A.Y) * Dy) / std::max(1.f, Dx * Dx + Dy * Dy)));
+				const FPt On{ A.X + Dx * U, A.Y + Dy * U };
+				const float L = std::hypot(On.X - P.X, On.Y - P.Y) - T.Half;
+				if (L < Least) { Least = L; Best = On; Out = T.Half; }
+			}
+			return Best;
+		}
+		/** Un bâtiment au bord de la rue la plus proche de (X, Y), tourné vers elle. Back : du bord de la rue à sa façade. Une façade ne tourne jamais le
+		    dos à la caméra : de l'autre côté d'une rue qui va de gauche à droite, pas de maison, plutôt un enclos ou un jardin. */
+		int Row(const char* Id, EBuilding Kind, float X, float Y, int DoorId = 0, FFill Fill = nullptr, float Grow = 1.f, float Back = 250.f)
+		{
+			float Half;
+			const FPt P{ X + Ox, Y + Oy }, C = OnStreet(P, Half);
+			const float L = std::max(1.f, std::hypot(P.X - C.X, P.Y - C.Y));
+			const FPt N{ (P.X - C.X) / L, (P.Y - C.Y) / L };
+			float Yaw = std::atan2(-N.Y, -N.X) * 57.29578f; if (Yaw < 0) Yaw += 360.f;
+			Yaw = std::min(262.f, std::max(98.f, Yaw + R(-5, 5)));
+			const float Off = Half + Back + R(-25, 25);
+			return House(Id, Kind, C.X + N.X * Off - Ox, C.Y + N.Y * Off - Oy, Yaw, DoorId, Fill, Grow);
+		}
 		float StreetGap(float X, float Y) const { float Best = 1e9f; for (const FStreet& T : Streets) for (size_t k = 1; k < T.P.size(); ++k) Best = std::min(Best, SegDist({ X, Y }, T.P[k - 1], T.P[k]) - T.Half); return Best; }
 		float Raw(float X, float Y) const
 		{
@@ -309,6 +338,7 @@ namespace ArcOuest
 		FPlanner& P;
 		int Index;
 		float W, Deep; // demi-largeur, profondeur
+		FPt Nook{ 0, 0 };  // la belle place de cette pièce, laissée libre : ce qu'on vient y chercher (Find, Arm et Hide dans ArcInterieursCore.h)
 		FHouse& H() { return P.M.Houses[Index]; }
 		FPt To(float U, float D) { const FPt A = At(H(), U, D); return { A.X - P.Ox, A.Y - P.Oy }; }
 		void Put(const char* Name, float U, float D, float Turn = 0, float Scale = 1, float Z = 0) { const FPt A = At(H(), U, D); H().Items.push_back({ Name, A.X, A.Y, Z, H().Yaw + Turn, Scale, Scale, Scale, ETint::Blanc, 0 }); }
@@ -352,6 +382,10 @@ namespace ArcOuest
 		void Captive(const char* Model, float U, float OutU, float OutD) { P.M.Jails.back().Captives.push_back({ Model, At(H(), U, Deep - 28 - JailD / 2), At(H(), OutU, OutD) }); }
 		/** Une caisse à briser, un groupe d'ennemis : numéros du quartier, gardés par la sauvegarde. */
 		void Crate(int Id, float U, float D, int Kind) { const FPt A = To(U, D); P.Crate(Id, A.X, A.Y, Kind, H().Yaw); }
+		/** Un reste de pâte : ces couleurs (ArcPate::EColor), 3 au plus. Id : à partir de 20 dans les bâtiments, neuf dans son quartier, jamais changé. */
+		void Clay(int Id, float U, float D, int A, int B = -1, int C = -1) { P.M.Clays.push_back({ Id, P.Q, At(H(), U, D), false, 1 + (B >= 0) + (C >= 0), { A, std::max(0, B), std::max(0, C) } }); }
+		/** Une arme à ramasser. */
+		void Relic(int Id, float U, float D, const char* Shape) { P.M.Relics.push_back({ Id, P.Q, At(H(), U, D), H().Yaw, Shape }); }
 		void Foes(int Id, float U, float D, int Revolvers, int Rifles, int Bombers, int Bones) { const FPt A = To(U, D); P.Foes(Id, A.X, A.Y, Revolvers, Rifles, Bombers, Bones); }
 	};
 }
@@ -411,6 +445,12 @@ namespace ArcOuest
 				const FPt O = At(N, -W + 2 * W * (i + 0.5f) / A, D * (j + 0.5f) / C);
 				M.Houses[Index].Items.push_back({ "western_parquet", O.X, O.Y, 3.f, Yaw, 2 * W / A / 398.f, D / C / 380.f, 1, ETint::Blanc, 0 });
 			}
+		}
+		// ----- Un sentier, de la porte à la rue -----
+		{
+			float Half;
+			const FPt From = At(N, N.DoorU, -190), To = OnStreet(From, Half);
+			if (std::hypot(From.X - To.X, From.Y - To.Y) > Half) Streets.push_back({ { From, To }, 70.f });
 		}
 		// ----- Devant : le trottoir de planches, une lampe -----
 		const int K = std::max(2, int(N.Wide / 300.f + 0.5f));

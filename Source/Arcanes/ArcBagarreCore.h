@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 namespace ArcBagarre
@@ -148,5 +149,21 @@ namespace ArcBagarre
 		Out.push_back({ Baguette, Turn(P, Yaw, 55.f, 118.f), 0.f, Yaw - 90.f, 26.f });
 		Out.push_back({ Baguette, Turn(P, Yaw, -70.f, -118.f), 0.f, Yaw + 90.f, 26.f });
 		Out.push_back({ Baguette, Turn(P, Yaw, -124.f, -90.f), 91.f, Yaw + 78.f, 90.f });
+	}
+
+	/** Tout ce qui garnit une salle d'après ses meubles (FMap::Items) : tables rondes, comptoirs, billard. */
+	template <typename TItems> std::vector<FSpot> Gather(const TItems& Items, int Room)
+	{
+		std::vector<FSpot> Out;
+		int Tables = 0, Bars = 0;
+		for (const auto& I : Items)
+		{
+			if (I.Room != Room) continue;
+			const FPt P{ I.X, I.Y };
+			if (std::strncmp(I.Name, "western_table_", 14) == 0) OnTable(Out, P, I.Yaw, Tables++);
+			else if (std::strcmp(I.Name, "western_comptoir") == 0) OnBar(Out, P, Turn({}, I.Yaw, 1.f, 0.f), Bars++); // sa façade : le côté des clients
+			else if (std::strcmp(I.Name, "western_billard") == 0) OnBilliard(Out, P, I.Yaw + 90.f); // sa longueur est en travers de sa façade
+		}
+		return Out;
 	}
 }

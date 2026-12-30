@@ -87,21 +87,7 @@ void AArcBricole::Fill(UWorld* W)
 {
 	if (!W || W->GetNetMode() == NM_Client || !AArcArena::IsBrawl()) return;
 	for (TActorIterator<AArcBricole> It(W); It; ++It) if (!It->IsActorBeingDestroyed()) return;
-	std::vector<ArcBagarre::FSpot> Spots;
-	int32 Tables = 0, Bars = 0;
-	for (const ArcMap::FItem& I : AArcArena::Plan().Items)
-	{
-		if (I.Room != ArcVillage::Saloon) continue;
-		const ArcBagarre::FPt P{ I.X, I.Y };
-		if (FCStringAnsi::Strncmp(I.Name, "western_table_", 14) == 0) ArcBagarre::OnTable(Spots, P, I.Yaw, Tables++);
-		else if (FCStringAnsi::Strcmp(I.Name, "western_comptoir") == 0)
-		{
-			const FVector Side = FRotator(0.f, I.Yaw, 0.f).Vector(); // sa façade : le côté des clients
-			ArcBagarre::OnBar(Spots, P, BarFlat(Side), Bars++);
-		}
-		else if (FCStringAnsi::Strcmp(I.Name, "western_billard") == 0) ArcBagarre::OnBilliard(Spots, P, I.Yaw + 90.f); // sa longueur est en travers de sa façade
-	}
-	for (const ArcBagarre::FSpot& S : Spots) Spawn(W, S.Kind, FVector(S.P.X, S.P.Y, S.Z), S.Yaw, S.Lean, S.Tint);
+	for (const ArcBagarre::FSpot& S : ArcBagarre::Gather(AArcArena::Plan().Items, ArcVillage::Saloon)) Spawn(W, S.Kind, FVector(S.P.X, S.P.Y, S.Z), S.Yaw, S.Lean, S.Tint);
 }
 
 // ------------------------------------------------------------------------------------------------

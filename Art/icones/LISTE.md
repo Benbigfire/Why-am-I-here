@@ -86,6 +86,10 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Souffle de Vorgath | relique | Burning | `sorts/T_Sort_souffle.png` |
 | Glas de givre | relique | Chilled | `sorts/T_Sort_glas.png` |
 | Orbe du tonnerre | relique | Shocked | `sorts/T_Sort_tonnerre.png` |
+| Coup de bouteille | bagarre | Stunned | `sorts/T_Sort_coup_bouteille.png` |
+| Coup de chope | bagarre | Drunk | `sorts/T_Sort_coup_verre.png` |
+| Coup de baguette | bagarre | Push | `sorts/T_Sort_coup_baguette.png` |
+| Coup de boule | bagarre | - | `sorts/T_Sort_coup_boule.png` |
 | Un sort au hasard (départ) | toutes | - | `sorts/T_Sort_hasard.png` |
 
 ## Améliorations et variantes

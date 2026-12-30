@@ -22,7 +22,7 @@ Sur le pont (dalles 44 à 48) : `CADRE="1450 .55"`. Partout, 16 degrés. Le parc
 ## La vallée derrière le train
 Cinq images qui se répètent (`Art/fond/T_Fond_*.png`), superposées, chacune à sa vitesse. Places et vitesses : `ArcTrain::Fonds` dans `ArcTrainCore.h` ; elles doivent garder la même longueur, le même haut et le même bas que `COUCHES` dans `Art/source/fond.py`.
 
-    python3 ../../Art/source/fond.py ../../Art/fond 4096 24            # les refaire (environ 30 s) ; ajouter un nom (nuages, loin, mesas, vallee, pres) pour une seule
+    python3 ../../Art/source/fond.py ../../Art/fond 4096 24            # les refaire (environ 30 s) ; ajouter un nom (nuages, loin, lointain, vallee, pres) pour une seule
     g++ -O2 -std=c++17 -I../../Source/Arcanes fonds.cpp -o /tmp/fonds && /tmp/fonds   # aucun saut, poussière sous le plancher
     PORTEE=legere python3 voyage.py …                                 # la petite machine (moins de dalles, brume plus proche) ; HAUT=.625 : 1280 x 800 ; FOV=78
     PORTE=1 python3 voyage.py …                                       # la petite porte du wagon-prison ouverte

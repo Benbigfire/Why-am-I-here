@@ -419,15 +419,15 @@ void UArcTrain::LayTile(int64 N, int32 Slot)
 	static const TCHAR* Cactus[] = { TEXT("desert_cactus_1"), TEXT("desert_cactus_2"), TEXT("desert_cactus_3") };
 	static const TCHAR* Butte[] = { TEXT("desert_butte_1"), TEXT("desert_butte_2"), TEXT("desert_butte_3") };
 	static const TCHAR* Rock[] = { TEXT("desert_rocher_1"), TEXT("desert_rocher_2"), TEXT("desert_rocher_3") };
-	// une forêt de cactus, puis presque plus rien
-	for (int32 i = 0; i < 12; ++i) Stand(Cactus[i % 3], 4, bSand && (Zone == EZone::Cactus ? i < 9 + Here % 4 : i == Here % 5), R.FRandRange(-13.f, 13.f), i < 5 ? R.FRandRange(11.f, 19.f) : R.FRandRange(17.f, 22.f), 0.f, FRotator(0.f, R.FRandRange(90.f, 270.f), 0.f), R.FRandRange(0.8f, Zone == EZone::Cactus ? 1.7f : 1.2f), true);
-	for (int32 i = 0; i < 9; ++i) Stand(Rock[i % 3], 7, bSand && (i < 6 || Zone == EZone::Buttes), R.FRandRange(-13.f, 13.f), i % 3 == 2 ? R.FRandRange(-16.f, -11.f) : R.FRandRange(11.f, 21.5f), 0.f, Yaw(), R.FRandRange(0.35f, Zone == EZone::Buttes ? 1.6f : 1.f), false);
+	// une forêt de cactus, puis presque plus rien ; rien au-delà de 17,5 : la terre y tombe déjà, on flotterait au-dessus du vide
+	for (int32 i = 0; i < 12; ++i) Stand(Cactus[i % 3], 4, bSand && (Zone == EZone::Cactus ? i < 9 + Here % 4 : i == Here % 5), R.FRandRange(-13.f, 13.f), i < 5 ? R.FRandRange(11.f, 17.f) : R.FRandRange(13.f, 17.3f), 0.f, FRotator(0.f, R.FRandRange(90.f, 270.f), 0.f), R.FRandRange(0.8f, Zone == EZone::Cactus ? 1.7f : 1.2f), true);
+	for (int32 i = 0; i < 9; ++i) Stand(Rock[i % 3], 7, bSand && (i < 6 || Zone == EZone::Buttes), R.FRandRange(-13.f, 13.f), i % 3 == 2 ? R.FRandRange(-16.f, -11.f) : R.FRandRange(11.f, 17.3f), 0.f, Yaw(), R.FRandRange(0.35f, Zone == EZone::Buttes ? 1.6f : 1.f), false);
 	for (int32 i = 0; i < 12; ++i) Stand(Rock[i % 3], 7, bSand, R.FRandRange(-13.f, 13.f), (i % 2 ? 1.f : -1.f) * R.FRandRange(4.8f, 10.f), 0.f, Yaw(), R.FRandRange(0.1f, 0.2f), false); // des cailloux : ce sont eux qui filent
 	// au bord du plateau, dans leur vallée, une petite butte une dalle sur deux ; les grandes sont peintes, plus loin (Fonds)
 	for (int32 i = 0; i < 3; ++i)
 	{
 		const float Along = R.FRandRange(-6.f, 6.f), Turned = R.FRandRange(0.f, 360.f), K = R.FRand();
-		Stand(Butte[i], 1, bSand && Zone == EZone::Buttes && Here % 2 == 0 && i == Here / 2 % 3, Along, 18.5f + 2.f * K, 0.f, FRotator(0.f, Turned, 0.f), 0.42f + 0.2f * K, false);
+		Stand(Butte[i], 1, bSand && Zone == EZone::Buttes && Here % 2 == 0 && i == Here / 2 % 3, Along, 15.8f + 1.2f * K, 0.f, FRotator(0.f, Turned, 0.f), 0.42f + 0.2f * K, false);
 	}
 	Stand(TEXT("desert_crane_vache"), 1, bSand && Here % 9 == 3, 4.f, -11.2f, 0.f, FRotator(0.f, 200.f, 0.f), 1.5f, false);
 	Stand(TEXT("desert_virevoltant"), 1, bSand && Here % 4 == 2, R.FRandRange(-8.f, 8.f), Here % 8 == 2 ? -11.f : 10.9f, 0.f, Yaw(), 1.1f, true);

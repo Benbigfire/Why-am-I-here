@@ -151,10 +151,12 @@ return float3(Virage * Tour / 5200.0, -V * Retard, 0.0);
 """
 
 
-# Loin du groupe, le fond plat de la vallée et le pied de la falaise se replient sous son bord : on voit derrière la plaine peinte (T_Fond_lointain), pas une bande vide.
-REPLI = VIRAGE.replace("return float3(", """float Bas = (1.0 - smoothstep(-1400.0, -600.0, P.z)) * smoothstep(8000.0, 12500.0, abs(V)) * smoothstep(1000.0, 2200.0, P.x); // sous la voie, le canyon du pont garde sa profondeur
-float Repli = Bas * min(0.0, 1800.0 - P.x);
-return float3(Repli + """, 1).replace("Retard, 0.0)", "Retard, Bas * max(0.0, -700.0 - P.z))")
+# Loin du groupe, le fond plat de la vallée rentre sous la falaise, avant que la voie ne le courbe : on voit la plaine peinte (T_Fond_lointain) au pied d'une vraie falaise.
+# Sans cela, un virage étire ce fond en une longue bande de sable. Sous la voie, le canyon du pont garde sa profondeur.
+REPLI = VIRAGE.replace("float Loin =", """float Bas = (1.0 - smoothstep(-1400.0, -600.0, P.z)) * smoothstep(8000.0, 12500.0, abs(V)) * smoothstep(1000.0, 2200.0, P.x);
+float Repli = Bas * min(0.0, 2600.0 - P.x);
+P.x += Repli;
+float Loin =""", 1).replace("return float3(", "return float3(Repli + ", 1).replace("Retard, 0.0)", "Retard, Bas * 0.6 * max(0.0, -1400.0 - P.z))")
 
 
 def voiler(mat, avant, foyer):

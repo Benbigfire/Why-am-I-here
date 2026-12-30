@@ -243,15 +243,15 @@ namespace ArcTrain
 	/** X : où elle est ; High, Low, Long : son haut, son bas et sa longueur avant répétition ; Rate : la part de la vitesse du train à laquelle elle défile. */
 	struct FFond { const char* Image; float X, High, Low, Long, Rate; };
 	constexpr float RimSize = 10.f * Size, RimZ = RailZ - 24.f * 100.f * RimSize; // l'anneau du ciel, assez loin pour que les montagnes passent devant
-	constexpr int NumFonds = 6, NumRings = 3;
+	constexpr int NumFonds = 5, NumRings = 3;
 	constexpr FFond Fonds[NumFonds] = { { "T_Fond_nuages", 40000.f, 8900.f, -5600.f, 116000.f, 0.006f }, { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f },
 		{ "T_Fond_lointain", 21100.f, 3000.f, -3000.f, 48000.f, 0.035f },
-		{ "T_Fond_mesas", 13500.f, 500.f, -4300.f, 48000.f, 0.07f }, { "T_Fond_vallee", 9500.f, 600.f, -3800.f, 36000.f, 0.26f }, { "T_Fond_pres", 5400.f, 500.f, -4200.f, 23000.f, 0.7f } };
+		{ "T_Fond_vallee", 9500.f, 600.f, -3800.f, 36000.f, 0.26f }, { "T_Fond_pres", 5400.f, 500.f, -4200.f, 23000.f, 0.7f } };
 	// Les trois premières (nuages, montagnes, plaine lointaine avec ses mesas) font le tour de l'horizon, si loin que rien ne les croise. Vues du train, elles ont la taille qu'elles auraient posées à plat, à X.
-	// Les trois autres longent la voie et se courbent avec elle (la même courbe que la terre) : la vallée reste toujours du même côté du train.
+	// Les deux autres longent la voie et se courbent avec elle (la même courbe que la terre) : la vallée reste toujours du même côté du train.
 	/** At : à quelle distance ; Turns : combien de fois l'image se répète sur un tour ; Drop : de combien elle est abaissée ; FootHigh à FootLow : où son pied se perd dans la plaine (en degrés du regard) ; Haze : sa part de brume partout. */
 	struct FRing { float At; int Turns; float Drop, FootHigh, FootLow, Haze; };
-	constexpr FRing Rings[NumRings] = { { 200000.f, 2, 0.f, -1000.f, -1001.f, 0.f }, { 170000.f, 2, 0.f, -0.8f, -4.5f, 0.f }, { 150000.f, 3, 4.6f, -8.f, -12.f, 0.15f } };
+	constexpr FRing Rings[NumRings] = { { 200000.f, 2, 0.f, -1000.f, -1001.f, 0.f }, { 170000.f, 2, 0.f, -0.8f, -4.5f, 0.f }, { 150000.f, 3, 4.6f, -11.f, -13.2f, 0.15f } };
 	constexpr int RingSides = 64;
 	constexpr float RingEyeX = -1806.f, RingEyeZ = 516.f;
 	constexpr float RingZ(int I, float Z) { return RingEyeZ + Rings[I].At * ((Z - RingEyeZ) / (Fonds[I].X - RingEyeX) - Rings[I].Drop / 57.29578f); }
@@ -307,15 +307,15 @@ namespace ArcTrain
 	constexpr int NumPlume = 30, NumPlumeWide = 124, NumDust = 72, NumGrit = 26;
 	/** Aux deux bouts d'une rangée, les bouffées naissent et meurent petites : rien ne surgit, même vu de loin. */
 	inline float RowEnd(float V, float Half, float Fade) { const float K = std::fmin(1.f, std::fmax(0.f, (Half - std::fabs(V)) / Fade)); return K * K * (3.f - 2.f * K); }
-	/** La fumée passe loin derrière le train, par paquets, avec des trous pour voir la vallée. Pace : 1 à la vitesse de croisière ; From : où est la cheminée (dans un virage, moins loin). */
+	/** La fumée passe loin derrière le train, plus loin que les poteaux (sinon elle semble posée dessus), par paquets, avec des trous pour voir la vallée. Pace : 1 à la vitesse de croisière ; From : où est la cheminée (dans un virage, moins loin). */
 	inline FPuff Plume(int I, double Dist, float Focus, float Pace, int Num = NumPlume, float From = PipeY)
 	{
 		FPuff P;
 		const long long N = InRow(I, Num, 270.f, Dist, Focus, P.Y);
 		const float Behind = From - P.Y, Grow = 1.f - std::exp(-std::fmax(0.f, Behind) / 2600.f), Wave = std::sin(float(N % 100003) * 0.33f), A = Chance(N, 1), B = Chance(N, 2);
 		const float On = std::fmax(0.f, std::fmin(1.f, (Pace - 0.15f) / 0.5f)) * std::fmax(0.f, std::fmin(1.f, Behind / 500.f)) * std::fmax(0.f, std::fmin(1.f, (Wave - 0.05f) / 0.6f));
-		P.X = 1500.f * Grow + 260.f * (A - 0.5f);
-		P.Z = PipeZ - 160.f * Grow + 130.f * (B - 0.5f) + 30.f * Wave;
+		P.X = 2500.f * Grow + 260.f * (A - 0.5f);
+		P.Z = PipeZ - 300.f * Grow + 130.f * (B - 0.5f) + 30.f * Wave;
 		P.Scale = On * (0.9f + 0.5f * Grow + 0.8f * A) * RowEnd(P.Y - Focus, 270.f * (Num / 2 - 1), 1500.f);
 		P.Yaw = 360.f * B + 0.05f * Behind;
 		return P;
@@ -362,10 +362,10 @@ namespace ArcTrain
 	 *  Les briques sont rares et presque enfouies : on doit pouvoir faire le voyage sans les remarquer. */
 	struct FLandmark { int Tile; const char* Model; float Along, Away, Up, Pitch, Yaw, Roll; float Scale; bool bOnGround; };
 	constexpr FLandmark Landmarks[] = {
-		{ 5, "desert_eolienne", 3.f, 19.f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 33.f, -25.2f, 68.f, 20.f, 12.f, 1.f, false },
-		{ 35, "desert_arche", 0.f, 20.5f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 20.f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 19.f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
-		{ 65, "desert_arche", 4.f, 20.5f, -0.4f, 0.f, 90.f, 0.f, 1.1f, true }, { 78, "brique_4x4", -5.f, 20.f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
-		{ 104, "desert_carcasse", 5.f, 18.f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 18.f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };
+		{ 5, "desert_eolienne", 3.f, 16.5f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 33.f, -25.2f, 68.f, 20.f, 12.f, 1.f, false },
+		{ 35, "desert_arche", 0.f, 16.5f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 16.5f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 16.5f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
+		{ 65, "desert_arche", 4.f, 16.5f, -0.4f, 0.f, 90.f, 0.f, 1.1f, true }, { 78, "brique_4x4", -5.f, 16.5f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
+		{ 104, "desert_carcasse", 5.f, 16.5f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 16.5f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };
 
 	/** Hauteur de la terre au-dessus du rail, en mètres de modèle : la même formule que desert_sol (Art/source/train.py).
 	 *  Along : le long de la voie depuis le milieu d'une dalle ; Away : vers le fond. */

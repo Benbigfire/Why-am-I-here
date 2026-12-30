@@ -116,7 +116,7 @@ def vallee(m, P):
     def met(n, x, y, s, yaw=0): pose(m, P, n, x, y, Z(x, y), s, yaw)
     # un petit bourg, un ranch, et presque rien d'autre
     B = .24 * P
-    for n, x, y, s, r in (('western_eglise', 0, 13, .95, 14), ('gare_maison', 13, 9, .9, -8), ('western_ecurie', -14, 10, .9, 10), ('western_banque', 25, 13, .9, -14), ('western_chateau_eau', -25, 7, 1., 0), ('western_chariot', 6, 2, 1., 60), ('desert_eolienne', -20, 13, 1.25, 10), ('western_maison', 36, 10, .9, 6)): met(n, B + x, y, s, r)
+    for n, x, y, s, r in (('western_eglise', 0, 13, .95, 14), ('gare_maison', 13, 9, .9, 82), ('western_ecurie', -14, 10, .9, 10), ('western_banque', 25, 13, .9, -14), ('western_chateau_eau', -25, 7, 1., 0), ('western_chariot', 6, 2, 1., 60), ('desert_eolienne', -20, 13, 1.25, 10), ('western_maison', 36, 10, .9, 6)): met(n, B + x, y, s, r)
     for n, x, y, s, r in (('western_ecurie', 0, 10, .85, -20), ('desert_eolienne', 13, 7, 1.05, 15), ('western_chateau_eau', -13, 9, .85, 0)): met(n, .7 * P + x, y, s, r)
     buissons(q, P, 34, 2, 20, Z, .7, 1.5)
     for k in range(7): boules(q, B + 15 + .5 * k * k * .5, 11, -5.3 + 1.05 * k, .8 + .35 * k, .9 + .3 * k, 4, FUMEE, P, 0, 14) # quelqu'un fait la soupe
@@ -128,7 +128,7 @@ def vallee(m, P):
 def pres(m, P):
     a, b = onde(41, 2, 10, P), onde(42, 9, 40, P, .7); q = random.Random(23)
     def z(x, y): return -5.6 + 1.3 * a(x, y) + .3 * b(x, y) - 26 * lisse(-3, -16, y) - 14 * lisse(8, 22, y)
-    terre(m, P, -26, 22, 560, 40, z, lambda x, y, h: mix(mix(lin('#b8683a'), lin('#de9650'), .5 + .5 * b(x, y * 1.3)), lin('#8e4238'), lisse(-9, -20, h)))
+    terre(m, P, -26, 22, 640, 130, z, lambda x, y, h: mix(BANDES[int((h + 60) / 2.3 + .5 * a(x, y)) % 8], lin('#c4603e'), .12) if h < -8.5 else mix(mix(lin('#b8683a'), lin('#de9650'), .5 + .5 * b(x, y * 1.3)), lin('#8e4238'), lisse(-9, -20, h)))
     x = 0.
     while x < P - 4: # par touffes, jamais au même écart
         for k in range(q.choice((1, 1, 2, 3))): u, y = x + q.uniform(-3.5, 3.5), q.uniform(-3, 6); pose(m, P, 'desert_cactus_%d' % q.randint(1, 3), u, y, z(u, y) - .1, q.uniform(1., 1.7), q.uniform(0, 360))

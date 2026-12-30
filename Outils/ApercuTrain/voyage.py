@@ -45,6 +45,9 @@ def le_long(y): # ArcTrain::AlongCurve
 def voile(V): # ArcTrain::Veil
     k = np.clip((np.abs(V) - 12500) / (np.where(V > 0, VOILE[0], VOILE[1]) - 12500), 0, 1); return k * k * (3 - 2 * k)
 OEILM = [float(x) for x in (OEIL if os.environ.get('LOIN', '1') == '1' else os.environ['LOIN'].split())]
+def replie(P): # le fond de la vallée rentre sous la falaise avant que la voie ne le courbe : comme REPLI (Art/importer_unreal.py)
+    pas = lambda a, b, t: (lambda k: k * k * (3 - 2 * k))(np.clip((t - a) / (b - a), 0, 1)); r = (1 - pas(-1400, -600, P[:, 2])) * pas(8000, 12500, np.abs(P[:, 1] - FOCUS)) * pas(1000, 2200, P[:, 0])
+    P = P.copy(); P[:, 0] += r * np.minimum(0, float(os.environ.get('PLI', 2600)) - P[:, 0]); P[:, 2] += r * float(os.environ.get('MONTE', .6)) * np.maximum(0, -1400 - P[:, 2]); return P
 def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, teint=None):
     """x, y, z en cm du jeu ; yaw comme dans le jeu (90 : comme sur la voie)"""
     v, f, col = charge(n); col = col if teint is None else col * np.array([*teint, 1.])
@@ -54,10 +57,8 @@ def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, tein
     ca, sa = math.cos(a), math.sin(a); P = np.stack([P[:, 0] * ca - P[:, 1] * sa, P[:, 0] * sa + P[:, 1] * ca, P[:, 2]], 1)
     if rigide is not False:
         P[:, 1] += y - rigide; y = le_long(rigide); q = courbe(np.array([[0, y - 50, z], [0, y + 50, z]])); t = math.atan2(q[1, 0] - q[0, 0], q[1, 1] - q[0, 1]); P = np.stack([P[:, 0] * math.cos(t) + P[:, 1] * math.sin(t), P[:, 1] * math.cos(t) - P[:, 0] * math.sin(t), P[:, 2]], 1); P += q.mean(0) + (x, 0, 0)
-    else: P = P + (x, y, z); Q_ = P; P = courbe(P) if plie else P
+    else: P = P + (x, y, z); Q_ = P; P = courbe(replie(P)) if plie else P
     k_ = np.zeros(len(P)); GARDE = None
-    if plie: # le fond de la vallée se replie sous la falaise, comme REPLI (Art/importer_unreal.py)
-        c1, c2 = np.clip((Q_[:, 2] + 1400) / 800, 0, 1), np.clip((np.abs(Q_[:, 1] - FOCUS) - 8000) / 4500, 0, 1); c3 = np.clip((Q_[:, 0] - 1000) / 1200, 0, 1); r_ = (1 - c1 * c1 * (3 - 2 * c1)) * c2 * c2 * (3 - 2 * c2) * c3 * c3 * (3 - 2 * c3); P = P.copy(); P[:, 0] += r_ * np.minimum(0, 1800 - Q_[:, 0]); P[:, 2] += r_ * np.maximum(0, -700 - Q_[:, 2])
     if plie and VOILE[2]: k_ = voile(Q_[:, 1] - FOCUS) # comme ciel.voile
     elif plie and 'LOIN' in os.environ: # avant : Unreal ne dessine pas une chose dont la place sur la voie droite est hors de l'image
         lo, hi = Q_.min(0), Q_.max(0); a_ = np.array(OEILM); D_ = np.array([[X_, Y_, Z_] for X_ in (lo[0], hi[0]) for Y_ in (lo[1], hi[1]) for Z_ in (lo[2], hi[2])]) - a_[:3]; la = math.radians(a_[3]); av = D_[:, 0] * math.cos(la) + D_[:, 1] * math.sin(la); co = D_[:, 1] * math.cos(la) - D_[:, 0] * math.sin(la); t_ = math.tan(math.radians(FOV / 2))
@@ -85,12 +86,12 @@ for n, gorge, bord, zone in DALLES:
     for k in range(2): st('desert_poteau', -7 + 14 * k, 10.8, 0, 90 + R(-5, 5))
     if h % 7 == 1: st('desert_vautour', 7, 10.8, 5.27, 180, 1.3)
     for i in range(12):
-        a = (R(-13, 13), R(11, 19) if i < 5 else R(17, 22), 0, R(90, 270), R(.8, 1.7 if C_ else 1.2))
+        a = (R(-13, 13), R(11, 17) if i < 5 else R(13, 17.3), 0, R(90, 270), R(.8, 1.7 if C_ else 1.2))
         if (i < 9 + h % 4) if C_ else i == h % 5: st('desert_cactus_%d' % (i % 3 + 1), *a)
-    for i in range(9 if B_ else 6): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), R(-16, -11) if i % 3 == 2 else R(11, 21.5), 0, R(0, 360), R(.35, 1.6 if B_ else 1.))
+    for i in range(9 if B_ else 6): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), R(-16, -11) if i % 3 == 2 else R(11, 17.3), 0, R(0, 360), R(.35, 1.6 if B_ else 1.))
     for i in range(12): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), (1 if i % 2 else -1) * R(4.8, 10), 0, R(0, 360), R(.1, .2))
     i = h // 2 % 3; al, t, k = R(-6, 6), R(0, 360), R(0, 1) # une butte au bord du plateau, une dalle sur deux dans leur vallée
-    if B_ and h % 2 == 0: st('desert_butte_%d' % (i + 1), al, 18.5 + 2 * k, 0, t, .42 + .2 * k)
+    if B_ and h % 2 == 0: st('desert_butte_%d' % (i + 1), al, 15.8 + 1.2 * k, 0, t, .42 + .2 * k)
     if h % 9 == 3: st('desert_crane_vache', 4, -11.2, 0, 200, 1.5)
     if h % 4 == 2: st('desert_virevoltant', R(-8, 8), -11 if h % 8 == 2 else 10.9, 0, R(0, 360), 1.1)
 for l in MES:
@@ -180,6 +181,18 @@ if VOILE[2]:
             i_ = nn.new('ShaderNodeSeparateXYZ'); ll.new(geo.outputs['Incoming'], i_.inputs[0]); q_ = nn.new('ShaderNodeMapRange'); q_.interpolation_type = 'SMOOTHSTEP'; q_.inputs[1].default_value = -math.sin(math.radians(ANNEAUX[int(mt.name[9])][1])); q_.inputs[2].default_value = -math.sin(math.radians(ANNEAUX[int(mt.name[9])][2])); ll.new(i_.outputs[2], q_.inputs[0]); q_.inputs[3].default_value = ANNEAUX[int(mt.name[9])][3]; return q_.outputs[0]
         loin = pied if mt.name.startswith('fond_tour') else attribut
         fondre(mt, loin); der = so.inputs[0].links[0].from_socket; ll.new(der, mxs.inputs[2]); ll.new(mxs.outputs[0], so.inputs[0])
+if 'RAYON' in os.environ: # RAYON="x y x y" (0 a 1, depuis le haut a gauche) : ce que la camera voit a ces points
+    bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = W, int(W * HAUT); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); r = [float(t) for t in os.environ['RAYON'].split()]; cm = bpy.context.scene.camera; co = cm.data.view_frame(scene=bpy.context.scene)
+    lim = np.cumsum([len(q) // 3 if q.ndim == 1 else len(q) for q, _ in FAT['f']])
+    for x_, y_ in zip(r[::2], r[1::2]):
+        dr = cm.matrix_world.to_3x3() @ (co[3].lerp(co[0], x_).lerp(co[2].lerp(co[1], x_), y_)); o_ = cm.matrix_world.translation
+        for _ in range(4):
+            ok, p_, n_, i_, ob, _m = bpy.context.scene.ray_cast(dg, o_, dr)
+            if not ok: break
+            j = int(np.searchsorted(lim, i_, 'right')) if ob.name == 'monde' else -1
+            print('RAYON', x_, y_, ob.name, [round(t * 100) for t in p_], 'objet', j, (FAT['v'][j].min(0) * 100).round() if j >= 0 else '', (FAT['v'][j].max(0) * 100).round() if j >= 0 else '')
+            o_ = p_ + dr.normalized() * .01
+    sys.exit()
 if 'BD' not in os.environ: render(sortie, W, int(W * HAUT) // 2 * 2, SPP, amb='#7a74b8', ambs=.68); sys.exit()
 # BD=exposition : l'image passe par le dessin du jeu (Art/source/encre.hlsl)
 at_ = D.objects['monde'].data.polygons; mi = np.concatenate([np.full(len(f) // 3 if f.ndim == 1 else len(f), g) for g, (f, _) in zip(FAT['n'], FAT['f'])]).astype('i')

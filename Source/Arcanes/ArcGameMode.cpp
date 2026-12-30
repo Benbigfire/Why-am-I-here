@@ -1027,6 +1027,10 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		if (!Arg.IsEmpty() && ArcData::FindItem(FName(*Arg))) H->Equip(FName(*Arg));
 		else DropRandomItem(H->GetActorLocation() + FVector(200, 0, 0), FMath::FRand() < 0.4f);
 	}
+	else if (Cmd == TEXT("tempete"))
+	{
+		if (!UArcTempete::Debug(W, Arg) && G) G->MulticastFeed(TEXT("Pas de sable ici : allez au village, au train ou sur la grande carte"), FLinearColor::Yellow);
+	}
 	else if (Cmd == TEXT("village") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("village")))
 	{
 		GoToVillage();

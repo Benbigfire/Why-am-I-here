@@ -4,6 +4,7 @@
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
+#include "ArcEntremonde.h"
 #include "ArcIntro.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
@@ -231,7 +232,7 @@ bool UArcMenu::CanOpen() const
 {
 	const AArcPlayerController* PC = Controller();
 	const UArcCouch* Couch = UArcCouch::Get(PC);
-	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
+	if (bOpen || !PC || AArcIntro::IsPlaying(PC->GetWorld()) || AArcEntremonde::IsWatching(PC->GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
 	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
 	return !G || G->Phase != EArcPhase::Defeat; // l'écran de défaite arrive
 }
@@ -454,7 +455,7 @@ void UArcMenu::Rebuild()
 		const AArcPlayerController* PC = Controller();
 		const AArcGameMode* GM = PC ? PC->GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr;
 		const int32 Saved = GM ? GM->SavedFloor() : 0;
-		if (Saved > 0) Items.Add({ A::Continue, GM->SavedInWest() ? FString(TEXT("Reprendre dans l'Ouest")) : FString::Printf(TEXT("Reprendre à l'étage %d"), Saved) });
+		if (Saved > 0) Items.Add({ A::Continue, GM->SavedBetween() ? FString(TEXT("Reprendre après la tour")) : GM->SavedInWest() ? FString(TEXT("Reprendre dans l'Ouest")) : FString::Printf(TEXT("Reprendre à l'étage %d"), Saved) });
 		if (PC && PC->GetNetMode() != NM_Client) Items.Add({ A::Restart, Saved > 0 ? TEXT("Recommencer la tour") : TEXT("Recommencer") });
 		Items.Add({ A::ToFront, TEXT("Menu principal") });
 		if (CanDebug()) Items.Add({ A::Debug, TEXT("Debug"), FString(), 0, true }); // réessayer un boss tout de suite
@@ -494,7 +495,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Village western"), TEXT("Puis le train"), TEXT("village"), TEXT(""));
 		Add(TEXT("Attaque du train"), FString(), TEXT("train"), TEXT(""));
 		Add(TEXT("La grande carte"), TEXT("Essai, seul"), TEXT("ouest"), TEXT("0"));
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("L'entremonde"), TEXT("Après la tour, seul"), TEXT("entremonde"), TEXT(""));
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
 		// une entrée de trop tomberait dans une colonne hors de l'écran : augmenter DebugRows, et combler les places vides avec A::Title
 		ensureMsgf(Items.Num() == 3 * DebugRows, TEXT("Menu debug : %d entrées pour 3 colonnes de %d"), Items.Num(), DebugRows);

@@ -197,6 +197,8 @@ private:
 	static FString BossStateLine(const class AArcCharacterBase& Boss);
 	void LoadBossImages(ArcBossBar::ETheme Theme);
 	void DrawIntro(class AArcIntro* Intro);
+	/** Entre la tour et le désert : paupières, voile, phrases. Rien d'autre à l'écran. */
+	void DrawEntremonde(const class AArcEntremonde& E);
 	void DrawMap(AArcHero* Me);
 	void DashedLine(const FVector2D& A, const FVector2D& B, const FLinearColor& C, float Thick, float Dash, float Gap);
 

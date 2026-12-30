@@ -42,6 +42,8 @@ private:
 	void Saves(AArcPlayerController* PC, AArcHero* H);
 	/** La grande carte (-ArcEssaiAth=ouest), dans ArcEssaiOuest.cpp : quartiers qui arrivent et partent, sauvegarde, reprise. */
 	void West(AArcPlayerController* PC, AArcHero* H);
+	/** Entre la tour et le désert (-ArcEssaiAth=entremonde), dans ArcEssaiEntremonde.cpp. */
+	void Between(AArcPlayerController* PC, AArcHero* H);
 	/** Parler aux habitants (-ArcEssaiAth=paroles), dans ArcEssaiParole.cpp : bulles, mémoire, reprise. */
 	void Talks(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);

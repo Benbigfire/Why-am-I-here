@@ -25,6 +25,7 @@
 #include "ArcGameMode.h"
 #include "ArcSound.h"
 #include "ArcVoix.h"
+#include "ArcEntremonde.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
 #include "ArcAim.h"
@@ -153,6 +154,27 @@ void AArcHero::OnRep_Kit()
 	RebuildKit();
 }
 
+bool AArcHero::IsBareNow() const { return AArcArena::IsBrawl() || AArcEntremonde::IsBare(GetWorld()); }
+
+void AArcHero::SetSpellsAwake(int32 Num)
+{
+	if (!HasAuthority() || SpellsAwake == Num) return;
+	SpellsAwake = Num;
+	CancelCast();
+	BufferedSlot = INDEX_NONE;
+	RebuildKit();
+}
+
+FString AArcHero::WakeSpell()
+{
+	if (SpellsAwake < 0) return FString();
+	if (SpellsAwake >= Spells.Num()) { SpellsAwake = -1; return FString(); }
+	const FArcAbility* Back = ArcData::FindSpell(ClassId, Spells[SpellsAwake]);
+	const FString Name = Back ? Back->Name : FString();
+	SetSpellsAwake(SpellsAwake + 1 >= Spells.Num() ? -1 : SpellsAwake + 1);
+	return Name;
+}
+
 void AArcHero::RebuildKit()
 {
 	const FArcClassDef* C = ArcData::FindClass(ClassId);
@@ -161,8 +183,12 @@ void AArcHero::RebuildKit()
 	Relics->ApplyTo(Kit);
 	Music->ApplyTo(Kit);
 	Necro->Prepare();
-	bBare = AArcArena::IsBrawl();
+	// l'entremonde : les sorts reviennent un par un ; les autres emplacements restent vides
+	if (SpellsAwake >= 0) for (int32 i = 1 + SpellsAwake; i <= ArcData::MaxSpells; ++i) Kit.Abilities[i] = FArcAbility();
+	bRaw = AArcEntremonde::IsRaw(GetWorld());
+	bBare = IsBareNow();
 	if (bBare) UArcVillage::BareHands(Kit);
+	if (bRaw) for (int32 i = 1; i < Kit.Abilities.Num(); ++i) Kit.Abilities[i] = FArcAbility(); // plus aucun sort, ni ceux des poings
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
@@ -212,6 +238,23 @@ void AArcHero::BuildBody()
 	Ring->SetCastShadow(false);
 	BodyParts.Add(Ring);
 
+	if (bRaw && UArcModel::Mesh(TEXT("neutre"), TEXT("corps")) && BuildModel(TEXT("neutre")))
+	{
+		// sa première arme, avant qu'il ne retrouve son allure
+		RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+		UStaticMeshComponent* Hand = Model->Piece(TEXT("bras_d"));
+		if (UStaticMesh* First = bBare ? nullptr : UArcModel::Mesh(ClassId.ToString(), TEXT("arme")); First && Hand)
+		{
+			UStaticMeshComponent* Held = NewObject<UStaticMeshComponent>(this);
+			Held->SetStaticMesh(First);
+			Held->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Held->SetupAttachment(Hand);
+			Held->SetMaterial(0, Model->WeaponMID);
+			Held->RegisterComponent();
+			BodyParts.Add(Held);
+		}
+		return;
+	}
 	if (BuildModel(*ClassId.ToString())) // le modèle porte le nom de la classe
 	{
 		// Chaque amélioration ajoute sa pièce, et l'arme prend la forme de son élément.
@@ -402,6 +445,7 @@ void AArcHero::StoreTo(FArcSavedRun& Run) const
 	Run.ClassId = ClassId;
 	Run.Level = Level;
 	Run.Spells = Spells;
+	Run.Awake = SpellsAwake;
 	Run.Element = BaseElement;
 	Run.Upgrades = Upgrades;
 	Run.Equipped = Equipped;
@@ -426,6 +470,7 @@ void AArcHero::RestoreFrom(const FArcSavedRun& Run)
 	Equipped = Run.Equipped;
 	Equipped.RemoveAll([](const FName& Id) { return ArcData::FindItem(Id) == nullptr; });
 	BaseElement = Run.Element;
+	SpellsAwake = Run.Awake < 0 || Run.Awake >= Spells.Num() ? -1 : Run.Awake;
 	Relics->RestoreFrom(Run);
 	RebuildKit();
 	Health = MaxHealth;
@@ -1302,6 +1347,8 @@ void AArcHero::TakeOffer(FName Packed)
 		if (Spells.IsValidIndex(At))
 		{
 			Spells[At] = Pick.Id;
+			// un sort appris maintenant est éveillé tout de suite, devant ceux qui dorment encore
+			if (SpellsAwake >= 0 && At >= SpellsAwake) { Spells.Swap(At, SpellsAwake); At = SpellsAwake++; }
 			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
 		}
 	}
@@ -1936,7 +1983,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	TickCast(DeltaSeconds);
 
 	// entré au saloon ou ressorti : pendant l'image noire, il pose ses armes ou les reprend
-	if (bBare != AArcArena::IsBrawl())
+	if (bBare != IsBareNow() || bRaw != AArcEntremonde::IsRaw(GetWorld()))
 	{
 		CancelCast();
 		BufferedSlot = INDEX_NONE;
@@ -1946,7 +1993,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	}
 
 	// Cinématique d'ouverture : les héros sont étendus au sol, inconscients, puis se relèvent.
-	const float Wake = AArcIntro::WakeAlpha(GetWorld());
+	const float Wake = FMath::Min(AArcIntro::WakeAlpha(GetWorld()), AArcEntremonde::WakeAlpha(GetWorld()));
 	if (Wake < 1.f && Visual)
 	{
 		const float Lie = 1.f - Wake;
@@ -2051,7 +2098,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	GetCharacterMovement()->GroundFriction = DashLeft > 0.f ? 0.f : WalkFriction;
 	GetCharacterMovement()->BrakingDecelerationWalking = DashLeft > 0.f ? 0.f : WalkBrake;
 
-	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()))
+	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()) && !AArcEntremonde::IsWatching(GetWorld()))
 	{
 		// déplacement : stick prioritaire, sinon clic droit
 		if (!StickMove.IsNearlyZero(0.15f))

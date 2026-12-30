@@ -59,6 +59,9 @@ struct FArcSavedRun
 	UPROPERTY() FName Place;
 	UPROPERTY() TArray<FArcSavedQuarter> Quarters;
 
+	/** Sorts déjà revenus depuis l'entremonde ; -1 : il n'y est pas passé, il les a tous. Place « entremonde » : on y reprend. */
+	UPROPERTY() int32 Awake = -1;
+
 	// ----- Les dialogues -----
 	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */
 	UPROPERTY() TArray<FName> Heard;

@@ -273,7 +273,7 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		{
 			const AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
 			const int32 Saved = GM ? GM->SavedFloor() : 0;
-			const FString Lost = GM && GM->SavedInWest() ? FString(TEXT("Tu pourras reprendre dans l'Ouest, à l'entrée du quartier.")) : Saved > 0 ? FString::Printf(TEXT("Tu pourras reprendre au début de l'étage %d."), Saved)
+			const FString Lost = GM && GM->SavedBetween() ? FString(TEXT("Tu pourras reprendre au début de ce passage.")) : GM && GM->SavedInWest() ? FString(TEXT("Tu pourras reprendre dans l'Ouest, à l'entrée du quartier.")) : Saved > 0 ? FString::Printf(TEXT("Tu pourras reprendre au début de l'étage %d."), Saved)
 				: FString(GetNetMode() == NM_ListenServer ? TEXT("La partie sera perdue, pour tes amis aussi.") : TEXT("Ta partie sera perdue."));
 			Say(Lost, Cx, Y + 30 * U, 28.f * U, MenuGold, 0.5f, true);
 		}

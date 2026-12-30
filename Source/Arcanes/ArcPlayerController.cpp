@@ -9,6 +9,7 @@
 #include "ArcGameMode.h"
 #include "ArcFx.h"
 #include "ArcGalerie.h"
+#include "ArcEntremonde.h"
 #include "ArcIntro.h"
 #include "ArcMenu.h"
 #include "ArcParole.h"
@@ -83,17 +84,18 @@ void AArcPlayerController::BeginPlay()
 
 bool AArcPlayerController::InIntro() const
 {
-	return AArcIntro::IsPlaying(GetWorld()) || UArcMenu::IsOpen(this);
+	return AArcIntro::IsPlaying(GetWorld()) || AArcEntremonde::IsWatching(GetWorld()) || UArcMenu::IsOpen(this);
 }
 
 void AArcPlayerController::OnSkip()
 {
 	if (AArcIntro* I = AArcIntro::Get(GetWorld())) I->Skip();
+	else if (AArcEntremonde::IsWatching(GetWorld()) && !UArcMenu::IsOpen(this)) AArcEntremonde::Get(GetWorld())->Skip();
 }
 
 void AArcPlayerController::OnPause()
 {
-	if (AArcIntro::Get(GetWorld())) OnSkip();
+	if (AArcIntro::Get(GetWorld()) || (AArcEntremonde::IsWatching(GetWorld()) && !UArcMenu::IsOpen(this))) OnSkip();
 	else if (!UArcMenu::IsOpen(this) && (CloseSheet() || StopTalk())) return; // Échap ferme d'abord ce qu'on lit
 	else if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenPause();
 }

@@ -40,6 +40,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 
 	friend class AArcEssaiAth; // propose les cartes de son choix
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
+	friend class AArcEntremonde; // l'immobilise pendant les scènes entre la tour et le désert
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
 	friend class UArcMusic;   // la guitare change l'attaque de base
@@ -135,6 +136,11 @@ public:
 	void DebugKit(int32 NewLevel);
 	/** Sauvegarde (ArcSave.h) : tout ce que ce héros a gagné, sans l'état du combat. */
 	void StoreTo(FArcSavedRun& Run) const;
+	/** Après l'entremonde : combien de ses sorts il a retrouvés, dans l'ordre où il les avait. -1 : tous. */
+	void SetSpellsAwake(int32 Num);
+	int32 GetSpellsAwake() const { return SpellsAwake; }
+	/** Lui rend le sort suivant ; son nom, ou vide s'il les avait déjà tous. Pour les quêtes et les découvertes de l'Ouest. */
+	FString WakeSpell();
 	/** Reprise : sur un héros tout neuf. */
 	void RestoreFrom(const FArcSavedRun& Run);
 	/** Classe et cartes choisies : rien n'attend une réponse du joueur. */
@@ -424,7 +430,10 @@ private:
 	double OffDist = 0.0;   // la distance du train au moment du saut
 
 	FArcKit Kit;
-	bool bBare = false;     // au saloon : les armes sont à l'entrée, les poings remplacent les sorts
+	bool bBare = false;     // au saloon, ou dans l'entremonde : pas d'armes, les poings remplacent les sorts
+	bool IsBareNow() const;
+	bool bRaw = false;      // dans l'entremonde : une ébauche de pâte, sans rien de sa classe (ArcEntremonde.h)
+	int32 SpellsAwake = -1; // sorts revenus depuis l'entremonde ; -1 : tous. Solo seulement, donc pas répliqué
 	FName BuiltClass;
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;

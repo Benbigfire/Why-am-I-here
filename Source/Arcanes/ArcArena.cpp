@@ -203,7 +203,7 @@ void AArcArena::BuildGeometry()
 	using namespace ArcMap;
 	const FMap& M = CurrentMap();
 	const bool bTrain = M.Kind == EKind::Train; // le sol se voit dans les wagons (UArcTrain) : ici, seulement de quoi marcher dessus
-	const bool bSet = bTrain || M.Kind == EKind::Village || M.Kind == EKind::Ouest; // la rue et les planchers sont dans le décor
+	const bool bSet = bTrain || M.Kind == EKind::Village || M.Kind == EKind::Ouest || M.Kind == EKind::Entremonde; // la rue et les planchers sont dans le décor
 	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
 	if (bClay && UArcDeck::IsFast() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"))->GetNumLODs() < 2)
@@ -811,6 +811,7 @@ namespace
 bool AArcArena::IsTrain() { return CurrentMap().Kind == ArcMap::EKind::Train; }
 bool AArcArena::IsVillage() { return CurrentMap().Kind == ArcMap::EKind::Village; }
 bool AArcArena::IsOuest() { return CurrentMap().Kind == ArcMap::EKind::Ouest; }
+bool AArcArena::IsEntremonde() { return CurrentMap().Kind == ArcMap::EKind::Entremonde; }
 void AArcArena::Follow(const FVector& P)
 {
 	if (!IsOuest() || FMath::Max(FMath::Abs(float(P.X) - GMap.MidX), FMath::Abs(float(P.Y) - GMap.MidY)) < ArcOuest::NavStep) return;
@@ -876,6 +877,17 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R = Theme(ArcMap::VillageFloor);
 		R.Kind = 7;
 		R.Name = TEXT("L'Ouest");
+		return R;
+	}
+	if (R.Kind == 8)
+	{
+		// L'entremonde : plein jour sans soleil, tout est clair et rose, les couleurs viennent des vagues
+		R.Name = TEXT("L'Entremonde");
+		R.Stone = FLinearColor(0.35f, 0.29f, 0.66f); R.Wall = FLinearColor(0.2f, 0.13f, 0.4f);
+		R.Moss = R.Stone; R.Wood = R.Stone; R.Bone = FLinearColor(0.9f, 0.8f, 0.65f);
+		R.Flame = FLinearColor(1.f, 0.55f, 0.75f); R.Moon = FLinearColor(1.f, 0.93f, 0.84f); R.Sky = FLinearColor(1.f, 0.84f, 0.86f);
+		R.Fog = FLinearColor(0.85f, 0.55f, 0.55f);
+		R.FogDensity = 0.002f; R.MoonIntensity = 5.5f;
 		return R;
 	}
 	switch (R.Kind)

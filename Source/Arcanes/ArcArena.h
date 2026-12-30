@@ -29,7 +29,7 @@ struct FArcFloorTheme
 	FLinearColor Fog, Flame, Moon, Sky;
 	float FogDensity = 0.035f;
 	float MoonIntensity = 3.f;
-	int32 Kind = 0; // 0 égouts (pieuvre), 1 crypte, 2 forge, 3 galerie, 4 sommet (dragon), 5 l'attaque du train, 6 le village western, 7 la grande carte (hors de la tour)
+	int32 Kind = 0; // 0 égouts (pieuvre), 1 crypte, 2 forge, 3 galerie, 4 sommet (dragon), 5 l'attaque du train, 6 le village western, 7 la grande carte, 8 l'entremonde (hors de la tour)
 };
 
 /** Rectangle de la mini-carte (coordonnées monde). */
@@ -111,6 +111,8 @@ public:
 	static bool IsVillage();
 	/** Est-on sur la grande carte de l'Ouest ? */
 	static bool IsOuest();
+	/** Est-on entre la tour et le désert ? (ArcEntremonde.h) */
+	static bool IsEntremonde();
 	/** Grande carte : la grille des chemins suit le héros. À appeler souvent, elle ne se refait que tous les huit mètres. */
 	static void Follow(const FVector& P);
 	/** Au saloon, on se bat à mains nues : les armes restent à l'entrée. */

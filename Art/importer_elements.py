@@ -59,9 +59,10 @@ def principal():
     pos = noeud(unreal.MaterialExpressionWorldPosition, -1600, 0)
     demi = noeud(unreal.MaterialExpressionScalarParameter, -1600, 150, parameter_name="Demi", default_value=3400.0)
     milieu = noeud(unreal.MaterialExpressionScalarParameter, -1600, 220, parameter_name="Milieu", default_value=0.0)  # la grille suit le groupe le long du train
-    temps = noeud(unreal.MaterialExpressionTime, -1600, 300)
-    ici = calcul("P.y -= Milieu;\n" + uv, -100, unreal.CustomMaterialOutputType.CMOT_FLOAT2, {"P": (pos, ""), "Demi": (demi, ""), "Milieu": (milieu, "")})
-    droit = calcul("return (P.yx - float2(Milieu, 0.0) + Demi) / (2.0 * Demi);", 100, unreal.CustomMaterialOutputType.CMOT_FLOAT2, {"P": (pos, ""), "Demi": (demi, ""), "Milieu": (milieu, "")})
+    milieux = noeud(unreal.MaterialExpressionScalarParameter, -1600, 290, parameter_name="MilieuX", default_value=0.0)  # et dans l'autre sens, sur la grande carte de l'Ouest
+    temps = noeud(unreal.MaterialExpressionTime, -1600, 370)
+    ici = calcul("P.y -= Milieu; P.x -= MilieuX;\n" + uv, -100, unreal.CustomMaterialOutputType.CMOT_FLOAT2, {"P": (pos, ""), "Demi": (demi, ""), "Milieu": (milieu, ""), "MilieuX": (milieux, "")})
+    droit = calcul("return (P.yx - float2(Milieu, MilieuX) + Demi) / (2.0 * Demi);", 100, unreal.CustomMaterialOutputType.CMOT_FLOAT2, {"P": (pos, ""), "Demi": (demi, ""), "Milieu": (milieu, ""), "MilieuX": (milieux, "")})
     vide = EAL.load_asset(RACINE + "/T_ArgileFx_C")
     if not vide:
         raise RuntimeError("T_ArgileFx_C manque : lancer d'abord importer_effets.py")

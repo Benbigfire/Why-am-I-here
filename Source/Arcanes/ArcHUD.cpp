@@ -19,6 +19,7 @@
 #include "ArcTrain.h"
 #include "ArcShop.h"
 #include "ArcVillage.h"
+#include "ArcOuest.h"
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Canvas.h"
@@ -577,7 +578,9 @@ void AArcHUD::DrawTop(float Dt)
 	}
 	const bool bVillage = AArcArena::IsVillage();
 	if (bVillage && G->Phase != EArcPhase::Defeat) Line = UArcVillage::Status(*G, G->PhaseEnd > 0.0 && G->VillageStep > 0 ? FMath::Max(0, FMath::CeilToInt(float(G->PhaseEnd - Arc::Now(this)))) : 0);
-	Line = (bVillage ? FString(TEXT("Le village  ·  ")) : AArcArena::IsTrain() ? FString(TEXT("Le train  ·  ")) : FString::Printf(TEXT("Étage %d  ·  "), G->Floor)) + Line;
+	const bool bOuest = AArcArena::IsOuest();
+	if (bOuest && G->Phase != EArcPhase::Defeat && GetOwningPawn()) Line = UArcOuest::Status(*G, GetOwningPawn()->GetActorLocation());
+	Line = (bOuest ? FString(TEXT("L'Ouest  ·  ")) : bVillage ? FString(TEXT("Le village  ·  ")) : AArcArena::IsTrain() ? FString(TEXT("Le train  ·  ")) : FString::Printf(TEXT("Étage %d  ·  "), G->Floor)) + Line;
 	const float PlaqueW = FMath::Min(Room - 16 * U, (60.f + Line.Len() * 11.f) * U);
 	{
 		const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Etage));
@@ -775,7 +778,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	const FVector2D MeP = Me ? ToMap(Me->GetActorLocation()) : FVector2D(X0 + Size * 0.5f, Y0 + Size * 0.5f);
 
 	// le X du trésor et le chemin en pointillés
-	if (!G->bTreasureFound && !AArcArena::IsVillage() && AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor)) >= G->Room) // une salle quittée ne se rouvre pas
+	if (!G->bTreasureFound && !AArcArena::IsVillage() && !AArcArena::IsOuest() && AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor)) >= G->Room) // une salle quittée ne se rouvre pas
 	{
 		const FVector2D XP = ToMap(AArcArena::TreasureSpot(G->Floor));
 		// le chemin seulement quand on peut y aller : les autres salles sont derrière leurs portes
@@ -865,7 +868,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	DrawLine(N.X + 4 * K, N.Y - 11 * K, N.X, N.Y - 16 * K, MapInk, 2.f);
 	DrawText(TEXT("N"), MapInk, N.X - 4 * K, N.Y + 1 * K, GEngine->GetSmallFont(), 0.8f * K);
 
-	const FString Title = AArcArena::IsTrain() || AArcArena::IsVillage() ? AArcArena::FloorName(G->Floor) : FString::Printf(TEXT("Étage %d  ·  %s"), G->Floor, *AArcArena::FloorName(G->Floor));
+	const FString Title = AArcArena::IsTrain() || AArcArena::IsVillage() || AArcArena::IsOuest() ? AArcArena::FloorName(G->Floor) : FString::Printf(TEXT("Étage %d  ·  %s"), G->Floor, *AArcArena::FloorName(G->Floor));
 	Txt(Title, X0 + Size * 0.5f, Y0 + Size + 22 * U, Parchment, SmallPx, 1.2f * U, true);
 	{
 		Txt(TEXT("X : trésor caché  ·  marches bleues : escalier  ·  pièce : magasin  ·  M ou Tab : fermer"), X0 + Size * 0.5f, Y0 + Size + 48 * U, Dim, SmallPx, 0.95f * U, true);

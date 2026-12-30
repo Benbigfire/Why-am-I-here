@@ -28,12 +28,14 @@ namespace ArcMap
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
 	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };
-	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train, Village };
+	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train, Village, Ouest };
 	/** Numéro d'étage de l'attaque du train : hors de la tour, une seule salle, la 0 (ArcTrainCore.h). */
 	constexpr int TrainFloor = 100;
 	/** Le village western d'où part le train : une rue (salle 0) et cinq bâtiments (ArcVillageCore.h). */
 	constexpr int VillageFloor = 101;
-	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : Floor == VillageFloor ? EKind::Village : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
+	/** La grande carte de l'Ouest, en quartiers : une seule salle, la 0, bien plus grande que la grille des cases (ArcOuestCore.h). */
+	constexpr int OuestFloor = 102;
+	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : Floor == VillageFloor ? EKind::Village : Floor == OuestFloor ? EKind::Ouest : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
 
 	/** Z ne sert qu'au train, où deux étages se superposent : la hauteur des pieds. Partout ailleurs, 0. */
 	struct FPt { float X = 0, Y = 0, Z = 0; };
@@ -72,6 +74,16 @@ namespace ArcMap
 	struct FHang { float X, Y, Z, Yaw, Scale; int Model; };
 	constexpr float CageTall = 360.f, CageH = 136.f; // du crochet au toit de la cage, puis jusqu'en bas (Art/source/casse.py)
 
+	// ----- La grande carte (ArcOuestCore.h) -----
+	/** Un quartier : son terrain, les passages dessinés avec lui, et ce qu'on y voit, qui ne se charge que près du héros. In : où l'on y arrive. */
+	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; };
+	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
+	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
+	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
+	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; };
+	/** Les obstacles et les murs proches d'une case de quatre mètres. */
+	struct FNear { std::vector<short> Posts, Walls; };
+
 	struct FMap
 	{
 		ECell Cells[N][N];
@@ -108,6 +120,11 @@ namespace ArcMap
 		int Lots[2][3] = {};           // village : la salle derrière chaque terrain, à gauche puis à droite de la rue (0 : aucune)
 		struct { FPt P; float Yaw = 180; } Vault; // village : le coffre-fort de la banque
 		std::vector<FPt> Nooks;        // village : les ruelles entre deux façades
+		std::vector<FQuarter> Quarters; // grande carte : tout ce qui suit est vide ailleurs
+		std::vector<FStash> Stashes;
+		std::vector<FCamp> Camps;
+		std::vector<FNear> Near;
+		float MidX = 0, MidY = 0;      // où est centrée la grille des chemins : 0 partout, sauf sur la grande carte où elle suit le héros
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient
 
 		/** Salle de ce point : 0 à 3 les combats, 4 le boss, 5 le grand escalier. */

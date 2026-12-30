@@ -40,6 +40,8 @@ private:
 	void Parade(AArcPlayerController* PC, AArcHero* H);
 	/** Sauvegarder, tomber, reprendre (-ArcEssaiAth=sauvegarde), dans ArcEssaiSauvegarde.cpp. Son fichier est à part. */
 	void Saves(AArcPlayerController* PC, AArcHero* H);
+	/** La grande carte (-ArcEssaiAth=ouest), dans ArcEssaiOuest.cpp : quartiers qui arrivent et partent, sauvegarde, reprise. */
+	void West(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();

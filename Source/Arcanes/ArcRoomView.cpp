@@ -6,6 +6,7 @@
 #include "ArcForgeron.h"
 #include "ArcGameState.h"
 #include "ArcMapCore.h"
+#include "ArcOuestView.h"
 #include "ArcRules.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
@@ -22,7 +23,7 @@ namespace
 		for (const ArcMap::FSpot& P : AArcArena::Plan().Shown(Room, ArcCouchFrame::WallShown)) Out.Add({ P.X, P.Y, P.Z });
 	}
 
-	/** Dans la rue du village : 1 pendant un combat, 0 quand on se promène. */
+	/** Dans la rue du village et sur la grande carte : 1 pendant un combat, 0 quand on se promène. */
 	float StreetFight(const UWorld* World)
 	{
 		const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
@@ -70,6 +71,15 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	const int32 Room = AArcArena::RoomAt(Heroes[0]);
 	TArray<ArcCouchFrame::FPoint> Pts;
 	ArcCouchFrame::FAngle View;
+	if (AArcArena::IsOuest())
+	{
+		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
+		const ArcCouchFrame::FFrame Open = ArcOuest::Frame(Pts.GetData(), Pts.Num(), Aspect, InFight >= 0.f ? InFight : StreetFight(World));
+		V.Center = FVector(Open.Center.X, Open.Center.Y, Open.Center.Z);
+		V.Dist = Open.Dist;
+		V.bPlaced = true;
+		return V;
+	}
 	if (AArcArena::IsVillage() && Room == ArcVillage::Street)
 	{
 		for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });

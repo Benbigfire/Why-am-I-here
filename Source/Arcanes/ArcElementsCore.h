@@ -69,8 +69,9 @@ namespace ArcElem
 
 		/** Milieu de la grille : 0, sauf au train, plus long qu'elle, où elle suit le groupe. */
 		static inline float MidY = 0.f;
+		static inline float MidX = 0.f; // sur la grande carte, elle le suit dans les deux sens
 		static int At(float X, float Y);
-		static float CX(int I) { return (I / G + 0.5f) * Cell - ArcMap::Half; }
+		static float CX(int I) { return (I / G + 0.5f) * Cell - ArcMap::Half + MidX; }
 		static float CY(int I) { return (I % G + 0.5f) * Cell - ArcMap::Half + MidY; }
 		bool Wet(int I) const { return I >= 0 && Ice[I] <= 0.f && Water[I] > WetFrom && Age[I] < WaterStay + 1.5f; }
 		bool Iced(int I) const { return I >= 0 && Ice[I] > 0.f; }

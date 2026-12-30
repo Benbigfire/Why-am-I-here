@@ -47,7 +47,7 @@ UInstancedStaticMeshComponent* ArcPate::Group(AActor* Owner, USceneComponent* Pa
 
 FTransform ArcPate::Place(const FLump& L)
 {
-	return FTransform(FRotator::ZeroRotator, FVector(L.P.X, L.P.Y, L.P.Z), FVector(L.R.X, L.R.Y, L.R.Z) / 50.f); // la boule du kit fait 1 m
+	return FTransform(FRotator(0.f, L.Yaw, 0.f), FVector(L.P.X, L.P.Y, L.P.Z), FVector(L.R.X, L.R.Y, L.R.Z) / 50.f); // la boule du kit fait 1 m
 }
 
 void ArcPate::Show(UInstancedStaticMeshComponent* Group, const TArray<FTransform>& At)

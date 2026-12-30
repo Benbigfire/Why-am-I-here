@@ -1177,7 +1177,12 @@ namespace ArcMap
 		}
 		if (Kind == EKind::Ouest)
 		{
-			for (const FPassage& P : Passages) if (P.bOpen && P.Kind == EPassage::Pont && SegDist({ X, Y }, P.A, P.B) < P.Half) return P.Z;
+			for (const FPassage& P : Passages) if (P.bOpen && P.Kind == EPassage::Pont && SegDist({ X, Y }, P.A, P.B) < P.Half)
+			{
+				// le tablier va d'une rive à l'autre, qui n'ont pas la même hauteur (AArcOuvrage)
+				const float Dx = P.B.X - P.A.X, Dy = P.B.Y - P.A.Y, T = std::min(1.f, std::max(0.f, ((X - P.A.X) * Dx + (Y - P.A.Y) * Dy) / (Dx * Dx + Dy * Dy))), A = ReliefAt(P.A.X, P.A.Y);
+				return A + (ReliefAt(P.B.X, P.B.Y) - A) * T;
+			}
 			return ReliefAt(X, Y);
 		}
 		for (const FRamp& P : Ramps)

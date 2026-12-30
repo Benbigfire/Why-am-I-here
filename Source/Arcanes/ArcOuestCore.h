@@ -107,6 +107,7 @@ namespace ArcOuest
 			N.Id = Ids[Which]; N.In = In;
 			N.Box = { CX - Side / 2, CX + Side / 2, CY - Side / 2, CY + Side / 2, 0 };
 			M.Ground.push_back(N.Box);
+			N.Crowd = Which == Place ? 8 : Which == Camp ? 3 : 0;
 			Tiles(N.Box, Side / 6);
 		}
 

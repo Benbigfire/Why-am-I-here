@@ -252,6 +252,7 @@ void UArcTempete::Show(const AArcGameState& G, float Dt)
 
 	// où sont la caméra et le héros de ce joueur ; écran coupé : la plus éloignée des deux vues
 	float Far = 0.f, Low = 1e9f, North = -1e9f;
+	bool bCellar = false;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		const APlayerController* PC = It->Get();
@@ -260,11 +261,12 @@ void UArcTempete::Show(const AArcGameState& G, float Dt)
 		if (!P) continue;
 		Far = FMath::Max(Far, float(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), P->GetActorLocation())));
 		North = FMath::Max(North, float(P->GetActorLocation().X));
+		bCellar |= AArcArena::CellarAt(P->GetActorLocation()) >= 0;
 		if (const AArcCharacterBase* C = Cast<AArcCharacterBase>(P)) Low = FMath::Min(Low, C->GetFeetZ());
 	}
 	if (Far > 0.f) Focus = FMath::Clamp(Far, 1200.f, 20000.f);
 	if (Low < 1e8f) Feet = FMath::FInterpTo(Feet, Low, Dt, 4.f);
-	bInside = AArcArena::IsVillage() && AArcArena::LockedRoom() > ArcVillage::Street;
+	bInside = bCellar || (AArcArena::IsVillage() && AArcArena::LockedRoom() > ArcVillage::Street);
 
 	const float K = ArcTempete::Ramp(G.Storm.Kind, float(Arc::Now(&G) - G.Storm.Began), G.Storm.Life, G.Storm.bQuick);
 	const bool bFight = G.Phase == EArcPhase::Fight || G.Phase == EArcPhase::Boss;

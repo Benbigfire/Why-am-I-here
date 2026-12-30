@@ -284,7 +284,8 @@ void UArcPassants::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 	Town.Update(M); // refaite seulement quand un passage s'ouvre
 	Town.Budget = 1;
 	const UArcParole* Talk = UArcParole::Get(this);
-	const FVector Hero = Pawn->GetActorLocation();
+	const bool bBelow = AArcArena::CellarAt(Pawn->GetActorLocation()) >= 0; // les rues restent peuplées au-dessus d'une cave
+	const FVector Hero = AArcArena::Surface(Pawn->GetActorLocation());
 	const AArcHero* H = Cast<AArcHero>(Pawn);
 	const float Dt = FMath::Min(DeltaTime, 0.1f);
 	Time += Dt;
@@ -294,7 +295,7 @@ void UArcPassants::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 
 	const int32 Want = FMath::Min(ArcPassant::CrowdAt(M, float(Hero.X), float(Hero.Y)), UArcDeck::IsFast() ? PasserDeckMost : ArcPassant::Strollers);
 	const bool bDanger = G->Phase == EArcPhase::Fight;
-	const bool bCharges = H && !H->IsDead() && H->IsDashing();
+	const bool bCharges = H && !bBelow && !H->IsDead() && H->IsDashing();
 	int32 Here = Num();
 	bool bBusy = false; // un seul corps construit par image
 	for (int32 i = 0; i < All.Num(); ++i)

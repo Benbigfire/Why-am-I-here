@@ -111,6 +111,11 @@ public:
 	static bool IsVillage();
 	/** Est-on sur la grande carte de l'Ouest ? */
 	static bool IsOuest();
+	/** Grande carte : la cave où est ce point (sa place dans FMap::Cellars), ou -1 ; et l'endroit de la ville juste au-dessus, ou ce point lui-même. */
+	static int32 CellarAt(const FVector& P);
+	static FVector Surface(const FVector& P);
+	/** Sous terre, le soleil et le ciel s'éteignent presque : il reste les lampes. */
+	void SetCellar(bool bIn);
 	/** Est-on entre la tour et le désert ? (ArcEntremonde.h) */
 	static bool IsEntremonde();
 	/** Grande carte : la grille des chemins suit le héros. À appeler souvent, elle ne se refait que tous les huit mètres. */
@@ -233,6 +238,7 @@ private:
 	TObjectPtr<class UPostProcessComponent> PP;
 
 	int32 LightVersion = 0;
+	bool bCellar = false;
 
 	FArcFloorTheme Th;
 	FRandomStream Rng;

@@ -123,6 +123,7 @@ namespace ArcCarte
 
 		for (const ArcMap::FHouse& H : M.Houses)
 		{
+			if (!H.Front[0]) continue; // une cave ne se montre pas
 			const FKind& K = KindOfHouse(H.Front);
 			const char* Note = IconNote(M, H.Id);
 			const std::string Icon = Note ? Note : !std::strncmp(H.Id, "entrepot", 8) ? "entrepot" : K.Icon;
@@ -379,7 +380,7 @@ namespace ArcCarte
 		// ----- Les bâtiments : leur ombre, puis deux pans de toit à la couleur de leur genre -----
 		for (const ArcMap::FHouse& H : M.Houses)
 		{
-			if (Hidden(H.Id)) continue;
+			if (Hidden(H.Id) || !H.Front[0]) continue; // une cave non plus
 			const float W = H.Wide / 2, D = H.Deep;
 			const std::vector<FPt> All{ ArcOuest::At(H, -W, 0), ArcOuest::At(H, W, 0), ArcOuest::At(H, W, D), ArcOuest::At(H, -W, D) };
 			const std::vector<FPt> Back{ ArcOuest::At(H, -W, D / 2), ArcOuest::At(H, W, D / 2), All[2], All[3] };

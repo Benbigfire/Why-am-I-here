@@ -119,25 +119,28 @@ namespace ArcOuest
 		return T0 < T1;
 	}
 
-	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Candy, Cave, Buildings };
+	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Candy, Cave, Cellar, Buildings };
 	/** Wide, Deep, High : le modèle, avant agrandissement. DoorU : où est sa porte. */
 	struct FBuilding { const char* Front; float Wide, Deep, High, DoorU; };
 	constexpr FBuilding Of[Buildings] = {
 		{ "western_hotel", 980, 540, 850, 0 }, { "western_saloon", 1180, 520, 800, 0 }, { "western_barbier", 600, 440, 480, -140 }, { "western_banque", 880, 480, 640, 0 }, { "western_maison", 680, 500, 560, 80 },
 		{ "western_ecurie", 940, 600, 700, 0 }, { "western_magasin", 880, 480, 560, 0 }, { "western_pompes", 800, 460, 660, 0 }, { "western_eglise", 700, 600, 700, 0 }, { "western_sherif", 840, 460, 560, 0 },
 		{ "western_distillerie", ArcDistillerie::Half * 2, 574, 925, 0 }, // la distillerie est déjà à la bonne taille
-		{ "mine_entree", 900, 560, 620, 0 } }; // une grotte est un bâtiment comme un autre : sa façade est un tas de roche
+		{ "mine_entree", 900, 560, 620, 0 }, // une grotte est un bâtiment comme un autre : sa façade est un tas de roche
+		{ "", 0, 0, 0, 0 } }; // une cave : on n'y va que par une trappe (FPlanner::Under), et elle prend la taille du bâtiment d'en haut
 	/** D'autres façades, pour que deux maisons ne se ressemblent pas : même encombrement et même porte que le modèle de leur genre. À passer à Row ou House. */
 	constexpr const char *Adobe = "western_maison_terre", *Logs = "western_maison_rondins", *Tower = "western_magasin_tour";
 	inline float HighOf(const char* Front, float Usual) { return !std::strcmp(Front, Adobe) ? 545.f : !std::strcmp(Front, Logs) ? 640.f : !std::strcmp(Front, Tower) ? 850.f : Usual; }
 	/** Leurs murs, vus de dedans : les papiers et les planches du village. */
-	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif", "mine_mur" };
-	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre", "mine_mur_or" };
+	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif", "mine_mur", "mine_mur" };
+	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre", "mine_mur_or", "mine_mur" };
 	constexpr float BigWide = 1.12f, BigDeep = 1.5f; // agrandis, et surtout plus profonds : on entre vraiment dedans
 	/** Un bâtiment agrandi gagne moins en hauteur qu'en largeur. */
 	constexpr float TallOf(float Grow) { return 1.f + (Grow - 1.f) * 0.5f; }
 	constexpr float WallT = 22.f, WallHigh = 330.f, DoorFree = 240.f; // DoorFree : largeur où passer
 
+	constexpr float TrapHalf = 58.f, TrapUp = 4.f; // demi-côté d'une trappe ; son volet, au ras du plancher
+	constexpr float TrapReach = 150.f, LadderReach = 190.f; // d'où l'on ouvre la trappe : tout près, elle ne s'annonce pas de loin ; d'où l'on remonte
 	constexpr float JailD = 250.f, JailReach = 200.f; // profondeur d'une cellule ; d'où l'on ouvre sa grille
 
 	struct FPlanner;
@@ -326,6 +329,12 @@ namespace ArcOuest
 		    caisses du quartier. Fill : ce qu'il y a dedans ; rien : l'intérieur habituel de ce genre de bâtiment.
 		    Grow : plus grand que d'habitude (1,35 : près de deux fois plus de place) ; à donner aux salles où l'on se bat. Voir ArcInterieursCore.h. */
 		int House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId = 0, FFill Fill = nullptr, float Grow = 1.f, const char* Front = nullptr);
+		/** Les murs et le plancher de In. bDoor : la façade est percée d'une porte. */
+		void Walls(FInside& In, EBuilding Kind, bool bDoor);
+		/** Une cave sous le bâtiment Top, à appeler une fois toute la ville posée. TrapU, TrapD : la trappe, dans le repère du bâtiment ; à cacher dans un coin
+		    qu'on ne voit pas de la porte. TrapId : un numéro de caisse neuf dans son quartier. X, Y : un coin de la carte où il n'y a rien, à 50 m au moins
+		    de tout quartier. Fill : comme pour un bâtiment ; laisser libre l'échelle, au même endroit que la trappe. */
+		void Under(const char* Id, const char* Name, const char* Top, int TrapId, float TrapU, float TrapD, float X, float Y, FFill Fill);
 
 		/** Le bord de la carte est-il à moins de Near ? */
 		bool Close(float X, float Y, float Near) const { for (int i = -1; i <= 1; ++i) for (int j = -1; j <= 1; ++j) if (!Within(M, X + i * Near, Y + j * Near)) return true; return false; }
@@ -446,7 +455,7 @@ namespace ArcOuest
 		const int Index = int(M.Houses.size());
 		FHouse N{};
 		N.Id = Id; N.Quarter = Q; N.Door = { X + Ox, Y + Oy }; N.Yaw = Yaw;
-		const float Big = Kind == Candy ? 1.f : BigWide * Grow, Long = Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep * Grow, Gate = 130.f * Grow, Free = DoorFree * Grow;
+		const float Big = Kind == Candy ? 1.f : BigWide * Grow, Long = Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep * Grow, Gate = 130.f * Grow;
 		N.Wide = B.Wide * Big; N.Deep = B.Deep * Long; N.High = B.High * (Kind == Candy ? 1.f : BigWide * TallOf(Grow)); N.DoorU = B.DoorU * Big;
 		N.Front = Front ? Front : B.Front; N.SX = Big; N.SZ = N.High / B.High; N.SY = Long; N.High = N.SZ * HighOf(N.Front, B.High);
 		{ const FPt C = At(N, 0, N.Deep / 2); N.Z = Raw(C.X, C.Y) + 6.f; }
@@ -463,11 +472,32 @@ namespace ArcOuest
 		}
 		M.Houses.push_back(N);
 		FInside In{ *this, Index, N.Wide / 2, N.Deep };
+		Walls(In, Kind, true);
+		// ----- Un sentier, de la porte à la rue -----
+		{
+			float Half;
+			const FPt From = At(N, N.DoorU, -190), To = OnStreet(From, Half);
+			if (std::hypot(From.X - To.X, From.Y - To.Y) > Half) Streets.push_back({ { From, To }, 70.f });
+		}
+		// ----- Devant : le trottoir de planches, une lampe -----
+		const float W = N.Wide / 2;
+		const int K = std::max(2, int(N.Wide / 300.f + 0.5f));
+		if (Kind != Cave) for (int k = 0; k < K; ++k) { const FPt A = At(N, -W + N.Wide / K * (k + 0.5f), -100); M.Quarters[Q].Items.push_back({ "western_trottoir", A.X, A.Y, 0, Yaw, N.Wide / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
 
+		(Fill ? Fill : ArcInterieurs::Usual(Kind))(In);
+		return Index;
+	}
+
+	inline void FPlanner::Walls(FInside& In, EBuilding Kind, bool bDoor)
+	{
+		const int Index = In.Index;
+		const FHouse N = M.Houses[Index];
+		const float Yaw = N.Yaw, Free = bDoor ? DoorFree * (Kind == Candy ? 1.f : N.SX / BigWide) : 0.f;
 		// ----- Les murs : pleins sur les côtés et au fond, au ras du sol du côté de la caméra -----
 		const float W = N.Wide / 2, D = N.Deep, T = WallT;
 		In.Bar(-W, T, -W, D - T, T, 260); In.Bar(W, T, W, D - T, T, 260); In.Bar(-W, D - T, W, D - T, T, 260);
-		In.Bar(-W, T, N.DoorU - Free / 2 - T, T, T, 260); In.Bar(N.DoorU + Free / 2 + T, T, W, T, T, 260);
+		if (bDoor) { In.Bar(-W, T, N.DoorU - Free / 2 - T, T, T, 260); In.Bar(N.DoorU + Free / 2 + T, T, W, T, T, 260); }
+		else In.Bar(-W, T, W, T, T, 260);
 		auto Piece = [&](const char* Name, float U, float V, float Turn, float Part, float High) { const FPt A = At(N, U, V); M.Houses[Index].Items.push_back({ Name, A.X, A.Y, 0, Yaw + Turn, Part / 300.f, 1, High, ETint::Blanc, 0 }); };
 		auto Run = [&](EWall On, float A, float C)
 		{
@@ -482,28 +512,56 @@ namespace ArcOuest
 			}
 		};
 		Run(WallBack, -W, W); Run(WallLeft, 0, D); Run(WallRight, 0, D);
+		if (!bDoor) Run(WallDoor, -W, W);
+		else
+		{
 		if (N.DoorU - Free / 2 + W > 60) Run(WallDoor, -W, N.DoorU - Free / 2);
 		if (W - N.DoorU - Free / 2 > 60) Run(WallDoor, N.DoorU + Free / 2, W);
+		}
 		{
 			const int A = std::max(1, int(2 * W / 390 + 0.5f)), C = std::max(1, int(D / 380 + 0.5f));
 			for (int i = 0; i < A; ++i) for (int j = 0; j < C; ++j)
 			{
 				const FPt O = At(N, -W + 2 * W * (i + 0.5f) / A, D * (j + 0.5f) / C);
-				M.Houses[Index].Items.push_back({ Kind == Cave ? "mine_sol" : "western_parquet", O.X, O.Y, 3.f, Yaw, 2 * W / A / 398.f, D / C / 380.f, 1, ETint::Blanc, 0 });
+				M.Houses[Index].Items.push_back({ Kind == Cave || Kind == Cellar ? "mine_sol" : "western_parquet", O.X, O.Y, 3.f, Yaw, 2 * W / A / 398.f, D / C / 380.f, 1, ETint::Blanc, 0 });
 			}
 		}
-		// ----- Un sentier, de la porte à la rue -----
-		{
-			float Half;
-			const FPt From = At(N, N.DoorU, -190), To = OnStreet(From, Half);
-			if (std::hypot(From.X - To.X, From.Y - To.Y) > Half) Streets.push_back({ { From, To }, 70.f });
-		}
-		// ----- Devant : le trottoir de planches, une lampe -----
-		const int K = std::max(2, int(N.Wide / 300.f + 0.5f));
-		if (Kind != Cave) for (int k = 0; k < K; ++k) { const FPt A = At(N, -W + N.Wide / K * (k + 0.5f), -100); M.Quarters[Q].Items.push_back({ "western_trottoir", A.X, A.Y, 0, Yaw, N.Wide / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
+	}
 
-		(Fill ? Fill : ArcInterieurs::Usual(Kind))(In);
-		return Index;
+	inline void FPlanner::Under(const char* Id, const char* Name, const char* Top, int TrapId, float TrapU, float TrapD, float X, float Y, FFill Fill)
+	{
+		int Above = -1;
+		for (size_t k = 0; k < M.Houses.size(); ++k) if (!std::strcmp(M.Houses[k].Id, Top)) Above = int(k);
+		if (Above < 0) return;
+		FHouse N = M.Houses[Above];
+		const int Index = int(M.Houses.size());
+		N.Id = Id; N.Front = ""; N.Passage = -1; N.Items.clear(); N.Z = Base; N.High = WallHigh; N.DoorU = 0.f;
+		{ const FPt C = At(N, 0, N.Deep / 2); N.Door = { X - C.X + N.Door.X, Y - C.Y + N.Door.Y }; }
+		Pads.push_back(N);
+		M.Houses.push_back(N);
+		Q = N.Quarter; Ox = Oy = 0;
+		FInside In{ *this, Index, N.Wide / 2, N.Deep };
+		Walls(In, Cellar, false);
+		Fill(In);
+		In.Solid("cave_echelle", TrapU, TrapD, 0, 38, 300);
+		// où se tenir : le même pas de côté en haut et en bas, vers la caméra de préférence
+		const FHouse& H = M.Houses[Above];
+		const FPt Trap = At(H, TrapU, TrapD), Foot = At(N, TrapU, TrapD);
+		ArcMap::FCellar C{ TrapId, Q, Above, Index, Trap, Foot, Trap, Foot, Name };
+		const auto Fits = [&](FPt P, float R)
+		{
+			for (const ArcMap::FPost& O : M.Posts) if (std::hypot(O.X - P.X, O.Y - P.Y) < O.R + R) return false;
+			for (const ArcMap::FWall& O : M.Inner) if (SegDist(P, O.A, O.B) < O.T + R) return false;
+			return true;
+		};
+		for (const float A : { 180.f, 150.f, 210.f, 120.f, 240.f, 90.f, 270.f, 60.f, 300.f, 0.f })
+		{
+			const float Dx = 105.f * std::cos(A * 0.0174533f), Dy = 105.f * std::sin(A * 0.0174533f);
+			if (!Fits({ Trap.X + Dx, Trap.Y + Dy }, 46.f) || !Fits({ Foot.X + Dx, Foot.Y + Dy }, 46.f)) continue;
+			C.Up = { Trap.X + Dx, Trap.Y + Dy }; C.Down = { Foot.X + Dx, Foot.Y + Dy };
+			break;
+		}
+		M.Cellars.push_back(C);
 	}
 }
 

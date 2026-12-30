@@ -1143,6 +1143,98 @@
    ]
   },
   {
+   "fichier": "decor/cave_anneau.glb",
+   "triangles_affiches": 260,
+   "hauteur_totale_m": 0.04,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 260,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/cave_echelle.glb",
+   "triangles_affiches": 1100,
+   "hauteur_totale_m": 3.54,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1100,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/cave_trou.glb",
+   "triangles_affiches": 316,
+   "hauteur_totale_m": 0.05,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 316,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/cave_volet.glb",
+   "triangles_affiches": 136,
+   "hauteur_totale_m": 0.02,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 136,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/cercueil.glb",
    "triangles_affiches": 1700,
    "hauteur_totale_m": 2.11,

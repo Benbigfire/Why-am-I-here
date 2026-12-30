@@ -82,7 +82,7 @@ void AArcHUD::NoteMap()
 	{
 		for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
 		{
-			const FVector P = It->GetActorLocation();
+			const FVector P = AArcArena::Surface(It->GetActorLocation());
 			if (!It->IsDead()) TowerSeen.Look(float(P.X), float(P.Y), bWest ? ArcCarte::SeeAt : ArcCarte::SeeAtTower);
 		}
 	}
@@ -232,7 +232,7 @@ FVector2D AArcHUD::DrawChart(AArcHero* Me, float X, float Y, float W, float H, b
 	TArray<AArcHero*> Faces;
 	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
 	{
-		const FVector At = It->GetActorLocation(), Dir = It->GetActorForwardVector();
+		const FVector At = AArcArena::Surface(It->GetActorLocation()), Dir = It->GetActorForwardVector();
 		const FColor C = It->GetPlayerColor().ToFColorSRGB();
 		ArcCarte::FHero One;
 		One.X = float(At.X); One.Y = float(At.Y);
@@ -245,10 +245,11 @@ FVector2D AArcHUD::DrawChart(AArcHero* Me, float X, float Y, float W, float H, b
 	}
 	if (Me)
 	{
-		const FVector At = Me->GetActorLocation();
+		const FVector At = AArcArena::Surface(Me->GetActorLocation()); // d'une cave, on se voit au-dessus
 		if (bWest)
 		{
-			P.Here = ArcCarte::PlaceName(Plan, float(At.X), float(At.Y));
+			const int32 Under = AArcArena::CellarAt(Me->GetActorLocation());
+			P.Here = Under >= 0 ? std::string(Plan.Cellars[Under].Name) : ArcCarte::PlaceName(Plan, float(At.X), float(At.Y));
 			if (P.Here.empty()) P.Here = CarteUtf(UArcOuest::QuarterName(ArcOuest::QuarterAt(Plan, float(At.X), float(At.Y))));
 		}
 		else if (bTower)

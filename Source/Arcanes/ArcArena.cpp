@@ -502,11 +502,11 @@ void AArcArena::ApplyLight()
 	LightVersion = ArcLumiere::Version;
 	const FArcFloorTheme T = Theme(Floor);
 	Th.Flame = T.Flame; Th.Moon = T.Moon; Th.Sky = T.Sky; Th.Fog = T.Fog;
-	Moon->SetIntensity(T.MoonIntensity * 1.35f * ArcLumiere::Moon); // le milieu des salles est loin des braseros : la lune et le ciel l'éclairent
+	Moon->SetIntensity(T.MoonIntensity * 1.35f * ArcLumiere::Moon * (bCellar ? 0.05f : 1.f)); // le milieu des salles est loin des braseros : la lune et le ciel l'éclairent
 	Moon->SetLightColor(T.Moon);
-	Sky->SetIntensity(1.6f * ArcLumiere::Sky);
+	Sky->SetIntensity(1.6f * ArcLumiere::Sky * (bCellar ? 0.4f : 1.f));
 	Sky->SetLightColor(T.Sky);
-	Fog->SetFogDensity(T.FogDensity * 0.55f * ArcLumiere::Fog); // la caméra est presque deux fois plus loin : la même brume à l'image
+	Fog->SetFogDensity(bCellar ? 0.f : T.FogDensity * 0.55f * ArcLumiere::Fog); // la caméra est presque deux fois plus loin : la même brume à l'image
 	Fog->SetFogInscatteringColor(T.Fog);
 	PP->Settings.BloomIntensity = ArcLumiere::Bloom;
 	PP->Settings.VignetteIntensity = ArcLumiere::Vignette;
@@ -519,6 +519,7 @@ UDirectionalLightComponent* AArcArena::GetSun() const { return Moon; }
 
 void AArcArena::BuildLighting()
 {
+	bCellar = false;
 	// Lune froide et brume bleutée ; la chaleur vient des braseros. La lumière soutient l'action sans la dominer.
 	Moon = NewObject<UDirectionalLightComponent>(this);
 	Moon->SetMobility(EComponentMobility::Movable);
@@ -869,6 +870,19 @@ namespace
 bool AArcArena::IsTrain() { return CurrentMap().Kind == ArcMap::EKind::Train; }
 bool AArcArena::IsVillage() { return CurrentMap().Kind == ArcMap::EKind::Village; }
 bool AArcArena::IsOuest() { return CurrentMap().Kind == ArcMap::EKind::Ouest; }
+int32 AArcArena::CellarAt(const FVector& P) { return IsOuest() ? GMap.CellarAt(float(P.X), float(P.Y)) : INDEX_NONE; }
+FVector AArcArena::Surface(const FVector& P)
+{
+	if (CellarAt(P) < 0) return P;
+	const ArcMap::FPt On = GMap.Surface(float(P.X), float(P.Y));
+	return FVector(On.X, On.Y, P.Z);
+}
+void AArcArena::SetCellar(bool bIn)
+{
+	if (bCellar == bIn) return;
+	bCellar = bIn;
+	if (Moon && Sky && Fog && PP) ApplyLight();
+}
 bool AArcArena::IsEntremonde() { return CurrentMap().Kind == ArcMap::EKind::Entremonde; }
 void AArcArena::Follow(const FVector& P)
 {

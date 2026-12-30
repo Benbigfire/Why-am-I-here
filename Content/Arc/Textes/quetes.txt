@@ -1,0 +1,50 @@
+# LES QUÊTES DU JEU
+#
+# Le plus simple : les écrire dans la page « Atelier des quêtes », qui fait ce texte toute seule.
+# Pour changer une phrase : la modifier ici et enregistrer. Pas besoin de relancer le jeu.
+#
+#   [pioche] La pioche du mineur      une quête : son nom de code entre crochets, puis son titre.
+#   donnée par : mineur               qui la donne : quelqu'un de la carte, ou un « personnage » de la quête.
+#   après : mineur.bonjour            (au choix) quand on a entendu cette conversation, ou fini cette quête.
+#   personnage : lili, poule, enclos, Lili     (au choix) quelqu'un de plus : nom de code, modèle de la banque, lieu, nom affiché.
+#   étape : Retrouver la pioche       ce que le journal dit de faire. Il peut y avoir plusieurs étapes.
+#   - ramasser : pioche, eolienne     une façon de réussir l'étape. S'il y en a plusieurs, une seule suffit.
+#   - fabriquer : pioche              une arme ou un outil fait à la table de fabrication
+#   - parler : barman
+#   - aller : carcasse
+#   - camp : campement.1              un camp qui est déjà sur la carte
+#   - groupe : rochers, 3 bandit, 1 ogre            des ennemis toujours là, même avant la quête
+#   - vagues : enclos, 3 bandit / 2 tromblon, 1 ogre    ils arrivent quand on approche, une vague après l'autre
+#   - signal : porte_brisee           quelque chose de spécial, prévu dans le code
+#   déjà vaincus : perdue             ses ennemis battus avant : perdue (rien), comptée (ça compte), reviennent.
+#   rendre à : mineur                 celui qu'on revoit à la fin. Sans cette ligne : celui qui la donne. « personne » : finie tout de suite.
+#   récompense : 20 pièces, 1 niveau, 1 sort      « sort » : un sort de sa classe revient au héros
+#   note : pour Claude                le jeu ne la lit pas.
+#
+# Puis ce qu'on y dit, une ligne par bulle :
+#   > proposer    > rappel    > parler barman    > fini    > fini 2 (dernière étape faite de la 2e façon)    > ensuite    > trop tard
+#
+# Noms de code : lettres sans accent, chiffres et _ . Ne pas les changer ensuite : la sauvegarde s'en sert.
+#
+# La quête ci-dessous est un ESSAI, à remplacer.
+
+[pioche] La pioche du mineur
+donnée par : mineur
+après : mineur.bonjour
+étape : Trouver une pioche pour le mineur
+- ramasser : pioche, eolienne
+- fabriquer : pioche
+récompense : 20 pièces
+
+> proposer
+Ma pioche a disparu, et sans elle je ne sers à rien.
+Je suis allé jusqu'à l'éolienne, dans le désert. Elle est peut-être tombée là-bas.
+Sinon, fabrique-m'en une. Je ne suis pas difficile.
+> rappel
+Toujours pas de pioche ? Regarde près de l'éolienne.
+> fini
+Ma pioche ! Merci. Tiens, prends ça.
+> fini 2
+Ce n'est pas la mienne... Ah ben regarde, ça fonctionne aussi !
+> ensuite
+Avec une bonne pioche, tout va mieux.

@@ -54,6 +54,17 @@ public:
 	bool IsSheetOpen(const AArcHero* H) const;
 	static TArray<FArcSheetLine> SheetLines(const AArcHero& H, bool bPad);
 
+	// le sac à dos (journal des quêtes, paroles, fabrication) : ArcHUDSac.cpp
+	/** Ouvre ou ferme. Faux : pas de sac ici (à plusieurs, ou avant le choix du héros), le bouton garde son autre rôle. */
+	bool ToggleBag(AArcHero* H);
+	/** Faux s'il n'était pas ouvert. */
+	bool CloseBag();
+	bool IsBagOpen() const { return Bag.bOpen; }
+	void MoveBag(int32 Tabs, int32 Rows);
+	/** Le bouton de la page : suivre cette quête, ouvrir la table. */
+	void UseBag();
+	void ClickBag();
+
 	/** Écran de choix (héros ou capacité). */
 	bool IsMenuOpen() const { return bMenuOpen; }
 	/** Faux juste après l'ouverture : un clic de combat ne choisit pas une carte par accident. */
@@ -108,9 +119,27 @@ private:
 	void DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch);
 	/** « Parler » à côté d'un habitant, et sa bulle quand il parle. ArcHUDParole.cpp. */
 	void DrawTalk(const AArcHero* H);
+	struct FBag
+	{
+		bool bOpen = false;
+		int32 Tab = 0, Row = 0, First = 0;
+		float Slide = 0.f;
+		TWeakObjectPtr<AArcHero> Owner;
+		TArray<FString> Heard;                          // ceux qui ont déjà raconté quelque chose
+		int32 OverTab = INDEX_NONE, OverRow = INDEX_NONE; // sous la souris
+		bool bOverUse = false, bOverOut = false;
+	};
+	FBag Bag;
+	TArray<FString> BagRows(TArray<FName>& OutIds) const;
+	void DrawBag(AArcHero* H, bool bChoosing);
+	/** Rend ce que fait le bouton. */
+	FString DrawBagQuest(FName Id, float X, float Y, float W, float Bottom);
+	void DrawBagWords(FName Id, float X, float Y, float W, float Bottom);
+	/** Signes au-dessus des gens, flèche, quête suivie. */
+	void DrawQuestGuide(const AArcHero* H);
 	bool bTalkBelow = false; // la bulle est sous les pieds de celui qui parle
-	/** Le sac de pâte, en bas à gauche, et « Construire » au-dessus d'un tas. ArcHUDSac.cpp. */
-	void DrawBag(const AArcHero* H);
+	/** Le sac de pâte, en bas à gauche, et « Construire » au-dessus d'un tas. ArcHUDPate.cpp. */
+	void DrawClay(const AArcHero* H);
 	void DrawBuild(const AArcHero* H);
 	/** Dynamite à renvoyer : la touche, et où elle ira. Coups reçus par le coffre-fort. ArcHUDDynamite.cpp. */
 	void DrawDynamites(const TArray<AArcHero*>& Heroes);

@@ -31966,6 +31966,29 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "butin/quete_pioche.glb",
+   "triangles_affiches": 1499,
+   "hauteur_totale_m": 1.07,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1499,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

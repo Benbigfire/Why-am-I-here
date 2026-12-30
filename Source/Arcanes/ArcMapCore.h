@@ -96,6 +96,8 @@ namespace ArcMap
 	/** Un bâtiment où l'on entre à pied, sans changer d'endroit. Door : le milieu de la façade, au sol. Yaw : où elle regarde (180 : vers la caméra).
 	    Front : le modèle vu du dehors, caché quand on est dedans, aplati quand il cache le héros. Items : l'intérieur, visible seulement quand on y est. */
 	struct FHouse { const char* Id; int Quarter; FPt Door; float Yaw, Wide, Deep, High, Z; const char* Front; float SX, SY, SZ, DoorU; int Passage = -1; std::vector<FItem> Items; };
+	/** Un endroit qui a un nom : les quêtes y posent un objet, quelqu'un ou des ennemis (ArcQueteCore.h). Id : jamais changé. */
+	struct FLieu { const char* Id; const char* Name; int Quarter; FPt P; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
 	struct FNear { std::vector<short> Posts, Walls; };
 
@@ -140,6 +142,7 @@ namespace ArcMap
 		std::vector<FStash> Stashes;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
+		std::vector<FLieu> Lieux;
 		std::vector<FNear> Near;
 		std::vector<FPassage> Passages;
 		std::vector<FHouse> Houses;    // leurs murs sont déjà dans Inner, leurs meubles dans Posts

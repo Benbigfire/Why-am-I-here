@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "ArcParoleCore.h"
+#include "ArcQueteCore.h"
 #include "GameFramework/Actor.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "ArcParole.generated.h"
@@ -67,16 +68,22 @@ public:
 	bool IsLastLine() const { return Scene.IsLast(); }
 	/** Depuis combien de temps elle est là. */
 	float GetAge() const;
+	/** Les textes, relus s'ils ont changé. */
+	const ArcParole::FBook& GetBook() { Load(); return Book; }
 
 private:
 	/** Relit les textes s'ils ont changé. */
 	void Load();
 	const ArcParole::FSpeaker* SpeakerOf(const AArcHabitant& Who) const;
+	/** Commence ce qu'une quête lui fait dire. */
+	void StartCue(const AArcHabitant& Who, const ArcQuete::FCue& Cue);
 	/** À la dernière bulle, la conversation est entendue. */
 	void Remember();
 
 	ArcParole::FBook Book;
 	ArcParole::FScene Scene;
+	FName CueQuest; // la conversation vient d'une quête (ArcQuetes.h) : laquelle, et à quel moment
+	ArcQuete::EMoment CueMoment = ArcQuete::EMoment::Rappel;
 	TMap<FName, int32> Turns; // où en est chacun dans ses « toujours »
 	TWeakObjectPtr<AArcHabitant> Near;
 	FDateTime Stamp = FDateTime::MinValue();

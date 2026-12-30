@@ -4,6 +4,7 @@
 #include "ArcOuestCore.h"
 #include "ArcTrainCore.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -123,11 +124,31 @@ int main(int Num, char** Args)
 		Check(After != Paint, "trouvé, il est dessiné");
 		int Secret = 0;
 		for (const FMark& K : Marks(S)) Secret += K.bSecret;
+		for (const FMark& K : All) Secret -= K.bSecret; // ceux que le plan a déjà
 		Check(Secret == 2 && Marks(S).size() == All.size() + 2, "le bâtiment et le lieu secrets sont signalés comme tels");
 		Check(FindNear(S, {}, 2600, 3000).empty() && FindNear(S, {}, 2600, 1500) == std::vector<std::string>{ "socle_essai" }, "on ne le trouve que de tout près");
 		Check(FindNear(S, { "socle_essai" }, 2600, 1500).empty(), "une seule fois");
 		Check(FindNear(S, { "Socle_ESSAI" }, 2600, 1500).empty() && !Hides(S, { "SOCLE_essai" }, 2600, 1300), "un nom relu avec d'autres majuscules est le même");
 		Check(Hides(S, {}, 2600, 1300) && !Hides(S, { "socle_essai" }, 2600, 1300) && !Hides(S, {}, 0, 0), "ce qui est chez lui est caché aussi");
+	}
+
+	// ----- L'antre du sage : rien avant qu'on le trouve, puis son icône -----
+	{
+		ArcMap::FMap S = M;
+		S.Houses.erase(std::remove_if(S.Houses.begin(), S.Houses.end(), [](const ArcMap::FHouse& H) { return !std::strcmp(H.Id, "sage_tete"); }), S.Houses.end());
+		std::vector<unsigned char> Without, With;
+		PaintWest(S, V, {}, Picture, Without);
+		PaintWest(M, V, { "sage_tete" }, Picture, With);
+		Check(S.Houses.size() + 1 == M.Houses.size() && Without == Paint && With != Paint, "l'antre du sage n'est dessiné qu'une fois trouvé");
+		FSeen Everything;
+		Everything.Clear(500); Everything.Look(0, 0, 40000);
+		const FCase C{ "sage", { { 700, -250 } }, true };
+		auto Shows = [&](const std::vector<std::string>& Found) { int K = 0; for (const FDraw& D : Draw(West(M, V, Everything, Found, C))) K += (D.What == FDraw::Icon && D.S == "sage") + (D.What == FDraw::Text && D.S == "Chez le sage"); return K; };
+		Check(Shows({}) == 0 && Shows({ "sage_tete" }) == 2, "son icône et son nom aussi");
+		std::vector<unsigned char> Lit;
+		Veil(With, V, Everything, Picture, Lit);
+		Write(To + "/carte_sage", West(M, V, Everything, { "sage_tete" }, C), Lit, Picture, C.Wide);
+		for (const FMark& K : All) if (K.bSecret) std::printf("secret : %s (%s)\n", K.Id.c_str(), K.Icon.c_str());
 	}
 
 	// ----- Ce qui a été vu se sauvegarde -----

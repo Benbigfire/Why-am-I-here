@@ -458,7 +458,7 @@ namespace ArcVille
 		// sa maison : la bouche reste murée tant que les trois morceaux ne sont pas posés
 		P.Begin(Ravine);
 		S.House = P.House("sage_tete", Skull, 1420, 2700, 180, 60, ArcSageQuete::Lay);
-		P.Secret("sage_tete"); P.Lieu("sage_seuil", "La tête de pierre", 1000, 2700);
+		P.Secret("sage_tete"); P.Icone("sage_tete", "sage"); P.Lieu("sage_seuil", "La tête de pierre", 1000, 2700);
 		S.Home = Put(Ravine, 1130, 2990); P.Errant(ArcSageQuete::AtHome, 1130, 2990);
 		P.M.Sages.push_back(S);
 	}

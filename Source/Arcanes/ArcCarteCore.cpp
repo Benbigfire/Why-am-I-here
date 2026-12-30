@@ -84,7 +84,7 @@ namespace ArcCarte
 	{
 		for (const FKind& K : HouseKinds) if (Icon == K.Icon) return K.Name;
 		for (const FKind& K : ItemKinds) if (Icon == K.Icon) return K.Name;
-		return Icon == "entrepot" ? "L'entrepôt" : "";
+		return Icon == "entrepot" ? "L'entrepôt" : Icon == "sage" ? "Chez le sage" : "";
 	}
 	static const char* IconNote(const FMap& M, const char* Id)
 	{

@@ -314,13 +314,10 @@ bool UArcTable::HandleKey(const FKeyEvent& E)
 		if (bAgain) return true;
 		if (K == EKeys::Gamepad_FaceButton_Bottom) Answer(Table.Down());
 		else if (K == EKeys::Gamepad_FaceButton_Right) Answer(Table.Back());
-		else if (K == EKeys::Gamepad_FaceButton_Left) Table.Do(EAct::Mirror);
+		else if (K == EKeys::Gamepad_FaceButton_Left) Table.Do(EAct::Melt);
 		else if (K == EKeys::Gamepad_FaceButton_Top) Answer(Table.Do(EAct::Press));
 		else if (K == EKeys::Gamepad_LeftShoulder) Table.Do(EAct::Clay, 99);
 		else if (K == EKeys::Gamepad_RightShoulder) Table.Do(EAct::Clay, 101);
-		else if (K == EKeys::Gamepad_LeftTrigger) Table.Do(EAct::Size, 99);
-		else if (K == EKeys::Gamepad_RightTrigger) Table.Do(EAct::Size, 101);
-		else if (K == EKeys::Gamepad_RightThumbstick) Table.Do(EAct::Name);
 		else if (K == EKeys::Gamepad_Special_Left) Answer(Table.Do(EAct::Leave));
 		else if (K == EKeys::Gamepad_Special_Right) Answer(Table.Do(EAct::Book));
 		return true;
@@ -330,10 +327,8 @@ bool UArcTable::HandleKey(const FKeyEvent& E)
 	static const FKey Clays[ArcTable::NumClay] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
 	for (int32 i = 0; i < ArcTable::NumClay; ++i) if (K == Clays[i]) Table.Do(EAct::Clay, i);
 	if (K == EKeys::Z) Table.Do(EAct::Undo);
-	else if (K == EKeys::S) Table.Do(EAct::Mirror);
-	else if (K == EKeys::N) Table.Do(EAct::Name);
 	else if (K == EKeys::J) Answer(Table.Do(EAct::Book));
-	else if (K == EKeys::Delete || K == EKeys::BackSpace) Table.RightClick();
+	else if (K == EKeys::Delete || K == EKeys::BackSpace) Table.Do(EAct::Melt);
 	else if (K == EKeys::Enter) Answer(Table.Do(EAct::Press));
 	else if (K == EKeys::Escape || K == EKeys::T || K == EKeys::I) Answer(Table.Do(EAct::Leave));
 	return true;
@@ -381,7 +376,7 @@ bool UArcTable::HandleWheel(float Delta)
 	if (FMath::IsNearlyZero(Delta)) return true;
 	bPad = false;
 	if (AArcHUD* Pages = Book()) Pages->MoveBag(0, Delta > 0.f ? -1 : 1);
-	else Table.Do(ArcTable::EAct::Size, Delta > 0.f ? 101 : 99);
+	else Table.Do(ArcTable::EAct::Clay, Delta > 0.f ? 101 : 99);
 	return true;
 }
 

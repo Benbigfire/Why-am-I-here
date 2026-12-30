@@ -2,6 +2,7 @@
 #include "ArcConfort.h"
 #include "ArcCine.h"
 #include "ArcSkill.h"
+#include "ArcEmpreinte.h"
 #include "ArcHero.h"
 #include "ArcRelics.h"
 #include "ArcArena.h"
@@ -732,6 +733,7 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
 	if (H && AArcOuvrage::Press(*H)) return; // devant un tas de pâte, maintenu, il construit
 	if (H && AArcEtabli::Press(*H)) return; // devant un établi, il fabrique
+	if (UArcEmpreintes* Molds = UArcEmpreintes::Get(this); H && Molds && Molds->Press(*H)) return; // arrêté près d'un cactus, d'un piano... : sa pâte en prend l'empreinte
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }
 

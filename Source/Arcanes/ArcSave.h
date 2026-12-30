@@ -67,6 +67,10 @@ struct FArcForged
 	UPROPERTY() TArray<FArcForgedPiece> Pieces;
 	/** Une vraie arme, trouvée : sa forme suffit, Pieces est vide. */
 	UPROPERTY() bool bFound = false;
+	/** Étirée (ArcTable::FPull, sept nombres) ou moulée sur un objet : elles se refont, Pieces est vide. */
+	UPROPERTY() TArray<float> Pull;
+	UPROPERTY() FName Mold;
+	UPROPERTY() uint8 Color = 0;
 };
 
 USTRUCT()

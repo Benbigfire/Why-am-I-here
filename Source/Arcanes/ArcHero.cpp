@@ -963,6 +963,7 @@ void AArcHero::OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float A
 	ClientHitFeedback(Hit.bHeavy, bKilled);
 	if (const FArcAbility* A = ArcPerks::Current(); A && A->Leech > 0.f) Heal(Amount * A->Leech, false);
 	ArcPerks::OnHit(*this, Victim, bKilled);
+	if (const FArcAbility* A = ArcPerks::Current(); A && Victim && UArcForge::IsForged(A->Id)) Forge->Struck(*Victim);
 	Relics->OnDealtHit(Victim, Hit, Amount, bKilled);
 }
 

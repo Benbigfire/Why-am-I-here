@@ -396,6 +396,7 @@ void AArcHUD::DrawHUD()
 		DrawBuild(Me);
 		DrawClay(Me);
 		DrawBench(Me);
+		DrawMold(Me);
 	}
 	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);

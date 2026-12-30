@@ -1,6 +1,7 @@
 // La table de fabrication, à l'écran : FTable (ArcTableEcran.cpp) dit quoi dessiner et où, pour un écran de 1080 de haut ; ici, on le dessine.
-// Et la touche au-dessus d'un établi.
+// Et la touche au-dessus d'un établi, ou d'un objet dont la pâte peut prendre l'empreinte.
 #include "ArcHUD.h"
+#include "ArcEmpreinte.h"
 #include "ArcHero.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
@@ -78,4 +79,31 @@ void AArcHUD::DrawBench(const AArcHero* H)
 	const float X = float(Top.X) - (Kw + Gap + Tw) * 0.5f, Y = float(Top.Y) - 14.f * U;
 	Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), X + Kw * 0.5f, Y);
 	Say(TEXT("Fabriquer"), X + Kw + Gap, Y, 25.f * U, FLinearColor::FromSRGBColor(FColor(0xF3, 0xE8, 0xCF)), 0.f, true);
+}
+
+void AArcHUD::DrawMold(const AArcHero* H)
+{
+	const UArcEmpreintes* Molds = H ? UArcEmpreintes::Get(H) : nullptr;
+	const UArcEmpreintes::FSpot* S = Molds ? Molds->Near(*H) : nullptr;
+	FVector Top;
+	if (!S || !ToView(S->P + FVector(0.f, 0.f, 215.f), Top)) return;
+	const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
+	const bool bPad = PC && PC->IsUsingGamepad();
+	const int32 Color = UArcEmpreintes::ColorOf(*H);
+	const bool bRoom = UArcEmpreintes::HasRoom(*H);
+	const FLinearColor Cream = FLinearColor::FromSRGBColor(FColor(0xF3, 0xE8, 0xCF));
+	const FString Name = TableText(ArcTable::MoldName(S->Mold));
+	const float X = float(Top.X), Y = float(Top.Y);
+	if (Color == INDEX_NONE || !bRoom)
+	{
+		// ce qui lui manque, sans touche : le bouton reste la roulade
+		Say(Name, X, Y - 14.f * U, 22.f * U, Cream.CopyWithNewOpacity(0.75f), 0.5f, true);
+		Say(bRoom ? TEXT("Il te faut 3 boules de la même couleur") : TEXT("Tu portes déjà six armes"), X, Y + 14.f * U, 19.f * U, Cream.CopyWithNewOpacity(0.75f), 0.5f, true);
+		return;
+	}
+	const float Kw = (bPad ? 44.f : 78.f) * U, Gap = 10.f * U, Tw = 13.f * U * float(Name.Len());
+	const float X0 = X - (Kw + Gap + Tw) * 0.5f;
+	Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), X0 + Kw * 0.5f, Y - 16.f * U);
+	Say(Name, X0 + Kw + Gap, Y - 16.f * U, 25.f * U, Cream, 0.f, true);
+	Say(FString::Printf(TEXT("3 boules %s"), UTF8_TO_TCHAR(ArcTable::ClayPlural(Color))), X, Y + 18.f * U, 20.f * U, Cream, 0.5f, true);
 }

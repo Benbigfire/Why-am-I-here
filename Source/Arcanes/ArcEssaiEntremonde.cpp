@@ -1,0 +1,204 @@
+// Essai du passage entre la tour et le désert (-ArcEssaiAth=entremonde) : aspiré, sans rien, première arme, désert, reprise, sorts rendus.
+// Il a son propre fichier de sauvegarde (UArcSave::File) : la partie du joueur n'est jamais touchée.
+#include "ArcEssaiAth.h"
+#include "ArcAbilities.h"
+#include "ArcArena.h"
+#include "ArcEntremonde.h"
+#include "ArcForge.h"
+#include "ArcGameMode.h"
+#include "ArcGameState.h"
+#include "ArcHero.h"
+#include "ArcOuest.h"
+#include "ArcOuestCore.h"
+#include "ArcPlayerController.h"
+#include "ArcSave.h"
+#include "ArcTable.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+
+void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
+{
+	using ArcEntremonde::EStep;
+	UWorld* W = GetWorld();
+	AArcGameMode* GM = W->GetAuthGameMode<AArcGameMode>();
+	if (!GM) return;
+	AArcEntremonde* E = AArcEntremonde::Get(W);
+	const auto At = [E](EStep S) { return E && E->GetStep() == S; };
+	const auto Spells = [H]() { int32 N = 0; for (int32 i = 1; i <= ArcData::MaxSpells; ++i) if (H->Kit.Abilities.IsValidIndex(i) && !H->Kit.Abilities[i].Id.IsNone()) ++N; return N; };
+	const auto Seen = [PC, H]()
+	{
+		int32 Wide = 0, Tall = 0;
+		FVector2D S;
+		PC->GetViewportSize(Wide, Tall);
+		return PC->ProjectWorldLocationToScreen(H->GetActorLocation(), S) && S.X > 0 && S.Y > 0 && S.X < Wide && S.Y < Tall;
+	};
+	const auto Put = [H](const ArcEntremonde::FVec& P) { H->TeleportTo(FVector(P.X, P.Y, H->GetActorLocation().Z), H->GetActorRotation()); };
+
+	switch (Step)
+	{
+	case 0:
+		UArcSave::bInTests = true;
+		IFileManager::Get().Delete(*UArcSave::File());
+		IFileManager::Get().Delete(*UArcSave::Backup());
+		H->ChooseClass(0);
+		H->bGodMode = true;
+		Next(1.5);
+		break;
+	case 1:
+		Trio = Spells();
+		GM->HandleDebug(PC, TEXT("entremonde"), FString(), FVector::ZeroVector);
+		Next(3.4);
+		break;
+	case 2:
+		Check(At(EStep::Aspire) && AArcEntremonde::IsWatching(W) && Seen(), TEXT("aspire : la scene joue, le heros est a l'image"));
+		Photo(TEXT("1_aspire"));
+		Next(6.0);
+		break;
+	case 3:
+		Check(At(EStep::Waves) && AArcArena::IsEntremonde() && Seen(), TEXT("dans les vagues"));
+		Check(H->bRaw && H->bBare && Spells() == 0, TEXT("a nu : ni arme ni sort"));
+		Photo(TEXT("2_vagues"));
+		Next(0.5);
+		break;
+	case 4:
+		if (E) E->Skip();
+		Next(3.6);
+		break;
+	case 5:
+		Check(At(EStep::Wake) && Seen(), TEXT("il se reveille"));
+		Photo(TEXT("3_reveil"));
+		Check(UArcSave::Read(Kept) && Kept.Place == AArcEntremonde::Place() && Kept.Floor == 1 && Kept.Awake == 0, TEXT("le passage est sauvegarde"));
+		Next(1.0);
+		break;
+	case 6:
+		Check(At(EStep::Walk) && !AArcEntremonde::IsWatching(W) && FMath::Abs(H->GetFeetZ()) < 20.f, TEXT("il est debout, le joueur commande"));
+		Photo(TEXT("4_marche"));
+		Next(13.0); // sans bouger, il se rendort quand meme
+		break;
+	case 7:
+		Check(At(EStep::Sleep) || At(EStep::Dream), TEXT("il se rendort"));
+		if (At(EStep::Sleep)) E->Skip();
+		Next(2.6);
+		break;
+	case 8:
+		Check(At(EStep::Dream) && Seen(), TEXT("le reve"));
+		Photo(TEXT("5_reve_vase"));
+		Next(8.5);
+		break;
+	case 9:
+		Photo(TEXT("5_reve_pont"));
+		Next(4.5);
+		break;
+	case 10:
+		Photo(TEXT("5_reve_arme"));
+		Next(0.5);
+		break;
+	case 11:
+		if (E) E->Skip();
+		Next(3.5);
+		break;
+	case 12:
+		Check(At(EStep::Gather), TEXT("la pate est la"));
+		Photo(TEXT("6_recolte"));
+		Crates = 0;
+		Next(0.5);
+		break;
+	case 13:
+		// d'une boule a l'autre
+		if (At(EStep::Gather) && Crates < ArcEntremonde::PickCount) { Put(ArcEntremonde::PickPlace(Crates++)); Until = FPlatformTime::Seconds() + 0.5; return; }
+		Check(At(EStep::Table) && E->GetPicked() == ArcEntremonde::PickCount, TEXT("cinq boules ramassees, la table arrive"));
+		Photo(TEXT("7_table"));
+		Next(0.5);
+		break;
+	case 14:
+		Put(ArcEntremonde::FVec{ ArcEntremonde::TablePlace.X - 150.f, 0.f, 0.f });
+		Next(1.0);
+		break;
+	case 15:
+	{
+		// trois passages : il compose, il presse, on regarde sa main
+		UArcTable* Table = UArcTable::Get(this);
+		if (Shot == 0)
+		{
+			Check(UArcTable::IsOpen(W) && W->IsPaused(), TEXT("la table s'ouvre d'elle-meme, le jeu attend"));
+			// une lame et une garde, comme avec la souris
+			const auto Stick = [Table](int32 Kind, int32 Size, int32 Color, double Y)
+			{
+				using ArcTable::EAct;
+				ArcTable::FTable& T = Table->Edit();
+				T.Do(EAct::Take, Kind);
+				T.Do(EAct::Size, Size);
+				T.Do(EAct::Color, Color);
+				T.Nudge(-20.0, -20.0); // au coin, puis à la place voulue
+				T.Nudge(4.0, 2.2 + Y);
+				T.PadA();
+				T.PadB();
+			};
+			Stick(ArcTable::Plaque, 1, ArcTable::Orange, 1.7);
+			Stick(ArcTable::Boudin, 0, ArcTable::Jaune, 0.75);
+			Check(Table->Edit().Form() == ArcTable::Epee, TEXT("la table reconnait une epee"));
+			Shot = 1;
+			Until = FPlatformTime::Seconds() + 0.8;
+			return;
+		}
+		if (Shot == 1)
+		{
+			Photo(TEXT("8_table_ouverte"));
+			Shot = 2;
+			Until = FPlatformTime::Seconds() + 0.5;
+			return;
+		}
+		if (Shot == 2)
+		{
+			Table->Answer(Table->Edit().Do(ArcTable::EAct::Press));
+			Check(!UArcTable::IsOpen(W) && !W->IsPaused(), TEXT("pressee : le jeu reprend"));
+			Shot = 3;
+			Until = FPlatformTime::Seconds() + 0.7;
+			return;
+		}
+		Shot = 0;
+		Check(E && H->bRaw && !H->bBare && H->GetForge()->IsWorn(), TEXT("il a sa premiere arme"));
+		Photo(TEXT("8_arme"));
+		Next(4.4);
+		break;
+	}
+		break;
+	case 16:
+		Check(At(EStep::Lift) && Seen(), TEXT("emporte vers le ciel"));
+		Photo(TEXT("9_emporte"));
+		Next(6.5);
+		break;
+	case 17:
+		Check(!E && AArcArena::IsOuest() && ArcOuest::Gap(AArcArena::Plan().Quarters[ArcOuest::Desert].Box, float(H->GetActorLocation().X), float(H->GetActorLocation().Y)) <= 0.f, TEXT("il est dans le desert"));
+		Check(FMath::Abs(H->GetFeetZ()) < 20.f && !H->bRaw && !H->bBare && H->GetForge()->IsWorn() && Spells() == 0, TEXT("debout, arme, sans aucun sort"));
+		Photo(TEXT("10_desert"));
+		Next(1.0);
+		break;
+	case 18:
+		Check(UArcSave::Read(Kept) && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Desert && Kept.Awake == 0, TEXT("le desert est sauvegarde, sans les sorts"));
+		Check(!H->WakeSpell().IsEmpty() && (Trio <= 1 || Spells() == 1), TEXT("un sort revient"));
+		for (int32 i = 0; i < ArcData::MaxSpells; ++i) H->WakeSpell();
+		Check(H->GetSpellsAwake() == -1 && Spells() == Trio, TEXT("puis tous"));
+		GM->HandleDebug(PC, TEXT("entremonde"), FString(), FVector::ZeroVector);
+		Next(8.0);
+		break;
+	case 19:
+		Check(At(EStep::Waves) && UArcSave::Read(Kept) && Kept.Place == AArcEntremonde::Place(), TEXT("on y retourne par le menu Debug"));
+		Check(GM->ResumeRun(), TEXT("la partie se reprend au milieu du passage"));
+		Next(2.0);
+		break;
+	case 20:
+		Check(At(EStep::Waves) && AArcArena::IsEntremonde() && !H->NeedsClassChoice() && H->bRaw && Spells() == 0, TEXT("il recommence aux vagues, avec le meme heros"));
+		GM->HandleDebug(PC, TEXT("etage"), FString(), FVector::ZeroVector);
+		Next(2.0);
+		break;
+	case 21:
+		Check(!E && !AArcArena::IsEntremonde() && !H->bRaw && !H->bBare && Spells() == Trio, TEXT("retour a la tour : tout est rendu"));
+		IFileManager::Get().Delete(*UArcSave::File());
+		IFileManager::Get().Delete(*UArcSave::Backup());
+		Finish();
+		break;
+	default: break;
+	}
+}

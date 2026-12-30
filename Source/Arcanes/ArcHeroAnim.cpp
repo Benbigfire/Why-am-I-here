@@ -3,6 +3,7 @@
 #include "ArcNecro.h"
 #include "ArcArena.h"
 #include "ArcHero.h"
+#include "ArcEntremonde.h"
 #include "ArcForge.h"
 #include "ArcIntro.h"
 #include "ArcModel.h"
@@ -22,6 +23,7 @@ namespace
 	{
 		static const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer"), TEXT("necromancien"), TEXT("musicien") };
 		static_assert(UE_ARRAY_COUNT(Names) == ArcHeroPose::NumHeros, "un nom de modèle par héros animé");
+		if (FCString::Strcmp(Model, TEXT("neutre")) == 0) return 0; // le héros de l'entremonde : les gestes et les articulations du guerrier
 		for (int32 i = 0; i < ArcHeroPose::NumHeros; ++i)
 		{
 			if (FCString::Strcmp(Names[i], Model) == 0) return i;
@@ -150,11 +152,12 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	Input.MaxSpeed = MaxSpeed;
 	Input.TurnRate = FMath::Clamp(Turn, -900.f, 900.f);
 	Input.Health = Health;
-	Input.Wake = AArcIntro::WakeAlpha(GetWorld());
+	Input.Wake = FMath::Min(AArcIntro::WakeAlpha(GetWorld()), AArcEntremonde::WakeAlpha(GetWorld()));
 	Input.bSwimming = Movement->IsSwimming() || Hero->IsInDeepWater();
 	Input.bSinking = Hero->IsSinking();
-	Input.bAirborne = Movement->IsFalling() || Hero->IsJumping();
+	Input.bAirborne = Movement->IsFalling() || Hero->IsJumping() || AArcEntremonde::IsFlying(GetWorld());
 	Input.bStunned = Hero->HasStatus(EArcStatus::Stunned) || Hero->HasStatus(EArcStatus::Staggered);
+	Input.bDrunk = Hero->IsDrunk();
 	Input.bFrozen = Hero->HasStatus(EArcStatus::Frozen);
 	Input.bFrenzy = Hero->HasStatus(EArcStatus::Frenzy);
 	Input.bDead = Hero->IsDead();

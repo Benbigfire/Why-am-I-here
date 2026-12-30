@@ -2,6 +2,7 @@
 #include "ArcCasseCore.h"
 #include "ArcIntroCore.h"
 #include "ArcOuestCore.h"
+#include "ArcEntremondeCore.h"
 #include "ArcTrainCore.h"
 #include "ArcVillageCore.h"
 
@@ -17,6 +18,7 @@ namespace ArcMap
 	{
 		constexpr float Pi = 3.14159265f;
 		constexpr float NavR = 78.f; // la grille des chemins laisse passer l'ogre (75)
+		constexpr float OuestNavR = 45.f; // sur la grande carte, ni ogre ni géant : on passe les portes des maisons
 		constexpr float TrainNavR = 46.f; // au train, le plus large des bandits fait 42
 
 		/** Tirage au sort identique sur toutes les machines. */
@@ -1113,7 +1115,7 @@ namespace ArcMap
 
 	int FMap::RoomAt(float X, float Y) const
 	{
-		if (Kind == EKind::Train || Kind == EKind::Ouest) return 0;
+		if (Kind == EKind::Train || Kind == EKind::Ouest || Kind == EKind::Entremonde) return 0;
 		if (Kind == EKind::Village) return ArcVillage::RoomAt(*this, X, Y);
 		if (X < Box[0].X0) return Y < Box[0].Y1 ? 1 : 2;
 		if (X < Box[0].X1) return Y < Box[0].Y1 ? 0 : 3;
@@ -1144,7 +1146,7 @@ namespace ArcMap
 			if (P.X > Box[Room].X1 - 1) Out.push_back({ P.X, P.Y, Z + High });
 		}
 		if (Kind == EKind::Galerie && Room == BossRoom) Out.push_back({ Balcony.X, Balcony.Y, Balcony.Z + 220 });
-		if (Room == StairRoom && Kind != EKind::Village) for (int s = -1; s <= 1; s += 2) Out.push_back({ Exit.X + ExitX, Exit.Y + s * ExitY, Z + GrandRise + 300 });
+		if (Room == StairRoom && Kind != EKind::Village && Kind != EKind::Entremonde) for (int s = -1; s <= 1; s += 2) Out.push_back({ Exit.X + ExitX, Exit.Y + s * ExitY, Z + GrandRise + 300 });
 		return Out;
 	}
 
@@ -1174,6 +1176,16 @@ namespace ArcMap
 			for (const FRect& D : Decks) if (D.Z <= Z + 60.f && X > D.X0 && X < D.X1 + 1 && Y > D.Y0 && Y < D.Y1) Best = std::max(Best, D.Z);
 			return Best;
 		}
+		if (Kind == EKind::Ouest)
+		{
+			for (const FPassage& P : Passages) if (P.bOpen && P.Kind == EPassage::Pont && SegDist({ X, Y }, P.A, P.B) < P.Half)
+			{
+				// le tablier va d'une rive à l'autre, qui n'ont pas la même hauteur (AArcOuvrage)
+				const float Dx = P.B.X - P.A.X, Dy = P.B.Y - P.A.Y, T = std::min(1.f, std::max(0.f, ((X - P.A.X) * Dx + (Y - P.A.Y) * Dy) / (Dx * Dx + Dy * Dy))), A = ReliefAt(P.A.X, P.A.Y);
+				return A + (ReliefAt(P.B.X, P.B.Y) - A) * T;
+			}
+			return ReliefAt(X, Y);
+		}
 		for (const FRamp& P : Ramps)
 		{
 			const float Dx = X - P.Foot.X, Dy = Y - P.Foot.Y, T = Dx * P.Dir.X + Dy * P.Dir.Y;
@@ -1182,10 +1194,21 @@ namespace ArcMap
 		return LevelAt(X, Y);
 	}
 
+	float FMap::ReliefAt(float X, float Y) const
+	{
+		if (ReliefN < 2) return 0.f;
+		const float U = std::min(ReliefN - 1.001f, std::max(0.f, (X - ReliefFrom) / ReliefStep)), V = std::min(ReliefN - 1.001f, std::max(0.f, (Y - ReliefFrom) / ReliefStep));
+		const int i = int(U), j = int(V);
+		const float A = U - i, B = V - j, *H = &Relief[size_t(i) * ReliefN + j];
+		// deux triangles par case, coupée de (0, 0) à (1, 1)
+		return A > B ? H[0] + (H[ReliefN] - H[0]) * A + (H[ReliefN + 1] - H[ReliefN]) * B : H[0] + (H[1] - H[0]) * B + (H[ReliefN + 1] - H[1]) * A;
+	}
+
 	float FMap::LevelAt(float X, float Y) const
 	{
 		if (Kind == EKind::Train) for (const FRect& R : Ground) if (Y < R.Y1) return R.Z; // d'arrière en avant : plancher, toit, plancher, toit
-		if (Kind == EKind::Village || Kind == EKind::Ouest) return 0.f;
+		if (Kind == EKind::Village || Kind == EKind::Entremonde) return 0.f;
+		if (Kind == EKind::Ouest) return FloorAt(X, Y, 0.f); // l'eau et le feu suivent les bosses
 		return Kind == EKind::Train ? Ground.back().Z : RoomZ(RoomAt(X, Y));
 	}
 
@@ -1215,7 +1238,7 @@ namespace ArcMap
 		if (Kind == EKind::Ouest)
 		{
 			// au-delà de ArcOuest::Reach, peu importe le nombre exact : on est loin de tout mur
-			for (short K : Near[ArcOuest::Bucket(X, Y)].Walls) Best = std::min(Best, SegDist({ X, Y }, Inner[K].A, Inner[K].B) - Inner[K].T);
+			for (short K : Near[ArcOuest::Bucket(X, Y)].Walls) if (Inner[K].Passage < 0 || !Passages[Inner[K].Passage].bOpen) Best = std::min(Best, SegDist({ X, Y }, Inner[K].A, Inner[K].B) - Inner[K].T);
 			return Best;
 		}
 		for (const FWall& W : Inner) Best = std::min(Best, SegDist({ X, Y }, W.A, W.B) - W.T);
@@ -1247,6 +1270,7 @@ namespace ArcMap
 		if ((Kind == EKind::Village || Kind == EKind::Ouest) && At(X, Y) == ECell::Vide) return false; // entre les bâtiments, il n'y a rien où marcher
 		if (Kind == EKind::Ouest)
 		{
+			for (const FWall& G : Gulfs) if (SegDist({ X, Y }, G.A, G.B) < G.T && FloorAt(X, Y, 0.f) == ReliefAt(X, Y)) return false; // au-dessus du vide, sans pont
 			for (short K : Near[ArcOuest::Bucket(X, Y)].Posts) if (std::hypot(Posts[K].X - X, Posts[K].Y - Y) < Posts[K].R + R) return false;
 			return WallGap(X, Y) >= R;
 		}
@@ -1370,8 +1394,32 @@ namespace ArcMap
 		for (FPt& P : M.Spawns) P = M.Safe(P, 80.f);
 	}
 
+	/** L'entremonde : un plateau à huit côtés, sans rien dessus. Tout ce qui se voit est posé par ArcEntremonde.cpp. */
+	static void PlanEntremonde(FMap& M)
+	{
+		constexpr float R = ArcEntremonde::IslandR;
+		M.Kind = EKind::Entremonde;
+		M.Hx = M.Hy = R;
+		M.Cut = R * 0.585786f; // huit côtés égaux
+		for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) M.Cells[i][j] = M.OuterGap((i + 0.5f) * Cell - Half, (j + 0.5f) * Cell - Half) > 0 ? ECell::Sol : ECell::Vide;
+		for (FRect& B : M.Box) B = { -R, R, -R, R };
+		M.Ground.push_back({ -R - 80, R + 80, -R - 80, R + 80 });
+		for (int k = 0; k < 8; ++k)
+		{
+			const float A = k * 0.785398f;
+			M.Rim.push_back({ { std::cos(A) * (R + 42), std::sin(A) * (R + 42) }, k * 45.f, 60.f, R * 0.828427f + 120, 0, 0, false });
+		}
+		for (FGate& G : M.Gates) G = { { 0, 0 }, 180, 0, { 0, 0 } };
+	}
+
 	void Generate(FMap& Out, unsigned Seed, int Floor)
 	{
+		if (KindOf(Floor) == EKind::Entremonde)
+		{
+			Out = FMap();
+			PlanEntremonde(Out);
+			return;
+		}
 		if (KindOf(Floor) == EKind::Train)
 		{
 			Out = FMap();
@@ -1444,7 +1492,30 @@ namespace ArcMap
 		for (int a = 0; a < Num(); ++a)
 		{
 			const FPt P = Center(a);
-			Open[a] = Map.Free(P.X, P.Y, bTrain ? TrainNavR : NavR, P.Z) && (a < Nx * Ny || P.Z > Map.FloorAt(P.X, P.Y, 0.f) + 1.f); // l'étage du dessus n'a de cases que là où il existe
+			Open[a] = Map.Free(P.X, P.Y, bTrain ? TrainNavR : Map.Kind == EKind::Ouest ? OuestNavR : NavR, P.Z) && (a < Nx * Ny || P.Z > Map.FloorAt(P.X, P.Y, 0.f) + 1.f); // l'étage du dessus n'a de cases que là où il existe
+		}
+		if (Map.Kind == EKind::Ouest)
+		{
+			// derrière un meuble ou entre deux caisses, quelques cases d'où l'on ne sort pas : personne ne doit les viser
+			std::vector<char> Seen(size_t(Num()), 0);
+			for (int a = 0; a < Num(); ++a)
+			{
+				if (!Open[a] || Seen[a]) continue;
+				std::vector<int> Group{ a };
+				Seen[a] = 1;
+				bool bEdge = false;
+				for (size_t k = 0; k < Group.size(); ++k)
+				{
+					const int i = Group[k] / Ny, j = Group[k] % Ny;
+					bEdge |= i == 0 || j == 0 || i == Nx - 1 || j == Ny - 1;
+					for (const FPt D : { FPt{ -1, 0 }, FPt{ 1, 0 }, FPt{ 0, -1 }, FPt{ 0, 1 } })
+					{
+						const int x = i + int(D.X), y = j + int(D.Y), b = x * Ny + y;
+						if (x >= 0 && y >= 0 && x < Nx && y < Ny && Open[b] && !Seen[b]) { Seen[b] = 1; Group.push_back(b); }
+					}
+				}
+				if (!bEdge && Group.size() < 12) for (int b : Group) Open[b] = 0;
+			}
 		}
 		if (bTrain) for (int l = 0; l < 2; ++l) for (int i = 0; i < Nx; ++i) for (int j = 0; j < Ny; ++j)
 		{

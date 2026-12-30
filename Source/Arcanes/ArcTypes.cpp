@@ -32,6 +32,7 @@ namespace Arc
 		case EArcStatus::Asleep: return TEXT("Endormi");
 		case EArcStatus::Staggered: return TEXT("Déséquilibré");
 		case EArcStatus::Flung: return TEXT("Projeté");
+		case EArcStatus::Drunk: return TEXT("Soûl");
 		default: return TEXT("?");
 		}
 	}
@@ -63,6 +64,7 @@ namespace Arc
 		case EArcStatus::Haste: return Hex(0xFFE9A8);
 		case EArcStatus::Dancing: return Hex(0xFF9AE0);
 		case EArcStatus::Asleep: return Hex(0xA8A8FF);
+		case EArcStatus::Drunk: return Hex(0xF2C14A);
 		default: return FLinearColor::White;
 		}
 	}
@@ -88,6 +90,7 @@ namespace Arc
 		case EArcStatus::Haste: return FLinearColor(1.f, 0.72f, 0.2f);
 		case EArcStatus::Dancing: return FLinearColor(1.f, 0.45f, 0.75f);
 		case EArcStatus::Asleep: return FLinearColor(0.45f, 0.45f, 1.f);
+		case EArcStatus::Drunk: return FLinearColor(0.95f, 0.62f, 0.14f);
 		default: return FLinearColor::White;
 		}
 	}
@@ -144,6 +147,7 @@ namespace Arc
 			{TEXT("gele"), EArcStatus::Frozen}, {TEXT("elec"), EArcStatus::Shocked}, {TEXT("etourdi"), EArcStatus::Stunned},
 			{TEXT("huile"), EArcStatus::Oiled}, {TEXT("poison"), EArcStatus::Poisoned}, {TEXT("saigne"), EArcStatus::Bleeding},
 			{TEXT("marque"), EArcStatus::Marked}, {TEXT("lent"), EArcStatus::Slowed}, {TEXT("bouclier"), EArcStatus::Shielded},
+			{TEXT("soul"), EArcStatus::Drunk},
 		};
 		for (const FPair& P : Pairs)
 		{

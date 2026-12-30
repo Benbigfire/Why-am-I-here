@@ -1,0 +1,36 @@
+# LA PRÉSENTATION DES BOSS DE LA TOUR
+#
+# Ce fichier est à toi, Benjamin : change les textes, enregistre, et relance le boss (menu Debug, F2). Pas besoin de refermer le jeu.
+#
+#   [nom de code]     ne pas le changer, le jeu s'en sert
+#   nom :             écrit en gros dans la plaque
+#   surnom :          écrit juste en dessous
+#   phrase :          ce qu'il dit quand on arrive (la laisser vide : il ne dit rien)
+#
+# Pour que ça tienne à l'écran : 26 lettres pour le nom, 48 pour le surnom, 90 pour la phrase.
+# Une ligne qui commence par # n'est jamais lue.
+
+[matriarche]
+nom : La Matriarche
+surnom : Reine du tout-à-l'égout
+phrase : Qui a tiré la chasse ?
+
+[micacael]
+nom : Micacaël
+surnom : Toujours sur le trône
+phrase : Vous arrivez juste pour le dessert !
+
+[forge]
+nom : Le Maître de forge
+surnom : Marteau depuis tout petit
+phrase : Vous tombez bien, il me manquait une enclume.
+
+[peintre]
+nom : Le Peintre
+surnom : Artiste maudit, surtout par ses voisins
+phrase : Ne bougez plus ! Vous ferez une très belle nature morte.
+
+[vorgath]
+nom : Vorgath
+surnom : Fléau de cendre, haleine de cendrier
+phrase : Enfin un repas qui monte les escaliers tout seul.

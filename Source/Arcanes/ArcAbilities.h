@@ -232,4 +232,6 @@ namespace ArcData
 	FString Numbers(const FArcAbility& A, float Scale = 1.f);
 	FArcCard DescribeOffer(FName ClassId, const FArcKit& Kit, FName Packed, float Scale = 1.f);
 	FString SlotName(EArcItemSlot S);
+	/** Par combien le clerc soûl multiplie ses dégâts ; Part = FArcPerk::Drunk. */
+	float DrunkPower(float Part);
 }

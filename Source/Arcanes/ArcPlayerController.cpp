@@ -1,4 +1,5 @@
 #include "ArcPlayerController.h"
+#include "ArcCine.h"
 #include "ArcSkill.h"
 #include "ArcHero.h"
 #include "ArcRelics.h"
@@ -9,6 +10,7 @@
 #include "ArcGameMode.h"
 #include "ArcFx.h"
 #include "ArcGalerie.h"
+#include "ArcEntremonde.h"
 #include "ArcIntro.h"
 #include "ArcMenu.h"
 #include "ArcParole.h"
@@ -85,17 +87,24 @@ void AArcPlayerController::BeginPlay()
 
 bool AArcPlayerController::InIntro() const
 {
-	return AArcIntro::IsPlaying(GetWorld()) || UArcMenu::IsOpen(this) || UArcTable::IsOpen(this);
+	return AArcIntro::IsPlaying(GetWorld()) || AArcCine::IsPlaying(GetWorld()) || AArcEntremonde::IsWatching(GetWorld()) || UArcMenu::IsOpen(this) || UArcTable::IsOpen(this);
 }
 
 void AArcPlayerController::OnSkip()
 {
 	if (AArcIntro* I = AArcIntro::Get(GetWorld())) I->Skip();
+	else if (AArcCine* C = AArcCine::Get(GetWorld()); C && !UArcMenu::IsOpen(this)) C->Press(this);
+	else if (AArcEntremonde::IsWatching(GetWorld()) && !UArcMenu::IsOpen(this)) AArcEntremonde::Get(GetWorld())->Skip();
+}
+
+void AArcPlayerController::ServerSkipScene_Implementation()
+{
+	if (AArcCine* C = AArcCine::Get(GetWorld())) C->Vote(this);
 }
 
 void AArcPlayerController::OnPause()
 {
-	if (AArcIntro::Get(GetWorld())) OnSkip();
+	if (AArcIntro::Get(GetWorld()) || ((AArcCine::IsPlaying(GetWorld()) || AArcEntremonde::IsWatching(GetWorld())) && !UArcMenu::IsOpen(this))) OnSkip();
 	else if (!UArcMenu::IsOpen(this) && (CloseSheet() || StopTalk())) return; // Échap ferme d'abord ce qu'on lit
 	else if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenPause();
 }
@@ -492,7 +501,7 @@ void AArcPlayerController::OnPadGuardStart(const FInputActionValue& V)
 void AArcPlayerController::OnRelic()
 {
 	AArcHero* H = GetHero();
-	if (H && !InIntro() && !GetWorld()->IsPaused() && (H->KickDynamite() || H->PullTrainLever())) return;
+	if (H && !InIntro() && !GetWorld()->IsPaused() && (H->KickDynamite() || H->PullTrainLever() || H->UseBricole())) return;
 	CastSlot(4);
 }
 
@@ -708,7 +717,7 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		if (H && IsMySheetOpen()) H->GetRelics()->PressBuy(!(Couch && Couch->IsActive()));
 		return;
 	}
-	if (H && H->TryOpenCell()) return; // devant une cellule du shérif, il ouvre la grille
+	if (H && H->TryVillageAct()) return; // devant une cellule du shérif, il ouvre la grille ; au comptoir du saloon, il commande
 	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
 	if (H && AArcOuvrage::Press(*H)) return; // devant un tas de pâte, maintenu, il construit
 	if (H && AArcEtabli::Press(*H)) return; // devant un établi, il fabrique

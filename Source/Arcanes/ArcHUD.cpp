@@ -1,4 +1,5 @@
 #include "ArcHUD.h"
+#include "ArcCine.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
 #include "ArcMenu.h"
@@ -14,6 +15,7 @@
 #include "ArcQuetes.h"
 #include "ArcTable.h"
 #include "ArcPlayerController.h"
+#include "ArcEntremonde.h"
 #include "ArcIntro.h"
 #include "ArcGalerie.h"
 #include "ArcPeintures.h"
@@ -234,6 +236,18 @@ void AArcHUD::DrawHUD()
 		return;
 	}
 
+	if (const AArcCine* Scene = AArcCine::Get(GetWorld()))
+	{
+		DrawCine(*Scene);
+		return;
+	}
+	if (const AArcEntremonde* Between = AArcEntremonde::Get(GetWorld()))
+	{
+		DrawEntremonde(*Between);
+		HelpAge = 0.f;
+		return;
+	}
+
 	if (const AArcPeintreCine* Cine = AArcPeintreCine::Get(GetWorld()))
 	{
 		const float Band = Canvas->ClipY * 0.11f * Cine->GetLetterbox();
@@ -362,6 +376,7 @@ void AArcHUD::DrawHUD()
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
 	if (!bChoosing) DrawDynamites(Shoppers);
+	if (!bChoosing) DrawBricoles(Shoppers);
 	if (!bChoosing && !bCouch && !bBigMap && !AnySheetOpen())
 	{
 		DrawQuestGuide(Me);
@@ -650,6 +665,41 @@ void AArcHUD::DrawIntro(AArcIntro* Intro)
 	if (Intro->GetTime() > 1.5f)
 	{
 		FLinearColor C = Dim; C.A = 0.7f;
+		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
+	}
+}
+
+void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
+{
+	const float W = Canvas->ClipX, H = Canvas->ClipY;
+	if (const float White = E.GetWhite(); White > 0.f) DrawRect(FLinearColor(1.f, 0.88f, 0.84f, White), 0, 0, W, H);
+
+	// les paupières : deux bords arrondis qui se rejoignent, par bandes verticales
+	if (const float Open = E.GetEyes(); Open < 0.995f)
+	{
+		constexpr int32 Strips = 80;
+		const FLinearColor Lid(0.02f, 0.008f, 0.016f, 1.f);
+		for (int32 i = 0; i < Strips; ++i)
+		{
+			const float X = ((i + 0.5f) / Strips - 0.5f) * 2.f;
+			const float Half = FMath::Clamp(Open * 1.5f * FMath::Sqrt(1.25f - X * X), 0.f, 1.f) * H * 0.5f;
+			const float X0 = FMath::FloorToFloat(W * i / Strips), X1 = FMath::FloorToFloat(W * (i + 1) / Strips);
+			// trois couches décalées : le bord n'est pas coupé net
+			for (int32 k = 0; k < 3; ++k)
+			{
+				FLinearColor C = Lid; C.A = k == 0 ? 1.f : 0.4f;
+				const float In = FMath::Max(0.f, Half - k * 14.f * U);
+				DrawRect(C, X0, 0, X1 - X0, H * 0.5f - In);
+				DrawRect(C, X0, H * 0.5f + In, X1 - X0, H * 0.5f - In);
+			}
+		}
+	}
+
+	const FString Line = E.GetLine();
+	if (!Line.IsEmpty()) Say(Line, W * 0.5f, H - 120.f * U, 40.f * U, Parchment, 0.5f, true, W - 80.f * U);
+	if (AArcEntremonde::IsWatching(GetWorld()) && E.GetTime() > 1.f)
+	{
+		FLinearColor C = Parchment; C.A = 0.6f;
 		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
 	}
 }

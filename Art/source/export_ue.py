@@ -14,6 +14,7 @@ H={'danseuse_morte':1.2,'danseur_mort':1.35,'necromancien':1.85,'musicien':1.85,
 HEAD={'necromancien':1.37,'musicien':1.37,'guerrier':1.37,'mage':1.4,'clerc':1.37,'archer':1.37}  # héros : même échelle, chapeaux et plumet en plus
 for k in('bandit_revolver','bandit_fusil','bandit_dynamite','cheval_bai','cheval_creme','cheval_noir','bandit_revolver_selle','bandit_fusil_selle','bandit_dynamite_selle','caravane'): H[k],HEAD[k]=1.85,1.37  # bandits du train et chevaux : même échelle que les héros
 for k in('citoyen_dandy','citoyenne_poule','citoyen_mineur','citoyen_barman','sherif','sherif_adjoint','citoyen_fermier','citoyenne_vachere','citoyen_croquemort','citoyenne_mamie','citoyen_cuisinier','citoyen_gamin'): H[k],HEAD[k]=1.85,1.37  # habitants de l'Ouest (ouest.py) : même échelle
+H['sorcier_bonbon'],HEAD['sorcier_bonbon']=1.55,1.37  # l'otage de la distillerie (distillerie.py), plus petit que tout le monde
 BUD={'caravane':12000,'cheval_bai':13500,'cheval_creme':13500,'cheval_noir':13500,'ogre':14500,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500,'ogre_champion':14500}
 BUDZ={'ogre':9000,'ogre_champion':9000,'pieuvre':14500,'dragon':14900,'micacael':13500,'micacael_volant':13500}  # un serviteur est plus léger que l'original : il y en a plusieurs à l'écran
 TAILLE=1.2  # un champion, par rapport à son modèle d'origine
@@ -161,6 +162,7 @@ def fabrique(n):
     import chars,champions,necro,sobre
     global MARBRURE; MARBRURE=sobre.MARBRURE if n in sobre.PALETTE else 1.
     if n in sobre.PALETTE: return sobre.sobre(n)
+    if n=='sorcier_bonbon': import distillerie; return distillerie.sorcier_bonbon
     if n.startswith('danse'): import danseurs; return getattr(danseurs,n)
     if n.startswith(('citoyen','sherif','bandit_')): import ouest; return getattr(ouest,n)
     if n.startswith(('bandit_','cheval_','caravane')): import bandits; return getattr(bandits,n)

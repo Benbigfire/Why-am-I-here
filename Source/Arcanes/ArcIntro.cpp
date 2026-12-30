@@ -13,6 +13,10 @@
 TWeakObjectPtr<AArcIntro> AArcIntro::Active;
 bool AArcIntro::bSeenThisSession = false;
 
+// Benjamin ne sait pas encore comment le jeu doit commencer (30 décembre 2026) : on arrive tout de suite au choix du héros.
+// true : la cinématique d'ouverture revient au lancement. La commande Arc_Intro la montre toujours.
+static constexpr bool bIntroAtStart = false;
+
 namespace ArcIntroText
 {
 	constexpr float Length = 29.f;
@@ -50,7 +54,7 @@ AArcIntro* AArcIntro::Start(APlayerController* InPC, bool bForce)
 	if (!InPC || !InPC->IsLocalController()) return nullptr;
 	UWorld* W = InPC->GetWorld();
 	if (!W || W->GetNetMode() == NM_DedicatedServer) return nullptr;
-	if (!bForce && bSeenThisSession) return nullptr;
+	if (!bForce && (!bIntroAtStart || bSeenThisSession)) return nullptr;
 	if (AArcIntro* Old = Get(W)) Old->Finish();
 	bSeenThisSession = true;
 	FActorSpawnParameters P;

@@ -77,9 +77,9 @@ public:
 	 * Serveur : un bandit à cheval. Lane : le point du sol où galope le cheval, à côté du train ; Board : où il saute à bord ;
 	 * TrainYaw : le sens de la marche ; Board.Z : la hauteur visée (380 pour l'étage d'une galerie, 0 pour son plancher).
 	 * Si la place est prise, il en trouve une autre, au besoin de l'autre côté ; nullptr s'il n'y en a plus : réessayer plus tard.
-	 * Il compte dans les ennemis restants dès qu'il apparaît.
+	 * Il compte dans les ennemis restants dès qu'il apparaît. Late : il part de plus loin derrière, et met tant de secondes de plus.
 	 */
-	static AArcBandit* SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& Lane, const FVector& Board, float TrainYaw, float HealthMul = 1.f, float DamageMul = 1.f);
+	static AArcBandit* SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& Lane, const FVector& Board, float TrainYaw, float HealthMul = 1.f, float DamageMul = 1.f, float Late = 0.f);
 
 	/** Serveur, pour AArcChariot : un bandit de plus à bord du chariot. Seat : sa place sur le plancher ; After : quand il sautera, une fois le train rattrapé. */
 	static AArcBandit* SpawnPassenger(AArcChariot& Cart, EArcMonsterKind K, const FVector& Seat, bool bDriver, const FVector& Board, float After, float HealthMul, float DamageMul);
@@ -87,6 +87,8 @@ public:
 	static AArcBandit* SpawnAtWindow(UWorld* W, EArcMonsterKind K, int32 Window, float HealthMul, float DamageMul);
 	/** Serveur : la même chose, par la porte d'une cabine à toit (ArcTrain::CabinY) ; nullptr si elle est prise ou rentrée. */
 	static AArcBandit* SpawnInCabin(UWorld* W, EArcMonsterKind K, int32 Cabin, float HealthMul, float DamageMul);
+	/** Serveur : un bandit à pied qui prend la place de quelqu'un d'une mise en scène (ArcTroupe). InSkin : son modèle ; au saloon, ce sont les clients qui se battent. */
+	static AArcBandit* SpawnFromCast(UWorld* W, EArcMonsterKind K, const FVector& Ground, float Yaw, FName InSkin, float HealthMul, float DamageMul);
 	/** Serveur : quelqu'un est-il à cette fenêtre, ou en train d'en sortir ? */
 	static bool IsWindowTaken(UWorld* W, int32 Window);
 	/** Serveur : la place libre la plus proche de Lane pour un cheval ou un chariot ; Age : quand partir. Faux s'il n'y en a plus. */
@@ -132,6 +134,8 @@ private:
 	void OnRep_Ride();
 
 	void Shoot(float SpreadDeg);
+	/** Au saloon : soûl, il attrape une bouteille et la lance. Vrai tant qu'il est occupé à ça. */
+	bool HurlBottle(float Dt);
 	void RideAlong(float Dt);
 	void WaitAtWindow(float Dt);
 	void LeaveCabin();
@@ -152,6 +156,10 @@ private:
 	UPROPERTY(Replicated)
 	bool bBare = false;
 
+	/** Un autre corps que celui de son espèce ; vide : le sien. */
+	UPROPERTY(Replicated)
+	FName Skin;
+
 	UPROPERTY()
 	TObjectPtr<USceneComponent> HorseRoot;
 
@@ -163,6 +171,9 @@ private:
 	float RideTime = 8.f;
 	bool bOverboard = false;              // tombé du mauvais côté
 	int32 ShotsLeft = 0;
+	TWeakObjectPtr<class AArcBricole> Bottle; // celle qu'il va lancer
+	FVector BottleAt = FVector::ZeroVector;
+	float BottleLeft = 0.f, BottleCd = -1.f;
 	float NextShot = 0.f;
 
 	// chez chaque joueur

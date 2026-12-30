@@ -392,6 +392,6 @@ bool UArcRelicBag::CheatDeath()
 // Ce que le héros demande à son sac
 // ------------------------------------------------------------------------------------------------
 
-float AArcHero::OutgoingDamageMul(EArcElement El) const { return Super::OutgoingDamageMul(El) * Relics->OutgoingMul(); }
+float AArcHero::OutgoingDamageMul(EArcElement El) const { return Super::OutgoingDamageMul(El) * Relics->OutgoingMul() * DrunkMul(); }
 void AArcHero::OnHurt(AArcCharacterBase* Source) { Relics->OnHurt(Source); }
 bool AArcHero::CheatDeath() { return Relics->CheatDeath(); }

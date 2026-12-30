@@ -4,6 +4,7 @@
 #include "ArcGameMode.h"
 #include "ArcAbilities.h"
 #include "ArcArena.h"
+#include "ArcBandits.h"
 #include "ArcBalanceCore.h"
 #include "ArcCoffreFort.h"
 #include "ArcDynamite.h"
@@ -23,6 +24,12 @@
 #include "ArcVillageCore.h"
 #include "ArcZone.h"
 #include "EngineUtils.h"
+#if __has_include("ArcCine.h")
+#include "ArcCine.h"
+#define ARC_VILLAGE_CINE 1
+#else
+#define ARC_VILLAGE_CINE 0
+#endif
 #if __has_include("ArcCasse.h")
 #include "ArcCasse.h"
 #define ARC_VILLAGE_CASSE 1
@@ -67,6 +74,10 @@ void AArcGameMode::GoToVillage()
 	VillageHold = 0.f;
 	G->VillageDone = 0;
 	G->VillageFree = 0;
+	G->VillageScene = ArcVillage::SceneNone;
+	G->VillageRisen = 0;
+	ScenesShown = 0;
+	BeerAt = 0.0;
 	G->VillageStep = ArcVillage::StepArrive;
 	G->Round = FMath::Max(G->Round, 5); // comme au train : la force des bandits suit la manche où l'on était
 	GoToFloor(ArcMap::VillageFloor);
@@ -115,6 +126,7 @@ void AArcGameMode::UpdateVillage(float DeltaSeconds)
 		SkipVillage();
 		return;
 	}
+	if (UpdateVillageScene()) return;
 	if (G->VillageStep == StepArrive)
 	{
 		if (T >= NextPhase) StartVillageFight();
@@ -198,6 +210,9 @@ void AArcGameMode::UpdateVillagePassage()
 		VillageDoor = VillageTo > 0 ? VillageTo : From;
 		bVillageLeft = false;
 		G->Room = VillageTo;
+		G->VillageScene = ArcVillage::SceneNone;
+		G->VillageRisen = 0;
+		BeerAt = 0.0;
 		G->OpenGate = -1;
 		G->OnStairs = 0;
 		AArcArena::LockRoom(G->Room);
@@ -241,7 +256,7 @@ void AArcGameMode::ArriveInVillage()
 	NextPhase = T + 12.0; // essais automatiques seulement
 	if (HasFight(G->Room) && !IsDone(*G, G->Room))
 	{
-		StartVillageFight();
+		if (!StartVillageScene()) StartVillageFight();
 		return;
 	}
 	if (G->Room == Store)
@@ -266,6 +281,8 @@ void AArcGameMode::StartVillageFight()
 	const bool bLast = G->Room == Street && G->VillageStep >= StepTrain;
 	const FVillageWave& V = bLast ? LastAmbush : Inside[FMath::Clamp(G->Room, 0, ArcMap::Rooms - 1)];
 	bWaitingNext = false;
+	G->VillageScene = SceneNone;
+	BeerAt = 0.0;
 	G->Phase = EArcPhase::Fight;
 	G->PhaseEnd = 0.0;
 	G->OpenGate = -1;
@@ -280,8 +297,12 @@ void AArcGameMode::StartVillageFight()
 		for (int32 i = Queue.Num() - 1; i > 0; --i) Queue.Swap(i, FMath::RandRange(0, i));
 		for (int32 i = 0; i < V.Bombers; ++i) Queue.Insert(EArcMonsterKind::BanditDynamite, FMath::Max(0, Queue.Num() - 2)); // la file se vide par la fin : il arrive tôt
 	}
+	// chacun de ceux qu'on a surpris a son ennemi, même si la vague en compte moins
+	int32 Seats = 0;
+	for (const ArcMap::FActor& A : AArcArena::Plan().Cast) if (A.Room == G->Room && A.Foe >= 0) ++Seats;
+	while (Queue.Num() < Seats) Queue.Insert(EArcMonsterKind::BanditRevolver, 0);
 	RoomFoes = Queue.Num();
-	SpawnCd = G->Room == Street ? 0.3f : 1.1f; // le temps de voir où l'on est entré
+	SpawnCd = Seats > 0 ? 0.f : G->Room == Street ? 0.3f : 1.1f; // le temps de voir où l'on est entré
 	bWantLurker = false;
 	ChampionsLeft = 0;
 	VillageBomberCd = 6.f;
@@ -365,6 +386,150 @@ void AArcGameMode::EndVillageFight()
 		G->Room == Sheriff ? TEXT("Ouvrez les cellules pour libérer les prisonniers") : bAll && G->VillageStep == StepFree ? TEXT("On entend le train au loin : ressortez par la porte") : TEXT("Ramassez le butin, puis ressortez par la porte"), VillageGold);
 }
 
+bool AArcGameMode::StartVillageScene()
+{
+	using namespace ArcVillage;
+	AArcGameState* G = GS();
+	const std::vector<FShot> Views = ArcVillage::Shots(AArcArena::Plan(), G->Room);
+	if (Views.empty()) return false;
+	const double T = Arc::Now(this);
+	const uint8 Bit = uint8(1 << G->Room);
+	G->VillageScene = SceneShow;
+	G->VillageRisen = 0;
+	bVillageLeft = false;
+	VillageDoor = G->Room;
+	float Long = 0.f;
+	for (const FShot& S : Views) Long += S.Time;
+	const bool bAgain = (ScenesShown & Bit) != 0; // ressorti du saloon sans se battre : ils se taisent dès qu'on revient
+	ScenesShown |= Bit;
+	SceneSeenAt = T + (bAgain ? 0.5 : double(SeenAt(G->Room)));
+	SceneEnd = T + (bAgain ? 0.6 : double(Long));
+#if ARC_VILLAGE_CINE
+	if (bAgain || UArcMenu::IsTestRun()) return true;
+	FArcScene Scene;
+	Scene.Id = FName(*FString::Printf(TEXT("village_%d"), G->Room));
+	Scene.bFoesAct = false;
+	const auto V = [](const float* P) { return FVector(P[0], P[1], P[2]); };
+	for (const FShot& S : Views)
+	{
+		FArcShot& O = Scene.Shots.AddDefaulted_GetRef();
+		O.Time = S.Time;
+		O.From = V(S.From);
+		O.To = V(S.To);
+		O.LookFrom = V(S.LookFrom);
+		O.LookTo = V(S.LookTo);
+		O.FovFrom = S.Fov0;
+		O.FovTo = S.Fov1;
+		O.Glide = S.Glide;
+	}
+	TWeakObjectPtr<AArcGameMode> Me(this);
+	SceneEnd = T + Long + 4.0; // la fin vient de la cinématique ; ceci ne sert que si elle se perd
+	AArcCine::Play(GetWorld(), Scene, [Me](bool bSkipped) { if (Me.IsValid()) Me->SceneEnd = 0.0; }); // passée ou finie : on reprend la main tout de suite
+#endif
+	return true;
+}
+
+void AArcGameMode::NoticeHeroes()
+{
+	AArcGameState* G = GS();
+	if (G->VillageScene != ArcVillage::SceneShow) return;
+	G->VillageScene = ArcVillage::SceneStare;
+	const FVector At = DoorSpot(G->Room, true) + FVector(0.f, 0.f, 140.f);
+	G->MulticastCue(G->Room == ArcVillage::Saloon ? FName(TEXT("saloon_porte")) : FName(TEXT("bandit_surpris")), At);
+}
+
+bool AArcGameMode::UpdateVillageScene()
+{
+	using namespace ArcVillage;
+	AArcGameState* G = GS();
+	if (G->VillageScene == SceneNone) return false;
+	const double T = Arc::Now(this);
+	if (T >= SceneSeenAt || T >= SceneEnd) NoticeHeroes();
+	if (SceneEnd > 0.0 && T < SceneEnd) return true;
+	if (G->Room != Saloon)
+	{
+		StartVillageFight();
+		return true;
+	}
+	if (SceneEnd > -1.0)
+	{
+		SceneEnd = -1.0; // une seule fois : on a la main, et tout le monde nous regarde
+		G->MulticastAnnounce(TEXT("Silence de mort"), TEXT("Allez demander une bière au comptoir, et ne bousculez personne"), VillageGold);
+	}
+	if (BeerAt > 0.0)
+	{
+		if (T >= BeerAt) StartBrawl(BeerHero.Get());
+		return true;
+	}
+	// une erreur suffit : un coup dans le vide, ou quelqu'un qu'on bouscule
+	const std::vector<ArcMap::FActor>& Folk = AArcArena::Plan().Cast;
+	for (AArcHero* H : Heroes())
+	{
+		if (H->IsDead()) continue;
+		bool bRude = H->IsCasting();
+		for (const ArcMap::FActor& A : Folk)
+		{
+			if (bRude) break;
+			bRude = A.Room == Saloon && H->GetVelocity().Size2D() > 30.0 && FVector::Dist2D(H->GetActorLocation(), FVector(A.P.X, A.P.Y, 0.f)) < BumpReach;
+		}
+		if (!bRude) continue;
+		StartBrawl(H);
+		return true;
+	}
+	return false; // on se promène, et l'on peut encore ressortir
+}
+
+void AArcGameMode::OrderBeer(AArcHero* Who)
+{
+	AArcGameState* G = GS();
+	if (!G || !Who || BeerAt > 0.0 || G->Room != ArcVillage::Saloon || G->VillageScene != ArcVillage::SceneStare) return;
+	BeerHero = Who;
+	BeerAt = Arc::Now(this) + 1.6;
+	G->MulticastFeed(TEXT("Le barman : « Une bière, une. »"), VillageGold);
+	G->MulticastCue(TEXT("saloon_verre"), Who->GetActorLocation());
+}
+
+void AArcGameMode::StartBrawl(AArcHero* Who)
+{
+	AArcGameState* G = GS();
+	if (!G || !AArcArena::IsVillage() || G->Room != ArcVillage::Saloon || G->Phase == EArcPhase::Fight || G->VillageScene == ArcVillage::SceneNone) return;
+	const bool bBeer = BeerAt > 0.0;
+	StartVillageFight();
+	G->MulticastFeed(bBeer ? TEXT("« Hé ! T'as renversé ma bière ! »") : TEXT("« Hé ! Tu cherches la bagarre ? »"), FLinearColor(1.f, 0.62f, 0.35f));
+	G->MulticastCue(TEXT("bandit_parole"), Who ? Who->GetActorLocation() : DoorSpot(G->Room, true));
+}
+
+int32 AArcGameMode::RiseFromCast(int32& Alive)
+{
+	AArcGameState* G = GS();
+	if (!G || G->Phase != EArcPhase::Fight) return 0;
+	const std::vector<ArcMap::FActor>& Folk = AArcArena::Plan().Cast;
+	const int32 Most = ArcJeu::MaxAlive(G->Round, NumHeroes(false));
+	int32 Kept = 0;
+	for (int32 i = 0; i < int32(Folk.size()) && i < 31; ++i)
+	{
+		const ArcMap::FActor& A = Folk[i];
+		if (A.Room != G->Room || A.Foe < 0 || (G->VillageRisen & (1 << i)) != 0) continue;
+		const FVector At(A.P.X, A.P.Y, 0.f);
+		bool bWait = Alive >= Most || Queue.Num() == 0;
+		if (!bWait && A.Act == ArcMap::EAct::Dort)
+		{
+			// il dort pour de bon : il faut passer tout près, ou avoir battu tous les autres
+			bWait = Alive > 0 || Queue.Num() > 1;
+			for (const AArcHero* H : Heroes()) if (!H->IsDead() && FVector::Dist2D(H->GetActorLocation(), At) < 260.0) bWait = false;
+		}
+		if (bWait) { ++Kept; continue; }
+		const EArcMonsterKind K = A.Foe == 2 ? EArcMonsterKind::BanditDynamite : A.Foe == 1 ? EArcMonsterKind::BanditFusil : EArcMonsterKind::BanditRevolver;
+		const int32 Same = Queue.Find(K);
+		Queue.RemoveAt(Same != INDEX_NONE ? Same : Queue.Num() - 1);
+		G->VillageRisen |= 1 << i;
+		AArcBandit* Up = AArcBandit::SpawnFromCast(GetWorld(), K, AArcArena::Safe(At, AArcMonster::Def(K).Radius + 5.f), A.Yaw, FName(ANSI_TO_TCHAR(A.Model)), HealthScale(), DamageScale());
+		if (Up && A.Act == ArcMap::EAct::Soul) Up->SetDrunk(-1.f); // il buvait au bar : il rate ses coups, et lance des bouteilles
+		++Alive;
+	}
+	return Kept;
+}
+
 void AArcGameMode::OpenCell(int32 Cell)
 {
 	using namespace ArcVillage;
@@ -388,6 +553,11 @@ void AArcGameMode::SkipVillage()
 	{
 		Queue.Reset();
 		EndVillageFight();
+		return;
+	}
+	if (G->VillageScene != SceneNone)
+	{
+		StartVillageFight();
 		return;
 	}
 	if (G->Room != Street)

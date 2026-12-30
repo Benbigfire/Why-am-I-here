@@ -48,3 +48,18 @@ Je l'avais posée là, près des chariots.
 
 > toujours
 Elle finira bien par revenir, cette pioche.
+
+
+# Il parle une fois les bandits de la distillerie battus.
+[sorcier_bonbon] Le petit sorcier
+
+> bonjour
+Libre ! Et en bobettes, d'accord, mais libre !
+Ils m'ont pris ma robe pour que je ne me sauve pas.
+Goûte ce bonbon. Tu vas en voir de toutes les couleurs.
+
+> toujours
+Je ne sors pas d'ici sans ma robe.
+
+> toujours
+Un bonbon à la fois. Sinon, tu vas goûter les sons.

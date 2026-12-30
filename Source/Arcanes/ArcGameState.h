@@ -96,6 +96,14 @@ public:
 	UPROPERTY(Replicated)
 	uint8 VillageStep = 0;
 
+	/** La mise en scène du bâtiment où l'on entre (ArcVillage::EScene). */
+	UPROPERTY(Replicated)
+	uint8 VillageScene = 0;
+
+	/** Ceux de FMap::Cast dont un vrai ennemi a pris la place, un bit chacun. */
+	UPROPERTY(Replicated)
+	int32 VillageRisen = 0;
+
 	/** Cellules du shérif déjà ouvertes par les héros, un bit chacune. */
 	UPROPERTY(Replicated)
 	uint8 VillageFree = 0;

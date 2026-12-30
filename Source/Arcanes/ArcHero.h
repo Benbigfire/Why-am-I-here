@@ -41,9 +41,11 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 
 	friend class AArcEssaiAth; // propose les cartes de son choix
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
+	friend class AArcEntremonde; // l'immobilise pendant les scènes entre la tour et le désert
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
 	friend class UArcMusic;   // la guitare change l'attaque de base
+	friend class UArcSucre;   // le bonbon magique : vitesse
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
@@ -84,6 +86,9 @@ public:
 	class UArcMusic* GetMusic() const { return Music; }
 	/** Les armes qu'il a fabriquées (à partir de l'Ouest). */
 	UArcForge* GetForge() const { return Forge; }
+	class UArcSucre* GetSucre() const { return Sucre; }
+	/** Son corps en pâte ; nullptr si les modèles ne sont pas importés. */
+	UArcModel* GetBodyModel() const { return Model; }
 	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
@@ -140,6 +145,11 @@ public:
 	void DebugKit(int32 NewLevel);
 	/** Sauvegarde (ArcSave.h) : tout ce que ce héros a gagné, sans l'état du combat. */
 	void StoreTo(FArcSavedRun& Run) const;
+	/** Après l'entremonde : combien de ses sorts il a retrouvés, dans l'ordre où il les avait. -1 : tous. */
+	void SetSpellsAwake(int32 Num);
+	int32 GetSpellsAwake() const { return SpellsAwake; }
+	/** Lui rend le sort suivant ; son nom, ou vide s'il les avait déjà tous. Pour les quêtes et les découvertes de l'Ouest. */
+	FString WakeSpell();
 	/** Reprise : sur un héros tout neuf. */
 	void RestoreFrom(const FArcSavedRun& Run);
 	/** Classe et cartes choisies : rien n'attend une réponse du joueur. */
@@ -157,10 +167,22 @@ public:
 	void SetReady(int32 Slot, double At);
 	float GetDamageScale() const { return DamageScale(); }
 	FArcPerkState PerkState;
+
+	// ----- Drunken Master : le clerc qui a le vin de messe. L'état soûl lui-même est dans AArcCharacterBase -----
+	/** Il a le sort, même quand ses armes sont restées à l'entrée du saloon : là aussi, l'alcool le rend fort. */
+	bool IsDrunkMaster() const { return Spells.Contains(FName(TEXT("vin_messe"))); }
+	/** Serveur : un ennemi tué, il reste soûl un peu plus longtemps (Encore un verre). */
+	void KeepDrinking();
+	virtual float DrunkScreen() const override { return IsDrunkMaster() ? ArcJeu::DrunkScreen : 1.f; }
+	/** Lui ne rate pas ses coups. */
+	virtual float DrunkClumsy() const override { return IsDrunkMaster() ? 0.f : 1.f; }
 	/** Distance à laquelle les ennemis s'en prennent d'abord à lui (0 : comme à tout le monde). */
 	float GetLure() const { return PerkState.Stance.Perk.Lure; }
 	/** Tiré par son harpon ; frappe ce qu'il traverse, sauf Skip, déjà touché. S'arrête au bord s'il tomberait. */
 	void Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip);
+
+	/** Intouchable encore quelques secondes. */
+	void Spare(float Seconds);
 
 	/** Après une téléportation (nouvel étage) : oublie la destination du clic droit. */
 	UFUNCTION(Client, Reliable)
@@ -198,8 +220,14 @@ public:
 	bool KickDynamite();
 	/** Attaque du train : tire le levier de conduite s'il est à portée ; faux sinon. */
 	bool PullTrainLever();
-	/** Devant une cellule du shérif, une fois le poste repris : ouvre sa grille. Vrai si l'appui a servi. */
-	bool TryOpenCell();
+	/** Bagarre du saloon : ramasse, lance, ou tire une boule de billard (ArcBagarre). Vrai si l'appui a servi. */
+	bool UseBricole();
+	/** Ce qu'il tient pendant la bagarre, ou nullptr. */
+	class AArcBricole* GetHeld() const;
+	/** Appelé par l'objet sur chaque machine. New nul : il ne tient plus Was. */
+	void SetHeld(class AArcBricole* New, const class AArcBricole* Was);
+	/** Au village : ouvre la cellule du shérif devant laquelle il est, ou demande une bière au comptoir. Vrai si l'appui a servi. */
+	bool TryVillageAct();
 	/** Où irait celle-ci s'il la renvoyait maintenant. */
 	FVector DynamiteGoal() const;
 	int32 XPToNext() const { return 100; } // en pour cent de la salle
@@ -233,7 +261,10 @@ private:
 	void ServerPullLever();
 
 	UFUNCTION(Server, Reliable)
-	void ServerOpenCell();
+	void ServerBricole(class AArcBricole* Item, FVector Goal);
+
+	UFUNCTION(Server, Reliable)
+	void ServerVillageAct();
 
 	UFUNCTION(Server, Reliable)
 	void ServerCast(int32 Slot, FVector Aim, AArcCharacterBase* AimTarget);
@@ -320,6 +351,14 @@ private:
 	void CancelCast();
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
+	/** Boit le vin de messe, et le recrache en flammes avec Cracheur de feu. */
+	void Drink(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget);
+	/** Sur chaque machine : la bouteille dans sa main gauche, à la place de son livre, le temps de boire. */
+	void TickFlask(float Dt);
+	/** Le vin de messe tel qu'il l'a en main ; nul au saloon, où les sorts sont remplacés par les poings. */
+	const FArcAbility* Wine() const { return Kit.Abilities.FindByPredicate([](const FArcAbility& A) { return A.Perk.Drunk > 0.f; }); }
+	/** Ce que l'ivresse ajoute à ses coups (1 : rien). */
+	float DrunkMul() const;
 	void MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
 	/** Vrai si quelqu'un a été touché. */
 	bool MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
@@ -361,6 +400,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcForge> Forge;
+	TObjectPtr<class UArcSucre> Sucre;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcRelicBag> Relics;
@@ -370,6 +410,14 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> WeaponPivot;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Flask;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> FlaskHand;
+
+	float SipLeft = 0.f; // la bouteille reste visible ce temps-là
 
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	FName ClassId = TEXT("mage");
@@ -437,7 +485,12 @@ private:
 	double OffDist = 0.0;   // la distance du train au moment du saut
 
 	FArcKit Kit;
-	bool bBare = false;     // au saloon : les armes sont à l'entrée, les poings remplacent les sorts
+	bool bBare = false;     // au saloon, ou dans l'entremonde : pas d'armes, les poings remplacent les sorts
+	bool bBarFilled = false; // serveur : le saloon est garni (AArcBricole::Fill)
+	TWeakObjectPtr<class AArcBricole> Held; // ce qu'il a attrapé pendant la bagarre
+	bool IsBareNow() const;
+	bool bRaw = false;      // dans l'entremonde : une ébauche de pâte, sans rien de sa classe (ArcEntremonde.h)
+	int32 SpellsAwake = -1; // sorts revenus depuis l'entremonde ; -1 : tous. Solo seulement, donc pas répliqué
 	FName BuiltClass;
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;
@@ -469,6 +522,7 @@ private:
 	double BufferedUntil = 0.0;
 	float Trauma = 0.f; // secousse de caméra, 0 à 1
 	FVector2D ShakeOffset = FVector2D::ZeroVector;
+	float DrunkSway = 0.f; // tangage de l'image, 0 à 1
 	FArcRoomView RoomView;
 	float ZoomIn = 0.f; // 0 : toute la salle, 1 : tout près du héros
 	bool bAttackHeld = false;

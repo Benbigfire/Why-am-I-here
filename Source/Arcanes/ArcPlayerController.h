@@ -74,6 +74,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerDebug(const FString& Cmd, const FString& Arg, FVector Aim);
 
+	/** Cette machine veut passer la cinématique (AArcCine::Press). */
+	UFUNCTION(Server, Reliable)
+	void ServerSkipScene();
+
 private:
 	UInputAction* MakeAction(const TCHAR* Name, bool bAxis2D = false, bool bAxis1D = false);
 	void MapKey(UInputAction* A, const FKey& K, bool bDeadZone = false);

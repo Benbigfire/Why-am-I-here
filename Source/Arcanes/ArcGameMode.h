@@ -38,6 +38,8 @@ public:
 	int32 SavedFloor() const { return IsSolo() ? KeptFloor : 0; }
 	/** Elle reprendrait sur la grande carte, pas dans la tour. */
 	bool SavedInWest() const { return SavedFloor() > 0 && bKeptWest; }
+	/** Ou entre la tour et le désert. */
+	bool SavedBetween() const { return SavedFloor() > 0 && bKeptBetween; }
 	/** Conversations déjà entendues dans cette partie (ArcParole.h). */
 	bool HasHeard(FName Talk) const { return Heard.Contains(Talk); }
 	/** Celle-ci l'est : la partie s'en souvient, et se sauvegarde si l'on est sur la grande carte. */
@@ -55,6 +57,10 @@ public:
 
 	/** Une cellule du shérif s'ouvre, ses prisonniers sortent (AArcHero::ServerOpenCell). */
 	void OpenCell(int32 Cell);
+	/** Au saloon, avant la bagarre : Who a bousculé, frappé ou cassé quelque chose. Sans effet si elle est déjà lancée. */
+	void StartBrawl(AArcHero* Who);
+	/** Il demande une bière au comptoir, et le voisin prend un coup de coude (AArcHero::ServerVillageAct). */
+	void OrderBeer(AArcHero* Who);
 
 private:
 	void StartRound(int32 N);
@@ -102,8 +108,10 @@ private:
 	/** Retour dans la tour, au début de l'étage quitté. */
 	void LeaveTrain();
 	void ClearTrain();
-	/** Un cavalier, ou un chariot plein, à la hauteur du groupe ; faux s'il n'y a pas de place maintenant. */
-	bool SpawnTrainRider(bool bCart);
+	/** Un cavalier, ou un chariot plein, à la hauteur du groupe. Late : il part de plus loin, tant de secondes plus tard. Nul s'il n'y a pas de place. */
+	AActor* SpawnTrainRider(bool bCart, float Late = 0.f);
+	/** Les premiers cavaliers de la première vague, et la cinématique qui les suit. */
+	void ShowTrainRiders();
 	/** Entre deux vagues : le train freine, le marchand ouvre sur le quai, puis on repart. */
 	void UpdateStation();
 	/** Ramène à bord tout ce qui est resté sur le quai. */
@@ -123,6 +131,14 @@ private:
 	/** On vient d'arriver dans la rue ou dans un bâtiment. */
 	void ArriveInVillage();
 	void StartVillageFight();
+	/** On entre dans un bâtiment plein de monde : la petite cinématique, puis ce qui suit. Faux s'il n'y a rien à montrer. */
+	bool StartVillageScene();
+	/** Ils nous ont vus. */
+	void NoticeHeroes();
+	/** Vrai : la mise en scène tient encore tout le monde, rien d'autre à faire. */
+	bool UpdateVillageScene();
+	/** Les ennemis prennent la place de ceux qu'on a surpris, chacun la sienne. Rend le nombre de ceux qui attendent encore la leur. */
+	int32 RiseFromCast(int32& Alive);
 	void EndVillageFight();
 	/** La banque : tant que le coffre est fermé, il faut quelqu'un qui apporte de la dynamite. */
 	int32 UpdateBank(float DeltaSeconds);
@@ -144,7 +160,17 @@ private:
 	void StreamPate(const FVector& At, int32& Left);
 	void NotePate();
 	void ClearPate();
+	/** Les distilleries proches ; retient les bonbons mangés. bLeave : on s'en va, elles disparaissent toutes. */
+	void StreamDistils(const FVector& At, bool bLeave = false);
+	/** Les cellules proches (ArcPrison.h). */
+	void StreamJails(const FVector& At, bool bLeave = false);
 	void CampCleared(const ArcMap::FCamp& Camp);
+public:
+	/** Grande carte : ce pont vient d'être construit (sa place dans FMap::Passages). On y passe, et la sauvegarde le retient. */
+	void OpenWestPassage(int32 Index);
+	/** Grande carte : le héros vient d'ouvrir cette cellule (sa place dans FMap::Jails). */
+	void OpenJail(int32 Index);
+private:
 	struct FArcWestCamp;
 	/** Le suivant de ce camp apparaît. */
 	void AddFoe(FArcWestCamp& Camp);
@@ -154,6 +180,15 @@ private:
 	/** Où l'on se relève : à l'arrivée du quartier. */
 	FVector WestHome(int32 Slot) const;
 	FArcSavedQuarter& WestMemory(int32 Quarter);
+
+	// ----- L'entremonde, entre la tour et le désert (ArcEntremonde.h), seul seulement : ArcGameModeEntremonde.cpp -----
+	friend class AArcEntremonde;
+	/** Lance le passage. bInside : sans l'aspiration (reprise d'une partie). Faux : pas possible maintenant, et c'est dit à l'écran. */
+	bool StartEntremonde(bool bInside);
+	/** Le héros a quitté la tour : l'étage devient l'entremonde, et la partie s'y sauvegarde. */
+	void EnterEntremonde();
+	/** Il tombe dans le désert, sans ses sorts. */
+	void LeaveEntremonde();
 
 	void DropRandomItem(const FVector& At, bool bBoss);
 	EArcMonsterKind RollKind() const;
@@ -187,6 +222,7 @@ private:
 	double TrainShut = 0.0;     // quand ranger le marchand laissé derrière
 	int32 TrainReturn = 1;      // étage de la tour d'où l'on vient
 	float TrainRiderCd = 0.f;
+	float TrainShow = 0.f;      // combien de temps encore on attend le bon moment pour filmer les premiers cavaliers
 	float TrainNoLane = 0.f;    // depuis quand il n'y a plus de place à côté du train (pont)
 	float TrainDynamiteCd = 0.f;
 	bool bTrainOver = false;
@@ -194,6 +230,10 @@ private:
 	int32 VillageTo = 0;         // où mène le passage en cours
 	int32 VillageDoor = 0;       // bâtiment dont on vient de sortir, ou où l'on vient d'entrer
 	bool bVillageLeft = true;    // on s'est éloigné de cette porte : elle sert de nouveau
+	double SceneSeenAt = 0.0, SceneEnd = 0.0; // mise en scène d'un bâtiment : quand ils nous remarquent, quand on reprend la main
+	uint8 ScenesShown = 0;       // un bit par salle : la cinématique n'est montrée qu'une fois
+	double BeerAt = 0.0;         // la bière commandée se renverse à cette heure ; 0 : aucune
+	TWeakObjectPtr<AArcHero> BeerHero;
 	bool bVillageLevel = false;  // un niveau à donner à la sortie
 	float VillageHold = 0.f;     // depuis quand tout le groupe attend devant la porte
 	float VillageBomberCd = 0.f;
@@ -210,9 +250,12 @@ private:
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
 	TWeakObjectPtr<class AArcEtabli> WestBench; // l'établi de la grand-place (ArcTable.h)
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestClay; // restes de pâte, par leur place dans ArcPate::Restes (ArcGameModePate.cpp)
+	TMap<int32, TWeakObjectPtr<class AArcOuvrage>> WestWorks; // tas et ponts, par leur place dans ArcPate::Works
 	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks
+	TMap<int32, TWeakObjectPtr<class AArcPrison>> WestJails; // par leur place dans FMap::Jails
+	TMap<int32, TWeakObjectPtr<class AArcDistillerie>> WestDistils; // par leur place dans FMap::Distils
 	TArray<FName> Heard; // aussi quand on est dans la tour
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
 	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros
@@ -220,6 +263,7 @@ private:
 	bool bWestTell = false;            // et à le dire à l'écran : à l'arrivée dans un quartier, pas pour une caisse
 	double WestSaveAt = 0.0;
 	bool bKeptWest = false;
+	bool bKeptBetween = false;
 
 	UPROPERTY()
 	TObjectPtr<class AArcCoffreFort> Vault = nullptr;

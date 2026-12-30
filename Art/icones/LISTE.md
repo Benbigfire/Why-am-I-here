@@ -25,6 +25,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Rythme | `Haste` | `#FFE9A8` | `effets/T_Effet_Haste.png` |
 | Danse | `Dancing` | `#FF9AE0` | `effets/T_Effet_Dancing.png` |
 | Endormi | `Asleep` | `#A8A8FF` | `effets/T_Effet_Asleep.png` |
+| Soûl | `Drunk` | `#F2C14A` | `effets/T_Effet_Drunk.png` |
 | Soin | `Heal` | `#4FD983` | `effets/T_Effet_Heal.png` |
 | Recul | `Push` | `#F0DFC0` | `effets/T_Effet_Push.png` |
 
@@ -57,6 +58,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Bulles | clerc | Wet, Stunned | `sorts/T_Sort_bulles.png` |
 | Ange gardien | clerc | Heal | `sorts/T_Sort_ange.png` |
 | Arme bénie | clerc | Haste, Heal | `sorts/T_Sort_arme_benie.png` |
+| Vin de messe | clerc | Drunk, Heal | `sorts/T_Sort_vin_messe.png` |
 | Tir | archer | - | `sorts/T_Sort_tir.png` |
 | Flèche de givre | archer | Chilled, Frozen | `sorts/T_Sort_givre.png` |
 | Flèche explosive | archer | Burning | `sorts/T_Sort_explosive.png` |
@@ -85,6 +87,10 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Souffle de Vorgath | relique | Burning | `sorts/T_Sort_souffle.png` |
 | Glas de givre | relique | Chilled | `sorts/T_Sort_glas.png` |
 | Orbe du tonnerre | relique | Shocked | `sorts/T_Sort_tonnerre.png` |
+| Coup de bouteille | bagarre | Stunned | `sorts/T_Sort_coup_bouteille.png` |
+| Coup de chope | bagarre | Drunk | `sorts/T_Sort_coup_verre.png` |
+| Coup de baguette | bagarre | Push | `sorts/T_Sort_coup_baguette.png` |
+| Coup de boule | bagarre | - | `sorts/T_Sort_coup_boule.png` |
 | Un sort au hasard (départ) | toutes | - | `sorts/T_Sort_hasard.png` |
 
 ## Améliorations et variantes
@@ -113,6 +119,7 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Bulles | `ameliorations/T_Amel_nuee_bulles.png`, `ameliorations/T_Amel_bulles_fragiles.png`, `ameliorations/T_Amel_bulles_lumiere.png` |
 | Ange gardien | `ameliorations/T_Amel_ange_jumeau.png`, `ameliorations/T_Amel_bonne_nouvelle.png`, `ameliorations/T_Amel_ange_vengeur.png` |
 | Arme bénie | `ameliorations/T_Amel_lumiere_vive.png`, `ameliorations/T_Amel_ferveur.png`, `ameliorations/T_Amel_arme_orage.png` |
+| Vin de messe | `ameliorations/T_Amel_pas_titubant.png`, `ameliorations/T_Amel_encore_un_verre.png`, `ameliorations/T_Amel_cracheur_feu.png` |
 | Flèche de givre | `ameliorations/T_Amel_salve_givre.png`, `ameliorations/T_Amel_echo_givre.png`, `ameliorations/T_Amel_trait_orage.png` |
 | Flèche explosive | `ameliorations/T_Amel_grappe.png`, `ameliorations/T_Amel_napalm.png`, `ameliorations/T_Amel_aspirante.png` |
 | Flèche d'huile | `ameliorations/T_Amel_trois_nappes.png`, `ameliorations/T_Amel_incendiaire.png`, `ameliorations/T_Amel_venin.png` |

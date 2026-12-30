@@ -22,6 +22,7 @@ struct FArcSavedQuarter
 	UPROPERTY() FName Id;
 	UPROPERTY() TArray<int32> Broken;  // caisses brisées
 	UPROPERTY() TArray<int32> Cleared; // camps nettoyés
+	UPROPERTY() TArray<int32> Opened;  // ponts construits ; une porte brisée est dans Broken
 	UPROPERTY() TArray<int32> Clay;    // restes de pâte brisés (ArcPateCore.h)
 };
 
@@ -103,6 +104,9 @@ struct FArcSavedRun
 	/** Quartier où l'on reprend. Vide : dans la tour. Floor reste l'étage où la tour reprendrait. */
 	UPROPERTY() FName Place;
 	UPROPERTY() TArray<FArcSavedQuarter> Quarters;
+
+	/** Sorts déjà revenus depuis l'entremonde ; -1 : il n'y est pas passé, il les a tous. Place « entremonde » : on y reprend. */
+	UPROPERTY() int32 Awake = -1;
 
 	// ----- Les dialogues -----
 	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */

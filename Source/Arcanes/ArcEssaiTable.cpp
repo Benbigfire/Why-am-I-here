@@ -25,7 +25,7 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 	UArcForge* Forge = H->GetForge();
 	UArcSac* Sac = UArcSac::Of(H);
 	if (!GM || !Table || !Forge || !Sac) { Check(false, TEXT("pas de table")); Finish(); return; }
-	const auto Go = [H](float X, float Y) { H->TeleportTo(FVector(X, Y, 150.f), FRotator(0.f, 180.f, 0.f)); H->ClientResetMove(); }; // face à la caméra
+	const auto Go = [H](float X, float Y) { H->TeleportTo(FVector(X, Y, AArcArena::FloorHeight(FVector(X, Y, 0.f)) + 150.f), FRotator(0.f, 180.f, 0.f)); H->ClientResetMove(); }; // face à la caméra
 	const auto Basic = [H]() { return H->GetKit().Abilities.Num() > 0 ? H->GetKit().Abilities[0] : FArcAbility(); };
 	/** Un morceau posé là, comme avec la souris. */
 	const auto Stick = [Table](int32 Kind, int32 Size, int32 Color, double X, double Y, int32 Turns = 0)

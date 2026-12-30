@@ -166,7 +166,12 @@ namespace
 			A8.Windup = 0.30f;
 			A8.Radius = 420; A8.Heal = 3; A8.bHasSelfStatus = true; A8.SelfStatus = EArcStatus::Haste; A8.SelfStatusDur = 5; A8.Perk.bBless = true; A8.Color = FLinearColor(1.f, 0.85f, 0.4f);
 
-			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8 };
+			// Drunken Master : toute la force vient de l'ivresse (AArcHero::Drink, ArcJeuCore.h)
+			FArcAbility A9 = Make(TEXT("vin_messe"), TEXT("Vin de messe"), EArcForm::Stance, 14, 25, 0, TEXT("Drunken Master : soûl, tu frappes bien plus fort mais soignes moins."));
+			A9.Windup = 0.45f;
+			A9.Range = 520; A9.AngleDeg = 70; A9.Perk.Drunk = 1; A9.Color = FLinearColor(0.62f, 0.08f, 0.2f);
+
+			C.Abilities = { A0, A1, A2, A3, A4, A5, A6, A7, A8, A9 };
 			C.Start = { TEXT("priere"), TEXT("vague") };
 			C.Upgrades = ArcUpgrades::For(C.Id);
 			Out.Add(C);
@@ -627,6 +632,14 @@ namespace ArcData
 		}
 	}
 
+	float DrunkPower(float Part) { return 1.f + (ArcJeu::DrunkDamage - 1.f) * Part; }
+
+	/** « 1,8 », « 2 ». */
+	static FString Times(float X)
+	{
+		return FMath::IsNearlyEqual(X, FMath::RoundToFloat(X), 0.05f) ? FString::Printf(TEXT("%.0f"), X) : FString::Printf(TEXT("%.1f"), X).Replace(TEXT("."), TEXT(","));
+	}
+
 	TArray<FArcEffectInfo> Effects(const FArcAbility& A)
 	{
 		TArray<FArcEffectInfo> Out;
@@ -641,6 +654,11 @@ namespace ArcData
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Frenzy) AddEffect(Out, EArcStatus::Frenzy, TEXT("Tu frappes 35 % plus fort"), A.SelfStatusDur);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Haste) AddEffect(Out, EArcStatus::Haste, TEXT("Avance et attaque plus vite"), A.SelfStatusDur);
 		if (A.bHasSelfStatus && A.SelfStatus == EArcStatus::Shielded) AddEffect(Out, EArcStatus::Shielded, TEXT("Tu subis 2 fois moins de dégâts"), A.SelfStatusDur);
+		if (A.Perk.Drunk > 0.f)
+		{
+			AddEffect(Out, EArcStatus::Drunk, FString::Printf(TEXT("Tous tes dégâts x%s"), *Times(DrunkPower(A.Perk.Drunk))), ArcJeu::DrunkTime);
+			Out.Add({ TEXT("Heal"), TEXT("Soins"), FString::Printf(TEXT("Soûl, tu soignes à %.0f %%"), ArcJeu::DrunkHeal * 100.f), FLinearColor::FromSRGBColor(FColor(0x4F, 0xD9, 0x83)), ArcJeu::DrunkTime });
+		}
 		if (bZone && A.ZoneKind == EArcZoneKind::Fiesta)
 		{
 			if (A.Perk.bDanceFloor) AddEffect(Out, EArcStatus::Dancing, TEXT("Les ennemis dansent par moments"), A.ZoneDuration);
@@ -686,6 +704,11 @@ namespace ArcData
 		{
 			if (A.Perk.EndBlast > 0.f) return FString::Printf(TEXT("Premier coup x%.0f, puis %.0f dégâts autour"), A.SleepBlow, A.Perk.EndBlast * Scale);
 			return FString::Printf(TEXT("Premier coup : dégâts x%.0f"), A.SleepBlow);
+		}
+		if (A.Perk.Drunk > 0.f)
+		{
+			const FString Hit = FString::Printf(TEXT("dégâts x%s pendant %s"), *Times(DrunkPower(A.Perk.Drunk)), *Secs(ArcJeu::DrunkTime));
+			return D > 0.f ? FString::Printf(TEXT("%.0f dégâts, puis "), D) + Hit : TEXT("Tes ") + Hit;
 		}
 		if (A.Perk.bRiposteHeal) return FString(TEXT("Les coups encaissés deviennent ta vie"));
 		if (D <= 0.f || A.Form == EArcForm::Chord) return FString();

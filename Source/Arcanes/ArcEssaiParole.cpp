@@ -142,7 +142,7 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 	}
 	case 17:
 		for (const ArcMap::FPlace& P : AArcArena::Plan().Places) if (P.Kind == ArcMap::EPlace::Tombe) { Go(P.From.X - 500.f, P.From.Y); break; }
-		Next(6.0);
+		Next(14.0); // le temps qu'un visiteur vienne
 		break;
 	case 18:
 	{

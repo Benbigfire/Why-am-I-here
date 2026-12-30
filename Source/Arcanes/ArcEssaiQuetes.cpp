@@ -12,6 +12,7 @@
 #include "ArcPlayerController.h"
 #include "ArcQuetes.h"
 #include "ArcSave.h"
+#include "ArcTable.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
@@ -62,6 +63,15 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		return Num;
 	};
 
+	/** Referme le tapis. */
+	const auto Shut = [W]()
+	{
+		UArcTable* Table = UArcTable::Get(W);
+		if (!Table) return false;
+		Table->Answer(Table->Edit().Do(ArcTable::EAct::Leave));
+		return true;
+	};
+
 	switch (Step)
 	{
 	case 0:
@@ -74,11 +84,11 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		Next(1.0);
 		break;
 	case 1:
-		Check(HUD->ToggleBag(H) && HUD->IsBagOpen() && W->IsPaused(), TEXT("le sac s'ouvre dans la tour et arrete le jeu"));
+		Check(HUD->ToggleBag(H) && UArcTable::IsOpen(W) && W->IsPaused(), TEXT("le tapis s'ouvre dans la tour et arrete le jeu"));
 		Next(0.5);
 		break;
 	case 2:
-		Check(HUD->ToggleBag(H) && !HUD->IsBagOpen() && !W->IsPaused(), TEXT("il se referme et le jeu reprend"));
+		Check(Shut() && !UArcTable::IsOpen(W) && !W->IsPaused(), TEXT("il se referme et le jeu reprend"));
 		GM->HandleDebug(PC, TEXT("ouest"), TEXT("0"), FVector::ZeroVector);
 		Next(2.0);
 		break;
@@ -125,10 +135,11 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 9:
 		HUD->ToggleBag(H);
+		HUD->OpenBook(H);
 		Next(0.8);
 		break;
 	case 10:
-		Check(HUD->IsBagOpen(), TEXT("le sac est ouvert"));
+		Check(HUD->IsBagOpen(), TEXT("le carnet est ouvert, par-dessus le tapis"));
 		Photo(TEXT("3_journal"));
 		Next(0.5);
 		break;
@@ -141,12 +152,10 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		Next(0.4);
 		break;
 	case 12: Photo(TEXT("4_paroles")); Next(0.5); break;
-	case 13: HUD->MoveBag(1, 0); Next(0.4); break;
-	case 14: Photo(TEXT("5_fabrication")); Next(0.5); break;
+	case 13: HUD->CloseBag(); Next(0.4); break;
+	case 14: Photo(TEXT("5_tapis")); Next(0.5); break;
 	case 15:
-		HUD->MoveBag(1, 0);
-		HUD->CloseBag();
-		Check(!W->IsPaused(), TEXT("ferme, le jeu reprend"));
+		Check(!HUD->IsBagOpen() && Shut() && !W->IsPaused(), TEXT("ferme, le jeu reprend"));
 		Go(Place("chateau_eau") + FVector(-500.f, 0.f, 0.f));
 		Next(1.5);
 		break;

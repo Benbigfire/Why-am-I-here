@@ -53,10 +53,6 @@ struct FArcCraft
 {
 	TFunction<bool(const UObject* Context, FName Form)> Has;
 	TFunction<void(const UObject* Context, FName Form)> Take;
-	/** Ouvre la table depuis le sac. */
-	TFunction<void(AArcPlayerController* PC)> Open;
-	/** Ce qui est dans le sac, en une ligne chacun ; INDEX_NONE dans OutHeld : rien en main. */
-	TFunction<TArray<FString>(const UObject* Context, int32& OutHeld)> List;
 };
 
 UCLASS()

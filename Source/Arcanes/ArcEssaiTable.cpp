@@ -1,5 +1,5 @@
 // Essai de la table de fabrication (-ArcEssaiAth=table) : la tour ne change pas, l'établi, fabriquer et payer, l'arme en main et ses coups,
-// changer d'arme, refondre, la première arme, et la reprise de la partie. Son fichier de sauvegarde est à part.
+// changer d'arme, la défaire, la première arme, et la reprise de la partie. Son fichier de sauvegarde est à part.
 // Les gestes de la souris et de la manette sont vérifiés sans Unreal : Outils/VerifTable.
 #include "ArcEssaiAth.h"
 #include "ArcArena.h"
@@ -27,18 +27,11 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 	if (!GM || !Table || !Forge || !Sac) { Check(false, TEXT("pas de table")); Finish(); return; }
 	const auto Go = [H](float X, float Y) { H->TeleportTo(FVector(X, Y, AArcArena::FloorHeight(FVector(X, Y, 0.f)) + 150.f), FRotator(0.f, 180.f, 0.f)); H->ClientResetMove(); }; // face à la caméra
 	const auto Basic = [H]() { return H->GetKit().Abilities.Num() > 0 ? H->GetKit().Abilities[0] : FArcAbility(); };
-	/** Un morceau posé là, comme avec la souris. */
-	const auto Stick = [Table](int32 Kind, int32 Size, int32 Color, double X, double Y, int32 Turns = 0)
+	/** Une lame qui se referme, puis une garde : dessinées comme à la main. */
+	const auto Sword = [Table](int32 Blade, int32 Guard)
 	{
-		ArcTable::FTable& T = Table->Edit();
-		T.Do(EAct::Take, Kind);
-		T.Do(EAct::Size, Size);
-		T.Do(EAct::Color, Color);
-		if (Turns != 0) T.Do(EAct::Turn, Turns);
-		T.Nudge(-20.0, -20.0); // au coin, puis à la place voulue
-		T.Nudge(4.0 + X, 2.2 + Y);
-		T.PadA();
-		T.PadB();
+		Table->Edit().Stroke({ { -0.3, 0.8 }, { -0.3, 2.6 }, { 0.0, 3.2 }, { 0.3, 2.6 }, { 0.3, 0.8 }, { -0.2, 0.8 } }, Blade, 1);
+		Table->Edit().Stroke({ { -0.7, 0.8 }, { 0.7, 0.8 } }, Guard, 1);
 	};
 
 	switch (Step)
@@ -57,7 +50,9 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 2:
 		Check(!Forge->IsWorn() && !UArcForge::IsForged(Basic().Id), TEXT("dans la tour, l'attaque de la classe ne change pas"));
-		Check(!Table->Open(PC), TEXT("et la table ne s'ouvre pas"));
+		Check(Table->Open(PC) && Table->Edit().IsClosed(), TEXT("le tapis s'y regarde, sans rien fabriquer"));
+		Table->Answer(Table->Edit().Do(EAct::Leave));
+		Check(!UArcTable::IsOpen(W) && Forge->Num() == 1, TEXT("et rien n'a change"));
 		Forge->Remove(0);
 		GM->HandleDebug(PC, TEXT("ouest"), TEXT("0"), FVector::ZeroVector);
 		Next(2.5);
@@ -74,16 +69,15 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		Next(0.5);
 		break;
 	case 5:
-		Check(AArcEtabli::Press(*H) && UArcTable::IsOpen(W) && W->IsPaused(), TEXT("il ouvre la table, le jeu attend"));
+		Check(AArcEtabli::Press(*H) && UArcTable::IsOpen(W) && W->IsPaused(), TEXT("il ouvre le tapis, le jeu attend"));
 		Next(0.6);
 		break;
 	case 6:
-		Stick(ArcTable::Plaque, 1, ArcTable::Orange, 0.0, 1.7);
-		Stick(ArcTable::Boudin, 0, ArcTable::Jaune, 0.0, 0.75);
+		Sword(ArcTable::Orange, ArcTable::Jaune);
 		Next(1.0);
 		break;
 	case 7:
-		Check(Table->Edit().Form() == ArcTable::Epee, TEXT("la table reconnait une epee"));
+		Check(Table->Edit().Form() == ArcTable::Epee, TEXT("une epee reconnue"));
 		Photo(TEXT("2_epee_table"));
 		Next(0.5);
 		break;
@@ -156,14 +150,21 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 15:
 	{
-		// refondre : tout revient dans le sac
+		// défaire : l'arme tirée hors de la feuille, tout revient dans le sac
 		const int32 Was = Sac->Total(), Worth = ArcTable::Cost(Forge->Weapon(0).Ps);
-		Check(Table->Open(PC) && Table->Edit().Which() == 0 && Table->Edit().IsSame(), TEXT("la table reprend l'arme en main"));
-		Table->Edit().Do(EAct::Clear);
-		Table->Answer(Table->Edit().Do(EAct::Press));
-		Check(Forge->Num() == 0 && Sac->Total() == FMath::Min(Sac->GetMax(), Was + Worth), TEXT("refondue, la pate revient"));
-		Table->Answer(Table->Edit().Do(EAct::Leave));
-		Check(!UArcTable::IsOpen(W), TEXT("on peut quitter"));
+		Check(Table->Open(PC) && !Table->Edit().IsClosed() && !Table->Edit().IsBare(), TEXT("le tapis montre l'arme en main"));
+		ArcTable::FTable& T = Table->Edit();
+		T.Layout(1920.0, true);
+		T.Nudge(-20.0, -20.0); // au coin, puis sur le manche
+		T.Nudge(9.3, 4.6 + ArcTable::FTable::HandY);
+		T.Down();
+		T.Layout(1920.0, true);
+		T.Nudge(0.0, 12.0);
+		T.Layout(1920.0, true);
+		T.Up();
+		Check(T.IsBare(), TEXT("elle est defaite"));
+		Table->Answer(T.Do(EAct::Leave));
+		Check(!UArcTable::IsOpen(W) && Forge->Num() == 0 && Sac->Total() == FMath::Min(Sac->GetMax(), Was + Worth), TEXT("la pate revient dans le sac"));
 		Next(0.6);
 		break;
 	}
@@ -174,8 +175,7 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		Check(Table->Open(PC, EArcTableMode::First), TEXT("la premiere arme"));
 		Table->Answer(Table->Edit().Do(EAct::Leave));
 		Check(UArcTable::IsOpen(W), TEXT("on ne la quitte pas sans arme"));
-		Stick(ArcTable::Pointe, 1, ArcTable::Bleue, -0.6, 1.4, 6);
-		Stick(ArcTable::Pointe, 1, ArcTable::Bleue, 0.6, 1.4, -6);
+		Sword(ArcTable::Bleue, ArcTable::Bleue);
 		Table->Answer(Table->Edit().Do(EAct::Press));
 		Check(Forge->Num() == 1 && Sac->Total() == Was, TEXT("sa pate est fournie"));
 		Next(2.0);

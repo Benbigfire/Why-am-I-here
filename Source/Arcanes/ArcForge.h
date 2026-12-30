@@ -55,6 +55,8 @@ public:
 	void Remove(int32 Index);
 	/** Pose une arme finie à cette place (INDEX_NONE : une de plus) et la met en main. Rend sa place, INDEX_NONE s'il en a trop. */
 	int32 Put(int32 Index, const ArcTable::FWeapon& W);
+	/** Le tapis se referme : toutes ses armes d'un coup, dans l'ordre, et celle qu'il a en main. */
+	void Refill(const std::vector<ArcTable::FTable::FKept>& All, int32 Hand);
 	/** Menu Debug et essais : une arme de cette forme, comme si la table venait de la finir. */
 	bool PutExample(FName Form);
 	/** Une arme vient d'être fabriquée ou refaite. */

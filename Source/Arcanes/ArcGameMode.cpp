@@ -1102,7 +1102,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 			Sac->Grow(ArcPate::BagMost);
 			for (int32 c = 0; c < ArcPate::Colors; ++c) Sac->Add(c, 4);
 		}
-		if (UArcTable* Table = UArcTable::Get(this)) Table->Ask(PC);
+		if (UArcTable* Table = UArcTable::Get(this)) Table->Open(PC);
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{

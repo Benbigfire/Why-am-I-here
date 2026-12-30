@@ -1,4 +1,5 @@
-// L'écran de la table de fabrication, sans Unreal : ce que font les boutons, et ce qui se dessine. Voir ArcTableCore.h.
+// L'écran du tapis, sans Unreal : ce que font la souris et la manette, et ce qui se dessine. Voir ArcTableCore.h.
+// Le héros est à genoux en bas, de dos ; ses affaires sont étalées devant lui. Il mène la pâte de loin, au bout de son pinceau.
 #include "ArcTableCore.h"
 
 #include <algorithm>
@@ -8,105 +9,252 @@ namespace ArcTable
 {
 	namespace
 	{
-		constexpr double Notch = 3.14159265358979323846 / 12; // un cran de rotation : 15 degrés
-		constexpr double Fine = .075, Rough = .11;
+		constexpr double Fine = .085, Rough = .13;
 		constexpr int MostClay = 12, FirstClay = 5;
-		constexpr const char* PieceNames[5] = { "Boudin", "Boule", "Plaque", "Pointe", "Croissant" };
+		constexpr double FrameX = 3.35, FrameLow = -1.75, FrameHigh = 6.35; // là où l'on dessine, repère de l'arme
+		constexpr double MatPi = 3.14159265358979323846;
 		constexpr const char* ClayNames[NumClay] = { "grise", "orange", "bleue", "jaune" };
-		constexpr const char* ClaySays[NumClay] = { "Grise : neutre", "Orange : brûle", "Bleue : mouille, éteint le feu", "Jaune : électrise les ennemis mouillés" };
-		constexpr std::array<float, 4> Bone{ .90f, .80f, .62f, 1 }, Soft{ .62f, .52f, .42f, 1 }, Gold{ 1.f, .62f, .10f, 1 }, Night{ .018f, .012f, .026f, 1 }, Red{ 1.f, .20f, .10f, 1 }, White{ 1, 1, 1, 1 };
-		double Angle(double A) { return std::floor(A / Notch + .5) * Notch; }
+		constexpr const char* ClayTitles[NumClay] = { "Pâte grise", "Pâte orange", "Pâte bleue", "Pâte jaune" };
+		constexpr const char* ClaySays[NumClay] = { "", " : brûle", " : mouille", " : électrise" };
+		constexpr const char* HandleTitles[4] = { "Petit manche", "Manche", "Long manche", "Ta main nue" };
+		constexpr double PileX[NumClay] = { -7.75, -5.05, -7.75, -5.05 }, PileY[NumClay] = { 2.6, 2.6, .05, .05 };
+		constexpr double HandleX[4] = { -7.9, -7.45, -6.85, -4.75 }, HandleY[4] = { -2.35, -3.15, -3.95, -3.05 };
+		constexpr std::array<float, 4> White{ 1, 1, 1, 1 };
 
-		/** Coupe un texte en lignes d'environ Max lettres. */
-		std::vector<std::string> Lines(const std::string& S, size_t Max)
+		using FTint = std::array<float, 3>;
+		FTint Hex(int V)
 		{
-			std::vector<std::string> Out(1);
-			size_t N = 0, At = 0;
-			while (At < S.size())
+			const auto One = [](int B) { const float F = float(B) / 255.f; return F <= .04045f ? F / 12.92f : float(std::pow((F + .055f) / 1.055f, 2.4f)); };
+			return { One(V >> 16 & 255), One(V >> 8 & 255), One(V & 255) };
+		}
+		std::array<float, 4> Solid(int V) { const FTint T = Hex(V); return { T[0], T[1], T[2], 1 }; }
+		FTint Dim(const FTint& C, float K) { return { C[0] * K, C[1] * K, C[2] * K }; }
+		const FTint& Ink() { static const FTint C = Hex(0x1A1210); return C; }
+		const FTint& Wood() { static const FTint C = Hex(0x7A5136); return C; }
+
+		/** Dessine à plat, du fond vers l'avant. */
+		struct FBrush
+		{
+			std::vector<FFront::FV>& To;
+			void Tri(double Ax, double Ay, double Bx, double By, double X, double Y, const FTint& C)
 			{
-				size_t End = S.find(' ', At);
-				if (End == std::string::npos) End = S.size();
-				const std::string Word = S.substr(At, End - At);
-				const size_t Len = size_t(std::count_if(Word.begin(), Word.end(), [](char C) { return (C & 0xC0) != 0x80; })); // des lettres, pas des octets
-				if (N && N + 1 + Len > Max) { Out.emplace_back(); N = 0; }
-				if (N) { Out.back() += ' '; ++N; }
-				Out.back() += Word;
-				N += Len;
-				At = End + 1;
+				for (const auto& V : { FDotXY{ Ax, Ay }, FDotXY{ Bx, By }, FDotXY{ X, Y } }) To.push_back({ float(V.X), float(V.Y), C[0], C[1], C[2] });
 			}
-			return Out;
+			struct FDotXY { double X, Y; };
+			/** Forme bombée ou presque : un éventail depuis son milieu. */
+			void Fan(const FPoints& P, const FTint& C)
+			{
+				double X = 0, Y = 0;
+				for (const auto& V : P) { X += V[0]; Y += V[1]; }
+				X /= double(P.size()); Y /= double(P.size());
+				for (size_t I = 0; I < P.size(); ++I) { const auto &A = P[I], &B = P[(I + 1) % P.size()]; Tri(X, Y, A[0], A[1], B[0], B[1], C); }
+			}
+			void Oval(double X, double Y, double Rx, double Ry, const FTint& C, int N = 18)
+			{
+				for (int I = 0; I < N; ++I)
+				{
+					const double A = 2 * MatPi * I / N, B = 2 * MatPi * (I + 1) / N;
+					Tri(X, Y, X + std::cos(A) * Rx, Y + std::sin(A) * Ry, X + std::cos(B) * Rx, Y + std::sin(B) * Ry, C);
+				}
+			}
+			void Disc(double X, double Y, double R, const FTint& C, int N = 18) { Oval(X, Y, R, R, C, N); }
+			void Bar(double Ax, double Ay, double Bx, double By, double R, const FTint& C, double R2 = -1)
+			{
+				if (R2 < 0) R2 = R;
+				const double L = std::max(std::hypot(Bx - Ax, By - Ay), 1e-9), Nx = -(By - Ay) / L, Ny = (Bx - Ax) / L;
+				Tri(Ax + Nx * R, Ay + Ny * R, Ax - Nx * R, Ay - Ny * R, Bx + Nx * R2, By + Ny * R2, C);
+				Tri(Bx + Nx * R2, By + Ny * R2, Ax - Nx * R, Ay - Ny * R, Bx - Nx * R2, By - Ny * R2, C);
+			}
+			/** Un boudin à bouts ronds. */
+			void Roll(double Ax, double Ay, double Bx, double By, double R, const FTint& C, int N = 12) { Bar(Ax, Ay, Bx, By, R, C); Disc(Ax, Ay, R, C, N); Disc(Bx, By, R, C, N); }
+			void Way(const FPoints& P, double R, const FTint& C, int N = 8)
+			{
+				for (size_t I = 0; I < P.size(); ++I) { Disc(P[I][0], P[I][1], R, C, N); if (I) Bar(P[I - 1][0], P[I - 1][1], P[I][0], P[I][1], R, C); }
+			}
+			/** Une boule de pâte : trait noir, ombre, lumière. */
+			void Ball(double X, double Y, double R, const FTint& C, double Edge = .055)
+			{
+				Disc(X, Y, R + Edge, Ink());
+				Disc(X, Y, R, Dim(C, .62f));
+				Disc(X - R * .10, Y + R * .11, R * .85, C);
+			}
+			void Ring(double X, double Y, double R, double Thick, const FTint& C, int N = 28)
+			{
+				for (int I = 0; I < N; ++I)
+				{
+					const double A = 2 * MatPi * I / N, B = 2 * MatPi * (I + 1) / N;
+					Bar(X + std::cos(A) * R, Y + std::sin(A) * R, X + std::cos(B) * R, Y + std::sin(B) * R, Thick, C);
+				}
+			}
+			/** Une couture, tout le long d'un contour. */
+			void Stitch(const FPoints& P, const FTint& C, double Pace = .34, double Long = .19, double R = .03)
+			{
+				double T = 0;
+				for (size_t I = 0; I < P.size(); ++I)
+				{
+					const auto &A = P[I], &B = P[(I + 1) % P.size()];
+					const double L = std::hypot(B[0] - A[0], B[1] - A[1]);
+					if (L < 1e-9) continue;
+					for (; T < L; T += Pace)
+					{
+						const double E = std::min(T + Long, L);
+						Bar(A[0] + (B[0] - A[0]) * T / L, A[1] + (B[1] - A[1]) * T / L, A[0] + (B[0] - A[0]) * E / L, A[1] + (B[1] - A[1]) * E / L, R, C);
+					}
+					T -= L;
+				}
+			}
+		};
+		/** Rectangle aux coins ronds, tourné de A autour de son milieu. */
+		FPoints Plate(double X, double Y, double W, double H, double Round, double A = 0)
+		{
+			FPoints P;
+			for (int Q = 0; Q < 4; ++Q) for (int I = 0; I <= 5; ++I)
+			{
+				const double T = MatPi / 2 * (Q + I / 5.), Kx = (Q == 0 || Q == 3 ? 1 : -1) * (W / 2 - Round) + std::cos(T) * Round, Ky = (Q < 2 ? 1 : -1) * (H / 2 - Round) + std::sin(T) * Round;
+				P.push_back({ X + Kx * std::cos(A) - Ky * std::sin(A), Y + Kx * std::sin(A) + Ky * std::cos(A) });
+			}
+			return P;
+		}
+		double Ease(double T) { T = Clip(T, 0., 1.); return T * T * (3 - 2 * T); }
+		/** La couleur des mains de chaque héros. */
+		FTint HandTint(const std::string& Class)
+		{
+			return Class == "guerrier" || Class == "archer" ? Hex(0x8A5A3C) : Class == "mage" ? Hex(0x6753C1) : Class == "necromancien" ? Hex(0xD7C7A6) : Class == "pistolero" ? Hex(0x8F5538) : Hex(0xF8EBD0);
 		}
 	}
 
 	// ------------------------------------------------------------------------------------------------
-	// Ouvrir, changer d'arme
+	// Ouvrir, ranger ses armes
 	// ------------------------------------------------------------------------------------------------
 
-	void FTable::Open(const std::string& InClass, const std::vector<FWeapon>& InMine, const std::array<int, NumClay>& InHave, int Now, bool bInFirst)
+	void FTable::Open(const std::string& InClass, const std::vector<FWeapon>& InMine, const std::array<int, NumClay>& InHave, int Now, bool bInFirst, const std::string& InClosed)
 	{
 		*this = FTable();
 		Class = InClass;
-		Mine = InMine;
-		Bag = InHave;
+		Closed = InClosed;
 		bFirst = bInFirst;
-		if (bFirst) Bag.fill(-1); // la pâte est fournie
-		for (int I = 0; I < 5; ++I)
+		Total = InHave;
+		for (size_t I = 0; I < std::min<size_t>(InMine.size(), Slots); ++I) Mine[I] = InMine[I];
+		if (bFirst) Total.fill(-1); // la pâte est fournie
+		for (size_t C = 0; C < NumClay; ++C) if (Total[C] >= 0) for (const FWeapon& W : Mine) Total[C] += Clay(W.Ps)[C];
+		Was = Now >= 0 && Now < Slots && !Mine[size_t(Now)].Ps.empty() ? Now : -1;
+
+		for (int C = 0; C < NumClay; ++C) Objects.push_back({ PileX[C], PileY[C], 1.25, 1.15, EAct::Clay, C });
+		for (int T = 0; T < 3; ++T) Objects.push_back({ HandleX[T], HandleY[T], Length(Handle(T)) * .36 + .25, .36, EAct::Handle, T });
+		Objects.push_back({ HandleX[3], HandleY[3], .8, .85, EAct::Handle, 3 });
+		Objects.push_back({ 5.15, -3.45, .8, 1., EAct::Mirror, 0 });
+		if (!bFirst)
 		{
-			FPiece P;
-			P.K = uint8_t(Boudin + I);
-			P.R = P.K == Boudin || P.K == Plaque ? -.7 : 0;
-			Icons[size_t(I)] = Front(Melt({ P }, Fine), .05);
+			for (int I = 0; I < Slots; ++I) Objects.push_back({ 5.05 + (I % 3) * 1.62, I < 3 ? 1.95 : -.75, .76, 1.3, EAct::Weapon, I });
+			Objects.push_back({ 7.85, -3.45, 1.15, 1.1, EAct::Book, 0 });
 		}
-		for (int C = 0; C < NumClay; ++C)
-		{
-			FPiece P;
-			P.K = Boule; P.C = uint8_t(C);
-			Balls[size_t(C)] = Front(Melt({ P }, Fine), .06);
-		}
-		Load(bFirst ? -1 : Now);
+		ShelfOld.fill(true);
+		BuildMat();
+		Load(bFirst ? -1 : Was);
+		Fx = Cx; Fy = Cy;
+		if (!Closed.empty()) Say(Closed, 6);
 	}
 
 	void FTable::Load(int I)
 	{
-		At = I >= 0 && I < int(Mine.size()) ? I : -1;
-		bHeld = bDrag = false;
+		At = I;
+		bInk = false;
+		Moving = -1;
 		Undos.clear();
-		Chosen = -1;
 		Forced = Rien;
-		Have = Bag;
-		Arme = { Handle(0) };
-		if (At >= 0)
-		{
-			Arme = Mine[size_t(At)].Ps;
-			const std::array<int, NumClay> Mix = Clay(Arme);
-			for (size_t C = 0; C < NumClay; ++C) if (Have[C] >= 0) Have[C] += Mix[C];
-		}
-		Change(false);
+		Arme = At >= 0 ? Mine[size_t(At)].Ps : FPieces{ Handle(0) };
+		bTouched = false;
+		Change();
 		if (At >= 0 && Guess.Form != Mine[size_t(At)].Form) Forced = Mine[size_t(At)].Form;
-		Mid = 1e9; // la vue se place tout de suite
+		ShelfOld.fill(true);
+	}
+	void FTable::Fresh() { Load(-1); }
+
+	/** L'arme du milieu retourne à sa place toute seule. Faux : plus de place. */
+	bool FTable::Store()
+	{
+		if (IsBare() || Form() == Rien)
+		{
+			if (At >= 0 && bTouched) { Mine[size_t(At)] = FWeapon(); New[size_t(At)] = false; } // défaite : sa place se libère
+			return true;
+		}
+		if (At < 0)
+		{
+			for (int I = 0; I < Slots && At < 0; ++I) if (Mine[size_t(I)].Ps.empty()) At = I;
+			if (At < 0) { Say("Six armes, ton tapis est plein. Défais-en une."); return false; }
+			bTouched = true;
+		}
+		if (!bTouched && Mine[size_t(At)].Form == Form()) return true;
+		Mine[size_t(At)] = { Arme, Form() };
+		New[size_t(At)] = true;
+		return true;
+	}
+
+	void FTable::PickWeapon(int I)
+	{
+		if (I < 0 || I >= Slots || Shut()) return;
+		DropClay();
+		if (I == At) { if (IsBare() || Store()) Fresh(); return; } // il la repose
+		const bool bEmpty = Mine[size_t(I)].Ps.empty();
+		if (bEmpty && IsBare()) return;
+		if (bEmpty && At < 0) { At = I; bTouched = true; }
+		if (!Store()) return;
+		if (bEmpty) Fresh();
+		else { Load(I); Fuse = .5; }
+	}
+
+	std::vector<FTable::FKept> FTable::Keep(int& OutHeld)
+	{
+		DropClay();
+		OutHeld = -1;
+		if (Closed.empty()) Store();
+		const int Take = At >= 0 && !Mine[size_t(At)].Ps.empty() ? At : Was;
+		std::vector<FKept> O;
+		for (int I = 0; I < Slots; ++I)
+		{
+			if (Mine[size_t(I)].Ps.empty()) continue;
+			if (I == Take) OutHeld = int(O.size());
+			O.push_back({ Mine[size_t(I)], New[size_t(I)] });
+		}
+		return O;
+	}
+
+	std::array<int, NumClay> FTable::Rest() const
+	{
+		std::array<int, NumClay> O = Total;
+		for (int I = 0; I < Slots; ++I) for (size_t C = 0; C < NumClay; ++C) if (Total[C] >= 0) O[C] -= Clay(Mine[size_t(I)].Ps)[C];
+		return O;
 	}
 
 	int FTable::Budget() const { return bFirst ? FirstClay : MostClay; }
 	int FTable::Left(int C) const
 	{
-		const int Free = Budget() - Cost(Arme);
-		if (C < 0 || C >= NumClay || Have[size_t(C)] < 0) return Free;
-		return Have[size_t(C)] - Clay(Arme)[size_t(C)];
+		if (C < 0 || C >= NumClay) return 0;
+		if (Total[size_t(C)] < 0) return Budget() - Cost(Arme);
+		int N = Total[size_t(C)] - Clay(Arme)[size_t(C)];
+		for (int I = 0; I < Slots; ++I) if (I != At) N -= Clay(Mine[size_t(I)].Ps)[size_t(C)];
+		return N;
 	}
-	bool FTable::Fits(const FPieces& Ps)
+	/** Ce qu'il peut encore étaler de cette couleur, sans arrondir : la fin d'une boule entamée compte. */
+	double FTable::Room(int C) const
 	{
-		if (Cost(Ps) > Budget()) { Say(bFirst ? "Plus de pâte. Presse ton arme !" : "12 boules au maximum pour une arme."); return false; }
-		const std::array<int, NumClay> Mix = Clay(Ps), Was = Clay(Arme);
-		for (size_t C = 0; C < NumClay; ++C) if (Have[C] >= 0 && Mix[C] > Have[C] && Mix[C] > Was[C])
-		{
-			Say(std::string("Pas assez de pâte ") + ClayNames[C] + " dans ton sac.");
-			return false;
-		}
+		const std::array<int, NumClay> Mix = Clay(Arme);
+		double Used = 0;
+		for (const FPiece& P : Arme) if (P.C == C) Used += Balls(P);
+		int Most = Budget() - Cost(Arme);
+		if (Total[size_t(C)] >= 0) Most = std::min(Most, Left(C));
+		return double(Mix[size_t(C)] + Most) + .08 - Used;
+	}
+
+	bool FTable::Shut()
+	{
+		if (Closed.empty()) return false;
+		Say(Closed, 4);
 		return true;
 	}
 
-	void FTable::Remember() { Undos.push_back(Arme); if (Undos.size() > 60) Undos.erase(Undos.begin()); }
-	void FTable::Change(bool bMelt)
+	void FTable::Remember() { Undos.push_back(Arme); if (Undos.size() > 60) Undos.erase(Undos.begin()); bTouched = true; }
+	void FTable::Change()
 	{
 		Hold(Arme);
 		Guess = Recognize(Arme, Class);
@@ -115,13 +263,10 @@ namespace ArcTable
 			const std::vector<int> N = Names();
 			if (std::find(N.begin(), N.end(), Forced) == N.end()) Forced = Rien;
 		}
-		if (Chosen >= int(Arme.size())) Chosen = -1;
-		Fuse = bMelt ? 0 : 1;
-		bDirty = true;
+		bSkinOld = bHeapsOld = true;
 	}
 
 	int FTable::Form() const { return Guess.Form == Rien ? int(Rien) : Forced != Rien ? Forced : Guess.Form; }
-	bool FTable::CanPress() const { return Form() != Rien || IsMelting(); }
 
 	std::vector<int> FTable::Names() const
 	{
@@ -139,192 +284,349 @@ namespace ArcTable
 	}
 
 	// ------------------------------------------------------------------------------------------------
-	// Prendre, coller, changer
+	// Viser
 	// ------------------------------------------------------------------------------------------------
-
-	void FTable::ToTable(double X, double Y, double& Ox, double& Oy) const
-	{
-		double Mx0, My0;
-		Center(Mx0, My0);
-		Ox = Clip((X - Mx0) / Scale, -5., 5.);
-		Oy = Clip(Mid - (Y - My0) / Scale, -2.6, 8.5);
-	}
 
 	void FTable::Point(double X, double Y)
 	{
-		Mx = X; My = Y;
-		ToTable(X, Y, Cx, Cy);
-		Follow();
+		Px = X; Py = Y;
+		Cx = Clip((X - Wide / 2) / Scale, -10.5, 10.5);
+		Cy = Clip((540 - Y) / Scale - .75, -7.6, 6.6);
+		if (bInk) Extend();
 	}
 	void FTable::Nudge(double Dx, double Dy)
 	{
 		if (Dx == 0 && Dy == 0) return;
-		Cx = Clip(Cx + Dx, -4., 4.);
-		Cy = Clip(Cy + Dy, -2.2, 7.5);
-		Follow();
+		const double K = bInk ? .55 : 1; // plus posé quand il dessine
+		Cx = Clip(Cx + Dx * K, -9.3, 9.3);
+		Cy = Clip(Cy + Dy * K, -4.6, 4.2);
+		if (bInk) Extend();
 	}
-
-	void FTable::Follow()
+	void FTable::Jump(int Dx, int Dy)
 	{
-		if (!bHeld) return;
-		Held.X = Cx; Held.Y = Cy;
-		Shown = Held;
-		bStuck = Stick(Shown, Arme) < 1.;
-		if (!bStuck) Shown = Held;
+		if (bInk || Moving >= 0) return;
+		double Best = 1e9, X = Cx, Y = Cy;
+		const auto Try = [&](double Ox, double Oy)
+		{
+			const double Ax = Ox - Cx, Ay = Oy - Cy, Along = Ax * Dx + Ay * Dy, Side = std::abs(Ax * Dy) + std::abs(Ay * Dx);
+			if (Along < .35 || Side > Along * 2.2) return;
+			if (Along + Side * 2 < Best) { Best = Along + Side * 2; X = Ox; Y = Oy; }
+		};
+		for (const FObject& O : Objects) Try(O.X, O.Y);
+		Try(0, HandY + Length(Arme[0]) * .8); // le haut du bois
+		Cx = X; Cy = Y;
 	}
 
-	void FTable::Pick(int NewKind)
+	int FTable::Over() const
 	{
-		PutBack();
-		Kind = Clip(NewKind, int(Boudin), int(Croissant));
-		Held = FPiece();
-		Held.K = uint8_t(Kind); Held.T = uint8_t(Size); Held.C = uint8_t(Color);
-		if (Kind == Boudin) Held.R = 6 * Notch;
-		bHeld = bNew = bHeldDirty = true;
-		Chosen = -1;
-		Follow();
+		int B = -1;
+		double M = 1;
+		for (size_t I = 0; I < Objects.size(); ++I)
+		{
+			const FObject& O = Objects[I];
+			const double Ax = std::abs(Cx - O.X) / O.Rx, Ay = std::abs(Cy - O.Y) / O.Ry, D = O.Act == EAct::Handle || O.Act == EAct::Weapon ? std::max(Ax, Ay) : std::hypot(Ax, Ay);
+			if (D < M) { M = D; B = int(I); }
+		}
+		return B;
 	}
-
-	void FTable::PutBack()
-	{
-		if (!bHeld) return;
-		bHeld = bDrag = false;
-		if (bNew) return;
-		Arme = Before; // il retourne à sa place
-		Change(false);
-	}
-
-	void FTable::Drop()
-	{
-		if (!bHeld) return;
-		FPiece P = Held;
-		Stick(P, Arme);
-		FPieces Try = Arme;
-		Try.push_back(P);
-		if (!Fits(Try)) { if (!bNew) PutBack(); return; }
-		if (bNew) Remember();
-		else { Undos.push_back(Before); }
-		Arme = Try;
-		bHeld = bDrag = false;
-		Chosen = int(Arme.size()) - 1;
-		Change();
-		if (bPad) Pick(Kind); // à la manette, le même morceau revient tout de suite dans la main
-		else if (bNew && !bTray) { const double R = P.R; Pick(Kind); Held.R = R; bHeldDirty = true; Follow(); }
-	}
-
+	bool FTable::InFrame() const { return std::abs(Cx) <= FrameX + .05 && Cy >= HandY + FrameLow - .05 && Cy <= HandY + FrameHigh + .05; }
+	std::array<double, 2> FTable::Here() const { return { Clip(Cx, -FrameX, FrameX), Clip(Cy - HandY, FrameLow, FrameHigh) }; }
 	int FTable::Under() const
 	{
-		for (size_t I = Arme.size(); I-- > 1;) if (Sd(Arme[I], Cx, Cy) < .12) return int(I);
+		const auto [X, Y] = Here();
+		for (size_t I = Arme.size(); I-- > 0;) if (Sd(Arme[I], X, Y) < .14) return int(I);
 		return -1;
 	}
 
-	void FTable::Edit(EAct A, int Arg)
+	std::string FTable::Label(const FObject& O) const
 	{
-		auto To = [Arg](int Was, int Num) { return Arg >= 50 ? (Was + Arg - 100 + Num) % Num : Clip(Arg, 0, Num - 1); }; // 99 et 101 : le précédent, le suivant
-		auto Apply = [&](FPiece& P)
+		switch (O.Act)
 		{
-			if (A == EAct::Turn) P.R = Angle(P.R) + Arg * Notch;
-			if (A == EAct::Size) P.T = uint8_t(Size);
-			if (A == EAct::Color) P.C = uint8_t(Color);
-		};
-		const bool bOne = !bHeld && Chosen > 0 && Chosen < int(Arme.size());
-		const int WasSize = Size, WasColor = Color;
-		if (A == EAct::Size)
-		{
-			const int From = bOne ? Arme[size_t(Chosen)].T : Size;
-			Size = Arg >= 50 ? Clip(From + Arg - 100, 0, 2) : Clip(Arg, 0, 2);
+		case EAct::Clay: return std::string(ClayTitles[O.Arg]) + ClaySays[O.Arg];
+		case EAct::Handle: return HandleTitles[O.Arg];
+		case EAct::Mirror: return bMirror ? "Ranger le miroir" : "Miroir : dessine les deux côtés";
+		case EAct::Book: return "Ton carnet";
+		case EAct::Weapon:
+			if (O.Arg == At) return "Reposer ici";
+			return Mine[size_t(O.Arg)].Ps.empty() ? (IsBare() ? "" : "Ranger ici") : NiceName(Mine[size_t(O.Arg)].Form, Mine[size_t(O.Arg)].Ps);
+		default: return "";
 		}
-		if (A == EAct::Color) Color = To(bOne ? Arme[size_t(Chosen)].C : Color, NumClay);
-		if (bHeld) { Apply(Held); bHeldDirty = true; Follow(); return; }
-		if (!bOne) return;
+	}
+
+	// ------------------------------------------------------------------------------------------------
+	// Prendre, dessiner, déplacer
+	// ------------------------------------------------------------------------------------------------
+
+	void FTable::TakeClay(int C)
+	{
+		if (Shut()) return;
+		if (bClay && Color == C) { DropClay(); return; }
+		if (Room(C) < .12)
+		{
+			const bool bFull = Cost(Arme) >= Budget();
+			Say(bFull ? (bFirst ? "Plus de pâte. Prends ton arme !" : "Douze boules au maximum sur une arme.") : std::string("Plus de pâte ") + ClayNames[C] + ". Les ennemis en laissent tomber.");
+			return;
+		}
+		DropClay();
+		Color = C;
+		bClay = true;
+		Fx = PileX[C]; Fy = PileY[C]; Fv = 0;
+		Tap = 1;
+	}
+	void FTable::DropClay()
+	{
+		bInk = false;
+		Line.clear();
+		if (Moving >= 0) { Moving = -1; bSkinOld = true; }
+		if (!bClay) return;
+		bClay = false;
+		if (Flies.size() < 4) Flies.push_back({ Fx, Fy, PileX[Color], PileY[Color], 0, Color });
+	}
+
+	/** Allonge le trait jusqu'à la main, tant qu'il reste de la pâte. */
+	void FTable::Extend()
+	{
+		const std::array<double, 2> P = Here(), A = Line.back();
+		const double D = std::hypot(P[0] - A[0], P[1] - A[1]);
+		if (D < .1) return;
+		const double E = StrokeWide[Size], Most = (Room(Color) * BallArea / (bMirror ? 2 : 1) - .785 * E * E) / E - PathLength(Line);
+		if (Most <= .05)
+		{
+			if (!bDry) Say(Total[size_t(Color)] >= 0 && Left(Color) < Budget() - Cost(Arme) ? std::string("Plus de pâte ") + ClayNames[Color] + "." : bFirst ? "Plus de pâte : c'est tout ce que tu as." : "Douze boules au maximum sur une arme.");
+			bDry = true;
+			return;
+		}
+		const double K = std::min(1., Most / D);
+		const int N = std::max(1, int(std::ceil(D * K / .3)));
+		for (int I = 1; I <= N; ++I) Line.push_back({ A[0] + (P[0] - A[0]) * K * I / N, A[1] + (P[1] - A[1]) * K * I / N });
+	}
+
+	/** Pose ces traits sur l'arme, si la pâte suffit. */
+	bool FTable::Lay(const std::vector<FPiece>& Fresh1)
+	{
 		FPieces Try = Arme;
-		Apply(Try[size_t(Chosen)]);
-		if (!Fits(Try)) { Size = WasSize; Color = WasColor; return; }
+		for (const FPiece& P : Fresh1) { if (P.Pts.size() < 2) return false; Try.push_back(P); }
+		double Need = 0;
+		for (const FPiece& P : Fresh1) Need += Balls(P);
+		if (Need > Room(Color) + .04) return false;
 		Remember();
 		Arme = Try;
 		Change();
+		Fuse = .3;
+		return true;
+	}
+
+	void FTable::Finish()
+	{
+		if (!bInk) return;
+		FPoints Q = Line;
+		bInk = false;
+		Line.clear();
+		if (Arme.size() + 2 > MostPieces) { Say("Ton arme a assez de traits. Prends-la !"); return; }
+		std::vector<FPiece> Out;
+		bool bHalf = false;
+		if (Q.size() < 2) // un petit coup : une boulette
+		{
+			const double R = StrokeWide[Size] * .62;
+			const std::array<double, 2> M = Q[0];
+			Q.clear();
+			for (int I = 0; I <= 12; ++I) Q.push_back({ M[0] + std::cos(I / 12. * 2 * MatPi) * R, M[1] + std::sin(I / 12. * 2 * MatPi) * R });
+			Out.push_back(MakeStroke(Q, Size, Color, 1));
+			if (bMirror && std::abs(M[0]) > .3) Out.push_back(ArcTable::Mirror(Out[0]));
+		}
+		else
+		{
+			double X0 = 9, X1 = -9;
+			for (const auto& V : Q) { X0 = std::min(X0, V[0]); X1 = std::max(X1, V[0]); }
+			if (bMirror && std::abs(Q.front()[0]) < .45 && std::abs(Q.back()[0]) < .45 && PathLength(Q) > 1.2 && std::min(-X0, X1) < .3 && std::abs(Q.front()[1] - Q.back()[1]) > .5)
+			{
+				FPoints Round = Q; // une moitié, du bas au bout : le miroir ferme la forme
+				for (size_t I = Q.size(); I-- > 0;) Round.push_back({ -Q[I][0], Q[I][1] });
+				Out.push_back(MakeStroke(Round, Size, Color, 1));
+				bHalf = true;
+			}
+			else
+			{
+				Out.push_back(MakeStroke(Q, Size, Color));
+				if (bMirror && !(X0 < -.35 && X1 > .35)) Out.push_back(ArcTable::Mirror(Out[0]));
+			}
+		}
+		const size_t Before = Arme.size();
+		if (!Lay(Out))
+		{
+			const bool bWasFull = Out[0].bFull;
+			const bool bTwo = Out.size() > 1 || bHalf;
+			Out = { MakeStroke(Q, Size, Color, 0) };
+			if (bTwo) Out.push_back(ArcTable::Mirror(Out[0]));
+			if (bWasFull && Lay(Out)) Say("Pas assez de pâte pour remplir la forme.");
+			else Say(std::string("Pas assez de pâte ") + ClayNames[Color] + ".");
+		}
+		if (Arme.size() > Before) Tap = 1;
+		if (Room(Color) < .12) DropClay();
+	}
+
+	bool FTable::Stroke(const FPoints& Q, int InColor, int InSize)
+	{
+		if (Q.empty()) return false;
+		DropClay();
+		Size = Clip(InSize, 0, 2);
+		TakeClay(InColor);
+		if (!bClay) return false;
+		const size_t Before = Undos.size();
+		const auto To = [this](const std::array<double, 2>& P) { Cx = P[0]; Cy = P[1] + HandY; };
+		To(Q[0]);
+		Down();
+		for (size_t I = 1; I < Q.size(); ++I) { To(Q[I]); if (bInk) Extend(); }
+		Up();
+		DropClay();
+		return Undos.size() > Before;
+	}
+
+	EAsk FTable::Down()
+	{
+		for (const FButton& B : Buttons) if (!bPad && Px >= B.X && Px <= B.X + B.W && Py >= B.Y && Py <= B.Y + B.H) return Do(B.Act, B.Arg);
+		if (const int I = Over(); I >= 0) { Tap = 1; return Do(Objects[size_t(I)].Act, Objects[size_t(I)].Arg); }
+		if (!InFrame()) { DropClay(); return EAsk::None; }
+		if (Shut()) return EAsk::None;
+		if (bClay)
+		{
+			if (At < 0 && std::none_of(Mine.begin(), Mine.end(), [](const FWeapon& W) { return W.Ps.empty(); })) { Say("Six armes, ton tapis est plein. Défais-en une."); return EAsk::None; }
+			Line = { Here() };
+			bInk = true;
+			bDry = false;
+			return EAsk::None;
+		}
+		if (const int I = Under(); I >= 0) { if (I > 0 || !IsBare()) Lift(I); else Say("Prends de la pâte d'abord."); }
+		else if (IsBare()) Say("Prends de la pâte d'abord.");
+		return EAsk::None;
+	}
+
+	void FTable::Lift(int I)
+	{
+		Moving = I;
+		From = Here();
+		Tap = 1;
+		FPieces One = I > 0 ? FPieces{ Arme[size_t(I)] } : Arme;
+		Lifted = Front(Melt(One, Fine), .05);
+		bSkinOld = true;
+	}
+
+	void FTable::Up()
+	{
+		if (bInk) { Finish(); return; }
+		if (Moving < 0) return;
+		const int I = Moving;
+		Moving = -1;
+		bSkinOld = true;
+		const std::array<double, 2> P = Here();
+		const double Dx = P[0] - From[0], Dy = P[1] - From[1];
+		if (!InFrame())
+		{
+			Remember();
+			if (I > 0) Arme.erase(Arme.begin() + I);
+			else
+			{
+				Arme = { Arme[0].K == Paume ? Hand() : Arme[0] };
+				Say("La pâte retourne sur le tapis.");
+			}
+			Tap = 1;
+			Change();
+			return;
+		}
+		if (I == 0 || std::hypot(Dx, Dy) < .12) return; // seulement touché
+		Remember();
+		Arme[size_t(I)].X += Dx;
+		Arme[size_t(I)].Y += Dy;
+		Change();
+		Fuse = .4;
+	}
+
+	void FTable::RightClick()
+	{
+		if (bInk) { bInk = false; Line.clear(); return; }
+		if (Moving >= 0) { Moving = -1; bSkinOld = true; return; }
+		const int I = InFrame() ? Under() : -1;
+		if (I <= 0) { DropClay(); return; }
+		if (Shut()) return;
+		Remember();
+		Arme.erase(Arme.begin() + I);
+		Tap = 1;
+		Change();
+	}
+
+	EAsk FTable::Back()
+	{
+		if (bInk || Moving >= 0) { RightClick(); return EAsk::None; }
+		if (bClay) { DropClay(); return EAsk::None; }
+		if (!Undos.empty()) return Do(EAct::Undo);
+		return Do(EAct::Leave);
 	}
 
 	void FTable::SetHandle(int T)
 	{
 		T = Clip(T, 0, 3);
 		const bool bHand = Arme[0].K == Paume;
-		if (T == (bHand ? 3 : int(Arme[0].T))) return;
+		if (T == (bHand ? 3 : int(Arme[0].T)) || Shut()) return;
 		Remember();
 		if (T == 3 || bHand)
 		{
-			const FPiece New = T == 3 ? Hand() : Handle(T);
-			const double Move = (T == 3 ? 1 : Length(New) - .5) - (bHand ? .75 : Length(Arme[0]) - .5);
-			Arme[0] = New;
+			const FPiece Next = T == 3 ? Hand() : Handle(T);
+			const double Move = (T == 3 ? 1 : Length(Next) - .5) - (bHand ? .75 : Length(Arme[0]) - .5);
+			Arme[0] = Next;
 			for (size_t I = 1; I < Arme.size(); ++I) Arme[I].Y += Move;
 		}
 		else
 		{
-			const double Top = Length(Arme[0]) - .5;
-			const FPiece New = Handle(T);
-			const double Move = Length(New) - Length(Arme[0]);
-			Arme[0] = New;
-			for (size_t I = 1; I < Arme.size(); ++I) if (Arme[I].Y > Top * .55) Arme[I].Y += Move; // ce qui était en haut y reste
+			const double High = Length(Arme[0]) - .5;
+			const FPiece Next = Handle(T);
+			const double Move = Length(Next) - Length(Arme[0]);
+			Arme[0] = Next;
+			for (size_t I = 1; I < Arme.size(); ++I) if (Arme[I].Y > High * .55) Arme[I].Y += Move; // ce qui était en haut y reste
 		}
 		Change();
 	}
 
 	EAsk FTable::Do(EAct A, int Arg)
 	{
+		if (bInk && A != EAct::Size) { if (A == EAct::Undo) RightClick(); return EAsk::None; }
+		if (Moving >= 0) RightClick();
 		switch (A)
 		{
-		case EAct::Take: Pick(Arg); break;
-		case EAct::Color: case EAct::Size: case EAct::Turn: Edit(A, Arg); break;
-		case EAct::Handle:
-			PutBack();
-			SetHandle(Arg >= 50 ? ((Arme[0].K == Paume ? 3 : int(Arme[0].T)) + Arg - 100 + 4) % 4 : Arg);
-			if (bPad) Pick(Kind);
+		case EAct::Clay:
+			if (Arg >= 50) // 99 et 101 : la précédente, la suivante, parmi celles qu'il a
+			{
+				int C = Color;
+				for (int I = bClay ? 1 : 0; I < NumClay; ++I) { C = (Color + I * (Arg - 100) + NumClay * 2) % NumClay; if (Room(C) >= .12) break; }
+				if (!bClay || C != Color) TakeClay(C);
+			}
+			else TakeClay(Clip(Arg, 0, NumClay - 1));
 			break;
-		case EAct::Remove:
-		{
-			if (bHeld && !bNew) { bHeld = false; Undos.push_back(Before); Change(); break; } // jeté
-			const int Hit = Under();
-			const int I = Arg == 1 && Hit < 0 ? -1 : Hit > 0 && (Arg == 1 || bPad) ? Hit : Chosen > 0 && Chosen < int(Arme.size()) ? Chosen : int(Arme.size()) - 1;
-			if (I <= 0) break;
-			Remember();
-			Arme.erase(Arme.begin() + I);
-			Chosen = -1;
-			Change();
-			break;
-		}
+		case EAct::Size: Size = Arg >= 50 ? Clip(Size + Arg - 100, 0, 2) : Clip(Arg, 0, 2); break;
+		case EAct::Handle: SetHandle(Arg); break;
+		case EAct::Mirror: bMirror = !bMirror; break;
+		case EAct::Book: if (bFirst) break; DropClay(); return EAsk::Book;
+		case EAct::Weapon: if (!bFirst) PickWeapon(Arg); break;
 		case EAct::Undo:
-			PutBack();
 			if (Undos.empty()) break;
 			Arme = Undos.back();
 			Undos.pop_back();
-			Chosen = -1;
-			Change(false);
-			if (bPad) Pick(Kind);
-			break;
-		case EAct::Clear:
-			PutBack();
-			if (Arme.size() < 2) break;
-			Remember();
-			Arme.resize(1);
-			Change(false);
+			bTouched = true;
+			Change();
 			break;
 		case EAct::Name:
 		{
 			const std::vector<int> N = Names();
-			if (N.size() < 2) { Say("Rien d'autre ne lui ressemble."); break; }
+			if (N.size() < 2 || Shut()) break;
 			const auto It = std::find(N.begin(), N.end(), Form());
 			Forced = N[size_t(It - N.begin() + 1) % N.size()];
+			bTouched = bSkinOld = true;
 			break;
 		}
-		case EAct::Weapon:
-			if (bFirst) break;
-			Load(Arg >= 50 ? (At + 1 + Arg - 100 + int(Mine.size()) + 1) % (int(Mine.size()) + 1) - 1 : Arg);
-			if (bPad) Pick(Kind);
-			break;
 		case EAct::Press:
-			PutBack();
-			if (CanPress()) return EAsk::Press;
-			Say("Colle au moins un morceau au manche.");
+			if (!Closed.empty()) return EAsk::Leave;
+			if (!IsBare() && Form() != Rien) return EAsk::Press;
+			if (!bFirst) return EAsk::Leave;
+			Say("Prends de la pâte, et dessine ton arme sur le bois.");
 			break;
 		case EAct::Leave:
 			if (!bFirst) return EAsk::Leave;
@@ -335,269 +637,327 @@ namespace ArcTable
 		return EAsk::None;
 	}
 
-	EAsk FTable::Click()
-	{
-		for (const FButton& B : Buttons) if (Mx >= B.X && Mx <= B.X + B.W && My >= B.Y && My <= B.Y + B.H)
-		{
-			const EAsk Ask = Do(B.Act, B.Arg);
-			if (B.Act == EAct::Take) { bDrag = bTray = true; DownX = Mx; DownY = My; }
-			return Ask;
-		}
-		if (bHeld) { bTray = false; Drop(); return EAsk::None; }
-		const int I = Under();
-		Chosen = -1;
-		if (I < 0) return EAsk::None;
-		// décollé tant qu'on le tire ; simplement touché, il reste en place et devient celui qu'on règle
-		Before = Arme;
-		Held = Arme[size_t(I)];
-		Kind = Held.K; Size = Held.T; Color = Held.C;
-		Arme.erase(Arme.begin() + I);
-		Change(false);
-		bHeld = bDrag = bHeldDirty = true;
-		bNew = bTray = false;
-		DownX = Mx; DownY = My;
-		Chosen = I;
-		Follow();
-		return EAsk::None;
-	}
-
-	void FTable::Release()
-	{
-		if (!bDrag) return;
-		bDrag = false;
-		const bool bMoved = std::hypot(Mx - DownX, My - DownY) > 12;
-		const int Was = Chosen;
-		if (bMoved) { if (bNew && Mx < 310) PutBack(); else Drop(); }
-		else if (!bNew) { PutBack(); Chosen = Was; }
-		bTray = false;
-	}
-	void FTable::RightClick() { if (bHeld) PutBack(); else Do(EAct::Remove, 1); }
-
-	EAsk FTable::PadA()
-	{
-		if (bHeld) { Drop(); return EAsk::None; }
-		const int I = Under();
-		if (I < 0) { Pick(Kind); return EAsk::None; }
-		Before = Arme;
-		Held = Arme[size_t(I)];
-		Kind = Held.K; Size = Held.T; Color = Held.C;
-		Arme.erase(Arme.begin() + I);
-		Change(false);
-		bHeld = bHeldDirty = true;
-		bNew = false;
-		Follow();
-		return EAsk::None;
-	}
-	EAsk FTable::PadB()
-	{
-		if (bHeld) { PutBack(); return EAsk::None; }
-		return Do(EAct::Leave);
-	}
-	void FTable::PadPiece(int Way) { Pick(Boudin + (Kind - Boudin + Way + 5) % 5); }
-
-	bool FTable::IsSame() const
-	{
-		if (At < 0 || Form() != Mine[size_t(At)].Form) return false;
-		const FPieces& Was = Mine[size_t(At)].Ps;
-		return Was.size() == Arme.size() && std::equal(Was.begin(), Was.end(), Arme.begin(), [](const FPiece& A, const FPiece& B)
-		{
-			return A.K == B.K && A.T == B.T && A.C == B.C && std::abs(A.X - B.X) + std::abs(A.Y - B.Y) + std::abs(A.R - B.R) < .02;
-		});
-	}
-
 	void FTable::Tick(double Dt)
 	{
 		Age += Dt;
 		NoteLeft = std::max(0., NoteLeft - Dt);
-		if (Fuse < 1) { Fuse = std::min(1., Fuse + Dt * 2.6); bDirty = true; }
-		if (bHeld || bDrag) return;
-		// la vue suit l'arme, mais jamais pendant qu'on vise
-		double Y0 = 9, Y1 = -9;
-		for (const FPiece& P : Arme) for (const auto& V : Contour(P)) { Y0 = std::min(Y0, V[1]); Y1 = std::max(Y1, V[1]); }
-		const double M = (Y0 + Y1) / 2 + .35, S = Clip(760 / (Y1 - Y0 + 2.2), 84., 150.);
-		const double K = Mid > 1e8 ? 1 : 1 - std::exp(-Dt * 6);
-		if (Mid > 1e8) Mid = M;
-		Mid += (M - Mid) * K;
-		Scale += (S - Scale) * K;
+		Tap = std::max(0., Tap - Dt * 4.5);
+		if (Fuse < 1) { Fuse = std::min(1., Fuse + Dt * 2.6); bSkinOld = true; }
+		// la boule suit la main, en retard d'un souffle ; elle la rattrape quand il dessine
+		Fv += Dt;
+		const double K = 1 - std::exp(-Dt * (bInk ? 60 : 8 + Fv * 60));
+		Fx += (Cx - Fx) * K; Fy += (Cy - Fy) * K;
+		const double Tx = bClay ? Clip(Cx * .42 + 2.3, -.8, 4.6) : Clip(Cx, -9., 9.), Ty = bClay ? -5 + Clip(Cy * .1, -.3, .4) : Clip(Cy, -5.4, 5.), Kh = 1 - std::exp(-Dt * 26);
+		Hx += (Tx - Hx) * Kh; Hy += (Ty - Hy) * Kh;
+		for (FFly& F : Flies) F.T += Dt / .3;
+		Flies.erase(std::remove_if(Flies.begin(), Flies.end(), [](const FFly& F) { return F.T >= 1; }), Flies.end());
 	}
 
 	// ------------------------------------------------------------------------------------------------
-	// Ce qu'on voit
+	// Ce qu'on voit : le tapis, d'un seul coup à l'ouverture
 	// ------------------------------------------------------------------------------------------------
+
+	void FTable::BuildMat()
+	{
+		Mat = FFront();
+		FBrush B{ Mat.Paint };
+		const FTint Sand = Hex(0xE2A55E), Dune = Hex(0xC98A4B), Cloth = Hex(0xEFE0BD), Thread = Hex(0xC2543A), Page = Hex(0xFBF1D8), Pad = Hex(0xDCC795), Gold = Hex(0xC98A2B);
+		// le sable, ses cailloux et ses rides
+		B.Bar(-40, 0, 40, 0, 12, Sand);
+		const double Stones[][4] = { { -10.9, 4.9, .55, .33 }, { -9.8, 5.35, .8, .3 }, { 10.6, 5.5, .7, .34 }, { 11.4, 3.6, .6, .34 }, { 12.3, -2.2, .8, .4 }, { -11.6, -1.2, .7, .36 }, { -12.4, 2.2, .5, .3 }, { 10.9, -6.3, .5, .28 } };
+		int N = 0;
+		for (const auto& S : Stones)
+		{
+			B.Oval(S[0], S[1], S[2] + .07, S[3] + .07, Ink());
+			B.Oval(S[0], S[1], S[2], S[3], Dim(Dune, N % 2 ? .62f : .72f));
+			B.Oval(S[0] - .05, S[1] + .05, S[2] * .84, S[3] * .78, N++ % 2 ? Dune : Hex(0xB97A44));
+		}
+		for (const auto& [X, Y] : { std::array<double, 2>{ -8.6, -6.35 }, { 6.8, -5.75 }, { -7.2, 5.6 } })
+		{
+			FPoints Wave;
+			for (int I = 0; I <= 16; ++I) Wave.push_back({ X + I * .24 - 2, Y + .08 * std::sin(I * .6 + X) });
+			B.Way(Wave, .035, Dune, 5);
+		}
+		// le tapis, roulé aux deux bouts
+		B.Fan(Plate(.12, -.2, 19.6, 9.9, .7), Dim(Sand, .6f));
+		B.Fan(Plate(0, 0, 19.58, 9.88, .75), Ink());
+		B.Fan(Plate(0, 0, 19.4, 9.7, .7), Cloth);
+		B.Stitch(Plate(0, 0, 18.5, 9.1, .6), Thread);
+		for (const int S : { -1, 1 })
+		{
+			const double X = S * 9.75;
+			B.Roll(X, -4.75, X, 4.75, .40, Ink(), 16);
+			B.Roll(X, -4.75, X, 4.75, .31, Hex(0xB9A06E), 16);
+			B.Roll(X - .06, -4.72, X - .06, 4.75, .22, Hex(0xD9C491), 16);
+			for (const double Y : { -2.6, 2.6 }) { B.Bar(X - .42, Y, X + .42, Y, .13, Ink()); B.Bar(X - .38, Y, X + .38, Y, .075, Thread); }
+		}
+		// la feuille où l'on dessine
+		const FPoints Sheet = Plate(0, HandY + 2.3, 6.9, 8.35, .5);
+		B.Fan(Sheet, Page);
+		B.Stitch(Sheet, Hex(0xCBB27C));
+		for (int C = 0; C < NumClay; ++C) B.Oval(PileX[C], PileY[C] - .08, 1.15, .95, Pad, 26);
+		// les manches et la main
+		for (int T = 0; T < 3; ++T)
+		{
+			const double L = Length(Handle(T)) * .36, X = HandleX[T], Y = HandleY[T];
+			B.Roll(X - L + .1, Y - .02, X + L - .1, Y + .03, .19, Ink());
+			B.Roll(X - L + .1, Y - .02, X + L - .1, Y + .03, .135, Dim(Wood(), .62f));
+			B.Roll(X - L + .1, Y + .02, X + L - .1, Y + .07, .085, Wood());
+		}
+		{
+			FPiece P = Hand();
+			P.E = 2;
+			const FFront F = Front(Melt({ P }, .1), .1);
+			for (const auto* L : { &F.Ink, &F.Paint }) for (const FFront::FV& V : *L)
+			{
+				const double X = V.X * .5, Y = V.Y * .5 - .35, C = std::cos(-.25), S = std::sin(-.25);
+				Mat.Paint.push_back({ float(HandleX[3] + X * C - Y * S), float(HandleY[3] + X * S + Y * C), V.R, V.G, V.B });
+			}
+		}
+		// le miroir
+		B.Roll(5.15, -4.35, 5.15, -3.9, .17, Ink());
+		B.Roll(5.15, -4.35, 5.15, -3.9, .11, Gold);
+		B.Disc(5.15, -3.25, .73, Ink(), 28);
+		B.Disc(5.15, -3.25, .67, Gold, 28);
+		B.Disc(5.15, -3.25, .49, Ink(), 28);
+		B.Disc(5.15, -3.25, .45, Hex(0xBFE6EE), 28);
+		B.Bar(4.9, -3.4, 5.2, -2.98, .055, Hex(0xFFFFFF));
+		B.Bar(5.13, -3.42, 5.35, -3.1, .028, Hex(0xFFFFFF));
+		if (bFirst) return;
+		// les places des armes, le carnet
+		for (int I = 0; I < Slots; ++I) B.Fan(Plate(5.05 + (I % 3) * 1.62, I < 3 ? 1.95 : -.75, 1.42, 2.5, .2), Pad);
+		B.Fan(Plate(7.9, -3.5, 1.96, 2.2, .14, -.12), Ink());
+		B.Fan(Plate(7.93, -3.52, 1.84, 2.06, .08, -.12), Hex(0xFFF6E0));
+		B.Fan(Plate(7.82, -3.45, 1.78, 2.06, .1, -.12), Hex(0x8A3F2C));
+		B.Fan(Plate(8.35, -3.51, .17, 2.14, .03, -.12), Hex(0x2F6F8F));
+		for (const bool bUnder : { true, false }) for (int I = 0; I < 5; ++I)
+		{
+			const double A = I * 2 * MatPi / 5 + MatPi / 2 + .2, R = bUnder ? .46 : .37, D = MatPi / 5;
+			const FTint C = bUnder ? Ink() : Hex(0xF0BD2E);
+			for (const int S : { -1, 1 }) B.Tri(7.65, -3.35, 7.65 + std::cos(A) * R, -3.35 + std::sin(A) * R, 7.65 + std::cos(A + S * D) * R * .5, -3.35 + std::sin(A + S * D) * R * .5, C);
+		}
+		B.Roll(8.98, -4.1, 9.02, -2.95, .13, Ink());
+		B.Roll(8.98, -4.1, 9.02, -2.95, .08, Hex(0xF0BD2E));
+	}
+
+	void FTable::BuildHeaps()
+	{
+		static constexpr double Lay1[12][2] = { { 0, .42 }, { -.52, .06 }, { .5, .1 }, { -.8, -.38 }, { .8, -.36 }, { -.28, -.46 }, { .3, -.46 }, { -.22, .02 }, { .26, .0 }, { .02, -.28 }, { .02, .3 }, { .03, -.02 } };
+		Heaps = FFront();
+		FBrush B{ Heaps.Paint };
+		for (int C = 0; C < NumClay; ++C)
+		{
+			const int N = Clip(Left(C), 0, 12);
+			const auto Rgb = ClayColor(C);
+			for (int I = 0; I < N; ++I) B.Ball(PileX[C] + (N < 3 ? Lay1[I][0] * .8 : Lay1[I][0]), PileY[C] + (N < 3 ? Lay1[I][1] - .3 : Lay1[I][1]), .33, Rgb);
+		}
+		bHeapsOld = false;
+	}
+
+	/** Le trait en cours, posé sur la feuille. */
+	void FTable::BuildLive()
+	{
+		Live = FFront();
+		FBrush B{ Live.Paint };
+		if (bMirror) { const FTint C = Hex(0x3AA3B8); for (double Y = FrameLow + .2; Y < FrameHigh - .1; Y += .32) B.Bar(0, HandY + Y, 0, HandY + Y + .18, .035, C); }
+		if (!bInk) return;
+		const double R = StrokeWide[Size] / 2;
+		for (const bool bUnder : { true, false }) for (const int S : { 1, -1 })
+		{
+			if (S < 0 && !bMirror) continue;
+			FPoints P;
+			for (const auto& V : Line) P.push_back({ V[0] * S, V[1] + HandY });
+			B.Way(P, bUnder ? R + .06 : R, bUnder ? Ink() : FTint(ClayColor(Color)));
+		}
+		if (Line.size() > 8) { const bool bLoop = Closes(Line); B.Ring(Line[0][0], Line[0][1] + HandY, bLoop ? .42 : .26, .035, bLoop ? Hex(0x2F9E4F) : Ink()); }
+	}
+
+	/** Par-dessus tout : ses mains, le pinceau, la boule qui flotte. */
+	void FTable::BuildOver()
+	{
+		Top = FFront();
+		FBrush B{ Top.Paint };
+		for (const FFly& F : Flies)
+		{
+			const double K = Ease(F.T);
+			B.Ball(F.X + (F.Tx - F.X) * K, F.Y + (F.Ty - F.Y) * K + .9 * std::sin(K * MatPi), .23, ClayColor(F.C));
+		}
+		const FTint Skin1 = HandTint(Class), Paint = ClayColor(Color);
+		const double Down1 = .3 * std::sin(Tap * MatPi);
+		B.Ball(-3.1 + (bClay ? .5 : 0), -5.6 + (bClay ? .12 * std::sin(Age * 3.2) : 0), .33, Skin1, .06);
+		if (bClay)
+		{
+			const double R[3] = { .19, .28, .4 }, Bob = bInk ? 0 : .07 * std::sin(Age * 3.2), L = std::max(std::hypot(Fx - Hx, Fy - Hy), 1e-6), Ux = (Fx - Hx) / L, Uy = (Fy - Hy) / L;
+			const double Reach = std::min(1.45, std::max(.5, L - .8));
+			const auto Pt = [&](double T, double S) { return std::array<double, 2>{ Hx + Ux * T * Reach - Uy * S, Hy + Uy * T * Reach + Ux * S }; };
+			const auto P0 = Pt(-.45, 0), P1 = Pt(.6, 0), P2 = Pt(.78, 0), Tip = Pt(1.18, 0);
+			B.Bar(P0[0], P0[1], P1[0], P1[1], .13, Ink()); B.Disc(P0[0], P0[1], .13, Ink(), 8);
+			B.Bar(P1[0], P1[1], P2[0], P2[1], .18, Ink());
+			B.Bar(P0[0], P0[1], P1[0], P1[1], .075, Wood());
+			B.Bar(P1[0], P1[1], P2[0], P2[1], .125, Hex(0xF2C14E));
+			for (const bool bUnder : { true, false })
+			{
+				const double E = bUnder ? .06 : 0;
+				const auto Fat = Pt(.93, 0), End = Pt(1.18 + E * .8, 0);
+				B.Bar(P2[0], P2[1], Fat[0], Fat[1], .10 + E, bUnder ? Ink() : Paint, .17 + E);
+				B.Bar(Fat[0], Fat[1], End[0], End[1], .17 + E, bUnder ? Ink() : Paint, .01);
+			}
+			if (L > 2.4) for (int I = 0; I < 8; ++I) // un filet de petites boules les relie
+			{
+				const double U = std::fmod(I / 8. + Age * (bInk ? 1.5 : .6), 1.), A = U * 7 + Age * 5, W = .13 * std::sin(U * MatPi);
+				B.Ball(Tip[0] + (Fx - Tip[0]) * U + std::cos(A) * W, Tip[1] + (Fy + Bob - Tip[1]) * U + std::sin(A) * W, .03 + .075 * std::sin(U * MatPi), Paint, .035);
+			}
+			B.Ball(Fx, Fy + Bob, R[Size], Paint);
+			if (!bInk && InFrame()) B.Ring(Cx, Cy, StrokeWide[Size] / 2 + .05, .02, Ink(), 20);
+		}
+		else if (bPad) { B.Ring(Cx, Cy, .24, .075, Ink(), 20); B.Ring(Cx, Cy, .24, .035, Hex(0xFFFFFF), 20); }
+		B.Ball(Hx, Hy - Down1 - (bClay ? 0 : .3), .36, Skin1, .06);
+	}
 
 	void FTable::Layout(double InWide, bool bInPad)
 	{
 		Wide = InWide;
-		if (Mid > 1e8) Tick(0);
-		if (bInPad && !bPad && !bHeld) { bPad = true; Cx = 0; Cy = Length(Arme[0]) + .2; Pick(Kind); }
-		if (!bInPad && bPad && bHeld && bNew) PutBack();
 		bPad = bInPad;
-		if (bDirty) { Skin = Front(Melt(Arme, Fuse < 1 ? Rough : Fine, Fuse), 5 / Scale); bDirty = false; }
-		if (bHeld && bHeldDirty) { FPiece P = Held; P.X = P.Y = 0; HeldSkin = Front(Melt({ P }, Fine), 5 / Scale); bHeldDirty = false; }
+		Scale = std::min(74., Wide / 21.4);
+		if (bSkinOld)
+		{
+			FPieces Show = Arme;
+			if (Moving > 0) Show.erase(Show.begin() + Moving);
+			Skin = Moving == 0 ? FFront() : Front(Melt(Show, Fuse < 1 ? Rough : Fine, Fuse), .062);
+			Strings = FFront();
+			if (Moving < 0)
+			{
+				FBrush B{ Strings.Paint };
+				const bool bTurned = Grip(Arme, Form())[1 % Arme.size()].R != Arme[1 % Arme.size()].R;
+				for (const bool bUnder : { true, false }) for (FCord C : Cords(Form(), Grip(Arme, Form())))
+				{
+					if (bTurned) for (auto* E : { &C.A, &C.B }) { (*E)[0] = 2 * Arme[0].X - (*E)[0]; (*E)[1] = 2 * Arme[0].Y - (*E)[1]; } // dessinée tête en bas : les cordes aussi
+					const FTint T = C.Tint < 0 ? Hex(0xFFF3DA) : C.Tint ? Wood() : Ink();
+					if (C.Tint == 0) { B.Disc(C.A[0], C.A[1], C.R, T, 24); continue; }
+					B.Roll(C.A[0], C.A[1], C.B[0], C.B[1], C.R + (bUnder ? C.R > .03 ? .035 : .012 : 0), bUnder ? Ink() : T, 8);
+				}
+			}
+			bSkinOld = false;
+		}
+		if (bHeapsOld) BuildHeaps();
+		for (size_t I = 0; I < Slots; ++I) if (ShelfOld[I])
+		{
+			ShelfOld[I] = false;
+			Shelf[I] = FFront();
+			const FPieces& Ps = Mine[I].Ps;
+			if (Ps.empty() || int(I) == At) continue;
+			double Y0 = 9, Y1 = -9, X = .1;
+			const FPieces Held = Grip(Ps, Mine[I].Form); // rangée tête en haut
+			for (const FPiece& P : Held) for (const auto& V : Contour(P)) { Y0 = std::min(Y0, V[1]); Y1 = std::max(Y1, V[1]); X = std::max(X, std::abs(V[0])); }
+			const double S = std::min(2.3 / (Y1 - Y0), .64 / X);
+			Shelf[I] = Front(ArcTable::Finish(Mine[I], Fine), .045 / S);
+			ShelfAt[I] = { 5.05 + double(I % 3) * 1.62, (I < 3 ? 1.95 : -.75) - (Y0 + Y1) / 2 * S, S };
+		}
+		BuildLive();
+		BuildOver();
 
 		Drawn.clear();
 		Buttons.clear();
-		auto Box = [this](const char* Image, double X, double Y, double W, double H, std::array<float, 4> C = White) { FDraw D; D.What = FDraw::Piece; D.S = Image; D.X = X; D.Y = Y; D.W = W; D.H = H; D.C = C; Drawn.push_back(D); };
-		auto Flat = [this](double X, double Y, double W, double H, std::array<float, 4> C) { FDraw D; D.X = X; D.Y = Y; D.W = W; D.H = H; D.C = C; Drawn.push_back(D); };
-		auto Text = [this](const std::string& S, double X, double Y, double Px, std::array<float, 4> C, double Align = 0, double MaxW = 0) { FDraw D; D.What = FDraw::Text; D.S = S; D.X = X; D.Y = Y; D.H = Px; D.W = MaxW; D.C = C; D.Align = Align; D.bInk = true; Drawn.push_back(D); };
-		auto Key = [this](const std::string& S, double X, double Y, double Size0 = 1) { FDraw D; D.What = FDraw::Key; D.S = S; D.X = X; D.Y = Y; D.H = Size0; D.bPadKey = bPad; Drawn.push_back(D); };
-		auto Mesh = [this](const FFront& F, double X, double Y, double S) { FDraw D; D.What = FDraw::Mesh; D.Front = &F; D.X = X; D.Y = Y; D.W = S; Drawn.push_back(D); };
-		auto Button = [this](double X, double Y, double W, double H, EAct A, int Arg) { Buttons.push_back({ X, Y, W, H, A, Arg }); return !bPad && !bHeld && Mx >= X && Mx <= X + W && My >= Y && My <= Y + H; };
-		constexpr std::array<float, 4> Idle{ .55f, .55f, .55f, 1 };
+		const double Ox = Wide / 2, Oy = 540 - .75 * Scale;
+		const auto Sx = [&](double X) { return Ox + X * Scale; };
+		const auto Sy = [&](double Y) { return Oy - Y * Scale; };
+		const auto Mesh = [&](const FFront& F, double X, double Y, double S) { if (F.Paint.empty()) return; FDraw D; D.What = FDraw::Mesh; D.Front = &F; D.X = Sx(X); D.Y = Sy(Y); D.W = S * Scale; Drawn.push_back(D); };
+		const auto Box = [this](const std::string& Image, double X, double Y, double W, double H, std::array<float, 4> C = White) { FDraw D; D.What = FDraw::Piece; D.S = Image; D.X = X; D.Y = Y; D.W = W; D.H = H; D.C = C; Drawn.push_back(D); };
+		const auto Text = [this](const std::string& S, double X, double Y, double Size0, std::array<float, 4> C, double Align = 0, double MaxW = 0) { FDraw D; D.What = FDraw::Text; D.S = S; D.X = X; D.Y = Y; D.H = Size0; D.W = MaxW; D.C = C; D.Align = Align; D.bInk = true; Drawn.push_back(D); };
+		const auto Key = [this](const std::string& S, double X, double Y, double Size0 = 1) { FDraw D; D.What = FDraw::Key; D.S = S; D.X = X; D.Y = Y; D.H = Size0; D.bPadKey = bPad; Drawn.push_back(D); };
+		const auto Letters = [](const std::string& S) { return double(std::count_if(S.begin(), S.end(), [](char C) { return (C & 0xC0) != 0x80; })); };
+		const std::array<float, 4> Cream = Solid(0xFFF8E6), Warn = Solid(0xF9A08A);
 
-		Flat(0, 0, Wide, 1080, { .030f, .016f, .034f, .97f });
-		double Ox, Oy;
-		Center(Ox, Oy);
-		Flat(330, 116, Wide - 780, 860, { .11f, .060f, .045f, 1 });           // la planche
-		for (int I = 1; I < 5; ++I) Flat(330, 116 + I * 172 - 2, Wide - 780, 4, { .060f, .032f, .026f, 1 });
-
-		Text(bFirst ? "Ta première arme" : "Table de fabrication", 40, 58, 46, Bone);
-		if (!bFirst)
+		FDraw Ground;
+		Ground.W = Wide; Ground.H = 1080; Ground.C = Solid(0xE2A55E);
+		Drawn.push_back(Ground);
+		Mesh(Mat, 0, 0, 1);
+		Mesh(Heaps, 0, 0, 1);
+		for (size_t I = 0; I < Slots; ++I) Mesh(Shelf[I], ShelfAt[I][0], ShelfAt[I][1], ShelfAt[I][2]);
+		for (int C = 0; C < NumClay; ++C) if (Total[size_t(C)] >= 0)
 		{
-			// mes armes
-			double X = 560;
-			for (int I = -1; I < int(Mine.size()); ++I)
-			{
-				const FWeapon* M = I >= 0 ? &Mine[size_t(I)] : nullptr;
-				const bool bOver = Button(X, 26, 168, 62, EAct::Weapon, I), bOn = I == At;
-				Box("plaque", X, 26, 168, 62, bOn ? Gold : bOver ? White : Idle);
-				Text(M ? NiceName(M->Form, M->Ps) : "Nouvelle", X + 84, 57, 25, bOn ? White : Bone, .5, 146);
-				X += 178;
-			}
-			if (bPad) Key("Vue", X + 34, 57);
-			else if (!Mine.empty()) Key("Tab", X + 44, 57);
+			const int N = Left(C);
+			Text(std::to_string(N), Sx(PileX[C] + .98), Sy(PileY[C] - .86), 52, N > 0 ? Cream : Warn, .5);
+		}
+		Mesh(Skin, 0, HandY, 1);
+		Mesh(Strings, 0, HandY, 1);
+		if (bInk || bMirror) Mesh(Live, 0, 0, 1);
+		if (Moving >= 0) Mesh(Lifted, Cx - From[0], Cy - From[1], 1.04);
+		Box("dos_" + Class, Ox - 121 + (bClay ? Fx : Hx) * 2.2, 852 + 3 * std::sin(Age * 2), 242, 300);
+
+		// ce qu'il vise
+		const int Seen = bInk || Moving >= 0 ? -1 : Over();
+		if (Seen >= 0)
+		{
+			const FObject& O = Objects[size_t(Seen)];
+			FBrush B{ Top.Paint };
+			const std::vector<FFront::FV> Hands = std::move(Top.Paint);
+			Top.Paint.clear();
+			const FPoints Edge = O.Act == EAct::Weapon ? Plate(O.X, O.Y, 1.5, 2.58, .22) : O.Act == EAct::Handle && O.Arg < 3 ? Plate(O.X, O.Y, O.Rx * 2, .74, .36) : Plate(O.X, O.Y, O.Rx * 2.05, O.Ry * 2.05, std::min(O.Rx, O.Ry));
+			for (const bool bUnder : { true, false }) for (size_t I = 0; I < Edge.size(); ++I) B.Roll(Edge[I][0], Edge[I][1], Edge[(I + 1) % Edge.size()][0], Edge[(I + 1) % Edge.size()][1], bUnder ? .075 : .038, bUnder ? Ink() : Hex(0xFFF8E6), 5);
+			Top.Paint.insert(Top.Paint.end(), Hands.begin(), Hands.end());
+		}
+		Mesh(Top, 0, 0, 1);
+		if (Seen >= 0)
+		{
+			const std::string S = Label(Objects[size_t(Seen)]);
+			const double W = Letters(S) * 14 + 20, X = Clip(Sx(Objects[size_t(Seen)].X), W / 2 + 14, Wide - W / 2 - 14);
+			if (!S.empty()) Text(S, X, Sy(Objects[size_t(Seen)].Y - Objects[size_t(Seen)].Ry) + 20, 30, Cream, .5);
 		}
 
-		// les morceaux
-		for (int I = 0; I < 5; ++I)
+		// son nom, et ce qu'elle fait
+		const int F = IsBare() ? int(Rien) : Form();
+		std::string Sub = Note;
+		if (NoteLeft <= 0) Sub = F != Rien ? (Likes(Class, F) ? Gesture(F) : "Pas une arme de ta classe : elle frappera moins fort.")
+			: !Closed.empty() ? "" : bFirst && !bClay ? "Prends de la pâte. Tu en as cinq boules." : bClay ? "Dessine sur le bois. Un trait qui se referme se remplit." : "Prends de la pâte.";
+		if (F != Rien) Text(NiceName(F, Arme), Ox, 46, 58, Cream, .5, 700);
+		if (!Sub.empty()) Text(Sub, Ox, F != Rien ? 97 : 72, F != Rien ? 31 : 38, NoteLeft <= 0 && F != Rien && !Likes(Class, F) ? Warn : Cream, .5, Wide - 80);
+		const std::vector<int> N = Names();
+		if (F != Rien && N.size() > 1 && Closed.empty() && !bInk)
 		{
-			const double Y = 116 + I * 174;
-			const bool bOver = Button(36, Y, 270, 164, EAct::Take, Boudin + I), bOn = bHeld && bNew && Kind == Boudin + I;
-			Box("carte", 36, Y, 270, 164, bOn ? Gold : bOver ? White : Idle);
-			Mesh(Icons[size_t(I)], 171, Y + 66, I == 2 ? 50 : I == 3 ? 88 : I == 0 ? 56 : 66);
-			Text(PieceNames[I], 171, Y + 137, 27, Bone, .5);
-			if (!bPad) Key(std::string(1, char('1' + I)), 66, Y + 32, .8);
+			const auto It = std::find(N.begin(), N.end(), F);
+			const int Next = N[size_t(It - N.begin() + 1) % N.size()];
+			const std::string S = "ou " + std::string(NiceName(Next, Arme)) + " ?";
+			const double W = Letters(S) * 14.5 + 108, X = std::min(Ox + 330, Wide - W - 24);
+			Box("plaque", X, 22, W, 52);
+			Key(bPad ? "R3" : "N", X + 40, 48, .8);
+			Text(S, X + 84, 48, 28, Cream, 0, W - 100);
+			Buttons.push_back({ X, 22, W, 52, EAct::Name, 0 });
 		}
 
-		// l'arme, le morceau tenu
-		Mesh(Skin, Ox, Oy + Mid * Scale, Scale);
-		if (!bHeld && Chosen > 0 && Chosen < int(Arme.size())) // celui qu'on règle : quatre coins autour
-		{
-			double X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
-			for (const auto& V : Contour(Arme[size_t(Chosen)])) { X0 = std::min(X0, V[0]); X1 = std::max(X1, V[0]); Y0 = std::min(Y0, V[1]); Y1 = std::max(Y1, V[1]); }
-			X0 = Ox + X0 * Scale - 14; X1 = Ox + X1 * Scale + 14;
-			const double Top = Oy - (Y1 - Mid) * Scale - 14, Low = Oy - (Y0 - Mid) * Scale + 14;
-			for (const double X : { X0, X1 }) for (const double Y : { Top, Low })
-			{
-				Flat(X == X0 ? X : X - 22, Y - 2.5, 22, 5, Gold);
-				Flat(X - 2.5, Y == Top ? Y : Y - 22, 5, 22, Gold);
-			}
-		}
-		if (bHeld)
-		{
-			const double X = Ox + Shown.X * Scale, Y = Oy - (Shown.Y - Mid) * Scale;
-			Mesh(HeldSkin, X, Y, Scale);
-			if (bStuck) Text("+", Ox + Held.X * Scale, Oy - (Held.Y - Mid) * Scale, 40, Gold, .5);
-		}
-		else if (bPad) Text("+", Ox + (Cx) * Scale, Oy - (Cy - Mid) * Scale, 52, White, .5);
-
-		// ce que c'est
-		const double Rx = Wide - 424, Rw = 388;
-		const int F = Form();
-		Box("texte", Rx, 116, Rw, 372);
-		const FStats St = Stats(Arme, F, Class);
-		Text(F == Rien ? (Arme.size() < 2 ? "Un manche" : "...") : NiceName(F, Arme), Rx + Rw / 2, 158, 44, Gold, .5, Rw - 50);
-		if (F != Rien)
-		{
-			Text("Niveau " + std::to_string(St.Level) + (St.Color ? std::string(", pâte ") + ClayNames[St.Color] : ""), Rx + Rw / 2, 202, 25, Bone, .5, Rw - 50);
-			const std::string Why = St.bLiked ? Gesture(F) : "Pas une arme de ta classe : 40 % de dégâts en moins.";
-			const std::vector<std::string> L = Lines(Why, 32);
-			for (size_t I = 0; I < std::min<size_t>(L.size(), 2); ++I) Text(L[I], Rx + Rw / 2, 238 + double(I) * 28, 23, St.bLiked ? Soft : Red, .5, Rw - 44);
-			const double Values[4] = { St.bFar ? 1. : St.Range / 520, .34 / St.Period, St.Damage / 62, (St.Stun * 500 + St.Push) / 900 };
-			constexpr const char* Labels[4] = { "Portée", "Vitesse", "Dégâts", "Choc" };
-			for (int I = 0; I < 4; ++I)
-			{
-				const double Y = 312 + I * 34, K = Clip(Values[I], .04, 1.);
-				Text(Labels[I], Rx + 30, Y, 24, Bone);
-				Flat(Rx + 140, Y - 9, 216, 18, Night);
-				Flat(Rx + 142, Y - 7, 212 * K, 14, Gold);
-			}
-			if (Names().size() > 1)
-			{
-				const bool bOver = Button(Rx + 60, 446, Rw - 120, 34, EAct::Name, 0);
-				Key(bPad ? "R3" : "N", Rx + 82, 463, .72);
-				Text("C'est autre chose", Rx + Rw / 2 + 20, 463, 23, bOver ? White : Soft, .5);
-			}
-		}
+		// en bas : seulement ce qui sert maintenant
+		struct FHint { const char* K; const char* S; };
+		std::vector<FHint> Hints;
+		if (!Closed.empty()) { if (!bFirst) Hints.push_back({ bPad ? "Start" : "J", "Carnet" }); }
 		else
 		{
-			const std::vector<std::string> L = Lines(bFirst ? "Prends un morceau à gauche et colle-le au manche. La forme décide de ce que ça devient." : "Colle des morceaux dessus. La forme décide de ce que ça devient.", 30);
-			for (size_t I = 0; I < L.size(); ++I) Text(L[I], Rx + Rw / 2, 232 + double(I) * 34, 26, Bone, .5, Rw - 44);
+			Hints.push_back({ bPad ? "A" : "Clic", bClay ? "Dessiner" : "Prendre" });
+			if (bClay) { if (bPad) Hints.push_back({ "LT", "" }); Hints.push_back({ bPad ? "RT" : "Molette", "Épaisseur" }); }
+			if (bPad) { Hints.push_back({ "LB", "" }); Hints.push_back({ "RB", "Couleur" }); }
+			if (bPad ? bClay || bInk || !Undos.empty() : !Undos.empty()) Hints.push_back({ bPad ? "B" : "Z", bClay && bPad ? "Ranger" : "Annuler" });
 		}
-
-		// la pâte : une boule par couleur, et ce qu'il en reste
-		Text("Pâte", Rx + 6, 516, 27, Bone);
-		const int Used = Cost(Arme);
-		Text(std::to_string(Used) + " sur " + std::to_string(Budget()) + (St.Level < 3 && !bFirst ? ", niveau " + std::to_string(St.Level + 1) + " à " + std::to_string(St.Level * 4) : ""), Rx + Rw - 6, 516, 23, Soft, 1);
-		for (int C = 0; C < NumClay; ++C)
-		{
-			const double X = Rx + C * 98;
-			const bool bOver = Button(X, 538, 92, 104, EAct::Color, C), bOn = Color == C;
-			Box("carte", X, 538, 92, 104, bOn ? Gold : bOver ? White : Idle);
-			Mesh(Balls[size_t(C)], X + 46, 577, 42);
-			if (Have[size_t(C)] >= 0) Text(std::to_string(Left(C)), X + 46, 622, 25, Left(C) > 0 ? White : Red, .5);
-		}
-		Text(ClaySays[Color], Rx + Rw / 2, 662, 23, Soft, .5, Rw - 10);
-
-		constexpr const char* SizeNames[3] = { "Petit", "Moyen", "Grand" };
-		constexpr const char* HandleNames[4] = { "Court", "Moyen", "Long", "Main" };
-		Text("Taille", Rx + 6, 700, 27, Bone);
-		for (int I = 0; I < 3; ++I)
-		{
-			const double X = Rx + 88 + I * 102;
-			const bool bOver = Button(X, 678, 96, 44, EAct::Size, I), bOn = Size == I;
-			Box("plaque", X, 678, 96, 44, bOn ? Gold : bOver ? White : Idle);
-			Text(SizeNames[I], X + 48, 700, 23, Bone, .5, 84);
-		}
-		Text("Manche", Rx + 6, 756, 27, Bone);
-		const int Grip = Arme[0].K == Paume ? 3 : Arme[0].T;
-		for (int I = 0; I < 4; ++I)
-		{
-			const double X = Rx + 104 + I * 72;
-			const bool bOver = Button(X, 734, 68, 44, EAct::Handle, I), bOn = Grip == I;
-			Box("plaque", X, 734, 68, 44, bOn ? Gold : bOver ? White : Idle);
-			Text(HandleNames[I], X + 34, 756, 21, Bone, .5, 58);
-		}
-		const struct { const char* S; const char* K; EAct A; int Arg; } Small[4] = { { "Tourner", bPad ? "RB" : "E", EAct::Turn, -1 }, { "Enlever", bPad ? "Y" : "X", EAct::Remove, 0 }, { "Annuler", bPad ? "L3" : "Z", EAct::Undo, 0 }, { "Vider", bPad ? "" : "V", EAct::Clear, 0 } };
-		for (int I = 0; I < (bPad ? 3 : 4); ++I)
-		{
-			const double X = Rx + (I % 2) * 197, Y = 796 + (I / 2) * 52;
-			const bool bOver = Button(X, Y, 191, 46, Small[I].A, Small[I].Arg);
-			Box("plaque", X, Y, 191, 46, bOver ? White : Idle);
-			if (*Small[I].K) Key(Small[I].K, X + 30, Y + 23, .72);
-			Text(Small[I].S, X + 110, Y + 23, 24, Bone, .5, 120);
-		}
-		const bool bCan = CanPress(), bOverPress = Button(Rx, 906, Rw, 70, EAct::Press, 0);
-		Box("plaque", Rx, 906, Rw, 70, bCan ? (bOverPress ? White : Gold) : std::array<float, 4>{ .3f, .3f, .3f, 1 });
-		Key(bPad ? "Start" : "Entrée", Rx + 66, 941, .95);
-		Text(IsMelting() ? "Refondre" : IsSame() ? "La prendre" : "Presser l'arme", Rx + Rw / 2 + 40, 941, 34, White, .5, 240);
-
-		// en bas : ce qui vient de se passer, puis les touches
-		if (NoteLeft > 0) { Box("plaque", Ox - 330, 896, 660, 64); Text(Note, Ox, 928, 30, Bone, .5, 610); }
-		struct FHint { const char* K; const char* S; };
-		const std::vector<FHint> Hints = bPad
-			? std::vector<FHint>{ { "A", bHeld ? "Coller" : "Reprendre" }, { "LB", "" }, { "RB", "Tourner" }, { "LT", "" }, { "RT", "Taille" }, { "X", "Couleur" }, { "Croix", "Morceau, manche" }, { "B", bHeld ? "Reposer" : bFirst ? "" : "Quitter" } }
-			: std::vector<FHint>{ { "Clic", bHeld ? "Coller" : "Prendre" }, { "Molette", "Tourner" }, { "Maj", "+ molette : taille" }, { "C", "Couleur" }, { "M", "Manche" }, { "Échap", bFirst ? "" : "Quitter" } };
-		double X = 44;
+		double X = 34;
 		for (const FHint& H : Hints)
 		{
-			if (!*H.S && std::string(H.K) != "LB" && std::string(H.K) != "LT") continue;
-			const size_t N = Lines(H.K, 99)[0].size();
-			const double Kw = N > 2 ? 78 : 44;
-			Key(H.K, X + Kw / 2, 1026);
+			const double Kw = Letters(H.K) > 2 ? 78 : 44;
+			Key(H.K, X + Kw / 2, 1036);
 			X += Kw + 10;
-			if (*H.S) { Text(H.S, X, 1026, 26, Bone); X += double(std::string(H.S).size()) * 14 + 28; }
+			if (*H.S) { Text(H.S, X, 1036, 29, Cream); X += Letters(H.S) * 15 + 26; }
 		}
-		if (!bPad && !bFirst) Buttons.push_back({ X - 230, 1000, 230, 50, EAct::Leave, 0 });
+		// à droite : partir
+		{
+			const bool bTake = Closed.empty() && F != Rien;
+			const char* S = bTake ? "Prendre l'arme" : "Refermer";
+			const char* K = bTake || (bFirst && !bTake) ? (bPad ? "Y" : "Entrée") : bPad ? "Y" : "Échap";
+			if (bTake || !bFirst)
+			{
+				const double W = bTake ? 356 : 262, X0 = Wide - W - 26, Kw = bPad ? 44 : 78;
+				const bool bOver = !bPad && Px >= X0 && Px <= X0 + W && Py >= 996 && Py <= 1062;
+				Box("plaque", X0, 996, W, 66, bTake ? (bOver ? White : Solid(0xF2843C)) : White);
+				Key(K, X0 + 22 + Kw / 2, 1029);
+				Text(S, X0 + 36 + Kw, 1029, 33, Cream, 0, W - Kw - 50);
+				Buttons.push_back({ X0, 996, W, 66, bTake ? EAct::Press : EAct::Leave, 0 });
+			}
+		}
 	}
 }

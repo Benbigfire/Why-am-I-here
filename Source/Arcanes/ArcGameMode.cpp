@@ -675,6 +675,8 @@ bool AArcGameMode::StoreRun(bool bTell)
 	if (bBetween) Run.Place = AArcEntremonde::Place();
 	if (bWest) Run.Place = FName(ANSI_TO_TCHAR(ArcOuest::Ids[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)]));
 	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() + Q.Clay.Num() + Q.Opened.Num() > 0) Run.Quarters.Add(Q);
+	for (const int Cell : WestSeen.Keep()) Run.Seen.Add(Cell);
+	for (const std::string& Id : WestFound) Run.Secrets.Add(FName(UTF8_TO_TCHAR(Id.c_str())));
 	Run.Heard = Heard;
 	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->StoreTo(Run);
 	All[0]->StoreTo(Run);
@@ -702,6 +704,9 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	Queue.Reset();
 	ClearOuest();
 	WestKept = From ? From->Quarters : TArray<FArcSavedQuarter>();
+	WestSeen.Load(From ? std::vector<int>(From->Seen.GetData(), From->Seen.GetData() + From->Seen.Num()) : std::vector<int>());
+	WestFound.clear();
+	if (From) for (const FName& Id : From->Secrets) WestFound.push_back(std::string(TCHAR_TO_UTF8(*Id.ToString().ToLower())));
 	Heard = From ? From->Heard : TArray<FName>();
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
 	bWestDirty = bWestTell = false;

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "ArcCarteCore.h"
 #include "ArcMonster.h"
 #include "ArcSave.h"
 #include "ArcGameMode.generated.h"
@@ -40,6 +41,9 @@ public:
 	bool SavedInWest() const { return SavedFloor() > 0 && bKeptWest; }
 	/** Ou entre la tour et le désert. */
 	bool SavedBetween() const { return SavedFloor() > 0 && bKeptBetween; }
+	/** La carte de l'Ouest : ce que le héros a vu, et les lieux secrets qu'il a trouvés. */
+	const ArcCarte::FSeen& SeenInWest() const { return WestSeen; }
+	const std::vector<std::string>& SecretsFound() const { return WestFound; }
 	/** Conversations déjà entendues dans cette partie (ArcParole.h). */
 	bool HasHeard(FName Talk) const { return Heard.Contains(Talk); }
 	/** Celle-ci l'est : la partie s'en souvient, et se sauvegarde si l'on est sur la grande carte. */
@@ -262,6 +266,8 @@ private:
 	TMap<int32, TWeakObjectPtr<class AArcPrison>> WestJails; // par leur place dans FMap::Jails
 	TMap<int32, TWeakObjectPtr<class AArcDistillerie>> WestDistils; // par leur place dans FMap::Distils
 	TArray<FName> Heard; // aussi quand on est dans la tour
+	ArcCarte::FSeen WestSeen;           // sa carte de l'Ouest, aussi quand on est dans la tour
+	std::vector<std::string> WestFound; // lieux secrets trouvés
 	bool bByTrail = false;             // parti de la grande carte par la route : après le train, on y revient
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
 	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros

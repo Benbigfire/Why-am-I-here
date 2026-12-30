@@ -115,6 +115,8 @@ namespace ArcMap
 	struct FHouse { const char* Id; int Quarter; FPt Door; float Yaw, Wide, Deep, High, Z; const char* Front; float SX, SY, SZ, DoorU; int Passage = -1; std::vector<FItem> Items; };
 	/** Un endroit qui a un nom : les quêtes y posent un objet, quelqu'un ou des ennemis (ArcQueteCore.h). Id : jamais changé. */
 	struct FLieu { const char* Id; const char* Name; int Quarter; FPt P; };
+	/** Pour la carte que l'on ouvre (ArcCarteCore.h) : l'icône d'un bâtiment ou d'un lieu, ou un secret qu'elle ne montre pas avant qu'on l'ait trouvé. Id : le leur. */
+	struct FNote { const char* Id; const char* Icon; bool bSecret; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
 	struct FNear { std::vector<short> Posts, Walls; };
 
@@ -165,6 +167,7 @@ namespace ArcMap
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
 		std::vector<FLieu> Lieux;
+		std::vector<FNote> Notes;      // ce que la carte dit, ou tait, de ces lieux et des bâtiments
 		std::vector<FJail> Jails;      // les barreaux sont déjà dans Inner
 		std::vector<FDistil> Distils;  // murs, meubles, porte et bandits sont déjà dans les listes ci-dessus
 		std::vector<FNear> Near;

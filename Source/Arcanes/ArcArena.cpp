@@ -748,29 +748,7 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 		}
 		return;
 	}
-	if (GMap.Kind == ArcMap::EKind::Ouest)
-	{
-		// la carte : le terrain et les bâtiments, en rectangles droits ; ils sont peu tournés, et de si loin cela ne se voit pas. Puis le ravin
-		GRects.Add({ -ArcOuest::Far, ArcOuest::Far, -ArcOuest::Far, ArcOuest::Far, 0 });
-		for (const ArcMap::FHouse& H : GMap.Houses)
-		{
-			const ArcMap::FPt C = ArcOuest::At(H, 0.f, H.Deep * 0.5f), I = ArcOuest::Into(H.Yaw);
-			const bool bSide = FMath::Abs(I.Y) > FMath::Abs(I.X);
-			const float X = 0.5f * (bSide ? H.Wide : H.Deep), Y = 0.5f * (bSide ? H.Deep : H.Wide);
-			GRects.Add({ C.X - X, C.X + X, C.Y - Y, C.Y + Y, 5 });
-		}
-		for (const ArcMap::FWall& W : GMap.Inner)
-		{
-			if (W.House >= 0 || W.H > 45.f || FMath::Max(FMath::Abs(W.A.X), FMath::Abs(W.B.X)) > ArcOuest::Far) continue; // seulement les rives
-			const int32 K = FMath::Max(1, FMath::CeilToInt(FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y)) / 150.f));
-			for (int32 k = 0; k <= K; ++k)
-			{
-				const float T = float(k) / K, X = FMath::Lerp(W.A.X, W.B.X, T), Y = FMath::Lerp(W.A.Y, W.B.Y, T);
-				GRects.Add({ X - 80.f, X + 80.f, Y - 80.f, Y + 80.f, 5 });
-			}
-		}
-		return;
-	}
+	if (GMap.Kind == ArcMap::EKind::Ouest) return; // elle se dessine depuis son plan (ArcCarteCore.h)
 	for (int32 i = 0; i < ArcMap::N; ++i) for (int32 j = 0; j < ArcMap::N; ++j)
 	{
 		// le sol par rangées de cases dont le centre est dans l'enceinte
@@ -794,7 +772,7 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	}
 	for (const ArcMap::FWall& W : GMap.Inner)
 	{
-		// une cloison : une ligne de petits carrés sur la mini-carte
+		// une cloison : une ligne de petits carrés sur la carte
 		const int32 K = FMath::Max(1, FMath::CeilToInt((FMath::Abs(W.B.X - W.A.X) + FMath::Abs(W.B.Y - W.A.Y)) / 70.f));
 		for (int32 k = 0; k <= K; ++k)
 		{
@@ -804,7 +782,6 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	}
 }
 
-float AArcArena::MapExtent() { return IsTrain() ? ArcTrain::HalfLong + 100.f : IsOuest() ? ArcOuest::Extent : ArcMap::Half; }
 UPrimitiveComponent* AArcArena::PostBarrier(const UWorld* W)
 {
 	for (TActorIterator<AArcArena> It(W); It; ++It) if (It->BarrierRound) return It->BarrierRound;

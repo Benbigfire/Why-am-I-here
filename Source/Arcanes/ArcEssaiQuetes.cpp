@@ -152,14 +152,27 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		Next(0.4);
 		break;
 	case 12: Photo(TEXT("4_paroles")); Next(0.5); break;
-	case 13: HUD->CloseBag(); Next(0.4); break;
-	case 14: Photo(TEXT("5_tapis")); Next(0.5); break;
-	case 15:
+	case 13: HUD->MoveBag(1, 0); Next(1.0); break;
+	case 14: Photo(TEXT("4b_carte_carnet")); Next(0.5); break;
+	case 15: HUD->CloseBag(); Next(0.4); break;
+	case 16: Photo(TEXT("5_tapis")); Next(0.5); break;
+	case 17:
 		Check(!HUD->IsBagOpen() && Shut() && !W->IsPaused(), TEXT("ferme, le jeu reprend"));
 		Go(Place("chateau_eau") + FVector(-500.f, 0.f, 0.f));
 		Next(1.5);
 		break;
-	case 16:
+	case 18: HUD->ToggleMap(H); Next(1.0); break;
+	case 19:
+		Check(HUD->bBigMap && W->IsPaused(), TEXT("la carte s'ouvre, le jeu attend"));
+		Photo(TEXT("5b_carte"));
+		Next(0.5);
+		break;
+	case 20:
+		Check(HUD->CloseMap(H) && !W->IsPaused(), TEXT("la carte se ferme, le jeu reprend"));
+		Check(GM->SeenInWest().Has(float(H->GetActorLocation().X), float(H->GetActorLocation().Y)), TEXT("l'endroit ou il est se colorie"));
+		Next(0.5);
+		break;
+	case 21:
 	{
 		int32 Num = 0;
 		FVector At = FVector::ZeroVector;
@@ -170,7 +183,7 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		Next(1.0);
 		break;
 	}
-	case 17:
+	case 22:
 	{
 		int32 Num = 0;
 		for (TActorIterator<AArcQueteObjet> It(W); It; ++It) ++Num;
@@ -179,48 +192,48 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 		Next(2.5);
 		break;
 	}
-	case 18:
+	case 23:
 		Check(Kill(Place("enclos")) == 1, TEXT("premiere vague : un bandit"));
 		Next(4.0);
 		break;
-	case 19:
+	case 24:
 		Check(StageOf("essai_pioche") == 2 && Kill(Place("enclos")) == 1, TEXT("deuxieme vague : un gobelin"));
 		Next(4.0);
 		break;
-	case 20:
+	case 25:
 		Check(StageOf("essai_pioche") == 3, TEXT("les vagues finies, il reste a la revoir"));
 		Go(Place("ruelle") + FVector(-400.f, 0.f, 0.f));
 		Next(2.5);
 		break;
-	case 21:
+	case 26:
 		Check(Kill(Place("ruelle"), 400.f) == 1, TEXT("le groupe etait la avant sa quete")); // un camp est juste a cote
 		Next(4.0);
 		break;
-	case 22:
+	case 27:
 		if (!Lili()) { Go(Place("grand_place")); Next(2.5); --Step; break; } // trop loin, elle n'existe pas encore
 		if (const AArcHabitant* Who = Lili()) Go(Who->GetActorLocation() + FVector(-150.f, 0.f, 0.f));
 		Next(3.0); // le calme revient
 		break;
-	case 23:
+	case 28:
 		Check(Talk->Press(*H) && Talk->IsTalking(), TEXT("elle dit merci"));
 		Check(StageOf("essai_pioche") == ArcQuete::Done, TEXT("la quete est finie"));
 		Next(1.0);
 		break;
-	case 24:
+	case 29:
 		Talk->Press(*H);
 		Next(1.2);
 		break;
-	case 25:
+	case 30:
 		Check(Talk->Press(*H) && Talk->GetLine().StartsWith(TEXT("Tu les as")), TEXT("trop tard : elle n'a rien a donner"));
 		Check(StageOf("essai_groupe") == 0, TEXT("et la quete n'est pas recue"));
 		Next(1.0);
 		break;
-	case 26:
+	case 31:
 		Check(UArcSave::Read(Kept) && Kept.Quests.Num() == 2, TEXT("tout est dans la sauvegarde"));
 		Check(GM->ResumeRun(), TEXT("reprise de la partie"));
 		Next(2.0);
 		break;
-	case 27:
+	case 32:
 	{
 		const ArcQuete::FState* S = Quests->GetBoard().Find("essai_groupe");
 		Check(StageOf("essai_pioche") == ArcQuete::Done && S && S->bTold && S->Dead.size() == 1, TEXT("la partie reprise s'en souvient"));

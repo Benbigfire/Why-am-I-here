@@ -229,7 +229,7 @@ static void Json(const FMap& M, FPt H, float Fight, int Lens)
 	auto Items = [](const std::vector<FItem>& L) { for (size_t i = 0; i < L.size(); ++i) printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f]", i ? ",\n" : "", L[i].Name, L[i].X, L[i].Y, L[i].Z, L[i].Yaw, L[i].SX, L[i].SY, L[i].SZ); };
 	printf("{\"toujours\":["); Items(M.Items); printf("],\n\"quartiers\":[");
 	for (size_t q = 0; q < M.Quarters.size(); ++q) { printf("%s{\"nom\":\"%s\",\"dist\":%.0f,\"items\":[", q ? ",\n" : "", M.Quarters[q].Id, ArcOuest::Gap(M.Quarters[q], H.X, H.Y)); Items(M.Quarters[q].Items); printf("]}"); }
-	printf("],\n\"caisses\":["); for (size_t i = 0; i < M.Stashes.size(); ++i) printf("%s[\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", ArcCasse::Of(M.Stashes[i].Kind).Name, M.Stashes[i].P.X, M.Stashes[i].P.Y, M.Stashes[i].Yaw);
+	printf("],\n\"caisses\":["); for (size_t i = 0; i < M.Stashes.size(); ++i) printf("%s[\"%s\",%.0f,%.0f,%.0f,%.2f]", i ? "," : "", ArcCasse::Of(M.Stashes[i].Kind).Name, M.Stashes[i].P.X, M.Stashes[i].P.Y, M.Stashes[i].Yaw, M.Stashes[i].Wide);
 	printf("],\n\"camps\":["); for (size_t i = 0; i < M.Camps.size(); ++i) printf("%s[%.0f,%.0f,%d,%d,%d,%d]", i ? "," : "", M.Camps[i].P.X, M.Camps[i].P.Y, M.Camps[i].Revolvers, M.Camps[i].Rifles, M.Camps[i].Bombers, M.Camps[i].Bones);
 	printf("],\n\"gens\":["); for (size_t i = 0; i < M.Folks.size(); ++i) printf("%s[\"%s\",\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", M.Folks[i].Id, M.Folks[i].Model, M.Folks[i].P.X, M.Folks[i].P.Y, M.Folks[i].Yaw);
 	printf("],\n\"sols\":["); for (size_t i = 0; i < M.Ground.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Ground[i].X0, M.Ground[i].X1, M.Ground[i].Y0, M.Ground[i].Y1);

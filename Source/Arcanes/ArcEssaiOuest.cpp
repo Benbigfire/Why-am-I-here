@@ -110,6 +110,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		GM->HandleDebug(PC, TEXT("camera"), TEXT("0"), FVector::ZeroVector);
 		Next(3.5);
 		break;
+	}
 	case 4:
 		Check(UArcPassants::Get(W) && UArcPassants::Get(W)->Any() && UArcPassants::Get(W)->Any()->OnFeet(), TEXT("le passant s'est releve"));
 		Check(Seen() && High() > 1100.f, TEXT("l'ancienne camera est toujours la"));
@@ -139,7 +140,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 9:
 	{
-		const ArcMap::FPt Cell = M.Jails[0].Gate, By = ArcOuest::At(M.Houses[Jail], -118.f, M.Houses[Jail].Deep - 28.f - ArcOuest::JailD - 110.f);
+		const ArcMap::FPt Cell = M.Jails[0].Gate, By = ArcOuest::At(M.Houses[Jail], 352.f - M.Houses[Jail].Wide / 2.f, M.Houses[Jail].Deep - 28.f - ArcOuest::JailD - 110.f);
 		Go(By.X, By.Y);
 		Check(FVector::Dist2D(FVector(Cell.X, Cell.Y, 0.f), FVector(By.X, By.Y, 0.f)) < ArcOuest::JailReach, TEXT("devant la cellule"));
 		Next(1.0);

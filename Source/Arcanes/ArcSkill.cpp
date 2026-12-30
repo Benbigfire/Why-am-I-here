@@ -3,6 +3,7 @@
 #include "ArcHero.h"
 #include "ArcMusic.h"
 #include "ArcNecro.h"
+#include "ArcPistolero.h"
 
 namespace ArcSkillTable
 {
@@ -18,6 +19,7 @@ namespace ArcSkillTable
 		{ TEXT("guerrier"), [](AArcHero& H) { H.GetGuard()->Press(); }, [](AArcHero& H) { H.GetGuard()->Release(); } },
 		{ TEXT("necromancien"), [](AArcHero& H) { H.GetNecro()->PressCommand(); }, nullptr },
 		{ TEXT("musicien"), [](AArcHero& H) { H.GetMusic()->Switch(); }, nullptr },
+		{ TEXT("pistolero"), [](AArcHero& H) { H.GetPistolero()->Switch(); }, nullptr },
 	};
 
 	const FSkill* Of(const AArcHero& H)

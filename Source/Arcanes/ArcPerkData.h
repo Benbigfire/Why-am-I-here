@@ -75,4 +75,14 @@ struct FArcPerk
 	bool bHeroes = false;      // un héros tombé avant nous se lève avec les serviteurs
 	float RiseAgain = 0.f;     // chance qu'un serviteur sacrifié se relève
 	bool bDevour = false;      // le sacrifice rend de la vie au lieu d'exploser
+
+	// Pistolero (Split sert aussi à la dynamite : morceaux qui partent après l'explosion)
+	int32 Mag = 0;             // balles de plus dans le revolver
+	int32 Blasts = 0;          // coups de plus dans le tromblon, et deux plombs
+	bool bAkimbo = false;      // un revolver dans chaque main
+	float Recoil = 0.f;        // vitesse du recul qui envoie le lanceur en arrière (cm/s)
+	bool bReload = false;      // recharge les deux armes
+	bool bStick = false;       // dynamite : colle à l'ennemi touché
+	bool bRemote = false;      // dynamite : attend une deuxième pression pour exploser
+	bool bDuel = false;        // midi pile : une seule balle, pour le plus gros
 };

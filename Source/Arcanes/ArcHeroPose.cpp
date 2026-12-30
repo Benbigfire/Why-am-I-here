@@ -925,6 +925,178 @@ namespace ArcHeroPose
 			return B;
 		}
 
+		/** Le pistolero : ses armes pointent déjà devant lui au repos. BrasD porte l'arme en main, BrasG est libre, ou porte le second revolver. */
+		FBank BuildPistolero()
+		{
+			FBank B;
+			// Revolver : il dégaine de la hanche, puis à bout de bras. Le recul remonte jusqu'au chapeau.
+			B["revolver"] = {
+				FMaker().At(0.03f, Freine).Face(Attaque).Rot(Corps, 6, -16, 0).Rot(Tete, -4, 14, 0).Pos(BrasD, 26, -12, 34)
+					.At(0.05f, Accelere).Hit().Rot(Corps, -5, -12, 0).Pos(BrasD, 6, -10, 46).Rot(BrasD, -30, 0, 0).Pos(Bouclier, 0, 0, 4)
+					.At(0.14f, Freine).Rot(Corps, 5, -14, 0).Pos(BrasD, 24, -12, 34).Rot(BrasD, 0, 0, 0).Pos(Bouclier, 0, 0, 0)
+					.Rest(0.34f).C,
+				FMaker().At(0.03f, Freine).Face(Attaque).Rot(Corps, 6, -22, 4).Rot(Tete, -4, 20, 0).Pos(BrasD, 30, -14, 26).Rot(BrasD, 0, 0, -24)
+					.At(0.05f, Accelere).Hit().Rot(Corps, -4, -18, 2).Pos(BrasD, 10, -12, 38).Rot(BrasD, -34, 0, -24).Pos(Bouclier, 0, 0, 4)
+					.At(0.14f, Freine).Rot(Corps, 5, -20, 2).Pos(BrasD, 28, -14, 26).Rot(BrasD, 0, 0, -16).Pos(Bouclier, 0, 0, 0)
+					.Rest(0.34f).C
+			};
+			// Deux revolvers : gauche, droite, les bras se croisent presque.
+			B["akimbo"] = {
+				FMaker().At(0.03f, Freine).Face(Attaque).Rot(Corps, 6, -14, 0).Rot(Tete, -4, 12, 0).Pos(BrasD, 28, -14, 34).Pos(BrasG, 24, 12, 28)
+					.At(0.05f, Accelere).Hit().Rot(Corps, -5, -18, 0).Pos(BrasD, 6, -10, 48).Rot(BrasD, -36, 0, 0).Pos(BrasG, 32, 14, 30).Pos(Bouclier, 0, 0, 5)
+					.At(0.14f, Freine).Rot(Corps, 5, -8, 0).Pos(BrasD, 24, -12, 34).Rot(BrasD, 0, 0, 0).Pos(Bouclier, 0, 0, 0)
+					.Rest(0.34f).C,
+				FMaker().At(0.03f, Freine).Face(Attaque).Rot(Corps, 6, 14, 0).Rot(Tete, -4, -12, 0).Pos(BrasG, 28, 14, 34).Pos(BrasD, 24, -12, 28)
+					.At(0.05f, Accelere).Hit().Rot(Corps, -5, 18, 0).Pos(BrasG, 6, 10, 48).Rot(BrasG, -36, 0, 0).Pos(BrasD, 32, -14, 30).Pos(Bouclier, 0, 0, 5)
+					.At(0.14f, Freine).Rot(Corps, 5, 8, 0).Pos(BrasG, 24, 12, 34).Rot(BrasG, 0, 0, 0).Pos(Bouclier, 0, 0, 0)
+					.Rest(0.34f).C
+			};
+			// Tromblon : l'arme est plus forte que lui. Il ferme les yeux et recule d'un pas à chaque coup.
+			B["tromblon"] = {
+				FMaker().At(0.07f, Freine).Face(Attaque).Rot(Corps, 14, -10, 0).Sq(Corps, -0.08f).Pos(BrasD, 24, -16, 26).Pos(BrasG, 52, 34, 34).Rot(Tete, -8, 8, 0)
+					.At(0.11f, Accelere).Hit().Face(Touche).Pos(Racine, -16, 0, 6).Rot(Corps, -20, -6, 0).Sq(Corps, 0.10f).Pos(BrasD, -4, -14, 44).Rot(BrasD, -34, 0, 0).Pos(BrasG, 26, 30, 60).Pos(JambeG, 14, 0, 8).Pos(Bouclier, -4, 0, 12).Shake(2.4f)
+					.At(0.24f, Freine).Pos(Racine, -18, 0, 0).Shake(0).Sq(Corps, -0.1f).Pos(JambeG, 0, 0, 0)
+					.At(0.36f).Face(Content).Rot(Corps, 8, -6, 0).Pos(BrasD, 14, -14, 26).Rot(BrasD, 0, 0, 0).Pos(BrasG, 44, 30, 30).Pos(Bouclier, 0, 0, 0).Pos(Racine, -8, 0, 0)
+					.Rest(0.62f).C
+			};
+			// Vide-barillet : l'autre main bat le chien, il tremble de partout.
+			{
+				FMaker M;
+				M.At(0.12f, Freine).Face(Attaque).Rot(Corps, 14, -10, 0).Sq(Corps, -0.14f).Pos(BrasD, 24, -18, 18).Pos(BrasG, 30, 40, 38).Rot(Tete, -10, 8, 0);
+				for (int i = 0; i < 6; ++i)
+				{
+					const float T = 0.16f + 0.08f * float(i), D = i % 2 ? 1.f : -1.f;
+					M.At(T, Accelere).Rot(Corps, 2, -10 + 5 * D, 3 * D).Pos(BrasD, 14, -18, 24).Rot(BrasD, -16, 5 * D, 0).Pos(BrasG, 14, 42, 28).Pos(Bouclier, 0, 0, 5);
+					if (i == 0) M.Hit().Shake(1.6f);
+					M.At(T + 0.04f, Freine).Rot(Corps, 10, -10, 0).Pos(BrasD, 24, -18, 18).Rot(BrasD, 0, 4 * D, 0).Pos(BrasG, 32, 40, 40).Pos(Bouclier, 0, 0, 0);
+				}
+				// il souffle sur le canon
+				M.At(0.82f, Freine).Shake(0).Face(Content).Rot(Corps, -4, 0, 0).Sq(Corps, 0).Pos(BrasD, 10, -30, 44).Rot(BrasD, -80, 0, 0).Pos(BrasG, 0, 0, 6).Rot(Tete, 6, 10, 0);
+				M.At(1.02f).Sq(Corps, 0.06f);
+				B["barillet"] = { M.Rest(1.30f, Depasse).C };
+			}
+			// Dynamite : de la main gauche, bien trop content.
+			B["dynamite"] = {
+				FMaker().At(0.12f, Freine).Face(Content).Rot(Corps, -20, -34, 0).Sq(Corps, 0.12f).Pos(BrasG, -30, 4, 78).Rot(BrasG, -40, 0, 0).Rot(Tete, 0, 26, 0).Pos(JambeG, 16, 0, 16).Pos(BrasD, 14, 6, 14)
+					.At(0.20f, Accelere).Hit().Face(Attaque).Pos(Racine, 12, 0, 0).Rot(Corps, 24, 34, 0).Sq(Corps, -0.14f).Pos(BrasG, 60, 24, 46).Rot(BrasG, 70, 0, 0).Rot(Tete, -18, -24, 0).Pos(JambeG, 0, 0, 0).Pos(JambeD, -22, 0, 12)
+					.At(0.36f, Freine).Face(Peur).Pos(BrasG, 48, 22, 20)
+					// il se bouche une oreille
+					.At(0.54f).Pos(Racine, 0, 0, 0).Pos(JambeD, 0, 0, 0).Rot(Corps, 10, -14, 0).Sq(Corps, -0.18f).Pos(BrasG, 8, 6, 62).Rot(BrasG, 0, 0, 0).Rot(Tete, 6, 10, 10).Pos(BrasD, 6, 4, 50)
+					.At(0.78f).Shake(0.8f)
+					.Rest(1.02f, Depasse).Shake(0).C
+			};
+			// Boum commandé : il serre le poing, ou plutôt il appuie sur un détonateur qui n'existe pas.
+			B["detonation"] = {
+				FMaker().At(0.07f, Freine).Face(Content).Sq(Corps, 0.16f).Rot(Corps, -8, 0, 0).Pos(BrasG, 24, 26, 72).Pos(BrasD, 6, 4, 30)
+					.At(0.12f, Accelere).Hit().Sq(Corps, -0.24f).Rot(Corps, 18, 0, 0).Pos(BrasG, 30, 28, 4).Shake(2.f)
+					.Rest(0.46f, Depasse).C
+			};
+			// Lasso : deux tours au-dessus du chapeau, il lance, il tire.
+			B["lasso"] = {
+				FMaker().At(0.06f, Freine).Face(Attaque).Rot(Corps, -6, 14, 0).Pos(BrasG, 20, 8, 92).Pos(BrasD, 10, 6, 14)
+					.At(0.11f, Lineaire).Pos(BrasG, -4, 34, 96).Rot(Corps, -8, 4, 6)
+					.At(0.16f, Lineaire).Pos(BrasG, -30, 4, 94).Rot(Corps, -10, -16, -4)
+					.At(0.24f, Accelere).Hit().Rot(Corps, 18, 28, 0).Sq(Corps, -0.1f).Pos(BrasG, 64, 20, 50).Rot(BrasG, 60, 0, 0).Pos(Racine, 10, 0, 0).Rot(Tete, -12, -18, 0)
+					.At(0.34f).Pos(BrasG, 60, 20, 46)
+					.At(0.44f, Accelere).Pos(Racine, -10, 0, 0).Rot(Corps, -22, -14, 0).Sq(Corps, 0.08f).Pos(BrasG, -10, 14, 34).Rot(BrasG, 0, 0, 0).Pos(JambeD, -20, 0, 0).Rot(Tete, 6, 8, 0)
+					.Rest(0.80f, Depasse).C
+			};
+			// Recul : il s'arc-boute, tire, et s'envole les quatre fers en l'air.
+			B["recul"] = {
+				FMaker().Legs().At(0.14f, Freine).Face(Peur).Rot(Corps, 22, -8, 0).Sq(Corps, -0.24f).Pos(BrasD, 28, -18, 14).Pos(BrasG, 54, 34, 22).Pos(JambeG, 18, 0, 0).Pos(JambeD, -22, 0, 0).Rot(Tete, -14, 6, 0)
+					.At(0.20f, Accelere).Hit().Face(Touche).Rot(Racine, -26, 0, 0).Pos(Racine, 0, 0, 18).Rot(Corps, -30, 0, 0).Sq(Corps, 0.16f).Pos(BrasD, 34, -14, 56).Rot(BrasD, -30, 0, 0).Pos(BrasG, 44, 20, 66).Pos(JambeG, 34, -6, 30).Rot(JambeG, -60, 0, 0).Pos(JambeD, 34, 6, 22).Rot(JambeD, -50, 0, 0).Pos(Bouclier, 10, 0, 26).Shake(3.f)
+					.At(0.46f).Shake(0).Rot(JambeG, -30, 0, 0).Rot(JambeD, -70, 0, 0)
+					.At(0.60f, Accelere).Rot(Racine, 0, 0, 0).Pos(Racine, 0, 0, 0).Rot(Corps, 20, 0, 0).Sq(Corps, -0.26f).Pos(JambeG, 10, 0, 0).Rot(JambeG, 0, 0, 0).Pos(JambeD, -10, 0, 0).Rot(JambeD, 0, 0, 0).Pos(BrasD, 14, -4, 16).Rot(BrasD, 0, 0, 0).Pos(BrasG, 4, -10, 40).Pos(Bouclier, 0, 0, 0)
+					.At(0.74f).Face(Content).Free()
+					.Rest(1.0f, Depasse).C
+			};
+			// Ricochet : le revolver tourne autour du doigt, et il tire en regardant ailleurs.
+			B["ricochet"] = {
+				FMaker().At(0.05f, Freine).Face(Content).Rot(Corps, -6, 20, 0).Pos(BrasD, 18, 6, 30).Rot(Arme, -120, 0, 0)
+					.At(0.14f, Lineaire).Rot(Arme, -360, 0, 0)
+					.At(0.20f, Accelere).Hit().Rot(Arme, -388, 0, 0).Rot(Corps, 4, -30, 6).Rot(Tete, -6, 70, 10).Pos(BrasD, 26, -20, 50).Rot(BrasD, -10, 0, -40).Pos(BrasG, -10, -8, 20)
+					.Unwind()
+					.At(0.42f, Freine).Rot(Arme, 0, 0, 0).Pos(BrasD, 22, -18, 44)
+					.At(0.58f).Rot(Tete, -4, -10, 0).Rot(Corps, 0, 0, 0)
+					.Rest(0.80f, Depasse).C
+			};
+			// Midi pile : plus rien ne bouge. Les doigts frétillent près de l'étui. Puis tout part.
+			B["midi_pile"] = {
+				FMaker().At(0.10f, Freine).Face(Attaque).Rot(Corps, 10, -24, 0).Sq(Corps, -0.12f).Rot(Tete, 6, 22, 0).Pos(BrasD, -10, 12, -4).Rot(BrasD, 50, 0, 0).Pos(BrasG, -8, -18, 10).Pos(JambeG, 6, -12, 0).Pos(JambeD, -4, 12, 0).Rot(Bouclier, 10, 0, 0)
+					.At(0.20f).Pos(BrasD, -8, 16, -2)
+					.At(0.28f).Pos(BrasD, -10, 10, -4)
+					.At(0.34f, Accelere).Hit().Sq(Corps, 0.1f).Rot(Corps, -8, 0, 0).Rot(Tete, -6, 0, 0).Pos(BrasD, 34, -20, 44).Rot(BrasD, -22, 0, 0).Pos(BrasG, -26, -22, 40).Rot(Bouclier, 0, 0, 0).Pos(Bouclier, 0, 0, 14).Shake(3.f)
+					.At(0.44f, Lineaire).Rot(Racine, 0, 180, 0).Rot(BrasD, -10, 0, 0)
+					.At(0.54f, Lineaire).Rot(Racine, 0, 360, 0).Rot(BrasD, -22, 0, 0)
+					.Unwind()
+					.At(0.60f, Freine).Shake(0).Pos(Bouclier, 0, 0, 0).Rot(Corps, 4, -10, 0)
+					.At(0.92f).Face(Content).Pos(BrasD, 8, -30, 46).Rot(BrasD, -76, 0, 0).Pos(BrasG, 0, 0, 4).Pos(JambeG, 0, 0, 0).Pos(JambeD, 0, 0, 0)
+					.Rest(1.30f, Depasse).C
+			};
+			// Changer d'arme : l'une passe par-dessus l'épaule, l'autre arrive.
+			B["vers_tromblon"] = {
+				FMaker().At(0.06f, Freine).Face(Attaque).Rot(Corps, -8, 24, 0).Pos(BrasD, -26, -16, 66).Rot(BrasD, -70, 0, 0).Pos(BrasG, 16, 6, 20)
+					.At(0.15f, Accelere).Rot(Corps, 10, -14, 0).Sq(Corps, -0.14f).Pos(BrasD, 24, -16, 24).Rot(BrasD, 8, 0, 0).Pos(BrasG, 52, 34, 32)
+					.Rest(0.40f, Depasse).C
+			};
+			B["vers_revolver"] = {
+				FMaker().At(0.06f, Freine).Face(Attaque).Rot(Corps, 6, 20, 6).Pos(BrasD, -16, 8, -6).Rot(BrasD, 50, 0, 0)
+					.At(0.14f, Accelere).Rot(Corps, -4, -18, 0).Sq(Corps, 0.08f).Pos(BrasD, 28, -12, 34).Rot(BrasD, 0, 0, 0).Rot(Arme, -180, 0, 0)
+					.At(0.24f, Lineaire).Rot(Arme, -360, 0, 0)
+					.Unwind()
+					.Rest(0.42f, Depasse).C
+			};
+			// Recharger : le nez sur l'arme, il pousse les balles une à une.
+			B["recharge"] = {
+				FMaker().At(0.12f, Freine).Face(Peur).Rot(Corps, 10, 0, 0).Rot(Tete, 14, -10, 0).Pos(BrasD, 14, -26, 24).Rot(BrasD, -50, 0, 0).Pos(BrasG, 24, 30, 40)
+					.At(0.26f, Accelere).Pos(BrasG, 24, 36, 28).At(0.38f, Freine).Pos(BrasG, 20, 26, 42)
+					.At(0.50f, Accelere).Pos(BrasG, 24, 36, 28).At(0.62f, Freine).Pos(BrasG, 20, 26, 42)
+					.At(0.74f, Accelere).Pos(BrasG, 24, 36, 28)
+					.At(0.90f, Freine).Face(Content).Rot(Tete, -6, 0, 0).Rot(Corps, -6, 0, 0).Rot(BrasD, -20, 0, 0).Sq(Corps, 0.08f)
+					.Rest(1.10f, Depasse).C
+			};
+			B["attente"] = {
+				// Il fait tourner son revolver, épate la galerie, manque de le lâcher.
+				FMaker().Face(Content).At(0.25f).Pos(BrasD, 20, 0, 34).Rot(Tete, 6, 14, 0).Pos(BrasG, -4, -8, 6)
+					.At(0.60f, Lineaire).Rot(Arme, -360, 0, 0)
+					.At(0.95f, Lineaire).Rot(Arme, -720, 0, 0)
+					.At(1.20f, Lineaire).Rot(Arme, -1080, 0, 0).Pos(BrasD, 24, 0, 48)
+					.At(1.32f, Freine).Face(Peur).Rot(Arme, -1150, 0, 30).Pos(BrasG, 34, 40, 20).Rot(Corps, 14, 0, 0).Rot(Tete, 14, 10, 0)
+					.At(1.50f).Rot(Arme, -1080, 0, 0).Unwind()
+					.At(1.80f).Face(Neutre).Rot(Corps, -4, 0, 0).Rot(Tete, 0, -36, 0).Pos(BrasD, 0, 0, 4).Pos(BrasG, 0, 0, 0)
+					.At(2.20f).Rot(Tete, 0, 34, 0)
+					.Rest(2.6f).C,
+				// Il rabat son chapeau d'un doigt et fait un signe de tête à personne.
+				FMaker().Face(Neutre).At(0.30f).Pos(BrasG, 30, 30, 84).Rot(Corps, 0, 0, 6)
+					.At(0.50f).Rot(Bouclier, 14, 0, 0).Rot(Tete, 14, 0, 0)
+					.At(1.00f).Face(Content).Rot(Tete, 16, 0, 6)
+					.At(1.25f, Depasse).Rot(Bouclier, 0, 0, 0).Rot(Tete, -8, 0, 0).Pos(BrasG, 24, 14, 96)
+					.Rest(1.70f).C
+			};
+			// Victoire : coups de feu en l'air, puis il souffle sur le canon.
+			B["victoire"] = {
+				FMaker().Face(Content).At(0.10f, Freine).Sq(Corps, -0.2f).Pos(BrasD, 6, 0, 20)
+					.At(0.26f, Freine).Pos(Racine, 0, 0, 36).Sq(Corps, 0.16f).Pos(BrasD, 4, 14, 84).Rot(BrasD, -84, 0, 0).Pos(BrasG, 0, -14, 70).Pos(Bouclier, 0, 0, 14)
+					.At(0.40f, Accelere).Pos(Racine, 0, 0, 0).Sq(Corps, -0.16f).Pos(Bouclier, 0, 0, 0)
+					.At(0.52f, Accelere).Pos(BrasD, 4, 14, 70).Sq(Corps, 0.04f).At(0.60f, Freine).Pos(BrasD, 4, 14, 86)
+					.At(0.70f, Accelere).Pos(BrasD, 4, 14, 70).At(0.78f, Freine).Pos(BrasD, 4, 14, 86)
+					.At(1.10f).Pos(BrasD, 10, -30, 46).Rot(BrasD, -80, 0, 0).Pos(BrasG, 0, 0, 4).Rot(Tete, 6, 8, 0)
+					.At(1.40f).Sq(Corps, 0.05f)
+					.Rest(1.7f, Depasse).C
+			};
+			// Mort de western : il tourne sur lui-même, tient son chapeau, tombe, se relève à moitié, retombe.
+			B["mort"] = {
+				FMaker().Face(Touche).At(0.10f, Freine).Rot(Corps, -20, 0, 0).Sq(Corps, 0.12f).Pos(BrasG, 20, 30, 30).Pos(BrasD, 10, 10, 40)
+					.At(0.46f).Face(Peur).Rot(Racine, 0, 200, 0).Rot(Corps, 14, 0, 10).Pos(BrasG, 10, 24, 86).Pos(BrasD, 0, 14, 10)
+					.At(0.80f).Rot(Racine, 0, 360, 0).Rot(Corps, -12, 0, -10).Rot(Tete, -12, 0, 10)
+					.At(1.10f, Accelere).Face(Mort).Rot(Racine, -84, 360, 0).Pos(Racine, 40, 0, 50).Rot(Corps, 0, 0, 0).Rot(Tete, 0, 0, 0).Pos(BrasG, -8, -24, 0).Pos(BrasD, -6, 28, 0)
+					.At(1.30f, Freine).Face(Touche).Rot(Racine, -64, 360, 0).Pos(Racine, 34, 0, 40).Pos(BrasD, 10, 0, 60)
+					.At(1.60f, Accelere).Face(Mort).Rot(Racine, -84, 360, 0).Pos(Racine, 40, 0, 50).Pos(BrasD, -6, 30, 0).Pos(Bouclier, 34, 0, -2).Rot(Bouclier, 70, 0, 0)
+					.At(1.80f).Rot(Tete, 0, 0, 6).Hold()
+			};
+			return B;
+		}
+
 		/** Gestes communs à tous. */
 		void AddShared(FBank& B, EHero Hero)
 		{
@@ -1083,7 +1255,7 @@ namespace ArcHeroPose
 			static const std::vector<FBank> All = []
 			{
 				std::vector<FBank> V = { BuildGuerrier(), BuildMage(), BuildClerc(), BuildArcher(),
-					BuildNecromancien(), BuildMusicien() };
+					BuildNecromancien(), BuildMusicien(), BuildPistolero() };
 				for (int i = 0; i < NumHeros; ++i) { AddShared(V[size_t(i)], EHero(i)); AddJumps(V[size_t(i)], EHero(i)); }
 				return V;
 			}();
@@ -1137,6 +1309,7 @@ namespace ArcHeroPose
 				{ 3.0f, 30.f, 20.f, 15.f, 24.f, 5.f, 12.f, 0.65f, 0.f },   // archer : bondit, bras en arrière
 				{ 2.4f, 18.f, 9.f, 6.f, 10.f, 7.f, 8.f, 0.35f, -3.f },     // nécromancien : glisse, voûté sur son livre
 				{ 2.9f, 25.f, 16.f, 13.f, 8.f, 13.f, 15.f, 0.5f, -3.f },   // musicien : marche en rythme
+				{ 2.5f, 27.f, 13.f, 8.f, 6.f, 15.f, 14.f, 0.45f, -3.f },   // pistolero : roule des épaules, jambes arquées
 			};
 			return G[H];
 		}
@@ -1158,7 +1331,7 @@ namespace ArcHeroPose
 	{
 		// Mêmes valeurs que ArcModelData.inl : x devant, y vers la droite pour la jambe droite.
 		static const FVec Leg[NumHeros] = { { 4.05f, 20.26f, 0.f }, { 15.86f, 15.86f, 0.f }, { 10.80f, 18.91f, 0.f }, { 4.05f, 17.55f, 0.f },
-			{ 16.20f, 16.20f, 0.f }, { 10.80f, 18.91f, 0.f } };
+			{ 16.20f, 16.20f, 0.f }, { 10.80f, 18.91f, 0.f }, { 0.f, 20.93f, 0.f } };
 		if (Joint == JambeD) return Leg[Hero];
 		if (Joint == JambeG) return { Leg[Hero].X, -Leg[Hero].Y, 0.f };
 		return {};
@@ -1298,6 +1471,12 @@ namespace ArcHeroPose
 			S.J[BrasG] = { 8, 0, 6, 0, 0, 0, 0 };
 			S.J[BrasD] = { 4, 0, 4, 0, 0, 0, 0 };
 			break;
+		case Pistolero: // prêt à tirer, de profil ; la main gauche monte pour tenir le tromblon ou le second revolver
+			S.J[Corps] = { 0, 0, 0, 6, -10, 0, -0.04f };
+			S.J[Tete] = { 0, 0, 0, -5, 9, 0, 0 };
+			S.J[BrasD] = { 20, -10, 24, 0, 0, 0, 0 };
+			S.J[BrasG] = { 20, 6, 20, 0, 0, 0, 0 };
+			break;
 		default:
 			S.J[Corps] = { 0, 0, 0, 8, 26, 0, -0.04f };
 			S.J[Tete] = { 0, 0, 0, -6, -24, 0, 0 };
@@ -1375,6 +1554,16 @@ namespace ArcHeroPose
 			O.J[Arme].R += 6.f * S * Run;
 			O.J[Arme].Z += 3.f * std::fabs(Hand) * Run;
 			O.J[Bouclier].Z += 5.f * std::max(0.f, std::sin(2.f * A - 0.6f)) * Run;
+			break;
+		case Pistolero:                                   // l'arme reste devant, l'autre main se balance ; les pieds écartés
+			O.J[BrasD].X += (6.f + 0.35f * G.Swing * -C) * Run;
+			O.J[BrasD].Z += 8.f * Run;
+			O.J[BrasD].P += 7.f * Hand * Run;
+			O.J[BrasG].X += G.Swing * C * Run;
+			O.J[BrasG].Z += 4.f * Run;
+			O.J[JambeG].Y -= 5.f * Run;
+			O.J[JambeD].Y += 5.f * Run;
+			O.J[Bouclier].Z += 4.f * std::max(0.f, std::sin(2.f * A - 0.6f)) * Run;
 			break;
 		default:
 			O.J[BrasD].X -= (34.f + 5.f * C) * Run;       // bras tendus derrière
@@ -1881,7 +2070,7 @@ namespace ArcHeroPose
 		P.J[Tete].S -= Clamp(Clay.V * 0.012f, -0.12f, 0.12f);
 
 		// La caméra est haute : on garde le menton levé pour que le visage se lise.
-		if (!In.bDead && In.Wake >= 1.f) P.J[Tete].P -= Hero == Mage || Hero == Musicien ? 22.f : 14.f; // le bord du chapeau cache les yeux
+		if (!In.bDead && In.Wake >= 1.f) P.J[Tete].P -= Hero == Mage || Hero == Musicien || Hero == Pistolero ? 22.f : 14.f; // le bord du chapeau cache les yeux
 
 		if (bStyled && !In.bDead) P.J[Tete].P = std::min(P.J[Tete].P, std::max(-55.f, 16.f - P.J[Corps].P)); // même plié en deux, on voit son visage
 		const EFace Face = PickFace(In, ClipFace);
@@ -1901,7 +2090,7 @@ namespace ArcHeroPose
 				P.J[Visage].S -= 0.85f * Close;
 			}
 		}
-		if (Hero == Musicien && !In.bDead) P.J[Bouclier].P -= 9.f; // son bord est encore plus large : repoussé en arrière
+		if ((Hero == Musicien || Hero == Pistolero) && !In.bDead) P.J[Bouclier].P -= 9.f; // son bord est encore plus large : repoussé en arrière
 		P.J[Visage].Z += G.FaceZ * (1.f - ClayScale(P.J[Visage].S).Z);
 		Bake(P);
 	}

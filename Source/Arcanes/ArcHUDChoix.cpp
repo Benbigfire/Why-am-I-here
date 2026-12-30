@@ -2,6 +2,7 @@
 // amélioration, variante, bonus). À plusieurs, tout est à la couleur du joueur qui choisit.
 // Mêmes outils et mêmes unités que ArcHUDPate.cpp : positions pour un écran de 1080 de haut, multipliées par U.
 #include "ArcHUD.h"
+#include "ArcDeblocage.h"
 #include "ArcAbilities.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
@@ -195,6 +196,17 @@ int32 AArcHUD::DrawHeroGrid(const TArray<FArcCard>& Cards)
 			Say(Holder->GetDisplayName(), Cx, Y + 237 * U, 30.f * U, Holder->GetPlayerColor(), 0.5f, true, (W - 40.f) * U);
 			continue;
 		}
+		if (MenuClasses.IsValidIndex(i) && !ArcDeblocage::IsOpen(GetWorld(), MenuClasses[i]))
+		{
+			// pas encore gagné : on devine sa silhouette, et ce qu'il faut faire
+			const float Cx = X + W * 0.5f * U;
+			Piece(TEXT("choix"), X, Y, W * U, H * U, FLinearColor(0.012f, 0.009f, 0.016f, 0.72f));
+			Piece(TEXT("losange_verrouille"), Cx - 62 * U, Y + 44 * U, 124.f * U, 124.f * U);
+			Piece(TEXT("bandeau"), X - 4 * U, Y + 180 * U, (W + 8.f) * U, 84.f * U);
+			Say(TEXT("Verrouillé"), Cx, Y + 205 * U, 30.f * U, ChoixBone, 0.5f, true, (W - 40.f) * U);
+			Say(ArcDeblocage::How(MenuClasses[i]), Cx, Y + 237 * U, 24.f * U, ChoixGold, 0.5f, false, (W - 40.f) * U);
+			continue;
+		}
 		const FString KeyName = !bPad ? FString::FromInt(i + 1) : Over == i ? ArcPad::Key(PC, TEXT("A")) : FString();
 		if (!KeyName.IsEmpty()) Key(KeyName, X + W * 0.5f * U, Y + H * U, 1.1f);
 	}
@@ -209,6 +221,7 @@ int32 AArcHUD::DrawHeroGrid(const TArray<FArcCard>& Cards)
 		Piece(TEXT("texte"), X, Y, Sw, 366.f * U);
 		Say(C.Name, X + 270 * U, Y + 62 * U, 54.f * U, ChoixBone, 0.5f, false, 440.f * U);
 		if (const AArcHero* Holder = CardTakenBy(ShownHero)) Say(TEXT("Déjà pris par ") + Holder->GetDisplayName(), X + 270 * U, Y + 112 * U, 27.f * U, Holder->GetPlayerColor(), 0.5f, true, 440.f * U);
+		else if (MenuClasses.IsValidIndex(ShownHero) && !ArcDeblocage::IsOpen(GetWorld(), MenuClasses[ShownHero])) Say(FString(TEXT("Se débloque : ")) + FString(ArcDeblocage::How(MenuClasses[ShownHero])).ToLower(), X + 270 * U, Y + 112 * U, 27.f * U, ChoixGold, 0.5f, true, 440.f * U);
 		else Say(C.Kind, X + 270 * U, Y + 112 * U, 27.f * U, ChoixGold, 0.5f, false, 440.f * U);
 		Paragraph(C.Desc, X + 270 * U, Y + 172 * U, 420.f * U, 30.f * U, ChoixSoft, 4, 0.5f);
 		Say(C.Numbers, X + 860 * U, Y + 50 * U, 28.f * U, ChoixGold, 0.5f, false, 640.f * U);

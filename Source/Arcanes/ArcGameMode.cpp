@@ -1,4 +1,5 @@
 #include "ArcGameMode.h"
+#include "ArcDeblocage.h"
 #include "ArcCine.h"
 #include "ArcBossCine.h"
 #include "ArcTrainCineCore.h"
@@ -1165,6 +1166,10 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	else if (Cmd == TEXT("parure") && H)
 	{
 		H->DebugWear(Arg);
+	}
+	else if (Cmd == TEXT("pistolero"))
+	{
+		ArcDeblocage::Set(W, TEXT("pistolero"), !ArcDeblocage::IsOpen(W, TEXT("pistolero"))); // comme à la fin de la zone 2
 	}
 	else if (Cmd == TEXT("classe") && H)
 	{

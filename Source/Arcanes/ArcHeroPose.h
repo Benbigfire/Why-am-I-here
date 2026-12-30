@@ -14,7 +14,7 @@ namespace ArcHeroPose
 {
 	enum EJoint { Racine, Corps, Tete, Visage, BrasG, BrasD, Arme, Bouclier, JambeG, JambeD, NumJoints };
 	enum EFace { Neutre, Attaque, Touche, Mort, Content, Peur, NumFaces, FaceAuto = -1 };
-	enum EHero { Guerrier, Mage, Clerc, Archer, Necromancien, Musicien, NumHeros };
+	enum EHero { Guerrier, Mage, Clerc, Archer, Necromancien, Musicien, Pistolero, NumHeros };
 	/** Styles de mouvement à comparer. Actuel = le jeu tel qu'il est. */
 	enum EStyle { Actuel, Moelleux, Nerveux, Comedien, NumStyles };
 	enum EEase { Lineaire, Accelere, Freine, Doux, Depasse };

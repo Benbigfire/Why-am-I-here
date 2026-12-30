@@ -176,7 +176,9 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (D < ArcOuest::LoadAt && Left > 0 && !WestMemory(S.Quarter).Broken.Contains(S.Id))
 		{
-			WestCrates.Add(i, AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), ArcCasse::IsDoor(S.Kind) ? 0 : CrateCoins));
+			AArcCasse* C = AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), ArcCasse::IsDoor(S.Kind) ? 0 : CrateCoins);
+			if (C && S.Wide != 1.f) C->SetActorScale3D(FVector(1.f, S.Wide, ArcOuest::TallOf(S.Wide)));
+			WestCrates.Add(i, C);
 			--Left;
 		}
 	}

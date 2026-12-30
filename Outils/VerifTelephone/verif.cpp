@@ -20,6 +20,7 @@ int main(int C, char** V)
 		FFeed F;
 		F.Open(Read(Load(V[2])), { "lave" }, 11);
 		for (int i = 0; i < 90; ++i) F.Tick(1 / 60.f, Wide, 1);
+		if (C > 5) F.Haunt(std::atoi(V[5])); // en plus : le degré du noir
 		F.Wheel(float(std::atof(V[4])) / WheelStep);
 		for (int i = 0; i < 240; ++i) F.Tick(1 / 60.f, Wide, 1);
 		for (const FDraw& D : F.Draws(1728.f, std::string(V[3]) == "manette")) printf("%d\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%d\t%s\n", D.What, D.X, D.Y, D.W, D.H, D.C.R, D.C.G, D.C.B, D.C.A, D.V0, D.V1, D.Align, D.bInk, D.S.c_str());
@@ -69,6 +70,10 @@ int main(int C, char** V)
 		}
 		Check(F.GetAt() > 600000, "ça ne finit jamais");
 		Check(Most <= 3 + 14, "peu d'images à la fois");
+		// la suite, avec un fil neuf : dix minutes plus tôt, le noir n'est pas encore venu
+		F.Open(B, {}, 77u + unsigned(Num));
+		F.Stick(1.f);
+		for (int i = 0; i < 90; ++i) F.Tick(1 / 30.f, Wide, 2);
 		F.Stick(0.f);
 		const double Let = F.GetAt();
 		for (int i = 0; i < 300; ++i) F.Tick(1 / 60.f, Wide, 2);
@@ -112,6 +117,43 @@ int main(int C, char** V)
 		F.Tick(0.016f, Wide, 1);
 		Check(F.NumShown() > 3, "rien que des pubs : elles défilent quand même");
 	}
+	{
+		// le carré noir : quelqu'un qui passe à la suivante toutes les trois secondes, pendant vingt-cinq minutes
+		FBook B;
+		for (int i = 0; i < 30; ++i) { FPost P; P.Id = "p" + std::to_string(i); P.Who = "x"; P.Text = "Un message."; if (i % 2) P.Photo = "f"; B.Posts.push_back(P); }
+		for (unsigned Try = 1; Try <= 12; ++Try)
+		{
+			FFeed F;
+			F.Open(B, {}, Try * 7919u);
+			F.Tick(0.016f, Wide, 1);
+			int Dark[5] = {}, Quiet = 0, Longest = 0, Faded = 0, Deep = 0, Was = -1;
+			float First = -1.f;
+			bool bJump = false;
+			for (int i = 0; i < 1500 * 20; ++i)
+			{
+				if (i % 60 == 59) F.Step(1);
+				F.Tick(0.05f, Wide, 1);
+				const int Look = F.Looked();
+				if (F.IsDark(Look) && !F.IsGone(Look)) { ++Dark[i / 6000]; if (First < 0.f) First = float(i) * 0.05f; Quiet = 0; }
+				else Longest = std::max(Longest, ++Quiet);
+				if (Was >= 0 && F.IsDark(Was) && F.IsGone(Was)) ++Faded;
+				Was = Look;
+				if (F.TakeDeep()) ++Deep;
+				if (F.IsDark(Look) && F.Like(Look)) bJump = true;
+				for (const FDraw& D : F.Draws(1728, true)) if (D.What == FDraw::Image && (D.V0 < -1e-4 || D.V1 > 1.0001)) bJump = true;
+			}
+			Check(First >= DarkFirst && First < DarkFirst + 60.f, "le noir ne vient pas avant longtemps");
+			Check(Dark[4] > Dark[0] * 3 && Dark[4] > 0, "plus on reste, plus il vient");
+			Check(Dark[4] < 6000 * 0.8, "ça redevient normal");
+			Check(Deep >= 1 && Faded > 0, "le bout du noir, et des noirs qui s'effacent");
+			Check(!bJump, "le noir ne s'aime pas, et reste dans l'écran");
+			if (Try == 1) printf("noir : première fois à %.0f s, part du temps par 5 min %d %d %d %d %d %%, %d fois au bout\n", double(First), Dark[0] / 60, Dark[1] / 60, Dark[2] / 60, Dark[3] / 60, Dark[4] / 60, Deep);
+			// posé sur une table : rien
+			F.Open(B, {}, Try);
+			for (int i = 0; i < 1500 * 5; ++i) F.Tick(0.2f, Wide, 1);
+			Check(F.GetSeen() == 0, "oublié sur une table, le noir ne vient pas");
+		}
+	}
 	if (C > 1)
 	{
 		const FBook B = Read(Load(V[1]));
@@ -122,6 +164,7 @@ int main(int C, char** V)
 			std::set<std::string> Need{ "cadre.png", "coeur.png", "coeur_plein.png" };
 			for (const auto& [Who, Face] : B.Faces) Need.insert("visage_" + Face + ".png");
 			for (const FPost& P : B.Posts) { if (!P.Photo.empty()) Need.insert(P.Photo + ".jpg"); else if (IsPicture(P.Back)) Need.insert("fond_" + P.Back + ".jpg"); }
+			for (int i = 0; i < DarkPictures; ++i) Need.insert("noir_" + std::to_string(i) + ".jpg");
 			for (const std::string& N : Need) if (!std::filesystem::exists(std::filesystem::path(V[2]) / N)) { ++Bad; printf("FAUTE : image absente, %s\n", N.c_str()); }
 		}
 		printf("%zu publications, %zu comptes, %zu remarques\n", B.Posts.size(), B.Faces.size(), B.Notes.size());

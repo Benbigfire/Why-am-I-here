@@ -1110,7 +1110,12 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	else if (Cmd == TEXT("telephone"))
 	{
 		// comme si le sage venait de le donner
-		if (UArcTelephone* Phone = UArcTelephone::Get(this)) { Phone->Give(); Phone->Open(PC); }
+		if (UArcTelephone* Phone = UArcTelephone::Get(this))
+		{
+			Phone->Give();
+			// « noir » : le carré noir tout de suite, sans défiler dix minutes
+			if (Phone->Open(PC) && Arg.ToLower() == TEXT("noir")) Phone->Edit().Haunt(ArcTel::DarkStages - 1);
+		}
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{

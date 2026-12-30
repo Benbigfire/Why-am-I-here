@@ -16,3 +16,7 @@ Avant la première fois, sur une machine neuve : `pip install bpy numpy pillow s
 - `cadre.svg` : le téléphone, rendu en 840 x 1560 dans `cadre.png`. `coeur.png` et `coeur_plein.png` sont dessinés, sans script.
 - Changer seulement les mots d'une image déjà rendue sur cette machine : `TEXTE=1 python3 scenes.py nom`. Le prénom dans `refus`, `dauphins` et `filtre` : `NOM=...` (Justin a donné son accord, 2026-12-30).
 - `fusil` prend beaucoup de mémoire : le rendre seul, avec `Q=.8`.
+
+## Le carré noir
+
+`python3 scenes.py noir` refait `noir_0.jpg` (rien) à `noir_5.jpg` (tout près). Il n'est pas dans `telephone.txt` : le jeu l'ajoute au fil quand on défile longtemps. Les délais (`DarkFirst`, `DarkRest`...) et l'ordre des images (`Summon`) sont dans `Source/Arcanes/ArcTelephoneCore.h`. Ne rien y montrer de reconnaissable, surtout pas le pot. L'essayer dans le jeu : menu Debug, « Téléphone du sage : le carré noir, sans attendre ». Aller jusqu'au bout envoie le signal `telephone_noir`, prévu pour la suite.

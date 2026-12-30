@@ -7,6 +7,7 @@
 #include "ArcMenu.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
+#include "ArcQuetes.h"
 #include "ArcSave.h"
 #include "ArcTypes.h"
 #include "Async/Async.h"
@@ -126,7 +127,7 @@ bool UArcTelephone::Open(AArcPlayerController* PC)
 		const FString Note = PhoneText(N);
 		UE_LOG(LogArcanes, Warning, TEXT("telephone.txt, %s"), *Note);
 	}
-	Feed.Open(Book, Liked, FPlatformTime::Cycles());
+	Feed.Open(Book, Liked, FPlatformTime::Cycles(), Dark);
 	Missing.Reset(); // une image ajoutée depuis la dernière fois
 	Player = PC;
 	Who = H;
@@ -149,7 +150,7 @@ void UArcTelephone::Close()
 	if (!bOpen) return;
 	bOpen = false;
 	Pictures.Empty(); // rendues à la mémoire ; les lectures en cours finiront et seront oubliées à la prochaine ouverture
-	if (Liked != Feed.Liked) { Liked = Feed.Liked; Keep(); }
+	if (Liked != Feed.Liked || Dark != Feed.GetSeen()) { Liked = Feed.Liked; Dark = Feed.GetSeen(); Keep(); }
 	if (AArcPlayerController* PC = Player.Get())
 	{
 		PC->FlushPressedKeys();
@@ -166,6 +167,7 @@ void UArcTelephone::Keep()
 void UArcTelephone::StoreTo(FArcSavedRun& Run) const
 {
 	Run.bPhone = bHas;
+	Run.PhoneDark = bOpen ? Feed.GetSeen() : Dark;
 	for (const std::string& Id : bOpen ? Feed.Liked : Liked) Run.PhoneLiked.Add(FName(*PhoneText(Id)));
 }
 
@@ -173,6 +175,7 @@ void UArcTelephone::Restore(const FArcSavedRun* From)
 {
 	Close();
 	bHas = From && From->bPhone;
+	Dark = From ? FMath::Max(0, From->PhoneDark) : 0;
 	Liked.clear();
 	if (From) for (const FName Id : From->PhoneLiked) Liked.insert(std::string(TCHAR_TO_UTF8(*Id.ToString().ToLower())));
 }
@@ -195,6 +198,8 @@ const ArcTel::FFeed* UArcTelephone::Refresh(const UObject* Context, float Wide, 
 	Last = Now;
 	Feed.Stick(-(FMath::Abs(Stick[0]) > FMath::Abs(Stick[1]) ? Stick[0] : Stick[1]));
 	Feed.Tick(Dt, Measure, MeasureKey);
+	// le bout du noir : une quête, ou plus tard la carte noire, peut attendre ce signal
+	if (Feed.TakeDeep()) if (UArcQuetes* Q = UArcQuetes::Get(Context)) Q->Signal(TEXT("telephone_noir"));
 	Fetch();
 	return &Feed;
 }

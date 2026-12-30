@@ -77,6 +77,7 @@ private:
 	TMap<FString, TFuture<TSharedPtr<FImage>>> Coming;
 	TSet<FString> Missing;
 
+	int32 Dark = 0; // combien de fois le carré noir est venu
 	bool bHas = false;
 	bool bOpen = false;
 	bool bPad = false;

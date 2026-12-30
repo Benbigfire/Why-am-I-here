@@ -128,6 +128,8 @@ struct FArcSavedRun
 	UPROPERTY() bool bPhone = false;
 	/** Publications aimées, par leur nom dans Content/Arc/Textes/telephone.txt. */
 	UPROPERTY() TArray<FName> PhoneLiked;
+	/** Combien de fois le carré noir est venu dans le fil. */
+	UPROPERTY() int32 PhoneDark = 0;
 };
 
 UCLASS()

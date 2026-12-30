@@ -485,7 +485,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Refaire dialogues et quêtes"), FString(), TEXT("oublier"), TEXT(""));
 		Add(TEXT("Tempête de sable"), UArcTempete::DebugNext(PC ? PC->GetWorld() : nullptr), TEXT("tempete"), TEXT(""));
 		Add(TEXT("Téléphone du sage"), TEXT("Hors combat, seul"), TEXT("telephone"), TEXT(""));
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("Téléphone du sage"), TEXT("Le carré noir, sans attendre"), TEXT("telephone"), TEXT("noir"));
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 20"), TEXT("stuff"), TEXT("20"));

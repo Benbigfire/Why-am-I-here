@@ -21,6 +21,9 @@ namespace ArcTel
 	// ----- Gestes -----
 	constexpr float StickSpeed = 1900.f, Glide = 3.2f, Snap = 13.f, WheelStep = 190.f;
 	constexpr int AdMin = 5, AdMax = 8; // une pub après tant de publications, au hasard entre les deux
+	// Le carré noir, qui revient quand on défile trop longtemps. Secondes passées à défiler :
+	constexpr float DarkFirst = 150.f, DarkRest = 170.f, DarkRestMin = 45.f, DarkDeeper = 75.f; // la première fois ; puis le répit, de plus en plus court ; il faut rester au moins DarkDeeper par degré
+	constexpr int DarkPictures = 6, DarkStages = 6;
 	constexpr int LongText = 160, LongCom = 110, ManyComs = 5;
 
 	struct FCom { std::string Who, Text; };
@@ -30,6 +33,7 @@ namespace ArcTel
 		std::string Back; // le fond d'un message : une couleur (BackOf), ou une image, fond_<nom>.jpg
 		std::vector<FCom> Coms;
 		int Likes = 0, Row = 0;
+		int Dark = -1; // le carré noir : le numéro de son image, noir_<n>.jpg ; ajouté par FFeed, jamais lu dans le fichier
 		bool bAd = false; // une ligne « pub » : elle ne passe que de temps en temps, avec son étiquette
 	};
 	struct FBook
@@ -198,9 +202,14 @@ namespace ArcTel
 	public:
 		std::set<std::string> Liked;
 
-		void Open(const FBook& InBook, const std::set<std::string>& InLiked, unsigned InSeed)
+		/** InSeen : combien de fois le noir est déjà venu, dans toute la partie. */
+		void Open(const FBook& InBook, const std::set<std::string>& InLiked, unsigned InSeed, int InSeen = 0)
 		{
 			Book = InBook;
+			Real = int(Book.Posts.size());
+			for (int i = 0; Real > 0 && i < DarkPictures; ++i) { FPost P; P.Id = "noir"; P.Photo = "noir_" + std::to_string(i); P.Dark = i; Book.Posts.push_back(P); }
+			Seen = InSeen; Spent = Idle = 0.f; Next = InSeen > 0 ? DarkFirst * 0.6f : DarkFirst; Gloom = 0.f; bDeep = false;
+			Run.clear(); Fold.clear(); Pack.clear();
 			Liked = InLiked;
 			Seed = InSeed | 1u;
 			Order.clear(); Tops.clear(); Laid.clear(); Ads.clear();
@@ -208,7 +217,15 @@ namespace ArcTel
 			At = Speed = 0.0; Goal = -1.0; Push = 0.f; Slide = 0.f; Beat = 1.f;
 			Key = -1.f;
 		}
-		bool IsEmpty() const { return Book.Posts.empty(); }
+		bool IsEmpty() const { return Real == 0; }
+		int GetSeen() const { return Seen; }
+		/** Vrai une fois : il est allé jusqu'au bout du noir. */
+		bool TakeDeep() { const bool b = bDeep; bDeep = false; return b; }
+		/** Essais : le noir arrive tout de suite, à ce degré (0 à DarkStages - 1). */
+		void Haunt(int Stage) { if (!IsEmpty()) Summon(std::min(std::max(Stage, 0), DarkStages - 1)); }
+		bool IsDark(int Item) const { return Item >= 0 && Item < int(Order.size()) && Book.Posts[size_t(Order[size_t(Item)])].Dark >= 0; }
+		/** Il s'est effacé. */
+		bool IsGone(int Item) const { return Item >= 0 && Item < int(Fold.size()) && Fold[size_t(Item)] >= 1.f; }
 		double GetAt() const { return At; }
 		int NumShown() const { return int(Order.size()); }
 		bool IsAd(int Item) const { return Item >= 0 && Item < int(Order.size()) && Book.Posts[size_t(Order[size_t(Item)])].bAd; }
@@ -236,6 +253,7 @@ namespace ArcTel
 		bool Like(int Item)
 		{
 			if (Item < 0 || Item >= int(Order.size())) return false;
+			if (IsDark(Item)) return false; // il ne se laisse pas aimer
 			const std::string& Id = Book.Posts[size_t(Order[size_t(Item)])].Id;
 			Beat = 0.f;
 			if (Liked.erase(Id)) return false;
@@ -249,6 +267,7 @@ namespace ArcTel
 			if (X < Sx || X > Sx + 170.f || Y < Sy || Y > Sy + FeedH) return -1;
 			for (size_t i = 0; i < Order.size(); ++i)
 			{
+				if (Fold[i] > 0.f) continue;
 				const float Hy = Sy + float(Tops[i] - At) + Laid[size_t(Order[i])].Heart;
 				if (Y >= Hy && Y <= Hy + 56.f) return int(i);
 			}
@@ -277,6 +296,7 @@ namespace ArcTel
 				At += Speed * double(Dt);
 			}
 			if (At < 0.0) { At = 0.0; Speed = 0.0; }
+			Fear(Dt);
 			Fill();
 		}
 
@@ -287,10 +307,10 @@ namespace ArcTel
 			for (size_t i = 0; i < Order.size(); ++i)
 			{
 				const FPost& P = Book.Posts[size_t(Order[i])];
-				if (Tops[i] > At + FeedH * 2.0 || Tops[i] + Laid[size_t(Order[i])].Height < At - FeedH) continue;
+				if (Tops[i] > At + FeedH * 2.0 || Tops[i] + Tall(i) < At - FeedH) continue;
 				if (!P.Photo.empty()) Out.insert(P.Photo + ".jpg");
 				else if (IsPicture(P.Back)) Out.insert("fond_" + P.Back + ".jpg");
-				Out.insert(FaceOf(P.Who));
+				if (P.Dark < 0) Out.insert(FaceOf(P.Who));
 			}
 			return Out;
 		}
@@ -300,7 +320,7 @@ namespace ArcTel
 			std::vector<FDraw> D;
 			const float X = Left(Wide), Y = Top(), Sx = X + ScreenX, Sy = Y + ScreenY, Ft = Sy + HeadH, Fb = Sy + ScreenH;
 			const auto Rect = [&D](float Rx, float Ry, float W, float H, const FColor& C) { FDraw& R = D.emplace_back(); R.X = Rx; R.Y = Ry; R.W = W; R.H = H; R.C = C; };
-			Rect(0, 0, Wide, 1080.f, Hex(0x0A0610, 0.55f * Slide));
+			Rect(0, 0, Wide, 1080.f, Hex(0x0A0610, (0.55f + 0.43f * Gloom) * Slide));
 			Rect(Sx, Sy, ScreenW, ScreenH, Paper);
 			// tout ce qui dépasse du fil est coupé ; une ligne de texte à cheval passe sous le bandeau ou sous le bord du téléphone
 			const auto Put = [&](FDraw E, float Oy)
@@ -320,9 +340,17 @@ namespace ArcTel
 			{
 				const FLaid& L = Laid[size_t(Order[i])];
 				const float Oy = Ft + float(Tops[i] - At);
-				if (Oy > Fb || Oy + L.Height < Ft) continue;
-				for (const FDraw& E : L.All) Put(E, Oy);
+				const float High = Tall(i);
+				if (Oy > Fb || Oy + High < Ft || High < 1.f) continue;
 				const FPost& P = Book.Posts[size_t(Order[i])];
+				if (Fold[i] < 1.f) for (const FDraw& E : L.All) Put(E, Oy);
+				if (Fold[i] > 0.f)
+				{
+					// il s'efface tout seul, puis la place se referme
+					FDraw V; V.W = ScreenW; V.H = High; V.C = Paper; V.C.A = std::min(1.f, Fold[i]);
+					Put(V, Oy);
+				}
+				if (P.Dark >= 0) continue;
 				const bool bLiked = Liked.count(P.Id) > 0;
 				const float Size = 40.f * (int(i) == Look && bLiked ? 1.f + 0.45f * std::sin(Beat * 3.14159f) : 1.f);
 				FDraw H; H.What = FDraw::Image; H.S = bLiked ? "coeur_plein.png" : "coeur.png"; H.X = 36.f - Size / 2; H.Y = L.Heart + 28.f - Size / 2; H.W = H.H = Size;
@@ -339,11 +367,13 @@ namespace ArcTel
 			// les touches, à côté : jamais sur le fil
 			const float Kx = X + PhoneW + 70.f;
 			const char* const Keys[3][3] = { { "Stick", "Molette", "Défiler" }, { "A", "Espace", "J'aime" }, { "B", "Échap", "Ranger" } };
-			for (int i = 0; i < 3; ++i)
+			for (int i = 0; i < 3 && Gloom < 0.9f; ++i)
 			{
 				const float Ky = Y + PhoneH - 210.f + 58.f * float(i);
 				FDraw& K = D.emplace_back(); K.What = FDraw::Key; K.S = Keys[i][bPad ? 0 : 1]; K.X = Kx; K.Y = Ky; K.H = 1.f;
-				Say(Keys[i][2], Kx + 52.f, Ky, 28.f, Paper, 0.f, true);
+				FColor Tint = Paper;
+				Tint.A = 1.f - Gloom;
+				Say(Keys[i][2], Kx + 52.f, Ky, 28.f, Tint, 0.f, true);
 			}
 			return D;
 		}
@@ -362,6 +392,14 @@ namespace ArcTel
 			FLaid L;
 			const auto Add = [&L](FDraw::EWhat What, float X, float Y, float W, float H, const FColor& C, const std::string& S, float Align) { FDraw& D = L.All.emplace_back(); D.What = What; D.X = X; D.Y = Y; D.W = W; D.H = H; D.C = C; D.S = S; D.Align = Align; };
 			const float Wide = ScreenW - 2 * Edge;
+			if (P.Dark >= 0)
+			{
+				// pas de nom, pas de coeur, pas un mot
+				L.Height = 76.f + ScreenW + 90.f;
+				Add(FDraw::Rect, 0, 0, ScreenW, L.Height, Hex(0x050407), "", 0.f);
+				Add(FDraw::Image, 0, 76.f, ScreenW, ScreenW, White, P.Photo + ".jpg", 0.f);
+				return L;
+			}
 			Add(FDraw::Image, Edge, 10.f, 56.f, 56.f, White, FaceOf(P.Who), 0.f);
 			Add(FDraw::Text, Edge + 70.f, 38.f, Wide - 70.f, NamePx, Ink, P.Who, 0.f);
 			if (P.bAd)
@@ -425,46 +463,124 @@ namespace ArcTel
 		{
 			int First = 0;
 			for (size_t i = 0; i < Tops.size() && Tops[i] <= At; ++i) First = int(i);
-			const double In = Tops.empty() ? 0.0 : (At - Tops[size_t(First)]) / std::max(1.0, double(Laid[size_t(Order[size_t(First)])].Height));
+			const double In = Tops.empty() ? 0.0 : (At - Tops[size_t(First)]) / std::max(1.0, double(Tall(size_t(First))));
 			Laid.clear();
 			for (const FPost& P : Book.Posts) Laid.push_back(Lay(P, Measure));
 			double Y = 0.0;
-			for (size_t i = 0; i < Order.size(); ++i) { Tops[i] = Y; Y += Laid[size_t(Order[i])].Height; }
-			if (!Tops.empty()) { At = Tops[size_t(First)] + In * Laid[size_t(Order[size_t(First)])].Height; Goal = -1.0; }
+			for (size_t i = 0; i < Order.size(); ++i) { Tops[i] = Y; Y += Tall(i); }
+			if (!Tops.empty()) { At = Tops[size_t(First)] + In * Tall(size_t(First)); Goal = -1.0; }
 			Key = InKey;
 			Fill();
 		}
+		/** Sa hauteur : zéro quand la place s'est refermée. Fold : 0 à 1, il s'efface ; 1 à 2, elle se referme. */
+		float Tall(size_t i) const { return Laid[size_t(Order[i])].Height * (Fold[i] <= 1.f ? 1.f : std::max(0.f, 2.f - Fold[i])); }
+		void Restack(size_t From) { for (size_t i = From + 1; i < Order.size(); ++i) Tops[i] = Tops[i - 1] + double(Tall(i - 1)); }
+
 		void Fill()
 		{
-			double End = Tops.empty() ? 0.0 : Tops.back() + Laid[size_t(Order.back())].Height;
-			while (End < std::max(At, Goal) + FeedH * 3.0)
+			// de peu d'avance : le noir doit pouvoir arriver bientôt
+			double End = Tops.empty() ? 0.0 : Tops.back() + double(Tall(Order.size() - 1));
+			while (End < std::max(At, Goal) + FeedH * 2.5)
 			{
-				const auto Show = [this, &End](int P) { Order.push_back(P); Tops.push_back(End); End += Laid[size_t(P)].Height; };
-				std::vector<int> Pack = Shuffled(false);
+				const int P = Following();
+				Order.push_back(P); Tops.push_back(End); Fold.push_back(0.f);
+				End += double(Laid[size_t(P)].Height);
+			}
+		}
+		/** La prochaine publication : le noir s'il est là, une pub de temps en temps, sinon la suite du paquet mélangé. */
+		int Following()
+		{
+			if (!Run.empty())
+			{
+				const int R = Run.front();
+				Run.erase(Run.begin());
+				if (R >= 0) return Real + R;
+			}
+			else if (Gap <= 0)
+			{
+				Gap = AdMin + int(Random() % size_t(AdMax - AdMin + 1));
+				if (Ads.empty()) Ads = Shuffled(true); // toutes les pubs passent avant de revenir
+				if (!Ads.empty()) { const int A = Ads.back(); Ads.pop_back(); return A; }
+			}
+			if (Pack.empty())
+			{
+				Pack = Shuffled(false);
 				if (Pack.empty()) Pack = Shuffled(true); // rien que des pubs
 				// jamais deux fois la même de suite
-				if (!Order.empty() && Pack.size() > 1 && Pack[0] == Order.back()) std::swap(Pack[0], Pack[1 + Random() % (Pack.size() - 1)]);
-				for (const int P : Pack)
+				if (!Order.empty() && Pack.size() > 1 && Pack.back() == Order.back()) std::swap(Pack.back(), Pack[Random() % (Pack.size() - 1)]);
+			}
+			const int P = Pack.back();
+			Pack.pop_back();
+			if (!Book.Posts[size_t(P)].bAd) --Gap;
+			return P;
+		}
+
+		/** Le noir arrive. N : une publication ordinaire ; un chiffre : noir_<n>. À chaque degré il prend plus de place, puis tout redevient normal d'un coup. */
+		void Summon(int Stage)
+		{
+			static const char* const Runs[DarkStages] = { "0", "0NN0", "0N1N0N01", "0N1N011N0202", "0N1N0N10230300", "0N1N01202330034400000005" };
+			Run.clear();
+			for (const char* C = Runs[Stage]; *C; ++C) Run.push_back(*C == 'N' ? -1 : int(*C - '0'));
+			Current = Stage;
+		}
+		void Fear(float Dt)
+		{
+			// on compte le temps passé à défiler, pas le téléphone oublié sur une table
+			Idle = std::fabs(At - Was) > 1.0 ? 0.f : Idle + Dt;
+			Was = At;
+			if (Idle < 12.f) Spent += Dt;
+			if (!Run.empty()) Next = std::max(Next, Spent + DarkRestMin); // après, toujours un répit
+			if (Run.empty() && Spent >= Next)
+			{
+				Summon(std::min({ Seen, int(Spent / DarkDeeper), DarkStages - 1 }));
+				++Seen;
+				Next = Spent + std::max(DarkRestMin, DarkRest * std::exp(-Spent / 600.f)) * (0.8f + 0.4f * float(Random() % 100) / 100.f);
+			}
+			const int Look = Looked();
+			const bool bDark = IsDark(Look) && Fold[size_t(Look)] < 1.f;
+			// autour du téléphone aussi, il fait plus sombre
+			const float Aim = bDark ? float(Current) / float(DarkStages - 1) : 0.f;
+			Gloom += (Aim - Gloom) * (1.f - std::exp(-Dt * (Aim > Gloom ? 1.1f : 5.f)));
+			if (bDark && Current == DarkStages - 1 && Order[size_t(Look)] == Real + DarkPictures - 1) { if ((Stare += Dt) > 1.5f && !bWas) bDeep = bWas = true; }
+			else if (!bDark) { Stare = 0.f; bWas = false; }
+			// de temps en temps, il s'efface pendant qu'on le regarde
+			if (Look != Eyed) { Eyed = Look; bFades = bDark && Current >= 1 && Current < DarkStages - 1 && Random() % 100 < 45; Held = 0.f; }
+			if (bFades && bDark && (Held += Dt) > 1.4f && Fold[size_t(Look)] <= 0.f) Fold[size_t(Look)] = 0.001f;
+			size_t First = Order.size();
+			for (size_t i = Order.size(); i-- > 0;)
+			{
+				if (Tops[i] < At - FeedH * 6.0) break;
+				if (Fold[i] > 0.f && Fold[i] < 2.f) { Fold[i] = std::min(2.f, Fold[i] + Dt * (Fold[i] < 1.f ? 0.9f : 2.2f)); First = i; }
+				// une fois passé, il n'a jamais été là
+				else if (Fold[i] <= 0.f && IsDark(int(i)) && Tops[i] + double(Tall(i)) < At - 40.0)
 				{
-					Show(P);
-					if (Book.Posts[size_t(P)].bAd || --Gap > 0) continue;
-					Gap = AdMin + int(Random() % size_t(AdMax - AdMin + 1));
-					if (Ads.empty()) Ads = Shuffled(true); // toutes les pubs passent avant de revenir
-					if (!Ads.empty()) { Show(Ads.back()); Ads.pop_back(); }
+					const double Gone = double(Tall(i));
+					Fold[i] = 2.f;
+					At -= Gone; Was -= Gone;
+					if (Goal >= 0.0) Goal = std::max(0.0, Goal - Gone);
+					First = i;
+					Restack(i);
 				}
 			}
+			if (First < Order.size()) Restack(First);
 		}
 		std::vector<int> Shuffled(bool bAds)
 		{
-			std::vector<int> Pack;
-			for (size_t i = 0; i < Book.Posts.size(); ++i) if (Book.Posts[i].bAd == bAds) Pack.push_back(int(i));
-			for (size_t i = Pack.size(); i > 1; --i) std::swap(Pack[i - 1], Pack[Random() % i]);
-			return Pack;
+			std::vector<int> Mixed;
+			for (size_t i = 0; i < size_t(Real); ++i) if (Book.Posts[i].bAd == bAds) Mixed.push_back(int(i));
+			for (size_t i = Mixed.size(); i > 1; --i) std::swap(Mixed[i - 1], Mixed[Random() % i]);
+			return Mixed;
 		}
 		size_t Random() { Seed ^= Seed << 13; Seed ^= Seed >> 17; Seed ^= Seed << 5; return size_t(Seed); }
 
 		FBook Book;
 		std::vector<int> Order;
+		std::vector<float> Fold; // une par passage, voir Tall
+		std::vector<int> Pack, Run; // la suite du paquet ; ce que le noir a encore à montrer
+		int Real = 0, Seen = 0, Current = 0, Eyed = -1;
+		float Spent = 0.f, Idle = 0.f, Next = DarkFirst, Gloom = 0.f, Stare = 0.f, Held = 0.f;
+		double Was = 0.0;
+		bool bDeep = false, bWas = false, bFades = false;
 		std::vector<int> Ads; // celles qui n'ont pas encore passé
 		int Gap = AdMin;
 		std::vector<double> Tops;

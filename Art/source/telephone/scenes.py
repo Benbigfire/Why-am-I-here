@@ -415,6 +415,32 @@ def fonds():
     d.ellipse((470, 150, 580, 260), fill='#ffe9b0', outline='#17121f', width=4); d.ellipse((500, 185, 520, 205), fill='#e8cf90'); d.ellipse((535, 215, 550, 230), fill='#e8cf90'); im.save(SORTIE + '/fond_etoiles.jpg', quality=88, subsampling=0); print('OK etoiles')
 
 
+def noir():
+    """le carré noir qui revient quand on défile trop longtemps : noir_0 (rien) à noir_5. Ne rien expliquer : une forme, des vestiges, jamais d'objet reconnaissable"""
+    import numpy as np; from PIL import ImageFilter
+    g = np.random.default_rng(3); yy, xx = np.mgrid[0:T, 0:T] / T - .5; bord = np.clip(1.15 - 1.5 * np.hypot(xx, yy), 0, 1)[..., None]
+    def sombre(nom, im, force):
+        a = np.asarray(im.filter(ImageFilter.GaussianBlur(2.2)).convert('L')).astype('f4')[..., None] / 255 if im else np.zeros((T, T, 1), 'f4')
+        a = a * force * bord + .018 + g.normal(0, .006, (T, T, 1)); Image.fromarray((np.clip(a * np.array([.86, .88, 1.]), 0, 1) * 255).astype('u1')).save('%s/%s.jpg' % (SORTIE, nom), quality=93, subsampling=0); print('OK', nom, flush=True)
+    sombre('noir_0', None, 0)
+    def forme(y, x=0.):
+        """quelqu'un, ou pas : grand, sans visage"""
+        n = mat('#000000', 1.); tour([(0, 0), (.36, 0), (.30, .7), (.25, 1.3), (.30, 1.72), (.24, 1.86), (.10, 1.95), (.09, 2.02), (0, 2.02)], n, c=(x, y, 0)); boule((x + .03, y, 2.20), (.17, .17, .22), n, rot=(0, 9, 0))
+        for s in (-1, 1): tube([(x + s * .27, y, 1.74), (x + s * .36, y - .03, 1.2), (x + s * .31, y - .05, .62)], .065, n)
+    def vestiges():
+        p = mat('#77727c', .95)
+        for x, y, h, r in ((-2.1, 3.2, 3.4, 0), (-1.25, 5.4, 2.0, 5), (1.45, 5.2, 3.9, 0), (2.3, 3.0, 1.5, -7), (.3, 9, 3.0, 0), (-3.1, 8, 4.2, 3), (3.4, 8.5, 2.6, 0)):
+            tour([(0, 0), (.42, 0), (.42, .16), (.30, .24), (.27, h), (.20, h + .10), (0, h - .05)], p, c=(x, y, 0), rot=(r, r, 0), seg=14); boite((x, y, .05), (1.0, 1.0, .2), p, rot=(0, 0, 9 * x))
+        boite((1.0, 5.2, 4.05), (1.5, .6, .34), p, rot=(0, 7, 0)); tour([(0, 0), (.27, 0), (.27, 1.7), (0, 1.8)], p, c=(-.9, 2.6, .27), rot=(90, 0, 62), seg=14)
+        for i in range(12): boite((g.uniform(-3, 3), g.uniform(1.5, 7), .08), tuple(g.uniform(.12, .42, 3)), p, rot=tuple(g.uniform(0, 90, 3)))
+    # (vestiges, forme en y, x, force)
+    for i, v, y, x, f in ((1, 0, 7.5, .5, .20), (2, 1, 7.0, .45, .34), (3, 1, None, 0, .46), (4, 1, 3.2, .35, .46), (5, 1, -1.9, .1, .42)):
+        neuf(); fond((.5, .5, .6), .10); sol('#4b4852'); boite((0, 16, 6), (60, .2, 40), mat('#8c8a99', 1., .20), biseau=0)
+        if v: vestiges()
+        if y is not None: forme(y, x)
+        camera((0, -5.5, 1.35), (0, 0, 1.55), 40); lampe((-3, 12, 7), (0, 3, 0), 900, 4., '#cfd6ff'); s = '%s/noir_%d.png' % (TMP, i); w = int(T * Q); rend(s, w, w, N, encre=False); sombre('noir_%d' % i, Image.open(s).convert('RGB').resize((T, T), Image.LANCZOS), f)
+
+
 def rond(im, t=112, bord=6):
     """une pastille cernée d'encre"""
     g = t * 4; m = Image.new('L', (g, g)); d = ImageDraw.Draw(m); d.ellipse((0, 0, g - 1, g - 1), fill=255); o = Image.new('RGBA', (g, g), '#17121f')
@@ -429,4 +455,4 @@ def avatars():
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds'): globals()[n]()
+    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds', 'noir'): globals()[n]()

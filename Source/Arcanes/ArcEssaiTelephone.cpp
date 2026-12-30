@@ -60,21 +60,33 @@ void AArcEssaiAth::Phone(AArcPlayerController* PC, AArcHero* H)
 		Check(Phone->Edit().GetAt() > 30000.0 && Phone->Edit().NumShown() > 30, TEXT("ca ne finit pas"));
 		Check(Phone->NumPictures() < 20, FString::Printf(TEXT("peu d'images en memoire (%d)"), Phone->NumPictures()));
 		Photo(TEXT("3_plus_loin"));
-		Next(0.5);
+		// le dernier degré du carré noir : les premières publications sont déjà rangées, le noir arrive juste après
+		Phone->Edit().Haunt(ArcTel::DarkStages - 1);
+		for (int32 i = 0; i < 9; ++i) Phone->Edit().Wheel(1.f);
+		Next(2.5);
 		break;
 	case 8:
+	{
+		bool bDark = false;
+		for (int32 i = 0; i < Phone->Edit().NumShown(); ++i) bDark |= Phone->Edit().IsDark(i);
+		Check(bDark, TEXT("le carre noir est dans le fil"));
+		Photo(TEXT("4_noir"));
+		Next(0.5);
+		break;
+	}
+	case 9:
 		Phone->Close();
 		Check(!W->IsPaused() && !UArcTelephone::IsOpen(W) && Phone->NumPictures() == 0, TEXT("range : le jeu reprend, les images sont rendues"));
 		Next(2.0);
 		break;
-	case 9:
+	case 10:
 		Check(UArcSave::Read(Kept) && Kept.bPhone && Kept.PhoneLiked.Num() == 1, TEXT("il est dans la sauvegarde, avec ce qu'on a aime"));
 		Phone->Restore(nullptr);
 		Check(!Phone->Has(), TEXT("partie neuve : pas de telephone"));
 		Check(GM->ResumeRun(), TEXT("reprise de la partie"));
 		Next(2.0);
 		break;
-	case 10:
+	case 11:
 		Check(Phone->Has(), TEXT("la partie reprise s'en souvient"));
 		IFileManager::Get().Delete(*UArcSave::File());
 		IFileManager::Get().Delete(*UArcSave::Backup());

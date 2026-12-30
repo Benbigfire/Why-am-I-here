@@ -123,7 +123,16 @@ int main(int C, char** V)
 			const FPt In{ M.Vault.P.X + 230, M.Vault.P.Y };
 			Check(!M.Free(In.X, In.Y, 10), s, "la chambre forte fermee laisse passer");
 			M.Unseal(); Check(M.Free(In.X, In.Y, 60) && M.Free(M.Vault.P.X, M.Vault.P.Y, 78), s, "on n'entre pas dans la chambre forte ouverte");
-			for (const FPt& P : M.Safes) Check(M.Free(P.X - 160, P.Y, 45), s, "petit coffre inaccessible");
+			for (const FPt& P : M.Safes)
+			{
+				Check(M.Free(P.X - 160, P.Y, 45), s, "petit coffre inaccessible");
+				for (int i = -1; i <= 1; ++i) for (int j = -1; j <= 1; ++j) // la barrière est une boîte : elle s'arrête net aux deux bouts du mur
+				{
+					bool bIn = false;
+					for (const FWall& W : M.Inner) bIn |= W.A.X == W.B.X && std::fabs(P.X + 46 * i - W.A.X) < W.T && P.Y + 67 * j > std::fmin(W.A.Y, W.B.Y) && P.Y + 67 * j < std::fmax(W.A.Y, W.B.Y);
+					Check(bIn, s, "un petit coffre depasse de sa barriere : on peut monter dessus");
+				}
+			}
 			ArcVillage::FPlanner Again(M, 1); Check(Again.Linked(), s, "un recoin sans issue");
 		}
 		{	// à la banque, chacun a sa place : ni dans un meuble, ni dans son voisin, ni dans la camera

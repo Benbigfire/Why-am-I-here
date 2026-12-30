@@ -446,7 +446,8 @@ namespace ArcVillage
 				M.Safes.push_back(At(880, VaultD + 105.f * s));
 				In("western_casiers", 944, VaultD + 265.f * s, 180.f);
 			}
-			InWall(885, VaultD - 130, 885, VaultD + 130, 145, 50); BackBlock(VaultD - 395, VaultD + 395, 270, 22);
+			InWall(880, VaultD - 180, 880, VaultD + 180, 145, 55); // seul lui arrête les héros : il doit dépasser les coffres de tous les côtés
+			BackBlock(VaultD - 395, VaultD + 395, 270, 22);
 			In("western_casiers", 690, D0 + 30, Facing(0)); In("western_casiers", 690, D1 - 30, Facing(180)); InWall(630, D0 + 30, 750, D0 + 30, 270, 25); InWall(630, D1 - 30, 750, D1 - 30, 270, 25);
 			In("western_or", 885, VaultD - 380, 170); In("western_or", 885, VaultD + 380, 200); InPost(885, VaultD - 380, 50, 60); InPost(885, VaultD + 380, 50, 60);
 			In("western_tapis_rouge", 640, VaultD, 90.f, 0.7f);

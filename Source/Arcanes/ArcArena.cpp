@@ -12,6 +12,7 @@
 #include "ArcVillage.h"
 #include "ArcVillageCore.h"
 #include "ArcOuest.h"
+#include "ArcPassants.h"
 #include "ArcOuestCore.h"
 #include "ArcShop.h"
 #include "ArcCoffreFort.h"
@@ -24,6 +25,7 @@
 #include "ArcPickup.h"
 #include "ArcDeck.h"
 #include "ArcEncre.h"
+#include "ArcFaune.h"
 #include "ArcGameState.h"
 #include "ArcGens.h"
 #include "ArcSound.h"
@@ -617,7 +619,12 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
 	if (Th.Kind == 6) UArcGens::Village(this);
-	if (Th.Kind == 7) UArcOuest::Build(this);
+	if (Th.Kind == 7)
+	{
+		UArcOuest::Build(this);
+		UArcPassants::Build(this);
+		UArcFaune::Build(this);
+	}
 	BuildLighting();
 	SpawnWaters();
 	SpawnBreaks();

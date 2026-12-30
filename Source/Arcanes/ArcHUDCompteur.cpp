@@ -1,6 +1,8 @@
-// Ce qu'il reste à battre dans la vague, en pâte à modeler, sous la mini-carte.
+// Ce qu'il reste à battre dans la vague, en pâte à modeler, en haut à droite.
 #include "ArcHUD.h"
 #include "ArcGameState.h"
+#include "Engine/Canvas.h"
+#include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 
 namespace
@@ -9,10 +11,22 @@ namespace
 	const FLinearColor CompteurGreen = FLinearColor::FromSRGBColor(FColor(0x8F, 0xC2, 0x3C));
 }
 
+void AArcHUD::DrawCount(bool bSample)
+{
+	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
+	if (!G || (!bSample && G->Phase != EArcPhase::Fight && G->Phase != EArcPhase::Boss)) return;
+	const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Carte));
+	const int32 Most = WaveMost, Last = WaveLeft;
+	bCountSample = bSample;
+	DrawEnemyCount(*G, Canvas->ClipX - 10.f * U, 10.f * U);
+	bCountSample = false;
+	if (bSample) { WaveMost = Most; WaveLeft = Last; } // l'exemple ne compte pas dans la vague
+}
+
 void AArcHUD::DrawEnemyCount(const AArcGameState& G, float Right, float Top)
 {
 	const double Real = FPlatformTime::Seconds();
-	const int32 Left = G.EnemiesLeft;
+	const int32 Left = bCountSample && G.EnemiesLeft <= 0 ? 8 : G.EnemiesLeft;
 	if (WaveRound != G.Round) { WaveRound = G.Round; WaveMost = 0; }
 	WaveMost = FMath::Max(WaveMost, Left); // les renforts comptent aussi
 	if (Left < WaveLeft) WavePop = Real;

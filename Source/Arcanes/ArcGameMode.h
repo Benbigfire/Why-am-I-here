@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "ArcCarteCore.h"
 #include "ArcMonster.h"
 #include "ArcSave.h"
 #include "ArcGameMode.generated.h"
@@ -40,12 +41,17 @@ public:
 	bool SavedInWest() const { return SavedFloor() > 0 && bKeptWest; }
 	/** Ou entre la tour et le désert. */
 	bool SavedBetween() const { return SavedFloor() > 0 && bKeptBetween; }
+	/** La carte de l'Ouest : ce que le héros a vu, et les lieux secrets qu'il a trouvés. */
+	const ArcCarte::FSeen& SeenInWest() const { return WestSeen; }
+	const std::vector<std::string>& SecretsFound() const { return WestFound; }
 	/** Conversations déjà entendues dans cette partie (ArcParole.h). */
 	bool HasHeard(FName Talk) const { return Heard.Contains(Talk); }
 	/** Celle-ci l'est : la partie s'en souvient, et se sauvegarde si l'on est sur la grande carte. */
 	void Hear(FName Talk);
 	/** Ce camp de la grande carte (« desert.1 ») est-il nettoyé ? Et : il revient, pour une quête. */
 	bool IsCampCleared(const FString& Id) const;
+	/** Ce reste de pâte (sa place dans ArcPate::Restes) est-il déjà brisé ? */
+	bool IsClayGone(int32 Spot);
 	void ReopenCamp(const FString& Id);
 	/** Quelque chose a changé sur la grande carte : à sauvegarder tout de suite. */
 	void KeepWest();
@@ -164,12 +170,16 @@ private:
 	void StreamDistils(const FVector& At, bool bLeave = false);
 	/** Les cellules proches (ArcPrison.h). */
 	void StreamJails(const FVector& At, bool bLeave = false);
+	/** Les trappes proches (ArcTrappe.h). */
+	void StreamTraps(const FVector& At, bool bLeave = false);
 	void CampCleared(const ArcMap::FCamp& Camp);
 public:
 	/** Grande carte : ce pont vient d'être construit (sa place dans FMap::Passages). On y passe, et la sauvegarde le retient. */
 	void OpenWestPassage(int32 Index);
 	/** Grande carte : le héros vient d'ouvrir cette cellule (sa place dans FMap::Jails). */
 	void OpenJail(int32 Index);
+	/** Grande carte : le héros a trouvé cette trappe (sa place dans FMap::Cellars). */
+	void KeepTrap(int32 Index);
 	/** Grande carte : le héros prend la route du village. Le village mène au train, et le train ramène ici. */
 	void TakeTrail();
 private:
@@ -254,14 +264,17 @@ private:
 	TArray<FArcWestCamp> WestCamps;
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
 	TWeakObjectPtr<class AArcEtabli> WestBench; // l'établi de la grand-place (ArcTable.h)
-	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestClay; // restes de pâte, par leur place dans ArcPate::Restes (ArcGameModePate.cpp)
+	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestClay; // restes de pâte, par leur place dans FMap::Clays (ArcGameModePate.cpp)
 	TMap<int32, TWeakObjectPtr<class AArcOuvrage>> WestWorks; // tas et ponts, par leur place dans ArcPate::Works
 	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks
 	TMap<int32, TWeakObjectPtr<class AArcPrison>> WestJails; // par leur place dans FMap::Jails
+	TMap<int32, TWeakObjectPtr<class AArcTrappe>> WestTraps; // par leur place dans FMap::Cellars
 	TMap<int32, TWeakObjectPtr<class AArcDistillerie>> WestDistils; // par leur place dans FMap::Distils
 	TArray<FName> Heard; // aussi quand on est dans la tour
+	ArcCarte::FSeen WestSeen;           // sa carte de l'Ouest, aussi quand on est dans la tour
+	std::vector<std::string> WestFound; // lieux secrets trouvés
 	bool bByTrail = false;             // parti de la grande carte par la route : après le train, on y revient
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
 	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros

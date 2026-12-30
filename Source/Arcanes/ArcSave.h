@@ -65,6 +65,8 @@ struct FArcForged
 
 	UPROPERTY() FName Form; // epee, pioche...
 	UPROPERTY() TArray<FArcForgedPiece> Pieces;
+	/** Une vraie arme, trouvée : sa forme suffit, Pieces est vide. */
+	UPROPERTY() bool bFound = false;
 };
 
 USTRUCT()
@@ -98,6 +100,8 @@ struct FArcSavedRun
 	// ----- Ses armes fabriquées (ArcForge.h) -----
 	UPROPERTY() TArray<FArcForged> Forged;
 	UPROPERTY() int32 ForgedInHand = INDEX_NONE;
+	/** Les vraies armes déjà prises dans les bâtiments, par leur forme : elles n'y sont plus. */
+	UPROPERTY() TArray<FName> FoundArms;
 
 	// ----- Son score -----
 	UPROPERTY() float Damage = 0.f;
@@ -109,6 +113,9 @@ struct FArcSavedRun
 	/** Quartier où l'on reprend. Vide : dans la tour. Floor reste l'étage où la tour reprendrait. */
 	UPROPERTY() FName Place;
 	UPROPERTY() TArray<FArcSavedQuarter> Quarters;
+	/** Sa carte : les cases déjà vues, et les lieux secrets trouvés (ArcCarteCore.h). */
+	UPROPERTY() TArray<int32> Seen;
+	UPROPERTY() TArray<FName> Secrets;
 
 	/** Sorts déjà revenus depuis l'entremonde ; -1 : il n'y est pas passé, il les a tous. Place « entremonde » : on y reprend. */
 	UPROPERTY() int32 Awake = -1;

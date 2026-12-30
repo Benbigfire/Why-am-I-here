@@ -1,15 +1,18 @@
 // La vie de la grande carte, sans dépendance à Unreal (Outils/VerifPassants la vérifie avec exactement le même code) :
 //   - la banque des habitants, où les quêtes peuvent piocher ;
-//   - les passants : ils flânent, s'arrêtent, bavardent, saluent. Un coup les envoie rouler ; ils se relèvent toujours, puis s'éloignent en courant ;
+//   - les passants : ils suivent les chemins (ArcCheminCore.h), entrent chez les gens, vont prier à l'église, fleurissent une tombe et rentrent chez eux ;
+//     ils bavardent, saluent. Un coup les envoie rouler ; ils se relèvent toujours, puis s'éloignent en courant ;
 //   - les vautours, posés ou en rond dans le ciel ; les bousiers et les lézards au sol.
 // Ils suivent le plan de la carte (FMap::Free, LineFree, FloorAt), quel qu'il soit. Affichage : ArcPassants et ArcFaune.
 #pragma once
 
+#include "ArcCheminCore.h"
 #include "ArcMapCore.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 namespace ArcPassant
 {
@@ -39,7 +42,15 @@ namespace ArcPassant
 		{ "barman", "citoyen_barman", "Le barman", true, 1.f, 0.f },
 		{ "sherif", "sherif", "Le shérif", true, 1.f, 0.f },
 		{ "adjoint", "sherif_adjoint", "L'adjoint", true, 1.f, 0.f },
-		{ "mineur", "citoyen_mineur", "Le chercheur d'or", true, 1.f, 0.f } };
+		{ "mineur", "citoyen_mineur", "Le chercheur d'or", true, 1.f, 0.f },
+		{ "pianiste", "citoyen_pianiste", "Le pianiste", true, 1.f, 0.f },
+		{ "pretre", "citoyen_pretre", "Le prêtre", true, 1.f, 0.f },
+		{ "mineur_roche", "citoyen_mineur", "Le tailleur de pierre", true, 0.96f, 0.f },
+		{ "mineur_paroi", "citoyen_mineur", "Le grimpeur", true, 0.9f, 0.f },
+		{ "mineur_wagonnet", "citoyen_mineur", "Le pousseur de wagonnet", true, 1.04f, 0.f },
+		{ "mineur_grotte", "citoyen_mineur", "Le mineur de la grotte", true, 1.f, 0.f },
+		{ "pecheur", "citoyen_fermier", "Le pêcheur", true, 1.f, 0.f },
+		{ "riviere_marchande", "citoyenne_vachere", "La marchande", true, 1.f, 0.f } };
 	constexpr int NumKinds = int(sizeof(Bank) / sizeof(Bank[0]));
 	constexpr int Strollers = 8;        // les premiers de la banque : les passants, un de chaque à la fois
 	inline const FKind* Find(const char* Id)
@@ -53,7 +64,7 @@ namespace ArcPassant
 	constexpr float Far = 4600.f;       // plus loin du héros, il est replacé
 	constexpr float NewNear = 2300.f, NewFar = 3900.f; // où il réapparaît, hors de l'image
 	constexpr float RunPace = 380.f;
-	constexpr float CampGap = 900.f;    // il ne passe pas chez les bandits
+	constexpr float CampGap = ArcChemin::CampGap;
 	constexpr float Gravity = 1500.f;
 	constexpr float FlingFlat = 490.f, FlingUp = 540.f; // « revoler un petit peu » : un mètre de haut, trois ou quatre de long
 	constexpr float SpinSpeed = 560.f;  // culbute, en degrés par seconde
@@ -61,7 +72,10 @@ namespace ArcPassant
 	constexpr float DownTime = 0.9f, RiseTime = 0.5f, ScaredTime = 3.f;
 	constexpr float HitAgain = 0.25f;   // en l'air, il peut être repris de volée après ce temps
 	constexpr float WaveTime = 1.8f, ChatTime = 5.f;
-	constexpr float GreetReach = 330.f, GreetAgain = 22.f;
+	constexpr float GreetReach = 330.f, GreetAgain = 22.f, GreetStop = 3.6f; // GreetStop : il attend un peu, on a le temps de lui parler
+	constexpr float ErrandFar = 3600.f; // un but n'est pas plus loin que cela
+	constexpr float SlipTime = 0.7f;    // se glisser sur un banc
+	constexpr float LayTime = 1.7f;     // les fleurs touchent la tombe
 
 	struct FRng
 	{
@@ -89,15 +103,60 @@ namespace ArcPassant
 		}
 		return std::min(Best, Strollers);
 	}
+	// ----- Les courses d'un passant -----
+	enum class EErrand { Rien, Promenade, Maison, Priere, Tombe };
+	/** Ce que tous les passants partagent : la carte, ses chemins, et les places déjà prises. */
+	struct FTown
+	{
+		const FMap* M = nullptr;
+		ArcChemin::FPaths Paths;
+		std::vector<int> Taken;         // par place de FMap::Places : combien y vont ou y sont
+		int Budget = 1;                 // recherches de chemin permises à cette image
+		/** Vrai si tout a été recalculé. */
+		bool Update(const FMap& Map)
+		{
+			M = &Map;
+			if (Taken.size() != Map.Places.size()) Taken.assign(Map.Places.size(), 0);
+			if (!Paths.IsStale(Map)) return false;
+			Paths.Build(Map);
+			return true;
+		}
+		bool IsFree(int Place, ArcMap::EPlace Kind) const { return Taken[size_t(Place)] == 0 && M->Places[size_t(Place)].Kind == Kind && !ArcChemin::NearCamp(*M, M->Places[size_t(Place)].From.X, M->Places[size_t(Place)].From.Y); }
+		/** Un passant peut-il y entrer ? Ni porte barrée, ni bandits, ni prison. */
+		bool Visits(int House) const
+		{
+			const ArcMap::FHouse& H = M->Houses[size_t(House)];
+			if (H.Passage >= 0 || !H.Front[0]) return false; // une cave non plus
+			for (const ArcMap::FCamp& C : M->Camps) if (ArcOuest::Gap(H, C.P.X, C.P.Y) <= 0.f) return false;
+			return true;
+		}
+	};
+
+	/** Une place à occuper d'avance, près du héros : il y a toujours quelqu'un qui prie, et quelqu'un au cimetière. -1 : rien à faire. */
+	constexpr int Prayers = 2, Mourners = 1;
+	inline int Vacant(const FTown& Town, FRng& Rng, float HeroX, float HeroY)
+	{
+		const FMap& M = *Town.M;
+		int Now[2] = {}, Best = -1; float Most = 0;
+		for (size_t k = 0; k < M.Places.size(); ++k) Now[M.Places[k].Kind == ArcMap::EPlace::Tombe] += Town.Taken[k];
+		for (size_t k = 0; k < M.Places.size(); ++k)
+		{
+			const bool bGrave = M.Places[k].Kind == ArcMap::EPlace::Tombe; const float D = std::hypot(M.Places[k].P.X - HeroX, M.Places[k].P.Y - HeroY);
+			if (Now[bGrave] >= (bGrave ? Mourners : Prayers) || D > NewFar || D < 500.f || !Town.IsFree(int(k), M.Places[k].Kind)) continue;
+			const float S = 0.1f + Rng.F(); if (S > Most) { Most = S; Best = int(k); }
+		}
+		return Best;
+	}
+
 	/** Un passant peut-il se promener là ? */
 	inline bool Welcome(const FMap& M, float X, float Y)
 	{
 		if (!M.Free(X, Y, Body + 25.f) || CrowdAt(M, X, Y) == 0) return false;
-		for (const ArcMap::FCamp& C : M.Camps) if (std::hypot(C.P.X - X, C.P.Y - Y) < CampGap) return false;
-		return true;
+		return !ArcChemin::NearCamp(M, X, Y);
 	}
 
-	enum class EMood { Stroll, Rest, Flee, Fly, Down, Rise };
+	/** Slip : il gagne sa place ; Busy : il y est ; Leave : il s'en relève. */
+	enum class EMood { Stroll, Rest, Flee, Fly, Down, Rise, Slip, Busy, Leave };
 
 	struct FWalker
 	{
@@ -117,12 +176,31 @@ namespace ArcPassant
 		bool bFace = false;
 		float Greeted = 99;                 // depuis le dernier salut au héros
 		FPt Goal;
+		EErrand Errand = EErrand::Rien;
+		std::vector<FPt> Way;               // le chemin qu'il suit ; WayAt : le point vers lequel il marche
+		size_t WayAt = 0;
+		int Spot = -1;                      // sa place dans FMap::Places
+		float Stay = 0;                     // combien de temps il restera
+		float Stuck = 0, Glide = 0;
+		bool bMourned = false;              // il sort du cimetière : il rentre chez lui
+		bool bListen = false;               // le héros lui parle
 
 		bool OnFeet() const { return Mood == EMood::Stroll || Mood == EMood::Rest || Mood == EMood::Flee; }
+		bool AtPlace() const { return Mood == EMood::Slip || Mood == EMood::Busy || Mood == EMood::Leave; }
+		/** Dans ses mains : un bouquet, tant qu'il ne l'a pas posé. */
+		bool HasFlowers() const { return Errand == EErrand::Tombe && (Mood == EMood::Stroll || Mood == EMood::Rest || Mood == EMood::Slip || (Mood == EMood::Busy && T < LayTime)); }
+		void Drop(FTown* Town)
+		{
+			if (Spot >= 0 && Town && size_t(Spot) < Town->Taken.size()) Town->Taken[size_t(Spot)] = 0;
+			Spot = -1; Errand = EErrand::Rien; Way.clear(); WayAt = 0;
+		}
 		void Go(EMood To) { Mood = To; T = 0; }
 
-		void Place(const FMap& M, float InX, float InY)
+		void Place(FTown& Town, float InX, float InY)
 		{
+			const FMap& M = *Town.M;
+			Drop(&Town);
+			bMourned = bListen = false; Stuck = 0;
 			X = InX; Y = InY; Z = M.FloorAt(X, Y);
 			VX = VY = VZ = Tumble = Limp = Speed = Chat = 0;
 			Wave = 9; bFace = false;
@@ -130,6 +208,79 @@ namespace ArcPassant
 			Pause(Rng.R(0.1f, 1.5f));
 		}
 		void Pause(float Time) { Length = Time; bFace = false; Go(EMood::Rest); }
+
+		/** Déjà à cette place, comme s'il y était depuis un moment. */
+		void Seat(FTown& Town, int Where)
+		{
+			const ArcMap::FPlace& P = Town.M->Places[size_t(Where)];
+			Place(Town, P.From.X, P.From.Y);
+			Spot = Where; Town.Taken[size_t(Where)] = 1;
+			Errand = P.Kind == ArcMap::EPlace::Tombe ? EErrand::Tombe : EErrand::Priere;
+			X = P.P.X; Y = P.P.Y; Z = Town.M->FloorAt(X, Y) + P.Rise; Yaw = Wrap(P.Yaw);
+			Stay = Rng.R(12, 26);
+			Go(EMood::Busy);
+			T = LayTime + Rng.R(0.5f, 6.f);
+		}
+
+		bool Follow(FTown& Town, FPt To, EErrand What)
+		{
+			if (Town.Budget <= 0) return false;
+			--Town.Budget;
+			if (!Town.Paths.Find(*Town.M, { X, Y }, To, Body, Way)) { Way.clear(); return false; }
+			WayAt = 0; Goal = Way[0]; Errand = What; Stuck = 0; bFace = false;
+			Go(EMood::Stroll);
+			return true;
+		}
+		/** Choisit où aller. Faux : rien trouvé cette fois-ci. */
+		bool Plan(FTown& Town)
+		{
+			const FMap& M = *Town.M;
+			if (Town.Budget <= 0) return false;
+			const float Pick1 = Rng.F();
+			if (!bMourned && Pick1 < 0.45f)
+			{
+				const ArcMap::EPlace Kind = Pick1 < 0.22f ? ArcMap::EPlace::Tombe : ArcMap::EPlace::Priere;
+				int Best = -1; float BestD = ErrandFar;
+				for (int k = 0; k < int(M.Places.size()); ++k)
+				{
+					const float D = std::hypot(M.Places[size_t(k)].From.X - X, M.Places[size_t(k)].From.Y - Y) * Rng.R(0.7f, 1.3f);
+					if (D < BestD && Town.IsFree(k, Kind)) { Best = k; BestD = D; }
+				}
+				if (Best >= 0 && Follow(Town, M.Places[size_t(Best)].From, Kind == ArcMap::EPlace::Tombe ? EErrand::Tombe : EErrand::Priere)) { Spot = Best; Town.Taken[size_t(Best)] = 1; return true; }
+			}
+			if (bMourned || Pick1 < 0.75f)
+			{
+				// entrer quelque part ; après le cimetière, dans une maison
+				int Best = -1; float BestD = 1e9f;
+				const int Here = ArcChemin::HouseAt(M, X, Y);
+				for (int k = 0; k < int(M.Houses.size()); ++k)
+				{
+					const ArcMap::FHouse& H = M.Houses[size_t(k)];
+					const float D = std::hypot(H.Door.X - X, H.Door.Y - Y) * Rng.R(0.4f, 1.6f) * (bMourned && std::strcmp(H.Front, "western_maison") != 0 ? 3.f : 1.f);
+					if (k != Here && D < BestD && std::hypot(H.Door.X - X, H.Door.Y - Y) < ErrandFar && Town.Visits(k)) { Best = k; BestD = D; }
+				}
+				if (Best >= 0) for (int k = 0; k < 12; ++k)
+				{
+					const ArcMap::FHouse& H = M.Houses[size_t(Best)];
+					const FPt To = ArcOuest::At(H, Rng.R(-0.4f, 0.4f) * H.Wide, Rng.R(0.3f, 0.8f) * H.Deep);
+					if (!M.Free(To.X, To.Y, Body + 12.f) || !Town.Paths.IsOpen(To.X, To.Y)) continue;
+					return Follow(Town, To, EErrand::Maison);
+				}
+			}
+			// flâner : un point d'une rue, plutôt devant lui
+			int Best = -1; float Most = -1e9f;
+			const std::vector<int>& Roads = Town.Paths.GetRoads();
+			for (int k = 0; k < 60 && !Roads.empty(); ++k)
+			{
+				const int I = Roads[size_t(Rng.F() * float(Roads.size() - 1))];
+				const FPt P = Town.Paths.Center(I); const float D = std::hypot(P.X - X, P.Y - Y);
+				if (D < 500.f || D > ErrandFar || CrowdAt(M, P.X, P.Y) == 0) continue;
+				const float Score = ((P.X - X) * std::cos(Yaw / 57.2957795f) + (P.Y - Y) * std::sin(Yaw / 57.2957795f)) / D * 0.6f - D / ErrandFar + Rng.F();
+				if (Score > Most) { Most = Score; Best = I; }
+			}
+			if (Best >= 0) { const FPt P = Town.Paths.Center(Best); if (Follow(Town, { P.X + Rng.R(-30, 30), P.Y + Rng.R(-30, 30) }, EErrand::Promenade)) return true; }
+			return false;
+		}
 
 		/** Un but en ligne droite, plutôt devant lui. AwayX, AwayY : ce qu'il fuit. */
 		bool Pick(const FMap& M, bool bAway, float AwayX, float AwayY)
@@ -148,9 +299,11 @@ namespace ArcPassant
 		}
 
 		/** Un coup le projette dans ce sens. Faux s'il vient déjà d'en prendre un. */
-		bool Fling(float DirX, float DirY, float Power = 1.f)
+		bool Fling(FTown& Town, float DirX, float DirY, float Power = 1.f)
 		{
 			if (Mood == EMood::Fly && T < HitAgain) return false;
+			if (AtPlace() && Spot >= 0) { const ArcMap::FPlace& P = Town.M->Places[size_t(Spot)]; X = P.From.X; Y = P.From.Y; } // hors du banc
+			Drop(&Town);
 			const float L = std::hypot(DirX, DirY);
 			const float A = L > 0.01f ? std::atan2(DirY, DirX) : Rng.R(-Pi, Pi);
 			const float K = Power * Rng.R(0.88f, 1.15f);
@@ -179,8 +332,16 @@ namespace ArcPassant
 		}
 
 		/** HeroX, HeroY : le héros. bDanger : on se bat. */
-		void Step(const FMap& M, float Dt, float HeroX, float HeroY, bool bDanger)
+		void Step(FTown& Town, float Dt, float HeroX, float HeroY, bool bDanger)
 		{
+			const FMap& M = *Town.M;
+			if (bListen && !bDanger && (Mood == EMood::Stroll || Mood == EMood::Rest || Mood == EMood::Busy))
+			{
+				// on lui parle : il s'arrête et nous regarde ; à sa place, il ne se lève pas
+				Speed = Toward(Speed, 0.f, 900.f * Dt); Chat = 0; Wave = 9; Greeted = 0;
+				if (Mood != EMood::Busy) Yaw = TurnTo(Yaw, Deg(std::atan2(HeroY - Y, HeroX - X)), 420.f * Dt);
+				return;
+			}
 			T += Dt; Wave += Dt; Greeted += Dt;
 			Chat = std::max(0.f, Chat - Dt);
 			const float Near = std::hypot(HeroX - X, HeroY - Y);
@@ -227,31 +388,62 @@ namespace ArcPassant
 				return;
 			}
 			case EMood::Flee:
-				if (!bDanger && T > Length) { Pause(1.2f); break; }
+				if (!bDanger && T > Length) { Way.clear(); Pause(1.2f); break; }
 				if (bDanger && Near > 1700.f) { Speed = Toward(Speed, 0.f, 1400.f * Dt); return; } // assez loin : il regarde en tremblant
 				Want = RunPace;
 				if (std::hypot(Goal.X - X, Goal.Y - Y) < 40.f && !Pick(M, true, HeroX, HeroY)) Want = 0.f;
 				break;
+			case EMood::Slip:
+			case EMood::Leave:
+			{
+				const ArcMap::FPlace& P = M.Places[size_t(Spot)];
+				Glide = std::min(1.f, Glide + Dt / (bDanger ? 0.35f : SlipTime));
+				const float K0 = Glide, K1 = K0 * K0 * (3 - 2 * K0), K = Mood == EMood::Slip ? K1 : 1.f - K1;
+				const FPt Off = Mood == EMood::Slip ? Goal : P.From; // il part de là où il est
+				X = Off.X + (P.P.X - Off.X) * K; Y = Off.Y + (P.P.Y - Off.Y) * K;
+				Z = M.FloorAt(X, Y) + P.Rise * K;
+				Speed = 0;
+				if (Mood == EMood::Slip) Yaw = TurnTo(Yaw, P.Yaw, 420.f * Dt);
+				if (K0 < 1.f) return;
+				if (Mood == EMood::Slip) { Yaw = Wrap(P.Yaw); Go(EMood::Busy); return; }
+				bMourned = Errand == EErrand::Tombe;
+				Drop(&Town);
+				Pause(0.3f);
+				return;
+			}
+			case EMood::Busy:
+				if (T > Stay || (bDanger && Near < 1900.f)) { Glide = 0; Go(EMood::Leave); }
+				return;
 			case EMood::Rest:
-				if (bDanger && Near < 1900.f) { Goal = { X, Y }; Length = 1.f; Go(EMood::Flee); break; }
+				if (bDanger && Near < 1900.f) { Drop(&Town); Goal = { X, Y }; Length = 1.f; Go(EMood::Flee); break; }
 				if (bFace) Yaw = TurnTo(Yaw, Deg(std::atan2(FaceY - Y, FaceX - X)), 260.f * Dt);
 				if (T > Length && Chat <= 0.f)
 				{
-					if (Pick(M, false, 0, 0)) { bFace = false; Go(EMood::Stroll); }
+					if (WayAt < Way.size()) { bFace = false; Goal = Way[WayAt]; Stuck = 0; Go(EMood::Stroll); break; } // il reprend sa route
+					if (Town.Budget <= 0) break;
+					Drop(&Town);
+					if (Plan(Town)) { bMourned = false; break; }
+					if (Pick(M, false, 0, 0)) { Errand = EErrand::Promenade; bFace = false; Go(EMood::Stroll); } // hors des chemins : quelques pas
 					else { Yaw = Wrap(Yaw + Rng.R(90, 270)); Length = T + 0.5f; } // coincé : il regarde ailleurs
 				}
 				break;
 			case EMood::Stroll:
-				if (bDanger && Near < 1900.f) { Goal = { X, Y }; Length = 1.f; Go(EMood::Flee); break; }
+				if (bDanger && Near < 1900.f) { Drop(&Town); Goal = { X, Y }; Length = 1.f; Go(EMood::Flee); break; }
 				if (Near < GreetReach && Greeted > GreetAgain)
 				{
-					Pause(WaveTime + 0.4f);
+					Pause(GreetStop);
 					Greeted = Wave = 0;
 					bFace = true; FaceX = HeroX; FaceY = HeroY;
 					break;
 				}
 				Want = Pace;
-				if (std::hypot(Goal.X - X, Goal.Y - Y) < 30.f) { if (Rng.F() < 0.45f || !Pick(M, false, 0, 0)) Pause(Rng.R(1.5f, 5.f)); }
+				if (std::hypot(Goal.X - X, Goal.Y - Y) < 30.f)
+				{
+					if (WayAt + 1 < Way.size()) { Goal = Way[++WayAt]; Stuck = 0; break; }
+					Way.clear(); WayAt = 0;
+					if (Spot >= 0) { Stay = Errand == EErrand::Tombe ? Rng.R(13, 22) : Rng.R(15, 32); Glide = 0; Goal = { X, Y }; Go(EMood::Slip); return; }
+					Pause(Errand == EErrand::Maison ? Rng.R(7, 18) : Rng.R(1.5f, 5.f));
+				}
 				break;
 			}
 			if (!OnFeet()) return;
@@ -267,7 +459,12 @@ namespace ArcPassant
 			VX = VY = 0;
 			if (Speed > 0.f && L > 1.f) { const float V = std::min(Speed, L / std::max(Dt, 0.001f)); VX = (Goal.X - X) / L * V; VY = (Goal.Y - Y) / L * V; }
 			if (Near < 80.f && Near > 0.1f) { VX += (X - HeroX) / Near * 260.f; VY += (Y - HeroY) / Near * 260.f; }
-			if (Slide(M, Dt)) Goal = { X, Y }; // poussé contre un mur : il choisira un autre but
+			if (Slide(M, Dt))
+			{
+				// poussé contre un mur : il glisse un moment, puis choisit un autre but
+				if (Way.empty()) Goal = { X, Y };
+				else if ((Stuck += Dt) > 1.2f) { Drop(&Town); Pause(0.4f); }
+			}
 			VX = VY = 0;
 			Z = M.FloorAt(X, Y);
 		}
@@ -290,12 +487,13 @@ namespace ArcPassant
 		}
 	};
 
-	/** Une place pour un passant qui revient : dans cet anneau autour du héros. Faux s'il n'y en a pas pour ce tirage. */
-	inline bool Somewhere(const FMap& M, FRng& Rng, float HeroX, float HeroY, float D0, float D1, FPt& Out)
+	/** Une place pour un passant qui revient : dans cet anneau autour du héros, sur un chemin sauf si bAnywhere. Faux s'il n'y en a pas pour ce tirage. */
+	inline bool Somewhere(const FTown& Town, FRng& Rng, float HeroX, float HeroY, float D0, float D1, FPt& Out, bool bAnywhere = false)
 	{
+		const FMap& M = *Town.M;
 		const float A = Rng.R(-Pi, Pi), D = Rng.R(D0, D1);
 		Out = { HeroX + std::cos(A) * D, HeroY + std::sin(A) * D };
-		return Welcome(M, Out.X, Out.Y);
+		return Welcome(M, Out.X, Out.Y) && (bAnywhere || Town.Paths.IsRoad(Out.X, Out.Y));
 	}
 
 	// ------------------------------------------------------------------------------------------------

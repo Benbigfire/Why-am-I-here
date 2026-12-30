@@ -32,7 +32,7 @@ struct FArcFloorTheme
 	int32 Kind = 0; // 0 égouts (pieuvre), 1 crypte, 2 forge, 3 galerie, 4 sommet (dragon), 5 l'attaque du train, 6 le village western, 7 la grande carte, 8 l'entremonde (hors de la tour)
 };
 
-/** Rectangle de la mini-carte (coordonnées monde). */
+/** Rectangle de la carte de la tour, du village et du train (coordonnées monde). La grande carte se dessine depuis son plan. */
 struct FArcMapRect
 {
 	float X0, X1, Y0, Y1;
@@ -52,8 +52,6 @@ public:
 	// ----- Plan de l'étage en cours -----
 	/** Génère l'étage (sans effet s'il est déjà en place). À appeler avant toute question sur le plan. */
 	static void SetMap(int32 InSeed, int32 InFloor);
-	/** Demi-côté du carré qui contient la map. */
-	static float MapExtent();
 	static bool IsInside(const FVector& P);
 	/** Salle où se joue une manche (0 à 3 : combats, 4 : boss). */
 	static int32 RoomOf(int32 Round);
@@ -61,6 +59,8 @@ public:
 	static int32 RoomAt(const FVector& P);
 	/** Salle en cours : Safe n'en sort plus. -1 : aucune (cinématique d'ouverture). */
 	static void LockRoom(int32 Room);
+	/** La grande porte de la banque du village est ouverte : la chambre forte devient une place comme une autre. */
+	static void OpenVault();
 	/** Salle en cours, -1 pendant la cinématique d'ouverture. */
 	static int32 LockedRoom();
 	static bool Holds(int32 Room, const FVector& P, float Radius);
@@ -111,6 +111,11 @@ public:
 	static bool IsVillage();
 	/** Est-on sur la grande carte de l'Ouest ? */
 	static bool IsOuest();
+	/** Grande carte : la cave où est ce point (sa place dans FMap::Cellars), ou -1 ; et l'endroit de la ville juste au-dessus, ou ce point lui-même. */
+	static int32 CellarAt(const FVector& P);
+	static FVector Surface(const FVector& P);
+	/** Sous terre, le soleil et le ciel s'éteignent presque : il reste les lampes. */
+	void SetCellar(bool bIn);
 	/** Est-on entre la tour et le désert ? (ArcEntremonde.h) */
 	static bool IsEntremonde();
 	/** Grande carte : la grille des chemins suit le héros. À appeler souvent, elle ne se refait que tous les huit mètres. */
@@ -233,6 +238,7 @@ private:
 	TObjectPtr<class UPostProcessComponent> PP;
 
 	int32 LightVersion = 0;
+	bool bCellar = false;
 
 	FArcFloorTheme Th;
 	FRandomStream Rng;

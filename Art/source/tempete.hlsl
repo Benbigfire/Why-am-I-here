@@ -1,7 +1,8 @@
 // La tempête de sable, dessinée sur l'image juste après le trait de la BD et avant les sorts : les sorts et les annonces de danger restent nets par-dessus.
 // Entrées : C image, P position dans le monde, Oeil caméra, Nuages image qui se répète (R volutes, G filets de vent, B grandes masses),
 // Vent direction au sol (unitaire), Glisse de combien les trois couches ont avancé (entre 0 et 1), Sable couleur éclairée du sable,
-// Force de 0 à 1, Debut distance où le sable commence, Fin distance où l'on ne voit plus rien, Plein opacité tout au fond, Ras opacité des filets, Sol hauteur des pieds du héros.
+// Force de 0 à 1, Debut distance où le sable commence, Fin distance où l'on ne voit plus rien, Plein opacité tout au fond, Ras opacité des filets, Sol hauteur des pieds du héros,
+// Piece la pièce où est le héros (milieu x, y et angle en radians), Demi ses demi-côtés, puis 1 s'il est dedans, 0 sinon.
 // Le même texte sert à Unreal (Art/importer_tempete.py) et à l'aperçu (Outils/ApercuTempete) : une instruction par ligne, pas de fonction.
 float3 R = P - Oeil;
 float L = max(length(R), 1.0);
@@ -32,4 +33,9 @@ float Bas = max(Filet, Nappe) * Ras * (1.0 - smoothstep(Sol + 14.0, Sol + 40.0, 
 // tout prend la couleur du soleil derrière le sable
 float3 Chaud = C.rgb * lerp(float3(1.0, 1.0, 1.0), float3(1.04, 0.86, 0.66), Force * 0.75);
 float3 Pres = lerp(Chaud, Sable * 1.12, Bas);
-return lerp(Pres, Pate, Alpha);
+// une pièce sans toit, vue d'en haut : le sable souffle autour, jamais dedans
+float2 Ici = P.xy - Piece.xy;
+float2 Long = float2(cos(Piece.z), sin(Piece.z));
+float2 Au = float2(abs(dot(Ici, Long)), abs(dot(Ici, float2(-Long.y, Long.x))));
+float Dedans = step(Au.x, Demi.x) * step(Au.y, Demi.y) * Demi.z;
+return lerp(lerp(Pres, Pate, Alpha), C.rgb, Dedans);

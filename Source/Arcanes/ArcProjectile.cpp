@@ -493,13 +493,13 @@ void AArcProjectile::BuildBullet()
 	const float K = Size * 0.045f / LookScale;
 	const bool bOurs = bWhiteLine && !bHostile;
 	AddPiece(TEXT("balle"), FVector::ZeroVector, FQuat::Identity, FVector(K), bOurs ? Color : FLinearColor::White, bOurs ? 0.6f : 0.15f);
-	UMaterialInterface* Ink = ArcClay::Ink();
-	if (!Ink) return; // pas encore importé : la balle seule
+	UMaterialInterface* InkMat = ArcClay::Ink();
+	if (!InkMat) return; // pas encore importé : la balle seule
 	const FLinearColor Line = bHostile || bOurs ? FLinearColor::White : FLinearColor(1.f, 0.62f, 0.12f);
 	const FLinearColor Trail = bOurs ? Color : Line; // les nôtres laissent un filet de couleur : on ne les prend pas pour celles des bandits
-	auto Draw = [Ink](const FArcProjPart& P, const FLinearColor& Tone)
+	auto Draw = [InkMat](const FArcProjPart& P, const FLinearColor& Tone)
 	{
-		P.Comp->SetMaterial(0, UMaterialInstanceDynamic::Create(Ink, P.Comp));
+		P.Comp->SetMaterial(0, UMaterialInstanceDynamic::Create(InkMat, P.Comp));
 		ArcClay::Tint(P.Comp, Tone, 1.f);
 	};
 	Draw(AddPiece(TEXT("balle_contour"), FVector::ZeroVector, FQuat::Identity, FVector(K), Line, 0.f), Line);

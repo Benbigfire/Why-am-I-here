@@ -26,6 +26,12 @@ static bool Shown(const FView& V, FVec P, float Wide)
 	const float Far = (D.X * E.X + D.Y * E.Y + D.Z * E.Z) / L, X = (-D.Y * E.X + D.X * E.Y) / H, Y = (E.Z * H - (E.X * D.X + E.Y * D.Y) / H * D.Z) / L, A = V.Roll * Pi / 180;
 	return Far > 0 && std::abs(X * std::cos(A) - Y * std::sin(A)) < Far * Tan && std::abs(X * std::sin(A) + Y * std::cos(A)) < Far * Tan / Wide;
 }
+/** Comme FQuat::FindBetweenNormals(+Z, MouthAxis) dans le jeu. */
+static FVec Facing(FVec P)
+{
+	const FVec U = MouthAxis; const float K = (U.X * P.X + U.Y * P.Y) / (1 + U.Z);
+	return { P.X - U.X * K + U.X * P.Z, P.Y - U.Y * K + U.Y * P.Z, U.Z * P.Z - (U.X * P.X + U.Y * P.Y) };
+}
 static bool First = true;
 static void Put(FVec P, FVec R, FRgb C) { if (R.X > 0.5f) { std::printf("%s[%g,%g,%g,%g,%g,%d,%d,%d]", First ? "" : ",", P.X, P.Y, P.Z, R.X, R.Z, C.R, C.G, C.B); First = false; } }
 static void Put(FBall B, FRgb C) { Put(B.P, { B.R, B.R, B.R }, C); }
@@ -45,14 +51,14 @@ static void Json(EStep S, float T)
 	if (In == EWorld::River) for (int I = 0; I < SkyStars; ++I) Put(SkyStar(I), { 20 * (0.5f + Rnd(I + 900)), 0, 20 }, { 255, 245, 220 });
 	if (In == EWorld::Tunnel) for (int I = 0; I < NightStars; ++I) Put(N + NightStar(I), { 9 * (0.5f + Rnd(I + 900)), 0, 9 }, { 255, 245, 220 });
 	First = true; std::printf("],\"boules\":[");
-	if (S == EStep::Aspire) for (int I = 0; I < Spiral; ++I) Put(Sucked(I, T, 2600, V.Eye), WaveColor(I));
+	if (S == EStep::Aspire) for (int I = 0; I < Spiral; ++I) Put(Sucked(I, T, V.Eye), WaveColor(I));
 	if (S == EStep::Waves) for (int I = 0; I < Lumps; ++I) Put(Lump(I, C), WaveColor(I));
 	if (S == EStep::Dream) for (int I = 0; I < Dreams; ++I) { const FBall D = Dream(I, T); Put(D, ClayColor(D.Color)); }
 	if (In == EWorld::River && S != EStep::Dream) for (int I = 0; I < Lumps; ++I) Put(Bubble(I, C), BubbleColor(I));
 	if (S == EStep::Lift) for (int I = 0; I < Drops; ++I) { FBall D = Drop(I, T); D.P = D.P + Spot; Put(D, I ? WaveColor(I) : ClayColor(1)); }
 	if (S == EStep::Gather) for (int I = 0; I < PickCount; ++I) Put(FBall{ PickPlace(I) + FVec{ 0, 0, 45 }, 30, 0 }, ClayColor(PickColor(I)));
 	First = true; std::printf("],\"nuages\":[");
-	for (int I = 0; M.bShown && I < Puffs; ++I) { const FPuff U = Puff(I); Put(M.Place + U.P, { U.R, U.R, U.Tall }, { 201, 196, 228 }); }
+	for (int I = 0; M.bShown && I < Puffs; ++I) { const FPuff U = Puff(I); Put(M.Place + Facing(U.P), { U.R, U.R, U.Tall }, { 201, 196, 228 }); }
 	for (int I = 0; I < Wisps; ++I) { const FCloud U = Wisp(I, S, T); Put(From + U.P, U.R, { 255, 247, 234 }); }
 	std::printf("]}\n");
 }
@@ -90,6 +96,19 @@ int main(int N, char** A)
 		Check(Hidden || Len(Less(View(S, Length(S), false).Eye, View(Z, 0, false).Eye)) < 5, "coupure visible apres", Name(S));
 	}
 	for (EStep S : { EStep::Wake, EStep::Sleep, EStep::Rise, EStep::Lift }) Check(Len(Less(View(S, S == EStep::Sleep || S == EStep::Lift ? 0 : Length(S), false).Eye, GameView().Eye)) < 5, "ne rejoint pas la vue de jeu", Name(S));
+	// aspiré : il va vers le milieu, sans jamais grossir à l'écran, dans la tour puis dans le tube
+	for (EStep S : { EStep::Aspire, EStep::Waves })
+	{
+		float Near = 0; const bool bSky = S == EStep::Aspire; const float End = bSky ? 5.4f : 10.4f;
+		for (float T = bSky ? 2.4f : 0; T < End; T += 1 / 60.f)
+		{
+			const FView V = View(S, T, false); const FVec H = Body(S, T).Off + FVec{ 0, 0, 80 }; const float D = Len(Less(H, V.Eye));
+			Check(D > Near - 2, "il revient vers la camera", Name(S), T); Near = std::max(Near, D);
+			if (!bSky) Check(Off(V, NightBall(T)) < 2, "le bout du tube quitte le milieu de l'ecran", "", T);
+		}
+		const FView V = View(S, End, false); const float He = Off(V, Body(S, End).Off + FVec{ 0, 0, 80 }), Bout = Off(V, bSky ? Mouth(S, End).Place : NightBall(End));
+		std::printf("aspire, %s : a la fin, lui a %.1f et le bout a %.1f degres du milieu, %.0f cm\n", Name(S), He, Bout, Near); Check(He < 5 && Bout < 5, "il n'arrive pas au milieu", Name(S), He);
+	}
 	// la page blanche : le décor ne saute pas, laisse la place de marcher et ne passe pas devant la caméra
 	for (int I = 0; I < PropCount; ++I)
 	{

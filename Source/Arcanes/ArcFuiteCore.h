@@ -66,6 +66,27 @@ namespace ArcFuite
 		return false;
 	}
 
+	inline FWhere Where(const FRunner& R, float T);
+	inline std::vector<ArcVillage::FShot> Shots(const FMap& M);
+	constexpr float EyeRoom = 150.f;       // la place laissée autour de la caméra quand elle est à hauteur d'homme
+
+	/** Passe-t-il dans la caméra ? */
+	inline bool HitsEye(const FRunner& R, const std::vector<ArcVillage::FShot>& Views)
+	{
+		float Start = 0;
+		for (const ArcVillage::FShot& V : Views)
+		{
+			if (V.To[2] < 260.f) for (float T = 0; T <= V.Time; T += 0.04f)
+			{
+				const FWhere W = Where(R, Start + T);
+				const float K = T / V.Time;
+				if (W.bShown && std::hypot(W.P.X - V.From[0] - (V.To[0] - V.From[0]) * K, W.P.Y - V.From[1] - (V.To[1] - V.From[1]) * K) < EyeRoom) return true;
+			}
+			Start += V.Time;
+		}
+		return false;
+	}
+
 	/** Tous ceux qui se sauvent. Celui dont le chemin ne passe pas reste chez lui. */
 	inline std::vector<FRunner> Plan(const FMap& M)
 	{
@@ -73,6 +94,7 @@ namespace ArcFuite
 		std::vector<FRunner> Out;
 		ArcMap::FNav Nav; // le même calcul que pour les monstres
 		Nav.Build(M);
+		const std::vector<ArcVillage::FShot> Views = Shots(M);
 		const auto Door = [&](int Room) { const FPt F = M.Gates[Room - 1].Front; return F; };
 		// Pass : quand il arrive à la hauteur des héros, ou devant sa porte
 		const auto Add = [&](const char* Model, FPt From, int Home, float Pass, float Pace, float Y, bool bCries = false)
@@ -111,8 +133,20 @@ namespace ArcFuite
 			}
 			// parti juste assez tôt pour passer au bon moment
 			const float Far = bCries ? R.StopAt : Home > 0 ? L : L - (M.Hero.X - Gone);
-			R.Pace = std::max(Pace, Far / (Pass - FirstGo));
-			R.Wait = Pass - Far / R.Pace;
+			const auto Leave = [&](float When) { R.Pace = std::max(Pace, Far / (When - FirstGo)); R.Wait = When - Far / R.Pace; };
+			Leave(Pass);
+			// s'il passait dans la caméra, un peu plus tôt ou un peu plus tard ; celui qui crie a son heure à lui
+			if (!bCries && HitsEye(R, Views))
+			{
+				bool bClear = false;
+				for (int k = 1; k <= 12 && !bClear; ++k) for (const float Way : { 1.f, -1.f })
+				{
+					Leave(Pass + Way * 0.2f * k);
+					bClear = !HitsEye(R, Views);
+					if (bClear) break;
+				}
+				if (!bClear) Leave(Pass);
+			}
 			Out.push_back(R);
 		};
 		// ceux qui sortent de la banque et du poste, où les bandits viennent d'entrer ; chacun reste de son côté : la caméra est au milieu

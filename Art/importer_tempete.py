@@ -76,10 +76,10 @@ def matiere(tex):
         "Oeil": court(unreal.MaterialExpressionCameraPositionWS, -250),
         "Nuages": noeud(unreal.MaterialExpressionTextureObject, -1000, -150, texture=tex, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS),
     }
-    for i, (nom, v) in enumerate((("Vent", (0.5, -0.866, 0)), ("Glisse", (0, 0, 0)), ("Sable", (0.8, 0.4, 0.18)))):
+    for i, (nom, v) in enumerate((("Vent", (0.5, -0.866, 0)), ("Glisse", (0, 0, 0)), ("Sable", (0.8, 0.4, 0.18)), ("Piece", (0, 0, 0)), ("Demi", (0, 0, 0)))):
         entrees[nom] = rvb(noeud(unreal.MaterialExpressionVectorParameter, -1250, 150 * i, parameter_name=nom, default_value=unreal.LinearColor(*v, 0)), "", -1000, 150 * i)
     for i, (nom, v) in enumerate((("Force", 0.0), ("Debut", 3000.0), ("Fin", 6000.0), ("Plein", 0.0), ("Ras", 0.0), ("Sol", 0.0))):
-        entrees[nom] = noeud(unreal.MaterialExpressionScalarParameter, -1000, 500 + 90 * i, parameter_name=nom, default_value=v)
+        entrees[nom] = noeud(unreal.MaterialExpressionScalarParameter, -1000, 800 + 90 * i, parameter_name=nom, default_value=v)
     n = noeud(unreal.MaterialExpressionCustom, -500, 0, code=code, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     liste = []
     for e in entrees:

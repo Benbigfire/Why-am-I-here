@@ -15,20 +15,35 @@ namespace ArcParole
 	constexpr double Skim = 0.22;      // un double appui ne saute pas une bulle
 	constexpr double Rest = 0.6;       // après la dernière bulle, le bouton ne recommence pas tout de suite
 	constexpr int LongLine = 130;      // lettres : au-delà, la bulle est trop grosse à l'écran
+	constexpr int LongMurmur = 48;     // une petite bulle, une ou deux lignes
 	constexpr int ManyLines = 4;
+
+	// ----- Les gestes (« * payer 1 ») et les murmures -----
+	enum class EAct { Payer, Recevoir, Soin, Bruit };
+	/** Il a lieu quand on quitte la bulle d'avant : Before est le rang de la bulle d'après. */
+	struct FAct { EAct Do = EAct::Bruit; int Num = 0; std::string What; int Before = 0; };
+	enum class EPlace { Partout, Rue, Maison, Eglise, Tombe };
+	struct FMurmur { EPlace Place = EPlace::Partout; std::string Line; };
+	constexpr int MostGold = 500;
+	const char* const ClayWord = "{pate}";  // remplacé par un vrai indice (ArcIndiceCore.h)
+	const char* const PoorTalk = "sans_argent";
 
 	struct FTalk
 	{
 		std::string Id;
 		std::vector<std::string> After; // « personnage.conversation » déjà entendues
 		std::vector<std::string> Lines;
+		std::vector<FAct> Acts;
 		int Row = 0;
+		bool NeedsClay() const { for (const std::string& L : Lines) if (L.find(ClayWord) != std::string::npos) return true; return false; }
 		bool bAlways = false;           // « toujours » : répétée, jamais retenue
 	};
 	struct FSpeaker
 	{
 		std::string Id, Name;
 		std::vector<FTalk> Talks;
+		std::vector<std::string> Poor;   // « sans_argent » : quand on n'a pas de quoi payer
+		std::vector<FMurmur> Murmurs;    // ce qu'il dit tout seul
 	};
 	struct FBook
 	{
@@ -125,6 +140,8 @@ namespace ArcParole
 		int Who = -1;           // personnage en cours
 		bool bTalk = false;     // une conversation est ouverte : les lignes sont ses bulles
 		bool bSkip = false;     // le titre était faux : ses lignes sont sautées, une seule remarque suffit
+		int Into = 0;           // où vont les lignes : 0 une conversation, 1 les murmures, 2 « sans_argent »
+		EPlace Where = EPlace::Partout;
 		bool bLost = false;     // le nom du personnage était faux : pareil pour toutes ses conversations
 		int Row = 0;
 		for (size_t From = 0; From <= Text.size();)
@@ -145,7 +162,7 @@ namespace ArcParole
 				if (B.Find(Id)) { Note(Row, "le personnage [" + Id + "] est déjà plus haut"); continue; }
 				const std::string Name = Trim(L.substr(Close + 1));
 				if (Name.empty()) Note(Row, "[" + Id + "] n'a pas de nom à afficher");
-				B.Speakers.push_back({ Id, Typeset(Name.empty() ? Id : Name), {} });
+				B.Speakers.push_back({ Id, Typeset(Name.empty() ? Id : Name), {}, {}, {} });
 				Who = int(B.Speakers.size()) - 1;
 				bSkip = bLost = false;
 				continue;
@@ -166,6 +183,19 @@ namespace ArcParole
 				}
 				FSpeaker& S = B.Speakers[size_t(Who)];
 				if (Words.empty() || !IsId(Words[0])) { Note(Row, "nom de conversation illisible ; il faut par exemple > bonjour"); continue; }
+				if (Words[0] == "murmure" || Words[0] == PoorTalk)
+				{
+					Into = Words[0] == "murmure" ? 1 : 2;
+					Where = EPlace::Partout;
+					static const char* const Places[] = { "", "rue", "maison", "eglise", "tombe" };
+					bool bOk = Words.size() == 1;
+					for (int k = 1; k < 5 && Into == 1 && Words.size() == 2; ++k) if (Words[1] == Places[k] || (k == 3 && Words[1] == "\xC3\xA9glise")) { Where = EPlace(k); bOk = true; }
+					if (!bOk) { Note(Row, Into == 1 ? "lieu inconnu ; il faut rue, maison, eglise ou tombe, par exemple > murmure rue" : "rien ne suit > sans_argent"); continue; }
+					bTalk = true;
+					bSkip = false;
+					continue;
+				}
+				Into = 0;
 				FTalk T;
 				T.Id = Words[0];
 				T.Row = Row;
@@ -189,9 +219,38 @@ namespace ArcParole
 				bSkip = true;
 				continue;
 			}
+			if (L[0] == '*')
+			{
+				if (Into != 0) { Note(Row, "un geste ne va que dans une conversation"); continue; }
+				FAct A;
+				const std::string Do = Trim(L.substr(1));
+				const size_t Gap = Do.find(' ');
+				const std::string Verb = Lower(Do.substr(0, Gap)), Rest1 = Gap == std::string::npos ? std::string() : Lower(Trim(Do.substr(Gap)));
+				bool bNum = !Rest1.empty() && Rest1.size() < 5;
+				for (const char D : Rest1) bNum &= D >= '0' && D <= '9';
+				if (Verb == "bruit" && IsId(Rest1)) A.What = Rest1;
+				else if ((Verb == "payer" || Verb == "recevoir" || Verb == "soin") && bNum && std::stoi(Rest1) > 0 && std::stoi(Rest1) <= MostGold)
+				{
+					A.Do = Verb == "payer" ? EAct::Payer : Verb == "recevoir" ? EAct::Recevoir : EAct::Soin;
+					A.Num = std::stoi(Rest1);
+				}
+				else { Note(Row, "je ne comprends pas ce geste ; il faut par exemple * payer 1, * recevoir 1, * soin 10 ou * bruit pet"); continue; }
+				FTalk& In = B.Speakers[size_t(Who)].Talks.back();
+				A.Before = int(In.Lines.size());
+				if (A.Before == 0) { Note(Row, "un geste vient après une phrase, jamais en premier"); continue; }
+				In.Acts.push_back(A);
+				continue;
+			}
+			if (Letters(L) > LongLine) Note(Row, "phrase longue (" + std::to_string(Letters(L)) + " lettres) : la couper en deux lignes");
+			if (Into == 1)
+			{
+				if (Letters(L) > LongMurmur) Note(Row, "murmure long (" + std::to_string(Letters(L)) + " lettres) : " + std::to_string(LongMurmur) + " au plus");
+				B.Speakers[size_t(Who)].Murmurs.push_back({ Where, Typeset(L) });
+				continue;
+			}
+			if (Into == 2) { B.Speakers[size_t(Who)].Poor.push_back(Typeset(L)); continue; }
 			FTalk& T = B.Speakers[size_t(Who)].Talks.back();
 			T.Lines.push_back(Typeset(L));
-			if (Letters(L) > LongLine) Note(Row, "phrase longue (" + std::to_string(Letters(L)) + " lettres) : la couper en deux lignes");
 			if (int(T.Lines.size()) == ManyLines + 1) Note(Row, "plus de " + std::to_string(ManyLines) + " bulles de suite : c'est beaucoup");
 		}
 
@@ -210,15 +269,15 @@ namespace ArcParole
 
 	/**
 	 * Ce qu'il dit maintenant : la première conversation permise et pas encore entendue ; sinon un de ses « toujours », à tour de rôle (Turn) ;
-	 * sinon la dernière qu'il a dite. Nul : il n'a rien à dire. Heard(clé) : déjà entendue ?
+	 * sinon la dernière qu'il a dite. bClay : il reste de la pâte à indiquer. Nul : il n'a rien à dire. Heard(clé) : déjà entendue ?
 	 */
-	template <class FHeard> const FTalk* Pick(const FSpeaker& S, FHeard Heard, int Turn)
+	template <class FHeard> const FTalk* Pick(const FSpeaker& S, FHeard Heard, int Turn, bool bClay = true)
 	{
 		std::vector<const FTalk*> Again;
 		const FTalk* Last = nullptr;
 		for (const FTalk& T : S.Talks)
 		{
-			if (T.Lines.empty() || !std::all_of(T.After.begin(), T.After.end(), Heard)) continue;
+			if (T.Lines.empty() || (!bClay && T.NeedsClay()) || !std::all_of(T.After.begin(), T.After.end(), Heard)) continue;
 			if (T.bAlways) { Again.push_back(&T); continue; }
 			if (!Heard(KeyOf(S, T))) return &T;
 			Last = &T;
@@ -230,28 +289,58 @@ namespace ArcParole
 	struct FScene
 	{
 		std::string Name, Key;          // Key vide : rien à retenir
-		std::vector<std::string> Lines;
+		std::vector<std::string> Lines, Poor;
+		std::vector<FAct> Acts;
 		int At = -1;                    // bulle affichée ; -1 : personne ne parle
 		double Since = -100.0;          // depuis quand elle l'est, ou depuis quand la conversation est finie
 
 		bool IsOn() const { return At >= 0; }
 		bool IsLast() const { return IsOn() && At + 1 >= int(Lines.size()); }
+		/** Ce que le prochain appui coûte, en pièces. */
+		int Price() const
+		{
+			int N = 0;
+			for (const FAct& A : Acts) if (IsOn() && A.Before == At + 1 && A.Do == EAct::Payer) N += A.Num;
+			return N;
+		}
+		/** Tout est dit, et il ne reste aucun geste à faire : on peut la retenir. */
+		bool IsSaid() const
+		{
+			if (!IsLast()) return false;
+			for (const FAct& A : Acts) if (A.Before > At) return false;
+			return true;
+		}
 
-		void Start(const FSpeaker& S, const FTalk& T, double Now)
+		void Start(const FSpeaker& S, const FTalk& T, double Now, const std::string& Clay = std::string())
 		{
 			Name = S.Name;
 			Key = T.bAlways ? std::string() : KeyOf(S, T);
 			Lines = T.Lines;
+			for (std::string& L : Lines) for (size_t k; (k = L.find(ClayWord)) != std::string::npos;) L.replace(k, std::string(ClayWord).size(), Clay);
+			Acts = T.Acts;
+			Poor = S.Poor;
+			if (Poor.empty()) Poor.push_back(Typeset("Tes poches sont vides. Reviens plus tard."));
 			At = 0;
 			Since = Now;
 		}
-		/** Le bouton, pendant une conversation : la bulle suivante, ou la fin. */
-		void Press(double Now)
+		/** Le bouton, pendant une conversation : la bulle suivante, ou la fin. Do(geste) : à faire maintenant. Gold : ce qu'on a ; trop peu, il le dit. */
+		template <class FDo> void Press(double Now, int Gold, FDo Do)
 		{
 			if (!IsOn() || Now - Since < Skim) return;
-			At = IsLast() ? -1 : At + 1;
 			Since = Now;
+			if (Price() > Gold)
+			{
+				Lines = Poor;
+				Acts.clear();
+				Key.clear();
+				At = 0;
+				return;
+			}
+			const int Next = At + 1;
+			At = IsLast() ? -1 : Next;
+			for (const FAct& A : Acts) if (A.Before == Next) Do(A);
 		}
+		void Press(double Now) { Press(Now, 1 << 30, [](const FAct&) {}); }
 		void Stop(double Now)
 		{
 			if (IsOn()) { At = -1; Since = Now; }

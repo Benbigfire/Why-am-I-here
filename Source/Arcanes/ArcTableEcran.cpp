@@ -357,9 +357,15 @@ namespace ArcTable
 	// Prendre, dessiner, déplacer
 	// ------------------------------------------------------------------------------------------------
 
+	void FTable::Aside()
+	{
+		if (IsReal(Arme) && Store()) Fresh();
+	}
+
 	void FTable::TakeClay(int C)
 	{
 		if (Shut()) return;
+		Aside();
 		if (bClay && Color == C) { DropClay(); return; }
 		if (Room(C) < .12)
 		{
@@ -555,7 +561,7 @@ namespace ArcTable
 			bDry = false;
 			return EAsk::None;
 		}
-		if (const int I = Under(); I >= 0) { if (I > 0 || !IsBare()) Lift(I); else Say("Prends de la pâte d'abord."); }
+		if (const int I = Under(); I >= 0) { if (IsReal(Arme)) Lift(0); else if (I > 0 || !IsBare()) Lift(I); else Say("Prends de la pâte d'abord."); }
 		else if (IsBare()) Say("Prends de la pâte d'abord.");
 		return EAsk::None;
 	}
@@ -591,8 +597,8 @@ namespace ArcTable
 			if (I > 0) Arme.erase(Arme.begin() + I);
 			else
 			{
-				Arme = { Arme[0].K == Paume ? Hand() : Arme[0] };
-				Say("La pâte retourne sur le tapis.");
+				Say(IsReal(Arme) ? "Elle retourne là où tu l'as trouvée." : "La pâte retourne sur le tapis.");
+				Arme = { IsReal(Arme) ? Handle(0) : Arme[0].K == Paume ? Hand() : Arme[0] };
 			}
 			Tap = 1;
 			Change();
@@ -611,7 +617,7 @@ namespace ArcTable
 		if (bInk) { bInk = false; Line.clear(); return; }
 		if (Moving >= 0) { Moving = -1; bSkinOld = true; return; }
 		const int I = InFrame() ? Under() : -1;
-		if (I <= 0) { DropClay(); return; }
+		if (I <= 0 || IsReal(Arme)) { DropClay(); return; }
 		if (Shut()) return;
 		Remember();
 		Arme.erase(Arme.begin() + I);
@@ -632,6 +638,7 @@ namespace ArcTable
 		T = Clip(T, 0, 3);
 		const bool bHand = Arme[0].K == Paume;
 		if (T == (bHand ? 3 : int(Arme[0].T)) || Shut()) return;
+		if (IsReal(Arme)) { Aside(); SetHandle(T); return; }
 		Remember();
 		if (T == 3 || bHand)
 		{

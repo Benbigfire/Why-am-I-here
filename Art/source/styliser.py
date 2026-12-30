@@ -13,6 +13,7 @@ ESSAI = ['guerrier', 'mage', 'clerc', 'archer', 'bandit_revolver', 'bandit_fusil
          'pave_1', 'pave_2', 'pave_3', 'pave_4', 'dalle_1', 'dalle_2', 'dalle_3', 'mur', 'caisse', 'western_rue', 'western_caisses', 'western_tonneau', 'western_foin']
 SANS_EMPREINTE = ('mur', 'pave_1', 'pave_3', 'dalle_1', 'dalle_3')  # très répétés : la même empreinte partout ferait un motif
 MARQUE = 2 / 255
+PAR_PERSO = 3  # empreintes au plus sur un personnage, jamais deux sur le même morceau
 TAILLE = {5126: ('f4', 4), 5125: ('u4', 4), 5123: ('u2', 2)}; NB = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 
 
@@ -122,7 +123,8 @@ def styliser(entree, sortie, perso):
             dep = bosse(monde(o) / (ray * 1.3)) * ray * .07 * np.where(gros, 1, .06) if perso else np.zeros(len(P))
             T = P[F]; fc = T.mean(1); ar = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2; lf = lab[F[:, 0]]; large = ep[lf, 1] > ray * 1.5; brille = C[::3, 3] > .4
             inv = np.linalg.inv(o['M']); autres = np.concatenate([monde(q) for q in O if q is not o] or [np.zeros((0, 3))]); autres = autres @ inv[:3, :3].T + inv[:3, 3]
-            nb = ar[large].sum() / (ray * ray * (2.6 if perso else 24)); nb = int(nb) + (rg.random() < nb % 1); nb = 0 if nom in SANS_EMPREINTE else min(nb, 26 if perso else 14)
+            nb = ar[large].sum() / (ray * ray * (8 if perso else 60)); nb = int(nb) + (rg.random() < nb % 1); nb = 0 if nom in SANS_EMPREINTE else min(nb, 5)
+            if perso: nb = min(1, PAR_PERSO - pouces) if ar[large].sum() > 2.6 * ray * ray and o['nom'] not in ('arme', 'bouclier') else 0   # Benjamin : elles étaient « vraiment trop présentes »
             poids = ar * large * ~brille; pris = []; libre = np.ones(len(F), bool)
             for _ in range(nb * 14):
                 if len(pris) >= nb or poids.sum() <= 0: break

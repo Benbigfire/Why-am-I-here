@@ -10,6 +10,7 @@ import unreal
 
 ART = os.environ.get("ARC_ART") or os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Art")
 RACINE = "/Game/Arc/Modeles"
+EMPREINTE = 0.2  # force des empreintes de doigts : 0 = invisibles, 1 = noires
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
@@ -120,7 +121,10 @@ def creer_materiau(tex, nom="M_Argile"):
     encre.set_editor_property("texture", importer_empreinte())
     encre.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     marque = calcul("return step(0.004, A) * step(A, 0.012) * BD;", {"A": (vc, "A"), "BD": (bd, "")}, -1100, -200)
-    trace = calcul("return 1.0 - 0.68 * T * M;", {"T": (encre, "R"), "M": (marque, "")}, -900, -250)
+    dose = noeud(unreal.MaterialExpressionScalarParameter, -1400, -50)  # à peine plus foncé que le morceau, de la même couleur
+    dose.set_editor_property("parameter_name", "Empreinte")
+    dose.set_editor_property("default_value", EMPREINTE)
+    trace = calcul("return 1.0 - K * T * M;", {"T": (encre, "R"), "M": (marque, ""), "K": (dose, "")}, -900, -250)
     base = noeud(unreal.MaterialExpressionMultiply, -650, 50)
     lier(unie, "", base, "A")
     lier(trace, "", base, "B")

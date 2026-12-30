@@ -58,6 +58,7 @@ struct FArcTrainOrder
 };
 class UArcModel;
 class UInstancedStaticMeshComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 UCLASS()
@@ -92,6 +93,7 @@ public:
 	static bool AtLever(const AArcCharacterBase& C);
 	static FVector LeverSpot();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void OnUnregister() override;
 
 private:
 	USceneComponent* Hook(USceneComponent* Under, const FVector& At, float Yaw);
@@ -206,9 +208,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Sun;
 
-	static constexpr int32 Slots = 12;  // dalles posées
-	static constexpr int32 Behind = 4;  // dont derrière le groupe
-	int64 Laid[Slots];
+	ArcTrain::FReach Reach = ArcTrain::ReachFar; // choisi avec la qualité, à la construction du train
+	int64 Laid[ArcTrain::MaxSlots];
+	/** Plan large ou cinématique : le paysage courbé reste dessiné jusqu'à la brume. */
+	void ShowWide(bool bOn);
+	void WidenMesh(UStaticMesh* Mesh);
+	bool bWide = false;
+	TMap<UStaticMesh*, TPair<FVector, FVector>> TrueBounds; // les marges d'origine des modèles, à rendre après le plan large ; Lots les garde en mémoire
 	int64 Epoch = -1;                 // voyage en cours : les places sont comptées depuis son départ
 	TMap<FName, int32> Used;          // places déjà prises par la dalle qu'on remplit
 	float Way = 0.f;                  // courbe de la voie en ce moment

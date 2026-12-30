@@ -81,7 +81,22 @@ def matiere(tex):
     fois = noeud(unreal.MaterialExpressionMultiply, -150, 0)
     lier(lue, "RGB", fois, "A")
     lier(eclat, "", fois, "B")
-    for n, sortie, vers in ((fois, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR), (lue, "A", unreal.MaterialProperty.MP_OPACITY_MASK)):
+    # au loin, la vallée se perd dans la même brume que la terre du train (ciel.voile)
+    oeil = noeud(unreal.MaterialExpressionTruncateLWC, -1000, 700)
+    lier(noeud(unreal.MaterialExpressionCameraPositionWS, -1250, 700), "", oeil, "")
+    e2 = {"X": fois, "P": place, "Q": place, "C": oeil}
+    for i, (nom, v) in enumerate((("Foyer", 0.0), ("VoileAvant", 1.0e9), ("VoileArriere", 1.0e9))):
+        e2[nom] = noeud(unreal.MaterialExpressionScalarParameter, -1000, 850 + 90 * i, parameter_name=nom, default_value=v)
+    fondu = noeud(unreal.MaterialExpressionCustom, 100, 100, code=ciel.voile().replace("return float4(K, ", "return lerp(X, K, "), output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    liste = []
+    for e in e2:
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", e)
+        liste.append(i)
+    fondu.set_editor_property("inputs", liste)
+    for e, a in e2.items():
+        lier(a, "", fondu, e)
+    for n, sortie, vers in ((fondu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR), (lue, "A", unreal.MaterialProperty.MP_OPACITY_MASK)):
         if not MEL.connect_material_property(n, sortie, vers):
             raise RuntimeError("M_Fond : sortie")
     MEL.recompile_material(mat)
@@ -123,10 +138,25 @@ def matiere_ciel():
     EAL.save_loaded_asset(mat)
 
 
+def matieres_desert():
+    """Refait la matière qui courbe la terre du train, avec sa brume : M_Desert, et M_DesertBD si le style BD est installé. Les autres matières ne sont pas touchées."""
+    os.environ["ARC_SANS_LANCER"] = "1"
+    sys.path.insert(0, ART)
+    sys.modules.pop("importer_unreal", None)
+    import importer_unreal as base
+    for racine, nom, tex, bd in (("/Game/Arc/Modeles", "M_Desert", "/Game/Arc/Modeles/T_Argile_N", None), ("/Game/Arc/BD", "M_DesertBD", None, "/Game/Arc/BD/T_Empreinte")):
+        if not EAL.does_asset_exist(racine + "/" + nom):
+            unreal.log_warning("ARC FONDS %s absente, laissee de cote" % nom)
+            continue
+        base.creer_materiau_desert(EAL.load_asset(tex) if tex else None, nom, EAL.load_asset(bd) if bd else None, racine)
+        unreal.log("ARC FONDS %s refaite" % nom)
+
+
 try:
     images = [image(n) for n in NOMS]
     matiere(images[0])
     matiere_ciel()
+    matieres_desert()
     unreal.log("ARC FONDS M_Fond et M_Ciel prets")
 except Exception as ex:
     unreal.log_error("ARC FONDS import echoue : %s" % ex)

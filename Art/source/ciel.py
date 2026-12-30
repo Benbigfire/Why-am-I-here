@@ -9,13 +9,28 @@ def lin(c):
     return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v]
 
 
+def _degrade():
+    """la couleur K du ciel dans la direction du point P vu de C, sans le soleil"""
+    f = lambda c: "float3(%.4f, %.4f, %.4f)" % tuple(lin(c))
+    t = "float3 D = normalize(P - C); float E = degrees(asin(clamp(D.z, -1.0, 1.0)));\nfloat3 K = %s;\n" % f(CIEL[0][1])
+    for (a, _), (b, c) in zip(CIEL, CIEL[1:]):
+        t += "K = lerp(K, %s, smoothstep(%.2f, %.2f, E));\n" % (f(c), a, b)
+    return t
+
+
+DEBUT = 12500.  # ArcTrain::VeilFrom
+
+
+def voile():
+    """La brume du désert : couleur du ciel juste derrière, et sa part (0 à 1) dans le quatrième nombre. Q : la place du point avant la courbe de la voie.
+    VoileAvant, VoileArriere : à quelle distance du groupe (Foyer) elle est pleine. C'est là que la terre finit : dissoute dans le ciel, elle finit sans qu'on le voie."""
+    return _degrade() + "float V = Q.y - Foyer; float L = V > 0.0 ? VoileAvant : VoileArriere;\nreturn float4(K, smoothstep(%.1f, max(L, %.1f), abs(V)));" % (DEBUT, DEBUT + 1)
+
+
 def hlsl():
     """P : la place du point ; C : celle de l'œil ; Soleil : côté, hauteur et rayon du soleil, en degrés (ArcTrain::SunSide, SunUp, SunSize)"""
     f = lambda c: "float3(%.4f, %.4f, %.4f)" % tuple(lin(c))
-    t = "float3 D = normalize(P - C); float E = degrees(asin(clamp(D.z, -1.0, 1.0))); float A = degrees(atan2(D.y, D.x));\nfloat3 K = %s;\n" % f(CIEL[0][1])
-    for (a, _), (b, c) in zip(CIEL, CIEL[1:]):
-        t += "K = lerp(K, %s, smoothstep(%.2f, %.2f, E));\n" % (f(c), a, b)
-    return t + ("float R = length(float2(A - Soleil.x, E - Soleil.y)) / max(Soleil.z, 0.01);\nK = lerp(K, %s, 0.75 * exp(-R * R * 0.16));\n"
+    return _degrade() + "float A = degrees(atan2(D.y, D.x));\n" + ("float R = length(float2(A - Soleil.x, E - Soleil.y)) / max(Soleil.z, 0.01);\nK = lerp(K, %s, 0.75 * exp(-R * R * 0.16));\n"
                 "return lerp(K, %s * 1.6, 1.0 - smoothstep(0.985, 1.015, R));") % (f(HALO), f(DISQUE))
 
 

@@ -54,6 +54,7 @@ UArcTrain* UArcTrain::Build(AActor* Arena, int32 Seed)
 	T->RegisterComponent();
 	T->Plan = Seed;
 	T->Heard = Notch(Arena);
+	T->Reach = UArcDeck::IsFast() ? ArcTrain::ReachLight : ArcTrain::ReachFar;
 	if (Arena->GetNetMode() == NM_DedicatedServer) return T; // les coups seulement
 	// les bandits et leurs chevaux arrivent plusieurs à la fois : chargés d'avance, pendant le plan d'ouverture, ils ne figent pas l'image
 	for (const TCHAR* Name : { TEXT("bandit_revolver"), TEXT("bandit_revolver_selle"), TEXT("bandit_fusil"), TEXT("bandit_fusil_selle"), TEXT("bandit_dynamite"), TEXT("bandit_dynamite_selle"),
@@ -305,6 +306,8 @@ UMaterialInstanceDynamic* UArcTrain::LandPaint(UObject* Outer)
 	if (!Bent) Bent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Modeles/M_Desert.M_Desert"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Bent ? Bent : UArcModel::Clay(), Outer);
 	Arc::SetColor(MID, FLinearColor::White, 0.f);
+	MID->SetScalarParameterValue(TEXT("VoileAvant"), Reach.Front() - ArcTrain::VeilEdge);
+	MID->SetScalarParameterValue(TEXT("VoileArriere"), Reach.Rear() - ArcTrain::VeilEdge);
 	LandPaints.Add(MID);
 	return MID;
 }
@@ -318,6 +321,7 @@ void UArcTrain::PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTra
 		UStaticMesh* Mesh = UArcModel::Mesh(Model, TEXT("corps"));
 		if (!Mesh) { Lots.Remove(Key); return; }
 		I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
+		if (bWide) WidenMesh(Mesh);
 		I->SetStaticMesh(Mesh);
 		I->SetMobility(EComponentMobility::Movable);
 		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -326,11 +330,51 @@ void UArcTrain::PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTra
 		UArcDeck::Simplify(I);
 		I->SetupAttachment(Land);
 		I->SetMaterial(0, LandPaint(I));
-		for (int32 k = 0; k < PerTile * Slots; ++k) I->AddInstance(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector));
+		for (int32 k = 0; k < PerTile * Reach.Slots; ++k) I->AddInstance(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector));
 		I->RegisterComponent();
 	}
 	int32& N = Used.FindOrAdd(Key);
 	if (N < PerTile) I->UpdateInstanceTransform(Slot * PerTile + N++, At, false, true, true);
+}
+
+void UArcTrain::WidenMesh(UStaticMesh* Mesh)
+{
+	if (!Mesh || TrueBounds.Contains(Mesh)) return;
+	const FVector More(9500.f);
+	TrueBounds.Add(Mesh, MakeTuple(FVector(Mesh->GetPositiveBoundsExtension()), FVector(Mesh->GetNegativeBoundsExtension())));
+	Mesh->SetPositiveBoundsExtension(Mesh->GetPositiveBoundsExtension() + More);
+	Mesh->SetNegativeBoundsExtension(Mesh->GetNegativeBoundsExtension() + More);
+	Mesh->CalculateExtendedBounds();
+}
+
+void UArcTrain::ShowWide(bool bOn)
+{
+	if (bOn == bWide) return;
+	bWide = bOn;
+	// Unreal décide si une chose est à l'image d'après sa place sur la voie droite. Dans un virage vu de loin, les rails et les poteaux disparaissaient donc à plus de 200 m :
+	// le temps du plan large, on lui donne des bornes assez grandes pour contenir la courbe. En jeu, les vraies bornes reviennent : rien de caché n'est dessiné pour rien.
+	if (bOn) for (const auto& L : Lots) { if (L.Value) WidenMesh(L.Value->GetStaticMesh()); }
+	else
+	{
+		for (const auto& B : TrueBounds) if (UStaticMesh* Mesh = B.Key)
+		{
+			Mesh->SetPositiveBoundsExtension(B.Value.Key);
+			Mesh->SetNegativeBoundsExtension(B.Value.Value);
+			Mesh->CalculateExtendedBounds();
+		}
+		TrueBounds.Reset();
+	}
+	for (const auto& L : Lots) if (L.Value)
+	{
+		L.Value->UpdateBounds();
+		L.Value->MarkRenderStateDirty();
+	}
+}
+
+void UArcTrain::OnUnregister()
+{
+	ShowWide(false); // les modèles servent aussi ailleurs : ils ne gardent pas ces bornes
+	Super::OnUnregister();
 }
 
 void UArcTrain::LayTile(int64 N, int32 Slot)
@@ -413,6 +457,9 @@ void UArcTrain::BuildFonds()
 			MID->SetScalarParameterValue(TEXT("Long"), F.Long);
 			MID->SetScalarParameterValue(TEXT("Haut"), F.High);
 			MID->SetScalarParameterValue(TEXT("Bas"), F.Low);
+			const bool bClouds = &F == &ArcTrain::Fonds[0]; // la vallée peinte se perd dans la même brume que la terre ; les nuages, bien plus loin
+			MID->SetScalarParameterValue(TEXT("VoileAvant"), bClouds ? ArcTrain::VeilSky : Reach.Front() - ArcTrain::VeilEdge);
+			MID->SetScalarParameterValue(TEXT("VoileArriere"), bClouds ? ArcTrain::VeilSky : Reach.Rear() - ArcTrain::VeilEdge);
 			C->SetMaterial(0, MID);
 			C->SetCastShadow(false);
 			C->SetAffectDistanceFieldLighting(false);
@@ -433,6 +480,7 @@ void UArcTrain::MoveFonds(double Dist)
 		FVector At = Fonds[i]->GetRelativeLocation();
 		At.Y = Focus;
 		Fonds[i]->SetRelativeLocation(At);
+		FondPaints[i]->SetScalarParameterValue(TEXT("Foyer"), Focus);
 		FondPaints[i]->SetScalarParameterValue(TEXT("Glisse"), ArcTrain::FondAt(i, Dist, Focus));
 	}
 }
@@ -440,7 +488,7 @@ void UArcTrain::MoveFonds(double Dist)
 void UArcTrain::BuildRush()
 {
 	struct FLot { const TCHAR* Model; int32 Num; FLinearColor Color; };
-	const FLot All[] = { { TEXT("train_volute"), ArcTrain::NumPlume, FLinearColor(1.5f, 1.35f, 1.3f) }, { TEXT("train_volute"), ArcTrain::NumDust, FLinearColor(1.35f, 0.72f, 0.4f) }, { TEXT("desert_rocher_1"), ArcTrain::NumGrit, FLinearColor::White } };
+	const FLot All[] = { { TEXT("train_volute"), ArcTrain::NumPlumeWide, FLinearColor(1.5f, 1.35f, 1.3f) }, { TEXT("train_volute"), ArcTrain::NumDust, FLinearColor(1.35f, 0.72f, 0.4f) }, { TEXT("desert_rocher_1"), ArcTrain::NumGrit, FLinearColor::White } };
 	for (const FLot& L : All)
 	{
 		UStaticMesh* Mesh = UArcModel::Mesh(L.Model, TEXT("corps"));
@@ -469,6 +517,7 @@ void UArcTrain::MoveRush(double Dist, float Pace)
 	const bool bStill = Pace < 0.02f; // à quai, plus rien ne vole : on les range une fois, puis on n'y touche plus
 	if (bStill && bRushed) return;
 	bRushed = bStill;
+	const float Chimney = ArcTrain::AlongCurve(Way, ArcTrain::PipeY, Focus, Plat);
 	for (int32 k = 0; k < Rush.Num(); ++k)
 	{
 		UInstancedStaticMeshComponent* I = Rush[k];
@@ -476,8 +525,11 @@ void UArcTrain::MoveRush(double Dist, float Pace)
 		RushAt.Reset();
 		for (int32 i = 0; i < I->GetInstanceCount(); ++i)
 		{
-			const ArcTrain::FPuff P = k == 0 ? ArcTrain::Plume(i, Dist, Focus, Pace) : k == 1 ? ArcTrain::Dust(i, Dist, Focus, Pace) : ArcTrain::Grit(i, Dist, Focus, Pace);
+			const int32 Plumes = bWide ? ArcTrain::NumPlumeWide : ArcTrain::NumPlume; // de loin, on voit tout le panache
+			if (k == 0 && i >= Plumes) { RushAt.Emplace(FRotator::ZeroRotator, FVector::ZeroVector, FVector::ZeroVector); continue; }
+			ArcTrain::FPuff P = k == 0 ? ArcTrain::Plume(i, Dist, Focus, Pace, Plumes, Chimney) : k == 1 ? ArcTrain::Dust(i, Dist, Focus, Pace) : ArcTrain::Grit(i, Dist, Focus, Pace);
 			const bool bOver = k > 0 && ArcTrain::GorgeAt(Dist + P.Y, P.X) > 60.f; // au-dessus du vide, ni poussière ni cailloux
+			ArcTrain::Curve(Way, P.X, P.Y, Focus, Plat); // le panache suit la voie qui tourne
 			const float Tall = k == 0 ? 0.8f : 1.f, Drawn = k == 0 ? 1.35f : 1.f; // la fumée s'étire dans le sens de la marche
 			RushAt.Emplace(k == 0 ? FRotator(P.Yaw * 0.2f, 0.f, 0.f) : FRotator(0.f, P.Yaw, 0.f), FVector(P.X, P.Y, P.Z), bStill || bOver ? FVector::ZeroVector : FVector(P.Scale, P.Scale * Drawn, P.Scale * Tall));
 		}
@@ -498,16 +550,16 @@ void UArcTrain::MoveLand(double Dist)
 		for (int64& N : Laid) for (const double At : { Old, StationAt })
 			if (N != MIN_int64 && At >= 0.0 && FMath::Abs(double(N) * Tile - At) < QuayHalf + 350.f + Tile) { N = MIN_int64; break; }
 	}
-	const int64 First = int64(FMath::FloorToDouble((Dist + Focus) / Tile + 0.5)) - Behind;
+	const int64 First = int64(FMath::FloorToDouble((Dist + Focus) / Tile + 0.5)) - Reach.Behind;
 	const int64 Trip = int64(FMath::FloorToDouble(Dist / (Tile * Loop)));
 	if (Trip != Epoch)
 	{
 		Epoch = Trip; // compté depuis le départ du voyage : les nombres restent petits, donc précis
 		for (int64& N : Laid) N = MIN_int64;
 	}
-	for (int64 N = First; N < First + Slots; ++N)
+	for (int64 N = First; N < First + Reach.Slots; ++N)
 	{
-		const int32 Slot = int32(((N % Slots) + Slots) % Slots);
+		const int32 Slot = int32(((N % Reach.Slots) + Reach.Slots) % Reach.Slots);
 		if (Laid[Slot] == N) continue;
 		Laid[Slot] = N;
 		LayTile(N, Slot);
@@ -592,9 +644,11 @@ void UArcTrain::MoveStation(double Dist)
 	auto Place = [this](USceneComponent* H, float Y)
 	{
 		if (!H) return;
-		const bool bShow = FMath::Abs(Y - Focus) < 14000.f;
+		const bool bShow = FMath::Abs(Y - Focus) < 26000.f;
 		if (H->IsVisible() != bShow) H->SetVisibility(bShow, true);
-		if (bShow) OnRail(H, Y, 0.f);
+		if (!bShow) return;
+		OnRail(H, Y, 0.f);
+		H->SetRelativeScale3D(FVector(FMath::Max(0.01f, ArcTrain::RowEnd(Y - Focus, 26000.f, 4000.f)))); // elle grandit au loin, au lieu de surgir
 	};
 	Place(StationHook, Quay);
 	Place(CallHook, O.StationAt < 0.0 ? 1e9f : float(CallAt(O.StationAt) - Dist));
@@ -608,6 +662,7 @@ void UArcTrain::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompon
 	const double Dist = D.DistAt(Now);
 	const float V = D.SpeedAt(Now);
 	MoveFocus(DeltaTime);
+	ShowWide(Opening(this) > 0.f || AArcCine::Get(GetWorld()) != nullptr);
 	MoveLand(Dist);
 	MoveStation(Dist);
 	MoveWheels(Now, Dist);
@@ -733,6 +788,7 @@ void UArcTrain::MoveSigns(double Now, double Dist, float V)
 			const bool bShow = B.bArmed;
 			USceneComponent* H = SignHooks[Slot];
 			OnRail(H, Y, RailZ);
+			H->SetRelativeScale3D(FVector(FMath::Max(0.01f, RowEnd(Y, SignFar, 3000.f)))); // il grandit au loin, au lieu de surgir
 			for (int32 Look = 0; Look < 2; ++Look)
 			{
 				UArcModel* M = Signs[Slot * 2 + Look];

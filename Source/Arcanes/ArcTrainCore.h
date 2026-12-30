@@ -259,6 +259,26 @@ namespace ArcTrain
 		return float(U - std::floor(U));
 	}
 
+	// ----- Jusqu'où va le paysage. Les dalles se posent et s'enlèvent toujours derrière une brume devenue pleine : jamais sous les yeux du joueur -----
+	/** Slots : dalles posées ; Behind : dont derrière le groupe. */
+	struct FReach
+	{
+		int Behind, Slots;
+		/** Distance du groupe, le long de la voie, où il y a toujours de la terre, où que l'on soit sur une dalle. */
+		constexpr float Rear() const { return float(Behind) * Tile; }
+		constexpr float Front() const { return float(Slots - Behind - 1) * Tile; }
+	};
+	constexpr FReach ReachFar = { 10, 28 }, ReachLight = { 6, 15 }; // bonne machine : plus de 600 m devant ; qualité « Légère » et Deck : 290 m, donc une brume plus proche
+	constexpr int MaxSlots = 28;
+	constexpr float VeilEdge = 500.f, VeilFrom = 12500.f; // pleine 5 m avant le bout ; elle commence à 125 m : jamais dans un combat
+	constexpr float VeilSky = 90000.f;                  // les nuages, eux, restent nets bien plus loin
+	/** Part de brume à V cm du groupe le long de la voie droite. Le même calcul que ciel.voile (Art/source/ciel.py). */
+	inline float Veil(float V, float Front, float Rear)
+	{
+		const float L = V > 0.f ? Front : Rear, K = std::fmin(1.f, std::fmax(0.f, (std::fabs(V) - VeilFrom) / std::fmax(1.f, L - VeilFrom)));
+		return K * K * (3.f - 2.f * K);
+	}
+
 	// ----- Ce que le train soulève : la fumée qui file au-dessus de lui, la poussière sous ses roues, les cailloux qui sautent -----
 	/** Une bouffée ou un caillou : sa place, dans le repère du train, et sa taille (0 : rien). */
 	struct FPuff { float X, Y, Z, Scale, Yaw; };
@@ -272,17 +292,19 @@ namespace ArcTrain
 		return N;
 	}
 	constexpr float PipeZ = RailZ + 5.f * LocoSize * Metre, PipeY = LocoY + 1.98f * LocoSize * Metre;
-	constexpr int NumPlume = 30, NumDust = 72, NumGrit = 26;
-	/** La fumée passe loin derrière le train, par paquets, avec des trous pour voir la vallée. Pace : 1 à la vitesse de croisière. */
-	inline FPuff Plume(int I, double Dist, float Focus, float Pace)
+	constexpr int NumPlume = 30, NumPlumeWide = 124, NumDust = 72, NumGrit = 26;
+	/** Aux deux bouts d'une rangée, les bouffées naissent et meurent petites : rien ne surgit, même vu de loin. */
+	inline float RowEnd(float V, float Half, float Fade) { const float K = std::fmin(1.f, std::fmax(0.f, (Half - std::fabs(V)) / Fade)); return K * K * (3.f - 2.f * K); }
+	/** La fumée passe loin derrière le train, par paquets, avec des trous pour voir la vallée. Pace : 1 à la vitesse de croisière ; From : où est la cheminée (dans un virage, moins loin). */
+	inline FPuff Plume(int I, double Dist, float Focus, float Pace, int Num = NumPlume, float From = PipeY)
 	{
 		FPuff P;
-		const long long N = InRow(I, NumPlume, 270.f, Dist, Focus, P.Y);
-		const float Behind = PipeY - P.Y, Grow = 1.f - std::exp(-std::fmax(0.f, Behind) / 2600.f), Wave = std::sin(float(N % 100003) * 0.33f), A = Chance(N, 1), B = Chance(N, 2);
+		const long long N = InRow(I, Num, 270.f, Dist, Focus, P.Y);
+		const float Behind = From - P.Y, Grow = 1.f - std::exp(-std::fmax(0.f, Behind) / 2600.f), Wave = std::sin(float(N % 100003) * 0.33f), A = Chance(N, 1), B = Chance(N, 2);
 		const float On = std::fmax(0.f, std::fmin(1.f, (Pace - 0.15f) / 0.5f)) * std::fmax(0.f, std::fmin(1.f, Behind / 500.f)) * std::fmax(0.f, std::fmin(1.f, (Wave - 0.05f) / 0.6f));
 		P.X = 1500.f * Grow + 260.f * (A - 0.5f);
 		P.Z = PipeZ - 160.f * Grow + 130.f * (B - 0.5f) + 30.f * Wave;
-		P.Scale = On * (0.9f + 0.5f * Grow + 0.8f * A);
+		P.Scale = On * (0.9f + 0.5f * Grow + 0.8f * A) * RowEnd(P.Y - Focus, 270.f * (Num / 2 - 1), 1500.f);
 		P.Yaw = 360.f * B + 0.05f * Behind;
 		return P;
 	}
@@ -293,7 +315,7 @@ namespace ArcTrain
 		const bool bNear = I % 2 == 0;
 		const long long N = InRow(I / 2, NumDust / 2, 150.f, Dist * 0.85, Focus, P.Y);
 		const float A = Chance(N, bNear ? 3 : 4), B = Chance(N, bNear ? 5 : 6), F = -P.Y / 700.f + 0.35f * A, Age = F - std::floor(F);
-		P.Scale = std::fmax(0.f, std::fmin(1.5f, Pace)) * (0.14f + 0.36f * A * A) * std::sin(3.14159f * std::pow(Age, 0.6f));
+		P.Scale = std::fmax(0.f, std::fmin(1.5f, Pace)) * (0.14f + 0.36f * A * A) * std::sin(3.14159f * std::pow(Age, 0.6f)) * RowEnd(P.Y - Focus, 150.f * (NumDust / 4 - 1), 700.f);
 		P.X = (bNear ? -1.f : 1.f) * (HalfWide + 40.f + 190.f * Age + 60.f * B);
 		P.Z = RailZ + 15.f + 55.f * Age + 25.f * B;
 		P.Yaw = 360.f * A + 120.f * Age;
@@ -307,7 +329,7 @@ namespace ArcTrain
 		const float A = Chance(N, 7), B = Chance(N, 8), Hop = std::fabs(std::sin(P.Y / (170.f + 130.f * A) + 6.f * B));
 		P.X = (N % 4 ? -1.f : 1.f) * (HalfWide + 60.f + 420.f * A);
 		P.Z = RailZ + 95.f * Hop * B;
-		P.Scale = std::fmin(1.f, Pace * 2.f) * (0.08f + 0.1f * B);
+		P.Scale = std::fmin(1.f, Pace * 2.f) * (0.08f + 0.1f * B) * RowEnd(P.Y - Focus, 260.f * (NumGrit / 2 - 1), 700.f);
 		P.Yaw = P.Y * 0.6f;
 		return P;
 	}
@@ -383,7 +405,7 @@ namespace ArcTrain
 	constexpr float SignEvery = 9.f * Speed, SignSpread = 2.2f * Speed; // un toutes les 9 s environ à vitesse de croisière
 	constexpr float SignWarn = 1.7f;              // la bande rouge apparaît sur les toits ce temps-là avant qu'il atteigne le premier
 	constexpr float SignX = 245.f, SignHalf = 255.f; // il barre un côté du toit : de l'autre, on passe
-	constexpr float SignFar = 15500.f;            // d'où il arrive, et où il disparaît
+	constexpr float SignFar = 21000.f;            // d'où il arrive, et où il disparaît
 	struct FSign { double At; int Side; int Look; bool bThere; }; // At : la distance où il passe au milieu du train ; Side : -1 devant, 1 au fond
 
 	inline unsigned Mix(unsigned K, unsigned Seed) { unsigned H = K * 2654435761u ^ (Seed * 40503u + 77u); H ^= H >> 15; H *= 2246822519u; H ^= H >> 13; H *= 3266489917u; return H ^ (H >> 16); }

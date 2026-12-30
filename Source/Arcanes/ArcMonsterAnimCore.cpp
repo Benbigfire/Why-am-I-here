@@ -832,6 +832,7 @@ namespace ArcMAnim
 			// bras tendu, deux coups : l'arme saute à chaque fois
 			const float Kick = S.After >= 0.f ? std::exp(-S.After * 13.f) + (S.After > 0.2f ? std::exp(-(S.After - 0.2f) * 13.f) : 0.f) : 0.f;
 			AD.Rot(-60.f * Aim - 48.f * Kick, 0.f, 0.f);
+			Gun.Rot(54.f * Aim, 0.f, 0.f); // au repos le canon est déjà vers l'avant : le poignet le garde droit quand le bras monte
 			AG.Rot(24.f * Aim, 0.f, 16.f * Aim);
 			B.Rot(4.f * Aim - 9.f * Kick, -14.f * Aim, 0.f);
 			H.Rot(-4.f * Aim, 14.f * Aim, -7.f * Aim);

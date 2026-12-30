@@ -113,25 +113,25 @@ LAITON='#f0bd45'
 def sherif(**k):
     """le shérif : grand chapeau clair, gilet gris-bleu, étoile, énorme moustache"""
     pal=dict(manteau='#d8c9a6',ombre='#3f4558',chapeau='#d9c49a',clair='#6d4a34',cuir='#5a3a2a',boucle=LAITON,acier='#8a95a6',crosse='#7a5034',chemise='#d8c9a6')
-    r,t,h,m=corps('sherif',pal,'rose','#e6e0d4',gros=1.12,mains=((-.44,-.08,.36),(.45,-.12,.38)),sourcil=(.12,.095,.04),yeux=dict(rx=.06,rz=.072,mz=-.2,mw=.045))
+    r,t,h,m=corps('sherif',pal,'rose','#e6e0d4',gros=1.12,mains=((-.44,-.08,.36),(.45,-.24,.42)),sourcil=(.12,.095,.04),yeux=dict(rx=.06,rz=.072,mz=-.2,mw=.045))
     with palette(**pal):
         buste(t,uni('#d8c9a6'),.245); gilet(t,uni('#4b5674'),ouv=17); boutons(t,uni(LAITON,.4)); foulard_cou(t,uni('#a4483a'))
         torus((0,0,.30),.246,.034,c('cuir'),t); box((0,-.262,.30),(.14,.045,.11),uni(LAITON,.4),t,bevel=.02)
         etoile(t,.115,uni(LAITON,.35),(.135,-.30,.45),(-24,0,20),.034)
         moustache(h,-.29,-.115,1.12,.75,uni('#e6e0d4')); calot(h,uni('#e6e0d4'),bas=.0)
         e=poser(h); r['chapeau']=e; q=c('chapeau'); bord(e,.25,.60,q,.24,.13,-.05); calotte(e,.285,.44,q,pince=.12); torus((0,0,.045),.293,.036,c('clair'),e,scale=(1,1.08,.95)); etoile(e,.06,uni(LAITON,.35),(0,-.325,.10),(-6,0,0),.022)
-        w=empty('weapon',m,(0,-.02,0),(62,0,0)); r['weapon']=w; revolver(w,1.35)
+        w=empty('weapon',m,(0,-.02,0),(8,0,0)); r['weapon']=w; revolver(w,1.35); tenir(w,'revolver')
     return r
 def sherif_adjoint(**k):
     """l'adjoint : tout jeune, le chapeau lui tombe sur les yeux et l'étoile est plus grosse que lui"""
     pal=dict(manteau='#c9b27e',ombre='#4a4f63',chapeau='#a98a5c',clair='#4a4f63',cuir='#6a4630',boucle=LAITON,acier='#8a95a6',crosse='#7a5034')
-    r,t,h,m=corps('adjoint',pal,'rouge','#b5532c',gros=.9,mains=((-.38,-.12,.40),(.40,-.16,.42)),yeux=dict(rx=.075,rz=.09,z=-.005,mw=.075,mz=-.155),sourcil=(.105,.06,.024),nez=(.038,.045,.035))
+    r,t,h,m=corps('adjoint',pal,'rouge','#b5532c',gros=.9,mains=((-.38,-.12,.40),(.40,-.26,.44)),yeux=dict(rx=.075,rz=.09,z=-.005,mw=.075,mz=-.155),sourcil=(.105,.06,.024),nez=(.038,.045,.035))
     with palette(**pal):
         buste(t,uni('#c9b27e'),.225); gilet(t,uni('#4b5674'),ouv=30,R=.25); foulard_cou(t,uni('#d9c49a')); torus((0,0,.30),.228,.03,c('cuir'),t); box((0,-.24,.30),(.12,.04,.095),uni(LAITON,.4),t,bevel=.018)
         etoile(t,.175,uni(LAITON,.35),(.03,-.31,.44),(-24,0,6),.036); calot(h,uni('#b5532c'),bas=-.12,R=1.05)
         for s in(-1,1): tube([(s*.25,-.05,.02),(s*.30,-.05,-.03),(s*.33,-.07,.01)],[.045,.035,.008],uni('#b5532c'),h)
         e=poser(h,-7,-9,.115,.02); r['chapeau']=e; q=c('chapeau'); bord(e,.27,.62,q,.05,.03,-.08); calotte(e,.31,.40,q,pince=.05); torus((0,0,.045),.318,.034,c('clair'),e,scale=(1,1.08,.95))
-        w=empty('weapon',m,(0,-.02,0),(62,0,0)); r['weapon']=w; revolver(w,1.05)
+        w=empty('weapon',m,(0,-.02,0),(8,0,0)); r['weapon']=w; revolver(w,1.05); tenir(w,'revolver',.8)
     return r
 def citoyen_dandy(**k):
     """le voyageur : redingote prune, haut-de-forme où un oiseau a fait son nid"""

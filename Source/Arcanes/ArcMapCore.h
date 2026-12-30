@@ -103,8 +103,14 @@ namespace ArcMap
 	    au sol. Out : où va chacun, une fois sorti. */
 	struct FCaptive { const char* Model; FPt P, Out; };
 	struct FJail { int Id, Camp, Quarter, House; FPt Gate; float Yaw, Z; std::vector<FCaptive> Captives; };
+	/** Ce que quelqu'un fait toute la journée, sans quitter sa place : jouer du piano (assis devant), prêcher. */
+	enum class EHabit : unsigned char { Rien, Piano, Preche };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
-	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
+	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; EHabit Habit = EHabit::Rien; };
+	/** Une place où un passant vient faire quelque chose (ArcPassantCore.h) : prier sur un banc, fleurir une tombe. P, Yaw : où il se tient ; Rise : hauteur
+	    du siège, 0 debout. From : d'où il s'y glisse, un endroit où l'on marche. House : dans Houses, ou -1 dehors. */
+	enum class EPlace : unsigned char { Priere, Tombe };
+	struct FPlace { EPlace Kind; int Quarter, House; FPt P, From; float Yaw, Rise; };
 	/** Un endroit fermé tant qu'on ne l'a pas ouvert : une porte à briser, ou un ravin où construire un pont. De A à B : la largeur de la porte, ou
 	    la longueur du pont. Half : demi-épaisseur de la porte, ou demi-largeur du pont. Z : le sol, ou le tablier. Id : gardé par la sauvegarde, comme pour
 	    une caisse ; celui d'une porte est aussi celui de sa caisse (FStash). bOpen change en jeu (AArcArena::OpenPassage). */
@@ -164,6 +170,7 @@ namespace ArcMap
 		std::vector<FStash> Stashes;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
+		std::vector<FPlace> Places;    // les bancs de l'église, les tombes
 		std::vector<FLieu> Lieux;
 		std::vector<FJail> Jails;      // les barreaux sont déjà dans Inner
 		std::vector<FDistil> Distils;  // murs, meubles, porte et bandits sont déjà dans les listes ci-dessus

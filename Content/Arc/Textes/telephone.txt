@@ -276,6 +276,56 @@ J'AI BATTU LE BOSS. 46 ESSAIS. JE PLEURE. MA MÈRE PLEURE.
 
 # ----- Pubs -----
 
+# --- « Les Aventuriers 5 », le film que tout le monde a vu à Chicout Town ---
+
+[film_affiche] heros_du_93
+photo : film_affiche
+j'aime : 61061
+2 h 30 de film. J'ai compté 61 héros. Il y en a un qui a dit « salut », puis il est reparti.
+> caisse_no_4 : c'était mon préféré
+> os_court : c'était moi
+
+[film_armes] josee_quete
+photo : film_armes
+j'aime : 3900
+> bob_lave : il a même pris la guitare
+> le_vrai_sage : il sait pas jouer de la guitare
+
+[film_salle] ginette_lasso
+photo : film_salle
+j'aime : 8421
+Mon chum, chaque trois minutes, pendant tout le film.
+> josee_quete : le mien a applaudi une porte
+
+[film_note] prof_violet
+fond : nuit
+j'aime : 390
+Les critiques lui donnent 39 sur 100.
+Le monde : « C'est donc ben poche ! »
+Aussi le monde : y retourne samedi.
+> heros_du_93 : dimanche aussi
+
+[film_petition] caisse_no_4
+fond : rouge
+j'aime : 14002
+PÉTITION
+On veut la vraie version du film. Celle de six heures. Je le sais qu'elle existe.
+> bob_lave : signé
+> os_court : signé
+> ginette_lasso : non
+
+[film_enfants] bob_lave
+fond : ciel
+j'aime : 715
+« Chialez pas, c'est un film pour enfants. »
+Mon enfant dort depuis le générique.
+
+[pub_film] magasin_general
+fond : orange
+j'aime : 12
+pub
+NOUVEAU ! Le réalisateur s'assoit à côté de toi et t'explique son film. Gratuit. Il mange ton popcorn.
+
 [pub_raisin] raisin_d_etre
 fond : violet
 j'aime : 2

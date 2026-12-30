@@ -38,7 +38,7 @@ namespace ArcOuest
 	// ----- Mesures -----
 	constexpr float Side = 7000.f;        // côté d'un quartier
 	constexpr float Far = 1.5f * Side;    // du milieu de la carte à son bord
-	constexpr float Extent = Far + 150.f; // demi-côté de la mini-carte
+	constexpr float Extent = Far + 150.f; // demi-côté de tout ce qui est rangé par cases
 	constexpr float Thick = 42.f;         // demi-épaisseur des murs invisibles
 	constexpr float Base = 160.f;         // hauteur du terrain plat : les trous restent au-dessus de 0
 	constexpr float Edge = 14500.f;       // le terrain dépasse de 40 m : on ne voit jamais son bout
@@ -155,6 +155,10 @@ namespace ArcOuest
 		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw, ArcMap::EHabit Habit = ArcMap::EHabit::Rien) { M.Folks.push_back({ Id, Model, Q, { X + Ox, Y + Oy }, Yaw, Habit }); Post(X, Y, 42, 175); }
 		/** Un endroit nommé, pour les quêtes : dégagé sur deux mètres, on y pose un objet, quelqu'un ou des ennemis. Id : jamais changé. */
 		void Lieu(const char* Id, const char* Name, float X, float Y) { M.Lieux.push_back({ Id, Name, Q, { X + Ox, Y + Oy } }); }
+		/** Sur la carte (ArcCarteCore.h) : l'icône de ce lieu ou de ce bâtiment (image T_Carte_<icône>). Sans cela, un bâtiment a celle de son genre, et un lieu n'en a pas. */
+		void Icone(const char* Id, const char* Icon) { M.Notes.push_back({ Id, Icon, false }); }
+		/** Ce lieu ou ce bâtiment est secret : rien sur la carte tant que le héros ne l'a pas trouvé, puis son icône. */
+		void Secret(const char* Id) { M.Notes.push_back({ Id, nullptr, true }); }
 		void Lamp(float X, float Y, float Yaw) { Solid("western_fanal", X, Y, Yaw, 25, 110); M.Quarters[Q].Lamps.push_back({ X + Ox, Y + Oy, 230.f }); }
 		/** Une palissade d'un point à l'autre, avec son mur invisible. */
 		void Fence(FPt A, FPt B, bool bWall = true)

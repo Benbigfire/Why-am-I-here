@@ -1,6 +1,6 @@
-// Le carnet, ouvert par-dessus le tapis (ArcTable.h) : le journal des quêtes, et ce que les gens ont dit. Share à la manette (le petit bouton à gauche)
+// Le carnet, ouvert par-dessus le tapis (ArcTable.h) : le journal des quêtes, ce que les gens ont dit, et la carte (ArcHUDCarte.cpp). Share à la manette (le petit bouton à gauche)
 // ou I au clavier ouvrent le tapis. Et, pendant le jeu, ce qui guide : le signe au-dessus de ceux qui ont une quête, la flèche aux pieds du héros et la
-// ligne sous la mini-carte. La flèche mène à la zone, puis s'efface.
+// ligne en haut à droite. La flèche mène à la zone, puis s'efface.
 // Les quêtes sont dans ArcQuetes.h. Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
 #include "ArcArena.h"
@@ -30,7 +30,7 @@ namespace
 	const FLinearColor SacGreen = FLinearColor::FromSRGBColor(FColor(0x3F, 0x73, 0x1E));
 	const FLinearColor SacGold = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
 	const FLinearColor SacInk(0.02f, 0.015f, 0.03f);
-	constexpr int32 SacTabs = 2;
+	constexpr int32 SacTabs = 3;
 	constexpr int32 SacRows = 9; // lignes visibles dans la liste
 
 	FString SacText(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
@@ -152,15 +152,16 @@ void AArcHUD::DrawBag(bool bPad)
 		DrawRect(C, X, Y, W, Ht);
 	};
 
-	const float W = FMath::Min(1180.f * U, Canvas->ClipX - 40.f * U), Ht = 760.f * U;
+	const bool bMap = Satchel.Tab == 2; // la carte prend toute la place
+	const float W = FMath::Min((bMap ? 1250.f : 1180.f) * U, Canvas->ClipX - 40.f * U), Ht = (bMap ? 1000.f : 760.f) * U;
 	const float X = (Canvas->ClipX - W) * 0.5f, Y = (Canvas->ClipY - Ht) * 0.5f + (1.f - Satchel.Slide) * 60.f * U;
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * Satchel.Slide), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY); // le tapis reste derrière
 	Sheet(X - 14.f * U, Y - 14.f * U, W + 28.f * U, Ht + 28.f * U, SacCover, 5.f);
 	Sheet(X, Y, W, Ht, SacPaper, 3.f);
 
 	// ----- Les onglets -----
-	static const TCHAR* const Names[SacTabs] = { TEXT("Journal"), TEXT("Paroles") };
-	const float Tw = 240.f * U, Th = 54.f * U, Ty = Y + 22.f * U, Tx = X + (W - SacTabs * Tw - (SacTabs - 1) * 16.f * U) * 0.5f;
+	static const TCHAR* const Names[SacTabs] = { TEXT("Journal"), TEXT("Paroles"), TEXT("Carte") };
+	const float Tw = 240.f * U, Th = 54.f * U, Ty = Y + (bMap ? 14.f : 22.f) * U, Tx = X + (W - SacTabs * Tw - (SacTabs - 1) * 16.f * U) * 0.5f;
 	for (int32 i = 0; i < SacTabs; ++i)
 	{
 		const float At = Tx + i * (Tw + 16.f * U);
@@ -168,6 +169,13 @@ void AArcHUD::DrawBag(bool bPad)
 		if (bHover) Satchel.OverTab = i;
 		Sheet(At, Ty, Tw, Th, bOn ? SacGold : bHover ? SacShade : SacPaper, 3.f);
 		Say(Names[i], At + Tw * 0.5f, Ty + Th * 0.5f, 28.f * U, SacInk, 0.5f, false, Tw - 24.f * U);
+	}
+
+	if (bMap)
+	{
+		const FVector2D Close = DrawChart(PC ? PC->GetHero() : nullptr, X / U, (Y / U) + 66.f, W / U, Ht / U - 66.f, true, bPad ? ArcPad::Key(PC, TEXT("B")) : FString(TEXT("Échap")));
+		Satchel.bOverOut = Close.X > 0.0 && Over(float(Close.X) - 40.f * U, float(Close.Y) - 24.f * U, 190.f * U, 48.f * U);
+		return;
 	}
 
 	// ----- La liste -----
@@ -343,10 +351,10 @@ void AArcHUD::DrawQuestGuide(const AArcHero* H)
 		}
 	}
 
-	// ----- La quête suivie, sous la mini-carte -----
+	// ----- La quête suivie, à la place du compteur d'ennemis : il ne sert qu'en combat -----
 	const FBox2D Map = BoxOf(ArcAth::Carte);
 	const bool bLeft = Map.GetCenter().X < Canvas->ClipX * 0.5;
-	const float X = bLeft ? float(Map.Min.X) : float(Map.Max.X), Y = float(Map.Max.Y) + 30.f * U;
+	const float X = bLeft ? float(Map.Min.X) : float(Map.Max.X), Y = float(Map.Min.Y) + 24.f * U;
 	Say(SacText(Q->Title), X, Y, 23.f * U, SacGold, bLeft ? 0.f : 1.f, true, 360.f * U);
 	Paragraph(Quests->TaskOf(*Q), X, Y + 27.f * U, 340.f * U, 20.f * U, SacBone, 3, bLeft ? 0.f : 1.f);
 }

@@ -32,7 +32,7 @@ struct FArcFloorTheme
 	int32 Kind = 0; // 0 égouts (pieuvre), 1 crypte, 2 forge, 3 galerie, 4 sommet (dragon), 5 l'attaque du train, 6 le village western, 7 la grande carte, 8 l'entremonde (hors de la tour)
 };
 
-/** Rectangle de la mini-carte (coordonnées monde). */
+/** Rectangle de la carte de la tour, du village et du train (coordonnées monde). La grande carte se dessine depuis son plan. */
 struct FArcMapRect
 {
 	float X0, X1, Y0, Y1;
@@ -52,8 +52,6 @@ public:
 	// ----- Plan de l'étage en cours -----
 	/** Génère l'étage (sans effet s'il est déjà en place). À appeler avant toute question sur le plan. */
 	static void SetMap(int32 InSeed, int32 InFloor);
-	/** Demi-côté du carré qui contient la map. */
-	static float MapExtent();
 	static bool IsInside(const FVector& P);
 	/** Salle où se joue une manche (0 à 3 : combats, 4 : boss). */
 	static int32 RoomOf(int32 Round);

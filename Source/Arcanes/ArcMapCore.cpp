@@ -1321,6 +1321,8 @@ namespace ArcMap
 		M.Posts.push_back({ -400, Rear(1) + 90, 60, 100 }); // une caisse de dynamite à la queue du train
 		M.Posts.push_back({ LeverX, LeverY, 40, 90 });      // le levier du poste de conduite
 
+		for (int i = 0; i < NumCabins; ++i) for (float S : { -CabinOff, CabinOff }) M.Posts.push_back({ CabinX, CabinY(i) + S, CabinR, CabinHigh });
+
 		const FPt In{ 0, Rear(1) + 420 }, Loot{ -60, VaultY + 260 };
 		for (FPt& P : M.Enter) P = In;
 		for (FPt& P : M.Prize) P = Loot;

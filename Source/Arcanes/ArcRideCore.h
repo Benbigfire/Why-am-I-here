@@ -145,6 +145,12 @@ namespace ArcRide
 	struct FOut { float Out, Rise, Lob; };
 	inline FOut FromWindow(float T) { const float K = Sat(T / High.Fly); return { Ramp(K, 0.05f, 0.7f), Ramp(K, 0.4f, 1.f), 45.f * Ramp(K, 0.f, 0.25f) * (1.f - Ramp(K, 0.45f, 0.9f)) }; }
 
+	// ----- Par la porte d'une cabine -----
+	constexpr float CabinUp = 0.55f, CabinLook = 0.3f, CabinTime = 1.6f; // il monte, regarde, puis sort
+	/** Up : de l'intérieur du wagon au plancher de la cabine ; Out : de là au toit, devant la porte. */
+	struct FCabin { float Up, Out; };
+	inline FCabin FromCabin(float T) { return { Ramp(T, 0.f, CabinUp), Sat((T - CabinUp - CabinLook) / (CabinTime - CabinUp - CabinLook)) }; }
+
 	/** Suspendu au bord : c'est le moment de l'en faire tomber. */
 	inline bool Hangs(float T, bool bHigh) { return bHigh && T > High.Fly * 0.9f && T < High.Fly + High.Hold + High.Over * 0.5f; }
 }

@@ -416,18 +416,20 @@ void AArcGameMode::SpawnFromQueue()
 			const ArcMap::FPt Spot = ArcPack::HideSpot(AArcArena::Plan(), Preys, AArcMonster::Def(K).Radius, uint32(FMath::Rand()));
 			P = FVector(Spot.X, Spot.Y, AArcArena::FloorHeight(FVector(Spot.X, Spot.Y, 0.f)));
 		}
-		// la voiture des voyageurs est là : il en sort par une fenêtre. Si elle est hors de l'image, elle se remplit toujours ; sinon une fois sur deux
+		// la voiture des voyageurs ou une cabine est là : il en sort. Fenêtre hors de l'image : elle se remplit toujours ; sinon, une fois sur deux, il arrive comme les autres
 		if (bFight && AArcArena::IsTrain())
 		{
+			using namespace ArcTrain;
 			const float Mid = TrainGroupY();
-			const int32 First = FMath::RandRange(0, ArcTrain::NumWindows - 1);
+			const int32 Exits = NumWindows + NumCabins, First = FMath::RandRange(0, Exits - 1);
+			const bool bPlain = FMath::RandBool();
 			bool bOut = false;
-			for (int32 w = 0; w < ArcTrain::NumWindows && !bOut; ++w)
+			for (int32 w = 0; w < Exits && !bOut; ++w)
 			{
-				const int32 Window = (First + w) % ArcTrain::NumWindows;
-				const float Far = FMath::Abs(ArcTrain::WindowY(Window) - Mid);
-				if (Far > ArcTrain::NearHalf || (Far < 1700.f && w == 0 && FMath::RandBool())) break;
-				bOut = AArcBandit::SpawnAtWindow(GetWorld(), K, Window, HealthScale(), DamageScale()) != nullptr;
+				const int32 Door = (First + w) % Exits, Cabin = Door - NumWindows;
+				const float Far = FMath::Abs((Cabin < 0 ? WindowY(Door) : CabinY(Cabin)) - Mid);
+				if (Cabin >= 0) bOut = !bPlain && Far < 1700.f && AArcBandit::SpawnInCabin(GetWorld(), K, Cabin, HealthScale(), DamageScale()); // on le voit monter : seulement si la cabine est à l'image
+				else bOut = Far < NearHalf && !(bPlain && Far < 1700.f) && AArcBandit::SpawnAtWindow(GetWorld(), K, Door, HealthScale(), DamageScale());
 			}
 			if (bOut) continue;
 		}
@@ -1427,6 +1429,16 @@ void AArcGameMode::UpdateStation()
 		G->PhaseEnd = NextPhase;
 		const float Y = G->TrainOrder.QuayY;
 		AArcArena::SetQuay(W, true, Y);
+		// pendant que l'image montre la gare, ceux qui sont loin rejoignent le tapis : ensuite, tout le monde tient à l'image avec le marchand
+		int32 Place = 0;
+		for (AArcHero* H : Heroes())
+		{
+			if (H->IsDead() || H->IsOverboard() || FMath::Abs(H->GetActorLocation().Y - Y) < ArcTrain::QuayNear) continue;
+			FVector To = AArcArena::Safe(FVector(-220.f, Y + (Place++ - 1.5f) * 120.f, 0.f), 50.f);
+			To.Z = AArcArena::FloorHeight(To) + H->GetSimpleCollisionHalfHeight() + 10.f;
+			H->TeleportTo(To, H->GetActorRotation(), false, true);
+			H->ClientResetMove();
+		}
 		AArcShop::OpenAt(W, FVector(ArcTrain::HalfWide + 520.f, Y, 0.f), TrainWave / TrainLegs + TrainReturn);
 		// quelques caisses à briser, aux deux bouts du quai
 		const struct { float X, Y; EArcCasse Kind; } Goods[] = { { 860.f, -1500.f, EArcCasse::Caisse }, { 830.f, -1360.f, EArcCasse::Tonneau }, { 700.f, -1490.f, EArcCasse::Tonneau }, { 850.f, 1380.f, EArcCasse::Caisse }, { 860.f, 1530.f, EArcCasse::Caisse }, { 720.f, 1500.f, EArcCasse::Tonneau } };
@@ -1446,7 +1458,7 @@ void AArcGameMode::UpdateStation()
 	if (Left > 0.0) return;
 	TrainStop = 0;
 	if (bTrainOver) return; // le retour à la tour range tout (StartRound)
-	AArcArena::SetQuay(W, false, 0.f); // d'abord : sinon un héros au-delà du bout du train serait reposé sur le quai
+	AArcArena::SetQuay(W, false, 0.f); // d'abord : sinon une place « libre » pourrait être sur le quai
 	BoardTrain();
 	UArcTrain::Order(W, EArcTrainNotch::Cruise);
 	TrainShut = T + 7.0;

@@ -72,6 +72,20 @@ namespace ArcTrain
 	constexpr float DoorX = -30.f;                   // d'où il vient : derrière le rideau du couloir, en face
 	constexpr float WindowY(int I) { return Rear(CoachCar) + Coach * (float(I) + 0.5f) / float(NumWindows); }
 
+	// ----- Les cabines à toit, sur deux wagons hauts : des bandits montent de l'intérieur et sortent par la porte. À l'approche d'un panneau qui balaie leur côté, elles rentrent dans le wagon -----
+	constexpr int NumCabins = 2;
+	constexpr float CabinX = 330.f, CabinR = 160.f, CabinOff = 45.f, CabinHigh = 250.f; // deux cercles l'entourent, de part et d'autre de son milieu
+	constexpr float CabinY(int I) { return I ? Rear(CoachCar) + Coach * 0.5f + 175.f : Rear(7) + Coach * 0.5f; } // un passage libre à chaque bout, pour les rampes et les étages
+	constexpr int CabinCar(int I) { return I ? CoachCar : 7; }
+	constexpr float CabinDoor = -86.f, CabinOut = 80.f, CabinStep = 44.f, CabinDeep = 200.f; // la porte, depuis son milieu ; où l'on sort ; son plancher au-dessus du toit ; d'où l'on monte
+	constexpr float CabinSink = 205.f;            // rentrée, il n'en dépasse que le toit : le bas d'un panneau passe 160 cm au-dessus du wagon
+	/** 0 : dehors ; 1 : rentrée. Wait : dans combien de secondes le panneau sera sur elle, négatif s'il est passé. */
+	inline float Duck(float Wait)
+	{
+		const float K = std::fmax(0.f, std::fmin(1.f, Wait > 0.f ? (1.f - Wait) / 0.45f : (1.f + Wait) / 0.6f));
+		return K * K * (3.f - 2.f * K);
+	}
+
 	constexpr int VaultCar = 5;
 	constexpr float VaultX = -290.f, VaultY = Rear(VaultCar) + Flat * 0.5f, VaultR = 120.f; // on en fait le tour
 	constexpr float LeverX = -330.f, LeverY = HalfLong - 62.f, LeverZ = 0.f; // le poste de conduite, au bout du dernier wagon, derrière le tender
@@ -294,6 +308,8 @@ namespace ArcTrain
 		const FPoint Quay[4] = { { HalfWide - 130.f, QuayY - QuayShown, 0.f }, { HalfWide - 130.f, QuayY + QuayShown, 0.f }, { HalfWide + 800.f, QuayY - QuayShown, 330.f }, { HalfWide + 800.f, QuayY + QuayShown, 330.f } };
 		return UnderBanner(Fit(Quay, 4, Aspect, View), Heroes, N, Aspect, View);
 	}
+	constexpr float QuayNear = 1500.f;            // à l'arrêt, ceux qui sont plus loin que cela rejoignent le tapis
+	constexpr float QuayLost = 2200.f;            // quelqu'un repart plus loin que cela : le marchand serait minuscule, la vue ordinaire reprend et garde tout le monde
 	/** Ce héros est-il sur le quai, ou sur le point d'y passer ? */
 	inline bool AtDoor(float X, float Y, float QuayY) { return X > HalfWide - 40.f || (X > -150.f && std::fabs(Y - QuayY) < 420.f); }
 

@@ -220,7 +220,9 @@ void FArcRoomView::Follow(const UWorld* World, const TArray<FVector>& Heroes, fl
 	Beside = FMath::FInterpTo(Beside, BesideLeft > 0.f ? 1.f : 0.f, DeltaSeconds, 2.f);
 	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
 	const bool bQuay = G && UArcTrain::InStation(World) && Heroes.ContainsByPredicate([G](const FVector& P) { return ArcTrain::AtDoor(float(P.X), float(P.Y), G->TrainOrder.QuayY); });
-	QuayGo = FMath::FInterpConstantTo(QuayGo, bQuay ? 1.f : 0.f, DeltaSeconds, 1.1f); // moins d'une seconde
+	const float Reach = ArcTrain::QuayLost + (QuayGo > 0.5f ? 400.f : 0.f); // sans va-et-vient à la limite
+	const bool bLost = bQuay && Heroes.ContainsByPredicate([G, Reach](const FVector& P) { return FMath::Abs(float(P.Y) - G->TrainOrder.QuayY) > Reach; });
+	QuayGo = FMath::FInterpConstantTo(QuayGo, bQuay && !bLost ? 1.f : 0.f, DeltaSeconds, 1.1f); // moins d'une seconde
 	OnQuay = QuayGo * QuayGo * (3.f - 2.f * QuayGo);
 	FArcRoomView Want = Frame(World, Heroes, Fight, Beside, OnQuay);
 	if (!Want.bPlaced) return;

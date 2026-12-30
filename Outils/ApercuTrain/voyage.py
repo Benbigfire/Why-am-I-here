@@ -91,6 +91,8 @@ if GARE is not None: pose('gare_tapis', 520, GARE, 0); pose('gare_quai', 520, GA
 SX = float(os.environ.get('MARCHAND', 520)) # le magasin : comme ArcShopCore.h, à cette distance du bord
 if GARE is not None:
     for l in subprocess.run([os.environ.get('MESURES', '/tmp/mesures'), 'magasin'], capture_output=True, text=True).stdout.splitlines(): n_, x_, y_ = l.split(); pose(n_, 520 + SX + float(x_), GARE + float(y_), 0, 180 if n_ == 'marchand' else 90, 1.)
+for l in MES: # RENTREE : de 0 à 1, comme à l'approche d'un panneau
+    if l[0] == 'cabine': pose('train_vigie', float(l[1]), float(l[2]), float(l[3]) - 205 * float(os.environ.get('RENTREE', 0)), rigide=min((r + k / 2 for _, r, k, *_ in WAGONS), key=lambda c: abs(c - float(l[2]))))
 for t in os.environ.get('HEROS', '').split(';'):
     if t: n_, x_, y_, z_, a_ = t.split(); pose(n_, float(x_), float(y_), float(z_), float(a_), 1.)
 q = random.Random(5)

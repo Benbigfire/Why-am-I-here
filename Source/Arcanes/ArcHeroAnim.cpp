@@ -23,10 +23,10 @@ namespace
 	{
 		static const TCHAR* Names[] = { TEXT("guerrier"), TEXT("mage"), TEXT("clerc"), TEXT("archer"), TEXT("necromancien"), TEXT("musicien"), TEXT("pistolero") };
 		static_assert(UE_ARRAY_COUNT(Names) == ArcHeroPose::NumHeros, "un nom de modèle par héros animé");
-		if (FCString::Strcmp(Model, TEXT("neutre")) == 0) return 0; // le héros de l'entremonde : les gestes et les articulations du guerrier
+		if (FCString::Stricmp(Model, TEXT("neutre")) == 0) return 0; // le héros de l'entremonde : les gestes et les articulations du guerrier
 		for (int32 i = 0; i < ArcHeroPose::NumHeros; ++i)
 		{
-			if (FCString::Strcmp(Names[i], Model) == 0) return i;
+			if (FCString::Stricmp(Names[i], Model) == 0) return i; // un FName ne garde pas ses majuscules dans le jeu empaqueté
 		}
 		return INDEX_NONE;
 	}
@@ -65,7 +65,7 @@ UArcHeroAnim* UArcHeroAnim::For(AActor* Owner, const TCHAR* Model)
 
 bool UArcHeroAnim::Play(const FString& Id, float Windup)
 {
-	bPlayed = Animator.Play(TCHAR_TO_UTF8(*Id), Windup);
+	bPlayed = Animator.Play(TCHAR_TO_UTF8(*Id.ToLower()), Windup);
 	return bPlayed;
 }
 

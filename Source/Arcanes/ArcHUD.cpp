@@ -388,7 +388,6 @@ void AArcHUD::DrawHUD()
 	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);
 	DrawSheets(Shoppers, bCouch, bChoosing);
-	DrawBag(Me, bChoosing);
 
 	// fil d'événements, sous la barre d'expérience et les effets
 	for (int32 i = Feed.Num() - 1; i >= 0; --i)
@@ -423,7 +422,7 @@ void AArcHUD::DrawHUD()
 	if (bChoiceOver && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
-	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); }) || Satchel.bOpen;
+	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); });
 	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);

@@ -1,6 +1,6 @@
-// La table de fabrication, sans Unreal : les morceaux de pâte, leur collage, la forme reconnue, le fondu en une seule peau, les chiffres de
-// l'arme, et tout l'écran (ce qu'il montre, ce que font ses boutons). ArcTable.cpp lui passe les entrées, ArcHUDTable.cpp le dessine.
-// Contrôle et image sans Unreal : Outils/VerifTable. Même calcul que le prototype du navigateur.
+// Le tapis où l'on dessine son arme, sans Unreal : les morceaux et les traits de pâte, leur collage, la forme reconnue, le fondu en une seule peau,
+// les chiffres de l'arme, et tout l'écran (ce qu'il montre, ce que font ses boutons). ArcTable.cpp lui passe les entrées, ArcHUDTable.cpp le dessine.
+// Les traits dessinés : ArcTableTrait.cpp. L'écran : ArcTableEcran.cpp. Contrôle et image sans Unreal : Outils/VerifTable.
 //
 // Repère de l'arme : la main est en (0,0), l'axe du manche monte vers +Y. Une unité = UnitCm centimètres dans le jeu.
 #pragma once
@@ -18,8 +18,8 @@ namespace ArcTable
 
 	// ----- Les morceaux -----
 
-	/** Numéros gardés dans la sauvegarde : n'en ajouter qu'à la fin. Doigt ne sert qu'à dessiner la main. */
-	enum EKind : uint8_t { Manche, Paume, Boudin, Boule, Plaque, Pointe, Croissant, Doigt };
+	/** Numéros gardés dans la sauvegarde : n'en ajouter qu'à la fin. Doigt ne sert qu'à dessiner la main. Trait : dessiné au pinceau. */
+	enum EKind : uint8_t { Manche, Paume, Boudin, Boule, Plaque, Pointe, Croissant, Doigt, Trait };
 	/** Mêmes couleurs, dans le même ordre, que le sac de pâte. */
 	enum EClay : uint8_t { Grise, Orange, Bleue, Jaune, NumClay };
 
@@ -31,6 +31,10 @@ namespace ArcTable
 		double X = 0, Y = 0, R = 0; // R en radians
 		double E = 1;        // la main grossit avec la pâte qu'on y met
 		double L = 0, W = 0; // taille imposée ; 0 : celle du tableau
+		// un trait : ses points autour de (X, Y), et s'il est rempli ; le reste se calcule (MakeStroke)
+		std::vector<std::array<double, 2>> Pts, Edge;
+		bool bFull = false;
+		double B = 0, Flat = 0, Round = 0, Hx = 0, Hy = 0; // demi-épaisseur, surface, rondeur, demi-boîte
 	};
 	using FPieces = std::vector<FPiece>;
 
@@ -45,10 +49,34 @@ namespace ArcTable
 	double Stick(FPiece& P, const FPieces& To);
 	/** Tout doit tenir au manche : ce qui flotte se recolle. */
 	void Hold(FPieces& Ps);
-	/** Boules de pâte d'un morceau ; le manche et la main n'en coûtent pas. */
-	int Cost(const FPiece& P);
+	/** Pâte d'un morceau, en boules, sans arrondir ; le manche et la main n'en coûtent pas. */
+	double Balls(const FPiece& P);
+	/** Boules entières d'une arme : chaque couleur est arrondie au-dessus. */
 	int Cost(const FPieces& Ps);
 	std::array<int, NumClay> Clay(const FPieces& Ps);
+
+	// ----- Les traits dessinés (ArcTableTrait.cpp) -----
+
+	using FPoints = std::vector<std::array<double, 2>>;
+	constexpr double BallArea = 1.3;                      // surface de pâte d'une boule
+	constexpr double StrokeWide[3] = { .24, .42, .7 };    // épaisseur du pinceau : fin, moyen, gros
+	constexpr size_t MostPieces = 25, MostPoints = 160;   // une arme gardée ne dépasse pas ça
+	/** Le trait d'une main, dans le repère de l'arme. Full : -1 il se remplit s'il se referme, 0 jamais, 1 toujours. */
+	FPiece MakeStroke(const FPoints& Q, int Size, int Color, int Full = -1);
+	/** Refait ce qui se calcule, d'après Pts, T et bFull. Faux : ce trait ne vaut rien. */
+	bool Rebuild(FPiece& P);
+	bool Closes(const FPoints& Q);
+	double PathLength(const FPoints& Q);
+	FPiece Mirror(const FPiece& P);
+	double SdStroke(const FPiece& P, double X, double Y); // X, Y : repère du trait
+	bool IsDrawn(const FPieces& Ps);
+	/** Une arme dessinée tête en bas se prend par l'autre bout du bois : l'arme comme il la tient. */
+	FPieces Grip(const FPieces& Ps, int Form);
+	/** Dessin tremblé d'une forme, fait par un programme : pour apprendre, et pour les contrôles. */
+	FPieces Sketch(int Form, uint32_t& Seed, double Noise = .06);
+	/** Corde de l'arc, élastique, cordes de guitare : l'arme les reçoit toute seule. Tint négatif : corde claire, 0 noir, 1 bois. */
+	struct FCord { std::array<double, 3> A, B; double R; int Tint; };
+	std::vector<FCord> Cords(int Form, const FPieces& Held);
 
 	// ----- La forme reconnue -----
 
@@ -77,6 +105,8 @@ namespace ArcTable
 
 	// ----- Les chiffres -----
 
+	struct FWeapon { FPieces Ps; int Form = Rien; };
+
 	struct FStats
 	{
 		int Form = Rien, Level = 1, Color = Grise;
@@ -102,6 +132,8 @@ namespace ArcTable
 	std::array<float, 3> ClayColor(int C);
 	/** Fond les morceaux. Step : finesse (0,085 pour l'arme du jeu). Force : 0 morceaux séparés, 1 fondus. */
 	FMesh Melt(const FPieces& Ps, double Step, double Force = 1);
+	/** L'arme finie, comme il la tient : fondue, avec ses cordes. */
+	FMesh Finish(const FWeapon& W, double Step);
 	/** Tailles montrées sur le héros, en fois sa hauteur : chaque grosse main, et toute autre arme. Les deux mains et lui font alors 1,5 fois le personnage. */
 	constexpr double HeroCm = 184.0, MaxFist = 0.6, MaxWeapon = 1.5;
 	/** Réduction du modèle pour ne pas dépasser ces tailles : 1 s'il est déjà assez petit. La force et la portée ne changent pas. */
@@ -115,11 +147,11 @@ namespace ArcTable
 	};
 	FFront Front(const FMesh& M, double Ink);
 
-	// ----- L'écran -----
+	// ----- L'écran : le tapis étalé par terre, vu de dessus, avec toutes ses affaires -----
 
-	enum class EAct { None, Take, Color, Size, Handle, Turn, Remove, Undo, Clear, Name, Weapon, Press, Leave };
-	/** Ce que l'écran demande au jeu. */
-	enum class EAsk { None, Press, Leave };
+	enum class EAct { None, Clay, Size, Handle, Mirror, Book, Undo, Name, Weapon, Press, Leave };
+	/** Ce que l'écran demande au jeu. Press : il prend l'arme et part. Leave : il part. Book : ouvrir le carnet. */
+	enum class EAsk { None, Press, Leave, Book };
 
 	struct FDraw
 	{
@@ -130,31 +162,36 @@ namespace ArcTable
 		double Align = 0;   // 0 gauche, 0.5 centré, 1 droite
 		bool bInk = false;  // texte bordé
 		bool bPadKey = false;
-		const FFront* Front = nullptr; // Mesh : X, Y l'origine de l'arme, W les pixels par unité
+		const FFront* Front = nullptr; // Mesh : X, Y l'origine, W les pixels par unité
 	};
 	struct FButton { double X, Y, W, H; EAct Act; int Arg; };
 
-	struct FWeapon { FPieces Ps; int Form = Rien; };
-
-	/** La table ouverte. Toutes les positions sont pour un écran de 1080 de haut. */
+	/** Le tapis ouvert. Pixels : ceux d'un écran de 1080 de haut. Unités du tapis : x à droite, y vers le haut, l'arme tenue en (0, HandY). */
 	class FTable
 	{
 	public:
-		/** Have : boules dans le sac, par couleur ; négatif : sans limite. Now : l'arme à reprendre (-1 : une nouvelle). */
-		void Open(const std::string& InClass, const std::vector<FWeapon>& InMine, const std::array<int, NumClay>& InHave, int Now, bool bInFirst);
+		static constexpr int Slots = 6;
+		static constexpr double HandY = -2.7;
+
+		/** Have : boules dans le sac, par couleur ; négatif : sans limite. Now : l'arme en main, -1 : aucune.
+		 *  InClosed : pourquoi on ne peut pas fabriquer ici ; vide : on peut. Le tapis se regarde quand même. */
+		void Open(const std::string& InClass, const std::vector<FWeapon>& InMine, const std::array<int, NumClay>& InHave, int Now, bool bInFirst, const std::string& InClosed = "");
 		void Tick(double Dt);
 		/** Où l'on vise, en pixels de l'écran de 1080 de haut. */
 		void Point(double X, double Y);
-		void Nudge(double Dx, double Dy); // manette : en unités de la table
-		EAsk Do(EAct A, int Arg = 0);
-		/** Clic gauche : un bouton, ou poser et prendre sur la table. Relâché loin de là : posé aussi. */
-		EAsk Click();
-		void Release();
+		void Nudge(double Dx, double Dy); // manette : en unités du tapis
+		/** Croix : saute à l'objet suivant dans cette direction. */
+		void Jump(int Dx, int Dy);
+		/** Clic gauche ou A, enfoncé puis relâché : prendre, dessiner, déplacer. */
+		EAsk Down();
+		void Up();
+		/** Clic droit : enlève ce qu'il vise, ou range la pâte. */
 		void RightClick();
-		/** Manette : A pose ou prend ; B range le morceau, puis quitte. */
-		EAsk PadA();
-		EAsk PadB();
-		void PadPiece(int Way);
+		/** B : range, annule, puis quitte. */
+		EAsk Back();
+		EAsk Do(EAct A, int Arg = 0);
+		/** Un trait entier, comme à la main (essais). Repère de l'arme. */
+		bool Stroke(const FPoints& Q, int InColor, int InSize);
 
 		/** Range l'écran pour cette largeur (hauteur 1080). À appeler à chaque image, avant Draws. */
 		void Layout(double InWide, bool bInPad);
@@ -162,60 +199,85 @@ namespace ArcTable
 
 		const FPieces& Weapon() const { return Arme; }
 		int Form() const;
-		bool CanPress() const;
-		/** Elle n'a plus de pâte : la presser, c'est la refondre. */
-		bool IsMelting() const { return At >= 0 && Cost(Arme) == 0 && Arme[0].K != Paume; }
-		/** L'arme reprise n'a pas changé : la presser, c'est la prendre en main. */
-		bool IsSame() const;
-		/** L'arme reprise, -1 pour une nouvelle. */
-		int Which() const { return At; }
+		/** Rien sur le bois. */
+		bool IsBare() const { return Arme.size() < 2 && Arme[0].K != Paume; }
 		bool IsFirst() const { return bFirst; }
-		bool IsHolding() const { return bHeld; }
-		void Say(const std::string& S, double For = 2.6) { Note = S; NoteLeft = For; }
+		bool IsClosed() const { return !Closed.empty(); }
+		bool IsHolding() const { return bClay; }
+		bool IsDrawing() const { return bInk; }
+		void Say(const std::string& S, double For = 3) { Note = S; NoteLeft = For; }
 		int Budget() const;
+		/** Boules de cette couleur encore sur le tapis. */
 		int Left(int C) const;
 
-	private:
-		void Load(int I);
-		void Remember();
-		void Change(bool bMelt = true);
-		void Pick(int NewKind);
-		void PutBack();
-		void Drop();
-		void Follow();
-		int Under() const;
-		/** Tourne, grossit ou recolore : le morceau tenu, sinon le dernier touché. */
-		void Edit(EAct A, int Arg);
-		std::vector<int> Names() const;
-		bool Fits(const FPieces& Ps);
-		void SetHandle(int T);
-		void ToTable(double X, double Y, double& Ox, double& Oy) const;
-		void Center(double& Ox, double& Oy) const { Ox = (330 + Wide - 450) / 2; Oy = 560; }
+		// ----- En partant : ce que le jeu doit garder -----
+		struct FKept { FWeapon W; bool bNew = false; };
+		/** Range l'arme du milieu, puis rend toutes ses armes, sans trou. OutHeld : celle qu'il prend en main, -1 : aucune. */
+		std::vector<FKept> Keep(int& OutHeld);
+		/** Ce que le sac doit contenir, par couleur ; négatif : sans limite. */
+		std::array<int, NumClay> Rest() const;
 
-		std::string Class;
-		std::vector<FWeapon> Mine;
-		std::array<int, NumClay> Have{}; // avec la pâte de l'arme reprise ; négatif : sans limite
-		std::array<int, NumClay> Bag{};
-		int At = -1;
+	private:
+		struct FObject { double X, Y, Rx, Ry; EAct Act; int Arg; };
+		void Load(int I);
+		void Fresh();
+		bool Store();
+		void PickWeapon(int I);
+		void Remember();
+		void Change();
+		bool Shut(); // dit pourquoi, si l'on ne peut pas fabriquer ici
+		double Room(int C) const; // boules, sans arrondir
+		void TakeClay(int C);
+		void DropClay();
+		void Extend();
+		void Finish();
+		bool Lay(const std::vector<FPiece>& New);
+		void Lift(int I);
+		void SetHandle(int T);
+		std::vector<int> Names() const;
+		int Under() const;
+		int Over() const; // l'objet visé, -1 : aucun
+		std::string Label(const FObject& O) const;
+		bool InFrame() const;
+		std::array<double, 2> Here() const;
+		void BuildMat();
+		void BuildHeaps();
+		void BuildLive();
+		void BuildOver();
+
+		std::string Class, Closed;
+		std::array<FWeapon, Slots> Mine;
+		std::array<bool, Slots> New{};
+		std::array<int, NumClay> Total{}; // toute sa pâte : dans le sac et dans ses armes ; négatif : sans limite
+		int At = -1, Was = -1;            // la place de l'arme du milieu ; celle qu'il avait en main en ouvrant
 		bool bFirst = false;
 
 		FPieces Arme;
 		std::vector<FPieces> Undos;
 		FGuess Guess;
 		int Forced = Rien;
-		FPiece Held, Shown; // Shown : là où il se collerait
-		FPieces Before;     // l'arme avant d'avoir décollé ce morceau
-		bool bHeld = false, bNew = true, bStuck = false, bDrag = false, bTray = false, bPad = false;
-		int Kind = Boudin, Size = 1, Color = Grise, Chosen = -1;
-		double Mx = 0, My = 0, Cx = 0, Cy = 2, DownX = 0, DownY = 0;
-		double Fuse = 1, Mid = 2, Scale = 88, Wide = 1920;
-		std::string Note;
-		double NoteLeft = 0, Age = 0;
+		int Size = 1, Color = Grise;
+		bool bClay = false, bInk = false, bDry = false, bMirror = false, bPad = false, bTouched = false;
+		FPoints Line;
+		int Moving = -1; // le morceau qu'il déplace ; 0 : toute l'arme
+		std::array<double, 2> From{};
 
-		FFront Skin, HeldSkin;
-		std::array<FFront, 5> Icons;
-		std::array<FFront, NumClay> Balls;
-		bool bDirty = true, bHeldDirty = true;
+		double Px = 0, Py = 0;        // la souris, en pixels
+		double Cx = 0, Cy = 0;        // la visée, en unités du tapis
+		double Fx = 0, Fy = 0, Fv = 0; // la boule qui flotte
+		double Hx = 2.4, Hy = -5, Tap = 0; // sa main
+		struct FFly { double X, Y, Tx, Ty, T; int C; };
+		std::vector<FFly> Flies;
+		double Fuse = 1, Wide = 1920, Scale = 74, Age = 0;
+		std::string Note;
+		double NoteLeft = 0;
+
+		std::vector<FObject> Objects;
+		FFront Mat, Heaps, Skin, Strings, Lifted, Live, Top;
+		std::array<FFront, Slots> Shelf;
+		std::array<std::array<double, 3>, Slots> ShelfAt{};
+		std::array<bool, Slots> ShelfOld{};
+		bool bSkinOld = true, bHeapsOld = true;
 		std::vector<FDraw> Drawn;
 		std::vector<FButton> Buttons;
 	};

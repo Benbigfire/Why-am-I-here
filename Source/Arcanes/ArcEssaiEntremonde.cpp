@@ -122,22 +122,10 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		if (Shot == 0)
 		{
 			Check(UArcTable::IsOpen(W) && W->IsPaused(), TEXT("la table s'ouvre d'elle-meme, le jeu attend"));
-			// une lame et une garde, comme avec la souris
-			const auto Stick = [Table](int32 Kind, int32 Size, int32 Color, double Y)
-			{
-				using ArcTable::EAct;
-				ArcTable::FTable& T = Table->Edit();
-				T.Do(EAct::Take, Kind);
-				T.Do(EAct::Size, Size);
-				T.Do(EAct::Color, Color);
-				T.Nudge(-20.0, -20.0); // au coin, puis à la place voulue
-				T.Nudge(4.0, 2.2 + Y);
-				T.PadA();
-				T.PadB();
-			};
-			Stick(ArcTable::Plaque, 1, ArcTable::Orange, 1.7);
-			Stick(ArcTable::Boudin, 0, ArcTable::Jaune, 0.75);
-			Check(Table->Edit().Form() == ArcTable::Epee, TEXT("la table reconnait une epee"));
+			// une lame et une garde, dessinées
+			Table->Edit().Stroke({ { -0.3, 0.8 }, { -0.3, 2.6 }, { 0.0, 3.2 }, { 0.3, 2.6 }, { 0.3, 0.8 }, { -0.2, 0.8 } }, ArcTable::Orange, 1);
+			Table->Edit().Stroke({ { -0.7, 0.8 }, { 0.7, 0.8 } }, ArcTable::Jaune, 1);
+			Check(Table->Edit().Form() == ArcTable::Epee, TEXT("une epee reconnue"));
 			Shot = 1;
 			Until = FPlatformTime::Seconds() + 0.8;
 			return;

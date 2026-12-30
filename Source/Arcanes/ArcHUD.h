@@ -54,14 +54,15 @@ public:
 	bool IsSheetOpen(const AArcHero* H) const;
 	static TArray<FArcSheetLine> SheetLines(const AArcHero& H, bool bPad);
 
-	// le sac à dos (journal des quêtes, paroles, fabrication) : ArcHUDSac.cpp
-	/** Ouvre ou ferme. Faux : pas de sac ici (à plusieurs, ou avant le choix du héros), le bouton garde son autre rôle. */
+	// le tapis (ArcTable.h) et, par-dessus, le carnet (journal des quêtes, paroles) : ArcHUDSac.cpp
+	/** Ouvre le tapis. Faux : pas de sac ici (à plusieurs, ou avant le choix du héros), le bouton garde son autre rôle. */
 	bool ToggleBag(AArcHero* H);
-	/** Faux s'il n'était pas ouvert. */
+	void OpenBook(AArcHero* H);
+	/** Ferme le carnet. Faux s'il n'était pas ouvert. */
 	bool CloseBag();
 	bool IsBagOpen() const { return Satchel.bOpen; }
 	void MoveBag(int32 Tabs, int32 Rows);
-	/** Le bouton de la page : suivre cette quête, ouvrir la table. */
+	/** Le bouton de la page : suivre cette quête. */
 	void UseBag();
 	void ClickBag();
 
@@ -124,14 +125,14 @@ private:
 		bool bOpen = false;
 		int32 Tab = 0, Row = 0, First = 0;
 		float Slide = 0.f;
-		TWeakObjectPtr<AArcHero> Owner;
 		TArray<FString> Heard;                          // ceux qui ont déjà raconté quelque chose
 		int32 OverTab = INDEX_NONE, OverRow = INDEX_NONE; // sous la souris
 		bool bOverUse = false, bOverOut = false;
 	};
 	FBag Satchel;
 	TArray<FString> BagRows(TArray<FName>& OutIds) const;
-	void DrawBag(AArcHero* H, bool bChoosing);
+	/** Le carnet, par-dessus le tapis. */
+	void DrawBag(bool bPad);
 	/** Rend ce que fait le bouton. */
 	FString DrawBagQuest(FName Id, float X, float Y, float W, float Bottom);
 	void DrawBagWords(FName Id, float X, float Y, float W, float Bottom);

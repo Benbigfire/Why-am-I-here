@@ -33,7 +33,10 @@ void AArcHUD::DrawTable(UArcTable& Table)
 		switch (D.What)
 		{
 		case ArcTable::FDraw::Rect: DrawRect(C, X, Y, W, H); break;
-		case ArcTable::FDraw::Piece: Piece(*TableText(D.S), X, Y, W, H, C); break;
+		case ArcTable::FDraw::Piece:
+			// son dos n'est pas encore importé : rien, plutôt qu'un rectangle gris
+			if (D.S.compare(0, 4, "dos_") != 0 || Tex(FName(*(TEXT("T_Ath_") + TableText(D.S))))) Piece(*TableText(D.S), X, Y, W, H, C);
+			break;
 		case ArcTable::FDraw::Text: Say(TableText(D.S), X, Y, H, C, float(D.Align), D.bInk, W); break;
 		case ArcTable::FDraw::Key: Key(D.bPadKey ? ArcPad::Key(PC, *TableText(D.S)) : TableText(D.S), X, Y, float(D.H)); break;
 		case ArcTable::FDraw::Mesh:
@@ -61,6 +64,7 @@ void AArcHUD::DrawTable(UArcTable& Table)
 		}
 		}
 	}
+	DrawBag(Table.IsPad());
 }
 
 void AArcHUD::DrawBench(const AArcHero* H)

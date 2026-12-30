@@ -1,7 +1,8 @@
-// La table de fabrication dans le jeu : ouvrir, passer la souris, le clavier et la manette à ArcTable::FTable, payer avec le sac de pâte, rendre l'arme.
-// Seul et hors ligne : le jeu est en pause tant qu'elle est ouverte. Ce qu'elle calcule et montre : ArcTableCore.h. Son dessin : ArcHUDTable.cpp.
+// Le tapis de fabrication dans le jeu, qui est aussi son sac : ouvrir, passer la souris, le clavier et la manette à ArcTable::FTable, payer avec la
+// pâte du sac, rendre les armes. Seul et hors ligne : le jeu est en pause tant qu'il est ouvert. Ce qu'il calcule et montre : ArcTableCore.h.
+// Son dessin : ArcHUDTable.cpp. Le carnet (journal et paroles) s'ouvre par-dessus : ArcHUDSac.cpp.
 //
-//   UArcTable::Get(this)->Open(PC);                              depuis n'importe où (touche T, établi, sac)
+//   UArcTable::Get(this)->Open(PC);                              depuis n'importe où (Share ou I, touche T, établi) ; hors de l'Ouest, on regarde seulement
 //   UArcTable::Get(this)->Open(PC, EArcTableMode::First);        la toute première arme : pâte fournie, on ne sort pas sans arme
 //   AArcEtabli::Spawn(monde, sol, angle);                        un établi : A ou Espace à côté l'ouvre
 #pragma once
@@ -13,6 +14,7 @@
 #include "ArcTable.generated.h"
 
 class AArcHero;
+class AArcHUD;
 class AArcPlayerController;
 class UArcForge;
 class UArcSac;
@@ -41,11 +43,11 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Faux : pas ici (dans la tour, en plein combat, à plusieurs...). La première arme se fait partout. */
+	/** Vrai : on peut fabriquer ici. Faux dans la tour, en plein combat, à plusieurs... La première arme se fait partout. */
 	bool CanOpen(const AArcPlayerController* PC, EArcTableMode Mode = EArcTableMode::Normal) const;
+	/** Faux : le tapis ne peut pas du tout s'ouvrir (à plusieurs, mort, déjà en pause...). */
 	bool Open(AArcPlayerController* PC, EArcTableMode Mode = EArcTableMode::Normal);
-	/** Ouvre, ou dit pourquoi elle ne s'ouvre pas. */
-	void Ask(AArcPlayerController* PC);
+	/** Rien n'est gardé : voir Answer. */
 	void Close();
 
 	/** Appelé par l'ATH à chaque image : avance, puis range l'écran. Mouse : en unités d'un écran de 1080 de haut. Nul : elle vient de se fermer. */
@@ -57,24 +59,30 @@ public:
 
 	// ----- Appelé par le préprocesseur d'entrées -----
 	bool HandleKey(const FKeyEvent& E);
+	bool HandleKeyUp(const FKeyEvent& E);
 	bool HandleAnalog(const FAnalogInputEvent& E);
 	bool HandleMouse(const FKey& Button, bool bDown);
-	bool HandleWheel(float Delta, bool bShift);
+	bool HandleWheel(float Delta);
 	void MouseMoved(const FVector2D& Delta);
 
 private:
-	bool Takes() const; // ouverte, et la fenêtre du jeu est devant
-	void Load(int32 Now);
-	void Press();
+	bool Takes() const; // ouvert, et la fenêtre du jeu est devant
+	bool CanLook(const AArcPlayerController* PC) const;
+	/** Range tout ce qui a changé : le sac, puis les armes. */
+	void Keep(bool bTake);
+	/** Le carnet est ouvert par-dessus : les entrées sont pour lui. */
+	AArcHUD* Book() const;
 	AArcHero* Hero() const { return Who.Get(); }
 
 	TSharedPtr<class FArcTableInput> Input;
 	ArcTable::FTable Table;
 	TWeakObjectPtr<AArcPlayerController> Player;
 	TWeakObjectPtr<AArcHero> Who;
+	TWeakObjectPtr<AArcHUD> Hud;
 	bool bOpen = false;
 	bool bFirst = false;
 	bool bPad = false;
+	bool bStickNav = false; // carnet : le stick doit revenir au centre entre deux lignes
 	double Last = 0.0;
 	FVector2D Stick = FVector2D::ZeroVector;
 	FVector2D MouseAt = FVector2D(-1.0, -1.0);

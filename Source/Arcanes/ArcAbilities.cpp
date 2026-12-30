@@ -1,4 +1,5 @@
 #include "ArcAbilities.h"
+#include "ArcForge.h"
 #include "ArcBalanceCore.h"
 #include "ArcElementsCore.h"
 #include "ArcUpgrades.h"
@@ -720,7 +721,7 @@ namespace ArcData
 	{
 		FArcCard Card;
 		const FArcOffer O = FArcOffer::Unpack(Packed);
-		auto SpellIcon = [](FName Id) { return FName(*(TEXT("T_Sort_") + Id.ToString())); };
+		auto SpellIcon = [](FName Id) { return UArcForge::IconOf(Id); };
 		if (O.Type == EArcOffer::Spell)
 		{
 			const FArcAbility* Found = FindSpell(ClassId, O.Id);

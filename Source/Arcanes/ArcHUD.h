@@ -140,6 +140,9 @@ private:
 	bool bTalkBelow = false; // la bulle est sous les pieds de celui qui parle
 	/** Le sac de pâte, en bas à gauche, et « Construire » au-dessus d'un tas. ArcHUDPateSac.cpp. */
 	void DrawClay(const AArcHero* H);
+	/** La table de fabrication, et la touche au-dessus d'un établi. ArcHUDTable.cpp. */
+	void DrawTable(class UArcTable& Table);
+	void DrawBench(const AArcHero* H);
 	void DrawBuild(const AArcHero* H);
 	/** Dynamite à renvoyer : la touche, et où elle ira. Coups reçus par le coffre-fort. ArcHUDDynamite.cpp. */
 	void DrawDynamites(const TArray<AArcHero*>& Heroes);

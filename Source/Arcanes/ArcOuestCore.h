@@ -130,7 +130,7 @@ namespace ArcOuest
 		{ "", 0, 0, 0, 0 } }; // une cave : on n'y va que par une trappe (FPlanner::Under), et elle prend la taille du bâtiment d'en haut
 	/** D'autres façades, pour que deux maisons ne se ressemblent pas : même encombrement et même porte que le modèle de leur genre. À passer à Row ou House. */
 	constexpr const char *Adobe = "western_maison_terre", *Logs = "western_maison_rondins", *Tower = "western_magasin_tour";
-	inline float HighOf(const char* Front, float Usual) { return !std::strcmp(Front, Adobe) ? 545.f : !std::strcmp(Front, Logs) ? 640.f : !std::strcmp(Front, Tower) ? 850.f : Usual; }
+	inline float HighOf(const char* Front, float Usual) { return !std::strcmp(Front, Adobe) ? 545.f : !std::strcmp(Front, Logs) ? 490.f : !std::strcmp(Front, Tower) ? 850.f : Usual; }
 	/** Leurs murs, vus de dedans : les papiers et les planches du village. */
 	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif", "mine_mur", "mine_mur" };
 	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre", "mine_mur_or", "mine_mur" };
@@ -158,6 +158,8 @@ namespace ArcOuest
 		float F() { S ^= S << 13; S ^= S >> 17; S ^= S << 5; return (S >> 8) / 16777216.f; }
 		float R(float A, float B) { return A + (B - A) * F(); }
 		int I(int A, int B) { return A + int(F() * float(B - A + 1)); }
+		/** Un bâtiment de Row devenu House : sauter les tirages de Row, pour que rien ne bouge dans les autres quartiers. */
+		void Skip(int N) { while (N-- > 0) F(); }
 
 		// ----- Poser des choses. Z : au-dessus du sol, qui est ajouté à la fin (Bake) -----
 		void Put(const char* Name, float X, float Y, float Yaw, float Scale = 1.f, float Z = 0.f) { M.Quarters[Q].Items.push_back({ Name, X + Ox, Y + Oy, Z, Yaw, Scale, Scale, Scale, ETint::Blanc, 0 }); }

@@ -83,7 +83,7 @@ namespace ArcVille
 		// la carrière : un creux entre des hauteurs, taillées à pic par les parois posées plus bas
 		P.Begin(Quarry); P.Bump(3300, -300, 1500, 170); P.Bump(3000, -3000, 1700, 360); P.Bump(200, -3500, 1500, 300); P.Bump(-200, -700, 1500, -70); P.Hole(-1500, 1500, 420, 80); P.Bump(-2700, 2500, 900, 130);
 		P.Begin(Heights); P.Bump(2600, -2700, 1700, 380); P.Bump(-1200, -2600, 1200, 220); P.Bump(3200, 3000, 1300, 150); P.Bump(-2300, 2900, 900, 130); P.Hole(-300, 3000, 380, 80);
-		P.Begin(River); P.Bump(3100, 2900, 1500, 260); P.Bump(-2700, -2700, 1000, 150); P.Bump(-2600, 2900, 1100, 170); P.Hole(-1400, -1600, 400, 75);
+		P.Begin(River); P.Bump(3100, 2900, 1500, 60); P.Bump(-2700, -2700, 1000, 150); P.Bump(-2600, 2900, 1100, 170); P.Hole(-1400, -1600, 400, 75);
 		P.Begin(Ranch); P.Bump(-2700, -1800, 1200, 200); P.Bump(3000, -2900, 900, 120); P.Hole(300, -2700, 330, 70);
 	}
 
@@ -302,7 +302,7 @@ namespace ArcVille
 		// ----- La carrière : des parois de roche au fond et à gauche, les mineurs au travail, la grotte -----
 		P.Begin(Quarry);
 		P.House("grotte", Cave, 1700, -500, 180, 0, Mine, 1.45f);
-		P.Row("cabane_mineurs", Home, -1500, 400, 0, Find<WorkshopIn, 26, Grise>, 1.f, 250, Logs);
+		P.Skip(2); P.House("cabane_mineurs", Home, 600, 1900, 188, 0, Find<WorkshopIn, 26, Grise>, 1.f, Logs); // plus haut que le chemin : en dessous, son toit le cachait (toits.py)
 		// les parois, d'un seul tenant de chaque côté de la grotte
 		auto Cliff = [&](std::vector<FPt> L)
 		{
@@ -318,7 +318,7 @@ namespace ArcVille
 		Cliff({ { 1750, 480 }, { 2050, 1300 }, { 2950, 1750 }, { 3500, 1800 } });
 		Cliff({ { 1750, -1480 }, { 1500, -2300 }, { 500, -2650 }, { -900, -2500 }, { -1700, -2900 }, { -1900, -3500 } });
 		// des blocs taillés, des wagonnets, un échafaudage de planches
-		for (const FPt& A : { FPt{ 700, 1300 }, FPt{ 860, 1520 }, FPt{ -500, -1700 }, FPt{ -300, -1930 }, FPt{ 1050, -1900 }, FPt{ -2300, -900 } }) P.Solid("mine_bloc", A.X, A.Y, P.R(0, 360), 125, 130);
+		for (const FPt& A : { FPt{ 700, 1300 }, FPt{ 960, 1180 }, FPt{ -500, -1700 }, FPt{ -300, -1930 }, FPt{ 1050, -1900 }, FPt{ -2300, -900 } }) P.Solid("mine_bloc", A.X, A.Y, P.R(0, 360), 125, 130);
 		P.Solid("wagonnet", 550, 420, 75, 85, 110); P.Solid("wagonnet", 200, -1300, 20, 85, 110); P.Solid("western_treteaux", -350, 900, 170, 115, 85); P.Solid("western_chariot", -900, 1300, 40, 175, 112);
 		P.Solid("western_tente", -2500, 300, 200, 170, 200); P.Solid("western_foin", -2300, 700, 20, 95, 100); P.Solid("western_abreuvoir", -700, 1700, 100, 115, 70);
 		P.Lamp(1300, 350, 180); P.Lamp(-100, -900, 180); P.Lamp(-1900, 1250, 180);
@@ -327,7 +327,7 @@ namespace ArcVille
 		P.Lieu("carriere", "La carrière", -150, 300); P.Lieu("grotte", "La grotte", 1150, -1100); P.Lieu("fond_carriere", "Le fond de la carrière", -2300, -1900);
 		P.Icone("carriere", "carriere");
 		P.Crate(1, 1180, 830, 1); P.Crate(2, -1250, -2200, 0); P.Crate(3, 2500, 2700, 1); P.Crate(4, -3000, 3000, 0); P.Crate(5, -3050, -2700, 1); P.Crate(6, 700, 2800, 0);
-		P.Heap(1, 780, -2150, Grise, Grise); P.Heap(2, 1450, 1050, Grise); P.Heap(3, -2900, -300, Orange);
+		P.Heap(1, 780, -2150, Grise, Grise); P.Heap(2, 1500, 700, Grise); P.Heap(3, -2900, -300, Orange);
 		P.Foes(1, -2400, -2300, 2, 0, 2, 0); // ceux-là lancent de la dynamite : on la leur renvoie, ou on l'attire vers l'éboulis
 	}
 	/** Les fantômes de l'hôtel abandonné. */
@@ -348,16 +348,17 @@ namespace ArcVille
 		P.Solid("western_puits", -400, 2150, 160, 135, 115); P.Solid("arbre_mort", -2700, 1500, 30, 40, 300); P.Solid("arbre_mort", 2850, 1250, 130, 40, 300); P.Solid("western_chariot", 1200, 1250, 70, 175, 112);
 		P.Lieu("hameau_abandonne", "Le hameau abandonné", 700, 1600);
 		P.Crate(5, 3100, 1400, 2); P.Crate(6, -3000, 2100, 3); P.Crate(7, 1000, 3200, 2);
-		P.Heap(3, 3000, 2600, Grise, Orange);
+		P.Heap(3, 2900, 2750, Grise, Orange);
 	}
 	inline void Lodge(FInside& I) { ArcInterieurs::HomeIn(I); I.Foes(2, 130, 350, 2, 1, 0, 0); I.Crate(22, I.Nook.X, I.Nook.Y, Caisse); }
 	inline void Creek(FPlanner& P)
 	{
 		// ----- La rivière : un gué, un hameau de pêcheurs sur l'autre rive, des bandits qui guettent le gué -----
 		P.Begin(River);
-		P.Row("cabane_pecheur", Home, 700, 2350, 0, Find<HomeIn, 20, Bleue, Bleue>, 1.f, 250, Logs);
+		// les deux cabanes sont plus haut que le chemin : en dessous, leur toit le cachait (toits.py)
+		P.Skip(2); P.House("cabane_pecheur", Home, 2200, 2400, 195, 0, Find<HomeIn, 20, Bleue, Bleue>, 1.f, Logs);
 		P.Row("comptoir_riviere", Shop, 2050, 700, 0, Find<ShopIn, 21, Bleue, Jaune>, 1.f, 250, Tower);
-		P.Row("cabane_gue", Home, -2100, 200, 23, Lodge, 1.f, 250, Logs);
+		P.Skip(2); P.House("cabane_gue", Home, -400, -1300, 188, 23, Lodge, 1.f, Logs);
 		// au bord de l'eau : des bottes, des barriques, un campement de pêche
 		P.Solid("western_treteaux", 300, 900, 200, 115, 85); P.Solid("western_tonneau", 480, 1080, 0, 48, 95); P.Solid("western_linge", 2900, 1600, 160, 150, 180); P.Solid("western_tente", 2500, -400, 190, 170, 200);
 		P.Solid("western_chariot", 1500, 2700, 30, 175, 112); P.Solid("western_puits", 1950, 1950, 180, 135, 115); P.Lamp(950, 1150, 180); P.Lamp(-1050, -1000, 180);
@@ -365,7 +366,7 @@ namespace ArcVille
 		P.Lieu("gue", "Le gué", -1400, -1150); P.Lieu("hameau_riviere", "Le hameau de la rivière", 1016, 1427); P.Lieu("source", "La source", 3000, -1000);
 		P.Icone("gue", "gue");
 		P.Crate(1, 3050, -2700, 0); P.Crate(2, 3100, 3100, 3); P.Crate(3, -3000, -3000, 1); P.Crate(4, -3050, 2900, 0); P.Crate(5, 700, -2900, 1); P.Crate(6, -900, 3000, 0);
-		P.Heap(1, 2050, -1150, Bleue, Bleue, Bleue); P.Heap(2, -650, 450, Bleue); P.Heap(3, -2500, 1300, Bleue, Jaune);
+		P.Heap(1, 2050, -1150, Bleue, Bleue, Bleue); P.Heap(2, -760, 380, Bleue); P.Heap(3, -2500, 1300, Bleue, Jaune);
 		P.Foes(1, 1500, -2600, 2, 1, 0, 0);
 		// l'herbe pousse au bord de l'eau, et des galets y roulent
 		P.Ox = P.Oy = 0;

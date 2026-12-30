@@ -18,6 +18,7 @@
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "TimerManager.h"
 
 void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 {
@@ -160,13 +161,15 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		const FArcSavedQuarter* Q = Saved(ArcOuest::Place);
 		Check(Q && Q->Broken.Contains(21) && Q->Cleared.Contains(3) && Q->Opened.Contains(M.Jails[0].Id), TEXT("la porte, le camp et la cellule sont dans la sauvegarde"));
 		const ArcMap::FPt Back = ArcOuest::At(M.Houses[Saloon], 0.f, M.Houses[Saloon].Deep + 170.f);
+		if (Seen()) UE_LOG(LogTemp, Display, TEXT("ESSAI MESURE heros a l'image"));
 		Go(Back.X, Back.Y); // derriere le saloon : il s'aplatit
+		FTimerHandle Wait;
+		W->GetTimerManager().SetTimer(Wait, FTimerDelegate::CreateWeakLambda(this, [this]() { Photo(TEXT("1_saloon_aplati")); }), 1.6f, false); // avant de repartir : la photo se prend a la fin de l'image
 		Next(2.0);
 		break;
 	}
 	case 12:
 		Check(O->IsFlat(Saloon) && !O->IsInside(Jail), TEXT("derriere le saloon, il s'aplatit"));
-		Photo(TEXT("1_saloon_aplati"));
 		Go(M.Passages[Bridge].A.X - 120.f, M.Passages[Bridge].A.Y);
 		Next(3.0);
 		break;

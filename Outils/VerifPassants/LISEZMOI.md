@@ -6,3 +6,5 @@
 - Nombre de passants dans un quartier : `FQuarter::Crowd`.
 - Modèles : `Art/source/ouest.py` (habitants) et `Art/source/train.py` (`faune_*`).
 - Dans Unreal : `.\Outils\essai_ath.ps1 -Classes ouest`.
+- Chemins : `ArcCheminCore.h`. Ils suivent tout seuls les rues du plan (`P.Street`) ; un sentier jusqu'à chaque porte évite qu'on coupe à travers le sable.
+- Places à l'église et au cimetière : `I.Place(...)` dans un intérieur ; une par « tombe » du plan, sans rien ajouter. `ArcPassant::Vacant` garde toujours quelqu'un à chaque endroit.

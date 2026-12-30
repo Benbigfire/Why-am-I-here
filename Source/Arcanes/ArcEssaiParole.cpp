@@ -6,6 +6,7 @@
 #include "ArcHero.h"
 #include "ArcMapCore.h"
 #include "ArcParole.h"
+#include "ArcPassants.h"
 #include "ArcPlayerController.h"
 #include "ArcSave.h"
 #include "Engine/World.h"
@@ -119,6 +120,40 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 		Check(Kept.Heard.Num() == 1 && !GM->HasHeard(Kept.Heard[0]), TEXT("le menu Debug fait tout oublier"));
 		IFileManager::Get().Delete(*UArcSave::File());
 		IFileManager::Get().Delete(*UArcSave::Backup());
+		Join("pretre", -330.f); // dans l'eglise
+		Next(4.0);
+		break;
+	case 16:
+	{
+		// la vie de la ville : le pretre et les fideles, le pianiste, le cimetiere
+		const UArcPassants* P = UArcPassants::Get(W);
+		Check(P && P->CountAt(ArcPassant::EErrand::Priere) >= 1, TEXT("quelqu'un prie a l'eglise"));
+		Photo(TEXT("4_eglise"));
+		Next(0.5);
+		break;
+	}
+	case 17:
+		for (const ArcMap::FPlace& P : AArcArena::Plan().Places) if (P.Kind == ArcMap::EPlace::Tombe) { Go(P.From.X - 500.f, P.From.Y); break; }
+		Next(6.0);
+		break;
+	case 18:
+	{
+		const UArcPassants* P = UArcPassants::Get(W);
+		Check(P && P->CountAt(ArcPassant::EErrand::Tombe) >= 1, TEXT("quelqu'un fleurit une tombe"));
+		Photo(TEXT("5_cimetiere"));
+		Next(0.5);
+		break;
+	}
+	case 19:
+		Join("pianiste", -190.f);
+		Next(3.0);
+		break;
+	case 20:
+		Check(Talk->GetNear() && Talk->GetNear()->GetId() == FName(TEXT("pianiste")), TEXT("le pianiste est la"));
+		Photo(TEXT("6_pianiste"));
+		Next(0.5);
+		break;
+	case 21:
 		Finish();
 		break;
 	default: break;

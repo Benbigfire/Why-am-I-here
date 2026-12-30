@@ -280,3 +280,30 @@ def citoyen_gamin(**k):
         e=poser(h,-20,12,.17,.05); r['chapeau']=e; q=c('chapeau'); lathe([(.265,-.01),(.285,.03),(.27,.13),(.17,.20),(.0005,.21)],q,e,wob=.012); sph((0,-.24,.025),(.19,.14,.025),q,e); sph((0,0,.215),(.035,.035,.025),c('clair'),e,seg=12)
         sph((.045,-.282,-.135),(.022,.012,.028),uni('#f6efe0'),h,seg=10); w=outil(m,(8,0,0)); r['weapon']=w; b_=uni('#8a5a38'); tube([(0,0,-.10),(0,0,.12)],.028,b_,w); [tube([(0,0,.11),(s*.07,0,.17),(s*.085,0,.27)],[.028,.026,.022],b_,w) for s in(-1,1)]; tube([(-.085,0,.255),(0,.09,.22),(.085,0,.255)],.012,uni('#a4483a'),w)
     return r
+def citoyen_pianiste(**k):
+    """le pianiste du saloon : gilet rayé, brassards, et un chapeau melon qui a rétréci au lavage"""
+    pal=dict(manteau='#efe6d2',ombre='#4a4552',chapeau='#33303c',clair='#a4483a',cuir='#2a2630',boucle='#c9a24e')
+    r,t,h,m=corps('pianiste',pal,'rose','#33272a',gros=.94,mains=((-.30,-.36,.44),(.30,-.36,.44)),yeux=dict(rx=.062,rz=.074,mw=.075,mz=-.185),sourcil=(.135,.075,.026),nez=(.05,.085,.046))
+    with palette(**pal):
+        q=uni('#a4483a'); d=uni('#e8c65a'); buste(t,c('manteau'),.225); gilet(t,q,ouv=18,R=.252)
+        for a in(-128,-52,52,128,-100+280,-62,-118): x=math.radians(a); tube([(.262*math.cos(x),.262*math.sin(x),.33),(.285*math.cos(x),.285*math.sin(x),.42),(.25*math.cos(x),.25*math.sin(x),.53)],[.013,.016,.012],d,t)
+        boutons(t,uni(LAITON,.4),3,.258); noeud_cou(t,uni('#33303c'))
+        n=uni('#33272a'); moustache(h,-.29,-.115,.8,.95,n); calot(h,n,bas=-.05)
+        for n_,s in(('main_handL',-1),('main_handR',1)): torus((s*-.05,.13,.055),.098,.022,uni('#33303c'),r[n_],rot=(62,0,s*18)) if n_ in r else None
+        e=poser(h,-10,14,.23,.02); r['chapeau']=e; q=c('chapeau'); bord(e,.15,.27,q,.05,.02,.0); lathe([(.175,0),(.18,.06),(.155,.15),(.09,.205),(.0005,.22)],q,e,wob=.008); torus((0,0,.035),.18,.024,c('clair'),e)
+        g=empty('fleur',t,(-.125,-.275,.52),(-20,0,-14)); [sph((.034*math.cos(i*1.2566),0,.034*math.sin(i*1.2566)),(.028,.016,.028),uni('#f6efe0'),g,seg=10) for i in range(5)]; sph((0,-.014,0),(.02,.016,.02),uni('#e8b23a'),g,seg=10)
+    return r
+def citoyen_pretre(**k):
+    """le prêtre de la Grande Étoile : une robe à rayures de bonbon, une étoile sur un ressort, une sucette géante en guise de crosse"""
+    pal=dict(manteau='#f1dcd2',ombre='#c4566a',chapeau='#e8c65a',clair='#f6efe0',cuir='#6a4630',boucle=LAITON)
+    r,t,h,m=corps('pretre',pal,'mat','#e6e0d4',jambes=None,gros=1.08,mains=((-.38,-.24,.46),(.44,-.20,.44)),yeux=dict(rx=.058,rz=.066,mw=.085,mz=-.17,mcol=uni('#8e3a34')),sourcil=(.12,.085,.034),nez=(.05,.056,.046))
+    with palette(**pal):
+        ro=uni('#c4566a'); bl=c('manteau'); jupe(t,bl,R=.40); torus((0,0,.105),.395,.034,ro,t,wob=.01)
+        for i in range(9): a=2*math.pi*i/9+.18; tube([(.408*math.cos(a),.408*math.sin(a),.13),(.375*math.cos(a+.13),.375*math.sin(a+.13),.20),(.312*math.cos(a+.26),.312*math.sin(a+.26),.285),(.238*math.cos(a+.39),.238*math.sin(a+.39),.365)],[.032,.03,.024,.012],ro,t)
+        collet(t,ro,z1=.42,R0=.15,R1=.315,ouv=14); torus((0,0,.625),.155,.045,c('clair'),t); etoile(t,.095,uni(LAITON,.35),(0,-.325,.47),(-20,0,0),.03)
+        n=uni('#e6e0d4'); torus((0,.065,.065),.252,.066,n,h,rot=(-38,0,0),wob=.02); barbe(h,n,L=.34,larg=.92,dents=3,haut=-.12)
+        e=poser(h,-6,5,.25,.02); r['chapeau']=e; tube([(0,0,0),(.03,0,.04),(-.03,0,.08),(.03,0,.12),(-.02,0,.16),(0,0,.20)],.012,uni('#8a95a6',.4),e); etoile(e,.15,uni(LAITON,.35),(0,0,.33),(0,8,0),.045)
+        w=outil(m,(4,0,0)); r['weapon']=w; tube([(0,0,-.42),(0,0,.42)],.024,c('clair'),w); lathe([(.0005,-.05),(.15,-.045),(.19,0),(.15,.045),(.0005,.05)],bl,w,loc=(0,0,.60),rot=(90,0,0))
+        sp=[(.0142*i**.9*math.cos(i*.62),0,.60+.0142*i**.9*math.sin(i*.62)) for i in range(1,17)]
+        for y in(-.05,.05): tube([(x,y*(1-.25*(j/15)**3),z) for j,(x,_,z) in enumerate(sp)],.018,ro,w)
+    return r

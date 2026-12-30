@@ -7,6 +7,7 @@
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
 #include "ArcPate.h"
+#include "ArcQuetes.h"
 
 void AArcGameMode::NotePate()
 {
@@ -19,9 +20,19 @@ void AArcGameMode::NotePate()
 			const ArcPate::FResteSpot& S = ArcPate::Restes[It.Key()];
 			WestMemory(UArcOuest::QuarterOf(FName(ANSI_TO_TCHAR(S.Quarter)))).Clay.AddUnique(S.Id);
 			bWestDirty = true;
+			// une quête peut l'attendre : « - signal : pate_eglise_2, cimetiere »
+			if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(FName(*FString::Printf(TEXT("pate_%s_%d"), ANSI_TO_TCHAR(S.Quarter), S.Id)));
 		}
 		It.RemoveCurrent();
 	}
+}
+
+bool AArcGameMode::IsClayGone(int32 Spot)
+{
+	if (Spot < 0 || Spot >= int32(UE_ARRAY_COUNT(ArcPate::Restes))) return true;
+	const ArcPate::FResteSpot& S = ArcPate::Restes[Spot];
+	const int32 Quarter = UArcOuest::QuarterOf(FName(ANSI_TO_TCHAR(S.Quarter)));
+	return Quarter == INDEX_NONE || WestMemory(Quarter).Clay.Contains(S.Id);
 }
 
 void AArcGameMode::StreamPate(const FVector& At, int32& Left)

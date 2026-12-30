@@ -120,6 +120,7 @@ private:
 	void DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch);
 	/** « Parler » à côté d'un habitant, et sa bulle quand il parle. ArcHUDParole.cpp. */
 	void DrawTalk(const AArcHero* H);
+	void DrawMurmurs(const AArcHero* H);
 	struct FBag
 	{
 		bool bOpen = false;

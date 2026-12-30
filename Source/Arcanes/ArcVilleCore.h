@@ -36,7 +36,7 @@ namespace ArcVille
 		P.Street({ { -10500, 300 }, { -8600, -250 }, { -6900, -350 }, { -5000, 450 }, { -3400, 500 }, { -1600, -150 }, { 0, 0 }, { 1500, 150 }, { 3300, -350 }, { 5200, -500 }, { 7000, 100 } }, 330);
 		P.Street({ { -300, 0 }, { 300, 0 } }, 1250);
 		// la rue des écuries à celle de l'église, puis la rue basse
-		P.Street({ { 100, -9900 }, { 350, -8400 }, { 200, -6800 }, { -350, -5200 }, { -300, -3400 }, { 0, -1500 }, { 0, 0 }, { 150, 1700 }, { 500, 3400 }, { 100, 5000 }, { -250, 7000 }, { 250, 8800 }, { 100, 10000 } }, 270);
+		P.Street({ { 100, -9900 }, { 350, -8400 }, { 200, -6800 }, { -350, -5200 }, { -300, -3400 }, { 0, -1500 }, { 0, 0 }, { 150, 1700 }, { 500, 3400 }, { 100, 5000 }, { -250, 7000 }, { 250, 8800 }, { 100, 10000 }, { 150, 12500 } }, 270); // elle continue au-delà du bord : la route du village
 		P.Street({ { -6700, -10000 }, { -6300, -8300 }, { -6500, -6700 }, { -7050, -5000 }, { -7000, -3300 }, { -6700, -1500 }, { -6900, -350 }, { -6800, 1200 }, { -7250, 3200 }, { -6800, 5200 }, { -6450, 7000 }, { -6900, 8700 }, { -6700, 10000 } }, 250);
 		// deux ruelles en biais
 		P.Street({ { 200, -6800 }, { -1600, -6900 }, { -3300, -6200 }, { -5000, -6900 }, { -6500, -6700 } }, 170);
@@ -119,6 +119,9 @@ namespace ArcVille
 		for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) if (i + j != 4) P.Solid("tombe", 1000 + 470.f * i + P.R(-40, 40), 1750 + 480.f * j + P.R(-50, 50), 180 + P.R(-18, 18), 88, 90, 0.85f);
 		P.Solid("arbre_mort", 2050, 2950, 40, 40, 300);
 		P.Lamp(250, 900, 180); P.Lamp(-100, -900, 180);
+		// la sortie vers le village : une ouverture dans la palissade, deux fanaux, un panneau
+		P.Fence({ -1100, 3300 }, { -330, 3300 }); P.Fence({ 550, 3300 }, { 1450, 3300 }); P.Lamp(-300, 3170, 180); P.Lamp(520, 3170, 180); P.Solid("western_panneau", 510, 2820, 200, 40, 200, 1.5f);
+		P.Lieu("route_village", "La route du village", ArcOuest::Trail.X, ArcOuest::Trail.Y - P.Oy);
 		P.Lieu("ruelle", "Le coin de l'église", 1700, -750); P.Lieu("cimetiere", "Le cimetière", 1480, 2450);
 		P.Crate(1, 2120, 1700, 2); P.Crate(2, 2900, 700, 0); P.Crate(3, -2900, -1700, 1); P.Crate(4, -2700, 1500, 0); P.Crate(6, 900, 2950, 3);
 	}
@@ -246,7 +249,7 @@ namespace ArcVille
 		{
 			P.Q = QuarterAt(P.M, -Far, T); P.Put(Lows[P.I(0, 5)], -Far - P.R(40, 190), T + P.R(-90, 90), P.R(0, 360), 0.9f);
 			P.Q = QuarterAt(P.M, Far, T); P.Put("desert_rocher_3", Far + P.R(60, 160), T + P.R(-120, 120), P.R(0, 360), P.R(1.6f, 2.4f), -30);
-			for (int s = -1; s <= 1; s += 2) { P.Q = QuarterAt(P.M, T, s * Far); P.Put(P.I(0, 2) ? "desert_rocher_3" : "desert_cactus_2", T, s * (Far + P.R(60, 200)), P.R(0, 360), P.R(1.3f, 2.2f), -30); }
+			for (int s = -1; s <= 1; s += 2) { P.Q = QuarterAt(P.M, T, s * Far); P.Put(P.I(0, 2) ? "desert_rocher_3" : "desert_cactus_2", T, s * (Far + P.R(60, 200)), P.R(0, 360), P.R(1.3f, 2.2f), -30); if (s > 0 && std::fabs(T - Trail.X) < 620) P.M.Quarters[P.Q].Items.pop_back(); } // la route passe là
 		}
 		for (float T = -Far + 500; T < Far; T += 1150) { P.Q = QuarterAt(P.M, Far, T); const float Big = P.R(0.6f, 0.85f); P.Put(P.I(0, 1) ? "desert_butte_1" : "desert_butte_3", Far + 900.f * Big + 200, T, P.R(0, 360), Big, -80); }
 	}

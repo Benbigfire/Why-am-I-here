@@ -176,7 +176,7 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 	{
 		int32 Num = 0;
 		FVector At = FVector::ZeroVector;
-		for (TActorIterator<AArcQueteObjet> It(W); It; ++It) { ++Num; At = It->GetActorLocation(); }
+		for (TActorIterator<AArcQueteObjet> It(W); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), Place("chateau_eau")) < 900.0) { ++Num; At = It->GetActorLocation(); } // plus loin : les morceaux du sage
 		Check(Num == 1, TEXT("la pioche est la"));
 		Photo(TEXT("6_objet"));
 		Go(At);
@@ -186,7 +186,7 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 	case 22:
 	{
 		int32 Num = 0;
-		for (TActorIterator<AArcQueteObjet> It(W); It; ++It) ++Num;
+		for (TActorIterator<AArcQueteObjet> It(W); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), Place("chateau_eau")) < 900.0) ++Num;
 		Check(StageOf("essai_pioche") == 2 && Num == 0, TEXT("ramassee, l'etape suivante commence"));
 		Go(Place("enclos"));
 		Next(2.5);

@@ -1,6 +1,6 @@
 # Installe le style « BD avec empreintes » : la matière du trait et des hachures, la pâte sans grain, et tous les modèles restylés.
 # Usage : UnrealEditor.exe Arcanes.uproject -ExecutePythonScript="<chemin>/Art/importer_bd.py" -RenderOffscreen -unattended
-# Résultat : /Game/Arc/BD/M_Encre, M_ArgileBD, M_DesertBD, M_ArgileFxBD, M_EntreNuit, M_EntreSpirale, M_EntreCiel, M_EntrePage, T_Empreinte et /Game/Arc/BD/<modèle>/SM_<objet>. Rien de l'ancien rendu (/Game/Arc/Modeles) n'est touché.
+# Résultat : /Game/Arc/BD/M_Encre, M_ArgileBD, M_DesertBD, M_ArgileFxBD, M_EntreNuit, M_EntreSpirale, M_EntreCiel, M_EntrePage, M_ArgileFenetre, T_Empreinte et /Game/Arc/BD/<modèle>/SM_<objet>. Rien de l'ancien rendu (/Game/Arc/Modeles) n'est touché.
 # ARC_SEUL="guerrier,mur" pour quelques modèles : les matières déjà là ne sont alors pas refaites. ARC_SEUL="aucun" pour les matières seulement. Lancer ensuite alleger.py avec les mêmes noms.
 # Les modèles sont restylés ici même par Art/source/styliser.py, à partir de Art/<dossier>/*.glb, dans Art/bd/ (hors du dépôt : 140 Mo refaits en deux minutes).
 # Il faut numpy : s'il manque au Python d'Unreal, il est installé dans Saved/Python (ou lancer soi-même « python Art/source/styliser.py » avant, ailleurs).
@@ -219,6 +219,81 @@ def creer_entremonde(nom, fichier, places, reglages, couleurs):
     EAL.save_loaded_asset(mat)
 
 
+# Un rond ouvert dans un bâtiment, autour de quelqu'un qu'il cache. Rond0 à Rond3 : où il est, et le rayon de l'ouverture (cm, à sa distance de l'œil).
+# V : 0 dans le rond (découpé), 1 sur son bord clair, 2 ailleurs. Voir UArcOuest::Pierce.
+ROND = """
+float V = 2.0;
+float4 R[4] = { A, B, C, D };
+for (int i = 0; i < 4; ++i)
+{
+    if (R[i].w < 1.0) continue;
+    float3 To = R[i].xyz - Eye, W = P - Eye;
+    float L = max(length(To), 1.0), Along = dot(W, To) / L;
+    if (Along < 1.0 || Along > L - 40.0) continue;
+    float Out = length(W - To / L * Along) * L / Along;
+    if (Out < R[i].w) V = 0.0;
+    else if (Out < R[i].w + 10.0) V = min(V, 1.0);
+}
+return V;
+"""
+
+
+def creer_materiau_fenetre(empreinte):
+    """M_ArgileBD, avec des ronds découpés. Seulement sur un bâtiment qui cache quelqu'un : une matière découpée coûte plus cher."""
+    mat = base.creer_materiau(None, "M_ArgileFenetre", empreinte, RACINE)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("opacity_mask_clip_value", 0.5)
+
+    def noeud(classe, x, y, **props):
+        n = MEL.create_material_expression(mat, classe, x, y)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
+
+    def lier(a, sortie, b, entree):
+        if not MEL.connect_material_expressions(a, sortie, b, entree):
+            raise RuntimeError("M_ArgileFenetre : %s -> %s.%s" % (a.get_name(), b.get_name(), entree))
+
+    def calcul(texte, genre, entrees, x, y):
+        n = noeud(unreal.MaterialExpressionCustom, x, y, code=texte, output_type=genre)
+        liste = []
+        for nom in entrees:
+            e = unreal.CustomInput()
+            e.set_editor_property("input_name", nom)
+            liste.append(e)
+        n.set_editor_property("inputs", liste)
+        for nom, (a, sortie) in entrees.items():
+            lier(a, sortie, n, nom)
+        return n
+
+    court = {}
+    for nom, classe, y in (("P", unreal.MaterialExpressionWorldPosition, 1500), ("Eye", unreal.MaterialExpressionCameraPositionWS, 1650)):
+        court[nom] = noeud(unreal.MaterialExpressionTruncateLWC, -1200, y)
+        lier(noeud(classe, -1400, y), "", court[nom], "")
+    entrees = {nom: (n, "") for nom, n in court.items()}
+    for i, nom in enumerate("ABCD"):
+        rond = noeud(unreal.MaterialExpressionVectorParameter, -1400, 1800 + 150 * i, parameter_name="Rond%d" % i, default_value=unreal.LinearColor(0, 0, 0, 0))
+        joint = noeud(unreal.MaterialExpressionAppendVector, -1200, 1800 + 150 * i)
+        lier(rond, "", joint, "A")  # RVB, puis A : la sortie par défaut n'a que trois nombres
+        lier(rond, "A", joint, "B")
+        entrees[nom] = (joint, "")
+    ou = calcul(ROND, unreal.CustomMaterialOutputType.CMOT_FLOAT1, entrees, -850, 1700)
+    trou = calcul("return step(0.5, V);", unreal.CustomMaterialOutputType.CMOT_FLOAT1, {"V": (ou, "")}, -600, 1700)
+    plein = noeud(unreal.MaterialExpressionConstant, -600, 1850, r=1.0)
+    ombre = noeud(unreal.MaterialExpressionShadowReplace, -400, 1700)  # l'ombre du bâtiment reste entière
+    lier(trou, "", ombre, "Default")
+    lier(plein, "", ombre, "Shadow")
+    if not MEL.connect_material_property(ombre, "", unreal.MaterialProperty.MP_OPACITY_MASK):
+        raise RuntimeError("M_ArgileFenetre : découpe")
+    avant = MEL.get_material_property_input_node(mat, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    bord = calcul("return E + (V > 0.5 && V < 1.5 ? float3(1.0, 0.72, 0.36) : float3(0, 0, 0));", unreal.CustomMaterialOutputType.CMOT_FLOAT3, {"V": (ou, ""), "E": (avant, "")}, -400, 1500)
+    if not MEL.connect_material_property(bord, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError("M_ArgileFenetre : bord")
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+
+
 def page_blanche(noeud, lier, calcul, couleur):
     """M_EntrePage : la pâte, mais blanche tant que la couleur n'est pas arrivée. Paramètres : Rayon (mètres), Centre, Blanc."""
     monde = noeud(unreal.MaterialExpressionWorldPosition, -1700, 900)
@@ -241,7 +316,7 @@ def page_blanche(noeud, lier, calcul, couleur):
     return choix
 
 
-MATIERES = ("T_Empreinte", "M_ArgileBD", "M_DesertBD", "M_Encre", "M_ArgileFxBD", "M_EntrePage") + tuple(e[0] for e in ENTREMONDE)
+MATIERES = ("T_Empreinte", "M_ArgileBD", "M_DesertBD", "M_Encre", "M_ArgileFxBD", "M_ArgileFenetre", "M_EntrePage") + tuple(e[0] for e in ENTREMONDE)
 
 
 def creer_matieres(refaire):
@@ -254,6 +329,8 @@ def creer_matieres(refaire):
         base.creer_materiau(None, "M_ArgileBD", empreinte, RACINE)
     if voulu("M_DesertBD"):
         base.creer_materiau_desert(None, "M_DesertBD", empreinte, RACINE)
+    if voulu("M_ArgileFenetre"):
+        creer_materiau_fenetre(empreinte)
     if voulu("M_Encre"):
         creer_encre()
     if voulu("M_EntrePage"):

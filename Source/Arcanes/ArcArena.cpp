@@ -449,7 +449,7 @@ void AArcArena::MoveDoors(float DeltaSeconds)
 			for (TActorIterator<AArcShop> It(GetWorld()); It; ++It) Sort(*It);
 			for (TActorIterator<AArcCoffreFort> It(GetWorld()); It; ++It) Sort(*It);
 		}
-		for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It) Sort(*It);
+		if (!IsOuest()) for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It) Sort(*It); // là-bas, UArcOuest::Veil s'en charge
 	}
 	for (int32 k = 0; k < DoorOpen.Num(); ++k)
 	{

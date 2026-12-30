@@ -1,6 +1,7 @@
 #include "ArcOuest.h"
 #include "Arcanes.h"
 #include "ArcArena.h"
+#include "ArcCasse.h"
 #include "ArcDeck.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -36,6 +37,10 @@ namespace
 	constexpr float OuestFlat = 0.035f;       // hauteur d'un bâtiment aplati, en part de la sienne
 	constexpr float OuestFlatTime = 0.22f;   // le temps de s'aplatir ou de se relever
 	constexpr float OuestFlatHold = 0.35f;
+	constexpr float OuestVeilEvery = 0.1f;   // secondes : ce qui est dans un bâtiment se cache ou se montre
+	constexpr float OuestHole = 245.f;       // rayon du rond autour du héros caché ; Benjamin le voulait 40 % plus grand que 175
+	constexpr float OuestFoeHole = 170.f;    // et autour d'un ennemi
+	const FName OuestHoleNames[4] = { TEXT("Rond0"), TEXT("Rond1"), TEXT("Rond2"), TEXT("Rond3") };
 	constexpr float OuestTorso = 110.f;      // du héros : c'est ce qu'on ne doit jamais perdre de vue
 	constexpr float OuestFrontsAt = 7200.f;  // de la caméra : plus loin, un bâtiment n'est plus dessiné
 
@@ -56,6 +61,12 @@ UArcOuest* UArcOuest::Build(AActor* Arena)
 	O->RegisterComponent();
 	O->Paint = UMaterialInstanceDynamic::Create(UArcModel::Clay(), O);
 	Arc::SetColor(O->Paint, FLinearColor::White, 0.f);
+	if (UMaterialInterface* Cut = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/BD/M_ArgileFenetre.M_ArgileFenetre"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		O->Window = UMaterialInstanceDynamic::Create(Cut, O);
+		Arc::SetColor(O->Window, FLinearColor::White, 0.f);
+	}
+	else UE_LOG(LogArcanes, Warning, TEXT("Ouest : M_ArgileFenetre absente (Art/importer_bd.py), les batiments s'aplatissent"));
 	const int32 Num = int32(AArcArena::Plan().Quarters.size());
 	O->Views.SetNum(Num);
 	O->Looks.SetNum(Num);
@@ -70,7 +81,7 @@ void UArcOuest::BuildLand()
 	const int32 N = M.ReliefN, Side = FMath::RoundToInt32(ArcOuest::Chunk / M.ReliefStep);
 	if (N < 2) return;
 	// les couleurs du sable, de la rue tassée et du fond des creux ; l'alpha allume la matière (UArcModel::Clay), il reste à 0
-	const FLinearColor Sand = FLinearColor::FromSRGBColor(FColor(0x94, 0x60, 0x3f)), Road = FLinearColor::FromSRGBColor(FColor(0xab, 0x77, 0x50)), Deep = FLinearColor::FromSRGBColor(FColor(0x6e, 0x43, 0x2f));
+	const FLinearColor Sand = FLinearColor::FromSRGBColor(FColor(0x94, 0x60, 0x3f)), Road = FLinearColor::FromSRGBColor(FColor(0xc2, 0x8c, 0x60)), Deep = FLinearColor::FromSRGBColor(FColor(0x6e, 0x43, 0x2f));
 	const auto High = [&M, N](int32 I, int32 J) { return M.Relief[size_t(FMath::Clamp(I, 0, N - 1)) * N + FMath::Clamp(J, 0, N - 1)]; };
 	for (int32 A = 0; A + 1 < N; A += Side) for (int32 B = 0; B + 1 < N; B += Side)
 	{
@@ -218,12 +229,20 @@ void UArcOuest::MoveHouses(const FVector& At, float DeltaSeconds, bool bNow)
 
 	// ----- Qui ne doit pas être caché : le héros, et ceux qui l'attaquent -----
 	TArray<ArcMap::FSpot> Seen;
+	TArray<AActor*> Who;
+	for (FHole& O : Holes) O.bWanted = false;
 	Seen.Add({ X, Y, AArcArena::FloorHeight(At) + OuestTorso });
+	Who.Add(nullptr);
+	Holes[0].At = FVector(X, Y, Seen[0].Z);
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	if (G && G->Phase == EArcPhase::Fight) for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{
 		const FVector P = It->GetActorLocation();
-		if (!It->IsDead() && !It->IsServant() && It->Pack.T.Mood == ArcPack::EMood::Chasse && FVector::Dist2D(P, At) < ArcSolo::FoeNear) Seen.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) + OuestTorso });
+		if (!It->IsDead() && !It->IsServant() && It->Pack.T.Mood == ArcPack::EMood::Chasse && FVector::Dist2D(P, At) < ArcSolo::FoeNear)
+		{
+			Seen.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) + OuestTorso });
+			Who.Add(*It);
+		}
 	}
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const FVector Look = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : At + FVector(-1450.f, 0.f, 800.f);
@@ -243,27 +262,88 @@ void UArcOuest::MoveHouses(const FVector& At, float DeltaSeconds, bool bNow)
 		if (bInside != Home.bInside)
 		{
 			Home.bInside = bInside;
+			VeilWait = 0.f;
 			Fronts[k]->SetVisibility(!bInside);
 			for (const TObjectPtr<USceneComponent>& C : Rooms[k].Parts) if (C) C->SetVisibility(bInside);
 		}
 
 		// ----- Aplati s'il cache quelqu'un. Ceux qui sont dedans ne comptent pas : on ne les voit qu'en entrant -----
 		bool bCovers = false;
-		if (!bInside && ArcOuest::Gap(H, X, Y) < ArcSolo::FoeNear * 2.f) for (int32 i = 0; i < Seen.Num() && !bCovers; ++i)
+		if (!bInside && ArcOuest::Gap(H, X, Y) < ArcSolo::FoeNear * 2.f) for (int32 i = 0; i < Seen.Num() && (Window || !bCovers); ++i)
 		{
-			bCovers = (i == 0 || ArcOuest::Gap(H, Seen[i].X, Seen[i].Y) > 0.f) && ArcOuest::Covers(H, Seen[i], Eye, H.High, Home.Goal > 0.f ? 90.f : 60.f);
+			const bool bThis = (i == 0 || ArcOuest::Gap(H, Seen[i].X, Seen[i].Y) > 0.f) && ArcOuest::Covers(H, Seen[i], Eye, H.High, Home.Goal > 0.f ? 90.f : 60.f);
+			bCovers |= bThis;
+			if (!bThis || !Window) continue;
+			// son rond : la place 0 est au héros, un ennemi garde la sienne tant qu'il est caché
+			int32 Slot = i == 0 ? 0 : INDEX_NONE;
+			for (int32 o = 1; o < 4 && Slot == INDEX_NONE; ++o) if (Holes[o].Who == Who[i]) Slot = o;
+			for (int32 o = 1; o < 4 && Slot == INDEX_NONE; ++o) if (!Holes[o].bWanted && Holes[o].Open <= 0.f) Slot = o;
+			if (Slot == INDEX_NONE) continue;
+			Holes[Slot].Who = Who[i];
+			Holes[Slot].At = FVector(Seen[i].X, Seen[i].Y, Seen[i].Z);
+			Holes[Slot].bWanted = true;
 		}
 		Home.Hold = bCovers ? OuestFlatHold : Home.Hold - DeltaSeconds;
 		const float Goal = Home.Hold > 0.f ? 1.f : 0.f;
-		if (Goal != Home.Goal)
+		if (Goal != Home.Goal && !Window)
 		{
 			// celui qui vit là ne dépasse pas du toit posé par terre
 			for (TActorIterator<AArcHabitant> It(GetWorld()); It; ++It) if (ArcOuest::Gap(H, float(It->GetActorLocation().X), float(It->GetActorLocation().Y)) <= 0.f) It->SetActorHiddenInGame(Goal > 0.f);
 		}
+		if (Goal != Home.Goal) VeilWait = 0.f;
 		Home.Goal = Goal;
 		if (Home.Flat == Home.Goal) continue;
 		Home.Flat = bNow ? Home.Goal : FMath::FInterpConstantTo(Home.Flat, Home.Goal, DeltaSeconds, 1.f / OuestFlatTime);
+		if (Window)
+		{
+			// la matière découpée seulement le temps qu'il cache quelqu'un, et que le rond se referme
+			UMaterialInterface* Want = Home.Flat > 0.f ? Window.Get() : Paint.Get();
+			if (Fronts[k]->GetMaterial(0) != Want) Fronts[k]->SetMaterial(0, Want);
+			continue;
+		}
 		Fronts[k]->SetRelativeScale3D(FVector(H.SX, H.SY, H.SZ * FMath::Lerp(1.f, OuestFlat, FMath::SmoothStep(0.f, 1.f, Home.Flat))));
+	}
+	Pierce(DeltaSeconds, bNow);
+	VeilWait -= DeltaSeconds;
+	if (bNow || VeilWait <= 0.f) { VeilWait = OuestVeilEvery; Veil(); }
+}
+
+void UArcOuest::Pierce(float DeltaSeconds, bool bNow)
+{
+	if (!Window) return;
+	for (int32 o = 0; o < 4; ++o)
+	{
+		FHole& O = Holes[o];
+		const float Goal = O.bWanted ? 1.f : 0.f;
+		if (O.Open <= 0.f && Goal <= 0.f) continue;
+		// un ennemi qui sort de derrière garde son rond autour de lui pendant qu'il se referme
+		if (const AActor* A = o > 0 ? O.Who.Get() : nullptr) O.At = FVector(A->GetActorLocation().X, A->GetActorLocation().Y, AArcArena::FloorHeight(A->GetActorLocation()) + OuestTorso);
+		O.Open = bNow ? Goal : FMath::FInterpConstantTo(O.Open, Goal, DeltaSeconds, 1.f / (OuestFlatTime * 0.9f));
+		const float Wide = (o == 0 ? OuestHole : OuestFoeHole) * FMath::SmoothStep(0.f, 1.f, O.Open);
+		Window->SetVectorParameterValue(OuestHoleNames[o], FLinearColor(float(O.At.X), float(O.At.Y), float(O.At.Z), Wide));
+	}
+}
+
+void UArcOuest::Veil()
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const auto HouseAt = [&M](const FVector& P, float Near)
+	{
+		for (int32 k = 0; k < int32(M.Houses.size()); ++k) if (ArcOuest::Gap(M.Houses[k], float(P.X), float(P.Y)) <= Near) return k;
+		return int32(INDEX_NONE);
+	};
+	const auto Show = [](AActor* A, bool bShown) { if (A->IsHidden() == bShown) A->SetActorHiddenInGame(!bShown); };
+	// un bandit qui attaque se voit toujours, même s'il est encore à l'intérieur
+	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
+	{
+		const int32 k = It->IsServant() || It->Pack.T.Mood == ArcPack::EMood::Chasse ? INDEX_NONE : HouseAt(It->GetActorLocation(), 0.f);
+		Show(*It, k == INDEX_NONE || Homes[k].bInside);
+	}
+	// une porte barrée se voit de dehors, sauf quand son bâtiment s'est baissé
+	for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It)
+	{
+		const int32 k = HouseAt(It->GetActorLocation(), It->IsDoor() ? 60.f : 0.f);
+		Show(*It, k == INDEX_NONE || Homes[k].bInside || (It->IsDoor() && !IsFlat(k)));
 	}
 }
 

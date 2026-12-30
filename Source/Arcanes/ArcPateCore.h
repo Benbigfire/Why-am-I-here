@@ -151,32 +151,34 @@ namespace ArcPate
 	// ----- Ce qui est posé sur la grande carte -----
 	/** Quarter : le nom du quartier (ArcOuestCore.h). Num : combien de boules, 3 au plus. */
 	struct FResteSpot { const char* Quarter; int Id; float X, Y; bool bBig; int Num; int Balls[3]; };
+	// Une règle à deviner : la couleur dit l'endroit. Bleue près de l'eau, orange près du feu et des lampes, jaune où souffle le vent et où l'on stocke
+	// le grain, grise contre la pierre. Les numéros sont dans la sauvegarde : une place peut changer, un numéro jamais.
 	constexpr FResteSpot Restes[] = {
-		{ "grand_place", 1, 990.f, -70.f, false, 2, { Grise, Orange, 0 } },
-		{ "grand_place", 2, -2280.f, 250.f, true, 3, { Orange, Jaune, Grise } },
-		{ "grand_place", 3, 60.f, -640.f, false, 1, { Bleue, 0, 0 } },
-		{ "grand_place", 4, 1210.f, 1820.f, false, 2, { Bleue, Grise, 0 } },
-		{ "grand_place", 5, 2200.f, 210.f, false, 1, { Grise, 0, 0 } },
-		{ "desert", 1, 8230.f, 1474.f, false, 1, { Grise, 0, 0 } },
-		{ "desert", 2, 6880.f, -180.f, false, 2, { Orange, Grise, 0 } },
-		{ "desert", 3, 7250.f, 1380.f, true, 3, { Orange, Orange, Jaune } },
-		{ "desert", 4, 4139.f, 2203.f, false, 1, { Bleue, 0, 0 } },
-		{ "desert", 5, 4050.f, -380.f, false, 2, { Jaune, Grise, 0 } },
-		{ "campement", 1, 4780.f, -9260.f, false, 1, { Grise, 0, 0 } },
-		{ "campement", 2, 6580.f, -5110.f, true, 3, { Jaune, Bleue, Grise } },
+		{ "grand_place", 1, 230.f, -190.f, false, 1, { Bleue, 0, 0 } },              // le puits
+		{ "grand_place", 2, -979.f, 1320.f, true, 3, { Orange, Jaune, Grise } },    // le marché
+		{ "grand_place", 3, -530.f, -950.f, false, 1, { Orange, 0, 0 } },            // l'établi
+		{ "grand_place", 4, 2750.f, 2000.f, false, 2, { Bleue, Grise, 0 } },         // derrière le bureau du shérif
+		{ "grand_place", 5, 1950.f, -3000.f, false, 1, { Grise, 0, 0 } },            // derrière la banque
+		{ "desert", 1, 8200.f, -513.f, false, 1, { Grise, 0, 0 } }, // les gros rochers, à gauche
+		{ "desert", 2, 9150.f, -2000.f, false, 2, { Jaune, Jaune, 0 } }, // l'éolienne
+		{ "desert", 3, 9300.f, 1050.f, true, 3, { Grise, Grise, Orange } }, // les gros rochers, à droite
+		{ "desert", 4, 4900.f, -150.f, false, 1, { Grise, 0, 0 } },                  // la carcasse
+		{ "desert", 5, 5300.f, 700.f, false, 2, { Jaune, Grise, 0 } },               // la carcasse, l'autre bout
+		{ "campement", 1, 9600.f, -7500.f, false, 1, { Bleue, 0, 0 } }, // le château d'eau du campement
+		{ "campement", 2, 6938.f, -6782.f, true, 3, { Orange, Orange, Jaune } }, // le milieu du cercle de chariots
 		{ "campement", 3, 7840.f, -10000.f, false, 2, { Orange, Grise, 0 } },
-		{ "ecuries", 1, -937.f, -7693.f, false, 2, { Orange, Grise, 0 } },
-		{ "ecuries", 2, 2920.f, -7653.f, false, 1, { Jaune, 0, 0 } },
-		{ "eglise", 1, -484.f, 4875.f, false, 2, { Bleue, Grise, 0 } },
-		{ "eglise", 2, 2599.f, 9979.f, true, 3, { Bleue, Jaune, Bleue } },
-		{ "faubourg", 1, -6900.f, -6707.f, false, 2, { Grise, Orange, 0 } },
-		{ "faubourg", 2, -9972.f, -10303.f, true, 3, { Jaune, Orange, Grise } },
-		{ "rue_basse", 1, -8497.f, -16.f, false, 1, { Bleue, 0, 0 } },
-		{ "rue_basse", 2, -7457.f, 1690.f, false, 2, { Jaune, Grise, 0 } },
-		{ "entrepots", 1, -7561.f, 4894.f, false, 2, { Grise, Bleue, 0 } },
-		{ "entrepots", 2, -4688.f, 9864.f, true, 3, { Orange, Bleue, Jaune } },
-		{ "ravin", 1, 6953.f, 7559.f, false, 2, { Orange, Jaune, 0 } },
-		{ "ravin", 2, 9733.f, 8911.f, true, 3, { Jaune, Bleue, Orange } }, // de l'autre côté du pont
+		{ "ecuries", 1, 2450.f, -8900.f, false, 2, { Bleue, Bleue, 0 } },            // le château d'eau
+		{ "ecuries", 2, 2811.f, -6689.f, false, 1, { Jaune, 0, 0 } },                // l'enclos
+		{ "eglise", 1, 2100.f, 7100.f, false, 2, { Bleue, Jaune, 0 } },              // derrière l'église
+		{ "eglise", 2, 1815.f, 9936.f, true, 3, { Grise, Grise, Jaune } },           // entre les tombes ; une quête l'attend là (quetes.txt)
+		{ "faubourg", 1, -5000.f, -5000.f, false, 2, { Orange, Jaune, 0 } },         // au milieu du cul-de-sac
+		{ "faubourg", 2, -9900.f, -7300.f, true, 3, { Jaune, Jaune, Bleue } },       // le potager du bas
+		{ "rue_basse", 1, -5920.f, -3000.f, false, 1, { Orange, 0, 0 } },            // le stand de tir
+		{ "rue_basse", 2, -7400.f, 1690.f, false, 2, { Bleue, Grise, 0 } },          // l'abreuvoir de la rue basse
+		{ "entrepots", 1, -6100.f, 7420.f, false, 2, { Jaune, Orange, 0 } },         // la cour de la distillerie
+		{ "entrepots", 2, -4688.f, 9864.f, true, 3, { Bleue, Bleue, Jaune } },       // le château d'eau des entrepôts
+		{ "ravin", 1, 6953.f, 7559.f, false, 2, { Orange, Jaune, 0 } },              // au départ du pont
+		{ "ravin", 2, 9733.f, 8911.f, true, 3, { Jaune, Bleue, Orange } },           // de l'autre côté du pont
 	};
 
 	/** Un tas à construire. Id : celui de son passage (FMap::Passages), qui donne les deux bouts et la largeur. (X, Y) : où est le tas. */

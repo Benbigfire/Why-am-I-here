@@ -17,8 +17,8 @@ void AArcGameMode::NotePate()
 		if (C && !C->IsBroken()) continue;
 		if (C)
 		{
-			const ArcPate::FResteSpot& S = ArcPate::Restes[It.Key()];
-			WestMemory(UArcOuest::QuarterOf(FName(ANSI_TO_TCHAR(S.Quarter)))).Clay.AddUnique(S.Id);
+			const ArcMap::FClay& S = AArcArena::Plan().Clays[It.Key()];
+			WestMemory(S.Quarter).Clay.AddUnique(S.Id);
 			bWestDirty = true;
 			// une quête peut l'attendre : « - signal : pate_eglise_2, cimetiere »
 			if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(FName(*FString::Printf(TEXT("pate_%s_%d"), ANSI_TO_TCHAR(S.Quarter), S.Id)));
@@ -38,10 +38,11 @@ bool AArcGameMode::IsClayGone(int32 Spot)
 void AArcGameMode::StreamPate(const FVector& At, int32& Left)
 {
 	NotePate();
-	for (int32 i = 0; i < int32(UE_ARRAY_COUNT(ArcPate::Restes)); ++i)
+	const std::vector<ArcMap::FClay>& Clays = AArcArena::Plan().Clays;
+	for (int32 i = 0; i < int32(Clays.size()); ++i)
 	{
-		const ArcPate::FResteSpot& S = ArcPate::Restes[i];
-		const float D = float(FVector::Dist2D(FVector(S.X, S.Y, 0.f), At));
+		const ArcMap::FClay& S = Clays[i];
+		const float D = float(FVector::Dist2D(FVector(S.P.X, S.P.Y, 0.f), At));
 		const TWeakObjectPtr<AArcCasse>* Have = WestClay.Find(i);
 		if (Have)
 		{
@@ -51,12 +52,11 @@ void AArcGameMode::StreamPate(const FVector& At, int32& Left)
 			continue;
 		}
 		if (D > ArcOuest::LoadAt || Left <= 0) continue;
-		const int32 Quarter = UArcOuest::QuarterOf(FName(ANSI_TO_TCHAR(S.Quarter)));
-		if (Quarter == INDEX_NONE || WestMemory(Quarter).Clay.Contains(S.Id)) continue;
+		if (WestMemory(S.Quarter).Clay.Contains(S.Id)) continue;
 		TArray<int32> Balls;
 		for (int32 b = 0; b < S.Num; ++b) Balls.Add(S.Balls[b]);
-		const FVector Spot(S.X, S.Y, 0.f);
-		WestClay.Add(i, AArcCasse::SpawnClay(GetWorld(), FVector(S.X, S.Y, AArcArena::FloorHeight(Spot)), Balls, S.bBig));
+		const FVector Spot(S.P.X, S.P.Y, 0.f);
+		WestClay.Add(i, AArcCasse::SpawnClay(GetWorld(), FVector(S.P.X, S.P.Y, AArcArena::FloorHeight(Spot)), Balls, S.bBig));
 		--Left;
 	}
 

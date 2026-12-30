@@ -187,6 +187,10 @@ const ArcTable::FTable* UArcTable::Refresh(const UObject* Context, float Wide, c
 	if (!UGameplayStatics::IsGamePaused(H)) UGameplayStatics::SetGamePaused(H, true);
 	Hud = const_cast<AArcHUD*>(Cast<AArcHUD>(Context));
 
+	// la fenêtre n'est plus devant : ni bouton ni stick ne diront qu'on les a lâchés
+	const bool bHere = Takes();
+	if (!bHere) { Stick = FVector2D::ZeroVector; Table.Loose(); }
+
 	const double Now = FPlatformTime::Seconds();
 	const float Dt = float(FMath::Clamp(Now - Last, 0.0, 0.1));
 	Last = Now;
@@ -214,7 +218,7 @@ const ArcTable::FTable* UArcTable::Refresh(const UObject* Context, float Wide, c
 			Table.Nudge(Move.X, Move.Y);
 		}
 	}
-	else if (Mouse && !Mouse->Equals(MouseAt, 0.05)) { MouseAt = *Mouse; Table.Point(Mouse->X, Mouse->Y); }
+	else if (bHere && Mouse && !Mouse->Equals(MouseAt, 0.05)) { MouseAt = *Mouse; Table.Point(Mouse->X, Mouse->Y); }
 	Table.Tick(Dt);
 	Table.Layout(Wide, bPad);
 	return &Table;
@@ -337,8 +341,7 @@ bool UArcTable::HandleKey(const FKeyEvent& E)
 
 bool UArcTable::HandleKeyUp(const FKeyEvent& E)
 {
-	if (!Takes()) return false;
-	if (E.GetKey() == EKeys::Gamepad_FaceButton_Bottom) Table.Up();
+	if (Takes() && E.GetKey() == EKeys::Gamepad_FaceButton_Bottom) Table.Up();
 	return false; // le jeu doit toujours savoir qu'une touche est relâchée
 }
 

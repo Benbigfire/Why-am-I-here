@@ -298,6 +298,54 @@ int main(int Argc, char** Argv)
 		Check(T.IsBare() && T.Left(Orange) == 3 && T.Left(Jaune) == 3, "essai : défaite");
 	}
 	{
+		// avec trois boules : le même dessin garde son nom, et ne coûte jamais plus
+		int Same = 0, All = 0, Guitars[2] = {};
+		uint32_t S = 5;
+		for (int F = 0; F <= Baton; ++F) for (int I = 0; I < 40; ++I)
+		{
+			const FPieces P = Sketch(F, S, .05);
+			int Got[2] = {};
+			for (const int Few : { 0, 1 })
+			{
+				FTable T;
+				T.Open("", {}, Few ? std::array<int, NumClay>{ 3, 0, 0, 0 } : Free, -1, false);
+				T.Do(EAct::Handle, P[0].T);
+				for (size_t K = 1; K < P.size(); ++K)
+				{
+					FPoints L;
+					for (const auto& V : P[K].Pts) L.push_back({ V[0] + P[K].X, V[1] + P[K].Y });
+					T.Stroke(L, Grise, P[K].T);
+				}
+				Got[Few] = T.Form();
+				Check(T.Left(Grise) >= 0, "pas de pâte gratuite");
+			}
+			++All; Same += Got[0] == Got[1];
+			if (F == Guitare) for (const int Few : { 0, 1 }) Guitars[Few] += Got[Few] == Guitare;
+		}
+		printf("trois boules : %.0f %% gardent leur nom ; guitares %d sur 40, contre %d sans limite\n", 100. * Same / All, Guitars[1], Guitars[0]);
+		Check(Same > All * .9, "peu de pâte ne change pas le nom");
+		FTable T;
+		T.Open("musicien", {}, { 3, 0, 0, 0 }, -1, false);
+		T.Layout(1728, true);
+		T.Do(EAct::Handle, 1);
+		const bool bLaid = T.Stroke({ { -.1, 2 }, { -1.1, 1.8 }, { -.5, 3 }, { -1.1, 4.1 }, { 0, 3.8 }, { 1.1, 4.1 }, { .5, 3 }, { 1.1, 1.8 }, { .1, 2 } }, Grise, 1);
+		Check(bLaid && T.Form() == Guitare && T.Left(Grise) == 0, "une guitare avec trois boules : " + std::string(FormId(T.Form())) + ", reste " + std::to_string(T.Left(Grise)));
+		Save(T, Dir, "guitare_trois", 1728, true);
+		// la fenêtre passe derrière pendant un trait
+		FTable V;
+		V.Open("mage", {}, Free, -1, false);
+		V.Layout(1728, true);
+		V.Do(EAct::Clay, Orange);
+		V.Nudge(-20, -20); V.Nudge(9.3, 4.6 + FTable::HandY + 1); V.Down();
+		for (int I = 0; I < 9; ++I) { V.Nudge(0, .2); V.Tick(1 / 60.); }
+		Save(V, Dir, "classe_dessin", 1728, true);
+		V.Loose();
+		Check(!V.IsDrawing() && V.Weapon().size() == 2, "fenêtre perdue : le trait se pose");
+		V.Loose();
+		Check(V.Weapon().size() == 2, "et rien d'autre ne bouge");
+		Save(V, Dir, "classe", 1728, true);
+	}
+	{
 		// six armes : pas une de plus
 		std::vector<FWeapon> Six(6, { { Handle(0), Put(Plaque, 1, 0, 1.7) }, Epee });
 		FTable T;

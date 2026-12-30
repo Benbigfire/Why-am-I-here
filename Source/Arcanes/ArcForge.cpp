@@ -347,7 +347,11 @@ UStaticMesh* UArcForge::BuildMesh(UObject* Outer, const ArcTable::FMesh& M, bool
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer, NAME_None, RF_Transient);
 	Mesh->NeverStream = true;
-	Mesh->GetStaticMaterials().Add(FStaticMaterial(UArcModel::Clay(), TEXT("Argile"), TEXT("Argile")));
+	FStaticMaterial Slot(UArcModel::Clay(), TEXT("Argile"));
+#if WITH_EDITORONLY_DATA
+	Slot.ImportedMaterialSlotName = TEXT("Argile"); // n'existe pas dans le jeu empaquete
+#endif
+	Mesh->GetStaticMaterials().Add(Slot);
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bFastBuild = true;
 	Params.bBuildSimpleCollision = false;

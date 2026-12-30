@@ -1,5 +1,5 @@
 """Bruits de l'entremonde, tous calculés (aucun échantillon) et accordés à sa musique (ré majeur) : ils ne sonnent jamais faux par-dessus.
-Usage : python3 entremonde.py dossier     les écrit pour les écouter. Une fois choisis par Benjamin, sons.py les prendra ici."""
+Usage : python3 entremonde.py dossier     les écrit pour les écouter. sons.py les prend ici (Benjamin les a aimés le 2026-12-30)."""
 import os, sys
 import numpy as np
 import outils

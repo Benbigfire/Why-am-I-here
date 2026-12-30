@@ -405,7 +405,11 @@ ambiance('sommet', [lambda r: loin(ton(lit('wind-2', 0, 5), .9), 1.5, 2600), lam
 studio('tempete_frappe', 4, .5, 3200, .12)
 studio('tempete_bourrasque', 5, .55, 6000, 4.)
 
-NIVEAU = {'tempete_frappe': -21., 'tempete_bourrasque': -19., 'amb_': -24., 'pas_': -19., 'dragon_gronde': -20., 'drain': -21.}
+# ------------------------------------------------------------------ l'entremonde : recettes dans entremonde.py
+import entremonde
+for _n, (_p, _v, _r, _e, _niv, _f) in entremonde.BRUITS.items(): S[_n] = (_p, _v, _r, _e, _f)
+
+NIVEAU = {'tempete_frappe': -21., 'tempete_bourrasque': -19., 'amb_': -24., 'pas_': -19., 'dragon_gronde': -20., 'drain': -21.}; NIVEAU.update({_n: _b[4] for _n, _b in entremonde.BRUITS.items()})
 BAISSE = {'gobelin_mort_1': -5., 'ogre_attaque_3': -6., 'saloon_voix_6': -8.}   # celles que Benjamin a voulues plus faibles
 MAX = {'mica_arrive': 5., 'mica_mort': 5.8, 'mica_touche': 2., 'peintre_coup': .95, 'mica_merde_rage': 2.6, 'mica_noupila_rage': 2.6, 'dragon_rugit': 3.6, 'pieuvre_surface': 3.8, 'pieuvre_plonge': 3., 'pieuvre_appel': 3., 'dragon_pose': 3., 'dragon_envol': 3.2, 'dragon_mort': 8.5, 'apparition': 1.4, 'tentacule_mort': 1.8, 'forge_arrive': 4.2}   # au-delà, on éteint doucement
 def fait(a):

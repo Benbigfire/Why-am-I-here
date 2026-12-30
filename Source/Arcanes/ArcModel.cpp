@@ -1,5 +1,6 @@
 #include "ArcModel.h"
 #include "ArcDeck.h"
+#include "ArcEncre.h"
 #include "ArcHero.h"
 #include "ArcHeroAnim.h"
 #include "ArcMonsterAnim.h"
@@ -47,6 +48,15 @@ namespace
 
 UStaticMesh* UArcModel::Mesh(const FString& Model, const FString& Piece)
 {
+	if (ArcEncre::On())
+	{
+		// un modèle pas encore passé dans le style « BD » garde sa version d'avant
+		const FString Drawn = FString::Printf(TEXT("/Game/Arc/BD/%s/SM_%s"), *Model, *Piece);
+		if (FindPackage(nullptr, *Drawn) || FPackageName::DoesPackageExist(Drawn))
+		{
+			if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s.SM_%s"), *Drawn, *Piece), nullptr, LOAD_NoWarn | LOAD_Quiet)) return M;
+		}
+	}
 	const FString Path = FString::Printf(TEXT("/Game/Arc/Modeles/%s/SM_%s.SM_%s"), *Model, *Piece, *Piece);
 	return LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
@@ -61,7 +71,8 @@ TSharedPtr<FStreamableHandle> UArcModel::Preload(const TCHAR* Model)
 	TArray<FSoftObjectPath> Paths;
 	auto Want = [&](const TCHAR* Piece)
 	{
-		const FString Package = FString::Printf(TEXT("/Game/Arc/Modeles/%s/SM_%s"), Model, Piece);
+		FString Package = FString::Printf(TEXT("/Game/Arc/BD/%s/SM_%s"), Model, Piece);
+		if (!ArcEncre::On() || !FPackageName::DoesPackageExist(Package)) Package = FString::Printf(TEXT("/Game/Arc/Modeles/%s/SM_%s"), Model, Piece);
 		if (FPackageName::DoesPackageExist(Package)) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("%s.SM_%s"), *Package, Piece)));
 	};
 	for (const FArcPieceDef& D : PieceDefs)
@@ -93,6 +104,11 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 	M->RegisterComponent();
 	M->BodyMID = UMaterialInstanceDynamic::Create(Mat, M);
 	M->WeaponMID = UMaterialInstanceDynamic::Create(Mat, M);
+	if (Owner->IsA<AArcCharacterBase>()) // contour plus épais, sans hachures (Art/source/encre.hlsl)
+	{
+		M->BodyMID->SetScalarParameterValue(TEXT("Perso"), 1.f);
+		M->WeaponMID->SetScalarParameterValue(TEXT("Perso"), 1.f);
+	}
 	M->bBigHead = UArcHeroAnim::IsHeroModel(Model);
 	M->Age = FMath::FRand() * 10.f; // les monstres d'un groupe ne respirent pas ensemble
 

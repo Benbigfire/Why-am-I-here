@@ -51,14 +51,14 @@ def principal():
     seul = os.environ.get("ARC_SEUL")
     seul = seul.split(",") if seul else None
     faits = []
-    for racine in ("/Game/Arc/Modeles", "/Game/Arc/Effets"):
+    for racine in ("/Game/Arc/Modeles", "/Game/Arc/BD", "/Game/Arc/Effets"):
         for a in EAL.list_assets(racine, recursive=True, include_folder=False):
             chemin = str(a).split(".")[0]
             nom = chemin.split("/")[-1]
             if not nom.startswith("SM_"):
                 continue
-            # Modeles : un dossier par modele ; Effets : tout au meme niveau
-            r = alleger(chemin, chemin.split("/")[-2] if racine.endswith("Modeles") else nom[3:], seul)
+            # Modeles et BD : un dossier par modele ; Effets : tout au meme niveau
+            r = alleger(chemin, chemin.split("/")[-2] if not racine.endswith("Effets") else nom[3:], seul)
             if r:
                 faits.append(r)
     unreal.log("ARCLOD termine : %d modeles, %d -> %d triangles" % (len(faits), sum(f[0] for f in faits), sum(f[1] for f in faits)))

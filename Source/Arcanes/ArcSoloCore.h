@@ -17,13 +17,13 @@ namespace ArcSolo
 	constexpr FLens Close{ 1600.f, 2150.f, 2550.f }, Wide{ 1950.f, 2350.f, 2600.f };
 	constexpr float PitchCalm = 25.f, PitchFight = 32.f; // inclinaison ; 32 : celle de la tour
 	constexpr float SeeMost = 3850.f;                    // du point visé aux coins du haut de l'image : plus loin, on verrait un quartier absent. Sur un écran peu large, la vue se relève
-	constexpr float Ahead = 110.f;                       // le héros un peu sous le milieu
-	constexpr float LeadSide = 260.f, LeadUp = 170.f, LeadDown = 520.f; // place gardée devant lui ; bien plus quand il vient vers la caméra, où l'on voit le moins
+	constexpr float Ahead = 30.f;                        // le héros à peine sous le milieu
+	constexpr float LeadSide = 260.f, LeadUp = 0.f, LeadDown = 400.f; // place gardée devant lui. Rien vers le fond, où l'on voit déjà loin : au demi-tour, l'image aurait tout ce chemin à refaire
 	constexpr float LeadFight = 0.35f;                   // part gardée au combat : on esquive dans tous les sens
 	constexpr float FullSpeed = 450.f;                   // à cette vitesse, toute cette place
 	constexpr float FoeNear = 1500.f, FoeFar = 2200.f;   // un ennemi compte en entier, ou plus du tout
 	constexpr float FoeShare = 0.35f, FoeMost = 340.f;   // jusqu'où l'image penche vers eux
-	constexpr float FollowRate = 9.f, LeadRate = 2.6f, FightRate = 2.4f, FoeRate = 2.2f, BackOut = 4.f, BackIn = 1.5f; // vivacité des ressorts
+	constexpr float FollowRate = 9.f, LeadRate = 2.6f, LeadDownRate = 3.f, FightRate = 2.4f, FoeRate = 2.2f, BackOut = 4.f, BackIn = 1.5f; // vivacité des ressorts
 
 	/** Ressort amorti juste ce qu'il faut. */
 	struct FSpring
@@ -86,7 +86,7 @@ namespace ArcSolo
 				X.Set(Hero.X); Y.Set(Hero.Y); LeadX.Set(0.f); LeadY.Set(0.f); FoeX.Set(SX * Goal); FoeY.Set(SY * Goal); Fight.Set(Goal); Back.Set(0.f);
 			}
 			X.Step(Hero.X, FollowRate, Dt); Y.Step(Hero.Y, FollowRate, Dt);
-			LeadX.Step(GoX, LeadRate, Dt); LeadY.Step(GoY, LeadRate, Dt);
+			LeadX.Step(GoX, GoX < 0.f ? LeadDownRate : LeadRate, Dt); LeadY.Step(GoY, LeadRate, Dt);
 			FoeX.Step(bFight ? SX : 0.f, FoeRate, Dt); FoeY.Step(bFight ? SY : 0.f, FoeRate, Dt);
 			Fight.Step(Goal, FightRate, Dt);
 

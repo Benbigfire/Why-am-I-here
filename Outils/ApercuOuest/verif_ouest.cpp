@@ -144,6 +144,21 @@ static void Solo(const FMap& M, float& Seen)
 		for (int k = 1; k <= 240; ++k) { const float T = k / 120.f; FB = B.Step({ 600 * T, 0, 0 }, 600, 0, nullptr, 0, T > 1, 1.6f, ArcSolo::Close, 1 / 120.f, P); if (k % 4 == 0) FA = A.Step({ 600 * T, 0, 0 }, 600, 0, nullptr, 0, T > 1, 1.6f, ArcSolo::Close, 1 / 30.f, P); }
 		Check(std::hypot(FA.Center.X - FB.Center.X, FA.Dist - FB.Dist) < 60, "camera solo : change avec le nombre d'images par seconde");
 	}
+	// le demi-tour : il courait vers le fond, il revient vers la caméra. Jamais moins de place devant lui que l'ancienne caméra en pleine course
+	for (const ArcSolo::FLens& Lens : { ArcSolo::Close, ArcSolo::Wide }) for (float Aspect : { 1.6f, 16.f / 9 })
+	{
+		ArcSolo::FView V; float P, VX = 0, SX, SY, Least = 1e9f; ArcCouchFrame::FPoint H{ 0, 0, 0 };
+		for (int k = 0; k < 360; ++k)
+		{
+			VX += ((k < 180 ? 600 : -600) - VX) * (1 - std::exp(-0.2f)); H.X += VX / 60;
+			const auto F = V.Step(H, VX, 0, nullptr, 0, false, Aspect, Lens, 1 / 60.f, P);
+			if (k < 180) continue;
+			float D = 0; for (SY = 0; SY > -1 && D < 3000; D += 5) ArcCouchFrame::ToScreen({ H.X - D, H.Y, 0 }, F, Aspect, SX, SY, { P, 0 });
+			Least = std::min(Least, D);
+		}
+		printf("demi-tour vers la camera, ecran %.2f : %.0f cm visibles au moins\n", Aspect, Least);
+		Check(Least > 600, "camera solo : trop peu de place apres un demi-tour");
+	}
 	// derrière un obstacle : le torse du héros, à chaque place libre, en promenade
 	int Free = 0, Behind[3] = {}; std::string Where;
 	for (float X = -M.Hx; X < M.Hx; X += 50) for (float Y = -M.Hx; Y < M.Hx; Y += 50)

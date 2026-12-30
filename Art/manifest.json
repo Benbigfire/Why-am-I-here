@@ -4859,6 +4859,157 @@
   },
   {
    "fichier": "decor/train_galerie_1.glb",
+   "triangles_affiches": 12488,
+   "hauteur_totale_m": 4.89,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 9736,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_1",
+     "parent": null,
+     "pivot_parent_m": [
+      -3.0,
+      3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -3.0,
+      3.124,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_2",
+     "parent": null,
+     "pivot_parent_m": [
+      3.0,
+      3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      3.0,
+      3.124,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_3",
+     "parent": null,
+     "pivot_parent_m": [
+      -3.0,
+      2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -3.0,
+      2.084,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_4",
+     "parent": null,
+     "pivot_parent_m": [
+      3.0,
+      2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      3.0,
+      2.084,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_5",
+     "parent": null,
+     "pivot_parent_m": [
+      -3.0,
+      -2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -3.0,
+      -2.084,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_6",
+     "parent": null,
+     "pivot_parent_m": [
+      3.0,
+      -2.084,
+      0.44
+     ],
+     "pivot_monde_m": [
+      3.0,
+      -2.084,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_7",
+     "parent": null,
+     "pivot_parent_m": [
+      -3.0,
+      -3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      -3.0,
+      -3.124,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue_8",
+     "parent": null,
+     "pivot_parent_m": [
+      3.0,
+      -3.124,
+      0.44
+     ],
+     "pivot_monde_m": [
+      3.0,
+      -3.124,
+      0.44
+     ],
+     "triangles": 344,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_galerie_2.glb",
    "triangles_affiches": 12493,
    "hauteur_totale_m": 4.89,
    "objets": [
@@ -4875,7 +5026,7 @@
       0.0,
       0.0
      ],
-     "triangles": 9677,
+     "triangles": 9725,
      "visible_au_depart": true
     },
     {
@@ -4891,7 +5042,7 @@
       3.124,
       0.44
      ],
-     "triangles": 352,
+     "triangles": 346,
      "visible_au_depart": true
     },
     {
@@ -4907,7 +5058,7 @@
       3.124,
       0.44
      ],
-     "triangles": 352,
+     "triangles": 346,
      "visible_au_depart": true
     },
     {
@@ -4923,7 +5074,7 @@
       2.084,
       0.44
      ],
-     "triangles": 352,
+     "triangles": 346,
      "visible_au_depart": true
     },
     {
@@ -4939,7 +5090,7 @@
       2.084,
       0.44
      ],
-     "triangles": 352,
+     "triangles": 346,
      "visible_au_depart": true
     },
     {
@@ -4955,7 +5106,7 @@
       -2.084,
       0.44
      ],
-     "triangles": 352,
+     "triangles": 346,
      "visible_au_depart": true
     },
     {
@@ -4971,7 +5122,7 @@
       -2.084,
       0.44
      ],
-     "triangles": 352,
+     "triangles": 346,
      "visible_au_depart": true
     },
     {
@@ -4987,7 +5138,7 @@
       -3.124,
       0.44
      ],
-     "triangles": 352,
+     "triangles": 346,
      "visible_au_depart": true
     },
     {
@@ -5003,158 +5154,7 @@
       -3.124,
       0.44
      ],
-     "triangles": 352,
-     "visible_au_depart": true
-    }
-   ]
-  },
-  {
-   "fichier": "decor/train_galerie_2.glb",
-   "triangles_affiches": 12495,
-   "hauteur_totale_m": 4.89,
-   "objets": [
-    {
-     "nom": "corps",
-     "parent": null,
-     "pivot_parent_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "pivot_monde_m": [
-      -0.0,
-      0.0,
-      0.0
-     ],
-     "triangles": 9663,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_1",
-     "parent": null,
-     "pivot_parent_m": [
-      -3.0,
-      3.124,
-      0.44
-     ],
-     "pivot_monde_m": [
-      -3.0,
-      3.124,
-      0.44
-     ],
-     "triangles": 354,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_2",
-     "parent": null,
-     "pivot_parent_m": [
-      3.0,
-      3.124,
-      0.44
-     ],
-     "pivot_monde_m": [
-      3.0,
-      3.124,
-      0.44
-     ],
-     "triangles": 354,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_3",
-     "parent": null,
-     "pivot_parent_m": [
-      -3.0,
-      2.084,
-      0.44
-     ],
-     "pivot_monde_m": [
-      -3.0,
-      2.084,
-      0.44
-     ],
-     "triangles": 354,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_4",
-     "parent": null,
-     "pivot_parent_m": [
-      3.0,
-      2.084,
-      0.44
-     ],
-     "pivot_monde_m": [
-      3.0,
-      2.084,
-      0.44
-     ],
-     "triangles": 354,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_5",
-     "parent": null,
-     "pivot_parent_m": [
-      -3.0,
-      -2.084,
-      0.44
-     ],
-     "pivot_monde_m": [
-      -3.0,
-      -2.084,
-      0.44
-     ],
-     "triangles": 354,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_6",
-     "parent": null,
-     "pivot_parent_m": [
-      3.0,
-      -2.084,
-      0.44
-     ],
-     "pivot_monde_m": [
-      3.0,
-      -2.084,
-      0.44
-     ],
-     "triangles": 354,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_7",
-     "parent": null,
-     "pivot_parent_m": [
-      -3.0,
-      -3.124,
-      0.44
-     ],
-     "pivot_monde_m": [
-      -3.0,
-      -3.124,
-      0.44
-     ],
-     "triangles": 354,
-     "visible_au_depart": true
-    },
-    {
-     "nom": "roue_8",
-     "parent": null,
-     "pivot_parent_m": [
-      3.0,
-      -3.124,
-      0.44
-     ],
-     "pivot_monde_m": [
-      3.0,
-      -3.124,
-      0.44
-     ],
-     "triangles": 354,
+     "triangles": 346,
      "visible_au_depart": true
     }
    ]

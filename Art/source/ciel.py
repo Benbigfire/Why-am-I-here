@@ -1,6 +1,6 @@
 """Les couleurs du ciel du train. Sert à Art/importer_fonds.py (dans Unreal) et à Outils/ApercuTrain/voyage.py (sans Unreal) : un seul endroit à changer.
 Hauteurs en degrés au-dessus de l'horizon. Pendant un combat, on ne voit que de -4 à 0 ; le reste sert aux plans larges."""
-CIEL = ((-6., '#ffc57c'), (-3.4, '#ffb27a'), (-1.6, '#eb9c92'), (.4, '#b98cb8'), (5., '#8f86c8'), (15., '#6f7ecb'), (32., '#5868b2'))
+CIEL = ((-6., '#dc9566'), (-3.4, '#eba07a'), (-1.6, '#eb9c92'), (.4, '#b98cb8'), (5., '#8f86c8'), (15., '#6f7ecb'), (32., '#5868b2'))
 SABLES = '#b9552f', '#e08a52'  # la plaine sous l'horizon : creux et crêtes des dunes
 PLAINE_Z, PLAINE_FIN, PLAINE_BRUME = -2000., -3.6, -8.  # à quelle hauteur elle est (cm) ; elle se perd dans la brume entre ces deux hauteurs du regard, en degrés
 DISQUE, HALO = '#ffe788', '#ffb04a'  # le soleil et sa lueur autour
@@ -33,16 +33,16 @@ def _plaine():
 
 def voile():
     """La brume du désert : la couleur de ce qu'on verrait derrière (ciel et plaine), et sa part (0 à 1) dans le quatrième nombre. Q : la place du point avant la courbe de la voie.
-    VoileAvant, VoileArriere : à quelle distance du groupe (Foyer) elle est pleine. C'est là que la terre finit : elle finit sans qu'on le voie. Au loin, le bas des falaises et le fond du canyon se perdent aussi dans la plaine."""
+    VoileAvant, VoileArriere : à quelle distance du groupe (Foyer) elle est pleine. C'est là que la terre finit : elle finit sans qu'on le voie. Le bas des falaises, lui, se replie (REPLI, importer_unreal.py)."""
     return ("float V = Q.y - Foyer; float L = V > 0.0 ? VoileAvant : VoileArriere;\nfloat H = smoothstep(%.1f, max(L, %.1f), abs(V));\n"
-            "H = max(H, (1.0 - smoothstep(-2200.0, -1400.0, Q.z)) * smoothstep(7000.0, %.1f, abs(V)));\n[branch] if (H <= 0.0) return float4(0.0, 0.0, 0.0, 0.0);\n" % (DEBUT, DEBUT + 1, DEBUT)
+            "[branch] if (H <= 0.0) return float4(0.0, 0.0, 0.0, 0.0);\n" % (DEBUT, DEBUT + 1)
             + _degrade() + _plaine() + "return float4(K, H);")
 
 
 def fondu():
-    """La même brume pour une image du fond (X) ; de PiedHaut à PiedBas, en degrés, le pied des montagnes s'y perd aussi. R : la place du point tel qu'on le voit."""
+    """La même brume pour une image du fond (X) ; de PiedHaut à PiedBas, en degrés, le pied des montagnes s'y perd aussi. Fane : la part de brume qu'elle a partout. R : la place du point tel qu'on le voit."""
     return _degrade().replace("P - C", "R - C") + _plaine() + ("float V = Q.y - Foyer; float L = V > 0.0 ? VoileAvant : VoileArriere;\n"
-            "return lerp(X * Eclat, K, max(1.0 - smoothstep(PiedBas, PiedHaut, E), smoothstep(%.1f, max(L, %.1f), abs(V))));" % (DEBUT, DEBUT + 1))
+            "return lerp(X * Eclat, K, max(1.0 - (1.0 - Fane) * smoothstep(PiedBas, PiedHaut, E), smoothstep(%.1f, max(L, %.1f), abs(V))));" % (DEBUT, DEBUT + 1))
 
 
 def hlsl():

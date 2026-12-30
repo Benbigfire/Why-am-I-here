@@ -1,4 +1,4 @@
-# La vallée derrière le train : cinq images qui se répètent, une matière plate, sans éclairage, qui les fait défiler, et le ciel avec son gros soleil.
+# La vallée derrière le train : six images qui se répètent, une matière plate, sans éclairage, qui les fait défiler, et le ciel avec son gros soleil.
 # Usage : UnrealEditor-Cmd.exe Arcanes.uproject -run=pythonscript -script="<chemin>/Art/importer_fonds.py" -nullrhi
 # Résultat : /Game/Arc/Fonds/M_Fond, M_Ciel et T_Fond_*. Les couleurs du ciel : Art/source/ciel.py. Les images viennent de Art/source/fond.py ; ArcTrain::Fonds (ArcTrainCore.h) dit où elles sont et à quelle vitesse elles passent.
 import os
@@ -19,7 +19,7 @@ RACINE = "/Game/Arc/Fonds"
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
-NOMS = ("nuages", "loin", "mesas", "vallee", "pres")
+NOMS = ("nuages", "loin", "lointain", "mesas", "vallee", "pres")
 
 
 def image(nom):
@@ -90,7 +90,7 @@ def matiere(tex):
         lier(n, "", entrees[nom][0], "")
     # Rond : 0, un panneau le long de la voie ; sinon l'image fait le tour de l'horizon, répétée Rond fois
     for i, (nom, v) in enumerate((("Glisse", 0.0), ("Long", 23000.0), ("Haut", 500.0), ("Bas", -4200.0), ("Rond", 0.0), ("Foyer", 0.0), ("Virage", 0.0), ("Plat", 2987.0), ("Bord", -1.0e9),
-                                  ("VoileAvant", 1.0e9), ("VoileArriere", 1.0e9), ("PiedHaut", -1000.0), ("PiedBas", -1001.0), ("Eclat", 1.0), ("Derive", 0.0))):
+                                  ("VoileAvant", 1.0e9), ("VoileArriere", 1.0e9), ("PiedHaut", -1000.0), ("PiedBas", -1001.0), ("Eclat", 1.0), ("Derive", 0.0), ("Fane", 0.0))):
         entrees[nom] = noeud(unreal.MaterialExpressionScalarParameter, -1250, 650 + 90 * i, parameter_name=nom, default_value=v), ""
     # où lire l'image : d'après la place dans le monde. Glisse avance avec le train ; le calcul ne revient jamais à zéro au milieu de l'image, donc aucun trait au raccord
     uv = calcul("float U = Rond > 0.5 ? atan2(P.y - Foyer, P.x) / 6.2831853 * Rond : P.y / Long;\nreturn float2(U + Glisse, (Haut - P.z) / (Haut - Bas));", T.CMOT_FLOAT2, ("P", "Foyer", "Rond", "Long", "Glisse", "Haut", "Bas"), -800, 0)
@@ -98,7 +98,7 @@ def matiere(tex):
     lier(uv, "", lue, "UVs")
     # au loin, la vallée se perd dans la même brume que la terre du train (ciel.voile) ; le pied des montagnes aussi, de PiedHaut à PiedBas (degrés)
     entrees["X"], entrees["A"], entrees["Q"] = (lue, "RGB"), (lue, "A"), entrees["P"]
-    fondu = calcul(ciel.fondu(), T.CMOT_FLOAT3, ("X", "Eclat", "R", "Q", "C", "Foyer", "VoileAvant", "VoileArriere", "PiedHaut", "PiedBas", "Derive"), -200, 0)
+    fondu = calcul(ciel.fondu(), T.CMOT_FLOAT3, ("X", "Eclat", "R", "Q", "C", "Foyer", "VoileAvant", "VoileArriere", "PiedHaut", "PiedBas", "Derive", "Fane"), -200, 0)
     # la voie tourne vers la vallée : la terre rejoint le panneau, qui s'arrête dedans (Bord : ArcTrain::FondEdge) au lieu de ressortir de l'autre côté du train
     coupe = calcul("float V = Virage > 0.0 ? (P.y - Foyer) / (1.0 - Virage * Bord / 16000.0) : 0.0;\nfloat U = max(0.0, abs(V) - Plat);\nfloat Tour = U < 12000.0 ? 0.5 * U * U : 12000.0 * (U - 6000.0);\nreturn Rond > 0.5 || P.x > Bord + Virage * Tour / 5200.0 ? A : 0.0;",
                    T.CMOT_FLOAT1, ("A", "P", "Foyer", "Virage", "Plat", "Bord", "Rond"), -200, 350)

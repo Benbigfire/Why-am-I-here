@@ -239,22 +239,25 @@ namespace ArcTrain
 		Y -= V * Lag;
 	}
 
-	// ----- L'arrière-plan : la vallée au pied du plateau. Cinq images superposées qui se répètent (Art/source/fond.py), plates, sans éclairage à calculer -----
+	// ----- L'arrière-plan : la vallée au pied du plateau. Des images superposées qui se répètent (Art/source/fond.py), plates, sans éclairage à calculer -----
 	/** X : où elle est ; High, Low, Long : son haut, son bas et sa longueur avant répétition ; Rate : la part de la vitesse du train à laquelle elle défile. */
 	struct FFond { const char* Image; float X, High, Low, Long, Rate; };
 	constexpr float RimSize = 10.f * Size, RimZ = RailZ - 24.f * 100.f * RimSize; // l'anneau du ciel, assez loin pour que les montagnes passent devant
-	constexpr int NumFonds = 5;
-	constexpr FFond Fonds[NumFonds] = { { "T_Fond_nuages", 40000.f, 8900.f, -5600.f, 116000.f, 0.006f }, { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f }, { "T_Fond_mesas", 13500.f, 500.f, -4300.f, 48000.f, 0.07f },
-		{ "T_Fond_vallee", 9500.f, 600.f, -3800.f, 36000.f, 0.26f }, { "T_Fond_pres", 5400.f, 500.f, -4200.f, 23000.f, 0.7f } };
-	// Les deux premières (nuages, montagnes) font le tour de l'horizon, si loin que rien ne les croise. Vues du train, elles ont la taille qu'elles auraient posées à plat, à X.
+	constexpr int NumFonds = 6, NumRings = 3;
+	constexpr FFond Fonds[NumFonds] = { { "T_Fond_nuages", 40000.f, 8900.f, -5600.f, 116000.f, 0.006f }, { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f },
+		{ "T_Fond_lointain", 21100.f, 3000.f, -3000.f, 48000.f, 0.035f },
+		{ "T_Fond_mesas", 13500.f, 500.f, -4300.f, 48000.f, 0.07f }, { "T_Fond_vallee", 9500.f, 600.f, -3800.f, 36000.f, 0.26f }, { "T_Fond_pres", 5400.f, 500.f, -4200.f, 23000.f, 0.7f } };
+	// Les trois premières (nuages, montagnes, plaine lointaine avec ses mesas) font le tour de l'horizon, si loin que rien ne les croise. Vues du train, elles ont la taille qu'elles auraient posées à plat, à X.
 	// Les trois autres longent la voie et se courbent avec elle (la même courbe que la terre) : la vallée reste toujours du même côté du train.
-	constexpr int NumRings = 2, RingTurns = 2, RingSides = 64; // RingTurns : l'image se répète deux fois sur un tour
-	constexpr float RingAt[NumRings] = { 200000.f, 170000.f }, RingEyeX = -1806.f, RingEyeZ = 516.f;
-	constexpr float RingZ(int I, float Z) { return RingEyeZ + (Z - RingEyeZ) * RingAt[I] / (Fonds[I].X - RingEyeX); }
+	/** At : à quelle distance ; Turns : combien de fois l'image se répète sur un tour ; Drop : de combien elle est abaissée ; FootHigh à FootLow : où son pied se perd dans la plaine (en degrés du regard) ; Haze : sa part de brume partout. */
+	struct FRing { float At; int Turns; float Drop, FootHigh, FootLow, Haze; };
+	constexpr FRing Rings[NumRings] = { { 200000.f, 2, 0.f, -1000.f, -1001.f, 0.f }, { 170000.f, 2, 0.f, -0.8f, -4.5f, 0.f }, { 150000.f, 3, 4.6f, -8.f, -12.f, 0.15f } };
+	constexpr int RingSides = 64;
+	constexpr float RingEyeX = -1806.f, RingEyeZ = 516.f;
+	constexpr float RingZ(int I, float Z) { return RingEyeZ + Rings[I].At * ((Z - RingEyeZ) / (Fonds[I].X - RingEyeX) - Rings[I].Drop / 57.29578f); }
 	constexpr float FondEdge = 2000.f; // dans un virage vers la vallée, la terre rejoint les panneaux : ils s'arrêtent dedans, à cette distance de la voie, au lieu de ressortir de l'autre côté du train
 	constexpr float PlainRate = 0.15f; // la plaine de sable, sous l'horizon, est peinte par la matière du ciel (Art/source/ciel.py) : la part de la vitesse du train à laquelle elle recule
 	constexpr float FondStep = 600.f; // les panneaux qui se courbent sont faits de bandes de cette largeur
-	constexpr float FootHigh = -0.8f, FootLow = -4.5f; // en degrés : entre les deux, le pied des montagnes se perd dans la brume ; c'est là que la terre finit
 	// Le gros soleil couchant, peint dans le ciel (M_Ciel) : où il est à l'image, en degrés (à droite de l'axe de la vue, au-dessus de l'horizon), et son rayon.
 	// Il se couche derrière les montagnes : plus bas que l'horizon, parce que le train longe un plateau. FogEnd : au-delà, plus de brume, les images ont déjà la leur.
 	constexpr float SunSide = 13.f, SunUp = -1.7f, SunSize = 2.1f, SunSlide = 5.f, FogEnd = 7000.f;

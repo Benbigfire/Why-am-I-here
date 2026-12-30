@@ -462,13 +462,12 @@ void UArcTrain::BuildFonds()
 			MID->SetScalarParameterValue(TEXT("Bas"), Low);
 			if (bRing)
 			{
-				MID->SetScalarParameterValue(TEXT("Rond"), float(ArcTrain::RingTurns));
-				if (Rank > 0) // le pied des montagnes se perd dans la brume, là où la terre finit ; les nuages restent nets
-				{
-					MID->SetScalarParameterValue(TEXT("PiedHaut"), ArcTrain::FootHigh);
-					MID->SetScalarParameterValue(TEXT("PiedBas"), ArcTrain::FootLow);
-				}
-				const float Round = ArcTrain::RingAt[Rank];
+				const ArcTrain::FRing& Ring = ArcTrain::Rings[Rank];
+				MID->SetScalarParameterValue(TEXT("Rond"), float(Ring.Turns));
+				MID->SetScalarParameterValue(TEXT("PiedHaut"), Ring.FootHigh); // son pied se perd dans la plaine
+				MID->SetScalarParameterValue(TEXT("PiedBas"), Ring.FootLow);
+				MID->SetScalarParameterValue(TEXT("Fane"), Ring.Haze);
+				const float Round = Ring.At;
 				C = AddFond(ArcTrain::RingSides, 1, [&](int32 U, int32 V)
 				{
 					const float A = 2.f * PI * float(U) / float(ArcTrain::RingSides);

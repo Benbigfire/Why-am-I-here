@@ -70,11 +70,11 @@ def filon():
 def maison_terre():
     """adobe : des murs ronds couleur de sable, des poutres qui dépassent, une échelle vers le toit plat"""
     r=base('maison'); b=r.body; m=mat('#c08a5c',.95,scale=1.1,bump=.5); m2=mat('#ad7448',.95,scale=1.1,bump=.5)
-    box((0,2.5,1.7),(6.8,5.,3.5),m,b,bevel=.34,wob=.05,taper=.97,smooth=True); box((-1.25,2.9,4.25),(3.9,3.7,2.),m2,b,bevel=.3,wob=.05,taper=.96,smooth=True)
-    for x0,x1,y,z in((-3.3,3.3,-.05,3.42),(-3.1,.6,1.,5.2)): tube([(x0,y+.12,z),((x0+x1)/2,y+.08,z+.05),(x1,y+.12,z-.02)],.17,m2,b,res=3)
-    [cyl((-2.7+.9*i,.35,2.95),.11,.1,.8,wood(),b,rot=(90,0,0),seg=10) for i in range(7)]; [cyl((-2.6+.9*i,1.35,4.85),.1,.09,.6,wood(),b,rot=(90,0,0),seg=10) for i in range(4)]
-    porte(b,x=.8,c='#3f6a68',cadre='#7a4e34',vitre=False,h=2.15); fenetre(b,-1.6,1.55,1.,1.,cadre='#7a4e34'); fenetre(b,-1.2,4.25,.8,.8,y=1.02,cadre='#7a4e34')
-    for s in(0,.55): tube([(2.25+s,-.75,0),(2.25+s,.1,4.1)],.055,wood(),b,res=1)
+    box((0,2.5,1.7),(6.8,5.,3.5),m,b,bevel=.34,wob=.05,taper=.97,smooth=True); box((-1.25,2.9,3.72),(3.9,3.7,1.1),m2,b,bevel=.3,wob=.05,taper=.96,smooth=True)
+    for x0,x1,y,z in((-3.3,3.3,-.05,3.42),(-3.1,.6,1.,4.2)): tube([(x0,y+.12,z),((x0+x1)/2,y+.08,z+.05),(x1,y+.12,z-.02)],.17,m2,b,res=3)
+    [cyl((-2.7+.9*i,.35,2.95),.11,.1,.8,wood(),b,rot=(90,0,0),seg=10) for i in range(7)]; [cyl((-2.6+.9*i,1.35,3.95),.1,.09,.6,wood(),b,rot=(90,0,0),seg=10) for i in range(4)]
+    porte(b,x=.8,c='#3f6a68',cadre='#7a4e34',vitre=False,h=2.15); fenetre(b,-1.6,1.55,1.,1.,cadre='#7a4e34'); 
+    for s in(0,.55): tube([(2.25+s,-.75,0),(2.25+s,.1,3.95)],.055,wood(),b,res=1)
     [tube([(2.2,-.69+.17*i,.35+.8*i),(2.85,-.69+.17*i,.36+.8*i)],.045,wood(),b,res=1) for i in range(5)]
     # des piments à sécher, et un chapeau de paille oublié sur le toit
     for x in(-.35,2.0): [sph((x+.05*(i%2),-.17,2.5-.12*i),(.06,.06,.11),mat('#9c3a28',.6),b,seg=8) for i in range(6)]

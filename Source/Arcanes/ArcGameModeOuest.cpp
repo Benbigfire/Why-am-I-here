@@ -337,7 +337,12 @@ void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 	bWestDirty = true;
 	WestSaveAt = 0.0;
 	UArcRelicBag::PayAll(GetWorld(), CampCoins);
-	for (AArcHero* H : Heroes()) if (!H->IsDead()) H->Heal(H->GetMaxHealth() * CampHeal);
+	for (AArcHero* H : Heroes())
+	{
+		if (!H->IsDead()) H->Heal(H->GetMaxHealth() * CampHeal);
+		// provisoire : en attendant les quêtes, chaque camp nettoyé rend un des sorts perdus dans l'entremonde
+		if (const FString Back = H->WakeSpell(); !Back.IsEmpty() && GS()) GS()->MulticastAnnounce(Back, TEXT("Un de tes sorts te revient"), WestGold);
+	}
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->CampCleared(FString::Printf(TEXT("%s.%d"), ANSI_TO_TCHAR(AArcArena::Plan().Quarters[Camp.Quarter].Id), Camp.Id));
 	if (AArcGameState* G = GS()) G->MulticastFeed(Camp.Door ? TEXT("Le petit sorcier est libre ! Il a quelque chose pour vous") : TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
 }

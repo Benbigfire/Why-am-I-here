@@ -169,7 +169,7 @@ namespace ArcPate
 		{ "ecuries", 2, 2920.f, -7653.f, false, 1, { Jaune, 0, 0 } },
 		{ "eglise", 1, -414.f, 4754.f, false, 2, { Bleue, Grise, 0 } },
 		{ "eglise", 2, 2599.f, 9979.f, true, 3, { Bleue, Jaune, Bleue } },
-		{ "faubourg", 1, -6921.f, -6784.f, false, 2, { Grise, Orange, 0 } },
+		{ "faubourg", 1, -6900.f, -6707.f, false, 2, { Grise, Orange, 0 } },
 		{ "faubourg", 2, -9972.f, -10303.f, true, 3, { Jaune, Orange, Grise } },
 		{ "rue_basse", 1, -8497.f, -16.f, false, 1, { Bleue, 0, 0 } },
 		{ "rue_basse", 2, -7457.f, 1690.f, false, 2, { Jaune, Grise, 0 } },

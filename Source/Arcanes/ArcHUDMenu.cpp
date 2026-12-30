@@ -135,8 +135,8 @@ int32 AArcHUD::DrawDebugPage(const UArcMenu& Menu, float Mx, float My)
 {
 	const TCHAR* Titles[] = { TEXT("Aller au boss"), TEXT("Héros"), TEXT("Donjon") };
 	constexpr int32 Cols = 3;
-	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 68.f * U;
-	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 290.f * U; // huit lignes tiennent au-dessus de la note
+	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 54.f * U;
+	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 290.f * U; // dix lignes tiennent au-dessus de la note
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
 	int32 Over = INDEX_NONE;
 	for (int32 c = 0; c < Cols; ++c) Say(Titles[c], Left + c * (W + Gap) + W * 0.5f, Top - 38 * U, 38.f * U, MenuGold, 0.5f, true, W);
@@ -273,7 +273,7 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		{
 			const AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
 			const int32 Saved = GM ? GM->SavedFloor() : 0;
-			const FString Lost = GM && GM->SavedInWest() ? FString(TEXT("Tu pourras reprendre dans l'Ouest, à l'entrée du quartier.")) : Saved > 0 ? FString::Printf(TEXT("Tu pourras reprendre au début de l'étage %d."), Saved)
+			const FString Lost = GM && GM->SavedBetween() ? FString(TEXT("Tu pourras reprendre au début de ce passage.")) : GM && GM->SavedInWest() ? FString(TEXT("Tu pourras reprendre dans l'Ouest, à l'entrée du quartier.")) : Saved > 0 ? FString::Printf(TEXT("Tu pourras reprendre au début de l'étage %d."), Saved)
 				: FString(GetNetMode() == NM_ListenServer ? TEXT("La partie sera perdue, pour tes amis aussi.") : TEXT("Ta partie sera perdue."));
 			Say(Lost, Cx, Y + 30 * U, 28.f * U, MenuGold, 0.5f, true);
 		}

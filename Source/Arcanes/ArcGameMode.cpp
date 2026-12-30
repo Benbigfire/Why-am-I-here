@@ -19,6 +19,7 @@
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "ArcBonbon.h"
+#include "ArcEntremonde.h"
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
 #include "ArcVillageCore.h"
@@ -655,9 +656,10 @@ bool AArcGameMode::StoreRun(bool bTell)
 	const TArray<AArcHero*> All = Heroes();
 	if (All.Num() != 1 || !All[0]->IsSettled()) return false;
 	FArcSavedRun Run;
-	const bool bWest = AArcArena::IsOuest();
-	Run.Floor = bWest ? FMath::Max(1, TrainReturn) : G->Floor;
+	const bool bWest = AArcArena::IsOuest(), bBetween = AArcArena::IsEntremonde();
+	Run.Floor = bWest || bBetween ? FMath::Max(1, TrainReturn) : G->Floor;
 	Run.Seed = G->MapSeed;
+	if (bBetween) Run.Place = AArcEntremonde::Place();
 	if (bWest) Run.Place = FName(ANSI_TO_TCHAR(ArcOuest::Ids[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)]));
 	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() + Q.Clay.Num() > 0) Run.Quarters.Add(Q);
 	Run.Heard = Heard;
@@ -665,7 +667,7 @@ bool AArcGameMode::StoreRun(bool bTell)
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
 	const bool bDone = UArcSave::Write(Run);
-	if (bDone) { KeptFloor = Run.Floor; bKeptWest = bWest; }
+	if (bDone) { KeptFloor = Run.Floor; bKeptWest = bWest; bKeptBetween = bBetween; }
 	if (bTell || !bDone) GS()->MulticastFeed(bDone ? TEXT("Partie sauvegardée") : TEXT("La partie n'a pas pu être sauvegardée"), bDone ? FLinearColor(0.6f, 0.85f, 1.f) : FLinearColor(1.f, 0.4f, 0.35f));
 	return true; // écrite ou non, on ne réessaie pas à chaque instant
 }
@@ -690,6 +692,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
 	bWestDirty = bWestTell = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
+	const bool bBetween = From && From->Place == AArcEntremonde::Place(); // le passage recommence aux vagues, dès la prochaine image (Tick)
 	if (From) TrainReturn = From->Floor;
 	ClearTrain();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
@@ -699,7 +702,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	if (G)
 	{
 		// la nouvelle map d'abord : le point de réveil des héros en dépend
-		G->Floor = bWest ? ArcMap::OuestFloor : From ? From->Floor : 1;
+		G->Floor = bWest ? ArcMap::OuestFloor : bBetween ? ArcMap::EntremondeFloor : From ? From->Floor : 1;
 		G->Room = 0;
 		G->OpenGate = -1;
 		G->bPassage = false;
@@ -739,7 +742,8 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	bSavePending = !From;
 	KeptFloor = From ? From->Floor : 0;
 	bKeptWest = bWest;
-	if (From && G && !bWest) G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
+	bKeptBetween = bBetween;
+	if (From && G && !bWest && !bBetween) G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
 }
 
 void AArcGameMode::Tick(float DeltaSeconds)
@@ -760,6 +764,13 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	if (G->bPassage)
 	{
 		UpdatePassage();
+		return;
+	}
+
+	if (AArcEntremonde::Get(GetWorld())) return; // il conduit tout, de l'aspiration à la chute dans le désert
+	if (AArcArena::IsEntremonde())
+	{
+		StartEntremonde(true);
 		return;
 	}
 
@@ -1099,6 +1110,10 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		if (H) AArcBonbon::Spawn(W, FVector(H->GetActorLocation().X, H->GetActorLocation().Y, H->GetFeetZ()) + H->GetActorForwardVector() * 180.f);
 	}
+	else if (Cmd == TEXT("entremonde"))
+	{
+		StartEntremonde(false);
+	}
 	else if (Cmd == TEXT("train") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("train")))
 	{
 		GoToTrain();
@@ -1185,7 +1200,7 @@ void AArcGameMode::SpawnTreasure()
 	{
 		if (It->Kind == EArcPickupKind::Chest) It->Destroy();
 	}
-	if (!G->bTreasureFound && !AArcArena::IsTrain() && !AArcArena::IsVillage() && !AArcArena::IsOuest()) // au train, le trésor est dans le coffre-fort
+	if (!G->bTreasureFound && !AArcArena::IsTrain() && !AArcArena::IsVillage() && !AArcArena::IsOuest() && !AArcArena::IsEntremonde()) // au train, le trésor est dans le coffre-fort
 	{
 		AArcPickup::SpawnChest(GetWorld(), AArcArena::TreasureSpot(G->Floor));
 	}
@@ -1260,7 +1275,13 @@ void AArcGameMode::UpdateDescent(float DeltaSeconds)
 	if (Needed > 0 && On >= Needed)
 	{
 		DescendHold += DeltaSeconds;
-		if (DescendHold >= 2.5f) GoToFloor(G->Floor + 1);
+		if (DescendHold >= 2.5f)
+		{
+			// seul, le haut de la tour mène au désert ; à plusieurs, la tour continue
+			DescendHold = 0.f;
+			if (IsSolo() && AArcArena::Theme(G->Floor).Kind == int32(ArcMap::EKind::Sommet)) StartEntremonde(false);
+			else GoToFloor(G->Floor + 1);
+		}
 	}
 	else
 	{
@@ -1317,7 +1338,8 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 	RefreshOil();
 	SpawnTreasure();
 	bSavePending = true;
-	if (AArcArena::IsTrain() || AArcArena::IsVillage() || AArcArena::IsOuest()) return; // GoToTrain, GoToVillage et GoToOuest annoncent la suite
+	if (NewFloor < ArcMap::TrainFloor) for (AArcHero* H : Heroes()) H->SetSpellsAwake(-1); // dans la tour, il a tous ses sorts
+	if (AArcArena::IsTrain() || AArcArena::IsVillage() || AArcArena::IsOuest() || AArcArena::IsEntremonde()) return; // GoToTrain, GoToVillage et GoToOuest annoncent la suite
 	G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
 	G->MulticastFeed(TEXT("Un coffre est caché quelque part : cherchez le X sur la carte"), FLinearColor(1.f, 0.8f, 0.35f));
 }

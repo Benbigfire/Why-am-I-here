@@ -28,14 +28,16 @@ namespace ArcMap
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
 	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };
-	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train, Village, Ouest };
+	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train, Village, Ouest, Entremonde };
 	/** Numéro d'étage de l'attaque du train : hors de la tour, une seule salle, la 0 (ArcTrainCore.h). */
 	constexpr int TrainFloor = 100;
 	/** Le village western d'où part le train : une rue (salle 0) et cinq bâtiments (ArcVillageCore.h). */
 	constexpr int VillageFloor = 101;
 	/** La grande carte de l'Ouest, en quartiers : une seule salle, la 0, bien plus grande que la grille des cases (ArcOuestCore.h). */
 	constexpr int OuestFloor = 102;
-	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : Floor == VillageFloor ? EKind::Village : Floor == OuestFloor ? EKind::Ouest : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
+	/** Le passage entre la tour et le désert : un petit plateau rond au milieu des vagues (ArcEntremondeCore.h). */
+	constexpr int EntremondeFloor = 103;
+	inline EKind KindOf(int Floor) { return Floor == EntremondeFloor ? EKind::Entremonde : Floor == TrainFloor ? EKind::Train : Floor == VillageFloor ? EKind::Village : Floor == OuestFloor ? EKind::Ouest : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
 
 	/** Z ne sert qu'au train, où deux étages se superposent : la hauteur des pieds. Partout ailleurs, 0. */
 	struct FPt { float X = 0, Y = 0, Z = 0; };

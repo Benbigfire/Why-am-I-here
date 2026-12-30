@@ -38,6 +38,8 @@ public:
 	int32 SavedFloor() const { return IsSolo() ? KeptFloor : 0; }
 	/** Elle reprendrait sur la grande carte, pas dans la tour. */
 	bool SavedInWest() const { return SavedFloor() > 0 && bKeptWest; }
+	/** Ou entre la tour et le désert. */
+	bool SavedBetween() const { return SavedFloor() > 0 && bKeptBetween; }
 	/** Conversations déjà entendues dans cette partie (ArcParole.h). */
 	bool HasHeard(FName Talk) const { return Heard.Contains(Talk); }
 	/** Celle-ci l'est : la partie s'en souvient, et se sauvegarde si l'on est sur la grande carte. */
@@ -158,6 +160,15 @@ private:
 	FVector WestHome(int32 Slot) const;
 	FArcSavedQuarter& WestMemory(int32 Quarter);
 
+	// ----- L'entremonde, entre la tour et le désert (ArcEntremonde.h), seul seulement : ArcGameModeEntremonde.cpp -----
+	friend class AArcEntremonde;
+	/** Lance le passage. bInside : sans l'aspiration (reprise d'une partie). Faux : pas possible maintenant, et c'est dit à l'écran. */
+	bool StartEntremonde(bool bInside);
+	/** Le héros a quitté la tour : l'étage devient l'entremonde, et la partie s'y sauvegarde. */
+	void EnterEntremonde();
+	/** Il tombe dans le désert, sans ses sorts. */
+	void LeaveEntremonde();
+
 	void DropRandomItem(const FVector& At, bool bBoss);
 	EArcMonsterKind RollKind() const;
 	class AArcGameState* GS() const;
@@ -225,6 +236,7 @@ private:
 	bool bWestTell = false;            // et à le dire à l'écran : à l'arrivée dans un quartier, pas pour une caisse
 	double WestSaveAt = 0.0;
 	bool bKeptWest = false;
+	bool bKeptBetween = false;
 
 	UPROPERTY()
 	TObjectPtr<class AArcCoffreFort> Vault = nullptr;

@@ -44,6 +44,8 @@ private:
 	void West(AArcPlayerController* PC, AArcHero* H);
 	/** La distillerie (-ArcEssaiAth=distillerie), dans ArcEssaiDistillerie.cpp : porte, bandits, otage, bonbons, sauvegarde. */
 	void Sugar(AArcPlayerController* PC, AArcHero* H);
+	/** Entre la tour et le désert (-ArcEssaiAth=entremonde), dans ArcEssaiEntremonde.cpp. */
+	void Between(AArcPlayerController* PC, AArcHero* H);
 	/** Parler aux habitants (-ArcEssaiAth=paroles), dans ArcEssaiParole.cpp : bulles, mémoire, reprise. */
 	void Talks(AArcPlayerController* PC, AArcHero* H);
 	void Clay(AArcPlayerController* PC, AArcHero* H);

@@ -32875,6 +32875,274 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "personnages/neutre.glb",
+   "triangles_affiches": 6494,
+   "hauteur_totale_m": 1.97,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1080,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      1.3234
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 1680,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 1130,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 1046,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 1888,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 1950,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 1434,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.3234
+     ],
+     "triangles": 1212,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.5942,
+      -0.2161,
+      0.5672
+     ],
+     "pivot_monde_m": [
+      0.5942,
+      -0.2161,
+      0.5672
+     ],
+     "triangles": 760,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.6212,
+      -0.1891,
+      0.5672
+     ],
+     "pivot_monde_m": [
+      -0.6212,
+      -0.1891,
+      0.5672
+     ],
+     "triangles": 760,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_g",
+     "parent": null,
+     "pivot_parent_m": [
+      0.2026,
+      -0.0405,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.2026,
+      -0.0405,
+      0.0
+     ],
+     "triangles": 132,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_d",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.2026,
+      -0.0405,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.2026,
+      -0.0405,
+      0.0
+     ],
+     "triangles": 132,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/entre_vague.glb",
+   "triangles_affiches": 280,
+   "hauteur_totale_m": 2.06,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 280,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/entre_ile.glb",
+   "triangles_affiches": 1840,
+   "hauteur_totale_m": 0.07,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1840,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/entre_trou.glb",
+   "triangles_affiches": 5200,
+   "hauteur_totale_m": 15.6,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 5200,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

@@ -12,6 +12,7 @@
 #   .\Outils\essai_ath.ps1 -Classes ouest            la grande carte : quartiers qui se chargent et partent, caisses, camps, sauvegarde, reprise
 #   .\Outils\essai_ath.ps1 -Classes distillerie      la porte, les bandits, l'otage et le bonbon magique
 #   .\Outils\essai_ath.ps1 -Classes paroles          parler aux habitants de la grande carte, reprise de la partie
+#   .\Outils\essai_ath.ps1 -Classes entremonde       le passage entre la tour et le desert : scenes, sans armes ni sorts, premiere arme, reprise
 #   .\Outils\essai_ath.ps1 -Classes pate             la pate : restes brises, sac, sac plein, tas qui devient un pont, sauvegarde, reprise
 #   .\Outils\essai_ath.ps1 -Classes quetes           les quetes et le sac : ramasser, vagues, trop tard, journal, reprise de la partie
 #   .\Outils\essai_ath.ps1 -Classes table            fabriquer et payer une arme, les treize formes en main, refondre, premiere arme, sauvegarde, reprise

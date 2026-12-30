@@ -2,6 +2,7 @@
 #include "ArcCasseCore.h"
 #include "ArcIntroCore.h"
 #include "ArcOuestCore.h"
+#include "ArcEntremondeCore.h"
 #include "ArcTrainCore.h"
 #include "ArcVillageCore.h"
 
@@ -1114,7 +1115,7 @@ namespace ArcMap
 
 	int FMap::RoomAt(float X, float Y) const
 	{
-		if (Kind == EKind::Train || Kind == EKind::Ouest) return 0;
+		if (Kind == EKind::Train || Kind == EKind::Ouest || Kind == EKind::Entremonde) return 0;
 		if (Kind == EKind::Village) return ArcVillage::RoomAt(*this, X, Y);
 		if (X < Box[0].X0) return Y < Box[0].Y1 ? 1 : 2;
 		if (X < Box[0].X1) return Y < Box[0].Y1 ? 0 : 3;
@@ -1145,7 +1146,7 @@ namespace ArcMap
 			if (P.X > Box[Room].X1 - 1) Out.push_back({ P.X, P.Y, Z + High });
 		}
 		if (Kind == EKind::Galerie && Room == BossRoom) Out.push_back({ Balcony.X, Balcony.Y, Balcony.Z + 220 });
-		if (Room == StairRoom && Kind != EKind::Village) for (int s = -1; s <= 1; s += 2) Out.push_back({ Exit.X + ExitX, Exit.Y + s * ExitY, Z + GrandRise + 300 });
+		if (Room == StairRoom && Kind != EKind::Village && Kind != EKind::Entremonde) for (int s = -1; s <= 1; s += 2) Out.push_back({ Exit.X + ExitX, Exit.Y + s * ExitY, Z + GrandRise + 300 });
 		return Out;
 	}
 
@@ -1206,7 +1207,7 @@ namespace ArcMap
 	float FMap::LevelAt(float X, float Y) const
 	{
 		if (Kind == EKind::Train) for (const FRect& R : Ground) if (Y < R.Y1) return R.Z; // d'arrière en avant : plancher, toit, plancher, toit
-		if (Kind == EKind::Village) return 0.f;
+		if (Kind == EKind::Village || Kind == EKind::Entremonde) return 0.f;
 		if (Kind == EKind::Ouest) return FloorAt(X, Y, 0.f); // l'eau et le feu suivent les bosses
 		return Kind == EKind::Train ? Ground.back().Z : RoomZ(RoomAt(X, Y));
 	}
@@ -1393,8 +1394,32 @@ namespace ArcMap
 		for (FPt& P : M.Spawns) P = M.Safe(P, 80.f);
 	}
 
+	/** L'entremonde : un plateau à huit côtés, sans rien dessus. Tout ce qui se voit est posé par ArcEntremonde.cpp. */
+	static void PlanEntremonde(FMap& M)
+	{
+		constexpr float R = ArcEntremonde::IslandR;
+		M.Kind = EKind::Entremonde;
+		M.Hx = M.Hy = R;
+		M.Cut = R * 0.585786f; // huit côtés égaux
+		for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) M.Cells[i][j] = M.OuterGap((i + 0.5f) * Cell - Half, (j + 0.5f) * Cell - Half) > 0 ? ECell::Sol : ECell::Vide;
+		for (FRect& B : M.Box) B = { -R, R, -R, R };
+		M.Ground.push_back({ -R - 80, R + 80, -R - 80, R + 80 });
+		for (int k = 0; k < 8; ++k)
+		{
+			const float A = k * 0.785398f;
+			M.Rim.push_back({ { std::cos(A) * (R + 42), std::sin(A) * (R + 42) }, k * 45.f, 60.f, R * 0.828427f + 120, 0, 0, false });
+		}
+		for (FGate& G : M.Gates) G = { { 0, 0 }, 180, 0, { 0, 0 } };
+	}
+
 	void Generate(FMap& Out, unsigned Seed, int Floor)
 	{
+		if (KindOf(Floor) == EKind::Entremonde)
+		{
+			Out = FMap();
+			PlanEntremonde(Out);
+			return;
+		}
 		if (KindOf(Floor) == EKind::Train)
 		{
 			Out = FMap();

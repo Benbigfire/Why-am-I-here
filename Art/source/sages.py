@@ -267,7 +267,25 @@ def antre():
 H_={'sage_plant':2.5,'sage_cactus':2.15,'sage_tortue':1.75,'sage_taupe':1.72}
 TOUT={'sage_plant':(sage_plant,11000),'sage_cactus':(sage_cactus,7900),'sage_tortue':(sage_tortue,9000),'sage_taupe':(sage_taupe,7900),'sage_visage':(visage(),9000),'sage_visage_ouvert':(visage(True),12000),
  **{'sage_'+n:(objet(n),2200) for n in OBJ},**{'sage_%s_%d'%(n,i+1):(moitie(n,(-1,1)[i]),1300) for n in OBJ for i in(0,1)},**{'sage_socle_'+n:(socle(n),2600) for n in OBJ},**{'sage_socle_%s_plein'%n:(socle(n,True),4200) for n in OBJ},'sage_socle':(socle(),1500),'sage_antre':(antre,8000)}
+def manifeste():
+    """inscrit dans Art/manifest.json tous les modèles du sage déjà exportés (lus dans les .glb), puis il faut lancer Art/generer_pivots.py : sans cela, le jeu ne les voit pas"""
+    import json,struct
+    art=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); p=os.path.join(art,'manifest.json'); m=json.load(open(p,encoding='utf-8')); neuf={}
+    for n in TOUT:
+        d='personnages' if n in H_ else 'decor'; f=os.path.join(art,d,n+'.glb')
+        if not os.path.exists(f): continue
+        with open(f,'rb') as q: q.read(12); g=json.loads(q.read(struct.unpack('<II',q.read(8))[0]))
+        N=g['nodes']; par={c:i for i,x in enumerate(N) for c in x.get('children',[])}; O_=[]; bas=[1e9]; haut=[-1e9]
+        for i,x in enumerate(N):
+            loc=lambda k:(lambda t:(t[0],-t[2],t[1]))(N[k].get('translation',(0,0,0))); w=[0,0,0]; k=i
+            while k is not None: w=[a+b for a,b in zip(w,loc(k))]; k=par.get(k)
+            a=g['meshes'][x['mesh']]['primitives'][0] if 'mesh' in x else None; vis=not x['name'].startswith('visage') or x['name']=='visage_neutre'
+            if a: ac=g['accessors'][a['attributes']['POSITION']]; bas.append(w[2]+ac['min'][1]); haut.append(w[2]+ac['max'][1])
+            r4=lambda v:[round(c,4)+0. for c in v]; O_.append({'nom':x['name'],'parent':N[par[i]]['name'] if i in par else None,'pivot_parent_m':r4(loc(i)),'pivot_monde_m':r4(w),'triangles':g['accessors'][a['indices']]['count']//3 if a else 0,'visible_au_depart':vis})
+        neuf[f'{d}/{n}.glb']={'fichier':f'{d}/{n}.glb','triangles_affiches':sum(o['triangles'] for o in O_ if o['visible_au_depart']),'hauteur_totale_m':round(max(haut)-min(bas),2),'objets':O_}
+    m['fichiers']=[neuf.pop(x['fichier'],x) for x in m['fichiers']]+list(neuf.values()); json.dump(m,open(p,'w',encoding='utf-8'),ensure_ascii=False,indent=1); print('manifeste',len(m['fichiers']))
 if __name__=='__main__':
     import export_ue as X
     for n in sys.argv[1].split(',') if len(sys.argv)>1 else TOUT:
         f,t=TOUT[n]; X.TACHE=5.5; X.MARBRURE=0.; e=X.export(n,f,H_.get(n),t,'personnages' if n in H_ else 'decor'); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],flush=True)
+    manifeste()

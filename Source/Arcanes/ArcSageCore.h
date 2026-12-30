@@ -16,6 +16,7 @@ namespace ArcSage
 		float Boucane = 1.f;    // grosseur de la boucane
 		float Couleur = 1.f;    // 0 : boucane blanche ; 1 : pastels quand il décolle
 		float Bave = 1.f;       // 0 : pas de bave
+		bool bFixe = false;     // le jeu : toujours les mêmes faces dans le même ordre (ce qui ne se voit pas a une grosseur nulle), pour ne changer que les points
 	};
 	struct FV { float X = 0, Y = 0, Z = 0; };
 	inline FV operator+(FV A, FV B) { return { A.X + B.X, A.Y + B.Y, A.Z + B.Z }; }
@@ -63,7 +64,8 @@ namespace ArcSage
 		return O;
 	}
 
-	struct FMesh { std::vector<FV> P; std::vector<float> C; std::vector<int> F; int Side = 0; };
+	/** N : vers le dehors. F : par quatre, dans le sens où (B - A) x (C - A) va dehors, si Way est juste : le signe de (U x V) . direction du tube. */
+	struct FMesh { std::vector<FV> P, N; std::vector<float> C; std::vector<int> F; int Side = 0, Way = 1; };
 	/** Des anneaux de N points, reliés ; un anneau de rayon nul coupe le tube. */
 	inline void Ring(FMesh& M, FV At, FV U, FV V, int N, FV Color, float Glow, float Dent = 0)
 	{
@@ -72,9 +74,11 @@ namespace ArcSage
 		{
 			const float A = Tau * j / N, C = std::cos(A), S = std::sin(A);
 			M.P.push_back(At + U * C + V * (S * (1 - .25f * std::fabs(C * C * C) * (Dent != 0)) - (S > 0 ? Dent * std::exp(-6.8f * C * C) : 0)));
+			const float Lu = std::max(Dot(U, U), 1e-10f), Lv = std::max(Dot(V, V), 1e-10f);
+			M.N.push_back(Unit(U * (C / Lu) + V * (S / Lv)));
 			M.C.insert(M.C.end(), { Color.X, Color.Y, Color.Z, Glow });
 		}
-		if (M.Side && Base >= N) for (int j = 0; j < N; ++j) { const int A = Base - N + j, B = Base - N + (j + 1) % N; M.F.insert(M.F.end(), { A, B, B + N, A + N }); }
+		if (M.Side && Base >= N) for (int j = 0; j < N; ++j) { const int A = Base - N + j, B = Base - N + (j + 1) % N; if (M.Way > 0) M.F.insert(M.F.end(), { A, B, B + N, A + N }); else M.F.insert(M.F.end(), { A, A + N, B + N, B }); }
 		M.Side = 1;
 	}
 	inline FV Hue(float H) { return { .5f + .5f * std::cos(Tau * H), .5f + .5f * std::cos(Tau * (H - .333f)), .5f + .5f * std::cos(Tau * (H - .667f)) }; }
@@ -105,7 +109,7 @@ namespace ArcSage
 	inline FMesh Tongue(float T, const FReglages& R = {})
 	{
 		FV P[Joints], L[Joints]; TongueSpine(T, P, L, R);
-		constexpr int Rows = 34, N = 24; FMesh M;
+		constexpr int Rows = 34, N = 24; FMesh M; M.Way = -1;
 		for (int i = 0; i < Rows; ++i)
 		{
 			const float S = float(i) / (Rows - 1), X = S * (Joints - 1); const int k = std::min(int(X), Joints - 2); const float F = X - k;
@@ -140,8 +144,8 @@ namespace ArcSage
 		{
 			const FV Dir = Unit(P[std::min(i + 1, Rows - 1)] - P[std::max(i - 1, 0)]); Lat = Unit(Lat - Dir * Dot(Lat, Dir));
 			const bool bNear = W[i] > 0 || (i && W[i - 1] > 0) || (i + 1 < Rows && W[i + 1] > 0);
-			if (!bNear) { M.Side = 0; continue; }
-			const float U = T - Life * i / (Rows - 1), Big = std::max(W[i], .0004f);
+			if (!bNear && !R.bFixe) { M.Side = 0; continue; }
+			const float U = T - Life * i / (Rows - 1), Big = bNear ? std::max(W[i], .0004f) : 0.f;
 			Ring(M, P[i], Lat * Big, Cross(Dir, Lat) * Big, N, Tint(U / Loop * 3, R.Couleur * .9f * Lift(U + .5f)), .034f);
 		}
 		return M;
@@ -149,11 +153,12 @@ namespace ArcSage
 	/** Trois ronds de boucane soufflés du coin de la bouche ; ils grandissent, tournent et s'effacent. Tip(U) : la bouche. */
 	template <class FTip> FMesh Rings(float T, FTip Tip, const FReglages& R = {})
 	{
-		FMesh M;
+		FMesh M; M.Way = -1;
 		for (int k = 0; k < 3; ++k)
 		{
-			const float Born = .325f + .080f * k, Life = 3.4f, A = (Phase(T) - Born) * Loop, G = A / Life; if (A <= 0 || G >= 1) continue;
-			const float Go = 1 - std::exp(-1.15f * A), Big = .035f + (.20f + .02f * k) * std::pow(G, .70f), W = R.Boucane * (.018f + .040f * std::sqrt(G)) * std::sqrt(1 - std::pow(G, 5.f)) * Step(0, .12f, A);
+			const float Born = .325f + .080f * k, Life = 3.4f, Since = (Phase(T) - Born) * Loop; const bool bLives = Since > 0 && Since < Life; if (!bLives && !R.bFixe) continue;
+			const float A = bLives ? Since : .01f, G = A / Life;
+			const float Go = 1 - std::exp(-1.15f * A), Big = .035f + (.20f + .02f * k) * std::pow(G, .70f), W = (bLives ? R.Boucane : 0.f) * (.018f + .040f * std::sqrt(G)) * std::sqrt(1 - std::pow(G, 5.f)) * Step(0, .12f, A);
 			const FV At = Tip(T - A) + FV{ -(.98f - .10f * k) * Go, -.40f * Go, .17f * A + .13f * A * A + .03f * std::sin(2 * A + k) };
 			const FV Axis = Unit({ -.75f + .35f * G, -.62f, .12f + .3f * std::sin(1.3f * A + k) }), U = Unit(Cross(Axis, { 0, 0, 1 })), V = Cross(Axis, U);
 			M.Side = 0; constexpr int Rows = 40, N = 12;
@@ -169,7 +174,7 @@ namespace ArcSage
 	/** L'anneau de boucane qui tourne autour de lui pendant qu'il flotte. */
 	inline FMesh Halo(float T, const FReglages& R = {})
 	{
-		FMesh M; const float K = Step(.44f, .60f, Phase(T)) * (1 - Step(.76f, .90f, Phase(T))); if (K < .01f) return M;
+		FMesh M; M.Way = -1; const float K = Step(.44f, .60f, Phase(T)) * (1 - Step(.76f, .90f, Phase(T))); if (K < .01f && !R.bFixe) return M;
 		constexpr int Rows = 120, N = 12; const float Big = .62f + .42f * Step(.44f, .85f, Phase(T));
 		for (int i = 0; i <= Rows; ++i)
 		{
@@ -186,10 +191,10 @@ namespace ArcSage
 	{
 		FMesh M; if (R.Bave <= 0) return M;
 		const FV C{ .55f, .76f, .80f }; constexpr int N = 12; const float P = Phase(T);
-		auto Drop = [&](FV At, float Rad, float Long) { M.Side = 0; for (int i = 0; i <= 10; ++i) { const float A = 3.14159f * i / 10, W = Rad * std::sin(A) * (Long > 1 ? 1 - .45f * (1 - i / 10.f) * (Long - 1) : 1.f) / std::sqrt(Long) + .0003f; Ring(M, At + FV{ 0, 0, Rad * Long * -std::cos(A) }, { W, 0, 0 }, { 0, W, 0 }, N, C, .02f); } };
+		auto Drop = [&](FV At, float Rad, float Long) { M.Side = 0; M.Way = 1; for (int i = 0; i <= 10; ++i) { const float A = 3.14159f * i / 10, W = Rad * std::sin(A) * (Long > 1 ? 1 - .45f * (1 - i / 10.f) * (Long - 1) : 1.f) / std::sqrt(Long) + .0003f; Ring(M, At + FV{ 0, 0, Rad * Long * -std::cos(A) }, { W, 0, 0 }, { 0, W, 0 }, N, C, .02f); } };
 		auto Thread = [&](FV From, float Down, float Neck, float Bulb) // un fil qui pend, plus fin au milieu, une goutte au bout
 		{
-			M.Side = 0;
+			M.Side = 0; M.Way = -1;
 			for (int i = 0; i <= 22; ++i)
 			{
 				const float S = i / 22.f, Z = S * (Down + Bulb), B = (Z - Down) / Bulb, Ball = std::fabs(B) < 1 ? Bulb * std::sqrt(1 - B * B) : 0;
@@ -205,7 +210,7 @@ namespace ArcSage
 		{
 			const float D = (P - .235f) * Loop, T0 = T - D; const FV F = Tip(T0) + FV{ 0, 0, -.32f }; const float Z = F.Z - 3.2f * D * D;
 			if (Z > Ground + Bulb) Drop({ F.X, F.Y, Z }, Bulb, 1 + std::min(.5f, D));
-			else { const float Hit = std::sqrt((F.Z - Ground - Bulb) / 3.2f), S = (D - Hit) / .9f; if (S < 1) { M.Side = 0; const float W = Bulb * (1.5f + 2.6f * std::sqrt(S)), H = .012f * (1 - S); for (int i = 0; i <= 4; ++i) { const float K = i / 4.f; Ring(M, { F.X, F.Y, Ground + H * std::sqrt(1 - K * K * .98f) }, { W * K + .0003f, 0, 0 }, { 0, W * K + .0003f, 0 }, N, C, .02f); } } }
+			else { const float Hit = std::sqrt((F.Z - Ground - Bulb) / 3.2f), S = (D - Hit) / .9f; if (S < 1) { M.Side = 0; M.Way = -1; const float W = Bulb * (1.5f + 2.6f * std::sqrt(S)), H = .012f * (1 - S); for (int i = 0; i <= 4; ++i) { const float K = i / 4.f; Ring(M, { F.X, F.Y, Ground + H * std::sqrt(1 - K * K * .98f) }, { W * K + .0003f, 0, 0 }, { 0, W * K + .0003f, 0 }, N, C, .02f); } } }
 			if (D < .35f) Thread(Tip(T), .10f * (1 - D / .35f), .006f, .010f);
 		}
 		// 2. celle qui oublie de tomber
@@ -217,6 +222,38 @@ namespace ArcSage
 			const FV At = F + FV{ -.50f * E + .07f * std::sin(2.1f * D), -.14f * E, .34f * E + .05f * std::sin(2.4f * D) - 3.4f * Fall * Fall };
 			if (At.Z > Ground + Bulb) Drop(At, Bulb * 1.15f, 1 + .22f * std::sin(7 * D) * std::exp(-.5f * D) + std::min(.4f, Fall));
 		}
+		return M;
+	}
+
+	// ----- Le squelette : où est chaque morceau à l'instant T. Pivots de sage_plant.glb, chacun par rapport à son parent -----
+	struct FOs { FV Tete{ 0, .0225f, .94481f }, Langue{ 0, -.21391f, .11561f }, Joint{ .22642f, -.31971f, .22508f }, Fumee{ .25079f, -.33695f, .20309f }; };
+	/** Un point de la tête, dans le repère de l'habitant (sous ses pieds). */
+	inline FV FromHead(float T, FV V, const FOs& O = {}, const FReglages& R = {})
+	{
+		constexpr float D = .0174533f; const FPose P = Pose(T, R);
+		V = O.Tete + Turn(Turn(Turn(V, { 1, 0, 0 }, P.HeadX * D), { 0, 1, 0 }, P.HeadY * D), { 0, 0, 1 }, P.HeadZ * D);
+		V = { V.X * P.Wide, V.Y * P.Wide, V.Z * P.Tall };
+		V = Turn(Turn(Turn(V, { 1, 0, 0 }, P.BodyX * D), { 0, 1, 0 }, P.BodyY * D), { 0, 0, 1 }, P.BodyZ * D);
+		return V + FV{ 0, 0, P.Height };
+	}
+	enum class EPoint { Braise, Bouche, Pointe };
+	inline FV Place(float T, EPoint K, const FOs& O = {}, const FReglages& R = {})
+	{
+		return FromHead(T, K == EPoint::Braise ? O.Joint + O.Fumee : O.Langue + (K == EPoint::Bouche ? FV{ -.17f, -.10f, .035f } : TongueTip(T, R)), O, R);
+	}
+	/** Les morceaux, tous dans le repère de l'habitant, sauf la langue (celui de son pivot). */
+	enum class EForme { Langue, Boucane, Ronds, Anneau, Bave, Count };
+	inline FMesh Forme(float T, EForme K, const FOs& O = {}, const FReglages& R = {})
+	{
+		const auto Tip = [&](EPoint At) { return [&O, &R, At](float U) { return Place(U, At, O, R); }; };
+		if (K == EForme::Langue) return Tongue(T, R);
+		if (K == EForme::Boucane) return Smoke(T, Tip(EPoint::Braise), R);
+		if (K == EForme::Ronds) return Rings(T, Tip(EPoint::Bouche), R);
+		if (K == EForme::Bave) return Drool(T, Tip(EPoint::Pointe), 0.f, R);
+		FMesh M = Halo(T, R); const FV Up{ 0, 0, Pose(T, R).Height + .72f };
+		const auto Tilt = [](FV V) { return Turn(Turn(V, { 0, 1, 0 }, -.12217f), { 1, 0, 0 }, .15708f); };
+		for (FV& P : M.P) P = Tilt(P) + Up;
+		for (FV& V : M.N) V = Tilt(V);
 		return M;
 	}
 }

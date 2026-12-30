@@ -17,6 +17,7 @@
 class AArcGameMode;
 class AArcHero;
 class UArcModel;
+class UArcSageCorps;
 class UAudioComponent;
 
 /** Quelqu'un à qui parler. Il ne bloque personne : son obstacle est dans le plan de la carte (FPlanner::Folk). */
@@ -61,6 +62,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UArcModel> Body;
+
+	/** Le sage caché a ses propres gestes (ArcSageCorps.h). */
+	UPROPERTY()
+	TObjectPtr<UArcSageCorps> Sage;
 };
 
 UCLASS()

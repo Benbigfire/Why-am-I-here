@@ -3,9 +3,11 @@
 //   cd Source/Arcanes
 //   g++ -O2 -std=c++20 -Wall -Wextra -I. ../../Outils/VerifSage/verif.cpp ArcMapCore.cpp ArcElementsCore.cpp ArcTableCore.cpp ArcTableEcran.cpp ArcTableTrait.cpp -o /tmp/vs && /tmp/vs ../../Art/decor
 #include "ArcOuestCore.h"
+#include "ArcSageCore.h"
 #include "ArcSageQueteCore.h"
 #include "ArcTableCore.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <set>
@@ -84,11 +86,64 @@ int main(int N, char** A)
 		for (int p = 0; p < Parts; ++p) printf("%-8s %4.0f m entre les deux moitiés\n", Part[p].Id, std::hypot(S.Halves[p][0].X - S.Halves[p][1].X, S.Halves[p][0].Y - S.Halves[p][1].Y) / 100);
 	}
 
+	// ----- Le corps qui bouge : faces dans le bon sens et toujours les mêmes, rien d'infini, pas d'à-coup -----
+	{
+		using namespace ArcSage;
+		FReglages R; R.bFixe = true;
+		const FOs O;
+		const char* Names[] = { "langue", "boucane", "ronds", "anneau", "bave" };
+		constexpr int Steps = 480; // une boucle à 60 images par seconde
+		size_t Tris = 0, Points = 0;
+		double Ms = 0;
+		for (int k = 0; k < int(EForme::Count); ++k)
+		{
+			std::vector<int> Same;
+			std::vector<FV> Was;
+			size_t Most = 0;
+			float Jump = 0;
+			int Wrong = 0, Seen = 0;
+			for (int i = 0; i <= Steps; ++i)
+			{
+				const auto T0 = std::chrono::steady_clock::now();
+				const FMesh B = Forme(Loop * i / Steps, EForme(k), O, R);
+				Ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
+				Check(B.N.size() == B.P.size() && B.C.size() == B.P.size() * 4, "autant de normales que de points");
+				for (const FV& P : B.P) if (!std::isfinite(P.X + P.Y + P.Z) || std::fabs(P.X) > 5 || std::fabs(P.Y) > 5 || P.Z < -1 || P.Z > 6) { Check(false, std::string(Names[k]) + " : un point s'échappe"); break; }
+				Most = std::max(Most, B.P.size());
+				if (EForme(k) != EForme::Bave)
+				{
+					if (i == 0) Same = B.F;
+					Check(B.F == Same, std::string(Names[k]) + " : les faces ont changé");
+					if (EForme(k) == EForme::Langue && !Was.empty()) for (size_t j = 0; j < B.P.size(); ++j) { const FV D = B.P[j] - Was[j]; Jump = std::max(Jump, std::sqrt(Dot(D, D))); }
+					Was = B.P;
+				}
+				for (size_t f = 0; f + 3 < B.F.size(); f += 4)
+				{
+					const FV &A0 = B.P[size_t(B.F[f])], &A1 = B.P[size_t(B.F[f + 1])], &A2 = B.P[size_t(B.F[f + 2])];
+					const FV G = Cross(A1 - A0, A2 - A0), Mid = B.N[size_t(B.F[f])] + B.N[size_t(B.F[f + 1])] + B.N[size_t(B.F[f + 2])];
+					if (Dot(G, G) < 1e-14f) continue;
+					++Seen;
+					Wrong += Dot(Unit(G), Unit(Mid)) < -.2f;
+				}
+			}
+			printf("%-8s %5zu points, %.1f %% de faces à l'envers%s\n", Names[k], Most, 100. * Wrong / std::max(1, Seen), k == 0 ? (", pas le plus grand " + std::to_string(Jump * 100) + " cm").c_str() : "");
+			Check(Wrong * 50 < Seen, std::string(Names[k]) + " : faces à l'envers");
+			Check(Jump < .05f, "la langue saute");
+			Points += Most; Tris += Most * 2;
+		}
+		printf("en tout : %zu points, environ %zu triangles, %.2f ms par image ici\n", Points, Tris, Ms / Steps);
+	}
+
 	// ----- Les modèles existent -----
 	if (N > 1)
 	{
 		std::vector<std::string> Need{ "sage_visage", "sage_visage_ouvert", "sage_antre", "sage_socle" };
 		for (int p = 0; p < Parts; ++p) for (const std::string& X : { HalfOf(p, 0), HalfOf(p, 1), std::string("sage_socle_") + Part[p].Id, std::string("sage_socle_") + Part[p].Id + "_plein" }) Need.push_back(X);
+		std::ifstream In("ArcModelData.inl");
+		const std::string List{ std::istreambuf_iterator<char>(In), {} };
+		Need.push_back("sage_plant");
+		for (const std::string& X : Need) Check(List.find("TEXT(\"" + X + "\"), TEXT(\"corps\")") != std::string::npos, "modèle pas dans ArcModelData.inl (Art/generer_pivots.py) : " + X);
+		Need.pop_back();
 		for (const std::string& X : Need) Check(std::ifstream(std::string(A[1]) + "/" + X + ".glb").good(), "modèle absent : " + X);
 	}
 	printf("%d parties jouées, %d faute(s)\n", Runs, Bad);

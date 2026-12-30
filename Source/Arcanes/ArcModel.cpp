@@ -205,6 +205,14 @@ void UArcModel::Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offs
 	C->SetRelativeScale3D(Size3);
 }
 
+void UArcModel::PoseMesh(const TCHAR* Name, const FQuat& Rot, const FVector& Offset, const FVector& Scale)
+{
+	UStaticMeshComponent* C = Piece(Name);
+	if (!C) return;
+	C->SetRelativeLocationAndRotation(Pivots.FindRef(FName(Name)) + Offset, Rot);
+	C->SetRelativeScale3D(Scale);
+}
+
 void UArcModel::PoseHero(float Dt)
 {
 	for (const FArcHeroPiece& H : HeroAnim->Evaluate(Dt)) Pose(H.Name, H.Rot, H.Offset, H.Scale);

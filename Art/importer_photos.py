@@ -1,5 +1,7 @@
-# Met des photos personnelles dans les cadres tableau_4, 5 et 6 : /Game/Arc/Photos/T_Photo_N et M_Photo_N.
+# Remplit les cadres : photos personnelles dans tableau_4, 5 et 6, parodies (Art/parodies) dans tableau_7 a 12.
+# Donne /Game/Arc/Photos/T_Photo_N et M_Photo_N.
 # Les photos ne sont PAS dans le depot (il est public). Sans elles, le jeu accroche ses tableaux habituels.
+# ARC_PHOTOS est facultatif : sans lui, seules les parodies sont importees.
 #   ARC_PHOTOS=<dossier avec photo_4.png, photo_5.png, photo_6.png>
 #   UnrealEditor.exe Arcanes.uproject -ExecutePythonScript="<chemin>/Art/importer_photos.py" -RenderOffscreen -unattended
 import os
@@ -51,8 +53,11 @@ def importer(fichier, n):
 
 
 try:
-    dossier = os.environ["ARC_PHOTOS"]
-    for n in (4, 5, 6):
+    parodies = os.path.join(os.path.dirname(os.path.abspath(__file__)), "parodies")
+    for n in range(4, 13):
+        dossier = os.environ.get("ARC_PHOTOS", "") if n < 7 else parodies
+        if not dossier:
+            continue
         f = os.path.join(dossier, "photo_%d.png" % n)
         if os.path.exists(f):
             importer(f, n)

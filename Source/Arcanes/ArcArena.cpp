@@ -105,13 +105,13 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 	// Rien de visible ne reçoit l'ombre du sol ni celle des grands murs : les dessiner pour la lune doublait leur coût.
 	const int32 Room = FromRoom == ArcMap::ByPlace ? RoomAt(At) : FromRoom;
 	const FString Piece(Name);
-	// Cadres à photo : les photos restent hors du dépôt. Sans elles, un tableau ordinaire prend la place.
+	// Cadres à photo (4 à 6) et parodies (7 à 12) : les photos restent hors du dépôt. Sans image importée, un tableau ordinaire prend la place.
 	const int32 Pic = Piece.StartsWith(TEXT("tableau_")) ? FCString::Atoi(Name + 8) : 0;
 	UMaterialInterface* Photo = nullptr;
 	if (Pic >= 4)
 	{
 		Photo = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Arc/Photos/M_Photo_%d.M_Photo_%d"), Pic, Pic), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!Photo || !UArcModel::Mesh(Piece, TEXT("photo"))) { Decor(*FString::Printf(TEXT("tableau_%d"), Pic - 3), At, Yaw, Scale, Tint, bShadow, FromRoom); return; }
+		if (!Photo || !UArcModel::Mesh(Piece, TEXT("photo"))) { Decor(*FString::Printf(TEXT("tableau_%d"), (Pic - 4) % 3 + 1), At, Yaw, Scale, Tint, bShadow, FromRoom); return; }
 	}
 	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && Piece != TEXT("western_rue") && Piece != TEXT("western_place") && Piece != TEXT("western_parquet") && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
 	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : on ne dessine que celle où l'on est (ShowRoom)

@@ -1,4 +1,4 @@
-# Cadres en pate a modeler pour des photos : tableau_4, tableau_5, tableau_6 (python seul, sans Blender).
+# Cadres en pate a modeler pour des photos : tableau_4 a 6 (photos) et tableau_7 a 12 (parodies) (python seul, sans Blender).
 # Chaque modele a deux objets : corps (le cadre) et photo (la toile, avec ses UV). Les photos n'y sont pas.
 # Usage : python cadres_photos.py <dossier Art>
 import json
@@ -134,7 +134,9 @@ def ecrire(chemin, objets):
 
 
 # largeur et hauteur de la photo, couleur du cadre, couleur des boules
-CADRES = {"tableau_4": (.92, 1.15, "#c8922e", "#7a2a30"), "tableau_5": (.75, 1.16, "#6a4a9a", "#e0b040"), "tableau_6": (1.2, 1.03, "#2f7a4a", "#e0b040")}
+CADRES = {"tableau_4": (.92, 1.15, "#c8922e", "#7a2a30"), "tableau_5": (.75, 1.16, "#6a4a9a", "#e0b040"), "tableau_6": (1.2, 1.03, "#2f7a4a", "#e0b040"),
+          "tableau_7": (.86, 1.147, "#8a3226", "#e0b040"), "tableau_8": (.86, 1.147, "#2f4f7a", "#d8d2c0"), "tableau_9": (1.05, 1.05, "#8d8f98", "#4a3a5a"), "tableau_10": (1.06, 1.152, "#c8922e", "#4a4fae"),
+          "tableau_11": (1.26, 1.05, "#7a4a2c", "#dfe3ec"), "tableau_12": (1.05, 1.05, "#5a3a9a", "#e0b040")}
 
 if __name__ == "__main__":
     art = sys.argv[1]

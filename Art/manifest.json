@@ -3226,6 +3226,240 @@
    ]
   },
   {
+   "fichier": "decor/tableau_7.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.85,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tableau_8.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.85,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tableau_9.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.81,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tableau_10.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.86,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tableau_11.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.81,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/tableau_12.glb",
+   "triangles_affiches": 1730,
+   "hauteur_totale_m": 0.81,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1728,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "photo",
+     "parent": null,
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/tapis.glb",
    "triangles_affiches": 900,
    "hauteur_totale_m": 0.05,

@@ -166,7 +166,7 @@ namespace ArcPate
 		{ "desert", 5, 5300.f, 700.f, false, 2, { Jaune, Grise, 0 } },               // la carcasse, l'autre bout
 		{ "campement", 1, 9600.f, -7500.f, false, 1, { Bleue, 0, 0 } }, // le château d'eau du campement
 		{ "campement", 2, 6938.f, -6782.f, true, 3, { Orange, Orange, Jaune } }, // le milieu du cercle de chariots
-		{ "campement", 3, 7788.f, -10193.f, false, 2, { Orange, Grise, 0 } },
+		{ "campement", 3, 7888.f, -10193.f, false, 2, { Orange, Grise, 0 } },
 		{ "ecuries", 1, 2450.f, -8900.f, false, 2, { Bleue, Bleue, 0 } },            // le château d'eau
 		{ "ecuries", 2, 2811.f, -6689.f, false, 1, { Jaune, 0, 0 } },                // l'enclos
 		{ "eglise", 1, 2100.f, 7100.f, false, 2, { Bleue, Jaune, 0 } },              // derrière l'église

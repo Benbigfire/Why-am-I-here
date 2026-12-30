@@ -115,6 +115,7 @@
 { TEXT("enclume"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("enclume_maitre"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("entre_ile"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("entre_pot"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("entre_trou"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("entre_vague"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("etal"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },

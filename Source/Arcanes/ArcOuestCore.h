@@ -184,7 +184,16 @@ namespace ArcOuest
 			M.Ground.push_back(N.Box);
 		}
 		/** Un cours d'eau peu profond, où l'on marche : l'eau a partout la même hauteur, la terre s'aplanit autour. Line : positions de la carte. */
-		void Stream(const std::vector<FPt>& Line, float Half) { M.Rivers.push_back({ Line, Half, Base - 16.f }); }
+		void Stream(std::vector<FPt> Line, float Half)
+		{
+			for (int k = 0; k < 2; ++k) // on arrondit les coudes
+			{
+				std::vector<FPt> Soft{ Line.front() };
+				for (size_t i = 0; i + 1 < Line.size(); ++i) { const FPt A = Line[i], B = Line[i + 1]; Soft.push_back({ A.X * 0.75f + B.X * 0.25f, A.Y * 0.75f + B.Y * 0.25f }); Soft.push_back({ A.X * 0.25f + B.X * 0.75f, A.Y * 0.25f + B.Y * 0.75f }); }
+				Soft.push_back(Line.back()); Line = Soft;
+			}
+			M.Rivers.push_back({ Line, Half, Base - 16.f });
+		}
 		float RiverGap(float X, float Y) const { float Best = 1e9f; for (const ArcMap::FRiver& R : M.Rivers) for (size_t k = 1; k < R.Line.size(); ++k) Best = std::min(Best, SegDist({ X, Y }, R.Line[k - 1], R.Line[k]) - R.Half); return Best; }
 		/** Un reste de pâte dehors : numéro à partir de 1, neuf dans son quartier. */
 		void Heap(int Id, float X, float Y, int A, int B = -1, int C = -1) { M.Clays.push_back({ Id, Q, { X + Ox, Y + Oy }, C >= 0, 1 + (B >= 0) + (C >= 0), { A, std::max(0, B), std::max(0, C) } }); }

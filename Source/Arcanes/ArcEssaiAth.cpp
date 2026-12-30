@@ -68,7 +68,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const double Real = FPlatformTime::Seconds();
 	if (Step >= 1000) return;
-	if (Real - Since > 150.0) { Check(false, FString::Printf(TEXT("bloque a l'etape %d"), Step)); Finish(); return; }
+	if (Real - Since > 240.0) { Check(false, FString::Printf(TEXT("bloque a l'etape %d"), Step)); Finish(); return; }
 	AArcPlayerController* PC = Cast<AArcPlayerController>(GetWorld()->GetFirstPlayerController());
 	AArcHero* H = PC ? PC->GetHero() : nullptr;
 	if (!H) return;

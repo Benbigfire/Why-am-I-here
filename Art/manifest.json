@@ -2568,6 +2568,29 @@
    ]
   },
   {
+   "fichier": "decor/entre_pot.glb",
+   "triangles_affiches": 2961,
+   "hauteur_totale_m": 22.91,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2961,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/entre_trou.glb",
    "triangles_affiches": 5200,
    "hauteur_totale_m": 15.6,
@@ -3316,8 +3339,8 @@
   },
   {
    "fichier": "decor/mine_entree.glb",
-   "triangles_affiches": 6500,
-   "hauteur_totale_m": 6.3,
+   "triangles_affiches": 6499,
+   "hauteur_totale_m": 6.45,
    "objets": [
     {
      "nom": "corps",
@@ -3332,7 +3355,7 @@
       0.0,
       0.0
      ],
-     "triangles": 6500,
+     "triangles": 6499,
      "visible_au_depart": true
     }
    ]

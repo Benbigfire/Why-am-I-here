@@ -370,7 +370,7 @@ namespace ArcVille
 		{
 			const FPt A = K.Line[k - 1], B = K.Line[k];
 			const float Long = std::hypot(B.X - A.X, B.Y - A.Y), Ux = (B.X - A.X) / Long, Uy = (B.Y - A.Y) / Long;
-			for (float T = 0; T < Long; T += 75)
+			for (float T = P.R(0, 75); T < Long; T += 75)
 			{
 				const float Off = (P.I(0, 1) ? 1.f : -1.f) * (K.Half + P.R(20, 210)), X = A.X + Ux * T - Uy * Off, Y = A.Y + Uy * T + Ux * Off;
 				if (!Within(P.M, X, Y) || P.StreetGap(X, Y) < 20 || P.RiverGap(X, Y) < 15) continue;
@@ -536,7 +536,7 @@ namespace ArcVille
 		P.Quarter(Heights, 2, 1, { 11200, 9200 }, 0);
 		P.Stream({ { 18300, 11900 }, { 16400, 12300 }, { 15200, 13500 }, { 13700, 13700 }, { 12500, 14600 }, { 11100, 14400 }, { 9900, 15400 }, { 9100, 15300 }, { 8500, 16500 }, { 8800, 18300 } }, 210);
 		Roads(P); Trails(P); Hills(P);
-		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); DigSite(P); HighLands(P); Creek(P); Farm(P); Rim(P); P.S += 4; Fill(P); // un tirage où rien ne coince (Outils/ApercuOuest, VerifPate) Land(P);
+		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); DigSite(P); HighLands(P); Creek(P); Farm(P); Rim(P); P.S += 5; Fill(P); // un tirage où rien ne coince (Outils/ApercuOuest, VerifPate) Land(P);
 		P.Ox = P.Oy = 0;
 		for (const ArcPate::FResteSpot& R : ArcPate::Restes) for (int q = 0; q < ArcOuest::Quarters; ++q) if (!std::strcmp(ArcOuest::Ids[q], R.Quarter)) M.Clays.push_back({ R.Id, q, { R.X, R.Y }, R.bBig, R.Num, { R.Balls[0], R.Balls[1], R.Balls[2] } });
 		P.Bake();

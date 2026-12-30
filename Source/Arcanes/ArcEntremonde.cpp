@@ -351,7 +351,7 @@ void AArcEntremonde::BuildWorld()
 	Lit = -1.f;
 }
 
-void AArcEntremonde::ShowBall(int32 I, const FBall& B, const FLinearColor& Color)
+void AArcEntremonde::ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLinearColor& Color)
 {
 	using namespace ArcEntreLook;
 	UStaticMeshComponent* S = Balls.IsValidIndex(I) ? Balls[I].Get() : nullptr;

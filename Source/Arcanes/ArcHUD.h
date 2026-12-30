@@ -59,7 +59,7 @@ public:
 	bool ToggleBag(AArcHero* H);
 	/** Faux s'il n'était pas ouvert. */
 	bool CloseBag();
-	bool IsBagOpen() const { return Bag.bOpen; }
+	bool IsBagOpen() const { return Satchel.bOpen; }
 	void MoveBag(int32 Tabs, int32 Rows);
 	/** Le bouton de la page : suivre cette quête, ouvrir la table. */
 	void UseBag();
@@ -129,7 +129,7 @@ private:
 		int32 OverTab = INDEX_NONE, OverRow = INDEX_NONE; // sous la souris
 		bool bOverUse = false, bOverOut = false;
 	};
-	FBag Bag;
+	FBag Satchel;
 	TArray<FString> BagRows(TArray<FName>& OutIds) const;
 	void DrawBag(AArcHero* H, bool bChoosing);
 	/** Rend ce que fait le bouton. */

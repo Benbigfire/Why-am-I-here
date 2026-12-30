@@ -34,7 +34,7 @@ class Piste:
             ir = np.zeros(n)
             for a, b, d, g in ((60, 400, 1., .8), (400, 1600, .85, 1.), (1600, 4200, .5, .7), (4200, 9000, .28, .35)): ir += filtre(r.normal(0, 1, n), a, b) * np.exp(-6.9 * t / (duree * d)) * g
             ir *= np.clip((t - .025) / .12, 0, 1); ir /= np.sqrt((ir ** 2).sum()); e[:, c] = np.fft.irfft(np.fft.rfft(s.envoi[:, c], L) * np.fft.rfft(ir, L), L)
-        souffle = 1 + (.2 * np.sin(2 * np.pi * np.arange(s.n) / SR / 16) if s.b else 0 * np.arange(s.n)); return (s.y + e[:s.n] * humide) * souffle[:, None]     # tout enfle et se retire, comme on respire en dormant
+        souffle = 1 + (.2 * np.sin(2 * np.pi * np.arange(s.n) / s.n * round(s.n / SR / 16)) if s.b else 0 * np.arange(s.n)); return (s.y + e[:s.n] * humide) * souffle[:, None]     # tout enfle et se retire, comme on respire en dormant
 
 
 def filtre(x, a, b):

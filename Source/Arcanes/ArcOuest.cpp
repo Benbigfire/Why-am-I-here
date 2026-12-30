@@ -27,6 +27,7 @@
 
 namespace
 {
+	constexpr double OuestJump = 700.0;    // cm en une image
 	constexpr double OuestBudget = 0.0015; // secondes par image pour construire : au-delà, la suite à l'image d'après
 
 	/** Rien ne voit l'ombre du sol : la dessiner doublait son coût (voir AArcArena::Decor). */
@@ -166,22 +167,30 @@ void UArcOuest::Stream(const FVector& At, bool bNow)
 {
 	const ArcMap::FMap& M = AArcArena::Plan();
 	if (!AArcArena::IsOuest() || Views.Num() != int32(M.Quarters.size())) return; // la carte vient de changer : cette arène va disparaître
+	const bool bJump = FVector::Dist2D(At, LastAt) > OuestJump; // téléporté : l'image attend, et c'est normal
+	LastAt = At;
 	const double Until = FPlatformTime::Seconds() + OuestBudget;
-	for (int32 k = 0; k < Views.Num(); ++k)
+	// le plus proche d'abord : c'est lui qui sera à l'image
+	TArray<int32, TInlineAllocator<16>> Order;
+	for (int32 k = 0; k < Views.Num(); ++k) Order.Add(k);
+	Order.Sort([&M, &At](int32 A, int32 B) { return ArcOuest::Gap(M.Quarters[A], float(At.X), float(At.Y)) < ArcOuest::Gap(M.Quarters[B], float(At.X), float(At.Y)); });
+	bool bSpent = false;
+	for (const int32 k : Order)
 	{
 		FView& V = Views[k];
 		const float Gap = ArcOuest::Gap(M.Quarters[k], float(At.X), float(At.Y));
-		if (Gap > ArcOuest::DropAt)
+		if (Gap > ArcOuest::LeaveAt)
 		{
 			if (V.bAsked) Drop(k);
 			continue;
 		}
-		if (V.bDone || (!V.bAsked && Gap > ArcOuest::LoadAt)) continue;
+		if (V.bDone || (!V.bAsked && Gap > ArcOuest::AskAt)) continue;
 		if (!V.bAsked) Ask(k);
 		// assez près pour être à l'image, et pas encore fini : l'image attend, plutôt qu'un trou
 		const bool bLate = !bNow && Gap < ArcOuest::MustAt;
 		const bool bFinish = bNow || bLate;
-		if (bLate) UE_LOG(LogArcanes, Warning, TEXT("Ouest : %s n'etait pas pret a temps, l'image a attendu"), ANSI_TO_TCHAR(M.Quarters[k].Id));
+		if (bLate && !bJump) UE_LOG(LogArcanes, Warning, TEXT("Ouest : %s n'etait pas pret a temps, l'image a attendu"), ANSI_TO_TCHAR(M.Quarters[k].Id));
+		if (bSpent && !bFinish) continue;
 		bool bReady = true;
 		for (const TSharedPtr<FStreamableHandle>& H : V.Wait)
 		{
@@ -195,7 +204,7 @@ void UArcOuest::Stream(const FVector& At, bool bNow)
 			AddNext(k);
 			if (!bFinish && FPlatformTime::Seconds() > Until) break;
 		}
-		if (V.Next <= V.Lots.Num()) return;
+		if (V.Next <= V.Lots.Num()) { bSpent = true; continue; }
 		V.bDone = true;
 		UE_LOG(LogArcanes, Display, TEXT("Ouest : %s est la, %d lots"), ANSI_TO_TCHAR(M.Quarters[k].Id), V.Lots.Num());
 	}
@@ -272,11 +281,7 @@ void UArcOuest::Furnish(int32 House, bool bFinish)
 	while (V.Next < V.Lots.Num())
 	{
 		const FLot& Lot = V.Lots[V.Next++];
-		if (UInstancedStaticMeshComponent* I = AddLot(Lot.Model, Lot.At))
-		{
-			I->SetVisibility(Homes[House].bInside);
-			Rooms[House].Parts.Add(I);
-		}
+		AddLot(Lot.Model, Lot.At, Rooms[House].Parts, Homes[House].bInside);
 		if (!bFinish && FPlatformTime::Seconds() > Until) break;
 	}
 	V.bDone = V.Next >= V.Lots.Num();
@@ -337,28 +342,39 @@ void UArcOuest::AddNext(int32 Quarter)
 		}
 		return;
 	}
-	if (UInstancedStaticMeshComponent* I = AddLot(V.Lots[At].Model, V.Lots[At].At)) Parts.Add(I);
+	AddLot(V.Lots[At].Model, V.Lots[At].At, Parts);
 }
 
-UInstancedStaticMeshComponent* UArcOuest::AddLot(const FString& Model, const TArray<FTransform>& Spots)
+void UArcOuest::AddLot(const FString& Model, const TArray<FTransform>& Spots, TArray<TObjectPtr<USceneComponent>>& Parts, bool bShown)
 {
-	UStaticMesh* Mesh = UArcModel::Mesh(Model, TEXT("corps"));
-	if (!Mesh)
+	// presque tous tiennent en une pièce ; le virevoltant (une boule sur un pied vide) et le coffre-fort (sa porte, son volant) en ont plusieurs
+	TMap<FString, FVector> Pivots;
+	bool bAny = false;
+	UArcModel::ForEachDef(*Model, [&](const TCHAR* Piece, const TCHAR* Up, const FVector& Pivot)
 	{
-		UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele absent, %s"), *Model);
-		return nullptr;
-	}
-	UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
-	I->SetStaticMesh(Mesh);
-	I->SetMobility(EComponentMobility::Movable);
-	I->SetCollisionEnabled(ECollisionEnabled::NoCollision); // les obstacles sont dans l'arène
-	I->SetCastShadow(CastsShadow(Model));
-	UArcDeck::Simplify(I);
-	I->SetupAttachment(this);
-	I->SetMaterial(0, Paint);
-	I->RegisterComponent();
-	I->AddInstances(Spots, false);
-	return I;
+		const FVector* Base = Pivots.Find(Up);
+		const FVector At = Base ? *Base + Pivot : Pivot;
+		Pivots.Add(Piece, At);
+		UStaticMesh* Mesh = UArcModel::Mesh(Model, Piece);
+		if (!Mesh) return;
+		bAny = true;
+		TArray<FTransform> Moved;
+		Moved.Reserve(Spots.Num());
+		for (const FTransform& Spot : Spots) Moved.Add(FTransform(At) * Spot);
+		UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
+		I->SetStaticMesh(Mesh);
+		I->SetMobility(EComponentMobility::Movable);
+		I->SetCollisionEnabled(ECollisionEnabled::NoCollision); // les obstacles sont dans l'arène
+		I->SetCastShadow(CastsShadow(Model));
+		UArcDeck::Simplify(I);
+		I->SetupAttachment(this);
+		I->SetMaterial(0, Paint);
+		I->RegisterComponent();
+		I->AddInstances(Moved, false);
+		I->SetVisibility(bShown);
+		Parts.Add(I);
+	});
+	if (!bAny) UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele absent, %s"), *Model);
 }
 
 void UArcOuest::Drop(int32 Quarter)

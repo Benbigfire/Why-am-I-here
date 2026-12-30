@@ -182,7 +182,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 	if (WestBench.IsValid() ? Bench > ArcOuest::DropAt : Bench < ArcOuest::LoadAt && Left > 0)
 	{
 		if (WestBench.IsValid()) WestBench->Destroy();
-		else { WestBench = AArcEtabli::Spawn(W, FVector(ArcOuest::Bench.X, ArcOuest::Bench.Y, 0.f), 180.f, false); --Left; }
+		else { WestBench = AArcEtabli::Spawn(W, WestGround(ArcOuest::Bench), 180.f, false); --Left; }
 	}
 
 	// ----- Les gens à qui parler -----

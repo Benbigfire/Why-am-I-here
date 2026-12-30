@@ -45,6 +45,7 @@ namespace ArcOuest
 	// ----- Ce qui existe autour du héros -----
 	constexpr float LoadAt = 5200.f;      // un quartier à cette distance commence à se construire, un peu à chaque image
 	constexpr float DropAt = 6000.f;      // et disparaît à celle-ci : entre les deux, rien ne clignote
+	constexpr FPt Bench{ -250.f, -850.f }; // l'établi de la grand-place
 	constexpr float MustAt = 4500.f;      // plus près, il pourrait être à l'image : on le finit tout de suite (Outils/ApercuOuest le vérifie)
 	constexpr float NavStep = 800.f;      // la grille des chemins, 84 m, se recentre quand le héros s'est éloigné d'autant
 	constexpr float Awake = 2600.f;       // un ennemi réveillé compte pour le combat jusque-là

@@ -96,7 +96,7 @@ private:
 	};
 	TArray<FHome> Homes;
 
-	/** Les façades, une par bâtiment, toujours là ; et ce qui est posé dedans. */
+	/** Le relief ; les façades, une par bâtiment, toujours là ; et ce qui est posé dedans. */
 	UPROPERTY()
 	TArray<TObjectPtr<class UProceduralMeshComponent>> Lands;
 

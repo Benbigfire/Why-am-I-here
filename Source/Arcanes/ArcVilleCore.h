@@ -69,6 +69,7 @@ namespace ArcVille
 		P.Solid("western_abreuvoir", -330, -380, 130, 115, 70); P.Solid("western_chariot", 550, 760, 60, 175, 112); P.Solid("western_chariot", -900, -650, 25, 175, 112);
 		P.Solid("western_foin", 700, -820, 40, 95, 100); P.Solid("western_bagages", 690, 1010, 150, 85, 95); P.Solid("western_caisses", 330, 930, 200, 75, 95);
 		P.Solid("western_tonneau", -1060, -470, 0, 48, 95); P.Solid("western_tonneau", 640, -960, 90, 48, 95); P.Solid("western_attache", 1000, -1050, 200, 105, 90); P.Solid("western_attache", 1150, 720, 160, 105, 90);
+		P.Post(Bench.X, Bench.Y, 100, 120); // l'établi (ArcTable.h, posé par ArcGameModeOuest.cpp)
 		// le marché : trois étals, leurs caisses, de quoi s'asseoir
 		for (const FPt& A : { FPt{ -450, 1150 }, FPt{ -1250, 1000 }, FPt{ 250, -1250 } })
 		{

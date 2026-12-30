@@ -7,6 +7,7 @@
 #include "ArcModel.h"
 #include "ArcMonster.h"
 #include "ArcOuestCore.h"
+#include "ArcParole.h"
 #include "ArcSoloCore.h"
 #include "ArcTypes.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -30,7 +31,7 @@ namespace
 	/** Rien ne voit l'ombre du sol : la dessiner doublait son coût (voir AArcArena::Decor). */
 	bool CastsShadow(const FString& Model) { return Model != TEXT("western_trottoir") && Model != TEXT("western_parquet") && Model != TEXT("western_herbe") && Model != TEXT("desert_rocher_1") && Model != TEXT("western_potager"); }
 
-	constexpr float OuestFlat = 0.06f;       // hauteur d'un bâtiment aplati, en part de la sienne
+	constexpr float OuestFlat = 0.035f;       // hauteur d'un bâtiment aplati, en part de la sienne
 	constexpr float OuestFlatTime = 0.22f;   // le temps de s'aplatir ou de se relever
 	constexpr float OuestFlatHold = 0.35f;
 	constexpr float OuestTorso = 110.f;      // du héros : c'est ce qu'on ne doit jamais perdre de vue
@@ -243,7 +244,13 @@ void UArcOuest::MoveHouses(const FVector& At, float DeltaSeconds, bool bNow)
 			bCovers = (i == 0 || ArcOuest::Gap(H, Seen[i].X, Seen[i].Y) > 0.f) && ArcOuest::Covers(H, Seen[i], Eye, H.High, Home.Goal > 0.f ? 90.f : 60.f);
 		}
 		Home.Hold = bCovers ? OuestFlatHold : Home.Hold - DeltaSeconds;
-		Home.Goal = Home.Hold > 0.f ? 1.f : 0.f;
+		const float Goal = Home.Hold > 0.f ? 1.f : 0.f;
+		if (Goal != Home.Goal)
+		{
+			// celui qui vit là ne dépasse pas du toit posé par terre
+			for (TActorIterator<AArcHabitant> It(GetWorld()); It; ++It) if (ArcOuest::Gap(H, float(It->GetActorLocation().X), float(It->GetActorLocation().Y)) <= 0.f) It->SetActorHiddenInGame(Goal > 0.f);
+		}
+		Home.Goal = Goal;
 		if (Home.Flat == Home.Goal) continue;
 		Home.Flat = bNow ? Home.Goal : FMath::FInterpConstantTo(Home.Flat, Home.Goal, DeltaSeconds, 1.f / OuestFlatTime);
 		Fronts[k]->SetRelativeScale3D(FVector(H.SX, H.SY, H.SZ * FMath::Lerp(1.f, OuestFlat, FMath::SmoothStep(0.f, 1.f, Home.Flat))));

@@ -125,6 +125,7 @@ def lampe(ou, cible, force, taille=1., coul='#ffffff', genre='AREA'):
 
 def rend(sortie, w, h, ech=48, expo=1., encre=True, **regl):
     """w, h : taille finale. L'image est calculee une fois et demie plus grande, puis reduite."""
+    if os.environ.get('MODELES'): garde(os.path.join(os.environ['MODELES'], os.path.splitext(os.path.basename(sortie))[0].replace('3b', 'armure').replace('_nu', ''))); sys.exit(0)
     S.render.engine = 'CYCLES'; S.cycles.samples = ech; S.cycles.use_denoising = True; S.cycles.max_bounces = 5; S.render.resolution_x = w * 3 // 2; S.render.resolution_y = h * 3 // 2
     v = S.view_layers[0]; v.use_pass_z = v.use_pass_normal = v.use_pass_object_index = v.use_pass_diffuse_color = True
     f = S.render.image_settings
@@ -214,3 +215,23 @@ def halo(chemin, seuil=.72, doses=((.006, .8), (.022, 1.2), (.06, 1.1))):
     a = np.asarray(Image.open(chemin).convert('RGB')).astype('f4') / 255; v = np.clip(a[..., :1] - seuil, 0, 1) * a * (a[..., :1] > a[..., 2:] * 1.25)
     for s, k in doses: a = a + k * np.stack([gaussian_filter(v[..., i], a.shape[1] * s) for i in range(3)], -1)
     Image.fromarray((np.clip(a, 0, 1) * 255).astype('u1')).save(chemin)
+
+
+def garde(chemin):
+    """MODELES=<dossier> : au lieu de l'image, enregistre la scene (.blend, images comprises) et les objets fabriques pour elle (.glb, sans les modeles du jeu)"""
+    os.makedirs(os.path.dirname(chemin), exist_ok=True); C = {n: bpy.data.collections.new(n) for n in ('objets de la parodie', 'modeles du jeu', 'camera et lampes')}
+    for c in C.values(): S.collection.children.link(c)
+    def racines(o):
+        while o: yield o; o = o.parent
+    neufs = []
+    for o in list(bpy.data.objects):
+        jeu = any(any(os.path.exists(os.path.join(ART, d, p.name.split('.')[0] + '.glb')) for d in ('personnages', 'decor')) for p in racines(o))
+        k = 'camera et lampes' if o.type in ('CAMERA', 'LIGHT') else 'modeles du jeu' if jeu else 'objets de la parodie'
+        for c in list(o.users_collection): c.objects.unlink(o)
+        C[k].objects.link(o)
+        if k == 'objets de la parodie': neufs.append(o)
+    bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=chemin + '.blend', compress=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in neufs: o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=chemin + '.glb', use_selection=True, export_apply=True)
+    print('GARDE', os.path.basename(chemin), len(neufs), 'objets')

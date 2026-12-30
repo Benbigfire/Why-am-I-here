@@ -94,7 +94,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		Check(At(EStep::Wake) && Seen(), TEXT("il se reveille"));
 		Photo(TEXT("3_reveil"));
 		Check(UArcSave::Read(Kept) && Kept.Place == AArcEntremonde::Place() && Kept.Floor == 1 && Kept.Awake == 0, TEXT("le passage est sauvegarde"));
-		Next(1.0);
+		Next(3.0); // le réveil dure six secondes
 		break;
 	case 6:
 		Check(At(EStep::Walk) && !AArcEntremonde::IsWatching(W) && FMath::Abs(H->GetFeetZ()) < 20.f, TEXT("il est debout, le joueur commande"));
@@ -121,7 +121,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 11:
 		if (E) E->Skip();
-		Next(3.5);
+		Next(4.4);
 		break;
 	case 12:
 		Check(At(EStep::Gather), TEXT("la pate est la"));

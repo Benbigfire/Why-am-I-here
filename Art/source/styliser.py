@@ -1,17 +1,17 @@
 """Style « BD avec empreintes » : reprend des modèles .glb de Art/ et écrit leur version stylée dans Art/bd/.
-python3 Art/source/styliser.py guerrier bandit_revolver mur ...      (sans nom : la liste d'essai)
+python3 Art/source/styliser.py guerrier bandit_revolver mur ...      (sans nom : tous)
 - une seule couleur franche par morceau : les taches, l'usure et les ombres peintes disparaissent ;
 - quelques creux de pouce, et des bosses légères sur les personnages. Aucun triangle ajouté, noms et pivots inchangés ;
 - chaque creux reçoit une empreinte de doigt : ses triangles ont pour UV la position dans l'image empreinte.png, et 2/255 dans l'alpha de leur couleur.
-  C'est à cet alpha que M_Argile les reconnaît ; un modèle qui n'est pas passé par ici n'en a donc jamais.
+  C'est à cet alpha que M_ArgileBD les reconnaît ; un modèle qui n'est pas passé par ici n'en a donc jamais.
 Demande numpy, pas Blender. Le même modèle donne toujours le même résultat."""
 import json, os, struct, sys, zlib
 import numpy as np
 
 ART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-ESSAI = ['guerrier', 'mage', 'clerc', 'archer', 'bandit_revolver', 'bandit_fusil', 'bandit_dynamite', 'gobelin', 'squelette',
-         'pave_1', 'pave_2', 'pave_3', 'pave_4', 'dalle_1', 'dalle_2', 'dalle_3', 'mur', 'caisse', 'western_rue', 'western_caisses', 'western_tonneau', 'western_foin']
-SANS_EMPREINTE = ('mur', 'pave_1', 'pave_3', 'dalle_1', 'dalle_3')  # très répétés : la même empreinte partout ferait un motif
+SANS_EMPREINTE = ('mur', 'pave_1', 'pave_3', 'dalle_1', 'dalle_3', 'eau', 'ecume', 'palissade')  # très répétés : la même empreinte partout ferait un motif
+PEINTS = ('tableau_', 'toile_', 'desert_ciel', 'medaillon', 'western_avis')  # une image ou un dégradé peint : leurs couleurs restent telles quelles
+DOSSIERS = ('personnages', 'decor', 'butin', 'parures')
 MARQUE = 2 / 255
 PAR_PERSO = 3  # empreintes au plus sur un personnage, jamais deux sur le même morceau
 TAILLE = {5126: ('f4', 4), 5125: ('u4', 4), 5123: ('u2', 2)}; NB = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
@@ -105,7 +105,7 @@ def normales(P, F, cos=.57):
 
 
 def styliser(entree, sortie, perso):
-    nom = os.path.splitext(os.path.basename(entree))[0]; rg = np.random.default_rng(zlib.crc32(nom.encode())); g, bloc = lire(entree); W = mondes(g); O = []
+    nom = os.path.splitext(os.path.basename(entree))[0]; peint = nom.startswith(PEINTS); nu = peint or nom in SANS_EMPREINTE or os.path.basename(os.path.dirname(entree)) == 'parures'; rg = np.random.default_rng(zlib.crc32(nom.encode())); g, bloc = lire(entree); W = mondes(g); O = []
     for m, w in zip(g['meshes'], W):
         a = m['primitives'][0]; at = a['attributes']; P = tableau(g, bloc, at['POSITION']); C = tableau(g, bloc, at['COLOR_0']); I = tableau(g, bloc, a['indices']).ravel()
         _, un, ix = np.unique(np.round(P / 2e-5).astype('i8'), axis=0, return_index=True, return_inverse=True); F = ix.ravel()[I].reshape(-1, 3); bon = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F = F[bon]
@@ -116,15 +116,15 @@ def styliser(entree, sortie, perso):
     tout = np.concatenate([monde(o) for o in O if not o['fixe']] or [monde(o) for o in O]); ext = np.ptp(tout, 0)
     ray = .135 * ext[1] if perso else float(np.clip(.16 * ext.max(), .13, .42)); mailles = []; pouces = 0   # y vers le haut dans un .glb
     for o in O:
-        P, F, C = o['P'], o['F'], o['C']; lab = morceaux(F, len(P)); C = couleurs(C, lab[F.ravel()]); U = np.zeros((F.size, 2))
+        P, F, C = o['P'], o['F'], o['C']; lab = morceaux(F, len(P)); C = C if peint else couleurs(C, lab[F.ravel()]); U = np.zeros((F.size, 2))
         if not o['fixe']:
             N0, fn = normales(P, F); no = np.zeros_like(P); np.add.at(no, F.ravel(), np.repeat(np.linalg.norm(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]), axis=1), 3)[:, None] * np.repeat(fn, 3, 0)); no /= np.linalg.norm(no, axis=1)[:, None] + 1e-15
             k = lab.max() + 1; bas, haut = np.full((k, 3), 1e9), np.full((k, 3), -1e9); np.minimum.at(bas, lab, P); np.maximum.at(haut, lab, P); ep = np.sort(haut - bas, 1); gros = ep[lab, 0] > ray * .8
             dep = bosse(monde(o) / (ray * 1.3)) * ray * .07 * np.where(gros, 1, .06) if perso else np.zeros(len(P))
             T = P[F]; fc = T.mean(1); ar = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2; lf = lab[F[:, 0]]; large = ep[lf, 1] > ray * 1.5; brille = C[::3, 3] > .4
             inv = np.linalg.inv(o['M']); autres = np.concatenate([monde(q) for q in O if q is not o] or [np.zeros((0, 3))]); autres = autres @ inv[:3, :3].T + inv[:3, 3]
-            nb = ar[large].sum() / (ray * ray * (8 if perso else 60)); nb = int(nb) + (rg.random() < nb % 1); nb = 0 if nom in SANS_EMPREINTE else min(nb, 5)
-            if perso: nb = min(1, PAR_PERSO - pouces) if ar[large].sum() > 2.6 * ray * ray and o['nom'] not in ('arme', 'bouclier') else 0   # Benjamin : elles étaient « vraiment trop présentes »
+            nb = ar[large].sum() / (ray * ray * (8 if perso else 60)); nb = int(nb) + (rg.random() < nb % 1); nb = 0 if nu else min(nb, 5)
+            if perso and not nu: nb = min(1, PAR_PERSO - pouces) if ar[large].sum() > 2.6 * ray * ray and o['nom'] not in ('arme', 'bouclier') else 0   # Benjamin : elles étaient « vraiment trop présentes »
             poids = ar * large * ~brille; pris = []; libre = np.ones(len(F), bool)
             for _ in range(nb * 14):
                 if len(pris) >= nb or poids.sum() <= 0: break
@@ -158,6 +158,6 @@ def empreinte(chemin):
 
 if __name__ == '__main__':
     empreinte(os.path.join(ART, 'bd', 'empreinte.png')) if os.path.isdir(os.path.join(ART, 'bd')) or os.makedirs(os.path.join(ART, 'bd')) is None else None
-    for nom in sys.argv[1:] or ESSAI:
-        d = next(d for d in ('personnages', 'decor', 'butin') if os.path.exists(os.path.join(ART, d, nom + '.glb')))
+    for nom in sys.argv[1:] or sorted(f[:-4] for d in DOSSIERS for f in os.listdir(os.path.join(ART, d)) if f.endswith('.glb')):
+        d = next(d for d in DOSSIERS if os.path.exists(os.path.join(ART, d, nom + '.glb')))
         print(nom, '%d empreintes, %d triangles, %d sommets' % styliser(os.path.join(ART, d, nom + '.glb'), os.path.join(ART, 'bd', d, nom + '.glb'), d == 'personnages'))

@@ -13,3 +13,5 @@ DerivedDataCache/
 Build/
 Packaged/
 __pycache__/
+# refaits par Art/importer_bd.py
+Art/bd/*/

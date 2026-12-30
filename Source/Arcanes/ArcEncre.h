@@ -6,8 +6,8 @@ class UPostProcessComponent;
 
 /**
  * Style « BD avec empreintes » : trait noir, tons francs et ombres hachurées, dessinés sur l'image (Art/source/encre.hlsl, installé par Art/importer_bd.py).
- * arc.BD 1 = ce style, arc.BD 0 = l'ancienne pâte texturée. Le trait et le grain changent tout de suite, les modèles à la prochaine salle construite :
- * pour comparer proprement, lancer le jeu avec -SansBD.
+ * Lancer le jeu avec -SansBD = l'ancienne pâte texturée. À la console, arc.BD 0 enlève le trait tout de suite, mais les modèles et leur matière ne changent
+ * qu'à la prochaine salle construite : pour comparer proprement, prendre -SansBD.
  */
 namespace ArcEncre
 {

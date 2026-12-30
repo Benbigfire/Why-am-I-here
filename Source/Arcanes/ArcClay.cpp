@@ -1,4 +1,5 @@
 #include "ArcClay.h"
+#include "ArcEncre.h"
 #include "ArcDeck.h"
 #include "ArcLisible.h"
 #include "ArcTypes.h"
@@ -40,7 +41,8 @@ namespace ArcClay
 		static TWeakObjectPtr<UMaterialInterface> Cached;
 		if (!Cached.IsValid())
 		{
-			UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Effets/M_ArgileFx.M_ArgileFx"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			UMaterialInterface* M = ArcEncre::On() ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/BD/M_ArgileFxBD.M_ArgileFxBD"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+			if (!M) M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Effets/M_ArgileFx.M_ArgileFx"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			Cached = M ? M : Arc::BaseMaterial();
 		}
 		return Cached.Get();

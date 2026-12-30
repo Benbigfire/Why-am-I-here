@@ -42,9 +42,9 @@ def principal(entree, sortie, pente, expo=1., **regl):
     y, x = np.mgrid[:H, :W]; f = 1 / np.tan(np.radians(27.5)); X = (x / W * 2 - 1) / f; Y = (1 - y / H * 2) / f * H / W; p = np.radians(pente); P = np.stack([X, np.cos(p) + Y * np.sin(p), Y * np.cos(p) - np.sin(p)], -1) * D
     def vois(a, dx, dy, r): r = max(1, round(r * H / 1080)); return v(np.roll(a, (-dy * r, -dx * r), (0, 1)))
     e = dict(C=v(C), A=v(A), N=v(N), S=v(S), D=v(D), P=v(P), T=v([W, H]))
-    for i, (dx, dy) in enumerate(((-1, 0), (1, 0), (0, -1), (0, 1)), 1): e['N%d' % i] = vois(N, dx, dy, 1.4); e['A%d' % i] = vois(A, dx, dy, 1.4); e['M%d' % i] = vois(S, dx, dy, 2.6)
+    for i, (dx, dy) in enumerate(((1, 0), (0, 1)), 1): e['N%d' % i] = vois(N, dx, dy, 1.4); e['A%d' % i] = vois(A, dx, dy, 1.4)
     e['Z'] = v(np.concatenate([vois(D, dx, dy, 1.4) for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))], -1))
-    for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)), 1): e['W%d' % i] = vois(S, dx, dy, 1.8)
+    for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)), 1): e['W%d' % i] = vois(S, dx, dy, 1.9)
     t = open(os.path.join(ART, 'importer_bd.py'), encoding='utf-8').read(); e.update({n: float(a) for n, a in re.findall(r'\("(\w+)", (-?[\d.]+)\)', re.search(r'^REGLAGES = (.*)$', t, re.M)[1])}); e.update(regl)
     c = np.asarray(executer(e)); assert np.isfinite(c).all() and c.shape == (H, W, 3); c = np.clip(c, 0, 1); c = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
     Image.fromarray((c * 255 + .5).astype('u1')).resize((W * 2 // 3, H * 2 // 3), Image.LANCZOS).save(sortie)

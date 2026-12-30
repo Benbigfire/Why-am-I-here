@@ -63,6 +63,10 @@ UStaticMesh* UArcModel::Mesh(const FString& Model, const FString& Piece)
 
 UMaterialInterface* UArcModel::Clay()
 {
+	if (ArcEncre::On())
+	{
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/BD/M_ArgileBD.M_ArgileBD"), nullptr, LOAD_NoWarn | LOAD_Quiet)) return M;
+	}
 	return LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Modeles/M_Argile.M_Argile"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 

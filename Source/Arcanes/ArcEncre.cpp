@@ -1,10 +1,7 @@
 #include "ArcEncre.h"
 #include "Components/PostProcessComponent.h"
-#include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
-#include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialParameterCollection.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -17,7 +14,7 @@ namespace
 	TMap<FName, float> GTuned;
 
 	FAutoConsoleCommand CmdArcBDTune(TEXT("arc.BDRegle"),
-		TEXT("Règle le style BD : arc.BDRegle Nom Valeur (Expo, Pas, Contraste, Clarte, Franc, Ombre, Froid, Hachure, Lueur, Loin, Encre)."),
+		TEXT("Règle le style BD : arc.BDRegle Nom Valeur (Expo, Pas, Contraste, Clarte, Creux, Ombre, Rayures, Froid, Hachure, Lueur, Loin, Encre)."),
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 		{
 			if (Args.Num() < 2) return;
@@ -57,12 +54,5 @@ void ArcEncre::Update(UPostProcessComponent* PP)
 	for (FWeightedBlendable& B : PP->Settings.WeightedBlendables.Array)
 	{
 		if (B.Object == M) B.Weight = Want;
-	}
-	static const TCHAR* Path = TEXT("/Game/Arc/BD/S_Style.S_Style");
-	UMaterialParameterCollection* Style = FindObject<UMaterialParameterCollection>(nullptr, Path);
-	if (!Style) Style = LoadObject<UMaterialParameterCollection>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
-	if (Style && UKismetMaterialLibrary::GetScalarParameterValue(PP, Style, TEXT("BD")) != Want)
-	{
-		UKismetMaterialLibrary::SetScalarParameterValue(PP, Style, TEXT("BD"), Want);
 	}
 }

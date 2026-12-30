@@ -278,7 +278,9 @@ def principal():
     mat = EAL.load_asset(RACINE + "/M_ArgileBD")
     for f in fichiers:
         base.importer_perso(f, mat, RACINE)
-    EAL.save_directory(RACINE, only_if_is_dirty=False, recursive=True)
+    # les matières s'enregistrent elles-mêmes ; avec ARC_SEUL, seuls les modèles nommés sont réécrits
+    for d in [RACINE] if refaire else [RACINE + "/" + os.path.splitext(os.path.basename(f))[0] for f in fichiers]:
+        EAL.save_directory(d, only_if_is_dirty=False, recursive=True)
     unreal.log("ARC BD termine : %d modeles" % len(fichiers))
 
 

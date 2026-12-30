@@ -237,17 +237,23 @@ def importer_perso(chemin, mat, racine=RACINE):
 
 
 def principal():
-    normale = importer_normale()
-    mat = creer_materiau(normale)
-    creer_materiau_desert(normale)
+    seul = os.environ.get("ARC_SEUL")  # pour réimporter quelques modèles : "gobelin,ogre"
+    # Avec ARC_SEUL, rien d'autre ne bouge : une matière refaite pour rien peut s'abîmer.
+    garder = bool(seul) and all(EAL.does_asset_exist(RACINE + "/" + n) for n in ("M_Argile", "M_Desert"))
+    if garder:
+        mat = EAL.load_asset(RACINE + "/M_Argile")
+    else:
+        normale = importer_normale()
+        mat = creer_materiau(normale)
+        creer_materiau_desert(normale)
     with open(os.path.join(ART, "manifest.json"), encoding="utf-8") as f:
         fichiers = json.load(f)["fichiers"]
-    seul = os.environ.get("ARC_SEUL")  # pour réimporter quelques modèles : "gobelin,ogre"
     if seul:
         fichiers = [e for e in fichiers if os.path.splitext(os.path.basename(e["fichier"]))[0] in seul.split(",")]
     for e in fichiers:
         importer_perso(os.path.join(ART, *e["fichier"].split("/")), mat)
-    EAL.save_directory(RACINE, only_if_is_dirty=False, recursive=True)
+    for d in [RACINE + "/" + os.path.splitext(os.path.basename(e["fichier"]))[0] for e in fichiers] if garder else [RACINE]:
+        EAL.save_directory(d, only_if_is_dirty=False, recursive=True)
     unreal.log("ARC import termine : %d fichiers" % len(fichiers))
 
 

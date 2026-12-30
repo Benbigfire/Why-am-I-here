@@ -9,6 +9,7 @@
 #include "ArcOuestCore.h"
 #include "ArcOuestView.h"
 #include "ArcSoloCore.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -254,6 +255,7 @@ int main(int C, char** V)
 	}
 	Check(KindOf(OuestFloor) == EKind::Ouest && int(M.Quarters.size()) == ArcOuest::Quarters, "treize quartiers");
 
+	Check(std::any_of(M.Items.begin(), M.Items.end(), [](const FItem& I) { return !strcmp(I.Name, "desert_ciel"); }), "le ciel et le desert du lointain manquent");
 	// ----- Les bâtiments et les passages -----
 	std::set<std::string> Named;
 	for (size_t i = 0; i < M.Houses.size(); ++i)

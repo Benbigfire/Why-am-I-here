@@ -540,7 +540,8 @@ namespace ArcVille
 		P.Quarter(Heights, 2, 1, { 11200, 9200 }, 0);
 		P.Stream({ { 18300, 11900 }, { 16400, 12300 }, { 15200, 13500 }, { 13700, 13700 }, { 12500, 14600 }, { 11100, 14400 }, { 9900, 15400 }, { 9100, 15300 }, { 8500, 16500 }, { 8800, 18300 } }, 210);
 		Roads(P); Trails(P); Hills(P);
-		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); DigSite(P); HighLands(P); Creek(P); Farm(P); Rim(P); P.S += 5; Fill(P); // un tirage où rien ne coince (Outils/ApercuOuest, VerifPate) Land(P);
+		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); DigSite(P); HighLands(P); Creek(P); Farm(P); Rim(P); P.S += 5; Fill(P); // un tirage où rien ne coince (Outils/ApercuOuest, VerifPate)
+		Land(P);
 		P.Ox = P.Oy = 0;
 		for (const ArcPate::FResteSpot& R : ArcPate::Restes) for (int q = 0; q < ArcOuest::Quarters; ++q) if (!std::strcmp(ArcOuest::Ids[q], R.Quarter)) M.Clays.push_back({ R.Id, q, { R.X, R.Y }, R.bBig, R.Num, { R.Balls[0], R.Balls[1], R.Balls[2] } });
 		P.Bake();

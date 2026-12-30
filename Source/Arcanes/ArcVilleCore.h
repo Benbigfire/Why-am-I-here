@@ -310,7 +310,7 @@ namespace ArcVille
 					const float Px = X + (i ? P.R(-160, 160) : 0), Py = Y + (i ? P.R(-160, 160) : 0);
 					if (i && !P.Clear(Px, Py, 10, 0)) continue;
 					const bool bBall = Kind == 5 && !i && !P.I(0, 2);
-					P.Put(Kind < 4 ? "western_herbe" : bBall ? "desert_virevoltant" : "desert_rocher_1", Px, Py, P.R(0, 360), P.R(0.7f, 1.3f), bBall ? 45.f : 0.f);
+					P.Put(Kind < 4 ? "western_herbe" : bBall ? "desert_virevoltant" : "desert_rocher_1", Px, Py, P.R(0, 360), P.R(0.7f, 1.3f));
 				}
 				--Left;
 			}

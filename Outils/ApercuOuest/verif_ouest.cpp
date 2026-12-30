@@ -368,6 +368,8 @@ int main(int C, char** V)
 	if (C < 2 || !strcmp(V[1], "camera")) Solo(M, Seen);
 	Check(Seen < ArcOuest::MustAt, "la camera voit plus loin que MustAt");
 	Check(ArcOuest::MustAt < ArcOuest::LoadAt && ArcOuest::LoadAt < ArcOuest::DropAt, "distances de chargement dans le desordre");
+	Check(ArcOuest::DropAt < ArcOuest::AskAt && ArcOuest::AskAt < ArcOuest::LeaveAt, "un decor part avant ce qui est pose dessus");
+	Check(ArcOuest::AskAt - ArcOuest::MustAt >= 1800, "trop peu d'avance pour poser un quartier");
 
 	if (C > 1 && !strcmp(V[1], "camera")) { printf("camera : %d fautes\n", Bad); return Bad; }
 	// ----- Combien de quartiers à la fois -----
@@ -375,7 +377,7 @@ int main(int C, char** V)
 	for (float X = -M.Hx; X < M.Hx; X += 100) for (float Y = -M.Hx; Y < M.Hx; Y += 100)
 	{
 		if (M.At(X, Y) == ECell::Vide) continue;
-		int N = 0; for (const FQuarter& Q : M.Quarters) N += ArcOuest::Gap(Q, X, Y) < ArcOuest::LoadAt;
+		int N = 0; for (const FQuarter& Q : M.Quarters) N += ArcOuest::Gap(Q, X, Y) < ArcOuest::AskAt;
 		++Share[N]; ++Ground; Most = std::max(Most, N);
 	}
 
@@ -418,7 +420,7 @@ int main(int C, char** V)
 		std::set<std::string> Models; for (const FItem& It : M.Quarters[q].Items) Models.insert(It.Name);
 		printf("%-12s %3zu elements, %2zu modeles, %d caisses, %d camps\n", M.Quarters[q].Id, M.Quarters[q].Items.size(), Models.size(), PerCrate[int(q)], PerCamp[int(q)]);
 	}
-	printf("%zu obstacles, %zu murs ; la camera voit au plus a %.0f cm (charge des %.0f)\n", M.Posts.size(), M.Inner.size(), Seen, ArcOuest::LoadAt);
+	printf("%zu obstacles, %zu murs ; la camera voit au plus a %.0f cm (charge des %.0f)\n", M.Posts.size(), M.Inner.size(), Seen, ArcOuest::AskAt);
 	for (auto& S : Share) printf("%d quartier(s) charges sur %.0f %% du terrain\n", S.first, 100 * S.second / Ground);
 	printf("plan dessine en %.0f ms ; ", Planned);
 	printf("chemins refaits en %.1f ms, sol des elements en %.1f ms\n%d trajets, %d coinces, le plus long entre deux quartiers %.0f m ; %d fautes\n", Paths, Fire, Walks, Stuck, Long / 100, Bad);

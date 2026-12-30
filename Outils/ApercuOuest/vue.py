@@ -1,6 +1,7 @@
 """La grande carte vue par la caméra du jeu, ou de haut. Le plan vient de verif_ouest (même code que le jeu).
-python3 vue.py sortie.png X Y [calme|combat] [largeur] [qualité]    ce que voit le joueur, héros en X, Y
+python3 vue.py sortie.png X Y [calme|combat] [largeur] [qualité] [0|1]    ce que voit le joueur, héros en X, Y ; 0, 1 : caméra solo proche, large ; rien : l'ancienne
 python3 vue.py sortie.png haut [largeur] [qualité]                  toute la carte
+ARC_PLUS=dossier : d'autres modèles .glb, pas encore dans le dépôt. ARC_CAP=angle : où regarde le héros.
 Seuls les quartiers assez proches pour être chargés sont dessinés, comme en jeu."""
 import sys, os, json, math, subprocess
 ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art'); sys.path.insert(0, os.path.join(ART, 'source'))
@@ -14,7 +15,7 @@ CACHE, FV, FF, FC, MANQUE = {}, [], [], [], set()
 def charge(n):
     """sommets dans le repère du modèle importé dans Unreal (avant : +Y), en mètres"""
     if n in CACHE: return CACHE[n]
-    f = next((p for p in (os.path.join(ART, d, n + '.glb') for d in ('decor', 'personnages', 'boss')) if os.path.exists(p)), None)
+    f = next((p for p in (os.path.join(ART, d, n + '.glb') for d in ('decor', 'personnages', 'boss')) if os.path.exists(p)), None) or next((p for p in (os.path.join(os.environ.get('ARC_PLUS', ''), n + '.glb'),) if os.path.exists(p)), None)
     if not f: MANQUE.add(n); CACHE[n] = None; return None
     a = set(D.objects); bpy.ops.import_scene.gltf(filepath=f); bpy.context.view_layer.update(); V, F, C, k = [], [], [], 0
     for o in set(D.objects) - a:
@@ -31,7 +32,7 @@ def pose(n, x, y, z=0, yaw=90., sx=1, sy=1, sz=1):
     P = np.stack([P[:, 0] * ca - P[:, 1] * sa + x, P[:, 0] * sa + P[:, 1] * ca + y, P[:, 2] + z], 1)
     FV.append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FF.append(f); FC.append(col)
 hx, hy = (-4750, 0) if HAUT else (float(A[1]), float(A[2]))
-J = json.loads(subprocess.run(['/tmp/verif_ouest', 'json', str(hx), str(hy)] + (['combat'] if A[3:4] == ['combat'] else []), capture_output=True, text=True).stdout)
+J = json.loads(subprocess.run(['/tmp/verif_ouest', 'json', str(hx), str(hy)] + ([] if HAUT else [A[3] if len(A) > 3 else 'calme'] + reste[2:3]), capture_output=True, text=True).stdout)
 for i in J['toujours']:
     if not (HAUT and i[0] == 'desert_ciel'): pose(*i)
 for q in J['quartiers']:
@@ -42,7 +43,10 @@ for x, y, *nb in J['camps']:
     k = 0
     for n, c in zip(('bandit_revolver', 'bandit_fusil', 'bandit_dynamite', 'squelette'), nb):
         for _ in range(c): a = k * 1.3; pose(n, x + 180 * math.cos(a), y + 180 * math.sin(a), 0, math.degrees(a)); k += 1
-if not HAUT: pose('guerrier', hx, hy, 0, 0)
+for _, n, x, y, yaw in J['gens']:
+    if not HAUT and math.hypot(hx - x, hy - y) < 280: yaw = math.degrees(math.atan2(hy - y, hx - x))  # il se tourne vers celui qui approche
+    pose(n if charge(n) else 'bandit_revolver', x, y, 0, yaw)
+if not HAUT: pose('guerrier', hx, hy, 0, float(os.environ.get('ARC_CAP', 0)))
 if MANQUE: print('absents :', sorted(MANQUE))
 k = 0; F = []
 for v, f in zip(FV, FF): F.append(f + k); k += len(v)

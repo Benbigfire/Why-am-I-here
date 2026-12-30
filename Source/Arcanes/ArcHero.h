@@ -56,6 +56,8 @@ public:
 	// ----- Commandes locales (appelées par le PlayerController) -----
 	void SetMoveTarget(const FVector& Target);
 	void ClearMoveTarget() { bHasMoveTarget = false; }
+	/** S'arrête, tourné vers ce point : pour parler à quelqu'un. */
+	void StopFacing(const FVector& Point) { bHasMoveTarget = false; FaceTowards(Point); }
 	void SetStickMove(const FVector2D& Stick) { StickMove = Stick; }
 	void SetAim(const FVector& Point) { AimPoint = Point; bAimRay = false; }
 	/** Souris : garde aussi le rayon caméra -> curseur, pour viser le corps qu'on voit et pas le sol derrière. */

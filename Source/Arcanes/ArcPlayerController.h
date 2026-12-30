@@ -21,6 +21,8 @@ class ARCANES_API AArcPlayerController : public APlayerController
 public:
 	/** Referme la fiche de ce joueur. Faux si elle ne l'était pas. */
 	bool CloseSheet();
+	/** Quitte la conversation en cours. Faux s'il n'y en a pas. */
+	bool StopTalk();
 
 	AArcPlayerController();
 

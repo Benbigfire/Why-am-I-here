@@ -1,5 +1,5 @@
 // Cadrage de la grande carte, sans dépendance à Unreal : la vue suit le héros, plongeante comme dans la tour, et recule un peu au combat.
-// Provisoire : la caméra du jeu en solo est la fondation suivante. Une vue plus basse montrerait l'horizon : il faudrait alors charger
+// C'est la caméra « Ancienne » du menu Debug ; celle du jeu en solo est dans ArcSoloCore.h. Une vue plus basse montrerait l'horizon : il faudrait alors charger
 // les quartiers de plus loin (ArcOuestCore.h, LoadAt et MustAt).
 #pragma once
 

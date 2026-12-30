@@ -224,6 +224,7 @@ void FArcRoomView::Update(const UWorld* World, const TArray<FVector>& Heroes, fl
 
 void FArcRoomView::Follow(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds)
 {
+	if (FollowSolo(World, Heroes, DeltaSeconds)) return;
 	const float Goal = StreetFight(World);
 	Fight = bPlaced ? FMath::FInterpTo(Fight, Goal, DeltaSeconds, 1.4f) : Goal; // l'horizon se baisse en douceur quand les bandits arrivent
 	BesideLeft = IsBeside(World, Heroes) ? 3.f : BesideLeft - DeltaSeconds; // elle ne remonte pas entre deux cavaliers

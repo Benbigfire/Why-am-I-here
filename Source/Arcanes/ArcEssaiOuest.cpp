@@ -12,6 +12,7 @@
 #include "ArcOuestCore.h"
 #include "ArcPlayerController.h"
 #include "ArcSave.h"
+#include "Camera/PlayerCameraManager.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
@@ -46,6 +47,15 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		return Num;
 	};
 	const auto Go = [H](float X, float Y) { H->TeleportTo(FVector(X, Y, 150.f), FRotator::ZeroRotator); H->ClientResetMove(); };
+	// hauteur de la camera, et le heros est-il a l'image
+	const auto High = [PC]() { return PC->PlayerCameraManager ? float(PC->PlayerCameraManager->GetCameraLocation().Z) : 0.f; };
+	const auto Seen = [PC, H]()
+	{
+		int32 Wide = 0, Tall = 0;
+		FVector2D S;
+		PC->GetViewportSize(Wide, Tall);
+		return PC->ProjectWorldLocationToScreen(H->GetActorLocation(), S) && S.X > 0 && S.Y > 0 && S.X < Wide && S.Y < Tall;
+	};
 	const UArcOuest* O = UArcOuest::Get(W);
 
 	switch (Step)
@@ -71,13 +81,33 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Check(UArcSave::Read(Kept) && Kept.Floor == 1 && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Place, TEXT("quartier sauvegarde, etage de la tour garde"));
 		Photo(TEXT("1_place"));
 		for (TActorIterator<AArcCasse> It(W); It; ++It) if (In(It->GetActorLocation(), ArcOuest::Place)) { It->Break(FVector::ForwardVector); break; }
-		Next(1.0);
+		Check(Seen() && High() < 950.f, TEXT("camera solo proche"));
+		Next(0.5);
 		break;
 	case 3:
-		GM->HandleDebug(PC, TEXT("tuer"), FString(), FVector::ZeroVector);
+		GM->HandleDebug(PC, TEXT("camera"), TEXT("0"), FVector::ZeroVector);
 		Next(1.5);
 		break;
 	case 4:
+		Check(Seen() && High() > 1100.f, TEXT("l'ancienne camera est toujours la"));
+		Photo(TEXT("1_ancienne_camera"));
+		Next(0.5);
+		break;
+	case 5:
+		GM->HandleDebug(PC, TEXT("camera"), TEXT("1"), FVector::ZeroVector);
+		Go(-2520.f, -6560.f); // assez pres pour etre entendu
+		Next(4.0);
+		break;
+	case 6:
+		Check(G->Phase == EArcPhase::Fight && Seen() && High() > 1000.f, TEXT("on se bat : la camera a recule, le heros est a l'image"));
+		Photo(TEXT("1_combat"));
+		Next(0.5);
+		break;
+	case 7:
+		GM->HandleDebug(PC, TEXT("tuer"), FString(), FVector::ZeroVector);
+		Next(1.5);
+		break;
+	case 8:
 	{
 		UArcSave::Read(Kept);
 		const FArcSavedQuarter* Q = Saved(ArcOuest::Place);
@@ -86,27 +116,30 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Next(4.0);
 		break;
 	}
-	case 5:
+	case 9:
 		Check(O && O->IsUp(ArcOuest::Desert) && O->IsUp(ArcOuest::Place), TEXT("dans le passage, les deux quartiers sont la"));
 		Photo(TEXT("2_passage"));
 		Go(7500.f, -400.f);
 		Next(3.0);
 		break;
-	case 6:
+	case 10:
 		Check(O && O->IsUp(ArcOuest::Desert) && !O->IsUp(ArcOuest::Place) && !O->IsUp(ArcOuest::Camp), TEXT("au fond du desert, les deux autres sont partis"));
 		Check(CountCrates(ArcOuest::Place) == 0 && CountCrates(ArcOuest::Desert) == Planned(ArcOuest::Desert), TEXT("leurs caisses aussi"));
 		Check(UArcSave::Read(Kept) && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Desert, TEXT("le desert est sauvegarde"));
 		Photo(TEXT("3_desert"));
+		Next(0.5); // la photo se prend a la fin de l'image : reprendre tout de suite la rendait noire
+		break;
+	case 11:
 		Check(GM->SavedInWest() && GM->ResumeRun(), TEXT("reprise dans l'Ouest"));
 		Next(2.0);
 		break;
-	case 7:
+	case 12:
 		H->bGodMode = true; // un heros neuf
 		Check(AArcArena::IsOuest() && In(H->GetActorLocation(), ArcOuest::Desert) && !H->NeedsClassChoice() && !H->IsDead(), TEXT("on reprend a l'entree du desert, avec le meme heros"));
 		Go(-5000.f, -3700.f);
 		Next(4.0);
 		break;
-	case 8:
+	case 13:
 		Check(O && O->IsUp(ArcOuest::Place), TEXT("la grand-place est revenue"));
 		Check(Saved(ArcOuest::Place) && CountCrates(ArcOuest::Place) == Planned(ArcOuest::Place) && CountFoes(ArcOuest::Place) == 0, TEXT("la caisse reste brisee, les camps restent vides"));
 		Photo(TEXT("4_retour"));
@@ -115,12 +148,12 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		if (!H->IsDead()) H->Kill(nullptr);
 		Next(15.0);
 		break;
-	case 9:
+	case 14:
 		Check(!H->IsDead() && G->Phase != EArcPhase::Defeat && In(H->GetActorLocation(), ArcOuest::Place), TEXT("tombe, on se releve dans le quartier"));
 		GM->HandleDebug(PC, TEXT("etage"), FString(), FVector::ZeroVector);
 		Next(2.0);
 		break;
-	case 10:
+	case 15:
 		Check(!AArcArena::IsOuest() && G->Floor == 1 && G->Round == 0, TEXT("retour a la tour, au meme etage"));
 		Check(UArcSave::Read(Kept) && Kept.Place.IsNone() && Kept.Floor == 1 && Saved(ArcOuest::Place), TEXT("la tour est sauvegardee, l'Ouest n'est pas oublie"));
 		IFileManager::Get().Delete(*UArcSave::File());

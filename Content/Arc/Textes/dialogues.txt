@@ -1,0 +1,50 @@
+# LES DIALOGUES DU JEU
+#
+# Pour changer une phrase : la modifier ici, enregistrer, puis reparler au personnage. Pas besoin de relancer le jeu.
+#
+#   [barman] Le barman       un personnage : son nom de code entre crochets, puis le nom affiché.
+#   > bonjour                une conversation. Elle est dite une seule fois, et la partie sauvegardée s'en souvient.
+#   Une phrase.              chaque ligne est une bulle : deux ou trois bulles courtes suffisent.
+#   > suite  après sherif.bonjour     dite seulement quand on a déjà entendu « bonjour » chez le shérif.
+#   > toujours               ce qu'il répète quand il n'a plus rien de nouveau. S'il y en a plusieurs, il les dit à tour de rôle.
+#
+# Les conversations viennent dans l'ordre du fichier. Une ligne qui commence par # n'est jamais lue.
+# Noms de code : lettres sans accent, chiffres et _ . Ne pas les changer ensuite : la sauvegarde s'en sert.
+#
+# Toutes les phrases ci-dessous sont des ESSAIS, à remplacer par les vraies.
+
+[barman] Le barman
+
+> bonjour
+Tiens, une nouvelle tête.
+Le saloon est fermé aujourd'hui. Reviens me voir plus tard.
+
+> sherif  après sherif.bonjour
+Tu as parlé au shérif ?
+Il ne sourit jamais, mais il est de bon conseil.
+
+> toujours
+Fais attention aux bandits, au bout de la place.
+
+> toujours
+Le saloon est toujours fermé.
+
+
+[sherif] Le shérif
+
+> bonjour
+Halte ! Je ne te connais pas.
+Tu peux te promener ici, si tu restes tranquille.
+
+> toujours
+Je garde un œil sur toi.
+
+
+[mineur] Le mineur
+
+> bonjour
+Bonjour. Tu n'aurais pas vu ma pioche ?
+Je l'avais posée là, près des chariots.
+
+> toujours
+Elle finira bien par revenir, cette pioche.

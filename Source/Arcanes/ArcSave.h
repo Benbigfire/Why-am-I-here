@@ -58,6 +58,10 @@ struct FArcSavedRun
 	/** Quartier où l'on reprend. Vide : dans la tour. Floor reste l'étage où la tour reprendrait. */
 	UPROPERTY() FName Place;
 	UPROPERTY() TArray<FArcSavedQuarter> Quarters;
+
+	// ----- Les dialogues -----
+	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */
+	UPROPERTY() TArray<FName> Heard;
 };
 
 UCLASS()

@@ -9,10 +9,13 @@
 #include "ArcHero.h"
 #include "ArcJeuCore.h"
 #include "ArcMapCore.h"
+#include "ArcModel.h"
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
+#include "ArcParole.h"
 #include "ArcRelics.h"
 #include "ArcTypes.h"
+#include "Engine/StreamableManager.h"
 #include "EngineUtils.h"
 
 namespace
@@ -72,6 +75,9 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 		H->ClientResetMove();
 		if (UArcOuest* O = UArcOuest::Get(GetWorld())) O->Settle(H->GetActorLocation());
 	}
+	WestModels.Reset();
+	for (const TCHAR* Name : { TEXT("bandit_revolver"), TEXT("bandit_fusil"), TEXT("bandit_dynamite"), TEXT("squelette") }) WestModels.Add(UArcModel::Preload(Name));
+	for (const ArcMap::FFolk& F : AArcArena::Plan().Folks) WestModels.Add(UArcModel::Preload(ANSI_TO_TCHAR(F.Model)));
 	StreamOuest(WestHome(0), true);
 	G->MulticastAnnounce(UArcOuest::QuarterName(WestQuarter), TEXT("Terrain d'essai de la grande carte : allez où vous voulez"), AArcArena::Theme(G->Floor).Flame);
 	bWestDirty = bWestTell = true;
@@ -97,6 +103,7 @@ void AArcGameMode::UpdateOuest(float DeltaSeconds)
 		H->Revive(ReturnPoint(H->PlayerSlot, H));
 		RespawnAt.Remove(C);
 		if (UArcOuest* O = UArcOuest::Get(GetWorld())) O->Settle(H->GetActorLocation());
+		StreamOuest(H->GetActorLocation(), true); // les camps sont déjà là quand il ouvre les yeux
 	}
 	if (Up == 0) return;
 	Mid /= Up;
@@ -156,6 +163,24 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 	}
 
+	// ----- Les gens à qui parler -----
+	for (int32 i = 0; i < int32(M.Folks.size()); ++i)
+	{
+		const ArcMap::FFolk& F = M.Folks[i];
+		const float D = Away(F.P, At);
+		const TWeakObjectPtr<AArcHabitant>* Have = WestFolks.Find(i);
+		if (Have && D > ArcOuest::DropAt)
+		{
+			if (Have->IsValid()) (*Have)->Destroy();
+			WestFolks.Remove(i);
+		}
+		else if (!Have && D < ArcOuest::LoadAt && Left > 0)
+		{
+			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), FVector(F.P.X, F.P.Y, 0.f), F.Yaw));
+			--Left;
+		}
+	}
+
 	// ----- Les camps -----
 	for (int32 k = WestCamps.Num() - 1; k >= 0; --k)
 	{
@@ -169,7 +194,17 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 			C.bLost |= F == nullptr; // disparu sans qu'on l'ait vu mourir (menu Debug) : le camp n'est pas nettoyé
 			C.Foes.RemoveAt(i);
 		}
-		if (C.Foes.Num() == 0)
+		if (C.ToCome.Num() > 0 && bNear)
+		{
+			// la suite du camp, quand les modèles sont là, et jamais en même temps que des caisses
+			if (Left == PerTick && !WestModels.ContainsByPredicate([](const TSharedPtr<FStreamableHandle>& H) { return H.IsValid() && !H->HasLoadCompleted(); }))
+			{
+				AddFoe(C);
+				Left = 0;
+			}
+			continue;
+		}
+		if (C.Foes.Num() == 0 && C.ToCome.Num() == 0)
 		{
 			if (!C.bLost) CampCleared(P);
 			WestCamps.RemoveAt(k);
@@ -185,22 +220,28 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 	{
 		const ArcMap::FCamp& P = M.Camps[k];
 		if (Away(P.P, At) > ArcOuest::LoadAt || WestCamps.ContainsByPredicate([k](const FArcWestCamp& C) { return C.Camp == k; }) || WestMemory(P.Quarter).Cleared.Contains(P.Id)) continue;
-		TArray<EArcMonsterKind> Kinds;
+		FArcWestCamp C;
+		C.Camp = k;
+		TArray<EArcMonsterKind>& Kinds = C.ToCome;
 		for (int32 i = 0; i < P.Revolvers; ++i) Kinds.Add(EArcMonsterKind::BanditRevolver);
 		for (int32 i = 0; i < P.Rifles; ++i) Kinds.Add(EArcMonsterKind::BanditFusil);
 		for (int32 i = 0; i < P.Bombers; ++i) Kinds.Add(EArcMonsterKind::BanditDynamite);
 		for (int32 i = 0; i < P.Bones; ++i) Kinds.Add(EArcMonsterKind::Squelette);
-		FArcWestCamp C;
-		C.Camp = k;
-		for (int32 i = 0; i < Kinds.Num(); ++i)
-		{
-			const FVector Round = FRotator(0.f, i * 360.f / Kinds.Num(), 0.f).Vector() * 190.f;
-			const FVector Spot = AArcArena::Safe(FVector(P.P.X, P.P.Y, 0.f) + Round, AArcMonster::Def(Kinds[i]).Radius);
-			if (AArcMonster* F = AArcMonster::SpawnMonster(W, Kinds[i], Spot, HealthScale(), DamageScale(), ArcPack::EMood::Distrait)) C.Foes.Add(F);
-		}
-		if (C.Foes.Num() > 0) WestCamps.Add(MoveTemp(C));
+		C.Size = Kinds.Num();
+		while (bAll && C.ToCome.Num() > 0) AddFoe(C);
+		if (C.Size > 0) WestCamps.Add(MoveTemp(C));
 		if (!bAll) break; // un camp à la fois
 	}
+}
+
+void AArcGameMode::AddFoe(FArcWestCamp& C)
+{
+	const ArcMap::FCamp& P = AArcArena::Plan().Camps[C.Camp];
+	const EArcMonsterKind Kind = C.ToCome.Pop();
+	const FVector Round = FRotator(0.f, C.ToCome.Num() * 360.f / FMath::Max(1, C.Size), 0.f).Vector() * 190.f;
+	const FVector Spot = AArcArena::Safe(FVector(P.P.X, P.P.Y, 0.f) + Round, AArcMonster::Def(Kind).Radius);
+	if (AArcMonster* F = AArcMonster::SpawnMonster(GetWorld(), Kind, Spot, HealthScale(), DamageScale(), ArcPack::EMood::Distrait)) C.Foes.Add(F);
+	else C.bLost = true; // pas nettoyé pour autant
 }
 
 void AArcGameMode::NoteCrates()
@@ -230,6 +271,15 @@ void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 	if (AArcGameState* G = GS()) G->MulticastFeed(TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
 }
 
+void AArcGameMode::Hear(FName Talk)
+{
+	if (Heard.Contains(Talk)) return;
+	Heard.Add(Talk);
+	if (!AArcArena::IsOuest()) return; // ailleurs, ce sera écrit au prochain étage
+	bWestDirty = true;
+	WestSaveAt = 0.0;
+}
+
 void AArcGameMode::ForgetCamps()
 {
 	for (const FArcWestCamp& C : WestCamps) for (const TWeakObjectPtr<AArcMonster>& F : C.Foes) if (F.IsValid() && !F->IsDead()) F->Destroy();
@@ -242,6 +292,9 @@ void AArcGameMode::ClearOuest()
 	NoteCrates(); // la dernière brisée aussi
 	for (const TPair<int32, TWeakObjectPtr<AArcCasse>>& C : WestCrates) if (C.Value.IsValid()) C.Value->Destroy();
 	WestCrates.Reset();
+	for (const TPair<int32, TWeakObjectPtr<AArcHabitant>>& F : WestFolks) if (F.Value.IsValid()) F.Value->Destroy();
+	WestFolks.Reset();
 	ForgetCamps();
+	WestModels.Reset();
 	WestQuarter = INDEX_NONE;
 }

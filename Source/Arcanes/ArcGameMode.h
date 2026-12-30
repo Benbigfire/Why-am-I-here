@@ -38,6 +38,12 @@ public:
 	int32 SavedFloor() const { return IsSolo() ? KeptFloor : 0; }
 	/** Elle reprendrait sur la grande carte, pas dans la tour. */
 	bool SavedInWest() const { return SavedFloor() > 0 && bKeptWest; }
+	/** Conversations déjà entendues dans cette partie (ArcParole.h). */
+	bool HasHeard(FName Talk) const { return Heard.Contains(Talk); }
+	/** Celle-ci l'est : la partie s'en souvient, et se sauvegarde si l'on est sur la grande carte. */
+	void Hear(FName Talk);
+	/** Un seul joueur, hors ligne : la seule partie qui se sauvegarde, et la seule où l'on parle aux gens. */
+	bool IsSolo() const;
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
 private:
@@ -55,8 +61,6 @@ private:
 	void Defeat();
 	/** Nouvelle partie, ou From : celle qu'on reprend. */
 	void ResetRun(const FArcSavedRun* From = nullptr);
-	/** Un seul joueur, hors ligne : la seule partie qui se sauvegarde. */
-	bool IsSolo() const;
 	/** Au début d'un étage de la tour, dès que le héros est prêt. */
 	void AutoSave();
 	/** Écrit la partie telle qu'elle est. Faux : pas maintenant (un choix est ouvert, le héros est tombé, ou ce n'est pas du solo). */
@@ -127,6 +131,9 @@ private:
 	/** Retient les caisses qui viennent d'être brisées. */
 	void NoteCrates();
 	void CampCleared(const ArcMap::FCamp& Camp);
+	struct FArcWestCamp;
+	/** Le suivant de ce camp apparaît. */
+	void AddFoe(FArcWestCamp& Camp);
 	void ForgetCamps();
 	/** En partant : à appeler avant que les caisses et les ennemis soient enlevés. */
 	void ClearOuest();
@@ -181,11 +188,16 @@ private:
 	{
 		int32 Camp = 0; // sa place dans FMap::Camps
 		TArray<TWeakObjectPtr<AArcMonster>> Foes;
+		TArray<EArcMonsterKind> ToCome; // pas encore apparus : un seul à la fois, cinq d'un coup se voyaient (50 ms)
+		int32 Size = 0;
 		bool bLost = false;
 	};
 	TArray<FArcWestCamp> WestCamps;
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
+	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
+	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks
+	TArray<FName> Heard; // aussi quand on est dans la tour
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
 	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros
 	bool bWestDirty = false;           // quelque chose à sauvegarder

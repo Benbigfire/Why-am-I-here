@@ -1,12 +1,13 @@
 // Vérifie la grande carte de l'Ouest sans Unreal, et l'écrit en JSON pour l'aperçu.
 //   g++ -O2 -std=c++17 -I../../Source/Arcanes verif_ouest.cpp ../../Source/Arcanes/ArcMapCore.cpp ../../Source/Arcanes/ArcElementsCore.cpp -o /tmp/verif_ouest
 //   /tmp/verif_ouest                      vérifie tout
-//   /tmp/verif_ouest json X Y [combat]    écrit la carte et la caméra du jeu pour un héros en X, Y
+//   /tmp/verif_ouest json X Y calme|combat [0|1]    écrit la carte et la caméra pour un héros en X, Y ; 0, 1 : caméra solo proche, large
 #include "ArcCasseCore.h"
 #include "ArcElementsCore.h"
 #include "ArcMapCore.h"
 #include "ArcOuestCore.h"
 #include "ArcOuestView.h"
+#include "ArcSoloCore.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -58,26 +59,138 @@ static void Linked(const FMap& M, float R)
 	Check(Seen == Total, "rayon " + std::to_string(int(R)) + " : " + std::to_string(Total - Seen) + " cases sans issue" + Where);
 }
 
-static void Json(const FMap& M, FPt H, float Fight)
+/** Le plus loin du héros que cette image montre au sol. */
+static float Sees(const ArcCouchFrame::FPoint& H, const ArcCouchFrame::FFrame& F, float Aspect, float Pitch, float Step)
+{
+	float Best = 0, SX, SY;
+	for (float A = 0; A < 6.28f; A += Step) for (float D = 9000; D > Best; D -= 25)
+	{
+		const ArcCouchFrame::FPoint P{ H.X + D * std::cos(A), H.Y + D * std::sin(A), 0 };
+		if (P.X < F.Center.X - F.Dist * std::cos(ArcCouchFrame::Rad(Pitch)) + 50) continue; // derrière la caméra
+		ArcCouchFrame::ToScreen(P, F, Aspect, SX, SY, { Pitch, 0 });
+		if (std::fabs(SX) < 1 && std::fabs(SY) < 1) Best = D;
+	}
+	return Best;
+}
+
+/** Quelque chose est-il entre la caméra et ce point ? */
+static bool Hidden(const FMap& M, const ArcCouchFrame::FPoint& P, const ArcCouchFrame::FPoint& Eye)
+{
+	const float Dx = Eye.X - P.X, Dy = Eye.Y - P.Y, L2 = Dx * Dx + Dy * Dy;
+	for (const FPost& O : M.Posts)
+	{
+		const float T = ((O.X - P.X) * Dx + (O.Y - P.Y) * Dy) / L2;
+		if (T > 0 && T < 1 && std::hypot(P.X + Dx * T - O.X, P.Y + Dy * T - O.Y) < O.R * 0.85f && P.Z + (Eye.Z - P.Z) * T < O.H) return true;
+	}
+	for (const FWall& W : M.Inner)
+	{
+		const float Ex = W.B.X - W.A.X, Ey = W.B.Y - W.A.Y, C = Dx * Ey - Dy * Ex;
+		if (std::fabs(C) < 1e-3f) continue;
+		const float T = ((W.A.X - P.X) * Ey - (W.A.Y - P.Y) * Ex) / C, U = ((W.A.X - P.X) * Dy - (W.A.Y - P.Y) * Dx) / C;
+		if (T > 0 && T < 1 && U > 0 && U < 1 && P.Z + (Eye.Z - P.Z) * T < std::min(W.H, 200.f)) return true;
+	}
+	return false;
+}
+static ArcCouchFrame::FPoint EyeOf(const ArcCouchFrame::FFrame& F, float Pitch) { const float A = ArcCouchFrame::Rad(Pitch); return { F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist }; }
+
+/** La caméra solo (ArcSoloCore.h) : des promenades et des combats au hasard. */
+static void Solo(const FMap& M, float& Seen)
+{
+	FMap Spare; ArcOuest::FPlanner Dice{ Spare };
+	float Jolt = 0, Turn = 0, Below = 1e9f, Far = 0; long Shown = 0, Asked = 0;
+	for (const ArcSolo::FLens& Lens : { ArcSolo::Close, ArcSolo::Wide }) for (float Aspect : { 4.f / 3, 1.6f, 16.f / 9, 2.39f }) for (int Run = 0; Run < 12; ++Run)
+	{
+		ArcSolo::FView V; ArcCouchFrame::FPoint H{ 0, 0, 0 }; std::vector<ArcCouchFrame::FPoint> Foes;
+		float Down = 0, VX = 0, VY = 0, Dir = 0, Speed = 0, Until = 0, Swap = 0, Pitch = 0, Was = 0; bool bFight = false;
+		ArcCouchFrame::FFrame Last{}, Before{};
+		const float Dt = Run % 3 == 0 ? 1.f / 30 : Run % 3 == 1 ? 1.f / 60 : 1.f / 120;
+		int k = 0;
+		for (float T = 0; T < 60; T += Dt, ++k)
+		{
+			if (T >= Until) { Until = T + Dice.R(0.15f, 2.5f); Dir = Dice.R(0, 6.28f); Speed = Dice.F() < 0.2f ? 0 : Dice.F() < 0.15f ? 1500 : 600; if (Speed > 1000) Until = T + 0.3f; }
+			if (T >= Swap) { Swap = T + Dice.R(2, 9); bFight = !bFight; Foes.clear(); if (bFight) for (int n = Dice.I(1, 7); n > 0; --n) Foes.push_back({ H.X + Dice.R(-2400, 2400), H.Y + Dice.R(-2400, 2400), 0 }); }
+			Down = !bFight && VX < -540 ? Down + Dt : 0;
+			const float Grip = 1 - std::exp(-12 * Dt);
+			VX += (std::cos(Dir) * Speed - VX) * Grip; VY += (std::sin(Dir) * Speed - VY) * Grip;
+			H.X += VX * Dt; H.Y += VY * Dt;
+			const ArcCouchFrame::FFrame F = V.Step(H, VX, VY, Foes.data(), int(Foes.size()), bFight, Aspect, Lens, Dt, Pitch);
+			for (int c = 0; c < 4; ++c)
+			{
+				float SX, SY; ArcCouchFrame::ToScreen({ H.X, H.Y + (c & 1 ? 60.f : -60.f), c & 2 ? 200.f : 0.f }, F, Aspect, SX, SY, { Pitch, 0 });
+				Check(std::fabs(SX) < 0.98f && SY < 0.86f && SY > -0.86f, "camera solo : heros hors de l'image");
+			}
+			if (bFight && T > Swap - 1.f) for (const auto& P : Foes) if (std::hypot(P.X - H.X, P.Y - H.Y) < 1300) { float SX, SY; ArcCouchFrame::ToScreen(P, F, Aspect, SX, SY, { Pitch, 0 }); ++Asked; Shown += std::fabs(SX) < 1 && std::fabs(SY) < 1; }
+			if (k > 2)
+			{
+				// à-coups : le changement de vitesse de l'œil d'une image à l'autre, hors ruées
+				const auto A = EyeOf(Before, Was), B = EyeOf(Last, Was), C = EyeOf(F, Was);
+				if (std::hypot(VX, VY) < 700) Jolt = std::max(Jolt, std::hypot(C.X - 2 * B.X + A.X, C.Y - 2 * B.Y + A.Y) / Dt);
+				Turn = std::max(Turn, std::fabs(Pitch - Was) / Dt);
+			}
+			Before = Last; Last = F; Was = Pitch;
+			if (k % 40 == 0) Far = std::max(Far, Sees(H, F, Aspect, Pitch, 0.05f));
+			if (Down > 1.2f && V.Fight.At < 0.05f)
+			{
+				float D = 0, SX, SY = 0; while (SY > -0.84f && D < 3000) { D += 10; ArcCouchFrame::ToScreen({ H.X - D, H.Y, 0 }, F, Aspect, SX, SY, { Pitch, 0 }); }
+				Below = std::min(Below, D);
+			}
+		}
+	}
+	Check(Jolt < 900, "camera solo : a-coups");
+	Seen = std::max(Seen, Far);
+	// le même mouvement à 30 et à 120 images par seconde
+	{
+		ArcSolo::FView A, B; float P; ArcCouchFrame::FFrame FA{}, FB{};
+		for (int k = 1; k <= 240; ++k) { const float T = k / 120.f; FB = B.Step({ 600 * T, 0, 0 }, 600, 0, nullptr, 0, T > 1, 1.6f, ArcSolo::Close, 1 / 120.f, P); if (k % 4 == 0) FA = A.Step({ 600 * T, 0, 0 }, 600, 0, nullptr, 0, T > 1, 1.6f, ArcSolo::Close, 1 / 30.f, P); }
+		Check(std::hypot(FA.Center.X - FB.Center.X, FA.Dist - FB.Dist) < 60, "camera solo : change avec le nombre d'images par seconde");
+	}
+	// derrière un obstacle : le torse du héros, à chaque place libre, en promenade
+	int Free = 0, Behind[3] = {}; std::string Where;
+	for (float X = -M.Hx; X < M.Hx; X += 50) for (float Y = -M.Hx; Y < M.Hx; Y += 50)
+	{
+		if (!M.Free(X, Y, 45)) continue;
+		++Free;
+		const ArcCouchFrame::FPoint H{ X, Y, 0 };
+		int n = 0;
+		for (const ArcSolo::FLens& Lens : { ArcSolo::Close, ArcSolo::Wide })
+		{
+			ArcSolo::FView V; float Pitch; const auto F = V.Step(H, 0, 0, nullptr, 0, false, 1.6f, Lens, 0.01f, Pitch);
+			Behind[n++] += Hidden(M, { X, Y, 110 }, EyeOf(F, Pitch));
+		}
+		Behind[2] += Hidden(M, { X, Y, 110 }, EyeOf(ArcOuest::Frame(&H, 1, 1.6f, 0), ArcCouchFrame::PitchDeg));
+	}
+	printf("camera solo : voit au plus a %.0f cm ; %.0f cm libres sous le heros quand il descend, au-dessus des sorts ; %.0f %% des ennemis a moins de 13 m a l'image ; a-coup %.0f cm/s, angle %.1f degres/s\n", Far, Below, 100.f * Shown / std::max(1L, Asked), Jolt, Turn);
+	printf("torse du heros cache : proche %.2f %%, large %.2f %%, ancienne %.2f %% des places\n", 100.f * Behind[0] / Free, 100.f * Behind[1] / Free, 100.f * Behind[2] / Free);
+}
+
+static void Json(const FMap& M, FPt H, float Fight, int Lens)
 {
 	const ArcCouchFrame::FPoint Me{ H.X, H.Y, 0 };
-	const ArcCouchFrame::FFrame F = ArcOuest::Frame(&Me, 1, 16.f / 9, Fight);
-	const float A = ArcCouchFrame::Rad(ArcCouchFrame::PitchDeg);
+	ArcCouchFrame::FFrame F = ArcOuest::Frame(&Me, 1, 16.f / 9, Fight); float Pitch = ArcCouchFrame::PitchDeg;
+	if (Lens >= 0)
+	{
+		// après dix secondes sur place, tournée vers le camp le plus proche au combat
+		std::vector<ArcCouchFrame::FPoint> Foes; ArcSolo::FView View;
+		if (Fight > 0) for (const FCamp& K : M.Camps) if (std::hypot(K.P.X - H.X, K.P.Y - H.Y) < 2600) for (int k = 0; k < 4; ++k) Foes.push_back({ K.P.X + 180 * std::cos(k * 1.3f), K.P.Y + 180 * std::sin(k * 1.3f), 0 });
+		for (int k = 0; k < 600; ++k) F = View.Step(Me, 0, 0, Foes.data(), int(Foes.size()), Fight > 0, 16.f / 9, Lens ? ArcSolo::Wide : ArcSolo::Close, 1 / 60.f, Pitch);
+	}
+	const float A = ArcCouchFrame::Rad(Pitch);
 	auto Items = [](const std::vector<FItem>& L) { for (size_t i = 0; i < L.size(); ++i) printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f]", i ? ",\n" : "", L[i].Name, L[i].X, L[i].Y, L[i].Z, L[i].Yaw, L[i].SX, L[i].SY, L[i].SZ); };
 	printf("{\"toujours\":["); Items(M.Items); printf("],\n\"quartiers\":[");
 	for (size_t q = 0; q < M.Quarters.size(); ++q) { printf("%s{\"nom\":\"%s\",\"dist\":%.0f,\"items\":[", q ? ",\n" : "", M.Quarters[q].Id, ArcOuest::Gap(M.Quarters[q], H.X, H.Y)); Items(M.Quarters[q].Items); printf("]}"); }
 	printf("],\n\"caisses\":["); for (size_t i = 0; i < M.Stashes.size(); ++i) printf("%s[\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", ArcCasse::Of(M.Stashes[i].Kind).Name, M.Stashes[i].P.X, M.Stashes[i].P.Y, M.Stashes[i].Yaw);
 	printf("],\n\"camps\":["); for (size_t i = 0; i < M.Camps.size(); ++i) printf("%s[%.0f,%.0f,%d,%d,%d,%d]", i ? "," : "", M.Camps[i].P.X, M.Camps[i].P.Y, M.Camps[i].Revolvers, M.Camps[i].Rifles, M.Camps[i].Bombers, M.Camps[i].Bones);
+	printf("],\n\"gens\":["); for (size_t i = 0; i < M.Folks.size(); ++i) printf("%s[\"%s\",\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", M.Folks[i].Id, M.Folks[i].Model, M.Folks[i].P.X, M.Folks[i].P.Y, M.Folks[i].Yaw);
 	printf("],\n\"sols\":["); for (size_t i = 0; i < M.Ground.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Ground[i].X0, M.Ground[i].X1, M.Ground[i].Y0, M.Ground[i].Y1);
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
-	printf("],\n\"angle\":%.1f,\"oeil\":[%.1f,%.1f,%.1f]}\n", ArcCouchFrame::PitchDeg, F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist);
+	printf("],\n\"angle\":%.1f,\"oeil\":[%.1f,%.1f,%.1f]}\n", Pitch, F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist);
 }
 
 int main(int C, char** V)
 {
 	FMap M; Generate(M, 1, OuestFloor);
-	if (C > 3 && !strcmp(V[1], "json")) { Json(M, { float(atof(V[2])), float(atof(V[3])) }, C > 4 ? 1.f : 0.f); return 0; }
+	if (C > 3 && !strcmp(V[1], "json")) { Json(M, { float(atof(V[2])), float(atof(V[3])) }, C > 4 && !strcmp(V[4], "combat") ? 1.f : 0.f, C > 5 ? atoi(V[5]) : -1); return 0; }
 	{
 		FMap Other; Generate(Other, 987, OuestFloor);
 		Check(Other.Posts.size() == M.Posts.size() && Other.Stashes.size() == M.Stashes.size(), "la carte change avec la graine");
@@ -102,6 +215,16 @@ int main(int C, char** V)
 		Check(ArcOuest::Gap(M.Quarters[K.Quarter].Box, K.P.X, K.P.Y) <= 0, "camp hors de son quartier" + At(K.P));
 		for (const FStash& S : M.Stashes) Check(std::hypot(S.P.X - K.P.X, S.P.Y - K.P.Y) > 480, "camp qui casserait une caisse en flanant" + At(K.P));
 		for (const FQuarter& Q : M.Quarters) Check(std::hypot(Q.In.X - K.P.X, Q.In.Y - K.P.Y) > 1500, "camp pres d'une arrivee" + At(K.P));
+	}
+	std::set<std::string> People;
+	for (const FFolk& P : M.Folks)
+	{
+		Check(People.insert(P.Id).second, "habitant en double");
+		Check(ArcOuest::Gap(M.Quarters[P.Quarter].Box, P.P.X, P.P.Y) <= 0, "habitant hors de son quartier" + At(P.P));
+		int Round = 0; for (int k = 0; k < 24; ++k) Round += M.Free(P.P.X + 150 * std::cos(k * 0.2618f), P.P.Y + 150 * std::sin(k * 0.2618f), 45);
+		Check(Round == 24, "on ne fait pas le tour d'un habitant" + At(P.P));
+		for (const FStash& S : M.Stashes) Check(std::hypot(S.P.X - P.P.X, S.P.Y - P.P.Y) > 300, "habitant contre une caisse" + At(P.P));
+		for (const FCamp& K : M.Camps) Check(std::hypot(K.P.X - P.P.X, K.P.Y - P.P.Y) > 2000, "habitant trop pres d'un camp" + At(P.P));
 	}
 	for (const FQuarter& Q : M.Quarters) { Check(M.Free(Q.In.X, Q.In.Y, 170), "arrivee encombree" + At(Q.In)); Check(ArcOuest::Gap(Q.Box, Q.In.X, Q.In.Y) <= 0, "arrivee hors du quartier"); }
 
@@ -145,6 +268,7 @@ int main(int C, char** V)
 			if (std::fabs(SX) < 1 && std::fabs(SY) < 1 && P.X > F.Center.X - F.Dist * 0.84f) Seen = std::max(Seen, D);
 		}
 	}
+	Solo(M, Seen);
 	Check(Seen < ArcOuest::MustAt, "la camera voit plus loin que MustAt");
 	Check(ArcOuest::MustAt < ArcOuest::LoadAt && ArcOuest::LoadAt < ArcOuest::DropAt, "distances de chargement dans le desordre");
 

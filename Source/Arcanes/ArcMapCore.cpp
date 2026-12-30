@@ -1149,7 +1149,7 @@ namespace ArcMap
 
 	bool FMap::Aboard(float X, float Y) const
 	{
-		return (std::abs(X) <= Hx && std::abs(Y) <= Hy) || (bQuay && X > 0 && X <= Hx + ArcTrain::QuayDeep && std::abs(Y - QuayY) <= ArcTrain::QuayHalf);
+		return (std::abs(X) <= Hx && std::abs(Y) <= Hy) || (bQuay && X >= Hx && X <= Hx + ArcTrain::QuayDeep && std::abs(Y - QuayY) <= ArcTrain::QuayHalf);
 	}
 
 	bool FMap::Solid(float X, float Y, float Z) const
@@ -1315,11 +1315,13 @@ namespace ArcMap
 		M.Rim.push_back({ { -HalfWide - WallT, 0 }, 0, 60, 2 * HalfLong + 4 * WallT, 0, 0, false }); // du côté du fond, elle s'ouvre en gare : ArcArena la pose par morceaux
 		for (int s = -1; s <= 1; s += 2)
 		{
-			M.Rim.push_back({ { 0, s * (HalfLong + WallT) }, 90, 60, 2 * HalfWide + 4 * WallT, 0, 0, false });
+			M.Rim.push_back({ { 0, s * (HalfLong + WallT) }, 90, 60, 2 * HalfWide, 0, 0, false }); // sans déborder sur le quai
 		}
 		M.Posts.push_back({ VaultX, VaultY, VaultR, 100 }); // le coffre-fort : on tire par-dessus
 		M.Posts.push_back({ -400, Rear(1) + 90, 60, 100 }); // une caisse de dynamite à la queue du train
 		M.Posts.push_back({ LeverX, LeverY, 40, 90 });      // le levier du poste de conduite
+
+		for (int i = 0; i < NumCabins; ++i) for (float S : { -CabinOff, CabinOff }) M.Posts.push_back({ CabinX, CabinY(i) + S, CabinR, CabinHigh });
 
 		const FPt In{ 0, Rear(1) + 420 }, Loot{ -60, VaultY + 260 };
 		for (FPt& P : M.Enter) P = In;

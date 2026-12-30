@@ -134,6 +134,23 @@ namespace ArcRide
 		else { L.Up = L.In = Smooth(O); L.Lob += 28.f * 4.f * O * (1.f - O); }
 		return L;
 	}
+	// ----- Dans la voiture des voyageurs -----
+	constexpr float WindowWalk = 1.1f;   // du rideau à la fenêtre
+	constexpr float WindowSoon = 1500.f; // un héros à moins de cela : il va sortir
+	constexpr float WindowLong = 12.f;   // si personne ne vient, il sort quand même
+	/** Du rideau à la fenêtre. Walk : la part du chemin ; Step : la part de la marche sur la banquette. */
+	struct FStep { float Walk, Step; };
+	inline FStep ToWindow(float T) { const float K = Sat(T / WindowWalk); return { K, Ramp(K, 0.62f, 0.85f) }; }
+	/** De la banquette au bord du toit : dehors d'abord, en passant l'appui, puis vers le haut. Out et Rise de 0 à 1 ; Lob : en plus, en cm. */
+	struct FOut { float Out, Rise, Lob; };
+	inline FOut FromWindow(float T) { const float K = Sat(T / High.Fly); return { Ramp(K, 0.05f, 0.7f), Ramp(K, 0.4f, 1.f), 45.f * Ramp(K, 0.f, 0.25f) * (1.f - Ramp(K, 0.45f, 0.9f)) }; }
+
+	// ----- Par la porte d'une cabine -----
+	constexpr float CabinUp = 0.55f, CabinLook = 0.3f, CabinTime = 1.6f; // il monte, regarde, puis sort
+	/** Up : de l'intérieur du wagon au plancher de la cabine ; Out : de là au toit, devant la porte. */
+	struct FCabin { float Up, Out; };
+	inline FCabin FromCabin(float T) { return { Ramp(T, 0.f, CabinUp), Sat((T - CabinUp - CabinLook) / (CabinTime - CabinUp - CabinLook)) }; }
+
 	/** Suspendu au bord : c'est le moment de l'en faire tomber. */
 	inline bool Hangs(float T, bool bHigh) { return bHigh && T > High.Fly * 0.9f && T < High.Fly + High.Hold + High.Over * 0.5f; }
 }

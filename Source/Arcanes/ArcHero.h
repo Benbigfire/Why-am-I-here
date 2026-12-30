@@ -16,6 +16,22 @@ class UStaticMeshComponent;
 class UArcRelicBag;
 class UArcNecro;
 
+/** Un saut hors du train (ArcChuteCore.h). */
+USTRUCT()
+struct FArcPlongeon
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	double At = 0.0;         // heure du départ ; 0 : jamais
+
+	UPROPERTY()
+	FVector2D Side = FVector2D::ZeroVector; // vers l'extérieur
+
+	UPROPERTY()
+	float Floor = 0.f;       // le sol où il tombe : plus bas au-dessus du canyon
+};
+
 UCLASS()
 class ARCANES_API AArcHero : public AArcCharacterBase
 {
@@ -79,6 +95,9 @@ public:
 	void TryDodge();
 	/** Saut en cours, sur chaque machine. On peut attaquer et lancer un sort en l'air : le saut n'annule rien. */
 	bool IsJumping() const { return bJump; }
+	virtual bool IsOverboard() const override;
+	/** Saute du train s'il est au bord et pousse vers le vide (joueur local). Faux : rien ne se passe. */
+	bool JumpOff(const FVector& Dir);
 	/** Avancement du saut, 0 à 1 (0,5 : au sommet). */
 	float GetJumpAlpha() const;
 	/** Change à chaque nouveau saut. */
@@ -250,6 +269,12 @@ private:
 	void OnRep_Jump();
 
 	void StartJump(const FVector& Dir, float Dist);
+	UFUNCTION(Server, Reliable)
+	void ServerJumpOff(FArcPlongeon Jump);
+	/** Un saut possible depuis ici ? */
+	bool PlanJumpOff(const FVector& Dir, FArcPlongeon& Out) const;
+	void TickOverboard();
+	void EndOverboard();
 	void EndJump();
 
 	UFUNCTION(Server, Reliable)
@@ -381,6 +406,13 @@ private:
 	/** Pour que les autres joueurs voient le saut. */
 	UPROPERTY(ReplicatedUsing = OnRep_Jump)
 	uint8 JumpCounter = 0;
+
+	/** Le dernier saut hors du train ; chaque machine en déduit la même chute. */
+	UPROPERTY(Replicated)
+	FArcPlongeon Plongeon;
+	bool bOff = false;      // la chute est montrée en ce moment
+	bool bOffLanded = false, bOffHidden = false;
+	double OffDist = 0.0;   // la distance du train au moment du saut
 
 	FArcKit Kit;
 	bool bBare = false;     // au saloon : les armes sont à l'entrée, les poings remplacent les sorts

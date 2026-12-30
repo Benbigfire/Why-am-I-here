@@ -37,8 +37,9 @@ namespace
 		for (const FVector& P : Heroes) Mid += P.Y / Heroes.Num();
 		for (TActorIterator<AArcCharacterBase> It(World); It; ++It)
 		{
-			if (It->IsDead() || !It->IsOutboard()) continue;
 			const FVector L = It->GetActorLocation();
+			if (It->IsOverboard() && L.X < 0.0) return true; // un héros saute de ce côté : on le voit tomber
+			if (It->IsDead() || !It->IsOutboard()) continue;
 			if (L.X < -ArcTrain::HalfWide - 100.f && FMath::Abs(L.Y - Mid) < 2000.0) return true;
 		}
 		return false;
@@ -60,7 +61,7 @@ FVector2D FArcRoomView::StickToWorld(const FVector2D& S)
 	return FVector2D(S.X * C + S.Y * N, S.Y * C - S.X * N);
 }
 
-FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Heroes, float InFight, float InBeside)
+FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Heroes, float InFight, float InBeside, float InQuay)
 {
 	FArcRoomView V;
 	if (Heroes.Num() == 0) return V;
@@ -132,6 +133,15 @@ FArcRoomView FArcRoomView::Frame(const UWorld* World, const TArray<FVector>& Her
 	Pts.Reset();
 	for (const FVector& P : Heroes) Pts.Add({ float(P.X), float(P.Y), AArcArena::FloorHeight(P) });
 	F = ArcCouchFrame::UnderBanner(F, Pts.GetData(), Pts.Num(), Aspect, View);
+	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
+	if (G && Edge > 0.f && InQuay > 0.f)
+	{
+		// la caméra passe au-dessus du train : entre les deux vues, l'œil et son angle glissent ensemble
+		ArcCouchFrame::FAngle Low;
+		const ArcCouchFrame::FFrame Q = ArcTrain::QuayFrame(Pts.GetData(), Pts.Num(), G->TrainOrder.QuayY, Aspect, Low);
+		F = ArcBossFrame::Mix(F, Q, InQuay);
+		View.Pitch = FMath::Lerp(View.Pitch, Low.Pitch, InQuay);
+	}
 	V.Pitch = View.Pitch;
 	V.Center = FVector(F.Center.X, F.Center.Y, F.Center.Z);
 	V.Dist = F.Dist;
@@ -208,7 +218,11 @@ void FArcRoomView::Follow(const UWorld* World, const TArray<FVector>& Heroes, fl
 	Fight = bPlaced ? FMath::FInterpTo(Fight, Goal, DeltaSeconds, 1.4f) : Goal; // l'horizon se baisse en douceur quand les bandits arrivent
 	BesideLeft = IsBeside(World, Heroes) ? 3.f : BesideLeft - DeltaSeconds; // elle ne remonte pas entre deux cavaliers
 	Beside = FMath::FInterpTo(Beside, BesideLeft > 0.f ? 1.f : 0.f, DeltaSeconds, 2.f);
-	FArcRoomView Want = Frame(World, Heroes, Fight, Beside);
+	const AArcGameState* G = World ? World->GetGameState<AArcGameState>() : nullptr;
+	const bool bQuay = G && UArcTrain::InStation(World) && Heroes.ContainsByPredicate([G](const FVector& P) { return ArcTrain::AtDoor(float(P.X), float(P.Y), G->TrainOrder.QuayY); });
+	QuayGo = FMath::FInterpConstantTo(QuayGo, bQuay ? 1.f : 0.f, DeltaSeconds, 1.1f); // moins d'une seconde
+	OnQuay = QuayGo * QuayGo * (3.f - 2.f * QuayGo);
+	FArcRoomView Want = Frame(World, Heroes, Fight, Beside, OnQuay);
 	if (!Want.bPlaced) return;
 	FrameBoss(World, Heroes, DeltaSeconds, Want);
 	// Partie lancée, étage changé, tout le groupe déplacé d'un coup : la caméra se pose, sans traverser la tour.

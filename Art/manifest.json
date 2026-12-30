@@ -5035,7 +5035,7 @@
   },
   {
    "fichier": "decor/train_voiture_fermee.glb",
-   "triangles_affiches": 9490,
+   "triangles_affiches": 9494,
    "hauteur_totale_m": 4.31,
    "objets": [
     {
@@ -5051,7 +5051,7 @@
       0.0,
       0.0
      ],
-     "triangles": 5506,
+     "triangles": 5862,
      "visible_au_depart": true
     },
     {
@@ -5067,7 +5067,7 @@
       3.124,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     },
     {
@@ -5083,7 +5083,7 @@
       3.124,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     },
     {
@@ -5099,7 +5099,7 @@
       2.084,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     },
     {
@@ -5115,7 +5115,7 @@
       2.084,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     },
     {
@@ -5131,7 +5131,7 @@
       -2.084,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     },
     {
@@ -5147,7 +5147,7 @@
       -2.084,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     },
     {
@@ -5163,7 +5163,7 @@
       -3.124,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     },
     {
@@ -5179,7 +5179,7 @@
       -3.124,
       0.44
      ],
-     "triangles": 498,
+     "triangles": 454,
      "visible_au_depart": true
     }
    ]
@@ -5511,8 +5511,8 @@
   },
   {
    "fichier": "decor/train_wagon_plat.glb",
-   "triangles_affiches": 7990,
-   "hauteur_totale_m": 2.3,
+   "triangles_affiches": 7986,
+   "hauteur_totale_m": 2.4,
    "objets": [
     {
      "nom": "corps",
@@ -5527,7 +5527,7 @@
       0.0,
       0.0
      ],
-     "triangles": 4022,
+     "triangles": 3906,
      "visible_au_depart": true
     },
     {
@@ -5543,7 +5543,7 @@
       2.69,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     },
     {
@@ -5559,7 +5559,7 @@
       2.69,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     },
     {
@@ -5575,7 +5575,7 @@
       1.65,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     },
     {
@@ -5591,7 +5591,7 @@
       1.65,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     },
     {
@@ -5607,7 +5607,7 @@
       -1.65,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     },
     {
@@ -5623,7 +5623,7 @@
       -1.65,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     },
     {
@@ -5639,7 +5639,7 @@
       -2.69,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     },
     {
@@ -5655,7 +5655,7 @@
       -2.69,
       0.44
      ],
-     "triangles": 496,
+     "triangles": 510,
      "visible_au_depart": true
     }
    ]
@@ -28661,6 +28661,52 @@
       4.1939
      ],
      "triangles": 939,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/gare_tapis.glb",
+   "triangles_affiches": 4999,
+   "hauteur_totale_m": 1.77,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 4999,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/train_vigie.glb",
+   "triangles_affiches": 3199,
+   "hauteur_totale_m": 3.11,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3199,
      "visible_au_depart": true
     }
    ]

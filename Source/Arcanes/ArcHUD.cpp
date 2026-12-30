@@ -321,7 +321,7 @@ void AArcHUD::DrawHUD()
 				const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Panneaux, i));
 				DrawCouchPanel(H, Canvas->ClipX * (i + 0.5f) / CouchPCs.Num());
 			}
-			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead()) DrawAim(H, H->GetPlayerColor());
+			if (CouchPCs[i]->IsUsingGamepad() && !H->IsDead() && !H->IsOverboard()) DrawAim(H, H->GetPlayerColor());
 		}
 		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
 		{
@@ -347,7 +347,7 @@ void AArcHUD::DrawHUD()
 		{
 			Txt(TEXT("Tu es tombé... retour dans quelques secondes"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.42f, FLinearColor(1.f, 0.45f, 0.4f), MediumPx, 1.3f * U, true);
 		}
-		if (PC->IsUsingGamepad() && !Me->IsDead()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
+		if (PC->IsUsingGamepad() && !Me->IsDead() && !Me->IsOverboard()) DrawAim(Me, bCouch ? Me->GetPlayerColor() : FLinearColor(1.f, 0.9f, 0.6f));
 	}
 
 	TArray<AArcHero*> Shoppers;
@@ -483,7 +483,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
 		AArcCharacterBase* C = *It;
-		if (C->IsDead() || C->bBoss) continue;
+		if (C->IsDead() || C->IsOverboard() || C->bBoss) continue;
 		const bool bServant = C->IsServant();
 		const bool bHero = C->GetTeam() == EArcTeam::Heroes && !bServant;
 		const bool bFullLife = C->GetHealthPct() >= 0.999f;
@@ -550,9 +550,16 @@ void AArcHUD::DrawTop(float Dt)
 		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La porte est ouverte");
 		else if (G->OpenGate >= 0) Line = FString::Printf(TEXT("%d / %d à la porte  ·  %d s"), G->OnStairs, G->NeededOnStairs, Left);
 		else if (AArcArena::IsTrain() && UArcTrain::InStation(this)) Line = G->bTreasureFound ? FString::Printf(TEXT("Terminus  ·  fin du voyage dans %d s"), Left) : FString::Printf(TEXT("En gare  ·  le train repart dans %d s"), Left);
+		else if (AArcArena::IsTrain() && G->PhaseEnd <= 0.0 && G->TrainOrder.bStation) Line = TEXT("La gare approche");
 		else if (AArcArena::IsTrain() && G->PhaseEnd <= 0.0) Line = TEXT("Prochain arrêt : la gare");
 		else if (AArcArena::IsTrain()) Line = FString::Printf(TEXT("Les bandits attaquent dans %d s"), Left);
 		else Line = FString::Printf(TEXT("Salle %d dans %d s"), Next, Left);
+		// loin du tapis, de quel côté aller ?
+		if (const APawn* P = AArcArena::IsTrain() && UArcTrain::InStation(this) ? GetOwningPawn() : nullptr)
+		{
+			const double Way = G->TrainOrder.QuayY - P->GetActorLocation().Y;
+			if (FMath::Abs(Way) > 700.0) Line += Way > 0.0 ? TEXT("  ·  marchand à droite") : TEXT("  ·  marchand à gauche");
+		}
 		break;
 	}
 	case EArcPhase::Fight:

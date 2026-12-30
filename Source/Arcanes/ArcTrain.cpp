@@ -217,6 +217,13 @@ void UArcTrain::BuildCars()
 		if (!M) Arc::AddPart(Own, Berths[On], TEXT("Cube"), FVector(R.X, Y, (R.Z0 + R.Z1) * 0.5f), FVector(RampHalf / 50.f, FMath::Sqrt(R.Long * R.Long + High * High) / 100.f, 0.1f),
 			FRotator(0.f, 0.f, -R.Dir * FMath::RadiansToDegrees(FMath::Atan2(High, R.Long))), FLinearColor(0.3f, 0.2f, 0.12f));
 	}
+	for (int32 i = 0; i < NumCabins; ++i)
+	{
+		const int32 On = CabinCar(i) - 1;
+		USceneComponent* H = Hook(Berths[On], FVector(CabinX, CabinY(i) - BerthY[On], RoofZ), 90.f);
+		if (!UArcModel::Build(Own, H, TEXT("train_vigie"), Size)) Arc::AddPart(Own, H, TEXT("Cube"), FVector(0, 0, 130.f), FVector(3.9f, 3.2f, 2.6f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.12f, 0.08f));
+		Cabins.Add(H);
+	}
 	for (int32 i = 1; i < ArcTrain::Cars; ++i)
 	{
 		// le vide entre deux wagons : une passerelle à la hauteur du plus bas, et une autre là-haut quand l'étage continue
@@ -237,6 +244,9 @@ void UArcTrain::BuildCars()
 	if (!UArcModel::Build(Own, Hook(StationHook, FVector(HalfWide, 0, RailZ), 90.f), TEXT("gare_quai"), Size))
 		Arc::AddPart(Own, StationHook, TEXT("Cube"), FVector(HalfWide + QuayDeep * 0.5f, 0, -20.f), FVector(QuayDeep / 100.f, QuayHalf / 50.f, 0.4f), FRotator::ZeroRotator, FLinearColor(0.25f, 0.16f, 0.1f));
 	UArcModel::Build(Own, Hook(StationHook, FVector(HalfWide + QuayDeep + 10.f, 0, 0), 180.f), TEXT("western_grande_gare"), 1.f); // la même qu'au village
+	Carpet = Hook(this, FVector(HalfWide, 0, 0), 90.f);
+	UArcModel::Build(Own, Carpet, TEXT("gare_tapis"), Size);
+	Carpet->SetVisibility(false, true);
 	CallHook = Hook(this, FVector::ZeroVector, 0.f);
 	UArcModel::Build(Own, Hook(CallHook, FVector(HalfWide + 190.f, 0, RailZ), 90.f), TEXT("gare_annonce"), Size);
 	for (USceneComponent* H : { StationHook.Get(), CallHook.Get() }) H->SetVisibility(false, true);
@@ -461,6 +471,15 @@ void UArcTrain::MoveStation(double Dist)
 		for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It) if (It->GetActorLocation().X > HalfWide) It->AddActorWorldOffset(FVector(0, Step, 0));
 	}
 	LastQuay = Quay;
+	if (Carpet)
+	{
+		Rolled = FMath::Clamp(Rolled + (bIn ? 1.6f : -4.f) * GetWorld()->GetDeltaSeconds(), 0.f, 1.f);
+		const bool bShow = Rolled > 0.02f;
+		if (Carpet->IsVisible() != bShow) Carpet->SetVisibility(bShow, true);
+		if (bIn) Carpet->SetRelativeLocation(FVector(HalfWide, O.QuayY, 0.f));
+		const float K = Rolled * Rolled * (3.f - 2.f * Rolled);
+		Carpet->SetRelativeScale3D(FVector(FMath::Max(0.02f, K), FMath::Max(0.02f, K), 1.f));
+	}
 	auto Place = [this](USceneComponent* H, float Y)
 	{
 		if (!H) return;
@@ -559,11 +578,20 @@ void UArcTrain::MoveSmoke(double Now, float Pace)
 	}
 }
 
+bool UArcTrain::CabinReady(const UWorld* W, int32 Cabin)
+{
+	for (TActorIterator<AArcArena> It(W); It; ++It)
+		if (const UArcTrain* T = It->FindComponentByClass<UArcTrain>()) return Cabin >= 0 && Cabin < ArcTrain::NumCabins && T->Calm[Cabin] && T->Sunk[Cabin] < 0.05f;
+	return false;
+}
+
 void UArcTrain::MoveSigns(double Now, double Dist, float V)
 {
 	using namespace ArcTrain;
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	const int64 First = int64(FMath::FloorToDouble((Dist - SignFar) / SignEvery));
+	float Low[NumCabins] = {};
+	for (bool& b : Calm) b = true;
 	for (int64 K = First; K <= First + 2; ++K)
 	{
 		const FSign S = Sign(K, uint32(Plan));
@@ -587,6 +615,12 @@ void UArcTrain::MoveSigns(double Now, double Dist, float V)
 			if (!B.bArmed || Y < C.Rear || !Sweeps(S, c) || GetOwner()->GetNetMode() == NM_DedicatedServer) continue;
 			AArcFx::TelegraphLine(GetWorld(), FVector(S.Side * SignX, C.Front(), RoofZ + 6.f), FVector(S.Side * SignX, C.Rear, RoofZ + 6.f), 2.f * SignHalf - 40.f, (Y - C.Rear) / V);
 			if (FMath::Abs(C.Rear + C.Long * 0.5f - Focus) < 1600.f) ArcSound::Play2D(this, EArcSfx::Warn, 0.8f);
+		}
+		for (int32 i = 0; i < NumCabins && B.bArmed && S.Side > 0; ++i)
+		{
+			const float Wait = (Y - CabinY(i)) / FMath::Max(V, 600.f);
+			Low[i] = FMath::Max(Low[i], Duck(Wait));
+			if (Wait > -1.f && Wait < 3.2f) Calm[i] = false;
 		}
 		const int32 Slot = int32(K & 1);
 		if (SignHooks.IsValidIndex(Slot))
@@ -621,6 +655,14 @@ void UArcTrain::MoveSigns(double Now, double Dist, float V)
 			}
 		}
 		B.LastY = Y;
+	}
+	for (int32 i = 0; i < Cabins.Num(); ++i)
+	{
+		if (Low[i] == Sunk[i]) continue;
+		Sunk[i] = Low[i];
+		FVector At = Cabins[i]->GetRelativeLocation();
+		At.Z = RoofZ - CabinSink * Sunk[i];
+		Cabins[i]->SetRelativeLocation(At);
 	}
 }
 

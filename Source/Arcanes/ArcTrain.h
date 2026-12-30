@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "ArcTrainCore.h"
 #include "ArcTrain.generated.h"
 
 class AArcCharacterBase;
@@ -90,6 +91,8 @@ public:
 	/** Le levier est-il à portée de ce héros ? */
 	static bool AtLever(const AArcCharacterBase& C);
 	static FVector LeverSpot();
+	/** Serveur : cette cabine est dehors, et aucun panneau ne va la faire rentrer pendant qu'un bandit en sort. */
+	static bool CabinReady(const UWorld* W, int32 Cabin);
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
@@ -154,9 +157,19 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> CallHook;
+	/** Le tapis qui mène au marchand : il se déroule à l'arrêt, du wagon plat jusqu'au quai. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Carpet;
+	float Rolled = 0.f;
 
 	UPROPERTY()
 	TObjectPtr<UArcModel> Lever;
+
+	/** Les cabines à toit ; Sunk : de combien elles sont rentrées, Calm : aucun panneau n'arrive sur elles. */
+	UPROPERTY()
+	TArray<TObjectPtr<USceneComponent>> Cabins;
+	float Sunk[ArcTrain::NumCabins] = {};
+	bool Calm[ArcTrain::NumCabins] = {};
 
 	/** Tout le paysage : un seul crochet qui recule. */
 	UPROPERTY()

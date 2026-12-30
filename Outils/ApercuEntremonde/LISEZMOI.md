@@ -13,3 +13,6 @@ Moments : aspire, vagues, reveil, marche, sommeil, reve, lever, recolte, table, 
 
 Dans Unreal, après l'import (`ARC_SEUL=neutre,entre_vague,entre_ile,entre_trou`) : menu Debug, « L'entremonde »,
 ou `Outils/essai_ath.ps1 -Classes entremonde`. `arc.EntremondeCalme 1` réduit le roulis et le flou.
+
+`ambiances.py` : quatre autres ambiances, en images seulement, pour choisir (boîte à pâte, nuit liquide, page blanche, grand mélange).
+Le pot et ses noms sont inventés ; rien de tout ça n'est dans le jeu.

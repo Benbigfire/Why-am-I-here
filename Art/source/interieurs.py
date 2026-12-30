@@ -58,7 +58,7 @@ def cellule_():
     for z in(.07,2.82): [bo(b,(s*1.9,y,z),(2.5,.13,.14),FER) for s in(-1,1)]; bo(b,(0,y,z),(1.4,.13,.14),FER) if z>1 else None
     [bo(b,(s*1.9,y,1.5),(2.5,.09,.1),FER) for s in(-1,1)]; [bar(s*(.98+.31*i),y) for s in(-1,1) for i in range(7)]
     [bo(b,(s*.68,y,1.45),(.14,.16,2.9),'#3a3d45') for s in(-1,1)]; [bo(b,(s*3.1,y,1.45),(.16,.18,2.9),'#3a3d45') for s in(-1,1)]
-    [bar(-3.1,y+.36*i) for i in range(1,7)]; bo(b,(-3.1,-1.25,2.82),(.13,2.4,.14),FER)
+    [bar(s*3.1,y+.36*i) for s in(-1,1) for i in range(1,7)]; [bo(b,(s*3.1,-1.25,z),(.13,2.4,h),FER) for s in(-1,1) for z,h in((2.82,.14),(1.5,.1),(.07,.14))]  # les deux côtés : selon la salle, l'un ou l'autre donne sur la pièce
     # une couchette et sa couverture, un seau, un tabouret ; les jours comptés au mur
     bo(b,(-1.95,-.5,.45),(2.05,.9,.12),BOIS2); [tu(b,[(-1.95+s*.9,-.9,.45),(-1.95+s*.9,-.05,1.15)],.03,FER) for s in(-1,1)]; bo(b,(-1.95,-.5,.58),(1.95,.82,.17),'#a3967e',.07); bo(b,(-1.65,-.52,.66),(1.3,.88,.08),BLEU,.035); bo(b,(-2.7,-.5,.72),(.42,.62,.16),'#d5cbb0',.07)
     cy(b,(2.65,-.55,0),.2,.27,.42,'#7d8790'); torus((2.65,-.55,.46),.22,.018,mat(FER),b,rot=(70,0,0)); cy(b,(1.55,-.6,.4),.26,.26,.09,BOIS3); [tu(b,[(1.55+.14*cos(a),-.6+.14*sin(a),.4),(1.55+.22*cos(a),-.6+.22*sin(a),0)],.03,BOIS2) for a in(.5,2.6,4.7)]
@@ -266,7 +266,7 @@ def larme():
     r=base('larme'); lathe([(.0005,-.04),(.03,-.028),(.036,-.004),(.022,.03),(.0005,.075)],uni('#8fd0ea',.3),r.body,seg=14); return r
 O={'bouquet':(bouquet,900),'larme':(larme,120),'chope':(chope,700),'cartes':(cartes,300),'sac_butin':(sac_butin,900),
  'carrelage':(carrelage,420),'tapis_rouge':(lambda:tapis_('#9a443c','#d2b277'),600),'tapis_vert':(lambda:tapis_('#56725c','#cfae72'),600),'tapis_violet':(lambda:tapis_('#5d4a76','#b49a6a'),600),'tapis_rond':(lambda:tapis_('#48667a','#d2b277',True),700),
- 'cellule':(cellule_,2600),'grille':(grille,700),'armoire_fusils':(armoire_fusils,1600),'classeur':(classeur,700),'banc':(banc,500),'carte':(carte,900),'cles':(cles,600),'portemanteau':(portemanteau,1100),'balustrade':(balustrade,900),'papiers':(papiers,150),'chien':(chien,1800),'etoile':(etoile,400),'cafetiere':(cafetiere,900),
+ 'cellule':(cellule_,3000),'grille':(grille,700),'armoire_fusils':(armoire_fusils,1600),'classeur':(classeur,700),'banc':(banc,500),'carte':(carte,900),'cles':(cles,600),'portemanteau':(portemanteau,1100),'balustrade':(balustrade,900),'papiers':(papiers,150),'chien':(chien,1800),'etoile':(etoile,400),'cafetiere':(cafetiere,900),
  'box':(box_,1900),'casiers':(casiers,2200),'chambre_forte':(chambre_forte,2200),'cloison':(cloison,500),'cordon':(cordon,1300),'pupitre':(pupitre,1300),'cactus_pot':(cactus_pot,1100),'horloge':(horloge,1300),
  'scene':(scene,2800),'roulette':(roulette,2000),'trophee':(trophee,1500),'crachoir':(crachoir,300),'tonneaux_bar':(tonneaux_bar,1700),
  'orgue':(orgue,2300),'candelabre':(candelabre,1300),'etabli':(etabli,1500),'catafalque':(catafalque,2200),

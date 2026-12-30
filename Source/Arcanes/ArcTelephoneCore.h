@@ -20,6 +20,7 @@ namespace ArcTel
 	constexpr float Edge = 16.f;
 	// ----- Gestes -----
 	constexpr float StickSpeed = 1900.f, Glide = 3.2f, Snap = 13.f, WheelStep = 190.f;
+	constexpr int AdMin = 5, AdMax = 8; // une pub après tant de publications, au hasard entre les deux
 	constexpr int LongText = 160, LongCom = 110, ManyComs = 5;
 
 	struct FCom { std::string Who, Text; };
@@ -28,6 +29,7 @@ namespace ArcTel
 		std::string Id, Who, Photo, Text; // Photo vide : un message
 		std::vector<FCom> Coms;
 		int Likes = 0, Row = 0;
+		bool bAd = false; // une ligne « pub » : elle ne passe que de temps en temps, avec son étiquette
 	};
 	struct FBook
 	{
@@ -89,6 +91,7 @@ namespace ArcTel
 			}
 			FPost& P = B.Posts.back();
 			const std::string Key = ArcParole::Lower(Left);
+			if (Key == "pub" && Colon == std::string::npos) { P.bAd = true; continue; }
 			if (L[0] == '>')
 			{
 				const std::string Who = Trim(Left.substr(1));
@@ -181,13 +184,15 @@ namespace ArcTel
 			Book = InBook;
 			Liked = InLiked;
 			Seed = InSeed | 1u;
-			Order.clear(); Tops.clear(); Laid.clear();
+			Order.clear(); Tops.clear(); Laid.clear(); Ads.clear();
+			Gap = AdMin + int(Random() % size_t(AdMax - AdMin + 1));
 			At = Speed = 0.0; Goal = -1.0; Push = 0.f; Slide = 0.f; Beat = 1.f;
 			Key = -1.f;
 		}
 		bool IsEmpty() const { return Book.Posts.empty(); }
 		double GetAt() const { return At; }
 		int NumShown() const { return int(Order.size()); }
+		bool IsAd(int Item) const { return Item >= 0 && Item < int(Order.size()) && Book.Posts[size_t(Order[size_t(Item)])].bAd; }
 
 		/** Stick : -1 (vers le haut) à 1 (vers le bas). */
 		void Stick(float V) { Push = std::fabs(V) < 0.2f ? 0.f : (V > 0 ? 1.f : -1.f) * std::pow((std::min(1.f, std::fabs(V)) - 0.2f) / 0.8f, 1.6f); if (Push != 0.f) Goal = -1.0; }
@@ -339,6 +344,12 @@ namespace ArcTel
 			const float Wide = ScreenW - 2 * Edge;
 			Add(FDraw::Image, Edge, 10.f, 56.f, 56.f, White, FaceOf(P.Who), 0.f);
 			Add(FDraw::Text, Edge + 70.f, 38.f, Wide - 70.f, NamePx, Ink, P.Who, 0.f);
+			if (P.bAd)
+			{
+				const float W = Measure("PUB", ComPx) + 22.f;
+				Add(FDraw::Rect, ScreenW - Edge - W, 21.f, W, 34.f, Name, "", 0.f);
+				Add(FDraw::Text, ScreenW - Edge - W / 2, 38.f, 0, ComPx, White, "PUB", 0.5f);
+			}
 			float Y = 76.f;
 			if (!P.Photo.empty())
 			{
@@ -395,18 +406,34 @@ namespace ArcTel
 			double End = Tops.empty() ? 0.0 : Tops.back() + Laid[size_t(Order.back())].Height;
 			while (End < std::max(At, Goal) + FeedH * 3.0)
 			{
-				std::vector<int> Pack(Book.Posts.size());
-				for (size_t i = 0; i < Pack.size(); ++i) Pack[i] = int(i);
-				for (size_t i = Pack.size(); i > 1; --i) std::swap(Pack[i - 1], Pack[Random() % i]);
+				const auto Show = [this, &End](int P) { Order.push_back(P); Tops.push_back(End); End += Laid[size_t(P)].Height; };
+				std::vector<int> Pack = Shuffled(false);
+				if (Pack.empty()) Pack = Shuffled(true); // rien que des pubs
 				// jamais deux fois la même de suite
 				if (!Order.empty() && Pack.size() > 1 && Pack[0] == Order.back()) std::swap(Pack[0], Pack[1 + Random() % (Pack.size() - 1)]);
-				for (const int P : Pack) { Order.push_back(P); Tops.push_back(End); End += Laid[size_t(P)].Height; }
+				for (const int P : Pack)
+				{
+					Show(P);
+					if (Book.Posts[size_t(P)].bAd || --Gap > 0) continue;
+					Gap = AdMin + int(Random() % size_t(AdMax - AdMin + 1));
+					if (Ads.empty()) Ads = Shuffled(true); // toutes les pubs passent avant de revenir
+					if (!Ads.empty()) { Show(Ads.back()); Ads.pop_back(); }
+				}
 			}
+		}
+		std::vector<int> Shuffled(bool bAds)
+		{
+			std::vector<int> Pack;
+			for (size_t i = 0; i < Book.Posts.size(); ++i) if (Book.Posts[i].bAd == bAds) Pack.push_back(int(i));
+			for (size_t i = Pack.size(); i > 1; --i) std::swap(Pack[i - 1], Pack[Random() % i]);
+			return Pack;
 		}
 		size_t Random() { Seed ^= Seed << 13; Seed ^= Seed >> 17; Seed ^= Seed << 5; return size_t(Seed); }
 
 		FBook Book;
 		std::vector<int> Order;
+		std::vector<int> Ads; // celles qui n'ont pas encore passé
+		int Gap = AdMin;
 		std::vector<double> Tops;
 		std::vector<FLaid> Laid; // une par publication, pas par passage
 		double At = 0.0, Speed = 0.0, Goal = -1.0;

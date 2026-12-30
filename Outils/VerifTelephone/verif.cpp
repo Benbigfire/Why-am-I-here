@@ -81,6 +81,31 @@ int main(int C, char** V)
 		F.Like(Look);
 		Check(F.Liked.size() == Before, "aimer deux fois : plus rien");
 	}
+	{
+		FBook B = Read("[a] x\nun\n[b] x\ndeux\n[c] x\ntrois\n[p] x\npub\nAchetez.\n[q] x\nPub\nEncore.\n[r] x\npub : le mot reste\n");
+		Check(B.Posts[3].bAd && B.Posts[3].Text == "Achetez." && B.Posts[4].bAd && !B.Posts[0].bAd && !B.Posts[5].bAd && !B.Posts[5].Text.empty(), "une ligne « pub »");
+		for (unsigned Seed = 1; Seed < 40; ++Seed)
+		{
+			FFeed F;
+			F.Open(B, {}, Seed * 7919u);
+			F.Tick(0.016f, Wide, 1);
+			F.Wheel(400.f);
+			for (int i = 0; i < 200; ++i) F.Tick(1 / 60.f, Wide, 1);
+			int Since = 0, Num = 0;
+			for (int i = 0; i < F.NumShown(); ++i)
+			{
+				if (!F.IsAd(i)) { ++Since; Check(Since <= AdMax, "une pub de temps en temps"); continue; }
+				Check(Since >= AdMin, "jamais deux pubs trop proches, ni au début");
+				Since = 0; ++Num;
+			}
+			Check(Num > 10, "les pubs passent");
+		}
+		for (FPost& P : B.Posts) P.bAd = true;
+		FFeed F;
+		F.Open(B, {}, 5);
+		F.Tick(0.016f, Wide, 1);
+		Check(F.NumShown() > 3, "rien que des pubs : elles défilent quand même");
+	}
 	if (C > 1)
 	{
 		const FBook B = Read(Load(V[1]));

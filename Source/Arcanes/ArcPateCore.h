@@ -175,7 +175,7 @@ namespace ArcPate
 		{ "faubourg", 2, -9900.f, -7300.f, true, 3, { Jaune, Jaune, Bleue } },       // le potager du bas
 		{ "rue_basse", 1, -5920.f, -3000.f, false, 1, { Orange, 0, 0 } },            // le stand de tir
 		{ "rue_basse", 2, -7400.f, 1690.f, false, 2, { Bleue, Grise, 0 } },          // l'abreuvoir de la rue basse
-		{ "entrepots", 1, -6100.f, 7500.f, false, 2, { Jaune, Orange, 0 } },         // la cour de la distillerie
+		{ "entrepots", 1, -6100.f, 7420.f, false, 2, { Jaune, Orange, 0 } },         // la cour de la distillerie
 		{ "entrepots", 2, -4688.f, 9864.f, true, 3, { Bleue, Bleue, Jaune } },       // le château d'eau des entrepôts
 		{ "ravin", 1, 6953.f, 7559.f, false, 2, { Orange, Jaune, 0 } },              // au départ du pont
 		{ "ravin", 2, 9733.f, 8911.f, true, 3, { Jaune, Bleue, Orange } },           // de l'autre côté du pont

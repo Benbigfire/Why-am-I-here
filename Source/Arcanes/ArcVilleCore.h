@@ -133,7 +133,7 @@ namespace ArcVille
 		P.Row("magasin_eglise", Shop, 900, -1010, 0, Find<TailorIn, 23, Bleue>);
 		// le cimetière, sur la colline
 		P.Fence({ 700, 1500 }, { 700, 2000 }, false); P.Fence({ 700, 2450 }, { 700, 3150 }); P.Fence({ 700, 3150 }, { 2300, 3250 }); P.Fence({ 2300, 1500 }, { 2300, 3250 }); P.Fence({ 700, 1500 }, { 700, 2050 });
-		for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) if (i + j != 4) P.Solid("tombe", 1000 + 470.f * i + P.R(-40, 40), 1750 + 480.f * j + P.R(-50, 50), 180 + P.R(-18, 18), 88, 90, 0.85f);
+		for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) if (i || j != 1) P.Solid("tombe", 1100 + 440.f * i + P.R(-40, 40), 1750 + 480.f * j + P.R(-50, 50), 180 + P.R(-18, 18), 88, 90, 0.85f);
 		P.Solid("arbre_mort", 2050, 2950, 40, 40, 300);
 		P.Lamp(250, 900, 180); P.Lamp(-100, -900, 180);
 		// la sortie vers le village : une ouverture dans la palissade, deux fanaux, un panneau

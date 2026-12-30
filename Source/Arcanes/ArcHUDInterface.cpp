@@ -21,12 +21,11 @@ namespace
 void AArcHUD::DrawInterfacePieces(float Dt)
 {
 	const TGuardValue<bool> Font(bMenuFont, false); // les éléments gardent leur police
-	const TGuardValue<bool> Small(bBigMap, false);
 	AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 	const UArcCouch* Couch = UArcCouch::Get(this);
 
 	DrawTop(0.f); // l'étage, et la barre du boss s'il est là
-	DrawMap(PC ? PC->GetHero() : nullptr);
+	DrawCount(true);
 	if (Couch && Couch->IsActive())
 	{
 		const TArray<AArcPlayerController*> All = Couch->Controllers();

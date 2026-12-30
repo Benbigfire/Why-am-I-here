@@ -20,6 +20,7 @@
 #include "ArcQuetes.h"
 #include "ArcTable.h"
 #include "ArcRelics.h"
+#include "ArcTrappe.h"
 #include "ArcTypes.h"
 #include "Engine/StreamableManager.h"
 #include "EngineUtils.h"
@@ -34,7 +35,8 @@ namespace
 	constexpr double SaveEvery = 20.0;    // une caisse brisée n'écrit pas tout de suite sur le disque
 
 	FVector WestGround(const ArcMap::FPt& P) { return FVector(P.X, P.Y, AArcArena::Plan().FloorAt(P.X, P.Y)); }
-	float Away(const ArcMap::FPt& P, const FVector& From) { return float(FVector::Dist2D(FVector(P.X, P.Y, 0.f), From)); }
+	/** Jusqu'à From, un point de la ville (AArcArena::Surface). Ce qui est dans une cave compte comme au-dessus d'elle. */
+	float Away(const ArcMap::FPt& P, const FVector& From) { return float(FVector::Dist2D(AArcArena::Surface(FVector(P.X, P.Y, 0.f)), From)); }
 }
 
 FArcSavedQuarter& AArcGameMode::WestMemory(int32 Quarter)
@@ -95,6 +97,7 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	for (const TCHAR* Name : { TEXT("bandit_revolver"), TEXT("bandit_fusil"), TEXT("bandit_dynamite"), TEXT("squelette") }) WestModels.Add(UArcModel::Preload(Name));
 	for (const ArcMap::FFolk& F : AArcArena::Plan().Folks) WestModels.Add(UArcModel::Preload(ANSI_TO_TCHAR(F.Model)));
 	if (AArcArena::Plan().Distils.size() > 0) for (const TCHAR* Name : AArcDistillerie::Models()) WestModels.Add(UArcModel::Preload(Name));
+	for (const FString& Name : AArcTrappe::Models()) WestModels.Add(UArcModel::Preload(*Name));
 	for (const FString& Name : AArcPrison::Models()) WestModels.Add(UArcModel::Preload(*Name));
 	StreamOuest(WestHome(0), true);
 	G->MulticastAnnounce(UArcOuest::QuarterName(WestQuarter), TEXT("Au bout de la rue de l'église, une route mène au village"), AArcArena::Theme(G->Floor).Flame);
@@ -129,9 +132,19 @@ void AArcGameMode::UpdateOuest(float DeltaSeconds)
 	AArcArena::Follow(Mid);
 	StreamOuest(Mid, false);
 
+	// ----- Sa carte se colorie ; un lieu secret n'y arrive que lorsqu'on tombe dessus -----
+	const FVector On = AArcArena::Surface(Mid); // d'une cave, la place juste au-dessus
+	bWestDirty |= WestSeen.Look(float(On.X), float(On.Y), ArcCarte::SeeAt);
+	for (const std::string& Id : ArcCarte::FindNear(M, WestFound, float(On.X), float(On.Y)))
+	{
+		WestFound.push_back(Id);
+		G->MulticastFeed(TEXT("Un lieu caché s'ajoute à ta carte"), WestGold);
+		KeepWest();
+	}
+
 	// ----- Un autre quartier : son nom, et une sauvegarde -----
-	const int32 Here = ArcOuest::QuarterAt(M, float(Mid.X), float(Mid.Y));
-	if (Here != WestQuarter && ArcOuest::Gap(M.Quarters[Here].Box, float(Mid.X), float(Mid.Y)) <= 0.f)
+	const int32 Here = ArcOuest::QuarterAt(M, float(On.X), float(On.Y));
+	if (Here != WestQuarter && ArcOuest::Gap(M.Quarters[Here].Box, float(On.X), float(On.Y)) <= 0.f)
 	{
 		WestQuarter = Here;
 		G->MulticastAnnounce(UArcOuest::QuarterName(Here), TEXT(""), WestGold);
@@ -158,8 +171,9 @@ void AArcGameMode::UpdateOuest(float DeltaSeconds)
 	}
 }
 
-void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
+void AArcGameMode::StreamOuest(const FVector& Hero, bool bAll)
 {
+	const FVector At = AArcArena::Surface(Hero);
 	UWorld* W = GetWorld();
 	const ArcMap::FMap& M = AArcArena::Plan();
 	NoteCrates();
@@ -177,7 +191,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (D < ArcOuest::LoadAt && Left > 0 && !WestMemory(S.Quarter).Broken.Contains(S.Id))
 		{
-			AArcCasse* C = AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), ArcCasse::IsDoor(S.Kind) ? 0 : CrateCoins);
+			AArcCasse* C = AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), ArcCasse::IsDoor(S.Kind) ? 0 : S.Kind == ArcCasse::Filon ? ArcCasse::FilonCoins : CrateCoins);
 			if (C && S.Wide != 1.f) C->SetActorScale3D(FVector(1.f, S.Wide, ArcOuest::TallOf(S.Wide)));
 			WestCrates.Add(i, C);
 			--Left;
@@ -195,6 +209,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 	}
 	StreamDistils(At);
 	StreamJails(At);
+	StreamTraps(At);
 
 	// ----- Les gens à qui parler -----
 	for (int32 i = 0; i < int32(M.Folks.size()); ++i)
@@ -209,7 +224,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (!Have && D < ArcOuest::LoadAt && Left > 0)
 		{
-			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), WestGround(F.P), F.Yaw));
+			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), WestGround(F.P), F.Yaw, F.Habit));
 			--Left;
 		}
 	}
@@ -320,6 +335,31 @@ void AArcGameMode::StreamJails(const FVector& At, bool bLeave)
 		}
 		else if (!bLeave && Far < ArcOuest::LoadAt) WestJails.Add(i, AArcPrison::Spawn(GetWorld(), i, WestMemory(J.Quarter).Opened.Contains(J.Id)));
 	}
+}
+
+void AArcGameMode::StreamTraps(const FVector& At, bool bLeave)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	for (int32 i = 0; i < int32(M.Cellars.size()); ++i)
+	{
+		const ArcMap::FCellar& C = M.Cellars[i];
+		const float Far = Away(C.Trap, At);
+		if (const TWeakObjectPtr<AArcTrappe>* Have = WestTraps.Find(i))
+		{
+			if (!bLeave && Far <= ArcOuest::DropAt) continue;
+			if (Have->IsValid()) (*Have)->Destroy();
+			WestTraps.Remove(i);
+		}
+		else if (!bLeave && Far < ArcOuest::LoadAt) WestTraps.Add(i, AArcTrappe::Spawn(GetWorld(), i, WestMemory(C.Quarter).Opened.Contains(C.Id)));
+	}
+}
+
+void AArcGameMode::KeepTrap(int32 Index)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	if (!AArcArena::IsOuest() || Index < 0 || Index >= int32(M.Cellars.size())) return;
+	WestMemory(M.Cellars[Index].Quarter).Opened.AddUnique(M.Cellars[Index].Id);
+	KeepWest();
 }
 
 void AArcGameMode::OpenJail(int32 Index)
@@ -456,6 +496,7 @@ void AArcGameMode::ClearOuest()
 	WestFolks.Reset();
 	StreamDistils(FVector::ZeroVector, true);
 	StreamJails(FVector::ZeroVector, true);
+	StreamTraps(FVector::ZeroVector, true);
 	ForgetCamps();
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Leave();
 	WestModels.Reset();

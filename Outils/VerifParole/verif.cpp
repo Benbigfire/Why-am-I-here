@@ -2,8 +2,10 @@
 //   g++ -O2 -std=c++20 -Wall -Wextra -Wshadow -I../../Source/Arcanes verif.cpp ../../Source/Arcanes/ArcMapCore.cpp -o /tmp/verif_parole
 //   /tmp/verif_parole ../../Content/Arc/Textes/dialogues.txt      dit aussi ce qui ne va pas dans ce fichier
 #include "ArcMapCore.h"
+#include "ArcIndiceCore.h"
 #include "ArcOuestCore.h"
 #include "ArcParoleCore.h"
+#include "ArcPassantCore.h"
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -48,7 +50,7 @@ int main(int C, char** V)
 		for (int k = 0; k < 20000; ++k) { std::string T; for (int i = 0; i < 60; ++i) { S = S * 1664525u + 1013904223u; T += Set[(S >> 16) % (sizeof Set - 1)]; } const FBook B = Read(T); for (const FSpeaker& P : B.Speakers) Pick(P, Heard, k); }
 	}
 	{
-		FSpeaker S{ "x", "X", {} }; FTalk T; T.Id = "t"; T.Lines = { "1", "2" };
+		FSpeaker S; S.Id = "x"; S.Name = "X"; FTalk T; T.Id = "t"; T.Lines = { "1", "2" };
 		FScene E;
 		Check(!E.IsOn() && !E.IsResting(0), "au repos");
 		E.Start(S, T, 10); Check(E.IsOn() && !E.IsLast() && E.Key == "x.t", "premiere bulle");
@@ -56,6 +58,22 @@ int main(int C, char** V)
 		E.Press(10.5); Check(E.IsLast(), "derniere bulle");
 		E.Press(11); Check(!E.IsOn() && E.IsResting(11.3) && !E.IsResting(11.7), "fin, puis un repos");
 		T.bAlways = true; E.Start(S, T, 20); Check(E.Key.empty(), "toujours n'est pas retenue"); E.Stop(21); Check(!E.IsOn(), "quitter");
+	}
+	{
+		// les gestes, les murmures, sans argent, et la pate
+		const FBook B = Read("[a] A\n> toujours\nUn pet ?\n* payer 2\n* bruit pet\nMerci.\n* recevoir 1\n> toujours\nIl y a {pate}.\n> sans_argent\nRien ?\n> murmure eglise\nMmh\nAmen\n> murmure\nHop\n");
+		Check(B.Notes.empty(), "gestes : aucune remarque");
+		const FSpeaker& S = B.Speakers[0];
+		Check(S.Talks.size() == 2 && S.Talks[0].Acts.size() == 3 && S.Poor.size() == 1 && S.Murmurs.size() == 3 && S.Murmurs[1].Place == EPlace::Eglise && S.Murmurs[2].Place == EPlace::Partout, "gestes : tout est lu");
+		Check(Pick(S, Heard, 1)->NeedsClay() && !Pick(S, Heard, 1, false)->NeedsClay(), "plus de pate : on n'en parle plus");
+		FScene E; int Gold = 5, Noise = 0;
+		auto Do = [&](const FAct& A) { if (A.Do == EAct::Payer) Gold -= A.Num; else if (A.Do == EAct::Recevoir) Gold += A.Num; else ++Noise; };
+		E.Start(S, S.Talks[0], 0); Check(E.Price() == 2, "le prix est annonce");
+		E.Press(1, Gold, Do); Check(Gold == 3 && Noise == 1 && E.IsLast() && !E.IsSaid() && E.Price() == 0, "on paie, il pete");
+		E.Press(2, Gold, Do); Check(Gold == 4 && !E.IsOn(), "on recoit a la fin");
+		E.Start(S, S.Talks[0], 3); E.Press(4, 1, Do); Check(E.IsOn() && E.Lines[0] == "Rien\xC2\xA0?" && Gold == 4, "sans argent"); E.Press(5, 1, Do); Check(!E.IsOn(), "puis c'est fini");
+		E.Start(S, S.Talks[1], 6, "LA"); Check(E.Lines[0] == "Il y a LA.", "l'indice est dans la phrase");
+		Check(Read("[a] A\n> b\n* payer 1\nx\n* payer 0\n* danser\n> murmure lune\ny\n> murmure\n* bruit pet\n").Notes.size() == 5, "gestes faux : une remarque chacun");
 	}
 	if (C > 1)
 	{
@@ -68,6 +86,20 @@ int main(int C, char** V)
 		// ceux de la grande carte ont tous quelque chose à dire
 		ArcMap::FMap M; ArcMap::Generate(M, 1, ArcMap::OuestFloor);
 		for (const ArcMap::FFolk& P : M.Folks) if (!B.Find(P.Id)) { ++Bad; printf("[%s] est sur la carte, pas dans les textes\n", P.Id); }
+		// tous les passants parlent, et connaissent la rue, l'eglise et le cimetiere
+		for (int i = 0; i < ArcPassant::Strollers; ++i)
+		{
+			const FSpeaker* S = B.Find(ArcPassant::Bank[i].Id);
+			if (!S || S->Talks.empty()) { ++Bad; printf("[%s] se promene, et n'a rien a dire\n", ArcPassant::Bank[i].Id); continue; }
+			for (const EPlace P : { EPlace::Rue, EPlace::Eglise, EPlace::Tombe }) { bool bAny = false; for (const FMurmur& U : S->Murmurs) bAny |= U.Place == P || U.Place == EPlace::Partout; if (!bAny) { ++Bad; printf("[%s] n'a pas de murmure %d\n", S->Id.c_str(), int(P)); } }
+		}
+		// les indices : vrais, differents, et finis quand il n'y a plus rien
+		std::set<std::string> Said; const int Num = int(std::size(ArcPate::Restes));
+		for (int i = 0; i < 6; ++i) { const std::string T = ArcIndice::Clay(M, M.Quarters[0].In.X, M.Quarters[0].In.Y, [](int) { return false; }, i); Said.insert(T); printf("  J'ai vu %s.\n", T.c_str()); }
+		Check(Said.size() >= 5, "ils disent tous la meme chose");
+		for (int i = 0; i < Num; ++i) { const std::string T = ArcIndice::Clay(M, 0, 0, [i](int k) { return k != i; }, 3); Check(T.find(ArcIndice::Color(ArcPate::Restes[i].Balls[0])) != std::string::npos, "indice faux"); if (i > 5) printf("  %s : %s\n", ArcPate::Restes[i].Quarter, T.c_str()); }
+		Check(ArcIndice::Clay(M, 0, 0, [](int) { return true; }, 0).empty(), "un indice sans pate");
+		Check(!std::strcmp(ArcIndice::Way(1, 0), "au nord") && !std::strcmp(ArcIndice::Way(-1, -1), "au sud-ouest") && !std::strcmp(ArcIndice::Way(0, 1), "\xC3\xA0 l'est"), "directions");
 	}
 	printf("%d faute(s)\n", Bad);
 	return Bad != 0;

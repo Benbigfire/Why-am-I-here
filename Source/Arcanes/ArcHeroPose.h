@@ -58,6 +58,9 @@ namespace ArcHeroPose
 		float TurnRate = 0.f;     // degrés/s, > 0 = vers la droite
 		float Health = 1.f;       // 0 à 1
 		float Wake = 1.f;         // cinématique d'ouverture : 0 = étendu au sol, 1 = debout
+		float Float = 0.f;        // entremonde : il flotte, bras et jambes à la dérive, 0 à 1
+		float Raise = 0.f;        // entremonde : il lève lentement son arme, 0 à 1
+		bool bBliss = false;      // entremonde : il est bien, il sourit, même endormi
 		bool bAirborne = false;
 		bool bSwimming = false;
 		bool bSinking = false;

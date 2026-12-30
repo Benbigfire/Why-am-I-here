@@ -251,7 +251,20 @@ def sac_butin():
     r=base('sacb'); b=r.body; lathe([(.0005,-.5),(.22,-.5),(.3,-.36),(.28,-.16),(.2,-.03),(.24,.03),(.2,.02),(.0005,-.05)],mat(CREME_),b,seg=18); torus((0,0,-.04),.2,.022,mat(BOIS2),b)
     for x,y,z,a in((-.08,-.05,.05,20),(.09,.02,.07,-25),(.0,.09,.06,5)): bo(b,(x,y,z),(.15,.03,.12),VERT,.008,(12,a,a))
     [bou(b,(.12*cos(k*2.1),.12*sin(k*2.1),.02),(.045,.045,.02),OR_,8) for k in range(4)]; etoile_(b,(0,-.3,-.28),.11,OR_,ep=.03); return r
-O={'chope':(chope,700),'cartes':(cartes,300),'sac_butin':(sac_butin,900),
+uni=lambda h,rough=.85: mat(h,rough,0.,wear=0.,bump=0.)
+def bouquet():
+    """tenu dans la main gauche, puis posé sur la tombe : trois fleurs dans un cornet de papier ; le milieu du cornet à l'origine"""
+    r=base('bouquet'); b=r.body; tige=uni('#6f8a45')
+    lathe([(.0005,-.17),(.035,-.17),(.075,-.02),(.125,.13),(.108,.13),(.055,-.02),(.0005,-.05)],uni('#efe6d2'),b,wob=.008); torus((0,0,-.06),.066,.018,uni('#a4483a'),b)
+    for x,y,z,c_ in((-.085,-.02,.24,'#e8b23a'),(.09,-.03,.22,'#c4566a'),(.0,.05,.31,'#f6efe0')):
+        tube([(x*.2,y*.2,.0),(x*.8,y*.8,.14),(x,y,z)],.014,tige,b); g=empty('fleur',b,(x,y-.02,z),(-28,0,x*160))
+        [sph((.052*math.cos(i*1.2566),0,.052*math.sin(i*1.2566)),(.04,.022,.04),uni(c_),g,seg=10) for i in range(5)]; sph((0,-.022,0),(.032,.024,.032),uni('#7a4a34' if c_!='#f6efe0' else '#e8b23a'),g,seg=10)
+    for s in(-1,1): e=empty('feuille',b,(s*.10,.03,.15),(0,s*50,0)); sph((0,0,.04),(.03,.014,.07),tige,e,seg=10)
+    return r
+def larme():
+    """une goutte : celle des gens qui pleurent au cimetière"""
+    r=base('larme'); lathe([(.0005,-.04),(.03,-.028),(.036,-.004),(.022,.03),(.0005,.075)],uni('#8fd0ea',.3),r.body,seg=14); return r
+O={'bouquet':(bouquet,900),'larme':(larme,120),'chope':(chope,700),'cartes':(cartes,300),'sac_butin':(sac_butin,900),
  'carrelage':(carrelage,420),'tapis_rouge':(lambda:tapis_('#9a443c','#d2b277'),600),'tapis_vert':(lambda:tapis_('#56725c','#cfae72'),600),'tapis_violet':(lambda:tapis_('#5d4a76','#b49a6a'),600),'tapis_rond':(lambda:tapis_('#48667a','#d2b277',True),700),
  'cellule':(cellule_,2600),'grille':(grille,700),'armoire_fusils':(armoire_fusils,1600),'classeur':(classeur,700),'banc':(banc,500),'carte':(carte,900),'cles':(cles,600),'portemanteau':(portemanteau,1100),'balustrade':(balustrade,900),'papiers':(papiers,150),'chien':(chien,1800),'etoile':(etoile,400),'cafetiere':(cafetiere,900),
  'box':(box_,1900),'casiers':(casiers,2200),'chambre_forte':(chambre_forte,2200),'cloison':(cloison,500),'cordon':(cordon,1300),'pupitre':(pupitre,1300),'cactus_pot':(cactus_pot,1100),'horloge':(horloge,1300),

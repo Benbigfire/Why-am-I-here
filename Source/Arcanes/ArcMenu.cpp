@@ -886,7 +886,7 @@ const TCHAR* UArcMenu::PieceName(int32 Which)
 	case ArcAth::Sorts: return TEXT("Tes sorts");
 	case ArcAth::Panneaux: return TEXT("Panneaux des joueurs");
 	case ArcAth::Boss: return TEXT("Barre de vie du boss");
-	case ArcAth::Carte: return TEXT("Mini-carte et ennemis");
+	case ArcAth::Carte: return TEXT("Ennemis restants");
 	case ArcAth::Etage: return TEXT("Étage et salle");
 	case ArcAth::Annonce: return TEXT("Annonces");
 	default: return TEXT("Événements");

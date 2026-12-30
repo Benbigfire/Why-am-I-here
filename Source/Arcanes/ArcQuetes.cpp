@@ -182,9 +182,9 @@ void UArcQuetes::Tick(float DeltaTime)
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(GetWorld()->GetFirstPlayerController());
 	const AArcHero* H = PC ? PC->GetHero() : nullptr;
 	if (!H || H->IsDead() || H->NeedsClassChoice()) return;
-	const FVector At = H->GetActorLocation();
-	Pose(At);
-	PoseFoes(At);
+	const FVector At = H->GetActorLocation(), Over = AArcArena::Surface(At); // d'une cave, ce qui est en ville reste posé, mais on n'y ramasse rien
+	Pose(Over);
+	PoseFoes(Over);
 	Watch(At);
 }
 

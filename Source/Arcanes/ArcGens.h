@@ -1,7 +1,7 @@
 // Les gens de l'Ouest : citoyens au saloon et dans la voiture des voyageurs, shérif et adjoint au poste.
 // Un décor vivant, propre à chaque joueur : ils ne se battent pas, ne prennent aucun coup et n'ont rien sur le réseau.
 // Pendant un combat ils se cachent et tremblent ; une fois l'endroit libéré, ils regardent le héros le plus proche et le saluent.
-// Leurs places au village sont dans ArcVillageCore.h (FMap::Folk), celles du train dans ArcGens.cpp.
+// Leurs places au village sont dans ArcVillageCore.h (FMap::Guests), celles du train dans ArcGens.cpp.
 #pragma once
 
 #include "CoreMinimal.h"

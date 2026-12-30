@@ -121,7 +121,7 @@ namespace ArcVillage
 		void Who(const char* Model, float U, float D, float Rad, bool bLow = false, float Forward = 0.f)
 		{
 			if (Rad > 0.f) InPost(U, D, Rad, 100);
-			M.Folk.push_back({ Model, At(U, D), At(U - Forward, D), 180.f, Room, bLow });
+			M.Guests.push_back({ Model, At(U, D), At(U - Forward, D), 180.f, Room, bLow });
 		}
 		void InWall(float U0, float D0, float U1, float D1, float High, float T) { Wall(At(U0, D0), At(U1, D1), High, T); }
 

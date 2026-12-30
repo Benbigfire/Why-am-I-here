@@ -59,10 +59,10 @@ void UArcGens::Village(AActor* Arena)
 {
 	UArcGens* G = Start(Arena);
 	if (!G) return;
-	for (const ArcMap::FFolk& F : AArcArena::Plan().Folk)
+	for (const ArcMap::FGuest& F : AArcArena::Plan().Guests)
 	{
 		FWho W;
-		const float Step = F.bLow ? ArcMap::FolkStep : 0.f;
+		const float Step = F.bLow ? ArcMap::GuestStep : 0.f;
 		W.Home = FVector(F.P.X, F.P.Y, Step);
 		W.Out = FVector(F.Out.X, F.Out.Y, Step);
 		W.Yaw = F.Yaw;
@@ -121,7 +121,7 @@ void UArcGens::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 			W.Way = FMath::Min(1.f, W.Way + DeltaTime * WalkSpeed / float(Path));
 			P.Speed = WalkSpeed;
 		}
-		const float Low = W.bLow ? ArcMap::FolkDuck * FMath::SmoothStep(0.f, 1.f, W.Fear) : 0.f; // ses jambes passent sous le plancher, derrière le meuble
+		const float Low = W.bLow ? ArcMap::GuestDuck * FMath::SmoothStep(0.f, 1.f, W.Fear) : 0.f; // ses jambes passent sous le plancher, derrière le meuble
 		H->SetRelativeLocation(FMath::Lerp(W.Home, W.Out, double(W.Way)) - FVector(0.0, 0.0, Low));
 
 		// il suit le héros des yeux sans jamais tourner le dos à la caméra

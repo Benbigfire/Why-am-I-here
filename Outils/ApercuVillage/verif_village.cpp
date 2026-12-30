@@ -40,7 +40,7 @@ static void Json(const FMap& M, FPt H, bool bCalm)
 {
 	printf("{\"items\":[");
 	for (size_t i = 0; i < M.Items.size(); ++i) { const FItem& I = M.Items[i]; printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%d]", i ? ",\n" : "", I.Name, I.X, I.Y, I.Z, I.Yaw, I.SX, I.SY, I.SZ, I.Room); }
-	for (const FFolk& G : M.Folk) printf(",\n[\"%s\",%.1f,%.1f,%.1f,%.1f,1,1,1,%d]", G.Model, bCalm ? G.Out.X : G.P.X, bCalm ? G.Out.Y : G.P.Y, G.bLow ? FolkStep - (bCalm ? 0 : FolkDuck) : 0.f, G.Yaw, G.Room);
+	for (const FGuest& G : M.Guests) printf(",\n[\"%s\",%.1f,%.1f,%.1f,%.1f,1,1,1,%d]", G.Model, bCalm ? G.Out.X : G.P.X, bCalm ? G.Out.Y : G.P.Y, G.bLow ? GuestStep - (bCalm ? 0 : GuestDuck) : 0.f, G.Yaw, G.Room);
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
 	printf("],\n\"spawns\":["); for (size_t i = 0; i < M.Spawns.size(); ++i) printf("%s[%.0f,%.0f]", i ? "," : "", M.Spawns[i].X, M.Spawns[i].Y);

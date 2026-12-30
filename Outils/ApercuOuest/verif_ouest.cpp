@@ -180,6 +180,7 @@ static void Json(const FMap& M, FPt H, float Fight, int Lens)
 	for (size_t q = 0; q < M.Quarters.size(); ++q) { printf("%s{\"nom\":\"%s\",\"dist\":%.0f,\"items\":[", q ? ",\n" : "", M.Quarters[q].Id, ArcOuest::Gap(M.Quarters[q], H.X, H.Y)); Items(M.Quarters[q].Items); printf("]}"); }
 	printf("],\n\"caisses\":["); for (size_t i = 0; i < M.Stashes.size(); ++i) printf("%s[\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", ArcCasse::Of(M.Stashes[i].Kind).Name, M.Stashes[i].P.X, M.Stashes[i].P.Y, M.Stashes[i].Yaw);
 	printf("],\n\"camps\":["); for (size_t i = 0; i < M.Camps.size(); ++i) printf("%s[%.0f,%.0f,%d,%d,%d,%d]", i ? "," : "", M.Camps[i].P.X, M.Camps[i].P.Y, M.Camps[i].Revolvers, M.Camps[i].Rifles, M.Camps[i].Bombers, M.Camps[i].Bones);
+	printf("],\n\"gens\":["); for (size_t i = 0; i < M.Folks.size(); ++i) printf("%s[\"%s\",\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", M.Folks[i].Id, M.Folks[i].Model, M.Folks[i].P.X, M.Folks[i].P.Y, M.Folks[i].Yaw);
 	printf("],\n\"sols\":["); for (size_t i = 0; i < M.Ground.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Ground[i].X0, M.Ground[i].X1, M.Ground[i].Y0, M.Ground[i].Y1);
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
@@ -214,6 +215,16 @@ int main(int C, char** V)
 		Check(ArcOuest::Gap(M.Quarters[K.Quarter].Box, K.P.X, K.P.Y) <= 0, "camp hors de son quartier" + At(K.P));
 		for (const FStash& S : M.Stashes) Check(std::hypot(S.P.X - K.P.X, S.P.Y - K.P.Y) > 480, "camp qui casserait une caisse en flanant" + At(K.P));
 		for (const FQuarter& Q : M.Quarters) Check(std::hypot(Q.In.X - K.P.X, Q.In.Y - K.P.Y) > 1500, "camp pres d'une arrivee" + At(K.P));
+	}
+	std::set<std::string> People;
+	for (const FFolk& P : M.Folks)
+	{
+		Check(People.insert(P.Id).second, "habitant en double");
+		Check(ArcOuest::Gap(M.Quarters[P.Quarter].Box, P.P.X, P.P.Y) <= 0, "habitant hors de son quartier" + At(P.P));
+		int Round = 0; for (int k = 0; k < 24; ++k) Round += M.Free(P.P.X + 150 * std::cos(k * 0.2618f), P.P.Y + 150 * std::sin(k * 0.2618f), 45);
+		Check(Round == 24, "on ne fait pas le tour d'un habitant" + At(P.P));
+		for (const FStash& S : M.Stashes) Check(std::hypot(S.P.X - P.P.X, S.P.Y - P.P.Y) > 300, "habitant contre une caisse" + At(P.P));
+		for (const FCamp& K : M.Camps) Check(std::hypot(K.P.X - P.P.X, K.P.Y - P.P.Y) > 2000, "habitant trop pres d'un camp" + At(P.P));
 	}
 	for (const FQuarter& Q : M.Quarters) { Check(M.Free(Q.In.X, Q.In.Y, 170), "arrivee encombree" + At(Q.In)); Check(ArcOuest::Gap(Q.Box, Q.In.X, Q.In.Y) <= 0, "arrivee hors du quartier"); }
 

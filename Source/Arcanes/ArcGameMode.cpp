@@ -655,6 +655,7 @@ bool AArcGameMode::StoreRun(bool bTell)
 	Run.Seed = G->MapSeed;
 	if (bWest) Run.Place = FName(ANSI_TO_TCHAR(ArcOuest::Ids[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)]));
 	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() > 0) Run.Quarters.Add(Q);
+	Run.Heard = Heard;
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
 	const bool bDone = UArcSave::Write(Run);
@@ -679,6 +680,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	Queue.Reset();
 	ClearOuest();
 	WestKept = From ? From->Quarters : TArray<FArcSavedQuarter>();
+	Heard = From ? From->Heard : TArray<FName>();
 	bWestDirty = bWestTell = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
 	if (From) TrainReturn = From->Floor;
@@ -1034,6 +1036,13 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		// la suivante, ou celle demandée
 		FArcRoomView::ChooseSolo(Arg.IsEmpty() ? (FArcRoomView::SoloChoice() + 1) % 3 : FCString::Atoi(*Arg));
 		if (G) G->MulticastFeed(FString::Printf(TEXT("Caméra de la grande carte : %s"), FArcRoomView::SoloName()), FLinearColor::Yellow);
+	}
+	else if (Cmd == TEXT("oublier"))
+	{
+		// pour réentendre les textes qu'on vient d'écrire
+		Heard.Reset();
+		bWestDirty |= AArcArena::IsOuest();
+		if (G) G->MulticastFeed(TEXT("Dialogues : tout est à réentendre"), FLinearColor::Yellow);
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{

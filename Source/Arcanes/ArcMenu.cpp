@@ -476,7 +476,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Le Peintre"), TEXT("Étage 4"), TEXT("boss"), TEXT("peintre"));
 		Add(TEXT("Vorgath"), TEXT("Étage 5"), TEXT("boss"), TEXT("dragon"));
 		Items.Add({ A::Bosses, TEXT("Régler les boss") });
-		Items.Add({ A::Title, FString() }); // une place libre
+		Add(TEXT("Réentendre les dialogues"), FString(), TEXT("oublier"), TEXT(""));
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 20"), TEXT("stuff"), TEXT("20"));

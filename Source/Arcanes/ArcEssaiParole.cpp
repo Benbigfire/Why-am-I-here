@@ -1,0 +1,125 @@
+// Essai des dialogues (-ArcEssaiAth=paroles) : approcher, parler, avancer bulle par bulle, partir, se battre, reprendre la partie.
+// Il ne vérifie pas les phrases elles-mêmes : Benjamin les change quand il veut. Son fichier de sauvegarde est à part.
+#include "ArcEssaiAth.h"
+#include "ArcArena.h"
+#include "ArcGameMode.h"
+#include "ArcHero.h"
+#include "ArcMapCore.h"
+#include "ArcParole.h"
+#include "ArcPlayerController.h"
+#include "ArcSave.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/FileManager.h"
+
+void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
+{
+	UWorld* W = GetWorld();
+	AArcGameMode* GM = W->GetAuthGameMode<AArcGameMode>();
+	UArcParole* Talk = UArcParole::Get(W);
+	if (!GM || !Talk) { Check(false, TEXT("pas de dialogues")); Finish(); return; }
+	const auto Go = [H](float X, float Y) { H->TeleportTo(FVector(X, Y, 150.f), FRotator::ZeroRotator); H->ClientResetMove(); };
+	// a cote de quelqu'un ; Dx : 150 derriere lui, -150 devant
+	const auto Join = [Go](const char* Id, float Dx)
+	{
+		for (const ArcMap::FFolk& F : AArcArena::Plan().Folks) if (FCStringAnsi::Strcmp(F.Id, Id) == 0) Go(F.P.X + Dx, F.P.Y);
+	};
+
+	switch (Step)
+	{
+	case 0:
+		UArcSave::bInTests = true;
+		IFileManager::Get().Delete(*UArcSave::File());
+		IFileManager::Get().Delete(*UArcSave::Backup());
+		H->ChooseClass(1);
+		H->bGodMode = true;
+		Next(1.0);
+		break;
+	case 1:
+		GM->HandleDebug(PC, TEXT("ouest"), TEXT("0"), FVector::ZeroVector);
+		Next(2.0);
+		break;
+	case 2:
+	{
+		int32 Num = 0;
+		for (TActorIterator<AArcHabitant> It(W); It; ++It) ++Num;
+		Check(Num >= 2, TEXT("les habitants de la grand-place sont la"));
+		Check(!Talk->GetNear() && !Talk->Press(*H), TEXT("loin d'eux, le bouton reste la roulade"));
+		Join("sherif", -150.f);
+		Next(1.0);
+		break;
+	}
+	case 3:
+		Check(Talk->GetNear() && !Talk->GetSpeakerName().IsEmpty() && !Talk->IsTalking(), TEXT("a cote : son nom et la touche"));
+		Photo(TEXT("1_approche"));
+		Next(0.5);
+		break;
+	case 4:
+		Check(Talk->Press(*H) && Talk->IsTalking() && !Talk->GetLine().IsEmpty(), TEXT("il parle"));
+		Next(0.8);
+		break;
+	case 5:
+		Photo(TEXT("2_bulle"));
+		Next(0.5);
+		break;
+	case 6:
+		Check(Talk->Stop() && !Talk->IsTalking(), TEXT("on peut le quitter"));
+		Check(Talk->IsLastLine() || !(UArcSave::Read(Kept) && Kept.Heard.Num() > 0), TEXT("interrompu, ce n'est pas entendu"));
+		Next(1.0);
+		break;
+	case 7:
+	{
+		// jusqu'au bout, une bulle par appui
+		if (!Talk->IsTalking() && Shot == 0) { Talk->Press(*H); ++Shot; Until = FPlatformTime::Seconds() + 0.35; break; }
+		if (Talk->IsTalking() && Shot < 20) { Talk->Press(*H); ++Shot; Until = FPlatformTime::Seconds() + 0.35; break; }
+		Check(Shot >= 2 && Shot < 20, TEXT("la conversation finit"));
+		Talk->Press(*H);
+		Check(!Talk->IsTalking(), TEXT("le dernier appui ne la recommence pas"));
+		Next(1.5);
+		break;
+	}
+	case 8:
+		Check(UArcSave::Read(Kept) && Kept.Heard.Num() == 1, TEXT("elle est dans la sauvegarde"));
+		Talk->Stop();
+		Join("barman", 150.f); // derriere lui
+		Next(1.0);
+		break;
+	case 9:
+		Check(Talk->Press(*H) && Talk->IsTalking(), TEXT("le barman parle aussi"));
+		Next(0.8);
+		break;
+	case 10:
+		Photo(TEXT("3_heros_derriere"));
+		Next(0.5);
+		break;
+	case 11:
+		Go(-5600.f, -3700.f);
+		Next(0.5);
+		break;
+	case 12:
+		Check(!Talk->IsTalking(), TEXT("partir ferme la bulle"));
+		Check(GM->ResumeRun(), TEXT("reprise de la partie"));
+		Next(2.0);
+		break;
+	case 13:
+		H->bGodMode = true; // un heros neuf
+		Check(AArcArena::IsOuest() && Kept.Heard.Num() == 1 && GM->HasHeard(Kept.Heard[0]), TEXT("la partie reprise s'en souvient"));
+		Go(-2520.f, -6560.f); // chez les bandits
+		Next(3.0);
+		break;
+	case 14:
+		Join("sherif", -150.f);
+		Next(0.6);
+		break;
+	case 15:
+		// poursuivi, le bouton redevient la roulade ; sinon ils l'ont perdu de vue
+		Check(Talk->GetNear() == nullptr || !Talk->IsTalking(), TEXT("pas de bulle pendant un combat"));
+		GM->HandleDebug(PC, TEXT("oublier"), FString(), FVector::ZeroVector);
+		Check(Kept.Heard.Num() == 1 && !GM->HasHeard(Kept.Heard[0]), TEXT("le menu Debug fait tout oublier"));
+		IFileManager::Get().Delete(*UArcSave::File());
+		IFileManager::Get().Delete(*UArcSave::Backup());
+		Finish();
+		break;
+	default: break;
+	}
+}

@@ -12,6 +12,7 @@
 #include "ArcModel.h"
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
+#include "ArcParole.h"
 #include "ArcRelics.h"
 #include "ArcTypes.h"
 #include "Engine/StreamableManager.h"
@@ -76,6 +77,7 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	}
 	WestModels.Reset();
 	for (const TCHAR* Name : { TEXT("bandit_revolver"), TEXT("bandit_fusil"), TEXT("bandit_dynamite"), TEXT("squelette") }) WestModels.Add(UArcModel::Preload(Name));
+	for (const ArcMap::FFolk& F : AArcArena::Plan().Folks) WestModels.Add(UArcModel::Preload(ANSI_TO_TCHAR(F.Model)));
 	StreamOuest(WestHome(0), true);
 	G->MulticastAnnounce(UArcOuest::QuarterName(WestQuarter), TEXT("Terrain d'essai de la grande carte : allez où vous voulez"), AArcArena::Theme(G->Floor).Flame);
 	bWestDirty = bWestTell = true;
@@ -157,6 +159,24 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		else if (D < ArcOuest::LoadAt && Left > 0 && !WestMemory(S.Quarter).Broken.Contains(S.Id))
 		{
 			WestCrates.Add(i, AArcCasse::Spawn(W, FVector(S.P.X, S.P.Y, 0.f), S.Yaw, EArcCasse(S.Kind), CrateCoins));
+			--Left;
+		}
+	}
+
+	// ----- Les gens à qui parler -----
+	for (int32 i = 0; i < int32(M.Folks.size()); ++i)
+	{
+		const ArcMap::FFolk& F = M.Folks[i];
+		const float D = Away(F.P, At);
+		const TWeakObjectPtr<AArcHabitant>* Have = WestFolks.Find(i);
+		if (Have && D > ArcOuest::DropAt)
+		{
+			if (Have->IsValid()) (*Have)->Destroy();
+			WestFolks.Remove(i);
+		}
+		else if (!Have && D < ArcOuest::LoadAt && Left > 0)
+		{
+			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), FVector(F.P.X, F.P.Y, 0.f), F.Yaw));
 			--Left;
 		}
 	}
@@ -251,6 +271,15 @@ void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 	if (AArcGameState* G = GS()) G->MulticastFeed(TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
 }
 
+void AArcGameMode::Hear(FName Talk)
+{
+	if (Heard.Contains(Talk)) return;
+	Heard.Add(Talk);
+	if (!AArcArena::IsOuest()) return; // ailleurs, ce sera écrit au prochain étage
+	bWestDirty = true;
+	WestSaveAt = 0.0;
+}
+
 void AArcGameMode::ForgetCamps()
 {
 	for (const FArcWestCamp& C : WestCamps) for (const TWeakObjectPtr<AArcMonster>& F : C.Foes) if (F.IsValid() && !F->IsDead()) F->Destroy();
@@ -263,6 +292,8 @@ void AArcGameMode::ClearOuest()
 	NoteCrates(); // la dernière brisée aussi
 	for (const TPair<int32, TWeakObjectPtr<AArcCasse>>& C : WestCrates) if (C.Value.IsValid()) C.Value->Destroy();
 	WestCrates.Reset();
+	for (const TPair<int32, TWeakObjectPtr<AArcHabitant>>& F : WestFolks) if (F.Value.IsValid()) F.Value->Destroy();
+	WestFolks.Reset();
 	ForgetCamps();
 	WestModels.Reset();
 	WestQuarter = INDEX_NONE;

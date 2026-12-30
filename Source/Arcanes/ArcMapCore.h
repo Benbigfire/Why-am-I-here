@@ -81,6 +81,8 @@ namespace ArcMap
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
 	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; };
+	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
+	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
 	struct FNear { std::vector<short> Posts, Walls; };
 
@@ -123,6 +125,7 @@ namespace ArcMap
 		std::vector<FQuarter> Quarters; // grande carte : tout ce qui suit est vide ailleurs
 		std::vector<FStash> Stashes;
 		std::vector<FCamp> Camps;
+		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
 		std::vector<FNear> Near;
 		float MidX = 0, MidY = 0;      // où est centrée la grille des chemins : 0 partout, sauf sur la grande carte où elle suit le héros
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient

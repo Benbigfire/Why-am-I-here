@@ -11,6 +11,7 @@
 #include "ArcGalerie.h"
 #include "ArcIntro.h"
 #include "ArcMenu.h"
+#include "ArcParole.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
 #include "ArcDemo.h"
@@ -93,7 +94,7 @@ void AArcPlayerController::OnSkip()
 void AArcPlayerController::OnPause()
 {
 	if (AArcIntro::Get(GetWorld())) OnSkip();
-	else if (!UArcMenu::IsOpen(this) && CloseSheet()) return; // Échap ferme d'abord ce qu'on lit
+	else if (!UArcMenu::IsOpen(this) && (CloseSheet() || StopTalk())) return; // Échap ferme d'abord ce qu'on lit
 	else if (UArcMenu* Menu = UArcMenu::Get(this)) Menu->OpenPause();
 }
 
@@ -515,6 +516,12 @@ bool AArcPlayerController::IsMySheetOpen() const
 	return HUD && HUD->IsSheetOpen(GetHero());
 }
 
+bool AArcPlayerController::StopTalk()
+{
+	UArcParole* Talk = UArcParole::Get(this);
+	return Talk && Talk->Stop();
+}
+
 bool AArcPlayerController::CloseSheet()
 {
 	if (!IsMySheetOpen()) return false;
@@ -524,7 +531,7 @@ bool AArcPlayerController::CloseSheet()
 
 void AArcPlayerController::OnE()
 {
-	if (WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right) && CloseSheet()) return; // B : retour
+	if (WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right) && (CloseSheet() || StopTalk())) return; // B : retour
 	if (!GetWorld()->IsPaused()) CastSlot(3);
 	// sur le canapé, un autre choisit son héros : ce bouton rend le mien et me redonne la main
 	else if (AArcHero* H = GetHero(); H && !InIntro() && GetSharedHUD() && GetSharedHUD()->IsMenuOpen() && !IsMyMenuOpen()) H->ReleaseClass();
@@ -603,6 +610,7 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		if (H && IsMySheetOpen()) H->GetRelics()->PressBuy(!(Couch && Couch->IsActive()));
 		return;
 	}
+	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }
 

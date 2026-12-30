@@ -65,7 +65,7 @@ namespace ArcCouchFrame
 			{
 				const FPoint Q = Turn(P[i], View.Yaw);
 				const float DZ = Q.Z - F.Center.Z, D0 = Dist - DZ * S, U0 = DZ * C;
-				Lo = std::fmax(Lo, Q.X - (Top * D0 - U0) / (S - Top * C)); // sous le haut de l'image
+				Lo = std::fmax(Lo, Q.X - (Top * D0 - U0) / std::fmax(S - Top * C, 0.0025f)); // sous le haut de l'image ; vue presque à plat, écran peu large : l'horizon y est, et le haut ne borne plus rien
 				Hi = std::fmin(Hi, Q.X + (Low * D0 + U0) / (S + Low * C)); // au-dessus du bas
 			}
 			X = Lo + (Hi - Lo) * Lowered; // Lo : la salle en haut de l'image ; Hi : en bas

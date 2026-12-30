@@ -51,6 +51,14 @@ namespace ArcTable
 			for (const FPiece& P : Ps) M = std::min(M, Sd(P, X, Y));
 			return M;
 		}
+		/** Loin d'un trait, la distance à sa boîte suffit. */
+		double SdFast(const FPiece& P, double X, double Y)
+		{
+			if (P.K != Trait) return Sd(P, X, Y);
+			const double C = std::cos(P.R), S = std::sin(P.R), Dx = X - P.X, Dy = Y - P.Y, Lx = C * Dx + S * Dy, Ly = -S * Dx + C * Dy;
+			const double Box = Hyp(std::max(std::abs(Lx) - P.Hx, 0.), std::max(std::abs(Ly) - P.Hy, 0.));
+			return Box > .7 ? Box : SdStroke(P, Lx, Ly);
+		}
 
 		struct FGap { double D = 1e9, Gx = 0, Gy = 0; };
 		/** Écart entre un morceau et un groupe ; Gx, Gy : la direction qui éloigne du groupe. */
@@ -74,6 +82,7 @@ namespace ArcTable
 
 		double Area(const FPiece& P)
 		{
+			if (P.K == Trait) return P.Flat;
 			const double L = Length(P), W = Width(P);
 			return P.K == Boule ? .785 * L * W * 1.25 : P.K == Pointe ? L * W / 2 : P.K == Croissant ? .38 * L * W : L * W;
 		}
@@ -96,7 +105,9 @@ namespace ArcTable
 				const int I = std::min(S16 - 1, int((Y - Y0) / L * S16));
 				for (double X = X0 + Step / 2; X < X1; X += Step)
 				{
-					if (Union(Ps, X, Y) >= 0) continue;
+					bool bIn = false;
+					for (const FPiece& P : Ps) if (SdFast(P, X, Y) < 0) { bIn = true; break; }
+					if (!bIn) continue;
 					const double V = Step * Step / (L / S16);
 					(X < 0 ? G : D)[I] += V;
 					if (std::abs(X) < .2) M[I] += V;
@@ -144,6 +155,55 @@ namespace ArcTable
 			return All;
 		}
 
+		/** Les mêmes formes, dessinées : une arme au pinceau ne ressemble pas à des morceaux posés. */
+		const std::vector<std::pair<int, FVec>>& DrawnModels()
+		{
+			static const std::vector<std::pair<int, FVec>> All = []
+			{
+				std::vector<std::pair<int, FVec>> V;
+				uint32_t Seed = 23;
+				for (int F = 0; F < NumLearned; ++F)
+				{
+					const int N = F == Epee || F == Marteau || F == Hache || F == Guitare ? 34 : 26;
+					for (int I = 0; I < N; ++I)
+					{
+						FPieces P = Sketch(F, Seed, .05);
+						for (size_t Q = 1; Q < P.size(); ++Q) { P[Q].X += .05 * (Random(Seed) * 2 - 1); P[Q].Y += .05 * (Random(Seed) * 2 - 1); }
+						Hold(P);
+						FVec A, B;
+						Profile(P, A, B);
+						V.push_back({ F, A });
+					}
+				}
+				return V;
+			}();
+			return All;
+		}
+
+		/** Une pioche dessinée : un trait qui traverse le haut du bois des deux côtés, rien de haut par-dessus. 2 : les bouts retombent, comme une vraie. */
+		int DrawnPick(const FPieces& Ps)
+		{
+			if (Ps[0].K != Manche || Ps[0].T == 0) return 0;
+			const double Up = Handles[Ps[0].T] - .5;
+			int Best = 0;
+			for (const FPiece& P : Ps)
+			{
+				if (P.K == Manche) continue;
+				if (P.K != Trait) return 0;
+				double X0 = 9, X1 = -9, Y0 = 9, Y1 = -9, Mid = -9, Tip = 0;
+				for (const FPoint& V : Contour(P))
+				{
+					if (V[0] < X0) { X0 = V[0]; Tip = V[1]; }
+					X1 = std::max(X1, V[0]); Y0 = std::min(Y0, V[1]); Y1 = std::max(Y1, V[1]);
+					if (std::abs(V[0]) < .3) Mid = std::max(Mid, V[1]);
+				}
+				if (Y1 > Up + .9) return 0;
+				if (X0 > -.6 || X1 < .6 || Y0 < Up - 1.9 || P.Flat > (X1 - X0) * .75) continue;
+				Best = std::max(Best, Mid - Tip > .3 ? 2 : 1);
+			}
+			return Best;
+		}
+
 		/** Une pioche : un manche, et une pointe de chaque côté du haut. */
 		bool IsPick(const FPieces& Ps)
 		{
@@ -182,11 +242,20 @@ namespace ArcTable
 	double Sd(const FPiece& P, double X, double Y)
 	{
 		const double C = std::cos(P.R), S = std::sin(P.R), Dx = X - P.X, Dy = Y - P.Y;
+		if (P.K == Trait) return SdStroke(P, C * Dx + S * Dy, -S * Dx + C * Dy);
 		return SdLocal(P.K, Length(P), Width(P), C * Dx + S * Dy, -S * Dx + C * Dy);
 	}
 
 	std::vector<FPoint> Contour(const FPiece& P)
 	{
+		if (P.K == Trait)
+		{
+			const double Co = std::cos(P.R), S = std::sin(P.R);
+			std::vector<FPoint> Out;
+			Out.reserve(P.Edge.size());
+			for (const FPoint& V : P.Edge) Out.push_back({ P.X + Co * V[0] - S * V[1], P.Y + S * V[0] + Co * V[1] });
+			return Out;
+		}
 		static std::map<std::tuple<int, double, double>, std::vector<FPoint>> Memo; // un seul fil s'en sert, celui du jeu
 		const double L = Length(P), W = Width(P);
 		std::vector<FPoint>& C = Memo[{ P.K, L, W }];
@@ -292,14 +361,16 @@ namespace ArcTable
 			Lump(Boule, 1, Bleue, -2.1, 3.55, 0), Lump(Boule, 0, Jaune, -.9, 3.4, 0), Beam(1.3, 4.1, 2.4, .42, 0), Lump(Boudin, 2, Orange, 1.3, 5.4, Flat) };
 	}
 
-	int Cost(const FPiece& P) { return IsBase(P) || P.K == Doigt ? 0 : Costs[std::min<int>(P.T, 2)]; }
-	int Cost(const FPieces& Ps) { int S = 0; for (const FPiece& P : Ps) S += Cost(P); return S; }
+	double Balls(const FPiece& P) { return IsBase(P) || P.K == Doigt ? 0 : P.K == Trait ? P.Flat * (P.bFull ? P.Thin : 1) / BallArea : Costs[std::min<int>(P.T, 2)]; }
 	std::array<int, NumClay> Clay(const FPieces& Ps)
 	{
+		double Sum[NumClay] = {};
+		for (const FPiece& P : Ps) Sum[std::min<size_t>(P.C, NumClay - 1)] += Balls(P);
 		std::array<int, NumClay> N{};
-		for (const FPiece& P : Ps) N[std::min<size_t>(P.C, NumClay - 1)] += Cost(P);
+		for (size_t C = 0; C < NumClay; ++C) if (Sum[C] > 0) N[C] = std::max(1, int(std::ceil(Sum[C] - .08)));
 		return N;
 	}
+	int Cost(const FPieces& Ps) { int S = 0; for (const int N : Clay(Ps)) S += N; return S; }
 
 	// ------------------------------------------------------------------------------------------------
 	// La forme reconnue
@@ -343,9 +414,30 @@ namespace ArcTable
 		return false;
 	}
 
-	std::string NiceName(int F, const FPieces& Ps)
+	std::string NiceName(int F, const FPieces& Raw)
 	{
 		if (F < 0 || F >= NumForms) return "";
+		const FPieces Ps = Grip(Raw, F);
+		if (IsDrawn(Ps))
+		{
+			bool bBall = false, bThin = false, bSharp = false;
+			for (const FPiece& P : Ps) if (P.K == Trait)
+			{
+				bBall |= P.bFull && P.Round > .8;
+				bThin |= !P.bFull;
+				int N = 0; // coins vifs d'une forme pleine
+				for (size_t I = 0; P.bFull && I < P.Pts.size(); ++I)
+				{
+					const FPoint &A = P.Pts[(I + P.Pts.size() - 1) % P.Pts.size()], &B = P.Pts[I], &C = P.Pts[(I + 1) % P.Pts.size()];
+					const double Ux = B[0] - A[0], Uy = B[1] - A[1], Vx = C[0] - B[0], Vy = C[1] - B[1], U = Hyp(Ux, Uy), V = Hyp(Vx, Vy);
+					N += U > .2 && V > .2 && (Ux * Vx + Uy * Vy) / (U * V) < .2;
+				}
+				bSharp |= N > 2;
+			}
+			if (F == Marteau && bBall) return "Masse";
+			if (F == Guitare && bSharp) return "Guitare électrique";
+			if (F == Hache && Ps[0].K == Manche && Ps[0].T == 2 && bThin) return "Faux";
+		}
 		double L = 0;
 		for (const FPiece& P : Ps) for (const FPoint& V : Contour(P)) L = std::max(L, Hyp(V[0], V[1]));
 		if (F == Epee) return L < 2.5 ? "Dague" : L > 4.7 ? "Espadon" : "Épée";
@@ -552,8 +644,10 @@ namespace ArcTable
 			else Thin += A;
 		}
 		const double Part = Big / std::max(Big + Thin, 1e-9);
+		const bool bDrawn = IsDrawn(Ps);
 		auto Brake = [&](int F)
 		{
+			if (bDrawn) return 1.;
 			switch (F)
 			{
 			case Arbalete: case Lancepierre: return Part > .45 ? 1.6 : 1.;
@@ -564,11 +658,12 @@ namespace ArcTable
 			default: return 1.;
 			}
 		};
-		FVec V[2];
+		FVec V[2], T[2];
 		Profile(Ps, V[0], V[1]);
+		if (bDrawn) Profile(Grip(Ps, Epee), T[0], T[1]); // peut-être dessinée tête en bas
 		double Best[NumLearned];
 		std::fill(Best, Best + NumLearned, 1e9);
-		for (const auto& M : Models()) for (const FVec& W : V)
+		for (const auto& M : bDrawn ? DrawnModels() : Models()) for (const FVec& W : bDrawn && M.first != Arc && M.first != Bouclier ? T : V)
 		{
 			double S = 0;
 			for (size_t I = 0; I < W.size(); ++I) S += (W[I] - M.second[I]) * (W[I] - M.second[I]);
@@ -579,6 +674,14 @@ namespace ArcTable
 		std::sort(G.All.begin(), G.All.end(), [](const auto& A, const auto& B) { return A.second < B.second; });
 		G.bDoubt = G.All[1].second < G.All[0].second * 1.22;
 		G.Form = G.All[0].second > 1.3 ? int(Truc) : G.All[0].first;
+		if (bDrawn)
+		{
+			const int Pick = DrawnPick(Grip(Ps, Pioche));
+			const bool bMine = Pick == 2 && Likes(Class, Pioche) && !Likes(Class, Arbalete);
+			if (Pick) { G.All.insert(G.All.begin() + (bMine ? 0 : 1), { Pioche, G.All[0].second }); G.bDoubt = true; }
+			if (bMine) G.Form = Pioche;
+			return G;
+		}
 		if (IsPick(Ps)) { G.All.insert(G.All.begin(), { Pioche, 0. }); G.Form = Pioche; G.bDoubt = true; }
 		else if (MaybePick(Ps)) { G.All.insert(G.All.begin() + 1, { Pioche, G.All[0].second }); G.bDoubt = true; }
 		return G;
@@ -590,11 +693,12 @@ namespace ArcTable
 
 	int Level(const FPieces& Ps) { const int N = Cost(Ps); return N < 4 ? 1 : N < 8 ? 2 : 3; }
 
-	FStats Stats(const FPieces& Ps, int Form, const std::string& Class)
+	FStats Stats(const FPieces& Raw, int Form, const std::string& Class)
 	{
 		FStats O;
 		O.Form = Form;
-		if (Form < 0 || Form >= NumForms || Ps.empty()) return O;
+		if (Form < 0 || Form >= NumForms || Raw.empty()) return O;
+		const FPieces Ps = Grip(Raw, Form);
 		double Mass = 0, End = 0, L = 0, Of[NumClay] = {};
 		bool bEdge = false, bTip = false;
 		for (const FPiece& P : Ps)
@@ -605,7 +709,19 @@ namespace ArcTable
 			for (const FPoint& V : Contour(P)) L = std::max(L, Hyp(V[0], V[1]));
 			if (IsBase(P)) continue;
 			Of[std::min<int>(P.C, NumClay - 1)] += A;
-			bEdge |= P.K == Plaque || P.K == Croissant;
+			bEdge |= P.K == Plaque || P.K == Croissant || (P.bFull && P.Round < .75);
+		}
+		if (IsDrawn(Ps)) // le bout le plus loin de la main est-il fin ?
+		{
+			FPoint Tip{ 0, 1 };
+			double Far = 0, Thick = 0;
+			for (const FPiece& P : Ps) if (P.K == Trait) for (const FPoint& V : Contour(P)) if (Hyp(V[0], V[1]) > Far) { Far = Hyp(V[0], V[1]); Tip = V; }
+			if (Far > L - .3 && Far > .5)
+			{
+				const double Ux = Tip[0] / Far, Uy = Tip[1] / Far;
+				for (double S = -.8; S <= .8; S += .05) if (Union(Ps, Tip[0] - Ux * .35 - Uy * S, Tip[1] - Uy * .35 + Ux * S) < 0) Thick += .05;
+				bTip = Thick < .5;
+			}
 		}
 		for (const FPiece& P : Ps) if (P.K == Pointe)
 		{
@@ -641,20 +757,22 @@ namespace ArcTable
 
 	namespace
 	{
-		double Half(int K, double W)
+		double Half(const FPiece& P, double W)
 		{
+			const int K = P.K;
+			if (K == Trait) return P.bFull ? .15 + W * (.05 + .2 * P.Round * P.Round * P.Round * P.Round) : W / 2;
 			return K == Boule ? W * .42 : K == Plaque ? .17 + W * .05 : K == Pointe ? .15 + W * .09 : K == Croissant ? W * .1 + .05 : K == Paume ? .3 : W / 2;
 		}
 		/** La distance à plat devient une distance dans l'espace. */
 		double Sd3(const FPiece& P, double W, double D2, double Z)
 		{
-			const double H = Half(P.K, W);
+			const double H = Half(P, W);
 			if (P.K == Boule)
 			{
 				const double R = W / 2, A = std::max(0., D2 + R);
 				return (std::sqrt(A * A / (R * R) + Z * Z / (H * H)) - 1) * std::min(R, H);
 			}
-			if (P.K == Boudin || P.K == Manche || P.K == Doigt) { const double A = std::max(0., D2 + H); return Hyp(A, Z) - H; }
+			if (P.K == Boudin || P.K == Manche || P.K == Doigt || (P.K == Trait && !P.bFull)) { const double A = std::max(0., D2 + H); return Hyp(A, Z) - H; }
 			const double E = std::min(H * .8, .17), Fx = D2 + E, Fz = std::abs(Z) - H + E;
 			return Hyp(std::max(Fx, 0.), std::max(Fz, 0.)) + std::min(std::max(Fx, Fz), 0.) - E;
 		}
@@ -710,7 +828,7 @@ namespace ArcTable
 			const FPiece& P = Ps[Q];
 			W[Q] = Width(P);
 			K[Q] = std::max(.001, std::min(.3, .5 * W[Q]) * Force);
-			Zm = std::max(Zm, Half(P.K, W[Q]));
+			Zm = std::max(Zm, Half(P, W[Q]));
 			for (const FPoint& V : Contour(P)) { X0 = std::min(X0, V[0]); X1 = std::max(X1, V[0]); Y0 = std::min(Y0, V[1]); Y1 = std::max(Y1, V[1]); }
 			if (P.K == Croissant) { const double R = Length(P) * .56; X0 = std::min(X0, P.X - R); X1 = std::max(X1, P.X + R); Y0 = std::min(Y0, P.Y - R); Y1 = std::max(Y1, P.Y + R); }
 		}
@@ -723,7 +841,7 @@ namespace ArcTable
 		{
 			const double X = X0 + I * Step, Y = Y0 + J * Step;
 			double Near = 9;
-			for (size_t Q = 0; Q < N; ++Q) { D[Q] = Sd(Ps[Q], X, Y); Near = std::min(Near, D[Q]); }
+			for (size_t Q = 0; Q < N; ++Q) { D[Q] = SdFast(Ps[Q], X, Y); Near = std::min(Near, D[Q]); }
 			for (int L = 0; L < Nz; ++L)
 			{
 				float& O = V[size_t(I + Sy * J + Sz * L)];
@@ -735,7 +853,9 @@ namespace ArcTable
 			}
 		}
 		// le flou arrondit les creux et les arêtes sans gonfler les surfaces déjà alignées
-		const double Ray = std::floor(.19 * Force / Step * 2 + .5) / 2;
+		double Soft = .19; // un trait fin disparaîtrait sous un grand flou
+		for (const FPiece& P : Ps) if (P.K == Trait && !P.bFull) Soft = std::min(Soft, P.B * .6);
+		const double Ray = std::floor(Soft * Force / Step * 2 + .5) / 2;
 		if (Ray >= .5)
 		{
 			const float W1 = float(std::exp(-.5 / (Ray * Ray))), W2 = float(std::exp(-2 / (Ray * Ray))), W3 = float(std::exp(-4.5 / (Ray * Ray))), S0 = 1 + 2 * (W1 + W2 + W3);
@@ -752,7 +872,7 @@ namespace ArcTable
 				}
 				V.swap(T);
 			}
-			for (float& F : V) F -= float(.035 * Force);
+			for (float& F : V) F -= float(.035 * Force * Soft / .19);
 		}
 		auto Read = [&](double X, double Y, double Z)
 		{
@@ -764,7 +884,8 @@ namespace ArcTable
 			return F(Q) * (1 - C) + F(Q + Sz) * C;
 		};
 		std::vector<std::array<float, 3>> Tint;
-		for (const FPiece& P : Ps) Tint.push_back(IsBase(P) ? (P.K == Paume && N > 6 ? ClayColor(Ps[6].C) : std::array<float, 3>{ .40f, .20f, .085f }) : ClayColor(P.C)); // le manche est en bois
+		const bool bBare = Raw.size() == 1 && Raw[0].K == Paume; // une main nue a la couleur de la peau
+		for (const FPiece& P : Ps) Tint.push_back(bBare ? std::array<float, 3>{ .584f, .314f, .171f } : IsBase(P) ? (P.K == Paume && N > 6 ? ClayColor(Ps[6].C) : std::array<float, 3>{ .40f, .20f, .085f }) : ClayColor(P.C)); // le manche est en bois
 		std::vector<int> Id(V.size(), -1);
 		constexpr int Edges[12][2] = { { 0, 1 }, { 2, 3 }, { 4, 5 }, { 6, 7 }, { 0, 2 }, { 1, 3 }, { 4, 6 }, { 5, 7 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
 		int Corner[8];

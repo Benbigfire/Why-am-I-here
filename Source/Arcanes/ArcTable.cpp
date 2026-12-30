@@ -4,6 +4,7 @@
 #include "ArcForge.h"
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
+#include "ArcHUD.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
 #include "ArcMapCore.h"
@@ -39,6 +40,7 @@ public:
 
 	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
 	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& E) override { return Owner.IsValid() && Owner->HandleKey(E); }
+	virtual bool HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& E) override { return Owner.IsValid() && Owner->HandleKeyUp(E); }
 	virtual bool HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& E) override { return Owner.IsValid() && Owner->HandleAnalog(E); }
 	virtual bool HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& E) override
 	{
@@ -50,7 +52,7 @@ public:
 	virtual bool HandleMouseButtonUpEvent(FSlateApplication& SlateApp, const FPointerEvent& E) override { return Owner.IsValid() && Owner->HandleMouse(E.GetEffectingButton(), false); }
 	virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication& SlateApp, const FPointerEvent& E, const FPointerEvent* Gesture) override
 	{
-		return Owner.IsValid() && Owner->HandleWheel(E.GetWheelDelta(), E.IsShiftDown());
+		return Owner.IsValid() && Owner->HandleWheel(E.GetWheelDelta());
 	}
 	virtual const TCHAR* GetDebugName() const override { return TEXT("ArcTable"); }
 
@@ -101,24 +103,10 @@ void UArcTable::Initialize(FSubsystemCollectionBase& Collection)
 		FSlateApplication::Get().RegisterInputPreProcessor(Input);
 	}
 
-	// les quêtes demandent des objets, et le sac ouvre la table
+	// les quêtes demandent des objets
 	FArcCraft& Craft = UArcQuetes::Craft();
 	Craft.Has = [](const UObject* Context, FName Form) { const UArcForge* F = TableForge(Context); return F && F->Find(Form) != INDEX_NONE; };
 	Craft.Take = [](const UObject* Context, FName Form) { if (UArcForge* F = TableForge(Context)) F->Remove(F->Find(Form)); };
-	Craft.Open = [](AArcPlayerController* PC)
-	{
-		if (UArcTable* T = Get(PC)) T->Ask(PC);
-	};
-	Craft.List = [](const UObject* Context, int32& OutHeld)
-	{
-		TArray<FString> Out;
-		OutHeld = INDEX_NONE;
-		const UArcForge* F = TableForge(Context);
-		if (!F) return Out;
-		OutHeld = F->InHand();
-		for (int32 i = 0; i < F->Num(); ++i) { const UArcForge::FItem I = F->Get(i); Out.Add(FString::Printf(TEXT("%s, niveau %d"), *I.Name, I.Level)); }
-		return Out;
-	};
 }
 
 void UArcTable::Deinitialize()
@@ -129,21 +117,31 @@ void UArcTable::Deinitialize()
 	Super::Deinitialize();
 }
 
-bool UArcTable::CanOpen(const AArcPlayerController* PC, EArcTableMode Mode) const
+bool UArcTable::CanLook(const AArcPlayerController* PC) const
 {
 	const UWorld* W = PC ? PC->GetWorld() : nullptr;
 	const AArcGameMode* GM = W ? W->GetAuthGameMode<AArcGameMode>() : nullptr;
-	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
 	const AArcHero* H = PC ? PC->GetHero() : nullptr;
-	if (bOpen || !GM || !G || !H || !GM->IsSolo() || H->IsDead() || H->NeedsClassChoice() || W->IsPaused() || UArcMenu::IsOpen(PC) || AArcIntro::IsPlaying(W)) return false;
+	return !bOpen && GM && H && GM->IsSolo() && H->GetForge() && !H->IsDead() && !H->NeedsClassChoice() && !W->IsPaused() && !UArcMenu::IsOpen(PC) && !AArcIntro::IsPlaying(W);
+}
+
+bool UArcTable::CanOpen(const AArcPlayerController* PC, EArcTableMode Mode) const
+{
+	if (!CanLook(PC)) return false;
 	if (Mode == EArcTableMode::First) return true;
-	return G->Floor >= ArcMap::OuestFloor && H->IsSettled() && TableCalm(*H);
+	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
+	const AArcHero* H = PC->GetHero();
+	return G && G->Floor >= ArcMap::OuestFloor && H->IsSettled() && TableCalm(*H);
 }
 
 bool UArcTable::Open(AArcPlayerController* PC, EArcTableMode Mode)
 {
-	if (!CanOpen(PC, Mode)) return false;
+	if (!CanLook(PC)) return false;
 	AArcHero* H = PC->GetHero();
+	const AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
+	// ailleurs que dans l'Ouest, ou en plein combat, ses affaires se regardent, sans rien fabriquer
+	std::string Closed;
+	if (!CanOpen(PC, Mode)) Closed = G && G->Floor >= ArcMap::OuestFloor ? "Pas pendant un combat. Ton carnet reste ouvert." : "Ici, ton arme reste celle de ta classe. Tu fabriqueras plus loin.";
 	Player = PC;
 	Who = H;
 	bFirst = Mode == EArcTableMode::First;
@@ -156,36 +154,23 @@ bool UArcTable::Open(AArcPlayerController* PC, EArcTableMode Mode)
 	H->ClearMoveTarget();
 	H->SetStickMove(FVector2D::ZeroVector);
 	H->SetAttackHeld(false);
-	Load(H->GetForge()->InHand());
-	bOpen = true;
-	UGameplayStatics::SetGamePaused(PC, true);
-	return true;
-}
 
-void UArcTable::Ask(AArcPlayerController* PC)
-{
-	if (!PC || Open(PC)) return;
-	AArcGameState* G = PC->GetWorld()->GetGameState<AArcGameState>();
-	if (!G) return;
-	G->MulticastFeed(G->Floor >= ArcMap::OuestFloor ? TEXT("Pas pendant un combat") : TEXT("La table sert à partir de la grande carte de l'Ouest"), FLinearColor(1.f, 0.7f, 0.4f));
-}
-
-void UArcTable::Load(int32 Now)
-{
-	const AArcHero* H = Hero();
-	const UArcForge* Forge = H ? H->GetForge() : nullptr;
-	if (!Forge) return;
+	const UArcForge* Forge = H->GetForge();
 	std::vector<ArcTable::FWeapon> Mine;
 	for (int32 i = 0; i < Forge->Num(); ++i) Mine.push_back(Forge->Weapon(i));
 	std::array<int, ArcTable::NumClay> Have{};
 	if (const UArcSac* Sac = UArcSac::Of(H)) for (int32 c = 0; c < ArcTable::NumClay; ++c) Have[size_t(c)] = Sac->Count(c);
 	const FArcClassDef* C = H->GetClassDef();
-	Table.Open(C ? std::string(TCHAR_TO_UTF8(*C->Id.ToString().ToLower())) : std::string(), Mine, Have, Now, bFirst);
+	Table.Open(C ? std::string(TCHAR_TO_UTF8(*C->Id.ToString().ToLower())) : std::string(), Mine, Have, Forge->InHand(), bFirst, Closed);
+	bOpen = true;
+	UGameplayStatics::SetGamePaused(PC, true);
+	return true;
 }
 
 void UArcTable::Close()
 {
 	if (!bOpen) return;
+	if (AArcHUD* H = Book()) H->CloseBag();
 	bOpen = false;
 	if (AArcPlayerController* PC = Player.Get())
 	{
@@ -200,81 +185,89 @@ const ArcTable::FTable* UArcTable::Refresh(const UObject* Context, float Wide, c
 	const AArcHero* H = Hero();
 	if (!H || H->IsDead() || !Player.IsValid() || H->GetWorld() != (Context ? Context->GetWorld() : nullptr)) { Close(); return nullptr; } // la carte a changé
 	if (!UGameplayStatics::IsGamePaused(H)) UGameplayStatics::SetGamePaused(H, true);
+	Hud = const_cast<AArcHUD*>(Cast<AArcHUD>(Context));
+
+	// la fenêtre n'est plus devant : ni bouton ni stick ne diront qu'on les a lâchés
+	const bool bHere = Takes();
+	if (!bHere) { Stick = FVector2D::ZeroVector; Table.Loose(); }
 
 	const double Now = FPlatformTime::Seconds();
 	const float Dt = float(FMath::Clamp(Now - Last, 0.0, 0.1));
 	Last = Now;
+	if (AArcHUD* Pages = Book())
+	{
+		// le stick tourne les pages, une à la fois
+		const double Most = Stick.GetAbsMax();
+		if (Most < 0.3) bStickNav = false;
+		else if (Most > 0.6 && !bStickNav)
+		{
+			bStickNav = true;
+			if (FMath::Abs(Stick.X) > FMath::Abs(Stick.Y)) Pages->MoveBag(Stick.X > 0.0 ? 1 : -1, 0);
+			else Pages->MoveBag(0, Stick.Y > 0.0 ? -1 : 1);
+		}
+		Table.Layout(Wide, bPad);
+		return &Table;
+	}
 	Table.Layout(Wide, bPad);
 	if (bPad)
 	{
 		const double Push = Stick.Size();
 		if (Push > 0.2)
 		{
-			const FVector2D Move = Stick / Push * FMath::Square(FMath::Min(1.0, (Push - 0.2) / 0.75)) * 6.5 * Dt; // doux près du centre, pour poser juste
+			const FVector2D Move = Stick / Push * FMath::Square(FMath::Min(1.0, (Push - 0.2) / 0.75)) * 11.0 * Dt; // doux près du centre, pour poser juste
 			Table.Nudge(Move.X, Move.Y);
 		}
 	}
-	else if (Mouse && !Mouse->Equals(MouseAt, 0.05)) { MouseAt = *Mouse; Table.Point(Mouse->X, Mouse->Y); }
+	else if (bHere && Mouse && !Mouse->Equals(MouseAt, 0.05)) { MouseAt = *Mouse; Table.Point(Mouse->X, Mouse->Y); }
 	Table.Tick(Dt);
 	Table.Layout(Wide, bPad);
 	return &Table;
 }
 
 // ------------------------------------------------------------------------------------------------
-// Presser
+// Refermer
 // ------------------------------------------------------------------------------------------------
+
+AArcHUD* UArcTable::Book() const
+{
+	AArcHUD* H = Hud.Get();
+	return bOpen && H && H->IsBagOpen() ? H : nullptr;
+}
 
 void UArcTable::Answer(ArcTable::EAsk What)
 {
 	if (!bOpen) return;
-	if (What == ArcTable::EAsk::Press) Press();
-	else if (What == ArcTable::EAsk::Leave) Close();
+	if (What == ArcTable::EAsk::Book) { if (AArcHUD* H = Hud.Get()) H->OpenBook(Who.Get()); bStickNav = true; }
+	else if (What != ArcTable::EAsk::None) Keep(What == ArcTable::EAsk::Press);
 }
 
-void UArcTable::Press()
+void UArcTable::Keep(bool bTake)
 {
 	AArcHero* H = Hero();
 	UArcForge* Forge = H ? H->GetForge() : nullptr;
-	UArcSac* Sac = UArcSac::Of(H);
-	if (!Forge) { Close(); return; }
-	const int32 At = Table.Which();
-	const bool bMelt = Table.IsMelting();
-	if (!bMelt && At < 0 && Forge->Num() >= UArcForge::Most) { Table.Say("Tu as déjà six armes : refonds-en une."); return; }
-	if (!bMelt && Table.IsSame()) { Forge->Equip(At); Close(); return; } // seulement changer d'arme
+	if (!Forge || Table.IsClosed()) { Close(); return; }
+	int32 InHand = INDEX_NONE;
+	const std::vector<ArcTable::FTable::FKept> All = Table.Keep(InHand);
+	const std::array<int, ArcTable::NumClay> Rest = Table.Rest();
+	Close();
 
 	// ce qui a été ajouté sort du sac, ce qui a été enlevé y retourne
-	if (!bFirst && Sac)
+	if (UArcSac* Sac = UArcSac::Of(H)) for (int32 c = 0; c < ArcPate::Colors; ++c)
 	{
-		const std::array<int, ArcTable::NumClay> New = ArcTable::Clay(Table.Weapon());
-		std::array<int, ArcTable::NumClay> Old{};
-		if (At >= 0 && At < Forge->Num()) Old = ArcTable::Clay(Forge->Weapon(At).Ps);
-		int32 Cost[ArcPate::Colors] = {};
-		for (int32 c = 0; c < ArcPate::Colors; ++c) Cost[c] = FMath::Max(0, New[size_t(c)] - Old[size_t(c)]);
-		if (!Sac->Pay(Cost)) { Table.Say("Pas assez de pâte dans ton sac."); return; }
-		for (int32 c = 0; c < ArcPate::Colors; ++c)
-		{
-			const int32 Back = Old[size_t(c)] - New[size_t(c)];
-			const int32 Out = Back > 0 ? Back - Sac->Add(c, Back) : 0;
-			if (Out > 0) AArcPate::Drop(H->GetWorld(), H->GetActorLocation(), c, Out); // le sac est plein : le reste tombe à ses pieds
-		}
+		const int32 Left = Rest[size_t(c)];
+		if (Left < 0) continue; // pâte fournie
+		const int32 Back = Left - Sac->Count(c);
+		if (Back < 0) Sac->Take(c, -Back);
+		const int32 Out = Back > 0 ? Back - Sac->Add(c, Back) : 0;
+		if (Out > 0) AArcPate::Drop(H->GetWorld(), H->GetActorLocation(), c, Out); // le sac est plein : le reste tombe à ses pieds
 	}
-	if (bMelt)
-	{
-		Forge->Remove(At);
-		Load(INDEX_NONE);
-		Table.Say("Refondue : la pâte est de retour dans ton sac.");
-		return;
-	}
-	ArcTable::FWeapon W;
-	W.Ps = Table.Weapon();
-	W.Form = Table.Form();
-	const int32 Slot = Forge->Put(At, W);
-	Close();
+	const bool bMade = InHand >= 0 && All[size_t(InHand)].bNew;
+	Forge->Refill(All, InHand);
+	if (!bMade) return;
 	ArcSound::Play2D(H, EArcSfx::Anvil, 0.45f);
-	if (AArcGameState* G = H->GetWorld()->GetGameState<AArcGameState>())
+	if (AArcGameState* G = H->GetWorld()->GetGameState<AArcGameState>(); G && bTake && Forge->InHand() != INDEX_NONE)
 	{
-		const UArcForge::FItem I = Forge->Get(Slot);
-		G->MulticastFeed(FString::Printf(TEXT("%s : %s, niveau %d"), At >= 0 ? TEXT("Arme refaite") : TEXT("Nouvelle arme"), *I.Name, I.Level), FLinearColor(1.f, 0.85f, 0.4f));
+		G->MulticastFeed(FString::Printf(TEXT("En main : %s"), *Forge->Get(Forge->InHand()).Name), FLinearColor(1.f, 0.85f, 0.4f));
 	}
 }
 
@@ -295,46 +288,61 @@ bool UArcTable::HandleKey(const FKeyEvent& E)
 	const FKey K = E.GetKey();
 	const bool bAgain = E.IsRepeat();
 	using ArcTable::EAct;
+	if (!K.IsGamepadKey() && E.IsAltDown()) return false; // Alt+Entrée, Alt+F4 : à Windows et au jeu
+	if (AArcHUD* Pages = Book())
+	{
+		bPad = K.IsGamepadKey();
+		if (bPad) ArcPad::Seen(E.GetInputDeviceId());
+		if (K == EKeys::Up || K == EKeys::Gamepad_DPad_Up) Pages->MoveBag(0, -1);
+		else if (K == EKeys::Down || K == EKeys::Gamepad_DPad_Down) Pages->MoveBag(0, 1);
+		if (bAgain) return true;
+		if (K == EKeys::Left || K == EKeys::Gamepad_DPad_Left || K == EKeys::Gamepad_LeftShoulder) Pages->MoveBag(-1, 0);
+		else if (K == EKeys::Right || K == EKeys::Tab || K == EKeys::Gamepad_DPad_Right || K == EKeys::Gamepad_RightShoulder) Pages->MoveBag(1, 0);
+		else if (K == EKeys::SpaceBar || K == EKeys::Enter || K == EKeys::Gamepad_FaceButton_Bottom) Pages->UseBag();
+		else if (K == EKeys::Escape || K == EKeys::J || K == EKeys::I || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::Gamepad_Special_Right || K == EKeys::Gamepad_Special_Left) Pages->CloseBag();
+		return true;
+	}
 	if (K.IsGamepadKey())
 	{
 		ArcPad::Seen(E.GetInputDeviceId());
 		bPad = true;
 		// ce qui se répète en tenant
-		if (K == EKeys::Gamepad_LeftShoulder) Table.Do(EAct::Turn, 1);
-		else if (K == EKeys::Gamepad_RightShoulder) Table.Do(EAct::Turn, -1);
+		if (K == EKeys::Gamepad_DPad_Left) Table.Jump(-1, 0);
+		else if (K == EKeys::Gamepad_DPad_Right) Table.Jump(1, 0);
+		else if (K == EKeys::Gamepad_DPad_Up) Table.Jump(0, 1);
+		else if (K == EKeys::Gamepad_DPad_Down) Table.Jump(0, -1);
 		if (bAgain) return true;
-		if (K == EKeys::Gamepad_FaceButton_Bottom) Answer(Table.PadA());
-		else if (K == EKeys::Gamepad_FaceButton_Right) Answer(Table.PadB());
-		else if (K == EKeys::Gamepad_FaceButton_Left) Table.Do(EAct::Color, 101);
-		else if (K == EKeys::Gamepad_FaceButton_Top) Table.Do(EAct::Remove);
+		if (K == EKeys::Gamepad_FaceButton_Bottom) Answer(Table.Down());
+		else if (K == EKeys::Gamepad_FaceButton_Right) Answer(Table.Back());
+		else if (K == EKeys::Gamepad_FaceButton_Left) Table.Do(EAct::Mirror);
+		else if (K == EKeys::Gamepad_FaceButton_Top) Answer(Table.Do(EAct::Press));
+		else if (K == EKeys::Gamepad_LeftShoulder) Table.Do(EAct::Clay, 99);
+		else if (K == EKeys::Gamepad_RightShoulder) Table.Do(EAct::Clay, 101);
 		else if (K == EKeys::Gamepad_LeftTrigger) Table.Do(EAct::Size, 99);
 		else if (K == EKeys::Gamepad_RightTrigger) Table.Do(EAct::Size, 101);
-		else if (K == EKeys::Gamepad_LeftThumbstick) Table.Do(EAct::Undo);
 		else if (K == EKeys::Gamepad_RightThumbstick) Table.Do(EAct::Name);
-		else if (K == EKeys::Gamepad_Special_Left) Table.Do(EAct::Weapon, 101);
-		else if (K == EKeys::Gamepad_Special_Right) Answer(Table.Do(EAct::Press));
-		else if (K == EKeys::Gamepad_DPad_Left) Table.PadPiece(-1);
-		else if (K == EKeys::Gamepad_DPad_Right) Table.PadPiece(1);
-		else if (K == EKeys::Gamepad_DPad_Up) Table.Do(EAct::Handle, 101);
-		else if (K == EKeys::Gamepad_DPad_Down) Table.Do(EAct::Handle, 99);
+		else if (K == EKeys::Gamepad_Special_Left) Answer(Table.Do(EAct::Leave));
+		else if (K == EKeys::Gamepad_Special_Right) Answer(Table.Do(EAct::Book));
 		return true;
 	}
-	if (K == EKeys::LeftShift || K == EKeys::RightShift || E.IsAltDown()) return false; // Alt+Entrée, Alt+F4 : à Windows et au jeu
 	bPad = false;
-	static const FKey Pieces[5] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
-	if (K == EKeys::E) Table.Do(EAct::Turn, E.IsShiftDown() ? 1 : -1);
 	if (bAgain) return true;
-	for (int32 i = 0; i < 5; ++i) if (K == Pieces[i]) Table.Do(EAct::Take, ArcTable::Boudin + i);
-	if (K == EKeys::C) Table.Do(EAct::Color, 101);
-	else if (K == EKeys::M) Table.Do(EAct::Handle, 101);
-	else if (K == EKeys::X || K == EKeys::Delete || K == EKeys::BackSpace) Table.Do(EAct::Remove);
-	else if (K == EKeys::Z) Table.Do(EAct::Undo);
-	else if (K == EKeys::V) Table.Do(EAct::Clear);
+	static const FKey Clays[ArcTable::NumClay] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+	for (int32 i = 0; i < ArcTable::NumClay; ++i) if (K == Clays[i]) Table.Do(EAct::Clay, i);
+	if (K == EKeys::Z) Table.Do(EAct::Undo);
+	else if (K == EKeys::S) Table.Do(EAct::Mirror);
 	else if (K == EKeys::N) Table.Do(EAct::Name);
-	else if (K == EKeys::Tab) Table.Do(EAct::Weapon, E.IsShiftDown() ? 99 : 101);
+	else if (K == EKeys::J) Answer(Table.Do(EAct::Book));
+	else if (K == EKeys::Delete || K == EKeys::BackSpace) Table.RightClick();
 	else if (K == EKeys::Enter) Answer(Table.Do(EAct::Press));
-	else if (K == EKeys::Escape || K == EKeys::T) Answer(Table.Do(EAct::Leave));
+	else if (K == EKeys::Escape || K == EKeys::T || K == EKeys::I) Answer(Table.Do(EAct::Leave));
 	return true;
+}
+
+bool UArcTable::HandleKeyUp(const FKeyEvent& E)
+{
+	if (Takes() && E.GetKey() == EKeys::Gamepad_FaceButton_Bottom) Table.Up();
+	return false; // le jeu doit toujours savoir qu'une touche est relâchée
 }
 
 bool UArcTable::HandleAnalog(const FAnalogInputEvent& E)
@@ -357,22 +365,23 @@ bool UArcTable::HandleMouse(const FKey& Button, bool bDown)
 {
 	if (!Takes()) return false;
 	if (bPad) { if (bDown) bPad = false; return true; } // ce clic la réveille, le suivant compte
+	if (AArcHUD* Pages = Book()) { if (bDown && Button == EKeys::LeftMouseButton) Pages->ClickBag(); return true; }
 	if (Button == EKeys::LeftMouseButton)
 	{
-		if (bDown) Answer(Table.Click());
-		else Table.Release();
+		if (bDown) Answer(Table.Down());
+		else Table.Up();
 	}
 	else if (Button == EKeys::RightMouseButton && bDown) Table.RightClick();
 	return true;
 }
 
-bool UArcTable::HandleWheel(float Delta, bool bShift)
+bool UArcTable::HandleWheel(float Delta)
 {
 	if (!Takes()) return false;
 	if (FMath::IsNearlyZero(Delta)) return true;
 	bPad = false;
-	if (bShift) Table.Do(ArcTable::EAct::Size, Delta > 0.f ? 101 : 99);
-	else Table.Do(ArcTable::EAct::Turn, Delta > 0.f ? 1 : -1);
+	if (AArcHUD* Pages = Book()) Pages->MoveBag(0, Delta > 0.f ? -1 : 1);
+	else Table.Do(ArcTable::EAct::Size, Delta > 0.f ? 101 : 99);
 	return true;
 }
 

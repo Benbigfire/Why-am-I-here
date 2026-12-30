@@ -19,6 +19,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
 namespace
@@ -279,12 +280,26 @@ void AArcBandit::PassThrough(bool bPass)
 	if (!IsDead()) C->SetCollisionResponseToChannel(ECC_Pawn, bPass ? ECR_Ignore : ECR_Block); // serrés dans un chariot, ils se repousseraient
 }
 
+void AArcBandit::Lighten()
+{
+	// À contre-jour, un manteau brun foncé devient une tache noire. Au train seulement : cuir plus clair, chacun selon sa couleur, et une lueur douce qui remplit l'ombre sans aucune lampe.
+	// La tête, le visage et le foulard gardent leurs couleurs : c'est par eux qu'on reconnaît un bandit. Aperçu : BANDIT="2.4 2.9 1.5 .4" avec Outils/ApercuTrain/voyage.py
+	const float Leather = Kind == EArcMonsterKind::BanditFusil ? 2.9f : Kind == EArcMonsterKind::BanditDynamite ? 1.5f : 2.4f;
+	for (FArcTintPart& P : Tints) if (P.MID && P.MID == Model->BodyMID) { P.Base = FLinearColor(Leather, Leather, Leather); P.BaseGlow = 0.4f; }
+	UMaterialInstanceDynamic* Own = UMaterialInstanceDynamic::Create(UArcModel::Clay(), this);
+	if (!Own) return;
+	Own->SetScalarParameterValue(TEXT("Perso"), 1.f);
+	for (const TCHAR* Name : { TEXT("tete"), TEXT("visage"), TEXT("foulard") }) if (UStaticMeshComponent* C = Model->Piece(Name)) C->SetMaterial(0, Own);
+	RegisterTint(Own, FLinearColor::White, 0.f);
+}
+
 void AArcBandit::BuildBody()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
 	if ((!Skin.IsNone() && !Ride.bOn && BuildModel(*Skin.ToString())) || BuildModel(BodyOf(Kind, Ride.bOn && (!Ride.bCart || Ride.bDriver))))
 	{
 		RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+		if (AArcArena::IsTrain() && (Skin.IsNone() || Ride.bOn)) Lighten();
 		if (UStaticMeshComponent* Gun = bBare ? Model->Piece(TEXT("arme")) : nullptr) Gun->SetVisibility(false, true);
 	}
 	else if (!Model && Tints.Num() == 0)

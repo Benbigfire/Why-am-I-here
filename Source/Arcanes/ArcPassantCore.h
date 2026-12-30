@@ -193,7 +193,8 @@ namespace ArcPassant
 				Tumble += SpinSpeed * Dt;
 				VZ -= Gravity * Dt; Z += VZ * Dt;
 				const float Floor = M.FloorAt(X, Y);
-				if (Z > Floor || VZ > 0) return;
+				if (VZ > 0) { Z = std::max(Z, Floor); return; } // lancé vers le haut d'une pente
+				if (Z > Floor) return;
 				Z = Floor;
 				if (VZ < -260.f) { VZ *= -Bounce; VX *= 0.6f; VY *= 0.6f; return; }
 				VZ = 0;

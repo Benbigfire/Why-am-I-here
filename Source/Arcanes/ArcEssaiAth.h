@@ -44,6 +44,11 @@ private:
 	void West(AArcPlayerController* PC, AArcHero* H);
 	/** Parler aux habitants (-ArcEssaiAth=paroles), dans ArcEssaiParole.cpp : bulles, mémoire, reprise. */
 	void Talks(AArcPlayerController* PC, AArcHero* H);
+	void Clay(AArcPlayerController* PC, AArcHero* H);
+	/** La table de fabrication et les armes (-ArcEssaiAth=table), dans ArcEssaiTable.cpp. */
+	void Craft(AArcPlayerController* PC, AArcHero* H);
+	/** Quêtes et sac (-ArcEssaiAth=quetes), dans ArcEssaiQuetes.cpp : donner, ramasser, vagues, trop tard, journal, reprise. */
+	void Quests(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();

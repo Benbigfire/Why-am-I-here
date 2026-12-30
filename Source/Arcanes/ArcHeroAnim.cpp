@@ -3,6 +3,7 @@
 #include "ArcNecro.h"
 #include "ArcArena.h"
 #include "ArcHero.h"
+#include "ArcForge.h"
 #include "ArcIntro.h"
 #include "ArcModel.h"
 #include "ArcRules.h"
@@ -253,6 +254,12 @@ const TArray<FArcHeroPiece>& UArcHeroAnim::Evaluate(float Dt)
 	static_assert(UE_ARRAY_COUNT(Names) == NumJoints, "un nom par morceau");
 
 	const FResult& R = Animator.Update(Dt, Input);
+	// Le musicien et le nécromancien tiennent leurs mains devant eux, sur la guitare ou le livre : avec une arme fabriquée, elles vont où sont celles des autres.
+	const AArcHero* Hero = Cast<AArcHero>(GetOwner());
+	const bool bForged = Hero && Hero->GetForge()->IsWorn();
+	const int32 Who = int32(Animator.GetHero());
+	const FVector RightHand = !bForged ? FVector::ZeroVector : Who == Musicien ? FVector(-43.f, 35.f, 3.f) : Who == Necromancien ? FVector(-20.f, 5.f, -3.f) : FVector::ZeroVector;
+	const FVector LeftHand = !bForged ? FVector::ZeroVector : Who == Musicien ? FVector(-25.f, -5.f, -24.f) : Who == Necromancien ? FVector(-27.f, -14.f, 3.f) : FVector::ZeroVector;
 	Face = int32(R.Face);
 
 	const auto ToQuat = [](const FRot& Q) { return FQuat(Q.X, Q.Y, Q.Z, Q.W); };
@@ -269,6 +276,8 @@ const TArray<FArcHeroPiece>& UArcHeroAnim::Evaluate(float Dt)
 		FQuat Rot = ToQuat(R.Parts[i].Rot);
 		FVector Loc = ToVector(R.Parts[i].Loc);
 		FVector Scale = ToVector(R.Parts[i].Scale);
+		if (i == BrasD) Loc += RightHand;
+		else if (i == BrasG) Loc += LeftHand;
 		if (i == Corps || i == JambeG || i == JambeD)
 		{
 			const FVector Pivot = ToVector(RootPivot(EHero(Animator.GetHero()), i));

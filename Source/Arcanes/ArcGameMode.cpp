@@ -1,6 +1,10 @@
 #include "ArcGameMode.h"
 #include "ArcJeuCore.h"
 #include "ArcGameState.h"
+#include "ArcQuetes.h"
+#include "ArcForge.h"
+#include "ArcSac.h"
+#include "ArcTable.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
 #include "ArcNecro.h"
@@ -654,8 +658,9 @@ bool AArcGameMode::StoreRun(bool bTell)
 	Run.Floor = bWest ? FMath::Max(1, TrainReturn) : G->Floor;
 	Run.Seed = G->MapSeed;
 	if (bWest) Run.Place = FName(ANSI_TO_TCHAR(ArcOuest::Ids[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)]));
-	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() > 0) Run.Quarters.Add(Q);
+	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() + Q.Clay.Num() > 0) Run.Quarters.Add(Q);
 	Run.Heard = Heard;
+	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->StoreTo(Run);
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
 	const bool bDone = UArcSave::Write(Run);
@@ -681,6 +686,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	ClearOuest();
 	WestKept = From ? From->Quarters : TArray<FArcSavedQuarter>();
 	Heard = From ? From->Heard : TArray<FName>();
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
 	bWestDirty = bWestTell = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
 	if (From) TrainReturn = From->Floor;
@@ -1045,8 +1051,30 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		// pour réentendre les textes qu'on vient d'écrire
 		Heard.Reset();
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(nullptr);
 		bWestDirty |= AArcArena::IsOuest();
-		if (G) G->MulticastFeed(TEXT("Dialogues : tout est à réentendre"), FLinearColor::Yellow);
+		if (G) G->MulticastFeed(TEXT("Dialogues et quêtes : tout est à refaire"), FLinearColor::Yellow);
+	}
+	else if (Cmd == TEXT("signal"))
+	{
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(FName(*Arg));
+	}
+	else if (Cmd == TEXT("fabriquer"))
+	{
+		// comme si la table venait de finir cet objet
+		const FName Form(Arg.IsEmpty() ? TEXT("pioche") : *Arg);
+		if (H) H->GetForge()->PutExample(Form);
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Made(Form);
+	}
+	else if (Cmd == TEXT("table") && H)
+	{
+		// de quoi essayer, puis la table ; dans la tour, il faut d'abord aller sur la grande carte
+		if (UArcSac* Sac = UArcSac::Of(H); Sac && AArcArena::IsOuest())
+		{
+			Sac->Grow(ArcPate::BagMost);
+			for (int32 c = 0; c < ArcPate::Colors; ++c) Sac->Add(c, 4);
+		}
+		if (UArcTable* Table = UArcTable::Get(this)) Table->Ask(PC);
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{

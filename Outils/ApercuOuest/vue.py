@@ -31,22 +31,41 @@ def pose(n, x, y, z=0, yaw=90., sx=1, sy=1, sz=1):
     v, f, col = d; a = math.radians(yaw - 90); P = v * 100 * np.array((sx, sy, sz)); ca, sa = math.cos(a), math.sin(a)
     P = np.stack([P[:, 0] * ca - P[:, 1] * sa + x, P[:, 0] * sa + P[:, 1] * ca + y, P[:, 2] + z], 1)
     FV.append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FF.append(f); FC.append(col)
-hx, hy = (-4750, 0) if HAUT else (float(A[1]), float(A[2]))
+RELIEF = os.environ['ARC_RELIEF'] = '/tmp/relief_%d.bin' % os.getpid()
+hx, hy = (0, 0) if HAUT else (float(A[1]), float(A[2]))
 J = json.loads(subprocess.run(['/tmp/verif_ouest', 'json', str(hx), str(hy)] + ([] if HAUT else [A[3] if len(A) > 3 else 'calme'] + reste[2:3]), capture_output=True, text=True).stdout)
+# ----- Le relief : le même que FMap::ReliefAt, triangles compris -----
+_b = open(RELIEF, 'rb').read(); os.remove(RELIEF); GN = int(np.frombuffer(_b, 'i4', 1)[0]); RE = np.frombuffer(_b, 'f4', GN * GN, 4).reshape(GN, GN); RU = np.frombuffer(_b, 'u1', GN * GN, 4 + 4 * GN * GN).reshape(GN, GN) / 255.
+G0 = -(GN - 1) * 50.
+def sol(x, y):
+    u, v = (x - G0) / 100, (y - G0) / 100; i, j = int(u), int(v); a, b = u - i, v - j; h = RE[i:i + 2, j:j + 2]
+    return float(h[0, 0] + (h[1, 0] - h[0, 0]) * a + (h[1, 1] - h[1, 0]) * b if a > b else h[0, 0] + (h[0, 1] - h[0, 0]) * b + (h[1, 1] - h[0, 1]) * a)
+def terrain():
+    ii, jj = np.meshgrid(np.arange(GN), np.arange(GN), indexing='ij'); FV.append(np.stack([G0 + jj.ravel() * 100., G0 + ii.ravel() * 100., RE.ravel()], 1) / 100)
+    a = (np.arange(GN - 1)[:, None] * GN + np.arange(GN - 1)[None]).ravel(); F = np.concatenate([np.stack([a, a + GN, a + GN + 1], 1), np.stack([a, a + GN + 1, a + 1], 1)])
+    sable, rue, creux = (np.array(lin(c)[:3]) for c in ('#94603f', '#ab7750', '#6e432f')); t = RU.ravel()[:, None]; d = np.clip((100 - RE.ravel()) / 140, 0, 1)[:, None]
+    c = sable * (1 - t) + rue * t; c = c * (1 - d) + creux * d; c = np.concatenate([c, np.ones((len(c), 1))], 1); FF.append(F.ravel()); FC.append(c[F].reshape(-1, 4))
+terrain()
 for i in J['toujours']:
     if not (HAUT and i[0] == 'desert_ciel'): pose(*i)
 for q in J['quartiers']:
     if HAUT or q['dist'] < 5200:
         for i in q['items']: pose(*i)
-for n, x, y, yaw in J['caisses']: pose(n, x, y, 0, yaw, 1.25, 1.25, 1.25)
+for h in J['maisons']:
+    if not HAUT and math.hypot(h['x'] - hx, h['y'] - hy) > 6500: continue
+    e = h['etat']; sx, sy, sz = h['s']
+    if e == 2: [pose(*i) for i in h['items']]
+    else: pose(h['front'], h['x'], h['y'], h['z'], h['yaw'], sx, sy, sz * (.06 if e == 1 else 1))
+J['caisses'] = [c for c in J['caisses'] if HAUT or not any(h['etat'] == 2 and h['fermee'] >= 0 and c[0] == 'western_porte_barree' and math.hypot(h['x'] - c[1], h['y'] - c[2]) < 300 for h in J['maisons'])]
+for n, x, y, yaw in J['caisses']: pose(n, x, y, sol(x, y), yaw, 1.25, 1.25, 1.25)
 for x, y, *nb in J['camps']:
     k = 0
     for n, c in zip(('bandit_revolver', 'bandit_fusil', 'bandit_dynamite', 'squelette'), nb):
-        for _ in range(c): a = k * 1.3; pose(n, x + 180 * math.cos(a), y + 180 * math.sin(a), 0, math.degrees(a)); k += 1
+        for _ in range(c): a = k * 1.3; pose(n, x + 180 * math.cos(a), y + 180 * math.sin(a), sol(x, y), math.degrees(a)); k += 1
 for _, n, x, y, yaw in J['gens']:
     if not HAUT and math.hypot(hx - x, hy - y) < 280: yaw = math.degrees(math.atan2(hy - y, hx - x))  # il se tourne vers celui qui approche
-    pose(n if charge(n) else 'bandit_revolver', x, y, 0, yaw)
-if not HAUT: pose('guerrier', hx, hy, 0, float(os.environ.get('ARC_CAP', 0)))
+    pose(n if charge(n) else 'bandit_revolver', x, y, sol(x, y), yaw)
+if not HAUT: pose('guerrier', hx, hy, sol(hx, hy), float(os.environ.get('ARC_CAP', 0)))
 if MANQUE: print('absents :', sorted(MANQUE))
 k = 0; F = []
 for v, f in zip(FV, FF): F.append(f + k); k += len(v)
@@ -56,7 +75,7 @@ bpy.context.collection.objects.link(D.objects.new('monde', me)); print('triangle
 l = D.lights.new('s', 'SUN'); l.color = lin('#ffc890'); l.energy = 4.2; l.angle = .03; o = D.objects.new('s', l); bpy.context.collection.objects.link(o)
 az, el = math.radians(-52), math.radians(40); o.rotation_euler = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
 if HAUT:
-    p = math.radians(58); cam = camera((0, -152, 200), (0, -152 + 10 * math.cos(p), 200 - 10 * math.sin(p)), fov=62)
+    p = math.radians(62); cam = camera((0, -130, 235), (0, -130 + 10 * math.cos(p), 235 - 10 * math.sin(p)), fov=62)
 else:
     e = [v / 100 for v in J['oeil']]; p = math.radians(J['angle']); cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55)
 cam.data.clip_end = 1200

@@ -174,6 +174,38 @@ AArcBandit* AArcBandit::SpawnPassenger(AArcChariot& InCart, EArcMonsterKind K, c
 	return B;
 }
 
+bool AArcBandit::IsWindowTaken(UWorld* W, int32 Window)
+{
+	for (TActorIterator<AArcBandit> It(W); It; ++It)
+		if (It->Ride.bWindow && !It->IsDead() && (It->Ride.bOn || It->bHovering) && FMath::Abs(It->Ride.Seat.Y - ArcTrain::WindowY(Window)) < 1.0) return true;
+	return false;
+}
+
+AArcBandit* AArcBandit::SpawnAtWindow(UWorld* W, EArcMonsterKind K, int32 Window, float InHealthMul, float InDamageMul)
+{
+	using namespace ArcTrain;
+	if (!W || !IsBandit(K) || IsWindowTaken(W, Window)) return nullptr;
+	const float Y = WindowY(Window);
+	const FTransform T(FRotator(0, 180.f, 0), FVector(DoorX, Y, Def(K).HalfHeight));
+	AArcBandit* B = W->SpawnActorDeferred<AArcBandit>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!B) return nullptr;
+	B->Kind = K;
+	B->HealthMul = InHealthMul;
+	B->DamageMul = InDamageMul;
+	B->Pack.T = ArcPack::RollTemper(uint32(FMath::Rand()));
+	B->Pack.T.Mood = ArcPack::EMood::Chasse;
+	B->Ride.bOn = B->Ride.bCart = B->Ride.bWindow = true; // bCart : pas de cheval à lui
+	B->Ride.Yaw = 90.f;
+	B->Ride.Lane = FVector(-LaneX, Y, RailZ - 20.f);
+	B->Ride.Out = FVector(-1, 0, 0);
+	B->Ride.Seat = FVector(WindowX, Y, BenchZ);
+	B->Ride.Start = Arc::Now(W);
+	B->Board = FVector(-HalfWide + FMath::FRandRange(150.f, 260.f), Y, RoofZ);
+	B->RideTime = FMath::FRandRange(0.9f, 2.6f);
+	B->FinishSpawning(T);
+	return B;
+}
+
 void AArcBandit::ClearLanes(UWorld* W)
 {
 	for (TActorIterator<AArcBandit> It(W); It; ++It) It->RideTime = 0.f;
@@ -233,7 +265,7 @@ void AArcBandit::OnRep_Ride()
 void AArcBandit::ReadAnim(ArcMAnim::FInput& In) const
 {
 	In.bRiding = Ride.bOn && (!Ride.bCart || Ride.bDriver);
-	In.bInCart = Ride.bOn && Ride.bCart && !Ride.bDriver;
+	In.bInCart = Ride.bOn && Ride.bCart && !Ride.bDriver && !Ride.bWindow;
 	In.bBare = bBare;
 	if (Ride.bOn && !Ride.bCart)
 	{
@@ -241,13 +273,13 @@ void AArcBandit::ReadAnim(ArcMAnim::FInput& In) const
 		In.SeatZ = P.Rise;
 		In.SeatPitch = P.Trunk;
 	}
-	else if (Ride.bOn)
+	else if (Ride.bOn && !Ride.bWindow)
 	{
 		const ArcRide::FJolt J = ArcRide::Jolt(float(FMath::Fmod(Arc::Now(this) - Ride.Start, 600.0)));
 		In.SeatZ = J.Rise + FMath::DegreesToRadians(J.Pitch) * -float(Ride.Seat.X); // l'avant et l'arrière ne sautent pas ensemble
 		In.SeatPitch = J.Pitch;
 	}
-	if (Ride.bOn)
+	if (Ride.bOn && !Ride.bWindow)
 	{
 		In.Twist = Twist;
 		In.Speed = 0.f;
@@ -273,6 +305,7 @@ void AArcBandit::ThinkAI(float Dt)
 		else if (NextShot <= 0.f) { --ShotsLeft; NextShot = 0.2f; Shoot(5.f); }
 	}
 	bControlImmune = (Ride.bOn || bHovering) && !IsHanging();
+	if (Ride.bOn && Ride.bWindow) { WaitAtWindow(Dt); return; }
 	if (Ride.bOn) { RideAlong(Dt); return; }
 	if (bHovering) { Leap(Dt); return; }
 	if (Kind == EArcMonsterKind::BanditDynamite && WindupLeft <= 0.f && AttackCd <= Dt && AArcDynamite::NumLive(GetWorld()) >= ArcDyna::MaxLive) AttackCd = 0.4f + Dt;
@@ -341,6 +374,25 @@ void AArcBandit::RideAlong(float Dt)
 	}
 }
 
+void AArcBandit::WaitAtWindow(float Dt)
+{
+	const float Age = float(Arc::Now(this) - Ride.Start);
+	const FVector Up(0, 0, Def(Kind).HalfHeight), From(ArcTrain::DoorX, Ride.Seat.Y, 0.f);
+	const ArcRide::FStep S = ArcRide::ToWindow(Age + 0.1f);
+	const FVector Next(FMath::Lerp(From.X, Ride.Seat.X, S.Walk), Ride.Seat.Y, FMath::Lerp(From.Z, Ride.Seat.Z, S.Step));
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
+	M->Velocity = ((Next + Up - GetActorLocation()) / 0.1f).GetClampedToMaxSize(2000.f);
+	// il guette dehors, d'un côté puis de l'autre
+	SetActorRotation(FRotator(0, 180.f + (Age > ArcRide::WindowWalk ? 32.f * FMath::Sin((Age - ArcRide::WindowWalk) * 1.9f) : 0.f), 0));
+	if (!CanAct() || Age < ArcRide::WindowWalk) return;
+	double Gap = 1e9;
+	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+		if (It->GetTeam() == EArcTeam::Heroes && !It->IsDead() && !It->IsOverboard()) Gap = FMath::Min(Gap, FMath::Abs(It->GetActorLocation().Y - Ride.Seat.Y));
+	if (Gap < ArcRide::WindowSoon) RideTime -= Dt;
+	if (RideTime <= 0.f || Age > ArcRide::WindowLong) StartLeap();
+}
+
 void AArcBandit::JumpNow()
 {
 	if (Ride.bOn && !IsDead()) StartLeap();
@@ -402,6 +454,11 @@ void AArcBandit::Leap(float Dt)
 	if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
 	const ArcRide::FLeap L = ArcRide::LeapAt(T + 0.05f, Ride.bHigh);
 	FVector Next = FMath::Lerp(LeapFrom, Edge, L.Reach);
+	if (Ride.bWindow) // par l'ouverture, pas à travers le mur
+	{
+		const ArcRide::FOut O = ArcRide::FromWindow(T + 0.05f);
+		Next = FVector(FMath::Lerp(LeapFrom.X, Edge.X, O.Out), FMath::Lerp(LeapFrom.Y, Edge.Y, O.Rise), FMath::Lerp(LeapFrom.Z, Edge.Z, O.Rise) + O.Lob - L.Lob);
+	}
 	Next += FVector((Board.X - Edge.X) * L.In, (Board.Y - Edge.Y) * L.In, (Board.Z - Edge.Z) * L.Up + L.Lob);
 	M->Velocity = ((Next - GetActorLocation()) / 0.05f).GetClampedToMaxSize(4000.f);
 	SetActorRotation(FRotator(0, (-Ride.Out).Rotation().Yaw, 0));

@@ -66,6 +66,12 @@ namespace ArcTrain
 		{ "train_rampe", RampX, Front(9), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe_2", -RampX, Rear(11), 1.f, 290.f, 0.f, 215.f }, { "train_rampe_3", RampX, Rear(12), 1.f, 215.f, 215.f, RoofZ },
 		{ "train_rampe", -RampX, Front(12), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe", RampX, Front(13), -1.f, 480.f, 0.f, RoofZ } };
 
+	// ----- La voiture des voyageurs : quatre fenêtres sans vitre du côté de la caméra. Les bandits y attendent, puis sortent par là et se hissent sur le toit -----
+	constexpr int CoachCar = 12, NumWindows = 4;
+	constexpr float WindowX = -430.f, BenchZ = 60.f; // debout sur la banquette, derrière l'appui
+	constexpr float DoorX = -30.f;                   // d'où il vient : derrière le rideau du couloir, en face
+	constexpr float WindowY(int I) { return Rear(CoachCar) + Coach * (float(I) + 0.5f) / float(NumWindows); }
+
 	constexpr int VaultCar = 5;
 	constexpr float VaultX = -290.f, VaultY = Rear(VaultCar) + Flat * 0.5f, VaultR = 120.f; // on en fait le tour
 	constexpr float LeverX = -330.f, LeverY = HalfLong - 62.f, LeverZ = 0.f; // le poste de conduite, au bout du dernier wagon, derrière le tender

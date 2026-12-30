@@ -1,4 +1,4 @@
-// Donne à voyage.py les mesures d'ArcTrainCore.h, pour ne rien recopier.  g++ -std=c++17 -I../../Source/Arcanes mesures.cpp -o /tmp/mesures ; /tmp/mesures distance(dalles) focus(cm)
+// Donne à voyage.py les mesures d'ArcTrainCore.h, pour ne rien recopier.  g++ -std=c++17 -I../../Source/Arcanes mesures.cpp ../../Source/Arcanes/ArcMapCore.cpp ../../Source/Arcanes/ArcShopCore.cpp -o /tmp/mesures ; /tmp/mesures distance(dalles) focus(cm)
 #include "ArcTrainCore.h"
 #include "ArcShopCore.h"
 #include <cstdio>

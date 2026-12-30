@@ -414,6 +414,21 @@ void AArcGameMode::SpawnFromQueue()
 			const ArcMap::FPt Spot = ArcPack::HideSpot(AArcArena::Plan(), Preys, AArcMonster::Def(K).Radius, uint32(FMath::Rand()));
 			P = FVector(Spot.X, Spot.Y, AArcArena::FloorHeight(FVector(Spot.X, Spot.Y, 0.f)));
 		}
+		// la voiture des voyageurs est là : il en sort par une fenêtre. Si elle est hors de l'image, elle se remplit toujours ; sinon une fois sur deux
+		if (bFight && AArcArena::IsTrain())
+		{
+			const float Mid = TrainGroupY();
+			const int32 First = FMath::RandRange(0, ArcTrain::NumWindows - 1);
+			bool bOut = false;
+			for (int32 w = 0; w < ArcTrain::NumWindows && !bOut; ++w)
+			{
+				const int32 Window = (First + w) % ArcTrain::NumWindows;
+				const float Far = FMath::Abs(ArcTrain::WindowY(Window) - Mid);
+				if (Far > ArcTrain::NearHalf || (Far < 1700.f && w == 0 && FMath::RandBool())) break;
+				bOut = AArcBandit::SpawnAtWindow(GetWorld(), K, Window, HealthScale(), DamageScale()) != nullptr;
+			}
+			if (bOut) continue;
+		}
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		// répartis sur toute la manche ; un ennemi sur deux environ est d'une espèce qui a son champion
 		if (bFight && ChampionsLeft > 0 && Mood != ArcPack::EMood::Cache && AArcChampion::CanBe(K, FMath::RoundToInt32(ArcBalance::Depth(GS()->Round))) && FMath::FRand() * FMath::Max(1.f, 0.45f * (Queue.Num() + 1)) < ChampionsLeft)

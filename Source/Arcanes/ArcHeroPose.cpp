@@ -970,6 +970,32 @@ namespace ArcHeroPose
 				.At(0.52f, Freine).Face(Peur).Pos(BrasD, 0, 6, 10).Rot(BrasD, 0, 0, 20).Pos(BrasG, 0, -6, 10).Rot(BrasG, 0, 0, -20).Rot(Corps, 0, 0, 12).Rot(Tete, 0, 0, -16)
 				.At(0.66f).Rot(Corps, 0, 0, -8).Rot(Tete, 0, 0, 12)
 				.Rest(0.84f, Depasse).C };
+			// Bouteille, chope ou boule en main : le bras monte haut, puis s'abat.
+			B["coup_bouteille"] = B["coup_verre"] = B["coup_boule"] = {
+				FMaker().At(0.06f, Freine).Face(Attaque).Pos(Racine, 0, 0, 14).Rot(Corps, -16, 14, 0).Sq(Corps, 0.12f).Pos(BrasD, 0, -10, 70).Rot(BrasD, -40, 0, 0).Pos(BrasG, 12, 6, 14).Rot(Tete, 8, -8, 0)
+					.At(0.12f, Accelere).Hit().Pos(Racine, 14, 0, 0).Rot(Corps, 24, -14, 0).Sq(Corps, -0.22f).Pos(BrasD, 56, -34, 50).Rot(BrasD, 50, -20, 0).Pos(BrasG, -18, -8, 18).Rot(Tete, -18, 10, 0).Pos(JambeG, 16, 0, 0)
+					.At(0.22f, Freine).Rot(BrasD, 34, -20, 0).Sq(Corps, -0.04f)
+					.Rest(0.46f).C };
+			// Baguette de billard : un grand fauchage à droite, un autre à gauche.
+			B["coup_baguette"] = {
+				FMaker().At(0.07f, Freine).Face(Attaque).Rot(Corps, -2, 46, 6).Sq(Corps, -0.08f).Pos(BrasD, -18, 14, 26).Rot(BrasD, 62, 76, 0).Pos(BrasG, 6, -6, 10).Rot(Tete, 0, -28, 0)
+					.At(0.14f, Accelere).Hit().Pos(Racine, 14, 0, 0).Rot(Corps, 12, -50, -8).Sq(Corps, -0.12f).Pos(BrasD, 54, -56, 32).Rot(BrasD, 82, -58, 0).Pos(BrasG, -22, -14, 8).Rot(Tete, -8, 34, 0).Pos(JambeD, 18, 0, 0)
+					.At(0.30f, Freine).Rot(Corps, 10, -60, -10).Sq(Corps, -0.02f).Pos(BrasD, 38, -76, 28).Rot(BrasD, 82, -96, 0)
+					.Rest(0.58f).C,
+				FMaker().At(0.07f, Freine).Face(Attaque).Rot(Corps, 0, -54, -6).Pos(BrasD, 34, -74, 34).Rot(BrasD, 80, -96, 0).Rot(Tete, 0, 36, 0)
+					.At(0.14f, Accelere).Hit().Pos(Racine, 14, 0, 0).Rot(Corps, 10, 44, 8).Sq(Corps, -0.12f).Pos(BrasD, 50, 22, 34).Rot(BrasD, 84, 56, 0).Pos(BrasG, -14, -10, 12).Rot(Tete, -8, -32, 0).Pos(JambeG, 18, 0, 0)
+					.At(0.30f, Freine).Rot(Corps, 8, 54, 10).Sq(Corps, -0.02f).Pos(BrasD, 30, 40, 30).Rot(BrasD, 84, 90, 0)
+					.Rest(0.58f).C };
+			// Lancer ce qu'il tient : le bras passe loin derrière la tête.
+			B["lancer"] = { FMaker().At(0.04f, Freine).Face(Attaque).Rot(Corps, -20, 28, 0).Sq(Corps, 0.08f).Pos(BrasD, -26, 8, 62).Rot(BrasD, -60, 0, 0).Pos(BrasG, 26, -4, 28).Rot(Tete, 6, -16, 0)
+				.At(0.09f, Accelere).Hit().Pos(Racine, 16, 0, 0).Rot(Corps, 24, -30, 0).Sq(Corps, -0.14f).Pos(BrasD, 58, -20, 52).Rot(BrasD, 70, -10, 0).Pos(BrasG, -20, -12, 12).Rot(Tete, -16, 18, 0).Pos(JambeG, 20, 0, 0)
+				.At(0.20f, Freine).Pos(BrasD, 40, -30, 22).Rot(BrasD, 90, -20, 0)
+				.Rest(0.46f, Depasse).C };
+			// Tirer une boule de billard : penché sur la table, la baguette à plat, un coup sec.
+			B["tir_billard"] = { FMaker().At(0.04f, Freine).Face(Attaque).Rot(Corps, 26, 12, 0).Sq(Corps, -0.08f).Pos(BrasD, -30, 0, 26).Rot(BrasD, 62, 0, 0).Pos(BrasG, 44, 14, 22).Rot(Tete, -20, -8, 0)
+				.At(0.09f, Accelere).Hit().Pos(Racine, 10, 0, 0).Rot(Corps, 32, -8, 0).Sq(Corps, -0.12f).Pos(BrasD, 34, 0, 26).Rot(BrasD, 64, 0, 0).Pos(BrasG, 44, 14, 22).Rot(Tete, -24, 6, 0)
+				.At(0.24f, Freine).Pos(BrasD, 24, 0, 28).Rot(Corps, 24, -6, 0)
+				.Rest(0.50f).C };
 			// Dynamite renvoyée : un grand coup de pied, penché en arrière.
 			B["renvoi"] = { FMaker().Legs().At(0.03f, Freine).Face(Attaque).Rot(Corps, 10, 16, 0).Pos(JambeD, -22, 0, 10).Rot(JambeD, 34, 0, 0).Pos(BrasG, 10, 0, 8)
 				.At(0.09f, Accelere).Hit().Pos(Racine, 10, 0, 8).Rot(Corps, -20, -14, 0).Sq(Corps, 0.08f).Pos(JambeD, 44, 0, 34).Rot(JambeD, -62, 0, 0).Pos(BrasG, -8, -18, 22).Pos(BrasD, -10, 18, 18).Rot(Tete, 12, 0, 0)

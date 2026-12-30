@@ -1,4 +1,5 @@
 #include "ArcHero.h"
+#include "ArcBagarre.h"
 #include "ArcCasse.h"
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
@@ -165,6 +166,7 @@ void AArcHero::RebuildKit()
 	Necro->Prepare();
 	bBare = AArcArena::IsBrawl();
 	if (bBare) UArcVillage::BareHands(Kit);
+	if (bBare && Held.IsValid()) Held->Arm(Kit);
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
@@ -223,7 +225,7 @@ void AArcHero::BuildBody()
 		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;
 		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
 		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
-		if (bBare) for (const TCHAR* Left : { TEXT("arme"), TEXT("bouclier") }) if (UStaticMeshComponent* Held = Model->Piece(Left)) Held->SetVisibility(false, true);
+		if (bBare) for (const TCHAR* Left : { TEXT("arme"), TEXT("bouclier") }) if (UStaticMeshComponent* Gear = Model->Piece(Left)) Gear->SetVisibility(false, true);
 		return;
 	}
 
@@ -1034,6 +1036,30 @@ void AArcHero::ServerPullLever_Implementation()
 	G->MulticastFeed(FString::Printf(TEXT("Le train : %s"), UArcTrain::Verb(To)), FLinearColor(1.f, 0.8f, 0.35f));
 }
 
+AArcBricole* AArcHero::GetHeld() const { return Held.Get(); }
+
+bool AArcHero::UseBricole()
+{
+	AArcBricole* Item = nullptr;
+	if (AArcBricole::What(*this, Item) == EArcBricoleGeste::Rien) return false;
+	ServerBricole(Item, DynamiteGoal());
+	return true;
+}
+
+void AArcHero::ServerBricole_Implementation(AArcBricole* Item, FVector Goal)
+{
+	if (Item) Item->Use(*this, Goal);
+}
+
+void AArcHero::SetHeld(AArcBricole* New, const AArcBricole* Was)
+{
+	if (!New && Held.Get() != Was) return; // il a déjà autre chose en main
+	Held = New;
+	if (!bBare || !Kit.Abilities.IsValidIndex(0)) return;
+	UArcVillage::BareHands(Kit); // garde la force gagnée
+	if (New) New->Arm(Kit);
+}
+
 bool AArcHero::TryOpenCell()
 {
 	if (!CanAct() || IsChoosing() || UArcVillage::CellNear(*this) < 0) return false;
@@ -1639,6 +1665,7 @@ void AArcHero::MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharact
 	else if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastSlash(GetActorLocation(), Dir, A.Range, A.AngleDeg, A.Color);
 	if (A.Element != EArcElement::None) ArcRules::ElementAt(GetWorld(), GetActorLocation() + Dir * A.Range * 0.6f, A.Range * 0.4f, A.Element, this, A.Damage);
 	if (bTouched && A.Id == Kit.Abilities[0].Id) ArcPerks::BlessedStrike(*this, Dir, A.Range);
+	if (Held.IsValid() && A.Id == Kit.Abilities[0].Id) Held->Struck(bTouched, Dir); // une bouteille ne sert qu'une fois ; à la fin, car l'attaque de base change
 }
 
 bool AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg)
@@ -1963,6 +1990,12 @@ void AArcHero::Tick(float DeltaSeconds)
 		LocalReady.Init(0.0, ArcData::NumSlots);
 		if (HasAuthority()) ReadyAt.Init(0.0, ArcData::NumSlots);
 		RebuildKit();
+	}
+
+	if (HasAuthority() && bBarFilled != bBare)
+	{
+		bBarFilled = bBare;
+		if (bBare) AArcBricole::Fill(GetWorld());
 	}
 
 	// Cinématique d'ouverture : les héros sont étendus au sol, inconscients, puis se relèvent.

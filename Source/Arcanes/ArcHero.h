@@ -193,6 +193,12 @@ public:
 	bool KickDynamite();
 	/** Attaque du train : tire le levier de conduite s'il est à portée ; faux sinon. */
 	bool PullTrainLever();
+	/** Bagarre du saloon : ramasse, lance, ou tire une boule de billard (ArcBagarre). Vrai si l'appui a servi. */
+	bool UseBricole();
+	/** Ce qu'il tient pendant la bagarre, ou nullptr. */
+	class AArcBricole* GetHeld() const;
+	/** Appelé par l'objet sur chaque machine. New nul : il ne tient plus Was. */
+	void SetHeld(class AArcBricole* New, const class AArcBricole* Was);
 	/** Devant une cellule du shérif, une fois le poste repris : ouvre sa grille. Vrai si l'appui a servi. */
 	bool TryOpenCell();
 	/** Où irait celle-ci s'il la renvoyait maintenant. */
@@ -226,6 +232,9 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void ServerPullLever();
+
+	UFUNCTION(Server, Reliable)
+	void ServerBricole(class AArcBricole* Item, FVector Goal);
 
 	UFUNCTION(Server, Reliable)
 	void ServerOpenCell();
@@ -430,6 +439,8 @@ private:
 
 	FArcKit Kit;
 	bool bBare = false;     // au saloon : les armes sont à l'entrée, les poings remplacent les sorts
+	bool bBarFilled = false; // serveur : le saloon est garni (AArcBricole::Fill)
+	TWeakObjectPtr<class AArcBricole> Held; // ce qu'il a attrapé pendant la bagarre
 	FName BuiltClass;
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;

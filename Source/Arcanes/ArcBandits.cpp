@@ -1,5 +1,7 @@
 #include "ArcBandits.h"
 #include "ArcArena.h"
+#include "ArcBagarre.h"
+#include "ArcBagarreCore.h"
 #include "ArcChariot.h"
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
@@ -333,8 +335,51 @@ void AArcBandit::ThinkAI(float Dt)
 	if (Ride.bOn && Ride.bWindow) { WaitAtWindow(Dt); return; }
 	if (Ride.bOn) { RideAlong(Dt); return; }
 	if (bHovering) { Leap(Dt); return; }
+	if (bBare && HurlBottle(Dt)) return;
 	if (Kind == EArcMonsterKind::BanditDynamite && WindupLeft <= 0.f && AttackCd <= Dt && AArcDynamite::NumLive(GetWorld()) >= ArcDyna::MaxLive) AttackCd = 0.4f + Dt;
 	Super::ThinkAI(Dt);
+}
+
+bool AArcBandit::HurlBottle(float Dt)
+{
+	if (BottleLeft > 0.f)
+	{
+		AArcBricole* B = Bottle.Get();
+		if (!CanAct() || !B)
+		{
+			// un coup l'arrête : la bouteille lui échappe, et reste par terre pour qui la veut
+			BottleLeft = 0.f;
+			if (B) B->Drop();
+			if (AArcGameState* G = ArcRules::GS(this)) G->MulticastEraseTelegraph(BottleAt);
+			return false;
+		}
+		Face(BottleAt, Dt, 8.f);
+		if ((BottleLeft -= Dt) <= 0.f)
+		{
+			B->Hurl(BottleAt);
+			Bottle = nullptr;
+			AttackCd = FMath::Max(AttackCd, 0.8f);
+		}
+		return true;
+	}
+	if (!IsDrunk()) return false;
+	if (BottleCd < 0.f) BottleCd = FMath::FRandRange(2.f, 4.5f); // pas dès la première seconde, ni tous ensemble
+	BottleCd = FMath::Max(0.f, BottleCd - Dt);
+	const AArcCharacterBase* T = Target.Get();
+	if (BottleCd > 0.f || WindupLeft > 0.f || !CanAct() || !T || T->IsDead()) return false;
+	const float Far = FVector::Dist2D(T->GetActorLocation(), GetActorLocation());
+	if (Far < ArcBagarre::FoeNear || Far > ArcBagarre::FoeFar) return false;
+	const FVector Off = FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * FMath::FRandRange(0.f, ArcBagarre::FoeSpread) * DrunkClumsy();
+	const FVector On = AArcArena::Safe(T->GetActorLocation() + T->GetVelocity() * 0.35f + Off, 30.f);
+	BottleAt = ArcRules::GroundPoint(GetWorld(), On);
+	Bottle = AArcBricole::Give(*this, ArcBagarre::Bouteille);
+	if (!Bottle.IsValid()) return false;
+	BottleCd = ArcBagarre::FoeRest * FMath::FRandRange(0.85f, 1.3f);
+	BottleLeft = ArcBagarre::FoeWindup;
+	Anim->ServerPlay(EArcMonsterAct::Attaque, ArcBagarre::FoeWindup);
+	const float Flight = ArcDyna::FlightTime(FVector::Dist2D(GetActorLocation(), BottleAt)) * 1.25f;
+	if (AArcGameState* G = ArcRules::GS(this)) G->MulticastTelegraph(BottleAt, ArcBagarre::FoeRadius, ArcBagarre::FoeWindup + ArcBagarre::Late + Flight);
+	return true;
 }
 
 void AArcBandit::RideAlong(float Dt)
@@ -568,6 +613,8 @@ void AArcBandit::PerformAttack()
 void AArcBandit::OnDied(AArcCharacterBase* Killer)
 {
 	Super::OnDied(Killer);
+	if (BottleLeft > 0.f) if (AArcGameState* G = ArcRules::GS(this)) G->MulticastEraseTelegraph(BottleAt); // sa bouteille tombe d'elle-même
+	BottleLeft = 0.f;
 	if (!Ride.bCart && !Ride.Lane.IsZero()) // son cheval continue seul, puis s'en va
 	{
 		if (Ride.Go <= 0.0) Ride.Go = WhenLoose(GetWorld(), Ride.Lane, Ride.Out, Ride.Yaw, Ride.Start, this);

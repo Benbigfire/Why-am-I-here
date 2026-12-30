@@ -464,6 +464,7 @@ private:
 	double BufferedUntil = 0.0;
 	float Trauma = 0.f; // secousse de caméra, 0 à 1
 	FVector2D ShakeOffset = FVector2D::ZeroVector;
+	float DrunkSway = 0.f; // tangage de l'image, 0 à 1
 	FArcRoomView RoomView;
 	float ZoomIn = 0.f; // 0 : toute la salle, 1 : tout près du héros
 	bool bAttackHeld = false;

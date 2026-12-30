@@ -120,6 +120,7 @@ namespace ArcMAnim
 		bool bStunned = false;
 		bool bDancing = false;
 		bool bAsleep = false;
+		bool bDrunk = false;         // il tangue, la tête lourde
 		bool bBurning = false;
 		bool bShocked = false;
 		bool bTargetInSight = true;  // faux : il s'ennuie et fait ses petites manies
@@ -268,7 +269,7 @@ float Leap = -1.f;           // saut à bord : secondes depuis le départ, jusqu
 		FStyle Style;
 		bool bNoGag = false;   // pendant la mesure d'un geste : pas de petites manies
 		float HurtAge = 100.f, HurtPower = 0.f;
-		float StunAge = 0.f, StunW = 0.f, DanceAge = 0.f, DanceW = 0.f, SleepW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
+		float StunAge = 0.f, StunW = 0.f, DanceAge = 0.f, DanceW = 0.f, SleepW = 0.f, DrunkW = 0.f, BurnW = 0.f, ShockW = 0.f, Water = 0.f;
 		EBoss Boss = EBoss::Normal;
 		float BossAge = 0.f;
 		float Emerge = 0.f;    // pieuvre : 0 sous l'eau, 1 en surface

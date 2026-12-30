@@ -44,6 +44,7 @@ enum class EArcMenuAction : uint8
 	Music,
 	Steps,
 	StopMotion,
+	Drunk, // force du tangage de l'image quand on est soûl
 	AutoCast,
 	PadButtons, // Xbox ou PlayStation à l'écran
 	Fullscreen,
@@ -133,6 +134,9 @@ public:
 	bool IsTyping() const;
 	/** Réglage de départ des sorts automatiques à la manette ; chacun peut le changer en jeu (croix vers le haut). */
 	bool WantsAutoCast() const { return bAutoCast; }
+
+	/** Tangage de l'image quand le héros est soûl : 1 normal, moins s'il est réduit, 0 s'il est coupé. */
+	float DrunkScale() const;
 
 	bool WantsFpsCounter() const { return Graphics.bShowFps; }
 
@@ -230,5 +234,6 @@ private:
 	bool bToFront = false;    // on a demandé le menu principal : la partie rechargée doit l'ouvrir
 	bool bRestarting = false; // « Recommencer » choisi, la nouvelle partie arrive
 	bool bConfirm = false;
+	int32 DrunkChoice = 0; // ArcSoul::ScreenChoice
 	bool bAutoCast = false;
 };

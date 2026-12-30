@@ -49,6 +49,14 @@ public:
 	void AddStatus(EArcStatus S, float Duration);
 	/** Endort (sauf un boss). Le premier coup direct réveille : multiplié par Blow, il fait aussi éclater le dormeur si Blast > 0. */
 	void FallAsleep(float Duration, float Blow, float Blast, float BlastRadius, AArcCharacterBase* Singer);
+	/** Soûl pendant Seconds ; négatif : tout le combat. Rien pour un boss. Un héros déjà soûl ne dépasse pas ArcSoul::HeroMax. */
+	void SetDrunk(float Seconds);
+	/** Connu de tous les joueurs. */
+	bool IsDrunk() const { return HasStatus(EArcStatus::Drunk); }
+	/** Soûl : force du tangage de son écran (1 : normal, 0 : aucun). */
+	virtual float DrunkScreen() const { return 1.f; }
+	/** Soûl : à quel point il rate ses coups et marche de travers (1 : normal, 0 : jamais). */
+	virtual float DrunkClumsy() const { return 1.f; }
 	/** Un choc qui compte pour Share de sa vie : il peut perdre l'équilibre, et le geste qu'il préparait. */
 	void ShakePosture(float Share, bool bHeavy);
 	/** Projette ce corps loin de From (les ennemis ordinaires, vivants ou tués par l'explosion). */
@@ -273,6 +281,7 @@ private:
 	FVector KeptAt = FVector::ZeroVector;
 	float FlungFriction = 8.f;   // réglages de marche à rendre quand il se relève
 	float FlungBrake = 2048.f;
+	double NextHic = 0.0;
 	float SleepBlow = 1.f;       // sommeil : voir FallAsleep
 	float SleepBlast = 0.f;
 	float SleepBlastRadius = 0.f;

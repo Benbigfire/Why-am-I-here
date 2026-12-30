@@ -86,6 +86,11 @@
    "couleur": "#A8A8FF",
    "fichier": "effets/T_Effet_Asleep.png"
   },
+  "Drunk": {
+   "nom": "Soûl",
+   "couleur": "#F2C14A",
+   "fichier": "effets/T_Effet_Drunk.png"
+  },
   "Heal": {
    "nom": "Soin",
    "couleur": "#4FD983",

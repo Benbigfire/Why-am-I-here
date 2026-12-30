@@ -523,7 +523,8 @@ int32 AArcGameMode::RiseFromCast(int32& Alive)
 		const int32 Same = Queue.Find(K);
 		Queue.RemoveAt(Same != INDEX_NONE ? Same : Queue.Num() - 1);
 		G->VillageRisen |= 1 << i;
-		AArcBandit::SpawnFromCast(GetWorld(), K, AArcArena::Safe(At, AArcMonster::Def(K).Radius + 5.f), A.Yaw, FName(ANSI_TO_TCHAR(A.Model)), HealthScale(), DamageScale());
+		AArcBandit* B = AArcBandit::SpawnFromCast(GetWorld(), K, AArcArena::Safe(At, AArcMonster::Def(K).Radius + 5.f), A.Yaw, FName(ANSI_TO_TCHAR(A.Model)), HealthScale(), DamageScale());
+		if (B && A.Act == ArcMap::EAct::Soul) B->SetDrunk(-1.f); // il l'était déjà avant la bagarre
 		++Alive;
 	}
 	return Kept;

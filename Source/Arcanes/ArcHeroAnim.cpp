@@ -154,6 +154,7 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	Input.bSinking = Hero->IsSinking();
 	Input.bAirborne = Movement->IsFalling() || Hero->IsJumping();
 	Input.bStunned = Hero->HasStatus(EArcStatus::Stunned) || Hero->HasStatus(EArcStatus::Staggered);
+	Input.bDrunk = Hero->IsDrunk();
 	Input.bFrozen = Hero->HasStatus(EArcStatus::Frozen);
 	Input.bFrenzy = Hero->HasStatus(EArcStatus::Frenzy);
 	Input.bDead = Hero->IsDead();

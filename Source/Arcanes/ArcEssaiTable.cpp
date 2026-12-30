@@ -202,7 +202,15 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		const FName Form(ANSI_TO_TCHAR(R.Shape));
 		if (Shot == 0)
 		{
+			// d'abord a six metres : posee sous ses pieds, le jeu croit qu'il vient de la remettre en place
 			while (Forge->Num() > 1) Forge->Remove(Forge->Num() - 1);
+			H->TeleportTo(AArcArena::Safe(FVector(R.P.X - 600.f, R.P.Y, AArcArena::FloorHeight(FVector(R.P.X - 600.f, R.P.Y, 0.f)) + 150.f), 45.f), FRotator::ZeroRotator);
+			H->ClientResetMove();
+			Shot = 4;
+			Until = FPlatformTime::Seconds() + 1.0;
+		}
+		else if (Shot == 4)
+		{
 			H->TeleportTo(AArcArena::Safe(FVector(R.P.X - 150.f, R.P.Y, AArcArena::FloorHeight(FVector(R.P.X, R.P.Y, 0.f)) + 150.f), 45.f), FRotator(0.f, 180.f, 0.f));
 			H->ClientResetMove();
 			Shot = 1;

@@ -1027,6 +1027,19 @@ void AArcHero::ServerPullLever_Implementation()
 	G->MulticastFeed(FString::Printf(TEXT("Le train : %s"), UArcTrain::Verb(To)), FLinearColor(1.f, 0.8f, 0.35f));
 }
 
+bool AArcHero::TryOpenCell()
+{
+	if (!CanAct() || IsChoosing() || UArcVillage::CellNear(*this) < 0) return false;
+	ServerOpenCell();
+	return true;
+}
+
+void AArcHero::ServerOpenCell_Implementation()
+{
+	const int32 Cell = UArcVillage::CellNear(*this);
+	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>(); GM && Cell >= 0) GM->OpenCell(Cell);
+}
+
 void AArcHero::ServerKick_Implementation(AArcDynamite* D, FVector Goal)
 {
 	if (D) D->Kick(*this, Goal);

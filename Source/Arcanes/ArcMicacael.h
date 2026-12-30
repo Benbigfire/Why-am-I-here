@@ -1,5 +1,5 @@
 ﻿// Boss du deuxième étage : Micacaël, mi-homme mi-merde, l'archange des égouts.
-// Il se promène en criant « Merde ! » (bombes puantes) ou « Nutella ! » (pots de chocolat qui soignent), cogne, et hurle.
+// Il se promène en criant « Merde ! » (bombes puantes) ou « Noupila ! » (pots de chocolat qui soignent), cogne, et hurle.
 // À la moitié de sa vie il mue : un caca entier, ailé et furieux. Mêmes attaques en version extrême, plus les tourbillons.
 #pragma once
 

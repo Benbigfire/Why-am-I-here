@@ -8,10 +8,10 @@ ICI = os.path.dirname(os.path.abspath(__file__)); D = sys.argv[1].rstrip('/') + 
 MICA, PEINTRE, GEANT = 9, 8, 7   # numéros de voix du modèle (toutes masculines)
 VOIX = {
     # Micacaël : la question, puis la réponse
-    'mica_question1': (MICA, .98, 'Merde ? Ou Nutella ?'), 'mica_question2': (MICA, .95, 'Merde, ou bien Nutella ?'), 'mica_question3': (8, .88, 'Merde ou Nutella, hein ?'),
+    'mica_question1': (MICA, .88, 'Merde ou Noupila ?'), 'mica_question2': (8, .88, 'Merde, ou alors, Noupila ?'), 'mica_question3': (6, .85, 'Merde, ou Noupila ?'),
     'mica_merde1': (MICA, .85, 'Merde !'), 'mica_merde2': (8, .85, 'Merde !'), 'mica_merde3': (6, .8, 'Merde !!!'), 'mica_merde4': (MICA, .7, 'Meeerde !'),
-    'mica_nutella1': (MICA, .85, 'Nutella !'), 'mica_nutella2': (8, .85, 'Nutella !'), 'mica_nutella3': (6, .8, 'Nutellaaa !'),
-    'mica_ah1': (MICA, .5, 'Aaaaaaah !'), 'mica_ah2': (8, .5, 'Aaaaaah !'), 'mica_fin': (MICA, .75, 'Nu... tel... la...'), 'mica_arrive': (MICA, .85, 'Je suis Micacaël !'),
+    'mica_noupila1': (MICA, .85, 'Noupila !'), 'mica_noupila2': (8, .85, 'Noupila !'), 'mica_noupila3': (6, .8, 'Noupilaaa !'),
+    'mica_ah1': (MICA, .5, 'Aaaaaaah !'), 'mica_ah2': (8, .5, 'Aaaaaah !'), 'mica_fin': (MICA, .75, 'Nou... pi... la...'), 'mica_arrive': (MICA, .85, 'Je suis Micacaël !'),
     'mica_han1': (MICA, .9, 'Han !'), 'mica_han2': (8, .9, 'Hein !'), 'mica_han3': (6, .9, 'Rah !'),
     # Le peintre : du faux français, on ne comprend rien mais on devine tout
     'peintre_bla1': (PEINTRE, 1.25, 'Oh la la, boulafrou madouzé !'), 'peintre_bla2': (PEINTRE, 1.3, 'Mé zoupi, la barbouillette, hein !'), 'peintre_bla3': (PEINTRE, 1.25, 'Frou frou la baguinette, voilà !'),

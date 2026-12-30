@@ -25,7 +25,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   à mesure que le groupe explore, avec un **X rouge** sur le coffre, un chemin en pointillés jusqu'à lui,
   puis jusqu'à l'escalier une fois le boss vaincu.
 - **Ambiance sonore** : une musique par étage et une autre pour son boss, un son pour chaque attaque (héros, ennemis, boss),
-  des voix (le peintre baragouine, Micacaël demande « Merde ou Nutella ? »), des bruits lointains et rares, propres à l'étage.
+  des voix (le peintre baragouine, Micacaël demande « Merde ou Noupila ? »), des bruits lointains et rares, propres à l'étage.
   Chaque son a plusieurs prises, tirées comme des cartes : jamais la même deux fois de suite. Quatre styles de bruits de pas au
   choix dans les options. Sources et licences : `Art/sons/LICENCES.md`. À importer une fois dans Unreal avec
   `Art/importer_sons.py` et `Art/importer_musique.py` ; sans import, le jeu garde ses sons fabriqués par le code.
@@ -65,7 +65,7 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   - **La Matriarche des égouts** (étage 1) : pieuvre géante au centre du bassin, elle fait jaillir ses tentacules
     dans l'eau près de vous, crache une encre toxique sur le sol sec (l'eau en protège) et ne remonte à la surface que par moments.
     Tuer ses tentacules la blesse et la force à remonter. La foudre dans l'eau la frappe aussi.
-  - **Micacaël** (étage 2) : mi-homme, mi-merde. « Merde ! » lance des bombes puantes (80 %), « Nutella ! » des pots de
+  - **Micacaël** (étage 2) : mi-homme, mi-merde. « Merde ! » lance des bombes puantes (80 %), « Noupila ! » des pots de
     chocolat qui soignent (20 %). Il cogne, et son cri étourdit ceux qui restent dans le cercle. À la moitié de sa vie, il
     devient un caca ailé et furieux : tout va plus vite, et il tourbillonne. Après, la tête lui tourne : c'est le moment de frapper.
   - **Vorgath, Fléau de Cendre** (étage 5, au sommet) : dragon qui tourne dans le ciel en crachant des traînées de feu,

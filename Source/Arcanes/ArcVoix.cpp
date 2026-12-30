@@ -75,7 +75,7 @@ namespace ArcVoix
 		case A::DragonQueue: return { TEXT("dragon_arme"), TEXT("dragon_queue"), 0.3f };
 
 		case A::MicaMerde: return { bRage ? TEXT("mica_merde_rage") : TEXT("mica_merde"), TEXT("bombe_vol") };
-		case A::MicaNutella: return { bRage ? TEXT("mica_nutella_rage") : TEXT("mica_nutella"), TEXT("bombe_vol") };
+		case A::MicaNutella: return { bRage ? TEXT("mica_noupila_rage") : TEXT("mica_noupila"), TEXT("bombe_vol") };
 		case A::MicaPoingG:
 		case A::MicaPoingD: return { TEXT("mica_poing"), TEXT("mica_splat") };
 		case A::MicaEcrase: return { TEXT("mica_ecrase"), TEXT("mica_splat") };

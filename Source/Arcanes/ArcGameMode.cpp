@@ -309,7 +309,7 @@ void AArcGameMode::StartBoss()
 		Mi->bBoss = true;
 		Mi->FinishSpawning(T);
 		B = Mi;
-		G->MulticastAnnounce(TEXT("Micacaël"), TEXT("« Merde » : fuyez ! « Nutella » : attrapez !"), FLinearColor(0.85f, 0.55f, 0.25f));
+		G->MulticastAnnounce(TEXT("Micacaël"), TEXT("« Merde » : fuyez ! « Noupila » : attrapez !"), FLinearColor(0.85f, 0.55f, 0.25f));
 	}
 	else if (Kind == 3)
 	{

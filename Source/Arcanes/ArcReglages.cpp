@@ -477,7 +477,7 @@ void UArcReglagesMicacael::Appliquer() const
 	Mica::PunchRadius = RayonPoing;
 	Mica::SmashRadius = RayonDeuxPoings;
 
-	// Bombes et Nutella
+	// Bombes et Noupila
 	Mica::Bombs = Bombes;
 	Mica::FuryBombs = BombesFurieux;
 	Mica::ThrowEvery = AttenteBombes / R;

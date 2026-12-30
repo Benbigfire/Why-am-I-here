@@ -1029,6 +1029,12 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		GoToVillage();
 	}
+	else if (Cmd == TEXT("camera"))
+	{
+		// la suivante, ou celle demandée
+		FArcRoomView::ChooseSolo(Arg.IsEmpty() ? (FArcRoomView::SoloChoice() + 1) % 3 : FCString::Atoi(*Arg));
+		if (G) G->MulticastFeed(FString::Printf(TEXT("Caméra de la grande carte : %s"), FArcRoomView::SoloName()), FLinearColor::Yellow);
+	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{
 		GoToOuest(Cmd == TEXT("ouest") ? FCString::Atoi(*Arg) : 0);

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "ArcBossFrame.h"
+#include "ArcSoloCore.h"
 
 struct ARCANES_API FArcRoomView
 {
@@ -24,11 +25,18 @@ struct ARCANES_API FArcRoomView
 	/** Stick poussé sur l'écran (droite, haut) -> direction au sol, dans le même ordre (monde +Y, monde +X). */
 	static FVector2D StickToWorld(const FVector2D& S);
 	FRotator Turned() const { return FRotator(-Pitch, Yaw, 0.f); }
+	/** Caméra solo de la grande carte (ArcSoloView.cpp) : 0 celle d'avant, 1 proche, 2 large. */
+	static int32 SoloChoice();
+	static void ChooseSolo(int32 Choice);
+	static const TCHAR* SoloName();
 	FVector Eye() const { return Center - Turned().Vector() * Dist; }
 
 private:
 	/** La vue du jeu, sans le plan éloigné. */
 	void Follow(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds);
+	/** Seul sur la grande carte : suit le héros de près. Faux : c'est à la caméra ordinaire. */
+	bool FollowSolo(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds);
+	ArcSolo::FView Solo;
 	FVector GameCenter = FVector::ZeroVector;
 	float GameDist = 0.f, GamePitch = ArcCouchFrame::PitchDeg;
 

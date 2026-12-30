@@ -484,7 +484,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Héros"), C ? C->Name : FString(TEXT("À choisir")), TEXT("classe"), TEXT(""));
 		Add(TEXT("Invincible"), H && H->bGodMode ? TEXT("Oui") : TEXT("Non"), TEXT("dieu"), TEXT("tous"));
 		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
-		Items.Add({ A::Title, FString() }); // une place libre
+		Add(TEXT("Caméra solo"), FArcRoomView::SoloName(), TEXT("camera"), TEXT("")); // sur la grande carte
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));

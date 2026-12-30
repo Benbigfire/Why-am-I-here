@@ -1,5 +1,5 @@
 """La grande carte vue par la caméra du jeu, ou de haut. Le plan vient de verif_ouest (même code que le jeu).
-python3 vue.py sortie.png X Y [calme|combat] [largeur] [qualité]    ce que voit le joueur, héros en X, Y
+python3 vue.py sortie.png X Y [calme|combat] [largeur] [qualité] [0|1]    ce que voit le joueur, héros en X, Y ; 0, 1 : caméra solo proche, large ; rien : l'ancienne
 python3 vue.py sortie.png haut [largeur] [qualité]                  toute la carte
 Seuls les quartiers assez proches pour être chargés sont dessinés, comme en jeu."""
 import sys, os, json, math, subprocess
@@ -31,7 +31,7 @@ def pose(n, x, y, z=0, yaw=90., sx=1, sy=1, sz=1):
     P = np.stack([P[:, 0] * ca - P[:, 1] * sa + x, P[:, 0] * sa + P[:, 1] * ca + y, P[:, 2] + z], 1)
     FV.append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FF.append(f); FC.append(col)
 hx, hy = (-4750, 0) if HAUT else (float(A[1]), float(A[2]))
-J = json.loads(subprocess.run(['/tmp/verif_ouest', 'json', str(hx), str(hy)] + (['combat'] if A[3:4] == ['combat'] else []), capture_output=True, text=True).stdout)
+J = json.loads(subprocess.run(['/tmp/verif_ouest', 'json', str(hx), str(hy)] + ([] if HAUT else [A[3] if len(A) > 3 else 'calme'] + reste[2:3]), capture_output=True, text=True).stdout)
 for i in J['toujours']:
     if not (HAUT and i[0] == 'desert_ciel'): pose(*i)
 for q in J['quartiers']:

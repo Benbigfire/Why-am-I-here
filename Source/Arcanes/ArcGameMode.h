@@ -127,6 +127,9 @@ private:
 	/** Retient les caisses qui viennent d'être brisées. */
 	void NoteCrates();
 	void CampCleared(const ArcMap::FCamp& Camp);
+	struct FArcWestCamp;
+	/** Le suivant de ce camp apparaît. */
+	void AddFoe(FArcWestCamp& Camp);
 	void ForgetCamps();
 	/** En partant : à appeler avant que les caisses et les ennemis soient enlevés. */
 	void ClearOuest();
@@ -181,10 +184,13 @@ private:
 	{
 		int32 Camp = 0; // sa place dans FMap::Camps
 		TArray<TWeakObjectPtr<AArcMonster>> Foes;
+		TArray<EArcMonsterKind> ToCome; // pas encore apparus : un seul à la fois, cinq d'un coup se voyaient (50 ms)
+		int32 Size = 0;
 		bool bLost = false;
 	};
 	TArray<FArcWestCamp> WestCamps;
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
+	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
 	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros

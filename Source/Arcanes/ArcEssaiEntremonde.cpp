@@ -103,6 +103,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 7:
 		Check(At(EStep::Sleep) || At(EStep::Dream), TEXT("il se rendort"));
+		if (At(EStep::Sleep) && Shot == 0 && E->GetEyes() > 0.6f) { Until = FPlatformTime::Seconds() + 0.02; return; }
 		if (At(EStep::Sleep) && Shot == 0) { Photo(TEXT("4_paupieres")); Shot = 1; Until = FPlatformTime::Seconds() + 0.3; return; }
 		Shot = 0;
 		if (At(EStep::Sleep)) E->Skip();

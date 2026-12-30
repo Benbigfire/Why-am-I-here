@@ -14,7 +14,7 @@ WAGONS = [(l[1], *map(float, l[2:])) for l in MES if l[0] == 'wagon']; RAMPES = 
 reset()
 m = D.materials.new('a'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; c = N.new('ShaderNodeVertexColor'); c.layer_name = 'Color'; b.inputs['Roughness'].default_value = .75
 L.new(c.outputs[0], b.inputs['Base Color']); L.new(c.outputs[0], b.inputs['Emission Color']); mu = N.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = 5; L.new(c.outputs[1], mu.inputs[0]); L.new(mu.outputs[0], b.inputs['Emission Strength'])
-CACHE = {}
+CACHE = {}; PORTE = float(os.environ.get('PORTE', 0)); PORTE_SENS = 1
 def charge(n):
     """un modèle en un seul maillage : sommets (loin, le long, haut), en mètres de modèle, posé comme sur la voie"""
     if n in CACHE: return CACHE[n]
@@ -23,6 +23,8 @@ def charge(n):
     for o in set(D.objects) - a:
         if o.type != 'MESH' or (o.name.startswith('visage_') and 'neutre' not in o.name): continue
         me = o.data; me.calc_loop_triangles(); v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); w = np.array(o.matrix_world); v = v @ w[:3, :3].T + w[:3, 3]
+        if n == 'train_wagon_prison' and 'porte' in o.name and PORTE: # PORTE=1 : la petite porte ouverte
+            q, t_ = math.radians(PORTE_SENS * 98 * PORTE), w[:3, 3]; v = (v - t_) @ np.array([[math.cos(q), math.sin(q), 0], [-math.sin(q), math.cos(q), 0], [0, 0, 1]]) + t_
         t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('vertices', t); lo = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', lo)
         at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v)
     for o in set(D.objects) - a: D.objects.remove(o)
@@ -91,8 +93,6 @@ if GARE is not None: pose('gare_tapis', 520, GARE, 0); pose('gare_quai', 520, GA
 SX = float(os.environ.get('MARCHAND', 520)) # le magasin : comme ArcShopCore.h, à cette distance du bord
 if GARE is not None:
     for l in subprocess.run([os.environ.get('MESURES', '/tmp/mesures'), 'magasin'], capture_output=True, text=True).stdout.splitlines(): n_, x_, y_ = l.split(); pose(n_, 520 + SX + float(x_), GARE + float(y_), 0, 180 if n_ == 'marchand' else 90, 1.)
-for l in MES: # RENTREE : de 0 à 1, comme à l'approche d'un panneau
-    if l[0] == 'cabine': pose('train_vigie', float(l[1]), float(l[2]), float(l[3]) - 205 * float(os.environ.get('RENTREE', 0)), rigide=min((r + k / 2 for _, r, k, *_ in WAGONS), key=lambda c: abs(c - float(l[2]))))
 for t in os.environ.get('HEROS', '').split(';'):
     if t: n_, x_, y_, z_, a_ = t.split(); pose(n_, float(x_), float(y_), float(z_), float(a_), 1.)
 q = random.Random(5)

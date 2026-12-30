@@ -4,12 +4,14 @@
 #include "ArcEncre.h"
 #include "ArcFx.h"
 #include "ArcArena.h"
+#include "ArcBandits.h"
 #include "ArcCasse.h"
 #include "ArcCine.h"
 #include "ArcGameState.h"
 #include "ArcGens.h"
 #include "ArcHero.h"
 #include "ArcModel.h"
+#include "ArcRideCore.h"
 #include "ArcShop.h"
 #include "ArcSound.h"
 #include "ArcTrainCore.h"
@@ -220,13 +222,6 @@ void UArcTrain::BuildCars()
 		UArcModel* M = UArcModel::Build(Own, Hook(Berths[On], FVector(R.X, Y, R.Z0), R.Dir * 90.f), UTF8_TO_TCHAR(R.Model), Size);
 		if (!M) Arc::AddPart(Own, Berths[On], TEXT("Cube"), FVector(R.X, Y, (R.Z0 + R.Z1) * 0.5f), FVector(RampHalf / 50.f, FMath::Sqrt(R.Long * R.Long + High * High) / 100.f, 0.1f),
 			FRotator(0.f, 0.f, -R.Dir * FMath::RadiansToDegrees(FMath::Atan2(High, R.Long))), FLinearColor(0.3f, 0.2f, 0.12f));
-	}
-	for (int32 i = 0; i < NumCabins; ++i)
-	{
-		const int32 On = CabinCar(i) - 1;
-		USceneComponent* H = Hook(Berths[On], FVector(CabinX, CabinY(i) - BerthY[On], RoofZ), 90.f);
-		if (!UArcModel::Build(Own, H, TEXT("train_vigie"), Size)) Arc::AddPart(Own, H, TEXT("Cube"), FVector(0, 0, 130.f), FVector(3.9f, 3.2f, 2.6f), FRotator::ZeroRotator, FLinearColor(0.3f, 0.12f, 0.08f));
-		Cabins.Add(H);
 	}
 	for (int32 i = 1; i < ArcTrain::Cars; ++i)
 	{
@@ -559,6 +554,16 @@ void UArcTrain::MoveWheels(double Now, double Dist)
 		const float Small = Turn(i < ArcTrain::Cars ? 0.44f : 0.44f * ArcTrain::LocoSize);
 		for (const TCHAR* W : Wheels) C->Pose(W, FRotator(-FMath::RadiansToDegrees(Small), 0.f, 0.f));
 	}
+	// la petite porte s'ouvre devant le bandit qui sort, puis se referme
+	if (UArcModel* Jail = Cars.IsValidIndex(ArcTrain::ExitCar - 1) ? Cars[ArcTrain::ExitCar - 1].Get() : nullptr)
+	{
+		const float Want = AArcBandit::IsAtDoor(GetWorld()) ? 1.f : 0.f;
+		if (Ajar != Want)
+		{
+			Ajar = FMath::FInterpConstantTo(Ajar, Want, GetWorld()->GetDeltaSeconds(), Want > 0.f ? 1.f / ArcRide::DoorSwing : 2.f);
+			Jail->Pose(TEXT("porte"), FRotator(0.f, -98.f * Ajar * (2.f - Ajar), 0.f)); // vers le fond : son battant ne cache personne
+		}
+	}
 	if (!Loco || FMath::Abs(ArcTrain::LocoY - Focus) > Seen + 1000.f) return;
 	const float Big = Turn(0.82f * ArcTrain::LocoSize), Rod = 22.f * ArcTrain::LocoSize;
 	const FRotator Crank(-FMath::RadiansToDegrees(Big), 0.f, 0.f);
@@ -588,20 +593,11 @@ void UArcTrain::MoveSmoke(double Now, float Pace)
 	}
 }
 
-bool UArcTrain::CabinReady(const UWorld* W, int32 Cabin)
-{
-	for (TActorIterator<AArcArena> It(W); It; ++It)
-		if (const UArcTrain* T = It->FindComponentByClass<UArcTrain>()) return Cabin >= 0 && Cabin < ArcTrain::NumCabins && T->Calm[Cabin] && T->Sunk[Cabin] < 0.05f;
-	return false;
-}
-
 void UArcTrain::MoveSigns(double Now, double Dist, float V)
 {
 	using namespace ArcTrain;
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	const int64 First = int64(FMath::FloorToDouble((Dist - SignFar) / SignEvery));
-	float Low[NumCabins] = {};
-	for (bool& b : Calm) b = true;
 	for (int64 K = First; K <= First + 2; ++K)
 	{
 		const FSign S = Sign(K, uint32(Plan));
@@ -626,12 +622,6 @@ void UArcTrain::MoveSigns(double Now, double Dist, float V)
 			AArcFx::TelegraphLine(GetWorld(), FVector(S.Side * SignX, C.Front(), RoofZ + 6.f), FVector(S.Side * SignX, C.Rear, RoofZ + 6.f), 2.f * SignHalf - 40.f, (Y - C.Rear) / V);
 			if (FMath::Abs(C.Rear + C.Long * 0.5f - Focus) < 1600.f) ArcSound::Play2D(this, EArcSfx::Warn, 0.8f);
 		}
-		for (int32 i = 0; i < NumCabins && B.bArmed && S.Side > 0; ++i)
-		{
-			const float Wait = (Y - CabinY(i)) / FMath::Max(V, 600.f);
-			Low[i] = FMath::Max(Low[i], Duck(Wait));
-			if (Wait > -1.f && Wait < 3.2f) Calm[i] = false;
-		}
 		const int32 Slot = int32(K & 1);
 		if (SignHooks.IsValidIndex(Slot))
 		{
@@ -643,9 +633,9 @@ void UArcTrain::MoveSigns(double Now, double Dist, float V)
 				UArcModel* M = Signs[Slot * 2 + Look];
 				if (!M) continue;
 				M->SetHiddenInGame(!bShow || Look + 1 != S.Look, true);
-				// l'enseigne glisse le long de son bras, au-dessus du côté qu'elle balaie ; elle se balance quand elle a frappé
+				// l'enseigne glisse le long de son bras, au-dessus du côté qu'elle balaie. Elle reste droite et à la même hauteur (Benjamin) : juste une secousse quand elle a frappé
 				const float Since = float(Now - B.HitAt);
-				const float Swing = Since < 2.f ? 38.f * FMath::Exp(-2.2f * Since) * FMath::Cos(9.f * Since) : 3.f * FMath::Sin(float(FMath::Fmod(Now, 600.0)) * 5.f);
+				const float Swing = Since < 0.6f ? 6.f * FMath::Exp(-7.f * Since) * FMath::Cos(26.f * Since) : 0.f;
 				M->Pose(TEXT("enseigne"), FRotator(Swing, 0.f, 0.f), FVector(0.f, -S.Side * SignX / Size, 0.f));
 			}
 			H->SetHiddenInGame(!bShow, false);
@@ -665,14 +655,6 @@ void UArcTrain::MoveSigns(double Now, double Dist, float V)
 			}
 		}
 		B.LastY = Y;
-	}
-	for (int32 i = 0; i < Cabins.Num(); ++i)
-	{
-		if (Low[i] == Sunk[i]) continue;
-		Sunk[i] = Low[i];
-		FVector At = Cabins[i]->GetRelativeLocation();
-		At.Z = RoofZ - CabinSink * Sunk[i];
-		Cabins[i]->SetRelativeLocation(At);
 	}
 }
 

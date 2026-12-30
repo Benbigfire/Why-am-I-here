@@ -72,19 +72,10 @@ namespace ArcTrain
 	constexpr float DoorX = -30.f;                   // d'où il vient : derrière le rideau du couloir, en face
 	constexpr float WindowY(int I) { return Rear(CoachCar) + Coach * (float(I) + 0.5f) / float(NumWindows); }
 
-	// ----- Les cabines à toit, sur deux wagons hauts : des bandits montent de l'intérieur et sortent par la porte. À l'approche d'un panneau qui balaie leur côté, elles rentrent dans le wagon -----
-	constexpr int NumCabins = 2;
-	constexpr float CabinX = 330.f, CabinR = 160.f, CabinOff = 45.f, CabinHigh = 250.f; // deux cercles l'entourent, de part et d'autre de son milieu
-	constexpr float CabinY(int I) { return I ? Rear(CoachCar) + Coach * 0.5f + 175.f : Rear(7) + Coach * 0.5f; } // un passage libre à chaque bout, pour les rampes et les étages
-	constexpr int CabinCar(int I) { return I ? CoachCar : 7; }
-	constexpr float CabinDoor = -86.f, CabinOut = 80.f, CabinStep = 44.f, CabinDeep = 200.f; // la porte, depuis son milieu ; où l'on sort ; son plancher au-dessus du toit ; d'où l'on monte
-	constexpr float CabinSink = 205.f;            // rentrée, il n'en dépasse que le toit : le bas d'un panneau passe 160 cm au-dessus du wagon
-	/** 0 : dehors ; 1 : rentrée. Wait : dans combien de secondes le panneau sera sur elle, négatif s'il est passé. */
-	inline float Duck(float Wait)
-	{
-		const float K = std::fmax(0.f, std::fmin(1.f, Wait > 0.f ? (1.f - Wait) / 0.45f : (1.f + Wait) / 0.6f));
-		return K * K * (3.f - 2.f * K);
-	}
+	// ----- La petite porte au bout du wagon-prison : des bandits en sortent de plain-pied, sur le wagon à bétail -----
+	constexpr int ExitCar = 7;
+	constexpr float ExitX = -104.f;                              // son milieu, à côté de la rampe
+	constexpr float ExitIn = Front(ExitCar) - 95.f, ExitOut = Rear(ExitCar + 1) + 125.f; // d'où il part, dans le sas ; où il arrive
 
 	constexpr int VaultCar = 5;
 	constexpr float VaultX = -290.f, VaultY = Rear(VaultCar) + Flat * 0.5f, VaultR = 120.f; // on en fait le tour

@@ -199,8 +199,8 @@ public:
 	class AArcBricole* GetHeld() const;
 	/** Appelé par l'objet sur chaque machine. New nul : il ne tient plus Was. */
 	void SetHeld(class AArcBricole* New, const class AArcBricole* Was);
-	/** Devant une cellule du shérif, une fois le poste repris : ouvre sa grille. Vrai si l'appui a servi. */
-	bool TryOpenCell();
+	/** Au village : ouvre la cellule du shérif devant laquelle il est, ou demande une bière au comptoir. Vrai si l'appui a servi. */
+	bool TryVillageAct();
 	/** Où irait celle-ci s'il la renvoyait maintenant. */
 	FVector DynamiteGoal() const;
 	int32 XPToNext() const { return 100; } // en pour cent de la salle
@@ -237,7 +237,7 @@ private:
 	void ServerBricole(class AArcBricole* Item, FVector Goal);
 
 	UFUNCTION(Server, Reliable)
-	void ServerOpenCell();
+	void ServerVillageAct();
 
 	UFUNCTION(Server, Reliable)
 	void ServerCast(int32 Slot, FVector Aim, AArcCharacterBase* AimTarget);

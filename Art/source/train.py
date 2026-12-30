@@ -348,6 +348,31 @@ def vautour():
     torus((0,-.08,.72),.15,.08,mat('#cfc4ac',.95),b,rot=(-20,0,0),wob=.05); h=noeud(r,'head',b,(0,-.1,.72)); tube([(0,.05,-.05),(0,-.14,.1),(0,-.2,.26)],[.07,.06,.09],mat('#b8706a',.7),h); sph((0,-.24,.32),(.14,.15,.13),mat('#b8706a',.7),h); tube([(0,-.34,.32),(0,-.48,.3),(0,-.52,.2)],[.065,.055,.01],mat('#d8b060',.5),h)
     for s in(-1,1): sph((s*.085,-.33,.37),(.045,.04,.05),mat('#ffd84a',emit=1.),h,seg=10); sph((s*.085,-.365,.36),(.016,.012,.018),void(),h,seg=6)
     lathe([(.26,.0),(.27,.03),(.13,.05),(.125,.19),(.0005,.2)],mat('#2a2430',.8),h,loc=(0,-.22,.41),rot=(-6,12,0),seg=18); return r # petit melon de croque-mort
+def _uni(h,rough=.85,**k): return mat(h,rough,0.,wear=0.,bump=0.,**k)
+def vautour_vol():
+    """Vautour qui vole : le corps à plat, le bec vers l'avant, chaque aile en deux morceaux (plus de 2 m d'envergure). Le jeu le redresse et replie ses ailes quand il se pose (ArcFaune). Origine : le milieu du corps."""
+    r=base('vautour'); b=r.body; p=_uni('#4a3f52'); p2=_uni('#33293a'); peau=_uni('#cf8478'); lathe([(.0005,-.36),(.13,-.30),(.21,-.10),(.20,.12),(.11,.32),(.0005,.40)],p,b,rot=(-90,0,0),wob=.02)
+    for i in(-1,0,1): tube([(i*.05,.28,.02),(i*.12,.46,.03),(i*.17,.62,.0)],[.07,.085,.03],p2,b)
+    torus((0,-.30,.04),.12,.07,_uni('#e6dcc4'),b,rot=(75,0,0),wob=.02)
+    for s in(-1,1): tube([(s*.09,.10,-.14),(s*.09,.20,-.24),(s*.09,.17,-.30)],[.04,.028,.03],_uni('#d9a050'),b)
+    h=noeud(r,'head',b,(0,-.33,.08)); tube([(0,.03,-.02),(0,-.12,.0),(0,-.20,.08)],[.065,.055,.08],peau,h); sph((0,-.24,.12),(.115,.13,.11),peau,h); tube([(0,-.33,.12),(0,-.45,.10),(0,-.49,.01)],[.06,.05,.012],_uni('#e0b85a'),h)
+    for s in(-1,1): sph((s*.07,-.315,.165),(.042,.036,.046),_uni('#f6efe0',.35),h,seg=12); sph((s*.072,-.347,.16),(.016,.012,.018),_uni('#241a1c'),h,seg=8)
+    lathe([(.20,.0),(.205,.025),(.105,.04),(.10,.15),(.0005,.16)],_uni('#5a3a3a'),h,loc=(0,-.22,.20),rot=(-6,12,0),seg=18)
+    for s,n in((-1,'aile_g'),(1,'aile_d')):
+        a=noeud(r,n,b,(s*.15,-.08,.08)); tube([(0,0,0),(s*.28,-.06,.03),(s*.56,.0,.02)],[.075,.07,.055],p,a); [tube([(s*(.10+.14*i),.0,.0),(s*(.13+.15*i),.22,-.01),(s*(.15+.155*i),.40-.02*i,-.02)],[.075,.085,.04],p2,a) for i in range(4)]
+        e=noeud(r,n+'_bout',a,(s*.56,.0,.02)); tube([(0,0,0),(s*.26,.03,.01),(s*.44,.10,.0)],[.055,.05,.03],p,e); [tube([(s*(.06+.10*i),.02,.0),(s*(.12+.15*i),.20-.03*i,.0),(s*(.17+.19*i),.36-.05*i,-.01)],[.06,.07,.028],p2,e) for i in range(4)]
+    return r
+def scarabee():
+    """Bousier de 30 cm, tout content de sa boule. Un seul morceau ; il pousse vers -Y."""
+    r=base('scarabee'); b=r.body; k=_uni('#5a6a9a',.4); n=_uni('#33303c'); sph((0,.06,.08),(.10,.13,.075),k,b); sph((0,-.06,.075),(.075,.06,.06),n,b); torus((0,.05,.085),.105,.012,n,b,rot=(0,90,0),scale=(.72,1.15,1))
+    for s in(-1,1): [tube([(s*.07,y,.06),(s*.15,y+d,.085),(s*.18,y+1.6*d,.0)],[.018,.016,.01],n,b) for y,d in((-.05,-.04),(.05,.0),(.13,.04))]; sph((s*.035,-.105,.105),(.026,.024,.028),_uni('#f6efe0',.35),b,seg=10); sph((s*.037,-.125,.105),(.011,.008,.013),n,b,seg=8)
+    sph((0,-.27,.125),(.13,.13,.125),_uni('#8a5a38'),b,wob=.012); return r
+def lezard():
+    """Lézard de 60 cm, la langue dehors. Un seul morceau ; il court vers -Y."""
+    r=base('lezard'); b=r.body; v=_uni('#7f9a4e'); c=_uni('#d9b24e'); tube([(0,-.16,.075),(0,-.02,.08),(0,.12,.07),(.05,.27,.045),(-.02,.40,.03)],[.055,.075,.06,.032,.008],v,b); sph((0,-.24,.09),(.07,.095,.055),v,b)
+    [sph((0,y,.145-.02*abs(y-.02)/.1),(.022,.03,.018),c,b,seg=10) for y in(-.12,-.04,.04,.12)]
+    for s in(-1,1): [tube([(s*.05,y,.06),(s*.13,y+d,.075),(s*.15,y+1.7*d,.008)],[.028,.022,.022],v,b) for y,d in((-.11,-.04),(.08,.05))]; sph((s*.05,-.265,.135),(.03,.03,.032),_uni('#f6efe0',.35),b,seg=12); sph((s*.058,-.29,.138),(.012,.01,.014),_uni('#241a1c'),b,seg=8)
+    tube([(0,-.32,.08),(0,-.39,.075),(.02,-.43,.085)],[.012,.011,.008],_uni('#c9485a'),b); return r
 def crane_vache():
     r=base('vache'); b=r.body; m=mat('#cbb994',.8); e=empty('c',b,(0,0,.25),(-24,0,0)); lathe([(.0005,-.62),(.13,-.6),(.16,-.45),(.15,-.2),(.27,.1),(.26,.28),(.0005,.36)],m,e,rot=(-90,0,0),scale=(1,1,1),wob=.03,seg=20)
     for s in(-1,1): sph((s*.19,-.02,.12),(.08,.09,.08),void(),e,seg=12); sph((s*.055,-.0-.0,.0),(.01,.01,.01),void(),e,seg=6); tube([(s*.2,.2,.05),(s*.55,.25,.08),(s*.78,.12,.32),(s*.8,.05,.55)],[.09,.085,.05,.008],mat('#a08a68',.7),e)
@@ -840,7 +865,7 @@ OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'trai
  'train_galerie_1':(lambda:galerie(1),12500),'train_galerie_2':(lambda:galerie(2),12500),'train_wagon_betail':(wagon_betail,10500),'train_rampe_6':(lambda:rampe(120/130,85/130,False),1500),
  'gare_quai':(quai,9000),'gare_tapis':(tapis,5000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
  'desert_corniche_1':(lambda:corniche(0),6000),'desert_corniche_2':(lambda:corniche(1),6000),'desert_corniche_3':(lambda:corniche(2),6000),'desert_avant':(avant,400),'desert_arche':(arche,4200),'desert_eolienne':(eolienne,2600),'desert_carcasse':(carcasse,2600),
- 'desert_virevoltant':(virevoltant,1500),'desert_poteau':(poteau,900),'desert_vautour':(vautour,1800),'desert_crane_vache':(crane_vache,900),'train_volute':(volute,900)}
+ 'desert_virevoltant':(virevoltant,1500),'desert_poteau':(poteau,900),'desert_vautour':(vautour,1800),'faune_vautour':(vautour_vol,2600),'faune_scarabee':(scarabee,700),'faune_lezard':(lezard,700),'desert_crane_vache':(crane_vache,900),'train_volute':(volute,900)}
 def tourne(f):
     """le nez passe de +X à -Y, comme les autres modèles ; le miroir annule celui de l'export, pour que le côté ouvert reste à droite du sens de marche"""
     def g(): r=f(); r.root.rotation_euler[2]=-pi/2; r.root.scale=(1,-1,1); return r

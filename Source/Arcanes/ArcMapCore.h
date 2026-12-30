@@ -73,6 +73,14 @@ namespace ArcMap
 	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; int Cell = -1; }; // Cell : enfermé dans cette cellule du shérif
 	constexpr float GuestStep = 32.f, GuestDuck = 46.f;
 
+	/** Ce que quelqu'un est en train de faire quand on entre (les gestes sont dans ArcTroupeCore.h). */
+	enum class EAct : unsigned char { Cause, Boit, Joue, Soul, Rit, Sac, Vise, Dort, Mine, Guette };
+	/** Quelqu'un d'une mise en scène (ArcTroupe). Foe : l'ennemi qui prend sa place quand le combat commence (0 revolver, 1 fusil, 2 dynamite), ou -1.
+	    Z : la hauteur où il est assis ; 0, il est debout. */
+	struct FActor { const char* Model; FPt P; float Yaw, Z; int Room; EAct Act; int Foe; };
+	/** Une table ronde ou un billard : le centre, l'angle, et la hauteur du dessus. */
+	struct FTable { FPt P; float Yaw = 0, Top = 0; };
+
 	/** Objet à briser, rangé contre un mur. Kind : ArcCasse::EKind (ArcCasseCore.h). */
 	struct FBreak { float X, Y, Z, Yaw; int Kind; };
 	/** Cage pendue au plafond, devant le mur du fond : elle ne passe devant personne. Z : son crochet. Model : 1 ou 2. */
@@ -81,7 +89,7 @@ namespace ArcMap
 
 	// ----- La grande carte (ArcOuestCore.h) -----
 	/** Un quartier : son terrain, les passages dessinés avec lui, et ce qu'on y voit, qui ne se charge que près du héros. In : où l'on y arrive. */
-	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; };
+	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : les passants visibles autour du héros (ArcPassantCore.h), 8 au plus
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
@@ -117,6 +125,11 @@ namespace ArcMap
 		std::vector<FBreak> Breaks;    // caisses, tonneaux, vases, urnes : dans les salles de combat seulement
 		std::vector<FHang> Hangs;
 		std::vector<FGuest> Guests;     // village : les citoyens et les shérifs
+		std::vector<FActor> Cast;      // village : ceux qu'on surprend en entrant dans un bâtiment
+		std::vector<FTable> Tables;    // les tables rondes du saloon
+		FTable Billard;                // sa longueur suit l'axe X du modèle
+		FPt Bar[2];                    // les deux bouts du comptoir du saloon ; dessus : 110 cm
+		FCanvas Emptied;               // la banque : le coffre-fort déjà vidé, porte ouverte
 		std::vector<FPt> Flies;        // étrons autour desquels tournent des mouches (déjà dans Items)
 		FGate Gates[Rooms - 1];
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle

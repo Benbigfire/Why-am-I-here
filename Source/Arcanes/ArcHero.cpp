@@ -1060,17 +1060,19 @@ void AArcHero::SetHeld(AArcBricole* New, const AArcBricole* Was)
 	if (New) New->Arm(Kit);
 }
 
-bool AArcHero::TryOpenCell()
+bool AArcHero::TryVillageAct()
 {
-	if (!CanAct() || IsChoosing() || UArcVillage::CellNear(*this) < 0) return false;
-	ServerOpenCell();
+	if (!CanAct() || IsChoosing() || (UArcVillage::CellNear(*this) < 0 && !UArcVillage::AtBar(*this))) return false;
+	ServerVillageAct();
 	return true;
 }
 
-void AArcHero::ServerOpenCell_Implementation()
+void AArcHero::ServerVillageAct_Implementation()
 {
 	const int32 Cell = UArcVillage::CellNear(*this);
-	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>(); GM && Cell >= 0) GM->OpenCell(Cell);
+	AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
+	if (GM && Cell >= 0) GM->OpenCell(Cell);
+	else if (GM && UArcVillage::AtBar(*this)) GM->OrderBeer(this);
 }
 
 void AArcHero::ServerKick_Implementation(AArcDynamite* D, FVector Goal)

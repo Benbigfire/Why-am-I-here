@@ -57,17 +57,19 @@ void AArcHUD::DrawDynamites(const TArray<AArcHero*>& Heroes)
 		Say(UArcTrain::Verb(UArcTrain::Next(UArcTrain::Notch(H))), X - 52.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
 		break;
 	}
-	// une cellule du shérif à ouvrir : la même touche que pour parler
+	// une cellule du shérif à ouvrir, une bière à commander : la même touche que pour parler
 	for (const AArcHero* H : Heroes)
 	{
 		const int32 Cell = H ? UArcVillage::CellNear(*H) : -1;
 		FVector S;
-		if (Cell < 0 || !ToView(UArcVillage::CellSpot(Cell) + FVector(0, 0, 215.f), S, 80.f * U)) continue;
+		const bool bBar = H && Cell < 0 && UArcVillage::AtBar(*H);
+		if (Cell < 0 && !bBar) continue;
+		if (!ToView(bBar ? H->GetActorLocation() + FVector(0, 0, 130.f) : UArcVillage::CellSpot(Cell) + FVector(0, 0, 215.f), S, 80.f * U)) continue;
 		const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 		const bool bPad = PC && PC->IsUsingGamepad();
 		const float X = float(S.X), Y = float(S.Y);
 		Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), X - (bPad ? 78.f : 98.f) * U, Y, 1.f);
-		Say(TEXT("Ouvrir la cellule"), X - 52.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
+		Say(bBar ? TEXT("Demander une bière") : TEXT("Ouvrir la cellule"), X - 52.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
 		break;
 	}
 	for (TActorIterator<AArcCoffreFort> It(GetWorld()); It; ++It)

@@ -81,11 +81,11 @@ void UArcGens::BuildGates()
 {
 	for (int32 k = 0; k < ArcVillage::Cells; ++k)
 	{
-		// la grille du modèle part de sa charnière vers +X : fermée, elle barre le passage le long de Y
+		// la grille du modèle part de sa charnière vers -X : fermée, elle barre le passage le long de Y
 		USceneComponent* H = NewObject<USceneComponent>(GetOwner());
 		H->SetMobility(EComponentMobility::Movable);
 		H->SetupAttachment(GetOwner()->GetRootComponent());
-		H->SetRelativeLocationAndRotation(UArcVillage::CellSpot(k) - FVector(0.f, 62.f, 0.f), FRotator(0.f, 90.f, 0.f));
+		H->SetRelativeLocationAndRotation(UArcVillage::CellSpot(k) + FVector(0.f, 62.f, 0.f), FRotator(0.f, 90.f, 0.f));
 		H->RegisterComponent();
 		if (UArcModel* M = UArcModel::Build(GetOwner(), H, TEXT("western_grille")))
 		{
@@ -105,7 +105,7 @@ void UArcGens::MoveGates(const AArcGameState& GS, float Dt)
 		if (GateOpen[k] == Goal) continue;
 		GateOpen[k] = FMath::FInterpConstantTo(GateOpen[k], Goal, Dt, 1.6f);
 		const float K = GateOpen[k], Rebound = 8.f * FMath::Sin(PI * FMath::Clamp((K - 0.75f) * 4.f, 0.f, 1.f)); // elle va un peu trop loin, puis revient
-		Gates[k]->SetRelativeRotation(FRotator(0.f, 90.f + 100.f * FMath::SmoothStep(0.f, 0.85f, K) + Rebound, 0.f));
+		Gates[k]->SetRelativeRotation(FRotator(0.f, 90.f - 100.f * FMath::SmoothStep(0.f, 0.85f, K) - Rebound, 0.f));
 	}
 }
 
@@ -147,7 +147,10 @@ void UArcGens::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if (!Near) continue;
 
 		const bool bDanger = W.Room >= 0 ? (GS->VillageDone & (1 << W.Room)) == 0 : GS->Phase == EArcPhase::Fight && !GS->TrainOrder.bStation;
-		W.Fear = FMath::FInterpConstantTo(W.Fear, bDanger ? 1.f : 0.f, DeltaTime, bDanger ? 4.f : 1.2f);
+		// au saloon, avant la bagarre, le barman et la chanteuse n'ont pas encore peur : eux aussi nous regardent, sans un geste
+		const bool bCalm = W.Room == ArcVillage::Saloon && GS->VillageScene != ArcVillage::SceneNone;
+		if (bCalm) { W.Fear = 0.f; W.Wave = WaveTime; }
+		else W.Fear = FMath::FInterpConstantTo(W.Fear, bDanger ? 1.f : 0.f, DeltaTime, bDanger ? 4.f : 1.2f);
 
 		FArcPose P;
 		P.Face = W.Fear > 0.5f ? EArcFace::Peur : EArcFace::Content;

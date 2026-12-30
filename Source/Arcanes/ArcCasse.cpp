@@ -4,6 +4,7 @@
 #include "ArcHero.h"
 #include "ArcModel.h"
 #include "ArcMonster.h"
+#include "ArcPassants.h"
 #include "ArcRelics.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
@@ -98,6 +99,7 @@ void AArcCasse::EndPlay(const EEndPlayReason::Type Reason)
 int32 AArcCasse::Smash(const UWorld* W, const FVector& At, float Radius, const FVector& Dir, float CosHalf)
 {
 	if (!W || W->GetNetMode() == NM_Client) return 0;
+	UArcPassants::Strike(W, At, Radius, Dir, CosHalf); // sur la grande carte, les passants aussi
 	int32 N = 0;
 	for (TActorIterator<AArcCasse> It(W); It; ++It)
 	{
@@ -121,6 +123,7 @@ int32 AArcCasse::Smash(const UWorld* W, const FVector& At, float Radius, const F
 int32 AArcCasse::SmashLine(const UWorld* W, const FVector& From, const FVector& To, float Radius)
 {
 	if (!W || W->GetNetMode() == NM_Client) return 0;
+	UArcPassants::StrikeLine(W, From, To, Radius);
 	int32 N = 0;
 	for (TActorIterator<AArcCasse> It(W); It; ++It)
 	{

@@ -298,6 +298,16 @@ int32 UArcVillage::CellNear(const AArcCharacterBase& C)
 	return Best;
 }
 
+bool UArcVillage::AtBar(const AArcCharacterBase& C)
+{
+	const UWorld* W = C.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || C.IsDead() || !AArcArena::IsVillage() || G->Room != ArcVillage::Saloon || G->Phase == EArcPhase::Fight || G->bPassage || G->VillageScene != ArcVillage::SceneStare) return false;
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const FVector A(M.Bar[0].X, M.Bar[0].Y, 0.f), B(M.Bar[1].X, M.Bar[1].Y, 0.f), P(C.GetActorLocation().X, C.GetActorLocation().Y, 0.f);
+	return FMath::PointDistToSegment(P, A, B) < ArcVillage::BarReach;
+}
+
 const TCHAR* UArcVillage::RoomName(int32 Room)
 {
 	switch (Room)
@@ -323,7 +333,8 @@ FString UArcVillage::Status(const AArcGameState& G, int32 Left)
 	}
 	if (G.OnStairs > 0 && G.VillageStep == StepBoard && G.Room == Street && G.OpenGate < 0) return FString::Printf(TEXT("%d / %d à bord"), G.OnStairs, G.NeededOnStairs) + Late;
 	if (G.OnStairs > 0) return FString::Printf(TEXT("%d / %d à la porte"), G.OnStairs, G.NeededOnStairs) + Late;
-	if (G.Room == Sheriff && G.VillageFree != (1 << Cells) - 1) return TEXT("Ouvrez les cellules pour libérer les prisonniers");
+	if (G.Room == Saloon && G.VillageScene == SceneStare) return TEXT("Tout le monde vous regarde  ·  le comptoir est au fond");
+	if (G.Room == Sheriff && (G.VillageDone & (1 << Sheriff)) != 0 && G.VillageFree != (1 << Cells) - 1) return TEXT("Ouvrez les cellules pour libérer les prisonniers");
 	if (G.Room != Street) return FString::Printf(TEXT("%s  ·  ressortez par la porte"), RoomName(G.Room));
 	switch (G.VillageStep)
 	{

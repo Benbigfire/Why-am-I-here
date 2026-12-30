@@ -25,6 +25,37 @@ def charge(n):
         at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v)
     for o in set(D.objects) - a: D.objects.remove(o)
     v = np.concatenate(V); CACHE[n] = (np.stack([v[:, 0], -v[:, 1], v[:, 2]], 1), np.concatenate(F), np.concatenate(C)); return CACHE[n]
+def rot(p, y, r):
+    """FRotator d'Unreal dans le repère du personnage (devant, droite, haut), ramené dans celui de Blender"""
+    p, y, r = map(math.radians, (p, y, r)); cp, sp, cy, sy, cr, sr = math.cos(p), math.sin(p), math.cos(y), math.sin(y), math.cos(r), math.sin(r)
+    R = np.array([[cp * cy, cp * sy, sp], [sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp], [-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp]]).T
+    return PASSE @ R @ PASSE.T
+PASSE = np.array([[0, -1, 0], [-1, 0, 0], [0, 0, 1.]])
+VISAGES = ['neutre', 'attaque', 'touche', 'mort', 'content', 'peur']
+def gens(n, x, y, z, yaw, parts, visage=0, tient=None, libre=False):
+    """un personnage de ArcTroupe : ses morceaux tournés comme par UArcModel::Pose. tient : (main, modèle, où)"""
+    f = os.path.join(ART, 'personnages', n + '.glb')
+    if not os.path.exists(f): f = os.path.join(ART, 'decor', n + '.glb')
+    if not os.path.exists(f): MANQUE.add(n); return
+    a = set(D.objects); bpy.ops.import_scene.gltf(filepath=f); bpy.context.view_layer.update(); N = {o.name.split('.')[0]: o for o in set(D.objects) - a}
+    from mathutils import Matrix
+    for k, (p, w, r, av, dr, ha) in parts.items():
+        o = N.get(k)
+        if o: o.matrix_basis = Matrix.Translation(o.location + Vector((-dr, -av, ha)) / 100) @ Matrix(rot(p, w, r).tolist()).to_4x4()
+    bpy.context.view_layer.update(); V, F, C, k = [], [], [], 0
+    lot = [(o, None) for q, o in N.items() if o.type == 'MESH' and not (q.startswith('visage_') and q != 'visage_' + VISAGES[visage]) and not (libre and q == 'arme')]
+    if tient and tient[0] in N:
+        b = set(D.objects); g = os.path.join(ART, 'decor', tient[1] + '.glb')
+        if os.path.exists(g):
+            bpy.ops.import_scene.gltf(filepath=g); bpy.context.view_layer.update(); w = N[tient[0]].matrix_world @ Matrix.Translation(Vector((tient[2][0], -tient[2][1], tient[2][2])) / 100)
+            lot += [(o, w) for o in set(D.objects) - b if o.type == 'MESH']
+        else: MANQUE.add(tient[1])
+    for o, sur in lot:
+        me = o.data; me.calc_loop_triangles(); v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); w = np.array(sur @ o.matrix_world if sur else o.matrix_world); v = v @ w[:3, :3].T + w[:3, 3]
+        t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('vertices', t); lo = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', lo)
+        at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v)
+    for o in set(D.objects) - a: D.objects.remove(o)
+    v = np.concatenate(V); cle = f'{n}#{len(CACHE)}'; CACHE[cle] = (np.stack([v[:, 0], -v[:, 1], v[:, 2]], 1), np.concatenate(F), np.concatenate(C)); pose(cle, x, y, z, yaw)
 def pose(n, x, y, z=0, yaw=90., s=(1, 1, 1), roll=0.):
     d = charge(n)
     if not d: return
@@ -51,10 +82,18 @@ else:
     for k, n in enumerate(heros): pose(n, hx - 90 * (k // 2), hy + 170 * (k % 2) - 85, 0, 0 if S == 0 else 90 + 60 * k)
     if S == 0 and A[4:5] == ['combat']:
         for k, (dx, dy) in enumerate(((520, 260), (760, -420), (950, 520), (1100, -150))): pose(['bandit_revolver', 'bandit_fusil', 'bandit_dynamite'][k % 3], hx + dx, hy + dy, 0, 180)
-    if S in (1, 2, 3, 4):
+    TENU = {1: 'western_chope', 3: 'western_chope', 2: 'western_cartes', 5: 'western_sac_butin'}
+    if os.environ.get('TROUPE') != 'non':
+        for n, X, Y, Z, yaw, room, acte, visage, foe, parts in J['troupe']:
+            if room == S and not (foe >= 0 and A[4:5] == ['combat']): gens(n, X, Y, Z, yaw, parts, visage, ('bras_g', TENU[acte], {1: (25, 18, -26), 3: (25, 18, -26), 2: (25, 18, -22), 5: (12, 24, -34)}[acte]) if acte in TENU else None, S == 1 or acte in (5, 7))
+    if S == 4: gens('train_coffre_fort', *J['vide'][:2], 0, J['vide'][2], {'porte': (0, -112, 4, 0, 0, 0), 'volant': (0, 0, 140, 0, 0, 0)})
+    if S == 3 or (S in (1, 2, 4) and A[4:5] == ['combat']):
         for k in range(4): x, y = q.choice([p for p in J['spawns'] if (abs(p[1]) > 1200) and abs(p[0] - hx) < 1000 and p[1] * hy > 0]); pose('squelette' if S == 3 else ['bandit_revolver', 'bandit_fusil'][k % 2], x, y, 0, 200 + 40 * k)
     oeil, P, fov = J['oeil'], J['angle'], 55
     if os.environ.get('VUE_LARGE') and 0 < S < 6: oeil, P, fov = [J['milieux'][S - 1][0] - 1900, J['milieux'][S - 1][1], 2150], 50, 62  # toute la salle d'un coup, pour juger comme elle est remplie
+VERS = None
+if os.environ.get('VUE_PLAN'):  # un plan de la cinématique : numéro et moment (0 début, 1 fin), comme « 2.5 » ; les points sont ceux de ArcVillage::Shots
+    k = float(os.environ['VUE_PLAN']); q_ = J['plans'][int(k)]; k = min(.999, k % 1) ; m2 = lambda a, b: [u + (w - u) * k for u, w in zip(q_[a:a + 3], q_[b:b + 3])]; oeil, VERS, fov, P = m2(1, 4), m2(7, 10), q_[13] + (q_[14] - q_[13]) * k, 0
 if MANQUE: print('absents :', sorted(MANQUE))
 k = 0; F = []; C = []
 for v, (f, col) in zip(FAT['v'], FAT['f']): F.append(f + k); C.append(col); k += len(v)
@@ -64,5 +103,5 @@ bpy.context.collection.objects.link(D.objects.new('monde', me)); print('triangle
 l = D.lights.new('s', 'SUN'); l.color = lin('#ffc890'); l.energy = 4.2; l.angle = .03; o = D.objects.new('s', l); bpy.context.collection.objects.link(o)
 az, el = math.radians(35 if MOD else -52), math.radians(40 if MOD else 34)   # d'où vient le soleil : derrière à gauche (comme UArcVillage)
 o.rotation_euler = Vector((-math.sin(az) * math.cos(el) if MOD else math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
-e = [v / 100 for v in oeil]; p = math.radians(P); cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=fov); cam.data.clip_end = 1200
+e = [v / 100 for v in oeil]; p = math.radians(P); cam = camera((e[1], e[0], e[2]), (VERS[1] / 100, VERS[0] / 100, VERS[2] / 100) if VERS else (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=fov); cam.data.clip_end = 1200
 render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#8a7ab0', ambs=.75)

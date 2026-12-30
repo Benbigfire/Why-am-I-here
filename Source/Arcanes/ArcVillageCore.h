@@ -23,6 +23,8 @@ namespace ArcVillage
 	/** À nettoyer avant que le train entre en gare. */
 	constexpr int Needed = 1 << Saloon | 1 << Sheriff;
 
+	/** La mise en scène d'un bâtiment (AArcGameState::VillageScene). Show : ils ne nous ont pas vus ; Stare : ils nous regardent. */
+	enum EScene { SceneNone = 0, SceneShow, SceneStare };
 	/** Où l'on en est (AArcGameState::VillageStep). */
 	enum EStep { StepArrive, StepFree, StepTrain, StepBoard }; // embuscade ; bâtiments au choix ; train à quai, dernier guet-apens ; on embarque
 
@@ -42,7 +44,10 @@ namespace ArcVillage
 	constexpr float WallHigh = 330.f;
 	constexpr int Cells = 2;              // les cellules du shérif
 	constexpr float CellU = 690.f;        // leurs grilles, depuis le milieu de la salle
+	constexpr float BumpReach = 70.f;     // on l'a bousculé
+	constexpr float BarReach = 190.f;     // d'où l'on peut commander à boire
 	constexpr float CellReach = 190.f;    // d'où l'on peut les ouvrir
+	constexpr float SeatUp = 20.f, StoolUp = 50.f; // assis sur une chaise, sur un tabouret : de combien le corps monte
 	inline float CellD(int K) { return 1255.f + 630.f * K; }
 	constexpr float DoorReach = 185.f;    // un groupe de quatre tient devant une porte
 	constexpr float DoorHold = 0.6f;      // s'arrêter à la porte, pas seulement passer devant
@@ -97,6 +102,47 @@ namespace ArcVillage
 	/** Le milieu de la grille de la cellule K, au pied des barreaux. */
 	inline FPt CellSpot(const FMap& M, int K) { return { M.Box[Sheriff].X0 + InHalf + CellU, SideOf(M, Sheriff) * (WallY + CellD(K)) }; }
 
+	/** Un plan de la petite cinématique d'entrée : de l'œil et du point visé, au début et à la fin. Points du monde, en cm ; champ en degrés. */
+	struct FShot { float Time; float From[3], To[3], LookFrom[3], LookTo[3]; float Fov0, Fov1, Glide; };
+	/** Dans les plans, quand ils nous remarquent (secondes). */
+	inline float SeenAt(int Room) { return Room == Saloon ? 6.1f : 6.3f; }
+	/** Les plans d'une salle, dans l'ordre. L'œil ne passe jamais derrière un mur, ni du côté de la caméra du jeu en regardant vers -X. */
+	inline std::vector<FShot> Shots(const FMap& M, int Room)
+	{
+		const float Lot = M.Box[Room].X0 + InHalf, Side = SideOf(M, Room), Door = M.Gates[Room - 1].P.X - Lot;
+		std::vector<FShot> Out;
+		struct FEye { float U, D, Z; };
+		auto Add = [&](float Time, FEye A, FEye B, FEye L0, FEye L1, float F0, float F1, float Glide = 0.f)
+		{
+			auto X = [&](const FEye& E, float* P) { P[0] = Lot + E.U; P[1] = Side * (WallY + E.D); P[2] = E.Z; };
+			FShot S{}; S.Time = Time; X(A, S.From); X(B, S.To); X(L0, S.LookFrom); X(L1, S.LookTo); S.Fov0 = F0; S.Fov1 = F1; S.Glide = Glide;
+			Out.push_back(S);
+		};
+		switch (Room)
+		{
+		case Saloon:
+			Add(2.6f, { 90, 1750, 165 }, { 90, 1000, 150 }, { 560, 1330, 120 }, { 520, 1050, 120 }, 48, 44);        // le long du bar : les deux soûls, le barman
+			Add(2.1f, { -860, 1950, 330 }, { -820, 1800, 280 }, { 0, 950, 60 }, { -40, 900, 70 }, 62, 52);          // toute la salle, bruyante
+			Add(1.4f, { Door - 330, 560, 150 }, { Door - 290, 500, 145 }, { Door, 60, 120 }, { Door, 60, 125 }, 44, 38); // la porte s'ouvre : c'est nous
+			Add(2.4f, { Door - 20, 60, 255 }, { Door - 20, 130, 235 }, { 0, 1150, 70 }, { 0, 1150, 80 }, 64, 46);   // dans notre dos : tous nous regardent
+			break;
+		case Sheriff:
+			Add(2.5f, { -330, 900, 150 }, { -240, 1000, 135 }, { 70, 1250, 95 }, { 70, 1250, 100 }, 50, 40);        // trois qui remplissent leur sac
+			Add(2.2f, { 180, 980, 170 }, { 180, 1560, 165 }, { 690, 1230, 105 }, { 690, 1830, 105 }, 50, 46);       // d'une cellule à l'autre : les shérifs en joue
+			Add(1.6f, { -860, 1130, 150 }, { -820, 1200, 130 }, { -530, 1445, 85 }, { -530, 1445, 90 }, 48, 36);    // celui qui dort
+			Add(1.9f, { Door - 40, 90, 230 }, { Door - 20, 230, 190 }, { 80, 1220, 90 }, { 80, 1220, 105 }, 54, 34); // ils nous voient
+			break;
+		case Bank:
+			Add(2.4f, { 330, 560, 190 }, { 420, 640, 165 }, { 690, 880, 90 }, { 680, 880, 95 }, 58, 48);            // le coffre déjà vidé
+			Add(2.2f, { 470, 1010, 150 }, { 430, 1090, 130 }, { 700, 1250, 70 }, { 690, 1250, 70 }, 56, 36);        // la dynamite sur l'autre
+			Add(1.7f, { 300, 1600, 170 }, { 330, 1690, 160 }, { 720, 1960, 95 }, { 740, 1985, 100 }, 52, 44);       // le directeur, sous son bureau
+			Add(1.9f, { Door - 30, 90, 240 }, { Door - 10, 210, 215 }, { 500, 1150, 90 }, { 540, 1150, 100 }, 56, 36); // stupéfaits
+			break;
+		default: break;
+		}
+		return Out;
+	}
+
 	struct FPlanner
 	{
 		FMap& M;
@@ -130,6 +176,12 @@ namespace ArcVillage
 		{
 			if (Rad > 0.f) InPost(U, D, Rad, 100);
 			M.Guests.push_back({ Model, At(U, D), At(U - Forward, D), 180.f, Room, bLow, Cell });
+		}
+		/** Quelqu'un de la mise en scène, tourné vers le point LookU, LookD. Up : la hauteur où il est assis. */
+		void Play(const char* Model, float U, float D, float LookU, float LookD, ArcMap::EAct Act, int Foe, float Up = 0.f)
+		{
+			const FPt P = At(U, D), L = At(LookU, LookD);
+			M.Cast.push_back({ Model, P, std::atan2(L.Y - P.Y, L.X - P.X) * 57.29578f, Up, Room, Act, Foe });
 		}
 		void InWall(float U0, float D0, float U1, float D1, float High, float T) { Wall(At(U0, D0), At(U1, D1), High, T); }
 
@@ -240,12 +292,12 @@ namespace ArcVillage
 		void SaloonIn()
 		{
 			// le comptoir, ses bouteilles et ses tonneaux au fond de l'image
-			In("western_tapis_rond", -170, 1130, R.R(0, 360), 1.25f);
+			In("western_tapis_rond", -470, 1230, R.R(0, 360), 1.4f);
 			InWall(520, 695, 520, 1905, 105, 45);
 			for (int k = 0; k < 5; ++k) In("western_comptoir", 520, 780.f + 260.f * k, 180.f);
 			for (int k = 0; k < 4; ++k) In("western_etagere", 940, 815.f + 330.f * k, 180.f);
 			BackBlock(660, 1965, 230, 22);
-			for (int k = 0; k < 4; ++k) In("western_tabouret", 385, 780.f + 350.f * k + R.R(-40, 40), R.R(0, 360));
+			for (int k = 0; k < 4; ++k) In("western_tabouret", 400, k == 1 ? 1130.f : k == 2 ? 1330.f : 780.f + 330.f * k + R.R(-40, 40), R.R(0, 360));
 			In("western_trophee", 940, 470, 180.f, 1.2f, 170.f);
 			FarBlock(690, 910, 200, 48); In("western_tonneaux_bar", 800, Deep - 5, Side * -90.f);
 			// la scène, son rideau et son piano : quelqu'un y chante
@@ -254,15 +306,39 @@ namespace ArcVillage
 			OnFar("western_scene", Stage);
 			In("western_piano", Stage + 95, Deep - 45, Side * -90.f, 0.95f, 32.f);
 			Who("citoyenne_poule", Stage - 90, Deep - 125, 0, true);
-			// la roulette et les tables : de quoi se cacher et de quoi casser
+			// le billard et les tables : de quoi se cacher et de quoi casser
+			const float PoolU = -470.f, PoolD = 1230.f;
+			M.Billard = { At(PoolU, PoolD), 180.f, 85.f };
+			InWall(PoolU, PoolD - 60, PoolU, PoolD + 60, 90, 75); In("western_billard", PoolU, PoolD, 180.f);
+			M.Bar[0] = At(520, 700); M.Bar[1] = At(520, 1900);
+			// tout le monde se connaît : ça boit, ça joue, ça parle fort (ArcTroupe)
+			static const char* const Folk[] = { "citoyen_mineur", "citoyen_fermier", "citoyenne_vachere", "citoyen_croquemort", "citoyen_cuisinier", "citoyenne_mamie" };
+			int Who_ = R.I(0, 5), Seated = 0;
 			float U, D;
-			if (Spot(140, 165, -650, 150, 800, 1700, U, D)) { InWall(U, D - 60, U, D + 60, 85, 65); In("western_roulette", U, D, 180.f); }
 			for (int k = 0; k < 5; ++k)
 			{
 				if (!Spot(112, 165, -780, 270, 380, 1850, U, D)) continue;
 				InPost(U, D, 112, 80);
-				In(k % 2 ? "western_table_2" : "western_table_1", U, D, R.R(0, 360));
+				const float Turn = R.R(0, 360);
+				const int Set = int(M.Tables.size()) % 2;
+				In(Set ? "western_table_2" : "western_table_1", U, D, Turn);
+				M.Tables.push_back({ At(U, D), Turn, 80.f });
+				// une personne par chaise debout ; leurs angles sont ceux des chaises des deux modèles (Art/source/village.py)
+				static const float Chairs[2][3] = { { -23.f, -143.f, 108.f }, { -6.4f, 93.4f, 999.f } };
+				for (int c = 0; c < 3 && Seated < 10; ++c)
+				{
+					if (Chairs[Set][c] > 900.f) continue;
+					const float A = (Turn - 90.f + Chairs[Set][c]) / 57.29578f;
+					const FPt C = At(U, D);
+					M.Cast.push_back({ Folk[Who_++ % 6], { C.X + 96.f * std::cos(A), C.Y + 96.f * std::sin(A) }, A * 57.29578f + 180.f, SeatUp, Room, Set ? (c ? ArcMap::EAct::Cause : ArcMap::EAct::Boit) : (c == 1 ? ArcMap::EAct::Boit : ArcMap::EAct::Joue), Seated >= 6 ? -1 : Seated % 3 == 2 ? 1 : 0 }); // six se battent, les autres encouragent
+					++Seated;
+				}
 			}
+			// deux bandits, au bar depuis la prise du village : ils ne tiennent plus debout
+			Play("bandit_revolver", 400, 1130, 520, 1130, ArcMap::EAct::Soul, 0, StoolUp); Play("bandit_fusil", 400, 1330, 520, 1300, ArcMap::EAct::Soul, 1, StoolUp);
+			// un joueur au billard, et le gamin de la maison qui regarde
+			Play(Folk[Who_ % 6], PoolU, PoolD - 190, PoolU, PoolD, ArcMap::EAct::Guette, 0);
+			Play("citoyen_gamin", 330, Deep - 120, PoolU, PoolD, ArcMap::EAct::Cause, -1);
 			In("western_tapis_rouge", DoorU(), 330, 90.f, 0.9f);
 			{ const float X = DoorU() < 100 ? DoorU() + 560.f : DoorU() - 560.f; In("western_banc", X, 5, Facing(0)); InWall(X - 75, 27, X + 75, 27, 60, 27); In("western_portemanteau", X + (DoorU() < 100 ? 150.f : -150.f), 5, Facing(0)); }
 			In("western_crachoir", 440, 650, 0); In("western_crachoir", 60, Deep - 50, 0);
@@ -302,6 +378,10 @@ namespace ArcVillage
 			float U, D;
 			if (Spot(112, 165, -700, 300, 450, 700, U, D)) { InPost(U, D, 112, 80); In("western_table_1", U, D, R.R(0, 360)); In("western_or", U + 30, D + 145, 170, 0.7f); }
 			for (int k = 0; k < 4; ++k) In("western_papiers", R.R(-450, 480), R.R(500, 1900), R.R(0, 360));
+			// les bandits, avant qu'ils nous voient : trois remplissent un sac en riant, deux tiennent la loi en joue, un dernier dort
+			Play("bandit_revolver", -60, 1190, 60, 1230, ArcMap::EAct::Sac, 0); Play("bandit_revolver", 70, 1400, 60, 1240, ArcMap::EAct::Rit, 0); Play("bandit_fusil", 185, 1190, 60, 1230, ArcMap::EAct::Rit, 1);
+			Play("bandit_fusil", 500, CellD(0) + 60, CellU + 115, CellD(0) - 40, ArcMap::EAct::Vise, 1); Play("bandit_revolver", 500, CellD(1) - 60, CellU + 115, CellD(1) - 20, ArcMap::EAct::Vise, 0);
+			Play("bandit_revolver", -520, 1445, -700, 1445, ArcMap::EAct::Dort, 0, SeatUp);
 			Frames("western_etoile", "western_avis", 160.f, 110.f, 0.9f); Clutter("western_caisses", "western_tonneau", 300, 760);
 			In("western_tapis_rouge", -560, 1445, 90.f); In("western_tapis_rouge", DoorU(), 330, 90.f, 0.8f);
 			const float Seat = DoorU() > -200 ? -700.f : 330.f;
@@ -345,12 +425,17 @@ namespace ArcVillage
 			// trois guichets séparés par leurs cloisons ; derrière, le coffre-fort, sa grande porte et les coffrets numérotés
 			for (int k = 0; k < 3; ++k) In("western_box", 250, 776.f + 312.f * k, 180.f);
 			InWall(250, 665, 250, 1510, 112, 46);
-			M.Vault = { At(740, 1088), 180.f };
-			InPost(740, 1088, 95, 118);
+			M.Vault = { At(740, 1250), 180.f };
+			InPost(740, 1250, 95, 118);
+			// le premier a déjà été vidé ; la dynamite est pour le second
+			{ const FPt P = At(740, 880); M.Emptied = { P.X, P.Y, 180.f, 0.f }; InPost(740, 880, 95, 118); }
+			Play("bandit_revolver", 575, 800, 720, 880, ArcMap::EAct::Sac, 0); Play("bandit_revolver", 560, 960, 720, 900, ArcMap::EAct::Rit, 0);
+			Play("bandit_dynamite", 600, 1250, 740, 1250, ArcMap::EAct::Mine, 2);
+			Play("bandit_fusil", 560, 1640, 760, 1985, ArcMap::EAct::Vise, 1); Play("bandit_revolver", -40, 1640, DoorU(), 200, ArcMap::EAct::Guette, 0);
 			In("western_chambre_forte", 944, 1088, 180.f);
 			for (int k = 0; k < 3; ++k) { In("western_casiers", 944, 542.f + 160.f * k - 5.f, 180.f); In("western_casiers", 944, 1319.f + 160.f * k, 180.f); }
 			BackBlock(455, 1720, 270, 22);
-			In("western_or", 800, 890, 170); In("western_or", 790, 1300, 200, 0.8f);
+			In("western_or", 610, 880, 170, 0.8f); In("western_or", 800, 1065, 200, 0.8f);
 			// le bureau du directeur, dans sa cage de verre
 			InWall(360, 1760, 940, 1760, 175, 12); for (int k = 0; k < 3; ++k) In("western_cloison", 440.f + 200.f * k, 1760, 90.f + 90.f - Side * 90.f);
 			In("western_tapis_rouge", 640, 1985, 90.f, 0.8f); In("western_bureau", 640, 1985, 180.f);

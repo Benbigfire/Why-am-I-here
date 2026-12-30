@@ -5,6 +5,7 @@
 #include "ArcMapCore.h"
 #include "ArcVillageCore.h"
 #include "ArcVillageView.h"
+#include "ArcTroupeCore.h"
 #include "ArcCouchFrame.h"
 #include "ArcShopCore.h"
 #include <cstdio>
@@ -41,6 +42,21 @@ static void Json(const FMap& M, FPt H, bool bCalm)
 	printf("{\"items\":[");
 	for (size_t i = 0; i < M.Items.size(); ++i) { const FItem& I = M.Items[i]; printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%d]", i ? ",\n" : "", I.Name, I.X, I.Y, I.Z, I.Yaw, I.SX, I.SY, I.SZ, I.Room); }
 	for (const FGuest& G : M.Guests) printf(",\n[\"%s\",%.1f,%.1f,%.1f,%.1f,1,1,1,%d]", G.Model, bCalm ? G.Out.X : G.P.X, bCalm ? G.Out.Y : G.P.Y, G.bLow ? GuestStep - (bCalm ? 0 : GuestDuck) : 0.f, G.Yaw, G.Room);
+	// la mise en scène : TROUPE=occupes (par défaut), vus ou surpris ; TEMPS : la seconde
+	const char* Mode = std::getenv("TROUPE"); const float Now = std::getenv("TEMPS") ? float(atof(std::getenv("TEMPS"))) : 2.f;
+	printf("],\n\"troupe\":[");
+	for (size_t i = 0; i < M.Cast.size(); ++i)
+	{
+		const FActor& A = M.Cast[i]; const float Golden = float(i) * 0.618f;
+		ArcTroupe::FSense Me; float Gaze = std::atan2(H.Y - A.P.Y, H.X - A.P.X) * 57.29578f - A.Yaw; while (Gaze > 180) Gaze -= 360; while (Gaze < -180) Gaze += 360;
+		Me.Gaze = Gaze; if (Mode && !strcmp(Mode, "vus")) Me.Stare = 1; if (Mode && !strcmp(Mode, "surpris")) { Me.Stare = 1; Me.Shock = 0.22f + 0.3f * std::fmod(float(i) * 0.377f, 1.f); }
+		const ArcTroupe::FShow S = ArcTroupe::Show(A.Act, Now + 9 * (Golden - std::floor(Golden)), A.Z > 0, Me);
+		printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%d,%d,%d,%d,{", i ? ",\n" : "", A.Model, A.P.X, A.P.Y, A.Z + S.Up, A.Yaw + S.Turn, A.Room, int(A.Act), S.Face, A.Foe);
+		int k = 0; for (const ArcTroupe::FPart* P : { &S.Body, &S.Head, &S.Left, &S.Right, &S.Hat, &S.FootL, &S.FootR }) printf("%s\"%s\":[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f]", k++ ? "," : "", P->Name, P->Pitch, P->Yaw, P->Roll, P->F, P->S, P->U);
+		printf("}]");
+	}
+	printf("],\n\"vide\":[%.0f,%.0f,%.0f],\n\"plans\":[", M.Emptied.X, M.Emptied.Y, M.Emptied.Yaw);
+	{ int k = 0; if (M.RoomAt(H.X, H.Y) > 0) for (const ArcVillage::FShot& S : ArcVillage::Shots(M, M.RoomAt(H.X, H.Y))) { printf("%s[%.2f", k++ ? "," : "", S.Time); for (const float* P : { S.From, S.To, S.LookFrom, S.LookTo }) printf(",%.0f,%.0f,%.0f", P[0], P[1], P[2]); printf(",%.0f,%.0f]", S.Fov0, S.Fov1); } }
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
 	printf("],\n\"spawns\":["); for (size_t i = 0; i < M.Spawns.size(); ++i) printf("%s[%.0f,%.0f]", i ? "," : "", M.Spawns[i].X, M.Spawns[i].Y);

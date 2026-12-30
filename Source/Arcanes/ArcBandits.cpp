@@ -48,6 +48,7 @@ void AArcBandit::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	DOREPLIFETIME(AArcBandit, Ride);
 	DOREPLIFETIME(AArcBandit, Twist);
 	DOREPLIFETIME(AArcBandit, bBare);
+	DOREPLIFETIME(AArcBandit, Skin);
 }
 
 const TCHAR* AArcBandit::CoatModel(int32 I) { return Coats[FMath::Abs(I) % UE_ARRAY_COUNT(Coats)]; }
@@ -127,6 +128,22 @@ AArcBandit* AArcBandit::SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& 
 	B->Ride.Start = Arc::Now(W) - Age;
 	B->Board = On;
 	B->RideTime = FMath::FRandRange(7.f, 10.f);
+	B->FinishSpawning(T);
+	return B;
+}
+
+AArcBandit* AArcBandit::SpawnFromCast(UWorld* W, EArcMonsterKind K, const FVector& Ground, float Yaw, FName InSkin, float InHealthMul, float InDamageMul)
+{
+	if (!W || !IsBandit(K)) return nullptr;
+	const FTransform T(FRotator(0, Yaw, 0), Ground + FVector(0, 0, Def(K).HalfHeight + 10.f));
+	AArcBandit* B = W->SpawnActorDeferred<AArcBandit>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (!B) return nullptr;
+	B->Kind = K;
+	B->HealthMul = InHealthMul;
+	B->DamageMul = InDamageMul;
+	B->Skin = InSkin;
+	B->Pack.T = ArcPack::RollTemper(uint32(FMath::Rand()));
+	B->Pack.T.Mood = ArcPack::EMood::Chasse;
 	B->FinishSpawning(T);
 	return B;
 }
@@ -260,7 +277,7 @@ void AArcBandit::PassThrough(bool bPass)
 void AArcBandit::BuildBody()
 {
 	if (GetNetMode() == NM_DedicatedServer) return;
-	if (BuildModel(BodyOf(Kind, Ride.bOn && (!Ride.bCart || Ride.bDriver))))
+	if ((!Skin.IsNone() && !Ride.bOn && BuildModel(*Skin.ToString())) || BuildModel(BodyOf(Kind, Ride.bOn && (!Ride.bCart || Ride.bDriver))))
 	{
 		RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
 		if (UStaticMeshComponent* Gun = bBare ? Model->Piece(TEXT("arme")) : nullptr) Gun->SetVisibility(false, true);

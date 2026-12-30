@@ -1,0 +1,68 @@
+# LE TÉLÉPHONE DU SAGE
+#
+# Pour changer une publication : la modifier ici, enregistrer, puis rouvrir le téléphone. Pas besoin de relancer le jeu.
+#
+#   @bob_lave : ancien       un compte : son nom affiché, puis son visage (plant, heros, blonde, brune, rouge, violet, ancien, os).
+#   [lave] bob_lave          une publication : son nom de code entre crochets, puis le compte qui la publie.
+#   photo : lave             l'image Content/Arc/Telephone/lave.jpg, carrée, 640 x 640. Sans cette ligne : un message sans photo.
+#   j'aime : 1204            le nombre de départ.
+#   Une phrase.              la légende. Plusieurs lignes se suivent.
+#   > heros_du_93 : Une phrase.     un commentaire.
+#
+# Le fil mélange tout, puis recommence sans fin. Une ligne qui commence par # n'est jamais lue.
+# Nom de code d'une publication : minuscules sans accent, chiffres et _ . Ne pas le changer ensuite : les « j'aime » du joueur s'en servent.
+#
+# Les quatre premières photos sont des ESSAIS de Claude, les textes aussi.
+
+@le_vrai_sage : plant
+@bob_lave : ancien
+@heros_du_93 : heros
+@ginette_lasso : brune
+@josee_quete : blonde
+@caisse_no_4 : rouge
+@prof_violet : violet
+@os_court : os
+
+[caisse] josee_quete
+photo : caisse
+j'aime : 2310
+Ça fait trois heures que le village brûle. TROIS HEURES.
+> heros_du_93 : Il y avait peut-être deux pièces dedans.
+> caisse_no_4 : Il y en avait une.
+> le_vrai_sage : Belle caisse.
+
+[lave] bob_lave
+photo : lave
+j'aime : 1204
+Appartement à louer, étage 3. Très bien chauffé.
+> os_court : J'ai habité là. J'avais encore ma peau.
+> josee_quete : Les animaux sont acceptés ?
+> bob_lave : Ils ne restent pas longtemps.
+
+[choix] prof_violet
+photo : choix
+j'aime : 987
+Le savoir, c'est le pouvoir. Mais ça se lit lentement.
+> heros_du_93 : Il y avait un tutoriel ?
+> prof_violet : Vingt-deux morts, cher élève.
+> heros_du_93 : Vingt-trois.
+
+[saloon] ginette_lasso
+photo : saloon
+j'aime : 4051
+Quelqu'un sait ce qui s'est passé ? Je passais juste par là.
+> bob_lave : Il fait bon chez vous.
+> le_vrai_sage : Tu as encore l'allumette dans la main.
+> ginette_lasso : C'est un cure-dent.
+
+[pensee] le_vrai_sage
+j'aime : 12
+J'ai médité douze ans pour trouver la réponse. J'ai oublié la question.
+> prof_violet : C'était « tu viens manger ? ».
+> le_vrai_sage : Ah. Oui.
+
+[os] os_court
+j'aime : 206
+Trois cents ans sans dormir. Le secret : pas de paupières.
+> josee_quete : Tu devrais lâcher ton téléphone.
+> os_court : Toi d'abord.

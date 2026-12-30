@@ -14,6 +14,7 @@
 #include "ArcAbilities.h"
 #include "ArcQuetes.h"
 #include "ArcTable.h"
+#include "ArcTelephone.h"
 #include "ArcPlayerController.h"
 #include "ArcEntremonde.h"
 #include "ArcIntro.h"
@@ -219,6 +220,11 @@ void AArcHUD::DrawHUD()
 	if (UArcTable* Table = UArcTable::IsOpen(this) ? UArcTable::Get(this) : nullptr)
 	{
 		if (bPrimary) DrawTable(*Table);
+		return;
+	}
+	if (UArcTelephone* Phone = UArcTelephone::IsOpen(this) ? UArcTelephone::Get(this) : nullptr)
+	{
+		if (bPrimary) DrawTelephone(*Phone);
 		return;
 	}
 	if (Couch && Couch->IsLobbyOpen())

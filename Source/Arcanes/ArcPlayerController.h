@@ -108,6 +108,7 @@ private:
 	/** Le sac à dos. Faux : pas de sac ici. */
 	bool ToggleBag();
 	void OnBag();
+	void OnPhone();
 	void OnTable();
 	void OnPadLeft() { IsMyMenuOpen() ? MovePadCard(-1) : TurnPadSheet(-1); }
 	void OnPadRight() { IsMyMenuOpen() ? MovePadCard(1) : TurnPadSheet(1); }

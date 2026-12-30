@@ -887,6 +887,10 @@ void AArcCharacterBase::TryMantle()
 	if (Hit.ImpactNormal.Z < 0.7f) return;
 	const float Height = Hit.ImpactPoint.Z - Feet;
 	if (Height < 35.f || Height > 210.f) return;
+	// une barrière invisible au-dessus (meuble, comptoir, muret de décor) : on ne pourrait pas s'y tenir, et l'on rebondirait devant sans fin
+	FCollisionResponseParams Solid;
+	Solid.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore); // quelqu'un déjà là-haut n'empêche pas de grimper
+	if (W->OverlapBlockingTestByChannel(Hit.ImpactPoint + FVector(0, 0, 60.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(10.f), Q, Solid)) return;
 
 	const float Vz = FMath::Sqrt(2.f * 980.f * (Height + 45.f));
 	const FVector V = Dir * 260.f + FVector(0, 0, Vz);

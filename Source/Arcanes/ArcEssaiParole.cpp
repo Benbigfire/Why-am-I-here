@@ -142,11 +142,13 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 	}
 	case 17:
 		for (const ArcMap::FPlace& P : AArcArena::Plan().Places) if (P.Kind == ArcMap::EPlace::Tombe) { Go(P.From.X - 500.f, P.From.Y); break; }
-		Next(14.0); // le temps qu'un visiteur vienne
+		Next(1.0);
 		break;
 	case 18:
 	{
 		const UArcPassants* P = UArcPassants::Get(W);
+		static const double End = FPlatformTime::Seconds() + 12.0; // il vient, il fleurit, il repart
+		if ((!P || P->CountAt(ArcPassant::EErrand::Tombe) < 1) && FPlatformTime::Seconds() < End) return;
 		Check(P && P->CountAt(ArcPassant::EErrand::Tombe) >= 1, TEXT("quelqu'un fleurit une tombe"));
 		Photo(TEXT("5_cimetiere"));
 		Next(0.5);

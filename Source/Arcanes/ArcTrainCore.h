@@ -308,6 +308,8 @@ namespace ArcTrain
 		const FPoint Quay[4] = { { HalfWide - 130.f, QuayY - QuayShown, 0.f }, { HalfWide - 130.f, QuayY + QuayShown, 0.f }, { HalfWide + 800.f, QuayY - QuayShown, 330.f }, { HalfWide + 800.f, QuayY + QuayShown, 330.f } };
 		return UnderBanner(Fit(Quay, 4, Aspect, View), Heroes, N, Aspect, View);
 	}
+	constexpr float QuayNear = 1500.f;            // à l'arrêt, ceux qui sont plus loin que cela rejoignent le tapis
+	constexpr float QuayLost = 2200.f;            // quelqu'un repart plus loin que cela : le marchand serait minuscule, la vue ordinaire reprend et garde tout le monde
 	/** Ce héros est-il sur le quai, ou sur le point d'y passer ? */
 	inline bool AtDoor(float X, float Y, float QuayY) { return X > HalfWide - 40.f || (X > -150.f && std::fabs(Y - QuayY) < 420.f); }
 

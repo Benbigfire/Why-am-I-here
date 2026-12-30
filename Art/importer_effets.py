@@ -31,13 +31,14 @@ def importer_texture(fichier, nom, normale):
     return tex
 
 
-def creer_materiau(tex, masques):
-    chemin = RACINE + "/M_ArgileFx"
+def creer_materiau(tex, masques, nom="M_ArgileFx", racine=RACINE):
+    """tex : le grain ; None = style « BD », sans grain et presque sans marbrures (importer_bd.py)."""
+    chemin = racine + "/" + nom
     if EAL.does_asset_exist(chemin):
         mat = EAL.load_asset(chemin)
         MEL.delete_all_material_expressions(mat)
     else:
-        mat = OUTILS.create_asset("M_ArgileFx", RACINE, unreal.Material, unreal.MaterialFactoryNew())
+        mat = OUTILS.create_asset(nom, racine, unreal.Material, unreal.MaterialFactoryNew())
 
     def noeud(classe, x, y, **props):
         n = MEL.create_material_expression(mat, classe, x, y)
@@ -60,15 +61,15 @@ def creer_materiau(tex, masques):
     # Deux pates mal melangees : la teinte, et la meme en plus sombre et plus franche (l'orange tire vers le rouge).
     # Le tout est assombri au fond des plis ; la lueur part de cette couleur, donc le detail reste visible meme allume.
     detail = noeud(unreal.MaterialExpressionTextureSample, -1200, -400, texture=masques, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
-    franche = noeud(unreal.MaterialExpressionPower, -850, -100, const_exponent=1.35)
+    franche = noeud(unreal.MaterialExpressionPower, -850, -100, const_exponent=1.35 if tex else 1.1)
     lier(unie, franche, "Base")
-    sombre = noeud(unreal.MaterialExpressionMultiply, -700, -100, const_b=0.72)
+    sombre = noeud(unreal.MaterialExpressionMultiply, -700, -100, const_b=0.72 if tex else 0.92)
     lier(franche, sombre, "A")
     marbre = noeud(unreal.MaterialExpressionLinearInterpolate, -550, 0)
     lier(sombre, marbre, "A")
     lier(unie, marbre, "B")
     lier(detail, marbre, "Alpha", "R")
-    creux = noeud(unreal.MaterialExpressionLinearInterpolate, -700, -300, const_a=0.12, const_b=1.1)
+    creux = noeud(unreal.MaterialExpressionLinearInterpolate, -700, -300, const_a=0.12 if tex else 0.6, const_b=1.1)
     lier(detail, creux, "Alpha", "G")
     base = noeud(unreal.MaterialExpressionMultiply, -400, 0)
     lier(marbre, base, "A")
@@ -101,14 +102,14 @@ def creer_materiau(tex, masques):
     lier(base, emis, "A")
     lier(modele, emis, "B")
 
-    n = noeud(unreal.MaterialExpressionTextureSample, -750, 800, texture=tex, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    n = noeud(unreal.MaterialExpressionTextureSample, -750, 800, texture=tex, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL) if tex else None
     rugo = noeud(unreal.MaterialExpressionScalarParameter, -600, 200, parameter_name="Rugosite", default_value=1.0)
     rug = noeud(unreal.MaterialExpressionMultiply, -400, 200)
     lier(rugo, rug, "A")
     lier(detail, rug, "B", "B")
     P = unreal.MaterialProperty
     for a, prop in ((base, P.MP_BASE_COLOR), (emis, P.MP_EMISSIVE_COLOR), (n, P.MP_NORMAL), (rug, P.MP_ROUGHNESS)):
-        if not MEL.connect_material_property(a, "", prop):
+        if a and not MEL.connect_material_property(a, "", prop):
             raise RuntimeError("propriete %s" % prop)
     # Pas de recompile_material : sans carte graphique (-nullrhi) c'est refuse, et avec elle l'editeur compile d'abord
     # des milliers de shaders. Le jeu compile ce materiau a son premier chargement.
@@ -198,8 +199,9 @@ def principal():
     unreal.log("ARCFX import termine : %d fichiers" % len(fichiers))
 
 
-try:
-    principal()
-except Exception as ex:
-    unreal.log_error("ARCFX import echoue : %s" % ex)
-    raise
+if not os.environ.get("ARC_SANS_LANCER"):  # importer_bd.py reprend les fonctions de ce fichier
+    try:
+        principal()
+    except Exception as ex:
+        unreal.log_error("ARCFX import echoue : %s" % ex)
+        raise

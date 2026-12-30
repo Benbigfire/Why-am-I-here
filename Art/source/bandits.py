@@ -11,6 +11,7 @@ from chars import rig,void,bone,faces,disc,oval,moustache
 P={'manteau':'#7889a8','ombre':'#4c5873','chapeau':'#56658a','clair':'#c3cde0','chemise':'#94a2bd','cuir':'#5b586b','boucle':'#c3cbd8','acier':'#7f8a9c','crosse':'#8c8795'}
 ROBES={'bai':('#8a6450','#3c3038','#c9b8a4'),'creme':('#c4b49c','#6b5a52','#8c7a6c'),'noir':('#4e505f','#2c2c3a','#a9adba')}   # poil, crins, bout du nez et balzanes
 YEUX='#ffb42e'
+COUPE=dict(long=.475,evase=.235,dechire=1.,ouvert=34)   # le manteau : longueur, ampleur du bas, bord déchiré, demi-ouverture devant (degrés)
 c=lambda k,rough=.85,metal=0.,**q:mat(P[k],rough,metal,**{'bump':.55,'scale':8.,**q})
 acier=lambda:c('acier',.42,.55); cuir=lambda:c('cuir',.75); boucle=lambda:c('boucle',.4,.5)
 # ---------------------------------------------------------------- outils
@@ -96,7 +97,7 @@ def dynamite(w,s=1.,n=3,feu=True):
 # ---------------------------------------------------------------- bandit
 # mains (x,y,z), angle de l'arme, penché du corps, tête, pieds (y,z,angle)
 POSES={
- 'repos':dict(L=(-.40,-.10,.38),R=(.42,-.12,.38),arme=(62,0,0),corps=(0,0,0),tete=(-14,0,0),G=(0,0,0),Dr=(0,0,0)),
+ 'repos':dict(L=(-.40,-.10,.38),R=(.42,-.20,.41),arme=(8,0,0),corps=(0,0,0),tete=(-14,0,0),G=(0,0,0),Dr=(0,0,0)),
  'vise':dict(L=(-.42,.12,.50),R=(.22,-.52,.66),arme=(0,0,0),corps=(5,0,16),tete=(-16,0,-12),G=(-.14,0,0),Dr=(.13,0,0)),
  'deux_mains':dict(L=(-.10,-.62,.62),R=(.27,-.26,.60),arme=(0,0,-14),corps=(4,0,20),tete=(-15,4,-18),G=(-.15,0,0),Dr=(.14,0,0)),
  'court':dict(L=(-.38,-.34,.52),R=(.44,.16,.44),arme=(-24,0,0),corps=(17,0,-10),tete=(-28,0,8),G=(-.24,.13,-24),Dr=(.26,.09,42)),
@@ -109,6 +110,8 @@ POSES={
  'selle_lance':dict(L=(-.16,-.46,.40),R=(.46,.16,1.12),arme=(20,14,0),corps=(4,0,-10),tete=(-18,0,20),selle=1),
 }
 POSES['selle_repos']=dict(POSES['repos'],selle=1)   # à cheval dans le jeu : les bras au repos, animés par le code
+PRISE={'revolver':(0,-.115,.075),'fusil':(0,-.02,-.05),'dynamite':(0,-.085,.05)}   # où glisser l'arme pour que la crosse soit dans la paume, doigts autour
+def tenir(w,variante,k=1.): e=w.children[0]; e.location=Vector(PRISE[variante])*k
 ARME={'revolver':revolver,'fusil':tromblon,'dynamite':dynamite}; COIFFE={'revolver':chapeau_cowboy,'fusil':chapeau_tuyau,'dynamite':chapeau_melon}
 def botte(e,z=0,selle=False):
     m=cuir(); lathe([(.0005,0),(.86,0),(1.,.3),(.86,.75),(.5,1.),(.0005,1.06)],m,e,scale=(.108,.185,.115),loc=(0,-.055,.02),wob=.008); box((0,.06,.018),(.12,.09,.045),c('ombre'),e,bevel=.014)
@@ -142,8 +145,8 @@ def bandit(loc=(0,0,0),yaw=0,scale=1.,variante='revolver',pose=None,tir=False,ve
     lathe([(.0005,.2),(.19,.2),(.225,.3),(.235,.42),(.2,.55),(.12,.65),(.0005,.67)],c('chemise',.9),t,wob=.012)
     # cache-poussière : ouvert devant, bas déchiré, pans soulevés par le vent
     def pan(u,v):
-        a=math.radians(-56+292*u); R0=.158+.235*(1-v)**.8+.02*math.sin(a*5)*(1-v); z=.645-.475*(1-v); ar=max(0,math.sin(a)); w=vent*(1-v)**1.6*ar
-        if v==0: z+=.055*math.sin(u*37)+.04*math.sin(u*83+1)
+        a=math.radians(-90+COUPE['ouvert']+(360-2*COUPE['ouvert'])*u); R0=.158+COUPE['evase']*(1-v)**.8+.02*math.sin(a*5)*(1-v); z=.645-COUPE['long']*(1-v); ar=max(0,math.sin(a)); w=vent*(1-v)**1.6*ar
+        if v==0: z+=COUPE['dechire']*(.055*math.sin(u*37)+.04*math.sin(u*83+1))
         return (R0*math.cos(a),R0*.94*math.sin(a)+.24*w,z+.17*w)
     surface(pan,46,9,M,t,th=.034,ferme=False,wob=.028)
     for s in(-1,1): tube([(s*.09,-.165,.62),(s*.145,-.215,.52),(s*.15,-.245,.42)],[.045,.055,.012],O,t,scale=(1,1,1))   # revers
@@ -173,7 +176,7 @@ def bandit(loc=(0,0,0),yaw=0,scale=1.,variante='revolver',pose=None,tir=False,ve
     # bras et arme
     sx=.215*gros; sz=.565*haut
     bras_(r,'handL',(-sx,0,sz),p['L']); m=bras_(r,'handR',(sx,0,sz),p['R'])
-    w=empty('weapon',m,(0,-.02,.0),p['arme']); r['weapon']=w; bout=ARME[variante](w)
+    w=empty('weapon',m,(0,-.02,.0),p['arme']); r['weapon']=w; bout=ARME[variante](w); tenir(w,variante)
     if tir and bout: eclair(w,bout[0],bout[1],1.1)
     rot(b,*p['corps']); hx,hy,hz=p['tete']; rot(h,hx,hy,hz)
     b.location.z=p.get('z',-.09 if pose=='accroupi' else 0); expression(r,p.get('visage','neutre'))

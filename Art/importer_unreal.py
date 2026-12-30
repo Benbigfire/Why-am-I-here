@@ -39,13 +39,17 @@ def importer_normale():
     return tex
 
 
-def creer_materiau(tex, nom="M_Argile"):
-    chemin = RACINE + "/" + nom
+EMPREINTE = 0.2  # force des empreintes de doigts du style « BD » : 0 = invisibles, 1 = noires
+
+
+def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE):
+    """La pâte. Sans bd : grain partout (tex = relief). Avec bd, l'image d'une empreinte : style « BD », sans grain (importer_bd.py)."""
+    chemin = racine + "/" + nom
     if EAL.does_asset_exist(chemin):
         mat = EAL.load_asset(chemin)
         MEL.delete_all_material_expressions(mat)
     else:
-        mat = OUTILS.create_asset(nom, RACINE, unreal.Material, unreal.MaterialFactoryNew())
+        mat = OUTILS.create_asset(nom, racine, unreal.Material, unreal.MaterialFactoryNew())
 
     def noeud(classe, x, y):
         return MEL.create_material_expression(mat, classe, x, y)
@@ -65,6 +69,41 @@ def creer_materiau(tex, nom="M_Argile"):
     lier(vc, "", base, "A")
     lier(teinte, "", base, "B")
 
+    def calcul(code, entrees, x, y):
+        n = noeud(unreal.MaterialExpressionCustom, x, y)
+        n.set_editor_property("code", code)
+        n.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+        liste = []
+        for e in entrees:
+            i = unreal.CustomInput()
+            i.set_editor_property("input_name", e)
+            liste.append(i)
+        n.set_editor_property("inputs", liste)
+        for e, (a, sortie) in entrees.items():
+            lier(a, sortie, n, e)
+        return n
+
+    alpha, sortie_alpha, reflet = vc, "A", None
+    if bd:
+        # Les empreintes sont dessinées sur les triangles marqués par styliser.py (alpha = 2/255), à peine plus foncées que le morceau.
+        encre = noeud(unreal.MaterialExpressionTextureSample, -1400, -300)
+        encre.set_editor_property("texture", bd)
+        encre.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        marque = calcul("return step(0.004, A) * step(A, 0.012);", {"A": (vc, "A")}, -1100, -200)
+        dose = noeud(unreal.MaterialExpressionScalarParameter, -1400, -50)
+        dose.set_editor_property("parameter_name", "Empreinte")
+        dose.set_editor_property("default_value", EMPREINTE)
+        trace = calcul("return 1.0 - K * T * M;", {"T": (encre, "R"), "M": (marque, ""), "K": (dose, "")}, -900, -250)
+        unie = base
+        base = noeud(unreal.MaterialExpressionMultiply, -500, -50)
+        lier(unie, "", base, "A")
+        lier(trace, "", base, "B")
+        perso = noeud(unreal.MaterialExpressionScalarParameter, -1100, -400)  # 1 sur les personnages : contour plus épais, sans hachures (encre.hlsl)
+        perso.set_editor_property("parameter_name", "Perso")
+        perso.set_editor_property("default_value", 0.0)
+        reflet = calcul("return 0.5 + 0.15 * P + 0.05 * M;", {"P": (perso, ""), "M": (marque, "")}, -650, -350)
+        alpha, sortie_alpha = calcul("return max(A - 0.012, 0.0);", {"A": (vc, "A")}, -1000, 600), ""
+
     eclat = noeud(unreal.MaterialExpressionScalarParameter, -1100, 500)
     eclat.set_editor_property("parameter_name", "Glow")
     eclat.set_editor_property("default_value", 0.0)
@@ -72,7 +111,7 @@ def creer_materiau(tex, nom="M_Argile"):
     force.set_editor_property("parameter_name", "LueurModele")
     force.set_editor_property("default_value", 12.0)
     lueur = noeud(unreal.MaterialExpressionMultiply, -850, 600)
-    lier(vc, "A", lueur, "A")
+    lier(alpha, sortie_alpha, lueur, "A")
     lier(force, "", lueur, "B")
     somme = noeud(unreal.MaterialExpressionAdd, -650, 550)
     lier(lueur, "", somme, "A")
@@ -81,15 +120,17 @@ def creer_materiau(tex, nom="M_Argile"):
     lier(base, "", emis, "A")
     lier(somme, "", emis, "B")
 
-    n = noeud(unreal.MaterialExpressionTextureSample, -650, 800)
-    n.set_editor_property("texture", tex)
-    n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    n = None
+    if not bd:
+        n = noeud(unreal.MaterialExpressionTextureSample, -650, 800)
+        n.set_editor_property("texture", tex)
+        n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     rug = noeud(unreal.MaterialExpressionConstant, -300, 200)
     rug.set_editor_property("r", 0.72)
 
     P = unreal.MaterialProperty
-    for a, prop in ((base, P.MP_BASE_COLOR), (emis, P.MP_EMISSIVE_COLOR), (n, P.MP_NORMAL), (rug, P.MP_ROUGHNESS)):
-        if not MEL.connect_material_property(a, "", prop):
+    for a, prop in ((base, P.MP_BASE_COLOR), (emis, P.MP_EMISSIVE_COLOR), (n, P.MP_NORMAL), (rug, P.MP_ROUGHNESS), (reflet, P.MP_SPECULAR)):
+        if a and not MEL.connect_material_property(a, "", prop):
             raise RuntimeError("propriété %s" % prop)
     mat.set_editor_property("used_with_instanced_static_meshes", True)  # décor répété (dalles, murs)
     MEL.recompile_material(mat)
@@ -106,9 +147,9 @@ return float3(0.5 * Virage * Loin * Loin / 5200.0, -V * Retard, 0.0);
 """
 
 
-def creer_materiau_desert(tex):
+def creer_materiau_desert(tex, nom="M_Desert", bd=None, racine=RACINE):
     """Copie de M_Argile, avec le déplacement des sommets en plus. Paramètres : Virage, de -1 (à droite) à 1 (à gauche) ; Foyer, le Y autour duquel tout se courbe ; Plat, la demi-longueur qui reste droite."""
-    mat = creer_materiau(tex, "M_Desert")
+    mat = creer_materiau(tex, nom, bd, racine)
     monde = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -1100, 1100)
     monde.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
     court = MEL.create_material_expression(mat, unreal.MaterialExpressionTruncateLWC, -900, 1100)
@@ -136,9 +177,9 @@ def creer_materiau_desert(tex):
     return mat
 
 
-def importer_perso(chemin, mat):
+def importer_perso(chemin, mat, racine=RACINE):
     nom = os.path.splitext(os.path.basename(chemin))[0]
-    dossier = "%s/%s" % (RACINE, nom)
+    dossier = "%s/%s" % (racine, nom)
     if EAL.does_directory_exist(dossier):
         EAL.delete_directory(dossier)
     glb = lire_glb(chemin)
@@ -207,8 +248,9 @@ def principal():
     unreal.log("ARC import termine : %d fichiers" % len(fichiers))
 
 
-try:
-    principal()
-except Exception as ex:  # le code de sortie du commandlet doit refléter l'échec
-    unreal.log_error("ARC import echoue : %s" % ex)
-    raise
+if not os.environ.get("ARC_SANS_LANCER"):  # importer_bd.py reprend les fonctions de ce fichier
+    try:
+        principal()
+    except Exception as ex:  # le code de sortie du commandlet doit refléter l'échec
+        unreal.log_error("ARC import echoue : %s" % ex)
+        raise

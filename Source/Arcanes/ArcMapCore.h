@@ -68,6 +68,11 @@ namespace ArcMap
 	/** Place contre la face d'un mur, tournée vers la salle : le balcon et les toiles du peintre. */
 	struct FCanvas { float X = 0, Y = 0, Yaw = 180, Z = 0; };
 
+	/** Quelqu'un qui vit là, sans jouer aucun rôle dans les combats (ArcGens). Out : jusqu'où il avance quand l'endroit est libéré ; égal à P, il ne bouge pas.
+	    bLow : derrière un comptoir, debout sur une caisse (GuestStep) ; il se baisse de GuestDuck pendant le combat, au lieu de se tasser. */
+	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; };
+	constexpr float GuestStep = 32.f, GuestDuck = 46.f;
+
 	/** Objet à briser, rangé contre un mur. Kind : ArcCasse::EKind (ArcCasseCore.h). */
 	struct FBreak { float X, Y, Z, Yaw; int Kind; };
 	/** Cage pendue au plafond, devant le mur du fond : elle ne passe devant personne. Z : son crochet. Model : 1 ou 2. */
@@ -111,6 +116,7 @@ namespace ArcMap
 		std::vector<FRamp> Ramps;
 		std::vector<FBreak> Breaks;    // caisses, tonneaux, vases, urnes : dans les salles de combat seulement
 		std::vector<FHang> Hangs;
+		std::vector<FGuest> Guests;     // village : les citoyens et les shérifs
 		std::vector<FPt> Flies;        // étrons autour desquels tournent des mouches (déjà dans Items)
 		FGate Gates[Rooms - 1];
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle

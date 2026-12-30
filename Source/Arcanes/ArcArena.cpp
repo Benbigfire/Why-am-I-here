@@ -23,7 +23,9 @@
 #include "ArcWater.h"
 #include "ArcPickup.h"
 #include "ArcDeck.h"
+#include "ArcEncre.h"
 #include "ArcGameState.h"
+#include "ArcGens.h"
 #include "ArcSound.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -527,6 +529,7 @@ void AArcArena::BuildLighting()
 	PP->Settings.MotionBlurAmount = 0.f;
 	PP->Settings.bOverride_ColorSaturation = true;
 	ApplyLight();
+	ArcEncre::Attach(PP);
 	PP->RegisterComponent();
 	Sky->RegisterComponent();
 	Fog->RegisterComponent();
@@ -613,6 +616,7 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 3) Galerie = UArcGalerie::Build(this);
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
+	if (Th.Kind == 6) UArcGens::Village(this);
 	if (Th.Kind == 7) UArcOuest::Build(this);
 	BuildLighting();
 	SpawnWaters();
@@ -636,6 +640,7 @@ void AArcArena::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Time += DeltaSeconds;
 	if (LightVersion != ArcLumiere::Version && PP) ApplyLight();
+	ArcEncre::Update(PP);
 	MoveDoors(DeltaSeconds);
 	// la flamme garde ses 20 poses par seconde ; la lumière, elle, varie à chaque image, sans marches
 	PoseWait -= DeltaSeconds;

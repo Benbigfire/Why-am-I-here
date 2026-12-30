@@ -35,6 +35,7 @@ AArcChariot::AArcChariot()
 	bBones = true;          // le poison n'a pas de prise sur des planches
 	AutoPossessAI = EAutoPossessAI::Disabled;
 	SetNetUpdateFrequency(20.f);
+	SetReplicateMovement(false); // sa place se calcule (PointAt) : chaque machine le pose elle-même
 	UCapsuleComponent* C = GetCapsuleComponent();
 	C->InitCapsuleSize(120.f, CartHalf);
 	C->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore);
@@ -201,14 +202,13 @@ void AArcChariot::Tick(float DeltaSeconds)
 	if (HasAuthority() && !AArcArena::IsTrain()) { Destroy(); return; }
 	if (HasAuthority() && !IsDead())
 	{
-		UCharacterMovementComponent* M = GetCharacterMovement();
-		if (M->MovementMode != MOVE_Flying) M->SetMovementMode(MOVE_Flying);
-		M->Velocity = ((PointAt(0.1f, FVector(0, 0, CartHalf)) - GetActorLocation()) / 0.1f).GetClampedToMaxSize(12000.f);
 		if (!Riders.ContainsByPredicate([](const TWeakObjectPtr<AArcBandit>& R) { return R.IsValid(); })) { Destroy(); return; } // l'étage vient d'être vidé
 		// plus personne aux rênes : il verse
 		const bool bDriven = Riders.ContainsByPredicate([](const TWeakObjectPtr<AArcBandit>& R) { return R.IsValid() && !R->IsDead() && R->IsMounted(); });
 		if (!bDriven) Kill(nullptr);
 	}
+	// sans contrôleur, un personnage d'Unreal n'avance pas, même avec une vitesse : on le pose à sa place
+	if (!IsDead() && !Lane.IsZero()) SetActorLocationAndRotation(PointAt(0.f, FVector(0, 0, CartHalf)), FRotator(0, Yaw, 0));
 	if (!IsDead()) bAflame = HasStatus(EArcStatus::Burning);
 	if (GetNetMode() != NM_DedicatedServer) Pose(DeltaSeconds);
 }

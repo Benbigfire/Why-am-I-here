@@ -53,7 +53,7 @@ namespace ArcPack
 				bool bSees = B->bHurt || B->bCalled;
 				if (B->T.Mood == EMood::Distrait)
 				{
-					bSees |= B->Idle > MaxIdle;
+					bSees |= B->Idle > MaxIdle && Map.Kind != ArcMap::EKind::Ouest; // sur la grande carte, ils vivent là : personne ne les presse
 					if (B->Alert >= 0.f) bSees |= (B->Alert -= Dt) < 0.f;
 				}
 				for (const FPrey& P : Preys)

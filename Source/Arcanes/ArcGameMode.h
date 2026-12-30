@@ -5,13 +5,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "ArcMonster.h"
+#include "ArcSave.h"
 #include "ArcGameMode.generated.h"
 
 class AArcCharacterBase;
 class AArcHero;
 class AArcPlayerController;
 class AArcStairs;
-struct FArcSavedRun;
+namespace ArcMap { struct FCamp; }
 
 UCLASS()
 class ARCANES_API AArcGameMode : public AGameModeBase
@@ -35,6 +36,8 @@ public:
 	bool ResumeRun();
 	/** Étage où cette partie solo reprendrait (0 : elle n'est pas sauvegardée). */
 	int32 SavedFloor() const { return IsSolo() ? KeptFloor : 0; }
+	/** Elle reprendrait sur la grande carte, pas dans la tour. */
+	bool SavedInWest() const { return SavedFloor() > 0 && bKeptWest; }
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
 private:
@@ -56,6 +59,8 @@ private:
 	bool IsSolo() const;
 	/** Au début d'un étage de la tour, dès que le héros est prêt. */
 	void AutoSave();
+	/** Écrit la partie telle qu'elle est. Faux : pas maintenant (un choix est ouvert, le héros est tombé, ou ce n'est pas du solo). */
+	bool StoreRun(bool bTell);
 	/** Boss vaincu : la porte vers la dernière salle s'ouvre. */
 	void OpenLastDoor();
 	/** La dernière salle : le marchand, puis le grand escalier. */
@@ -113,6 +118,22 @@ private:
 	/** Des objets à briser le long des murs (ArcCasse.h). */
 	void FillVillage();
 
+	// ----- La grande carte de l'Ouest (ArcOuestCore.h), seul seulement : ArcGameModeOuest.cpp -----
+	/** Y va, ou change de quartier (menu Debug). */
+	void GoToOuest(int32 Quarter);
+	void UpdateOuest(float DeltaSeconds);
+	/** Fait apparaître les caisses et les camps proches, retire les lointains. bAll : tout de suite. */
+	void StreamOuest(const FVector& At, bool bAll);
+	/** Retient les caisses qui viennent d'être brisées. */
+	void NoteCrates();
+	void CampCleared(const ArcMap::FCamp& Camp);
+	void ForgetCamps();
+	/** En partant : à appeler avant que les caisses et les ennemis soient enlevés. */
+	void ClearOuest();
+	/** Où l'on se relève : à l'arrivée du quartier. */
+	FVector WestHome(int32 Slot) const;
+	FArcSavedQuarter& WestMemory(int32 Quarter);
+
 	void DropRandomItem(const FVector& At, bool bBoss);
 	EArcMonsterKind RollKind() const;
 	class AArcGameState* GS() const;
@@ -155,6 +176,22 @@ private:
 	bool bVillageLevel = false;  // un niveau à donner à la sortie
 	float VillageHold = 0.f;     // depuis quand tout le groupe attend devant la porte
 	float VillageBomberCd = 0.f;
+
+	struct FArcWestCamp
+	{
+		int32 Camp = 0; // sa place dans FMap::Camps
+		TArray<TWeakObjectPtr<AArcMonster>> Foes;
+		bool bLost = false;
+	};
+	TArray<FArcWestCamp> WestCamps;
+	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
+	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
+	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
+	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros
+	bool bWestDirty = false;           // quelque chose à sauvegarder
+	bool bWestTell = false;            // et à le dire à l'écran : à l'arrivée dans un quartier, pas pour une caisse
+	double WestSaveAt = 0.0;
+	bool bKeptWest = false;
 
 	UPROPERTY()
 	TObjectPtr<class AArcCoffreFort> Vault = nullptr;

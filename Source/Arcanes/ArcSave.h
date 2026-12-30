@@ -13,6 +13,17 @@
 #include "GameFramework/SaveGame.h"
 #include "ArcSave.generated.h"
 
+/** Ce que le héros a changé pour de bon dans un quartier de la grande carte. Les numéros sont ceux d'ArcOuestCore.h. */
+USTRUCT()
+struct FArcSavedQuarter
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName Id;
+	UPROPERTY() TArray<int32> Broken;  // caisses brisées
+	UPROPERTY() TArray<int32> Cleared; // camps nettoyés
+};
+
 USTRUCT()
 struct FArcSavedRun
 {
@@ -42,6 +53,11 @@ struct FArcSavedRun
 	UPROPERTY() float Healing = 0.f;
 	UPROPERTY() int32 Kills = 0;
 	UPROPERTY() int32 Falls = 0;
+
+	// ----- La grande carte -----
+	/** Quartier où l'on reprend. Vide : dans la tour. Floor reste l'étage où la tour reprendrait. */
+	UPROPERTY() FName Place;
+	UPROPERTY() TArray<FArcSavedQuarter> Quarters;
 };
 
 UCLASS()
@@ -57,7 +73,7 @@ public:
 	static bool Read(FArcSavedRun& Out);
 	/** Remplace la partie gardée ; l'ancienne reste en secours. Faux : rien n'a pu être écrit. */
 	static bool Write(const FArcSavedRun& Run);
-	/** « Guerrier niveau 12, étage 3 : Forge noyée ». */
+	/** « Guerrier niveau 12, étage 3 : Forge noyée », ou « Guerrier niveau 12, dans l'Ouest : Le désert ». */
 	static FString Describe(const FArcSavedRun& Run);
 	/** Le fichier de la partie. Les essais automatiques ont le leur : ils ne touchent jamais à celle du joueur. */
 	static FString File();

@@ -95,8 +95,13 @@ bool AArcElements::EnsureMap()
 	if (!GS || !GS->Arena) return false;
 	if (BuiltFloor == GS->Arena->Floor && BuiltSeed == GS->Arena->Seed) return true;
 	AArcArena::SetMap(GS->Arena->Seed, GS->Arena->Floor);
-	if (!AArcArena::IsTrain()) Field.MidY = 0.f;
-	if (SurfaceMID) SurfaceMID->SetScalarParameterValue(TEXT("Milieu"), Field.MidY);
+	if (!AArcArena::IsTrain() && !AArcArena::IsOuest()) Field.MidY = 0.f;
+	if (!AArcArena::IsOuest()) Field.MidX = 0.f;
+	if (SurfaceMID)
+	{
+		SurfaceMID->SetScalarParameterValue(TEXT("Milieu"), Field.MidY);
+		SurfaceMID->SetScalarParameterValue(TEXT("MilieuX"), Field.MidX);
+	}
 	Field.Build(AArcArena::Plan());
 	BuiltFloor = GS->Arena->Floor;
 	BuiltSeed = GS->Arena->Seed;
@@ -400,6 +405,20 @@ void AArcElements::Tick(float DeltaSeconds)
 		if (Num > 0 && FMath::Abs(Mid / Num - Field.MidY) > (Field.NumWet + Field.NumHot > 0 ? 2600.f : 1500.f))
 		{
 			Field.MidY = FMath::RoundToFloat(Mid / Num / ArcMap::Cell) * ArcMap::Cell;
+			BuiltFloor = -1;
+		}
+	}
+	if (AArcArena::IsOuest())
+	{
+		// la même chose dans les deux sens
+		FVector Mid = FVector::ZeroVector;
+		int32 Num = 0;
+		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It) if (It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) { Mid += It->GetActorLocation(); ++Num; }
+		if (Num > 0) Mid /= Num;
+		if (Num > 0 && FMath::Max(FMath::Abs(float(Mid.X) - Field.MidX), FMath::Abs(float(Mid.Y) - Field.MidY)) > (Field.NumWet + Field.NumHot > 0 ? 2600.f : 1500.f))
+		{
+			Field.MidX = FMath::RoundToFloat(float(Mid.X) / ArcMap::Cell) * ArcMap::Cell;
+			Field.MidY = FMath::RoundToFloat(float(Mid.Y) / ArcMap::Cell) * ArcMap::Cell;
 			BuiltFloor = -1;
 		}
 	}

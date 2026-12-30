@@ -89,8 +89,8 @@ class ARCANES_API UArcMenu : public UGameInstanceSubsystem
 public:
 	/** À passer à false pour une sortie publique : plus de menu debug, ni par F2 ni dans la pause. */
 	static constexpr bool bWithDebug = true;
-	/** Menu debug : trois colonnes de six entrées. */
-	static constexpr int32 DebugRows = 6;
+	/** Menu debug : trois colonnes de sept entrées. */
+	static constexpr int32 DebugRows = 7;
 	/** « Régler les boss » : lignes visibles à la fois. */
 	static constexpr int32 BossRows = 11;
 

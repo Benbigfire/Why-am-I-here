@@ -324,7 +324,7 @@ bool AArcPlayerController::CursorGround(FVector& Out) const
 	if (T <= 0.f)
 	{
 		// dans la rue du village on voit le ciel : là-haut, la souris vise droit devant, vers l'horizon
-		if (!AArcArena::IsVillage() || !GetPawn()) return false;
+		if ((!AArcArena::IsVillage() && !AArcArena::IsOuest()) || !GetPawn()) return false;
 		const FVector Me = GetPawn()->GetActorLocation();
 		Out = FVector(Me.X, Me.Y, PlaneZ) + Dir.GetSafeNormal2D() * 3000.f;
 		return true;

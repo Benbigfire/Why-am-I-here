@@ -24,7 +24,7 @@ namespace ArcAmbiance
 	constexpr float WhisperMin = 10.f, WhisperMax = 26.f;
 	constexpr float WhisperNear = 1500.f, WhisperFar = 2600.f;
 
-	int32 FloorIndex(const AArcGameState& GS) { return GS.Floor == ArcMap::VillageFloor ? 4 : /* dehors : le vent */ (FMath::Max(1, GS.Floor) - 1) % NumFloors; }
+	int32 FloorIndex(const AArcGameState& GS) { return GS.Floor >= ArcMap::VillageFloor ? 4 : /* dehors : le vent */ (FMath::Max(1, GS.Floor) - 1) % NumFloors; }
 }
 
 AArcAmbience::AArcAmbience()

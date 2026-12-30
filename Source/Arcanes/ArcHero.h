@@ -125,6 +125,8 @@ public:
 	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
 	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
 	void ServerLevelUp();
+	/** Récompense de quête : un sort de sa classe qu'il n'a pas encore, ceux du départ d'abord. Rend son nom ; vide s'il les a tous. */
+	FString GiveBackSpell();
 	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
 	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);

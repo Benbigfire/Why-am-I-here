@@ -42,6 +42,13 @@ public:
 	bool HasHeard(FName Talk) const { return Heard.Contains(Talk); }
 	/** Celle-ci l'est : la partie s'en souvient, et se sauvegarde si l'on est sur la grande carte. */
 	void Hear(FName Talk);
+	/** Ce camp de la grande carte (« desert.1 ») est-il nettoyé ? Et : il revient, pour une quête. */
+	bool IsCampCleared(const FString& Id) const;
+	void ReopenCamp(const FString& Id);
+	/** Quelque chose a changé sur la grande carte : à sauvegarder tout de suite. */
+	void KeepWest();
+	/** Un ennemi de quête, de la force des autres. */
+	AArcMonster* SpawnQuestFoe(EArcMonsterKind Kind, const FVector& At, bool bHunts);
 	/** Un seul joueur, hors ligne : la seule partie qui se sauvegarde, et la seule où l'on parle aux gens. */
 	bool IsSolo() const;
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);

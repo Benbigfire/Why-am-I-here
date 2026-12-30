@@ -38,15 +38,12 @@ namespace
 	const FLinearColor Parchment(0.92f, 0.86f, 0.74f);
 	const FLinearColor Dim(0.6f, 0.56f, 0.5f);
 	constexpr float SmallPx = 17.f, MediumPx = 26.f, LargePx = 44.f; // hauteurs de texte pour un écran de 1080
-	constexpr int32 HudMapCells = 28;
-	const FLinearColor MapInk(0.28f, 0.17f, 0.08f);
-	const FLinearColor MapPaper(0.82f, 0.7f, 0.48f);
 }
 
 void AArcHUD::OnFloorChanged(int32 NewFloor)
 {
 	FloorFade = 1.8f;
-	RevealedFloor = -1;
+	TowerFloor = -1;
 }
 
 int32 AArcHUD::NumPlayers() const
@@ -302,7 +299,7 @@ void AArcHUD::DrawHUD()
 		if (F.bBig && !F.Text.IsNumeric())
 		{
 			const float Px = MediumPx * 1.2f * U;
-			// il se range à côté de la mini-carte et du compteur d'ennemis, vers le milieu de l'image
+			// il se range à côté du compteur d'ennemis, vers le milieu de l'image
 			const FBox2D Map = BoxOf(ArcAth::Carte), Wide = TextBox(S.X, S.Y, F.Text.Len(), Px);
 			if (Wide.Intersect(Map)) S.X += Map.GetCenter().X > Canvas->ClipX * 0.5 ? Map.Min.X - 16.f * U - Wide.Max.X : Map.Max.X + 16.f * U - Wide.Min.X;
 			const float Free = S.Y;
@@ -329,8 +326,18 @@ void AArcHUD::DrawHUD()
 	// le titre du menu prend la place du haut, dès l'image où il s'ouvre (bMenuOpen ne change qu'à la fin de celle-ci)
 	const auto MustChoose = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
 	const bool bMenuNow = bShared ? CouchPCs.ContainsByPredicate([&](const AArcPlayerController* P) { return MustChoose(P->GetHero()); }) : MustChoose(Me);
-	if (!bMenuOpen && !bMenuNow) DrawTop(Dt);
-	DrawMap(Me);
+	NoteMap();
+	if (bBigMap && (bChoosing || bMenuNow || ShouldShowScores())) CloseMap(Me); // autre chose à lire d'abord
+	if (bBigMap)
+	{
+		DrawBigMap(Me);
+		if (GetWorld()->IsPaused()) return; // à plusieurs, le jeu continue : la vie de chacun reste affichée
+	}
+	else
+	{
+		if (!bMenuOpen && !bMenuNow) DrawTop(Dt);
+		if (!AnySheetOpen() || bCouch) DrawCount(false); // seul, la grande fiche prend cette place
+	}
 
 	// à qui le tour de choisir : sur l'image commune, un joueur à la fois
 	AArcHero* Chooser = Me;
@@ -450,10 +457,10 @@ void AArcHUD::DrawHUD()
 			// des manettes différentes : chacun lit ses boutons dans son panneau
 			if (bCouch && Sony > 0 && Sony < Pads) PadHelp = TEXT("Stick gauche : bouger · Stick droit : viser · Flèche droite : ta fiche");
 			else PadHelp = TEXT("Stick gauche : bouger · ") + W(TEXT("RT")) + TEXT(" : attaque · ") + W(TEXT("X")) + TEXT(" ") + W(TEXT("Y")) + TEXT(" ") + W(TEXT("B"))
-				+ TEXT(" : sorts · ") + W(TEXT("A")) + TEXT(" : roulade · Flèche droite : ta fiche · ") + (bCouch ? FString() : W(TEXT("Vue")) + TEXT(" : ton sac · ")) + W(TEXT("Start")) + TEXT(" : pause");
+				+ TEXT(" : sorts · ") + W(TEXT("A")) + TEXT(" : roulade · Flèche droite : ta fiche · Flèche bas : la carte · ") + (bCouch ? FString() : W(TEXT("Vue")) + TEXT(" : ton sac · ")) + W(TEXT("Start")) + TEXT(" : pause");
 		}
 		Txt(bPadHelp ? PadHelp
-			: FString(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · I : ton sac · Échap : pause")),
+			: FString(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · M : la carte · I : ton sac · Échap : pause")),
 			Canvas->ClipX * 0.5f, HelpY, C, SmallPx, 1.f * U, true);
 	}
 
@@ -569,7 +576,7 @@ void AArcHUD::DrawTop(float Dt)
 {
 	AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	if (!G) return;
-	// vue étroite : on centre dans la place qui reste à gauche de la mini-carte
+	// vue étroite : on centre dans la place qui reste à gauche du compteur d'ennemis
 	const float Room = Canvas->ClipX - 190.f * U;
 	const float Cx = (bNarrowView ? Room : Canvas->ClipX) * 0.5f;
 	FString Line;
@@ -718,253 +725,5 @@ void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 	{
 		FLinearColor C = Ink; C.A = 0.6f;
 		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
-	}
-}
-
-// ------------------------------------------------------------------------------------------------
-// Mini-carte façon carte au trésor
-// ------------------------------------------------------------------------------------------------
-
-void AArcHUD::DashedLine(const FVector2D& A, const FVector2D& B, const FLinearColor& C, float Thick, float Dash, float Gap)
-{
-	const FVector2D D = B - A;
-	const float Len = D.Size();
-	if (Len < 1.f) return;
-	const FVector2D Dir = D / Len;
-	for (float T = 0.f; T < Len; T += Dash + Gap)
-	{
-		const FVector2D P0 = A + Dir * T;
-		const FVector2D P1 = A + Dir * FMath::Min(Len, T + Dash);
-		DrawLine(P0.X, P0.Y, P1.X, P1.Y, C, Thick);
-	}
-}
-
-void AArcHUD::DrawMap(AArcHero* Me)
-{
-	AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
-	if (!G) return;
-
-	// cases explorées (par tout le groupe)
-	if (RevealedFloor != G->Floor)
-	{
-		Revealed.Init(0, HudMapCells * HudMapCells);
-		RevealedFloor = G->Floor;
-	}
-	const float HudMapExt = AArcArena::MapExtent();
-	const float Cell = 2.f * HudMapExt / HudMapCells;
-	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
-	{
-		if (It->IsDead()) continue;
-		const FVector L = It->GetActorLocation();
-		for (int32 cx = 0; cx < HudMapCells; ++cx)
-		{
-			for (int32 cy = 0; cy < HudMapCells; ++cy)
-			{
-				const FVector C(-HudMapExt + (cx + 0.5f) * Cell, -HudMapExt + (cy + 0.5f) * Cell, L.Z);
-				if (FVector::Dist2D(C, L) < 1100.f) Revealed[cx * HudMapCells + cy] = 1;
-			}
-		}
-	}
-
-	const UArcCouch* Couch = UArcCouch::Get(this);
-	if (!bBigMap && IsSheetOpen(Me) && !(Couch && Couch->IsActive())) return; // la grande fiche prend sa place
-	const TGuardValue<ArcAth::FPlace> At(Shift, bBigMap ? ArcAth::FPlace() : PlaceOf(ArcAth::Carte));
-	const float Size = bBigMap ? FMath::Min(Canvas->ClipY * 0.8f, 860.f * U) : 150.f * U;
-	const float X0 = bBigMap ? (Canvas->ClipX - Size) * 0.5f : Canvas->ClipX - Size - 22.f * U;
-	const float Y0 = bBigMap ? (Canvas->ClipY - Size) * 0.5f : 22.f * U;
-	// écran : droite = +Y du monde, haut = +X (la caméra regarde vers +X)
-	auto ToMap = [&](const FVector& P)
-	{
-		return FVector2D(X0 + (P.Y + HudMapExt) / (2.f * HudMapExt) * Size, Y0 + (HudMapExt - P.X) / (2.f * HudMapExt) * Size);
-	};
-	const float K = Size / 250.f; // échelle des traits
-	const float Km = FMath::Max(K, 0.95f * U); // repères : lisibles même sur la petite carte
-
-	// parchemin, taches et bords brûlés
-	FRandomStream R(1000 + G->Floor);
-	DrawRect(FLinearColor(0.1f, 0.06f, 0.03f, 0.9f), X0 - 5 * K, Y0 - 5 * K, Size + 10 * K, Size + 10 * K);
-	FLinearColor Paper = MapPaper; Paper.A = 0.95f;
-	DrawRect(Paper, X0, Y0, Size, Size);
-	for (int32 i = 0; i < 9; ++i)
-	{
-		const float S = R.FRandRange(18.f, 45.f) * K;
-		DrawRect(FLinearColor(0.6f, 0.45f, 0.25f, 0.18f), X0 + R.FRand() * (Size - S), Y0 + R.FRand() * (Size - S), S, S * R.FRandRange(0.6f, 1.2f));
-	}
-
-	// lieux
-	for (const FArcMapRect& Rc : AArcArena::MapRects())
-	{
-		const FVector2D A = ToMap(FVector(Rc.X1, Rc.Y0, 0));
-		const FVector2D B = ToMap(FVector(Rc.X0, Rc.Y1, 0));
-		const float W = B.X - A.X, H = B.Y - A.Y;
-		FLinearColor Fill;
-		switch (Rc.Kind)
-		{
-		case 0: Fill = FLinearColor(0.7f, 0.56f, 0.36f, 0.55f); break;
-		case 1: Fill = FLinearColor(0.33f, 0.45f, 0.5f, 0.6f); break;
-		case 2: Fill = FLinearColor(0.55f, 0.42f, 0.26f, 0.85f); break;
-		case 3: Fill = FLinearColor(0.38f, 0.43f, 0.28f, 0.65f); break;
-		case 4: Fill = FLinearColor(0.5f, 0.33f, 0.17f, 0.95f); break;
-		default: Fill = MapInk; break;
-		}
-		DrawRect(Fill, A.X, A.Y, W, H);
-		if (Rc.Kind == 1 || Rc.Kind == 3)
-		{
-			// vaguelettes à l'encre
-			const FLinearColor Wave(0.15f, 0.25f, 0.3f, 0.6f);
-			for (float Y = A.Y + 6 * K; Y < B.Y - 3 * K; Y += 9 * K)
-			{
-				for (float X = A.X + 4 * K + FMath::Fmod(Y, 7.f); X < B.X - 8 * K; X += 16 * K)
-				{
-					DrawLine(X, Y, X + 4 * K, Y - 2 * K, Wave, 1.f);
-					DrawLine(X + 4 * K, Y - 2 * K, X + 8 * K, Y, Wave, 1.f);
-				}
-			}
-		}
-		if (Rc.Kind == 2 || Rc.Kind == 1)
-		{
-			FLinearColor E = MapInk; E.A = 0.8f;
-			DrawLine(A.X, A.Y, B.X, A.Y, E, 1.2f); DrawLine(B.X, A.Y, B.X, B.Y, E, 1.2f);
-			DrawLine(B.X, B.Y, A.X, B.Y, E, 1.2f); DrawLine(A.X, B.Y, A.X, A.Y, E, 1.2f);
-		}
-	}
-
-	// brouillard : ce que le groupe n'a pas encore vu reste du parchemin vierge
-	const float CellPx = Size / HudMapCells;
-	for (int32 cx = 0; cx < HudMapCells; ++cx)
-	{
-		for (int32 cy = 0; cy < HudMapCells; ++cy)
-		{
-			if (Revealed[cx * HudMapCells + cy]) continue;
-			const FVector2D P = ToMap(FVector(-HudMapExt + (cx + 1) * Cell, -HudMapExt + cy * Cell, 0));
-			FLinearColor F = MapPaper * (0.97f + 0.03f * ((cx * 7 + cy * 3) % 3)); F.A = 1.f;
-			DrawRect(F, P.X - 0.5f, P.Y - 0.5f, CellPx + 1.f, CellPx + 1.f);
-		}
-	}
-
-	// bords brûlés
-	for (int32 i = 0; i < 18; ++i)
-	{
-		const float T = R.FRand() * Size;
-		const float D = R.FRandRange(3.f, 9.f) * K;
-		const float L = R.FRandRange(10.f, 30.f) * K;
-		const FLinearColor Burn(0.22f, 0.12f, 0.05f, 0.85f);
-		switch (i % 4)
-		{
-		case 0: DrawRect(Burn, X0 + T, Y0, L, D); break;
-		case 1: DrawRect(Burn, X0 + T, Y0 + Size - D, L, D); break;
-		case 2: DrawRect(Burn, X0, Y0 + T, D, L); break;
-		default: DrawRect(Burn, X0 + Size - D, Y0 + T, D, L); break;
-		}
-	}
-
-	const FVector2D MeP = Me ? ToMap(AArcArena::Surface(Me->GetActorLocation())) : FVector2D(X0 + Size * 0.5f, Y0 + Size * 0.5f);
-
-	// le X du trésor et le chemin en pointillés
-	if (!G->bTreasureFound && !AArcArena::IsVillage() && !AArcArena::IsOuest() && AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor)) >= G->Room) // une salle quittée ne se rouvre pas
-	{
-		const FVector2D XP = ToMap(AArcArena::TreasureSpot(G->Floor));
-		// le chemin seulement quand on peut y aller : les autres salles sont derrière leurs portes
-		if (Me && AArcArena::RoomAt(Me->GetActorLocation()) == AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor))) DashedLine(MeP, XP, FLinearColor(0.45f, 0.1f, 0.05f, 0.75f), 1.6f * K, 5.f * K, 4.f * K);
-		const float S = 7.f * Km;
-		const FLinearColor Red(0.7f, 0.08f, 0.04f);
-		DrawLine(XP.X - S, XP.Y - S, XP.X + S, XP.Y + S, Red, 3.f * K);
-		DrawLine(XP.X - S, XP.Y + S, XP.X + S, XP.Y - S, Red, 3.f * K);
-	}
-
-	// la porte ouverte vers la salle suivante
-	if (Me && G->OpenGate >= 0 && !G->bStairsOpen)
-	{
-		const FVector2D GP = ToMap(AArcArena::GateSpot(G->OpenGate));
-		DashedLine(MeP, GP, FLinearColor(0.1f, 0.2f, 0.35f, 0.85f), 1.8f * K, 6.f * K, 4.f * K);
-		DrawRect(FLinearColor(1.f, 0.75f, 0.2f), GP.X - 4.f * Km, GP.Y - 4.f * Km, 8.f * Km, 8.f * Km);
-	}
-
-	// l'escalier vers l'étage suivant
-	if (G->bStairsOpen)
-	{
-		const FVector2D SP = ToMap(AArcArena::StairsSpot(G->Floor));
-		if (Me) DashedLine(MeP, SP, FLinearColor(0.1f, 0.2f, 0.35f, 0.85f), 1.8f * K, 6.f * K, 4.f * K);
-		const FLinearColor Blue(0.1f, 0.3f, 0.55f);
-		for (int32 i = 0; i < 4; ++i)
-		{
-			const float Wd = (12.f - i * 2.5f) * K;
-			DrawRect(Blue, SP.X - Wd * 0.5f, SP.Y - 8 * K + i * 4.f * K, Wd, 2.5f * K);
-		}
-	}
-
-	// le magasin
-	if (const AArcShop* Shop = AArcShop::Find(GetWorld()))
-	{
-		const FVector2D P = ToMap(Shop->GetActorLocation());
-		Icon(TEXT("T_Piece"), P.X, P.Y, 19.f * Km, FLinearColor(1.f, 0.75f, 0.2f));
-	}
-
-	// la zone où mène la quête suivie
-	FVector QuestAt;
-	if (const UArcQuetes* Quests = UArcQuetes::Get(this); Me && Quests && Quests->GetAim(QuestAt))
-	{
-		const FVector2D P = ToMap(QuestAt);
-		DashedLine(MeP, P, FLinearColor(0.45f, 0.25f, 0.02f, 0.8f), 1.6f * K, 5.f * K, 4.f * K);
-		const float S = 8.f * Km;
-		DrawRect(MapInk, P.X - S * 0.5f - 1.5f * Km, P.Y - S * 0.5f - 1.5f * Km, S + 3.f * Km, S + 3.f * Km);
-		DrawRect(FLinearColor(1.f, 0.72f, 0.12f), P.X - S * 0.5f, P.Y - S * 0.5f, S, S);
-	}
-
-	// monstres proches, boss
-	if (Me)
-	{
-		for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
-		{
-			if (It->IsDead() || It->bLurking || It->IsServant()) continue;
-			const FVector L = It->GetActorLocation();
-			if (!It->bBoss && FVector::Dist2D(L, Me->GetActorLocation()) > 1800.f) continue;
-			const FVector2D P = ToMap(L);
-			const float S = (It->bBoss ? 9.f : 4.5f) * Km;
-			DrawRect(FLinearColor(0.5f, 0.05f, 0.03f, 0.9f), P.X - S * 0.5f, P.Y - S * 0.5f, S, S);
-		}
-	}
-
-	// héros : pastilles de couleur cerclées d'encre
-	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
-	{
-		const FVector2D P = ToMap(It->GetActorLocation());
-		const bool bMe = *It == Me;
-		const float S = (bMe ? 9.f : 7.f) * Km;
-		DrawRect(MapInk, P.X - S * 0.5f - 1.5f, P.Y - S * 0.5f - 1.5f, S + 3.f, S + 3.f);
-		FLinearColor C = It->GetPlayerColor();
-		if (It->IsDead()) C *= 0.4f;
-		C.A = 1.f;
-		DrawRect(C, P.X - S * 0.5f, P.Y - S * 0.5f, S, S);
-		if (bMe)
-		{
-			const FVector F = It->GetActorForwardVector();
-			DrawLine(P.X, P.Y, P.X + F.Y * 12.f * Km, P.Y - F.X * 12.f * Km, MapInk, 2.f);
-		}
-	}
-
-	if (!bBigMap)
-	{
-		// cadre en pâte, et ce qu'il reste à battre juste en dessous
-		Piece(TEXT("cadre_carte"), X0 - 12 * U, Y0 - 12 * U, Size + 24 * U, Size + 24 * U);
-		if (G->Phase == EArcPhase::Fight || G->Phase == EArcPhase::Boss)
-		{
-			DrawEnemyCount(*G, Canvas->ClipX - 10 * U, Y0 + Size + 22 * U);
-		}
-		return;
-	}
-	Piece(TEXT("cadre_grand"), X0 - 20 * Size / 860.f, Y0 - 20 * Size / 860.f, Size * 900.f / 860.f, Size * 900.f / 860.f);
-
-	// rose des vents et légende
-	const FVector2D N(X0 + 16 * K, Y0 + 30 * K);
-	DrawLine(N.X, N.Y, N.X, N.Y - 16 * K, MapInk, 2.f);
-	DrawLine(N.X - 4 * K, N.Y - 11 * K, N.X, N.Y - 16 * K, MapInk, 2.f);
-	DrawLine(N.X + 4 * K, N.Y - 11 * K, N.X, N.Y - 16 * K, MapInk, 2.f);
-	DrawText(TEXT("N"), MapInk, N.X - 4 * K, N.Y + 1 * K, GEngine->GetSmallFont(), 0.8f * K);
-
-	const FString Title = AArcArena::IsTrain() || AArcArena::IsVillage() || AArcArena::IsOuest() ? AArcArena::FloorName(G->Floor) : FString::Printf(TEXT("Étage %d  ·  %s"), G->Floor, *AArcArena::FloorName(G->Floor));
-	Txt(Title, X0 + Size * 0.5f, Y0 + Size + 22 * U, Parchment, SmallPx, 1.2f * U, true);
-	{
-		Txt(TEXT("X : trésor caché  ·  marches bleues : escalier  ·  pièce : magasin  ·  M ou Tab : fermer"), X0 + Size * 0.5f, Y0 + Size + 48 * U, Dim, SmallPx, 0.95f * U, true);
 	}
 }

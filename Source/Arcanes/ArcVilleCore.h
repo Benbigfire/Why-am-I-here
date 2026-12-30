@@ -325,6 +325,7 @@ namespace ArcVille
 		// le vieux mineur à l'entrée, les autres sur la roche
 		P.Folk("mineur", "citoyen_mineur", -250, 1650, 150); P.Folk("mineur_roche", "citoyen_mineur", 380, 1230, 20); P.Folk("mineur_paroi", "citoyen_mineur", -330, -1390, 250); P.Folk("mineur_wagonnet", "citoyen_mineur", 330, -1580, 190);
 		P.Lieu("carriere", "La carrière", -150, 300); P.Lieu("grotte", "La grotte", 1150, -1100); P.Lieu("fond_carriere", "Le fond de la carrière", -2300, -1900);
+		P.Icone("carriere", "carriere");
 		P.Crate(1, 1180, 830, 1); P.Crate(2, -1250, -2200, 0); P.Crate(3, 2500, 2700, 1); P.Crate(4, -3000, 3000, 0); P.Crate(5, -3050, -2700, 1); P.Crate(6, 700, 2800, 0);
 		P.Heap(1, 780, -2150, Grise, Grise); P.Heap(2, 1450, 1050, Grise); P.Heap(3, -2900, -300, Orange);
 		P.Foes(1, -2400, -2300, 2, 0, 2, 0); // ceux-là lancent de la dynamite : on la leur renvoie, ou on l'attire vers l'éboulis
@@ -339,6 +340,7 @@ namespace ArcVille
 		P.Crate(1, 2500, -2750, 3); P.Crate(2, -2800, -3000, 0); P.Crate(3, 3000, -700, 1); P.Crate(4, -1900, -900, 1);
 		P.Heap(1, 2750, -2500, Jaune, Jaune, Jaune); P.Heap(2, -1500, -2300, Jaune);
 		P.Lieu("belvedere", "Le belvédère", 2100, -2800); P.Lieu("eolienne_haute", "La vieille éolienne", 450, -2150);
+		P.Icone("belvedere", "belvedere"); P.Icone("hameau_abandonne", "hameau_abandonne");
 		P.Foes(1, -600, -1700, 0, 0, 0, 4);
 		P.Row("hotel_abandonne", Hotel, 300, 2700, 20, Ghosts, 1.2f);
 		P.Row("maison_abandonnee_1", Home, -1500, 2900, 0, Find<BedroomIn, 22, Orange, Jaune>, 1.f, 250, Adobe);
@@ -361,6 +363,7 @@ namespace ArcVille
 		P.Solid("western_chariot", 1500, 2700, 30, 175, 112); P.Solid("western_puits", 1950, 1950, 180, 135, 115); P.Lamp(950, 1150, 180); P.Lamp(-1050, -1000, 180);
 		P.Folk("pecheur", "citoyen_fermier", 150, 420, 200); P.Folk("riviere_marchande", "citoyenne_vachere", 1350, 500, 200);
 		P.Lieu("gue", "Le gué", -1400, -1150); P.Lieu("hameau_riviere", "Le hameau de la rivière", 1016, 1427); P.Lieu("source", "La source", 3000, -1000);
+		P.Icone("gue", "gue");
 		P.Crate(1, 3050, -2700, 0); P.Crate(2, 3100, 3100, 3); P.Crate(3, -3000, -3000, 1); P.Crate(4, -3050, 2900, 0); P.Crate(5, 700, -2900, 1); P.Crate(6, -900, 3000, 0);
 		P.Heap(1, 2050, -1150, Bleue, Bleue, Bleue); P.Heap(2, -650, 450, Bleue); P.Heap(3, -2500, 1300, Bleue, Jaune);
 		P.Foes(1, 1500, -2600, 2, 1, 0, 0);
@@ -393,6 +396,7 @@ namespace ArcVille
 		P.Solid("western_chateau_eau", 2900, 400, 180, 150, 400); P.Solid("western_chariot", 1850, 950, 100, 175, 112); P.Solid("western_foin", 1900, -2500, 60, 95, 100); P.Solid("western_foin", 2080, -2650, 130, 95, 100);
 		P.Lamp(1500, -350, 180); P.Lamp(2500, -1500, 180);
 		P.Lieu("ranch", "Le ranch", 1750, -480); P.Lieu("berge", "La berge", 2350, 2700);
+		P.Icone("ranch", "ranch");
 		P.Crate(1, 3100, -3000, 1); P.Crate(2, 700, -3050, 0); P.Crate(3, 3000, 2600, 0); P.Crate(4, 2700, -2500, 1);
 		// de ce côté du ravin, au bout de la piste de l'église
 		P.Crate(5, -2900, 3000, 1); P.Crate(6, -3000, -3000, 0); P.Heap(1, -2500, 900, Orange, Grise); P.Heap(2, 2850, 1700, Bleue, Bleue); P.Lieu("bout_du_monde", "Au bord du vide", -1600, 200);

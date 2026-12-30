@@ -132,8 +132,17 @@ void AArcGameMode::UpdateOuest(float DeltaSeconds)
 	AArcArena::Follow(Mid);
 	StreamOuest(Mid, false);
 
+	// ----- Sa carte se colorie ; un lieu secret n'y arrive que lorsqu'on tombe dessus -----
+	const FVector On = AArcArena::Surface(Mid); // d'une cave, la place juste au-dessus
+	bWestDirty |= WestSeen.Look(float(On.X), float(On.Y), ArcCarte::SeeAt);
+	for (const std::string& Id : ArcCarte::FindNear(M, WestFound, float(On.X), float(On.Y)))
+	{
+		WestFound.push_back(Id);
+		G->MulticastFeed(TEXT("Un lieu caché s'ajoute à ta carte"), WestGold);
+		KeepWest();
+	}
+
 	// ----- Un autre quartier : son nom, et une sauvegarde -----
-	const FVector On = AArcArena::Surface(Mid);
 	const int32 Here = ArcOuest::QuarterAt(M, float(On.X), float(On.Y));
 	if (Here != WestQuarter && ArcOuest::Gap(M.Quarters[Here].Box, float(On.X), float(On.Y)) <= 0.f)
 	{

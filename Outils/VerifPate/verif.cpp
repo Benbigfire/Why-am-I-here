@@ -64,7 +64,8 @@ int main(int argc, char** argv)
 		const int Q = S.Quarter;
 		bool bIn = false; for (const auto& H : M.Houses) bIn |= ArcOuest::Gap(H, S.P.X, S.P.Y) <= 0; // dedans, il peut toucher un meuble : on le brise
 		const float R = S.bBig ? 62.f : 44.f;
-		bool Ok = Q >= 0 && ArcOuest::Gap(M.Quarters[Q].Box, S.P.X, S.P.Y) <= 0 && S.Num >= 1 && S.Num <= 3;
+		const ArcMap::FPt On = M.Surface(S.P.X, S.P.Y); // une cave compte pour le quartier du dessus
+		bool Ok = Q >= 0 && ArcOuest::Gap(M.Quarters[Q].Box, On.X, On.Y) <= 0 && S.Num >= 1 && S.Num <= 3;
 		float Near = 1e9f;
 		for (const auto& P : M.Posts) Near = std::min(Near, std::hypot(P.X - S.P.X, P.Y - S.P.Y) - P.R - R);
 		for (const auto& P : M.Stashes) Near = std::min(Near, std::hypot(P.P.X - S.P.X, P.P.Y - S.P.Y) - 57 - R);

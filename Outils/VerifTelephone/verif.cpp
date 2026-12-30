@@ -100,6 +100,12 @@ int main(int C, char** V)
 			}
 			Check(Num > 10, "les pubs passent");
 		}
+		const FBook K = Read("@x : os\n[a] x\nfond : Bleu\nun\n[b] x\nfond : lave\ndeux\n[c] x\nfond : bleu clair\ntrois\n");
+		Check(K.Posts[0].Back == "bleu" && !IsPicture("bleu") && IsPicture(K.Posts[1].Back) && !IsPicture("") && K.Notes.size() == 1, "fonds");
+		FFeed G;
+		G.Open(K, {}, 3);
+		G.Tick(0.016f, Wide, 1);
+		Check(G.Wanted().count("fond_lave.jpg") == 1 && G.Wanted().count("fond_bleu.jpg") == 0, "l'image du fond arrive");
 		for (FPost& P : B.Posts) P.bAd = true;
 		FFeed F;
 		F.Open(B, {}, 5);
@@ -115,7 +121,7 @@ int main(int C, char** V)
 		{
 			std::set<std::string> Need{ "cadre.png", "coeur.png", "coeur_plein.png" };
 			for (const auto& [Who, Face] : B.Faces) Need.insert("visage_" + Face + ".png");
-			for (const FPost& P : B.Posts) if (!P.Photo.empty()) Need.insert(P.Photo + ".jpg");
+			for (const FPost& P : B.Posts) { if (!P.Photo.empty()) Need.insert(P.Photo + ".jpg"); else if (IsPicture(P.Back)) Need.insert("fond_" + P.Back + ".jpg"); }
 			for (const std::string& N : Need) if (!std::filesystem::exists(std::filesystem::path(V[2]) / N)) { ++Bad; printf("FAUTE : image absente, %s\n", N.c_str()); }
 		}
 		printf("%zu publications, %zu comptes, %zu remarques\n", B.Posts.size(), B.Faces.size(), B.Notes.size());

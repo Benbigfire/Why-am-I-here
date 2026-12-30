@@ -27,6 +27,7 @@ namespace ArcTel
 	struct FPost
 	{
 		std::string Id, Who, Photo, Text; // Photo vide : un message
+		std::string Back; // le fond d'un message : une couleur (BackOf), ou une image, fond_<nom>.jpg
 		std::vector<FCom> Coms;
 		int Likes = 0, Row = 0;
 		bool bAd = false; // une ligne « pub » : elle ne passe que de temps en temps, avec son étiquette
@@ -107,6 +108,12 @@ namespace ArcTel
 				else P.Photo = Right;
 				continue;
 			}
+			if (Colon != std::string::npos && Key == "fond")
+			{
+				if (!ArcParole::IsId(ArcParole::Lower(Right))) Note(Row, "fond illisible ; il faut par exemple fond : bleu");
+				else P.Back = ArcParole::Lower(Right);
+				continue;
+			}
 			if (Colon != std::string::npos && (Key == "j'aime" || Key == "j\xE2\x80\x99" "aime"))
 			{
 				if (Right.empty() || Right.size() > 7 || Right.find_first_not_of("0123456789") != std::string::npos) Note(Row, "le nombre de « j'aime » doit être un nombre, sans espace");
@@ -174,6 +181,18 @@ namespace ArcTel
 	}
 
 	/** Le fil. Un paquet de publications mélangées, puis un autre, sans fin ; on peut toujours remonter jusqu'au début. */
+	/** Les couleurs de fond d'un message ; bDark : l'écriture est blanche, cernée. Sans rien : jaune. */
+	struct FBack { const char* Name; FColor C; bool bDark; };
+	inline const FBack* FindBack(const std::string& Id)
+	{
+		static const FBack All[] = { { "jaune", Sun, false }, { "blanc", Hex(0xFFFFFF), false }, { "rose", Hex(0xFFB3C7), false }, { "menthe", Hex(0xA9E0C4), false }, { "ciel", Hex(0xA9D8F5), false }, { "orange", Hex(0xFF9D3C), false },
+			{ "rouge", Hex(0xC93A2E), true }, { "bleu", Hex(0x2F6FC4), true }, { "vert", Hex(0x3F8F4F), true }, { "violet", Hex(0x7D4BB0), true }, { "nuit", Hex(0x2B2338), true } };
+		for (const FBack& B : All) if (Id == B.Name) return &B;
+		return nullptr;
+	}
+	inline bool IsPicture(const std::string& Id) { return !Id.empty() && !FindBack(Id); }
+	inline FBack BackOf(const std::string& Id) { const FBack* B = FindBack(Id.empty() ? "jaune" : Id); return B ? *B : FBack{ "", Hex(0x2B2338), true }; }
+
 	class FFeed
 	{
 	public:
@@ -270,6 +289,7 @@ namespace ArcTel
 				const FPost& P = Book.Posts[size_t(Order[i])];
 				if (Tops[i] > At + FeedH * 2.0 || Tops[i] + Laid[size_t(Order[i])].Height < At - FeedH) continue;
 				if (!P.Photo.empty()) Out.insert(P.Photo + ".jpg");
+				else if (IsPicture(P.Back)) Out.insert("fond_" + P.Back + ".jpg");
 				Out.insert(FaceOf(P.Who));
 			}
 			return Out;
@@ -361,10 +381,23 @@ namespace ArcTel
 			else
 			{
 				const std::vector<std::string> Lines = Wrap(P.Text, BigPx, Wide - 24.f, Measure);
-				const float H = float(Lines.size()) * BigPx * 1.25f + 84.f;
+				const bool bPicture = IsPicture(P.Back);
+				const FBack Back = BackOf(P.Back);
+				const float H = std::min(std::max(float(Lines.size()) * BigPx * 1.25f + (bPicture ? 130.f : 84.f), bPicture ? 330.f : 0.f), ScreenW + 8.f), Room = H - 8.f;
 				Add(FDraw::Rect, 0, Y, ScreenW, H, Ink, "", 0.f);
-				Add(FDraw::Rect, 0, Y + 4.f, ScreenW, H - 8.f, Sun, "", 0.f);
-				for (size_t i = 0; i < Lines.size(); ++i) Add(FDraw::Text, ScreenW / 2, Y + 42.f + (float(i) + 0.5f) * BigPx * 1.25f, 0, BigPx, Ink, Lines[i], 0.5f);
+				Add(FDraw::Rect, 0, Y + 4.f, ScreenW, Room, Back.C, "", 0.f);
+				if (bPicture)
+				{
+					// l'image est carrée : on en montre le milieu
+					Add(FDraw::Image, 0, Y + 4.f, ScreenW, Room, White, "fond_" + P.Back + ".jpg", 0.f);
+					L.All.back().V0 = 0.5f - Room / ScreenW * 0.5f;
+					L.All.back().V1 = 0.5f + Room / ScreenW * 0.5f;
+				}
+				for (size_t i = 0; i < Lines.size(); ++i)
+				{
+					Add(FDraw::Text, ScreenW / 2, Y + H / 2 + (float(i) + 0.5f - float(Lines.size()) * 0.5f) * BigPx * 1.25f, 0, BigPx, Back.bDark ? White : Ink, Lines[i], 0.5f);
+					L.All.back().bInk = Back.bDark;
+				}
 				Y += H;
 			}
 			L.Heart = Y + 4.f;

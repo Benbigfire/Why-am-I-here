@@ -5,6 +5,8 @@
 #   @bob_lave : ancien       un compte : son nom affiché, puis son visage (plant, heros, blonde, brune, rouge, violet, ancien, os).
 #   [lave] bob_lave          une publication : son nom de code entre crochets, puis le compte qui la publie.
 #   photo : lave             l'image Content/Arc/Telephone/lave.jpg, carrée, 640 x 640. Sans cette ligne : un message sans photo.
+#   fond : bleu              le fond d'un message sans photo : jaune, blanc, rose, menthe, ciel, orange, rouge, bleu, vert, violet, nuit ;
+#                            ou une image : lave, ville, caisses, etoiles (fichiers fond_<nom>.jpg). Sans cette ligne : jaune.
 #   j'aime : 1204            le nombre de départ.
 #   pub                      une publicité : elle porte l'étiquette PUB et passe seulement de temps en temps (une après 5 à 8 publications).
 #   Une phrase.              la légende. Plusieurs lignes se suivent.
@@ -31,257 +33,291 @@
 photo : caisse
 j'aime : 2310
 Ça fait trois heures que le village brûle. TROIS HEURES.
-> heros_du_93 : Il y avait peut-être deux pièces dedans.
-> caisse_no_4 : Il y en avait une.
-> le_vrai_sage : Belle caisse.
+> heros_du_93 : deux secondes
+> heros_du_93 : ok encore deux secondes
+> caisse_no_4 : appelez quelqu'un
 
 [lave] bob_lave
 photo : lave
 j'aime : 1204
 Appartement à louer, étage 3. Très bien chauffé.
-> os_court : J'ai habité là. J'avais encore ma peau.
 > josee_quete : Les animaux sont acceptés ?
-> bob_lave : Ils ne restent pas longtemps.
+> os_court : Je le prends.
 
 [choix] prof_violet
 photo : choix
 j'aime : 987
-Le savoir, c'est le pouvoir. Mais ça se lit lentement.
-> heros_du_93 : Il y avait un tutoriel ?
-> prof_violet : Vingt-deux morts, cher élève.
-> heros_du_93 : Vingt-trois.
+Mes élèves, cette semaine.
+> heros_du_93 : pourquoi il y a ma photo
 
 [saloon] ginette_lasso
 photo : saloon
 j'aime : 4051
-Quelqu'un sait ce qui s'est passé ? Je passais juste par là.
-> bob_lave : Il fait bon chez vous.
-> le_vrai_sage : Tu as encore l'allumette dans la main.
-> ginette_lasso : C'est un cure-dent.
+Belle soirée au saloon. Je recommande.
+> bob_lave : 10/10
+> os_court : 10/10, un peu chaud
+> le_vrai_sage : 10/10
 
 [pensee] le_vrai_sage
+fond : etoiles
 j'aime : 12
-J'ai médité douze ans pour trouver la réponse. J'ai oublié la question.
-> prof_violet : C'était « tu viens manger ? ».
-> le_vrai_sage : Ah. Oui.
+J'ai médité douze ans. J'ai mal au dos.
 
 [os] os_court
+fond : nuit
 j'aime : 206
-Trois cents ans sans dormir. Le secret : pas de paupières.
-> josee_quete : Tu devrais lâcher ton téléphone.
-> os_court : Toi d'abord.
+Trois cents ans sans dormir. Demandez-moi n'importe quoi.
+> josee_quete : ça va ?
+> os_court : non
 
-[boisson] le_vrai_sage
+[boisson] raisin_d_etre
 photo : boisson
 j'aime : 3
 pub
-Ma boisson est arrivée au magasin général. Du vrai raisin, presque.
-> bob_lave : Ça goûte la pisse.
-> le_vrai_sage : De raisin ?
-> bob_lave : Non.
-> os_court : J'ai tout bu. C'est passé tout droit.
+Du vrai raisin, presque.
+> bob_lave : ça goûte la pisse
+> os_court : confirmé
+> ginette_lasso : confirmé
+> le_vrai_sage : C'est ma face, sur la bouteille ?
 
 [refus] ginette_lasso
 photo : refus
 j'aime : 1876
-On lui a offert une quête avec une histoire, des choix et une fin.
-> heros_du_93 : Il y a un duel dedans ?
-> ginette_lasso : Non.
-> heros_du_93 : Je le comprends.
+Ça fait trois semaines que j'essaie.
+> prof_violet : Sois forte.
+> heros_du_93 : laissez-le vivre
 
 [affiche] bob_lave
 photo : affiche
 j'aime : 41
 Je n'ai pas de programme, mais j'ai une mèche.
-> josee_quete : Et les écoles ?
-> bob_lave : Dynamite.
-> prof_violet : Je suis prof, et je vote pour.
+> prof_violet : Vous avez mon vote.
+> banque_chicout : Vous n'avez pas le nôtre.
 
 [dauphins] prof_violet
 photo : dauphins
 j'aime : 8812
-Ça a duré onze secondes. J'ai pleuré.
-> ginette_lasso : Il a recommencé à parler.
-> prof_violet : Je sais.
+Onze secondes. J'ai pleuré.
+> josee_quete : magnifique
+> os_court : j'ai mis ça en fond d'écran
 
 [filtre] heros_du_93
 photo : filtre
 j'aime : 677
-Aucun filtre. C'est l'éclairage du chantier.
-> josee_quete : Ton menton dépasse de la photo.
-> heros_du_93 : Il est naturel.
-> caisse_no_4 : On dirait moi.
+Aucun filtre.
+> josee_quete : MDRRRRR
+> caisse_no_4 : MDRRRRRRRRR
+> bob_lave : c'est qui, le beau gars
 
 [rangs] caisse_no_4
 photo : rangs
 j'aime : 5020
 Avis totalement objectif.
-> bob_lave : Le dragon dans les pires ?
-> caisse_no_4 : Il brûle les caisses.
-> os_court : Je suis dans les A. Merci. Je n'ai plus de larmes, mais merci.
+> os_court : Merci pour le A !!!
+> heros_du_93 : je suis en désaccord avec chaque ligne
 
 [fusil] ginette_lasso
 photo : fusil
 j'aime : 3340
-J'ai juste demandé s'il restait du jus de fruits.
-> bob_lave : Tu as dit « fusil ».
-> ginette_lasso : FRUITS.
-> bob_lave : Trop tard, on est tous venus.
+J'ai juste demandé s'il restait du jus de FRUITS.
 
 [boule_magique] heros_du_93
 photo : boule_magique
 j'aime : 9104
-La boule magique va remplacer tous les peintres, qu'ils disaient.
-> prof_violet : Compte les doigts.
-> heros_du_93 : J'ai arrêté à neuf.
-> le_vrai_sage : Le cheval a l'air content.
+Payé 40 $ pour ça.
+> bob_lave : attends, regarde sa main
+> josee_quete : oh non
+> prof_violet : OH NON
 
 [direct] le_vrai_sage
 photo : direct
 j'aime : 260
 Comment on éteint ça ?
-> josee_quete : Ça fait quatre heures.
-> le_vrai_sage : Quatre heures que quoi ?
+> josee_quete : le bouton rouge
+> bob_lave : le bouton rouge
+> ginette_lasso : LE BOUTON ROUGE
 
 [langue] josee_quete
 photo : langue
 j'aime : 1450
-Lui, quand il goûte la pâte pour voir si c'est de la pâte.
-> caisse_no_4 : C'en était ?
-> josee_quete : Il ne sait toujours pas.
+Personne :
+Absolument personne :
+Lui :
 
 [camion] os_court
 photo : camion
 j'aime : 2208
-Il transporte des meubles. Il ne se plaint jamais.
-> ginette_lasso : Il m'a souri au péage.
-> prof_violet : Il n'a pas de conducteur.
-> ginette_lasso : Je sais.
+Il transporte des meubles. Il ne se plaint jamais. On t'aime, Gaétan.
+> ginette_lasso : bon courage Gaétan
+> prof_violet : Force à Gaétan.
+> bob_lave : il me doit 20 $
 
 [architecte] heros_du_93
 photo : architecte
 j'aime : 7001
 J'ai posé une planche.
-> bob_lave : Elle est croche.
-> heros_du_93 : C'EST UN STYLE.
+> bob_lave : LÂCHE PAS
 
 [chien] ginette_lasso
 photo : chien
 j'aime : 3999
-Il est rentré tout seul. Il a bu dans le bol. On fait quoi ?
-> le_vrai_sage : Il s'appelle Réjean.
-> ginette_lasso : Tu le connais ?
-> le_vrai_sage : Non.
+Trouvé devant le saloon. Répond au nom de Réjean. Il est propre, mais il commente tout.
+> josee_quete : je le veux
+> heros_du_93 : comment ça, il commente
 
 [plan] prof_violet
 photo : plan
 j'aime : 6120
-Il ne sait construire qu'une seule chose, mais il la construit vite.
-> caisse_no_4 : L'escalier mène où ?
-> prof_violet : À un autre escalier.
+Semaine 6 de sa formation en construction.
+> le_vrai_sage : Belles marches.
+
+[bruh] heros_du_93
+photo : bruh
+j'aime : 11204
+quand tu ouvres le coffre et que c'est un plus petit coffre
+> bob_lave : bruh
+> josee_quete : bruh
+> le_vrai_sage : Que veut dire « bruh » ?
+> os_court : bruh
 
 # ----- Messages sans photo -----
 
+[porte] heros_du_93
+fond : rouge
+j'aime : 1999
+deux heures à chercher la clé. la porte s'ouvrait en tirant.
+
+[passant] josee_quete
+fond : ville
+j'aime : 3051
+Bonjour. Bonjour. Bonjour. Bonjour. Il me répond toujours la même phrase, je vais virer folle.
+> bob_lave : Belle journée pour marcher.
+> bob_lave : Belle journée pour marcher.
+
+[dragon] bob_lave
+fond : lave
+j'aime : 905
+À vendre : porte d'entrée. Un peu brûlée. Raison de la vente : le voisin.
+
+[potion] prof_violet
+fond : violet
+j'aime : 1620
+SONDAGE. Vos quatorze potions, vous les gardez pour quand ?
+> heros_du_93 : la fin
+> josee_quete : la fin
+> os_court : j'avais dit la fin moi aussi
+
+[caisse_vie] caisse_no_4
+fond : caisses
+j'aime : 6666
+arrêtez
+> heros_du_93 : non
+
+[conseil] le_vrai_sage
+fond : vert
+j'aime : 14
+PERDU : une botte. Taille 43. Il y a quelqu'un dedans.
+
+[roulade] ginette_lasso
+fond : ciel
+j'aime : 2742
+On ne fait pas de roulades à un enterrement, Kevin.
+
+[chapeau] ginette_lasso
+fond : rose
+j'aime : 4410
+J'ai dit « chapeau » à voix haute UNE fois.
+> magasin_general : Bonjour Ginette.
+
+[sans_pub] le_vrai_sage
+fond : menthe
+j'aime : 7300
+Donnez-moi 5 $ et je vous enlève les publicités.
+> josee_quete : envoyé
+> josee_quete : allô ?
+> josee_quete : allô
+
+[chaine] ginette_lasso
+fond : orange
+j'aime : 38
+Partage ce message à dix aventuriers ou un squelette viendra s'asseoir au bout de ton lit.
+> os_court : j'ai pas juste ça à faire
+
+[recette] bob_lave
+fond : blanc
+j'aime : 512
+Recette de ragoût. 1. Le feu. 2. Plus de feu. 3. Servir.
+> prof_violet : Il manque le ragoût.
+
+[nouveau] le_vrai_sage
+fond : bleu
+j'aime : 4
+comment chercher bottes pas cher
+> josee_quete : ce n'est pas la barre de recherche
+> le_vrai_sage : bottes
+
+[lundi] os_court
+fond : nuit
+j'aime : 3870
+je me sens vide
+
+[question] caisse_no_4
+fond : etoiles
+j'aime : 2951
+Est-ce que les tonneaux nous voient comme des amis ou comme de la concurrence ?
+> prof_violet : Il est 3 h du matin.
+
+[victoire] heros_du_93
+fond : jaune
+j'aime : 8080
+J'AI BATTU LE BOSS. 46 ESSAIS. JE PLEURE. MA MÈRE PLEURE.
+> josee_quete : BRAVOOOO
+> bob_lave : c'était le tutoriel, ça, non
+
+# ----- Pubs -----
+
 [pub_raisin] raisin_d_etre
+fond : violet
 j'aime : 2
 pub
 Raisin d'Être, nouvelle recette. Maintenant avec du raisin.
-> bob_lave : Il y avait quoi avant ?
-> raisin_d_etre : Merci de votre fidélité.
-> os_court : Ça goûte encore la pisse, mais plus fruitée.
+> ginette_lasso : maintenant ???
 
 [pub_caisses] magasin_general
+fond : caisses
 j'aime : 88
 pub
-Caisses à briser, trois pour le prix de quatre. Contenu non garanti.
-> heros_du_93 : J'en prends douze.
-> caisse_no_4 : Je vous entends.
+CAISSES. Trois pour le prix de quatre.
+> heros_du_93 : j'en prends douze
 
 [pub_banque] banque_chicout
+fond : vert
 j'aime : 0
 pub
-Votre argent est en sécurité chez nous. Sauf mardi. Et mercredi, on répare la porte.
-> bob_lave : Et jeudi ?
-> banque_chicout : Pourquoi demandez-vous ça, Bob ?
+Votre argent est en sécurité. (Offre valable du jeudi au lundi.)
 
 [pub_epee] magasin_general
+fond : rouge
 j'aime : 131
 pub
-Épée légendaire, jamais servie. Le propriétaire a servi, lui.
-> josee_quete : Elle est maudite ?
-> magasin_general : Elle a du caractère.
+Épée légendaire, comme neuve. Parle un peu la nuit.
 
 [pub_chapeau] magasin_general
+fond : rose
 j'aime : 57
 pub
-Chapeau brun, pour hommes, femmes et chevaux. Le cheval est vendu séparément.
-> ginette_lasso : LAISSEZ-MOI TRANQUILLE.
+GINETTE. Le chapeau brun est en solde, GINETTE.
+> ginette_lasso : je déménage
 
 [pub_maison] banque_chicout
+fond : lave
 j'aime : 19
 pub
-Maison à vendre, vue sur le volcan. Le volcan a aussi vue sur la maison.
-> bob_lave : Le quartier est chaleureux.
-> prof_violet : Où est le toit ?
-> banque_chicout : Vous posez beaucoup de questions.
+Maison, 3 chambres, vue sur le volcan, vue DU volcan.
 
 [pub_cours] prof_violet
+fond : bleu
 j'aime : 73
 pub
-Apprenez à lire en dix leçons. Si vous lisez ceci, c'est vingt pour cent de rabais.
-> heros_du_93 : Quelqu'un peut me dire ce que ça dit ?
-
-[sans_pub] le_vrai_sage
-j'aime : 7300
-Payez 5 $ par mois et je vous enlève les publicités.
-> ginette_lasso : J'ai payé. J'en ai encore.
-> le_vrai_sage : J'ai dit que je les enlevais. J'ai pas dit d'où.
-
-[chapeau] ginette_lasso
-j'aime : 4410
-J'ai dit « chapeau » à voix haute une fois. Depuis, je vois juste des pubs de chapeaux.
-> magasin_general : Bonjour Ginette. Le brun est en solde.
-> ginette_lasso : Je suis dans mon bain.
-
-[porte] heros_du_93
-j'aime : 1999
-J'ai cherché la clé pendant deux heures. La porte était ouverte.
-> prof_violet : Il fallait lire la pancarte.
-> heros_du_93 : Il y avait une pancarte ?
-
-[passant] josee_quete
-j'aime : 3051
-Ça fait quarante fois que je lui dis bonjour. Il me répond toujours la même phrase.
-> bob_lave : Belle journée pour marcher.
-> josee_quete : C'EST LUI.
-
-[dragon] bob_lave
-j'aime : 905
-Le voisin du dessus fait du bruit. C'est un dragon. J'ai laissé une note sur sa porte.
-> os_court : Il a répondu ?
-> bob_lave : Je n'ai plus de porte.
-
-[potion] prof_violet
-j'aime : 1620
-Rappel : on ne garde pas ses quatorze potions « au cas où » jusqu'à la fin.
-> heros_du_93 : Et si j'en ai besoin ?
-> prof_violet : Tu es mort neuf fois hier.
-> heros_du_93 : Oui, mais je les ai encore.
-
-[caisse_vie] caisse_no_4
-j'aime : 6666
-Vous me demandez jamais comment moi je vais.
-> heros_du_93 : Comment tu vas ?
-> caisse_no_4 : Pose ton épée d'abord.
-
-[conseil] le_vrai_sage
-j'aime : 14
-Le chemin le plus long est celui qu'on fait sans ses bottes.
-> prof_violet : C'est profond.
-> le_vrai_sage : Non, sérieux, quelqu'un a vu ma botte ?
-
-[roulade] ginette_lasso
-j'aime : 2742
-À tous ceux qui font des roulades au lieu de marcher : on vous voit.
-> heros_du_93 : C'est plus vite.
-> ginette_lasso : Tu étais à un enterrement.
+Apprenez à lire en dix leçons. Si vous lisez ceci, 20 % de rabais.
+> heros_du_93 : quelqu'un peut me dire ce que ça dit

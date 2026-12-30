@@ -376,6 +376,45 @@ def plan():
     photo('plan')
 
 
+def bruh():
+    """oh my god, bruh : les deux mains sur la tête"""
+    neuf(); fond((1, .9, .9), .7); boite((0, 3, 0), (20, .1, 20), mat('#f2776b', .9, .35), biseau=0); peau, manche = mat('#e6ad84', .7), mat('#3f8f4f', .8)
+    with Groupe() as G: visage_seul('heros', (0, 0, 0), (2, 0, 0), 1.25)
+    G.placer((0, 0, 0), (0, 0, 0), 1.); boule((0, .35, -.62), (1.0, .45, .75), manche, perso=True)
+    for s in (-1, 1):
+        tube([(s * .85, .1, -.5), (s * 1.08, -.1, .10), (s * .74, -.30, .60)], .13, manche, perso=True); boule((s * .60, -.40, .72), (.16, .13, .15), peau, perso=True)
+        for k in range(4): tube([(s * .56, -.46, .66 + k * .075), (s * .40, -.56, .69 + k * .085), (s * .25, -.55, .71 + k * .09)], .045, peau, perso=True)
+    camera((0, -4.6, .30), (0, 0, .36), 72); lampe((-3, -4, 3), (0, 0, .4), 260, 1.2)
+    def mots(im):
+        c = im.copy(); w = Image.new('RGB', im.size)
+        for k in range(10): z = 1 + .02 * (9 - k); q = c.resize((int(T * z), int(T * z)), Image.LANCZOS).crop((int(T * (z - 1) / 2), int(T * (z - 1) / 2), int(T * (z - 1) / 2) + T, int(T * (z - 1) / 2) + T)); w = q if not k else Image.blend(w, q, 1 / (k + 1))
+        m = Image.new('L', im.size, 255); ImageDraw.Draw(m).ellipse((60, 60, 580, 600), fill=0)
+        from PIL import ImageFilter
+        im.paste(w, (0, 0), m.filter(ImageFilter.GaussianBlur(50))); ecrit(im, 'OH MY GOD', 320, 52, 78); ecrit(im, 'BRUH', 320, 574, 104, gras=8)
+    photo('bruh', mots)
+
+
+def fonds():
+    """les fonds en image des messages : seul le milieu se voit (640 x 330 à 640 x 640)"""
+    from PIL import ImageFilter
+    def garde(nom, flou): photo('fond_' + nom, lambda im: (im.paste(im.filter(ImageFilter.GaussianBlur(flou))), im.paste(Image.blend(im, Image.new('RGB', im.size, '#17121f'), .28))))
+    neuf(); fond((.5, .16, .10), .8); sol('#4a2a2c')
+    for x in (-3, -1, 1, 3): charge('mur', ou=(x, 3.2, 0), perso=False, doux=0)
+    for i in range(9): flamme((-2.4 + i * .6, 1.0 + i % 3 * .6, 0), 1.5 + i % 2 * .7)
+    camera((0, -5.6, 1.2), (0, 0, 1.1), 62); lampe((0, -3, 3), (0, 1, .5), 220, 1.5, '#ff9a4a'); garde('lave', 1.5)
+    neuf(); fond((.95, .62, .42), .8); sol('#c97f4a')
+    for n, x, y in (('western_saloon', -3.4, 9), ('western_banque', 4.2, 9.5)): charge(n, ou=(x, y, 0), perso=False, doux=0)
+    camera((0, -6, 1.5), (0, 0, 1.6), 46); lampe((-5, -5, 5), (0, 0, 0), 3., .06, '#ffb87a', 'SUN'); garde('ville', 2.)
+    neuf(); fond((.8, .7, .6), .6); sol('#8a6a4a'); g = random.Random(2)
+    for z in range(5):
+        for i in range(5): charge('caisse', ou=(-1.9 + i * .87 + (z % 2) * .2, .6 + g.uniform(-.06, .06), z * .80), rz=g.uniform(-9, 9), perso=False, doux=0)
+    camera((0, -6, 1.7), (0, 0, 1.7), 62); lampe((-3, -5, 5), (0, 0, 1), 420, 1.5); garde('caisses', 1.)
+    im = Image.new('RGB', (T, T)); d = ImageDraw.Draw(im); g = random.Random(6)
+    for y in range(T): k = y / T; d.line((0, y, T, y), fill=(int(28 + 70 * k), int(22 + 40 * k), int(66 + 80 * k)))
+    for _ in range(170): x, y, r = g.uniform(0, T), g.uniform(0, T), g.choice((1, 1, 2, 3)); d.ellipse((x - r, y - r, x + r, y + r), fill=g.choice(('#ffffff', '#ffe9b0', '#cfe3ff')))
+    d.ellipse((470, 150, 580, 260), fill='#ffe9b0', outline='#17121f', width=4); d.ellipse((500, 185, 520, 205), fill='#e8cf90'); d.ellipse((535, 215, 550, 230), fill='#e8cf90'); im.save(SORTIE + '/fond_etoiles.jpg', quality=88, subsampling=0); print('OK etoiles')
+
+
 def rond(im, t=112, bord=6):
     """une pastille cernée d'encre"""
     g = t * 4; m = Image.new('L', (g, g)); d = ImageDraw.Draw(m); d.ellipse((0, 0, g - 1, g - 1), fill=255); o = Image.new('RGBA', (g, g), '#17121f')
@@ -390,4 +429,4 @@ def avatars():
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan'): globals()[n]()
+    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds'): globals()[n]()

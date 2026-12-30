@@ -487,19 +487,6 @@ void UArcTrain::BuildFonds()
 		Fonds.Add(C); // vide si l'image manque : le numéro reste le même
 		FondPaints.Add(MID);
 	}
-	if (UMaterialInterface* Sand = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Fonds/M_Plaine.M_Plaine"), nullptr, LOAD_NoWarn | LOAD_Quiet))
-	{
-		PlainPaint = UMaterialInstanceDynamic::Create(Sand, this);
-		PlainPaint->SetScalarParameterValue(TEXT("Pres"), ArcTrain::PlainNear);
-		PlainPaint->SetScalarParameterValue(TEXT("Loin"), ArcTrain::PlainFar);
-		// un demi-disque, coupé tout droit derrière les falaises
-		const float Wide = FMath::Acos(ArcTrain::PlainFrom / ArcTrain::PlainFar);
-		Plain = AddFond(48, 6, [&](int32 U, int32 V)
-		{
-			const float A = Wide * (float(U) / 24.f - 1.f), Near = ArcTrain::PlainFrom / FMath::Cos(A), R = FMath::Lerp(Near, ArcTrain::PlainFar, float(V) / 6.f);
-			return FVector(R * FMath::Cos(A), R * FMath::Sin(A), ArcTrain::PlainZ);
-		}, PlainPaint);
-	}
 }
 
 UProceduralMeshComponent* UArcTrain::AddFond(int32 Nu, int32 Nv, TFunctionRef<FVector(int32, int32)> At, UMaterialInterface* Look)
@@ -537,21 +524,19 @@ UProceduralMeshComponent* UArcTrain::AddFond(int32 Nu, int32 Nv, TFunctionRef<FV
 
 void UArcTrain::MoveFonds(double Dist)
 {
+	const float Slide = float(ArcTrain::PlainRate * Dist); // la plaine sous l'horizon, dessinée par le ciel et reprise par toutes les brumes
+	if (SkyPaint) SkyPaint->SetScalarParameterValue(TEXT("Derive"), Slide);
+	for (UMaterialInstanceDynamic* P : LandPaints) if (P) P->SetScalarParameterValue(TEXT("Derive"), Slide);
 	if (SkyPaint) SkyPaint->SetVectorParameterValue(TEXT("Soleil"), FLinearColor(ArcTrain::SunSide - ArcTrain::SunSlide * Way, ArcTrain::SunUp, ArcTrain::SunSize, 0.f)); // il glisse un peu dans les virages, sans jamais quitter l'image
 	for (int32 i = 0; i < Fonds.Num(); ++i)
 	{
 		if (!Fonds[i] || !FondPaints[i]) continue;
 		Fonds[i]->SetRelativeLocation(FVector(0, Focus, 0));
 		FondPaints[i]->SetScalarParameterValue(TEXT("Foyer"), Focus);
+		FondPaints[i]->SetScalarParameterValue(TEXT("Derive"), Slide);
 		if (i >= ArcTrain::NumRings) FondPaints[i]->SetScalarParameterValue(TEXT("Virage"), Way);
 		FondPaints[i]->SetScalarParameterValue(TEXT("Plat"), Plat - 3.f);
 		FondPaints[i]->SetScalarParameterValue(TEXT("Glisse"), ArcTrain::FondAt(i, Dist, Focus));
-	}
-	if (Plain && PlainPaint)
-	{
-		Plain->SetRelativeLocation(FVector(0, Focus, 0));
-		PlainPaint->SetScalarParameterValue(TEXT("Foyer"), Focus);
-		PlainPaint->SetScalarParameterValue(TEXT("Glisse"), float(ArcTrain::PlainRate * Dist));
 	}
 }
 

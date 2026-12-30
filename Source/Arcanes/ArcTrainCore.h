@@ -252,11 +252,9 @@ namespace ArcTrain
 	constexpr float RingAt[NumRings] = { 200000.f, 170000.f }, RingEyeX = -1806.f, RingEyeZ = 516.f;
 	constexpr float RingZ(int I, float Z) { return RingEyeZ + (Z - RingEyeZ) * RingAt[I] / (Fonds[I].X - RingEyeX); }
 	constexpr float FondEdge = 2000.f; // dans un virage vers la vallée, la terre rejoint les panneaux : ils s'arrêtent dedans, à cette distance de la voie, au lieu de ressortir de l'autre côté du train
-	// La plaine au pied des falaises : du sable plat, cache par les panneaux pendant un combat, qui remplit le vide entre eux et les montagnes dans les plans larges
-	constexpr float PlainFrom = 9600.f, PlainZ = -2000.f, PlainNear = 9000.f, PlainFar = 48000.f; // PlainNear, PlainFar : où sa brume commence, où elle est pleine et où la plaine finit
-	constexpr float PlainRate = 0.15f;
+	constexpr float PlainRate = 0.15f; // la plaine de sable, sous l'horizon, est peinte par la matière du ciel (Art/source/ciel.py) : la part de la vitesse du train à laquelle elle recule
 	constexpr float FondStep = 600.f; // les panneaux qui se courbent sont faits de bandes de cette largeur
-	constexpr float FootHigh = -0.2f, FootLow = -4.f; // en degrés : entre les deux, le pied des montagnes se perd dans la brume ; c'est là que la terre finit
+	constexpr float FootHigh = -0.8f, FootLow = -4.5f; // en degrés : entre les deux, le pied des montagnes se perd dans la brume ; c'est là que la terre finit
 	// Le gros soleil couchant, peint dans le ciel (M_Ciel) : où il est à l'image, en degrés (à droite de l'axe de la vue, au-dessus de l'horizon), et son rayon.
 	// Il se couche derrière les montagnes : plus bas que l'horizon, parce que le train longe un plateau. FogEnd : au-delà, plus de brume, les images ont déjà la leur.
 	constexpr float SunSide = 13.f, SunUp = -1.7f, SunSize = 2.1f, SunSlide = 5.f, FogEnd = 7000.f;

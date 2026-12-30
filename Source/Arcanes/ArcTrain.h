@@ -191,11 +191,6 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> FondPaints;
 
-	/** La plaine entre les falaises et les montagnes. */
-	UPROPERTY()
-	TObjectPtr<UProceduralMeshComponent> Plain;
-	UPROPERTY()
-	TObjectPtr<UMaterialInstanceDynamic> PlainPaint;
 
 	/** Fumée, poussière, cailloux. */
 	UPROPERTY()

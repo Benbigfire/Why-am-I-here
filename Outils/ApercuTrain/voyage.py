@@ -55,7 +55,7 @@ def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, tein
         P[:, 1] += y - rigide; y = le_long(rigide); q = courbe(np.array([[0, y - 50, z], [0, y + 50, z]])); t = math.atan2(q[1, 0] - q[0, 0], q[1, 1] - q[0, 1]); P = np.stack([P[:, 0] * math.cos(t) + P[:, 1] * math.sin(t), P[:, 1] * math.cos(t) - P[:, 0] * math.sin(t), P[:, 2]], 1); P += q.mean(0) + (x, 0, 0)
     else: P = P + (x, y, z); Q_ = P; P = courbe(P) if plie else P
     k_ = np.zeros(len(P)); GARDE = None
-    if plie and VOILE[2]: k_ = voile(Q_[:, 1] - FOCUS)
+    if plie and VOILE[2]: b_, l_ = np.clip((Q_[:, 2] + 2200) / 800, 0, 1), np.clip((np.abs(Q_[:, 1] - FOCUS) - 7000) / 5500, 0, 1); k_ = np.maximum(voile(Q_[:, 1] - FOCUS), (1 - b_ * b_ * (3 - 2 * b_)) * l_ * l_ * (3 - 2 * l_)) # comme ciel.voile
     elif plie and 'LOIN' in os.environ: # avant : Unreal ne dessine pas une chose dont la place sur la voie droite est hors de l'image
         lo, hi = Q_.min(0), Q_.max(0); a_ = np.array(OEILM); D_ = np.array([[X_, Y_, Z_] for X_ in (lo[0], hi[0]) for Y_ in (lo[1], hi[1]) for Z_ in (lo[2], hi[2])]) - a_[:3]; la = math.radians(a_[3]); av = D_[:, 0] * math.cos(la) + D_[:, 1] * math.sin(la); co = D_[:, 1] * math.cos(la) - D_[:, 0] * math.sin(la); t_ = math.tan(math.radians(FOV / 2))
         if (av < 0).all() or (co > av * t_).all() or (co < -av * t_).all(): GARDE = False
@@ -146,7 +146,7 @@ if 'LOIN' in os.environ: # le plan d'ouverture, ou un œil au choix : LOIN=1 ou 
 else: cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55)
 cam.data.clip_end = 9000
 bpy.context.view_layer.update(); import ciel; T0 = -cam.matrix_world.to_3x3().col[2]; az0 = math.atan2(T0.x, T0.y); A_, E_ = np.meshgrid(np.linspace(-60, 60, 2400) + math.degrees(az0), np.linspace(-35, 45, 1600)) # le ciel : une toile courbe autour de l'œil
-px = np.ones((1600, 2400, 4), 'f'); px[..., :3] = ciel.image(np, A_, E_, CLEF[:3]); im_ = D.images.new('ciel', 2400, 1600, float_buffer=True); im_.colorspace_settings.name = 'Non-Color'; im_.pixels.foreach_set(px.ravel())
+px = np.ones((1600, 2400, 4), 'f'); OE = [cam.matrix_world.translation[k] * 100 for k in (1, 0, 2)]; DER = float(next(l for l in MES if l[0] == 'plaine')[1]); px[..., :3] = ciel.image(np, A_, E_, CLEF[:3], OE, DER); im_ = D.images.new('ciel', 2400, 1600, float_buffer=True); im_.colorspace_settings.name = 'Non-Color'; im_.pixels.foreach_set(px.ravel())
 V_, F_, U_ = [], [], []; o_ = cam.matrix_world.translation
 for j in range(41):
     for i in range(61): a_, e_ = az0 + math.radians(-60 + 2 * i), math.radians(-35 + 2 * j); V_.append((o_.x + 4500 * math.sin(a_) * math.cos(e_), o_.y + 4500 * math.cos(a_) * math.cos(e_), o_.z + 4500 * math.sin(e_)))
@@ -155,22 +155,19 @@ for k_, l_ in enumerate(mc.loops): uv.data[k_].uv = (l_.vertex_index % 61 / 60, 
 mt = D.materials.new('ciel'); mt.use_nodes = True; nn, ll = mt.node_tree.nodes, mt.node_tree.links; nn.clear(); im = nn.new('ShaderNodeTexImage'); im.image = im_; em = nn.new('ShaderNodeEmission'); so = nn.new('ShaderNodeOutputMaterial'); ll.new(im.outputs[0], em.inputs[0]); ll.new(em.outputs[0], so.inputs[0]); mc.materials.append(mt); of = D.objects.new('ciel', mc); bpy.context.collection.objects.link(of)
 of.visible_shadow = of.visible_diffuse = of.visible_glossy = False
 brume = bpy.context.scene.world
-PLAINE = [float(x) for x in next(l for l in MES if l[0] == 'plaine')[1:]]
-if VOILE[2]:
-    xs, ys = np.concatenate([np.linspace(PLAINE[0], 20000, 60), np.linspace(20400, PLAINE[2], 60)]), np.linspace(-PLAINE[2], PLAINE[2], 401); gx, gy = np.meshgrid(xs, ys, indexing='ij'); n1, n2 = gx.shape
-    mp = D.meshes.new('plaine'); mp.from_pydata(np.stack([(gy + FOCUS) / 100, gx / 100, gx * 0 + PLAINE[1] / 100], -1).reshape(-1, 3).tolist(), [], [(i * n2 + j, i * n2 + j + 1, i * n2 + n2 + j + 1, i * n2 + n2 + j) for i in range(n1 - 1) for j in range(n2 - 1) if math.hypot(xs[i], ys[j]) < PLAINE[4]])
-    f_ = np.clip((np.hypot(gx, gy) - PLAINE[3]) / (PLAINE[4] - PLAINE[3]), 0, 1); mp.attributes.new('voile', 'FLOAT', 'POINT').data.foreach_set('value', (f_ * f_ * (3 - 2 * f_)).ravel().astype('f')); yy = gy + FOCUS + PLAINE[5]
-    o1 = .5 + .25 * np.sin(gx / 1300 + 1.7 * np.sin(yy / 5200)) + .25 * np.sin(gx / 2900 - yy / 7100 + 1.3 * np.sin(yy / 3100)); cp = np.ones((n1, n2, 4), 'f'); cp[..., :3] = np.array(lin('#c9653a')[:3]) + (np.array(lin('#e58a55')[:3]) - np.array(lin('#c9653a')[:3])) * o1[..., None]
-    mp.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cp.ravel()); mt = D.materials.new('plaine'); mt.use_nodes = True; nn, ll = mt.node_tree.nodes, mt.node_tree.links; nn.clear(); em = nn.new('ShaderNodeEmission'); vc_ = nn.new('ShaderNodeVertexColor'); vc_.layer_name = 'Color'; so = nn.new('ShaderNodeOutputMaterial'); ll.new(vc_.outputs[0], em.inputs[0]); ll.new(em.outputs[0], so.inputs[0]); mp.materials.append(mt); of = D.objects.new('plaine', mp); bpy.context.collection.objects.link(of); of.visible_shadow = of.visible_diffuse = of.visible_glossy = False
 def fondre(mt, sortie_, y_max=None):
     """la brume du désert : la matière laisse voir la toile du ciel, comme ciel.voile dans le jeu"""
     nn, ll = mt.node_tree.nodes, mt.node_tree.links; so = next(n for n in nn if n.type == 'OUTPUT_MATERIAL'); geo = nn.new('ShaderNodeNewGeometry')
-    di = nn.new('ShaderNodeVectorMath'); di.operation = 'MULTIPLY'; di.inputs[1].default_value = (-1, -1, -1); ll.new(geo.outputs['Incoming'], di.inputs[0]); se = nn.new('ShaderNodeSeparateXYZ'); ll.new(di.outputs[0], se.inputs[0]); an = nn.new('ShaderNodeMath'); an.operation = 'ARCSINE'; ll.new(se.outputs[2], an.inputs[0])
-    ec = nn.new('ShaderNodeMapRange'); ec.inputs[1].default_value = math.radians(-6); ec.inputs[2].default_value = math.radians(32); ll.new(an.outputs[0], ec.inputs[0]); ra = nn.new('ShaderNodeTexImage'); H_ = 512; g = D.images.get('degrade') or D.images.new('degrade', 4, H_, float_buffer=True); g.colorspace_settings.name = 'Non-Color'; E1 = np.repeat(np.linspace(-6, 32, H_)[:, None], 4, 1); p1 = np.ones((H_, 4, 4), 'f'); p1[..., :3] = ciel.image(np, E1 * 0 + 170, E1, CLEF[:3]); g.pixels.foreach_set(p1.ravel()); ra.image = g; ra.extension = 'EXTEND'
-    co = nn.new('ShaderNodeCombineXYZ'); co.inputs[0].default_value = .5; ll.new(ec.outputs[0], co.inputs[1]); ll.new(co.outputs[0], ra.inputs[0]); em = nn.new('ShaderNodeEmission'); ll.new(ra.outputs[0], em.inputs[0]); mx = nn.new('ShaderNodeMixShader'); ll.new(sortie_(nn, ll, geo), mx.inputs[0]); a = so.inputs[0].links[0].from_socket; ll.new(a, mx.inputs[1]); ll.new(em.outputs[0], mx.inputs[2]); ll.new(mx.outputs[0], so.inputs[0])
+    if not D.images.get('sans_soleil'):
+        g = D.images.new('sans_soleil', 2400, 1600, float_buffer=True); g.colorspace_settings.name = 'Non-Color'; p1 = np.ones((1600, 2400, 4), 'f'); p1[..., :3] = ciel.image(np, A_, E_, None, OE, DER); g.pixels.foreach_set(p1.ravel())
+    # la toile, lue dans la direction du regard : -180 à 180 degrés autour de l'axe de la vue
+    M_ = lambda op, a, b=None: (lambda n: ([ll.new(v, n.inputs[k]) if hasattr(v, 'links') else setattr(n.inputs[k], 'default_value', v) for k, v in enumerate((a, b)) if v is not None], n.outputs[0])[1])((lambda n: (setattr(n, 'operation', op), n)[1])(nn.new('ShaderNodeMath')))
+    se = nn.new('ShaderNodeSeparateXYZ'); ll.new(geo.outputs['Incoming'], se.inputs[0]); dx, dy, dz = (M_('MULTIPLY', se.outputs[k], -1.) for k in range(3)); f_, d_ = M_('ADD', M_('MULTIPLY', dy, math.cos(az0)), M_('MULTIPLY', dx, math.sin(az0))), M_('SUBTRACT', M_('MULTIPLY', dx, math.cos(az0)), M_('MULTIPLY', dy, math.sin(az0)))
+    co = nn.new('ShaderNodeCombineXYZ'); ll.new(M_('ADD', M_('DIVIDE', M_('ARCTAN2', d_, f_), math.radians(120)), .5), co.inputs[0]); ll.new(M_('DIVIDE', M_('ADD', M_('ARCSINE', dz), math.radians(35)), math.radians(80)), co.inputs[1]); ra = nn.new('ShaderNodeTexImage'); ra.image = D.images['sans_soleil']; ra.extension = 'EXTEND'; ll.new(co.outputs[0], ra.inputs[0])
+    em = nn.new('ShaderNodeEmission'); ll.new(ra.outputs[0], em.inputs[0]); mx = nn.new('ShaderNodeMixShader'); ll.new(sortie_(nn, ll, geo), mx.inputs[0]); a = so.inputs[0].links[0].from_socket; ll.new(a, mx.inputs[1]); ll.new(em.outputs[0], mx.inputs[2]); ll.new(mx.outputs[0], so.inputs[0])
 def attribut(nn, ll, geo): a = nn.new('ShaderNodeAttribute'); a.attribute_name = 'voile'; return a.outputs['Fac']
 if VOILE[2]:
-    fondre(m, attribut); fondre(D.materials['plaine'], attribut)
+    fondre(m, attribut)
     for mt in D.materials:
         if not mt.name.startswith('fond'): continue
         nn, ll = mt.node_tree.nodes, mt.node_tree.links; em = next(n for n in nn if n.type == 'EMISSION') # seulement la couleur : ce qui est découpé le reste

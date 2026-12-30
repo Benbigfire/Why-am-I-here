@@ -45,7 +45,9 @@ def terrain():
     a = (np.arange(GN - 1)[:, None] * GN + np.arange(GN - 1)[None]).ravel(); F = np.concatenate([np.stack([a, a + GN, a + GN + 1], 1), np.stack([a, a + GN + 1, a + 1], 1)])
     sable, rue, creux = (np.array(lin(c)[:3]) for c in ('#94603f', '#c28c60', '#6e432f')); t = RU.ravel()[:, None]; d = np.clip((100 - RE.ravel()) / 140, 0, 1)[:, None]
     c = sable * (1 - t) + rue * t; c = c * (1 - d) + creux * d; c = np.concatenate([c, np.ones((len(c), 1))], 1); FF.append(F.ravel()); FC.append(c[F].reshape(-1, 4))
-terrain()
+CAVE = next((h for h in J['maisons'] if not h['front'] and h['etat'] == 2), None)  # sous terre : ni ville, ni soleil, des lampes (UArcOuest::Descend)
+if CAVE: J['toujours'] = []
+else: terrain()
 for r in J.get('rivieres', []):  # l'eau : un ruban plat, à sa hauteur
     P = np.array(r['ligne'], float); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; O = np.stack([-T[:, 1], T[:, 0]], 1) * (r['demi'] + 45); n = len(P)
     V = np.concatenate([P + O, P - O]); F = np.array([f for k in range(n - 1) for f in ((k, k + n, k + 1), (k + 1, k + n, k + n + 1))])
@@ -60,7 +62,7 @@ for h in J['maisons']:
     e = h['etat']; sx, sy, sz = h['s']
     if e == 2:
         for i in h['items'] + h.get('mobiles', []): pose(*i)
-    else: pose(h['front'], h['x'], h['y'], h['z'], h['yaw'], sx, sy, sz * (.06 if e == 1 else 1))
+    elif h['front']: pose(h['front'], h['x'], h['y'], h['z'], h['yaw'], sx, sy, sz * (.06 if e == 1 else 1))
 J['caisses'] = [c for c in J['caisses'] if HAUT or not any(h['etat'] == 2 and h['fermee'] >= 0 and c[0] in ('western_porte_barree', 'distillerie_porte') and math.hypot(h['x'] - c[1], h['y'] - c[2]) < 300 for h in J['maisons'])]
 for n, x, y, yaw, la in J['caisses']: k = 1 if n == 'distillerie_porte' else 1.25; pose(n, x, y, sol(x, y), yaw, k * la, k, k * (1 + (la - 1) / 2))
 for x, y, *nb in [] if 'ARC_LIBRE' in os.environ else J['camps']:  # ARC_LIBRE=1 : bandits battus, cellule ouverte
@@ -84,6 +86,8 @@ for n, x, y in J['armes']:  # à la place d'une arme trouvée : une étoile
     h = dedans(x, y)
     if not HAUT and h and h['etat'] == 2: pose('western_etoile', x, y, sol(x, y) + 60, 180)
 if not HAUT: pose('guerrier', hx, hy, sol(hx, hy), float(os.environ.get('ARC_CAP', 0)))
+if CAVE:
+    P = np.array([[hy + b * 45, hx + a * 45, 159.] for a, b in ((-100, -100), (-100, 100), (100, 100), (100, -100))], 'f'); FV.append(P / 100); FF.append(np.array([0, 2, 1, 0, 3, 2])); FC.append(np.tile(np.array([.004, .003, .004, 1.]), (6, 1)))
 if MANQUE: print('absents :', sorted(MANQUE))
 k = 0; F = []
 for v, f in zip(FV, FF): F.append(f + k); k += len(v)
@@ -92,9 +96,14 @@ me = D.meshes.new('monde'); me.vertices.add(len(V)); me.vertices.foreach_set('co
 bpy.context.collection.objects.link(D.objects.new('monde', me)); print('triangles', len(F))
 l = D.lights.new('s', 'SUN'); l.color = lin('#ffc890'); l.energy = 4.2; l.angle = .03; o = D.objects.new('s', l); bpy.context.collection.objects.link(o)
 az, el = math.radians(-52), math.radians(40); o.rotation_euler = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
+if CAVE:
+    l.energy *= .06; c_, s_ = -math.cos(math.radians(CAVE['yaw'])), -math.sin(math.radians(CAVE['yaw']))
+    for u, d in ((-.27, .6), (.27, .45)):  # les deux lampes de UArcOuest::BuildCellars
+        q_ = D.lights.new('c', 'POINT'); q_.energy = 330; q_.color = lin('#ffb46a')[:3]; q_.shadow_soft_size = .25; o = D.objects.new('c', q_); bpy.context.collection.objects.link(o)
+        o.location = ((CAVE['y'] + s_ * d * CAVE['d'] + c_ * u * CAVE['w']) / 100, (CAVE['x'] + c_ * d * CAVE['d'] - s_ * u * CAVE['w']) / 100, CAVE['z'] / 100 + 3.)
 if HAUT:
     p = math.radians(62); cam = camera((0, -130, 235), (0, -130 + 10 * math.cos(p), 235 - 10 * math.sin(p)), fov=62)
 else:
     e = [v / 100 for v in J['oeil']]; p = math.radians(J['angle']); cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55)
 cam.data.clip_end = 1200
-render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#8a7ab0', ambs=.75)
+render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#8a7ab0', ambs=.3 if CAVE else .75)

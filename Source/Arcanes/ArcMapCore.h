@@ -125,6 +125,10 @@ namespace ArcMap
 	/** Un bâtiment où l'on entre à pied, sans changer d'endroit. Door : le milieu de la façade, au sol. Yaw : où elle regarde (180 : vers la caméra).
 	    Front : le modèle vu du dehors, caché quand on est dedans, aplati quand il cache le héros. Items : l'intérieur, visible seulement quand on y est. */
 	struct FHouse { const char* Id; int Quarter; FPt Door; float Yaw, Wide, Deep, High, Z; const char* Front; float SX, SY, SZ, DoorU; int Passage = -1; std::vector<FItem> Items; };
+	/** Une cave : une pièce de Houses, sans façade, posée loin de la ville, et de la même taille que le bâtiment d'en haut (Top) : l'échelle est donc
+	    exactement sous la trappe. Id : gardé par la sauvegarde, neuf dans son quartier, comme une caisse. Trap, Foot : la trappe et le pied de l'échelle.
+	    Name : ce que dit le bandeau. Up, Down : où se tient le héros à côté de l'une et de l'autre. */
+	struct FCellar { int Id, Quarter, Top, House; FPt Trap, Foot, Up, Down; const char* Name; };
 	/** Un endroit qui a un nom : les quêtes y posent un objet, quelqu'un ou des ennemis (ArcQueteCore.h). Id : jamais changé. */
 	struct FLieu { const char* Id; const char* Name; int Quarter; FPt P; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
@@ -185,6 +189,7 @@ namespace ArcMap
 		std::vector<FNear> Near;
 		std::vector<FPassage> Passages;
 		std::vector<FHouse> Houses;    // leurs murs sont déjà dans Inner, leurs meubles dans Posts
+		std::vector<FCellar> Cellars;  // leurs pièces sont dans Houses, après tous les bâtiments
 		std::vector<float> Relief;     // hauteur du sol, un point tous les ReliefStep, ligne par ligne vers +X ; toujours positive (ArcElements)
 		std::vector<FRiver> Rivers;    // les cours d'eau, où l'on marche
 		std::vector<FWall> Gulfs;      // les ravins : personne dedans, sauf sur un pont construit
@@ -207,6 +212,11 @@ namespace ArcMap
 		float FloorAt(float X, float Y) const { return FloorAt(X, Y, 1e9f); }
 		/** Au train : le sol sous un corps qui est à la hauteur Z. L'étage d'une galerie ne compte que pour qui est dessus. */
 		float FloorAt(float X, float Y, float Z) const;
+
+		/** La cave où est ce point (sa place dans Cellars), ou -1. */
+		int CellarAt(float X, float Y) const;
+		/** Ce point vu de la ville : dans une cave, l'endroit juste au-dessus. Tout ce qui dépend de la distance au héros s'en sert. */
+		FPt Surface(float X, float Y) const;
 
 		/** Coins du sol d'une salle. */
 		std::vector<FPt> Outline(int Room) const;

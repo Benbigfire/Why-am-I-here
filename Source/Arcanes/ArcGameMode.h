@@ -166,12 +166,16 @@ private:
 	void StreamDistils(const FVector& At, bool bLeave = false);
 	/** Les cellules proches (ArcPrison.h). */
 	void StreamJails(const FVector& At, bool bLeave = false);
+	/** Les trappes proches (ArcTrappe.h). */
+	void StreamTraps(const FVector& At, bool bLeave = false);
 	void CampCleared(const ArcMap::FCamp& Camp);
 public:
 	/** Grande carte : ce pont vient d'être construit (sa place dans FMap::Passages). On y passe, et la sauvegarde le retient. */
 	void OpenWestPassage(int32 Index);
 	/** Grande carte : le héros vient d'ouvrir cette cellule (sa place dans FMap::Jails). */
 	void OpenJail(int32 Index);
+	/** Grande carte : le héros a trouvé cette trappe (sa place dans FMap::Cellars). */
+	void KeepTrap(int32 Index);
 	/** Grande carte : le héros prend la route du village. Le village mène au train, et le train ramène ici. */
 	void TakeTrail();
 private:
@@ -262,6 +266,7 @@ private:
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks
 	TMap<int32, TWeakObjectPtr<class AArcPrison>> WestJails; // par leur place dans FMap::Jails
+	TMap<int32, TWeakObjectPtr<class AArcTrappe>> WestTraps; // par leur place dans FMap::Cellars
 	TMap<int32, TWeakObjectPtr<class AArcDistillerie>> WestDistils; // par leur place dans FMap::Distils
 	TArray<FName> Heard; // aussi quand on est dans la tour
 	bool bByTrail = false;             // parti de la grande carte par la route : après le train, on y revient

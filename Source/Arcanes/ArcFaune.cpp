@@ -107,7 +107,7 @@ void UArcFaune::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompon
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (!AArcArena::IsOuest() || !Pawn) return;
-	const FVector Hero = Pawn->GetActorLocation();
+	const FVector Hero = AArcArena::Surface(Pawn->GetActorLocation());
 	const bool bFresh = FVector::Dist2D(Hero, Last) > 1500.0;
 	const float Dt = FMath::Min(DeltaTime, 0.1f);
 	Last = Hero;

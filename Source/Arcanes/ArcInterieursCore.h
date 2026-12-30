@@ -126,6 +126,39 @@ namespace ArcInterieurs
 		for (int k = 0; k < 2; ++k) for (int s = -1; s <= 1; s += 2) I.Place(ArcMap::EPlace::Priere, s * 235.f, 330.f + 200.f * k, 180, s * 120.f, 330.f + 200.f * k, 40);
 	}
 
+	// ----- Les caves (FPlanner::Under). L'échelle est à la même place que la trappe d'en haut : la laisser libre -----
+	/** Sous le saloon : la réserve du patron, et ce qu'il ne montre à personne. */
+	inline void SaloonCellar(FInside& I)
+	{
+		const float W = I.W, D = I.Deep;
+		for (int k = 0; k < 3; ++k) I.Against(WallBack, -310 + 250.f * k, "western_tonneaux_bar", 208, 110, 180);
+		I.Solid("western_caisses", 110 - W, D - 110, 20, 75, 95); I.Solid("western_tonneau", W - 80, D * 0.42f, 0, 45, 95); I.Solid("western_tonneau", W - 85, D * 0.27f, 50, 45, 95);
+		I.Put("western_tapis_rond", 120, D * 0.44f, 0); I.Solid("western_table_1", 120, D * 0.44f, 25, 108, 80); I.Against(WallLeft, D * 0.35f, "western_presentoir", 205, 62, 160);
+		I.Solid("western_caisses", 100 - W, 110, 80, 75, 95); I.Against(WallLeft, D * 0.62f, "western_applique", 0, 0, 0, 200); I.Against(WallRight, D * 0.56f, "western_applique", 0, 0, 0, 200);
+		I.Clay(30, -330, D * 0.62f, ArcPate::Bleue, ArcPate::Orange, ArcPate::Jaune); I.Crate(51, -160, 170, 1); I.Crate(52, 330, 150, 0);
+	}
+	/** Sous la banque : le vrai coffre, que les bandits n'ont pas trouvé. */
+	inline void BankCellar(FInside& I)
+	{
+		const float W = I.W, D = I.Deep;
+		for (int k = 0; k < 2; ++k) I.Solid("train_coffre_fort", W - 130 - 215.f * k, D - 110, 0, 95, 118);
+		I.Put("western_or", W - 120, D - 260, 20); I.Put("western_or", W - 235, D - 250, -30, 0.8f); I.Put("western_or", W - 90, D - 370, 70, 0.7f);
+		I.Against(WallLeft, D * 0.4f, "western_classeur", 80, 60, 125); I.Against(WallLeft, D * 0.4f + 92, "western_classeur", 80, 60, 125); I.Against(WallLeft, D * 0.4f - 92, "western_classeur", 80, 60, 125);
+		I.Solid("western_table_2", 60, D * 0.42f, 40, 108, 80); I.Solid("western_papiers", 95 - W, 110, 40, 45, 60); I.Solid("western_caisses", W - 110, 130, 90, 75, 95);
+		I.Against(WallBack, -W + 180, "western_etagere", 320, 40, 260); I.Against(WallRight, D * 0.55f, "western_applique", 0, 0, 0, 200); I.Against(WallLeft, D * 0.72f, "western_applique", 0, 0, 0, 200);
+		I.Clay(31, W - 330, D - 270, ArcPate::Jaune, ArcPate::Jaune, ArcPate::Grise); I.Crate(54, 320, 170, 2); I.Crate(55, -230, 150, 0);
+	}
+	/** Sous l'hôtel : les valises jamais réclamées, et quelqu'un y a dormi. */
+	inline void HotelCellar(FInside& I)
+	{
+		const float W = I.W, D = I.Deep;
+		I.Put("distillerie_paillasse", W - 150, D - 130, 0); I.Bar(W - 200, D - 90, W - 100, D - 90, 55, 60); I.Solid("bougies", W - 270, D - 90, 0, 40, 60);
+		I.Solid("western_bagages", 110 - W, 130, -60, 80, 95); I.Solid("western_bagages", 280 - W, 110, 10, 80, 95); I.Against(WallLeft, D * 0.42f, "western_bagages", 170, 80, 95);
+		I.Against(WallBack, 0, "western_etagere", 320, 40, 260); I.Put("western_tapis_violet", 120, D * 0.5f, 0); I.Solid("western_table_1", 40, D * 0.45f, 15, 108, 80); I.Solid("western_poele", W - 80, D * 0.45f, 90, 45, 95);
+		I.Against(WallRight, D * 0.65f, "western_applique", 0, 0, 0, 200); I.Against(WallLeft, D * 0.66f, "western_applique", 0, 0, 0, 200);
+		I.Clay(32, W - 140, 170, ArcPate::Orange, ArcPate::Bleue, ArcPate::Grise); I.Crate(57, -20, 130, 3); I.Crate(58, 190, 140, 2);
+	}
+
 	// ----- D'autres maisons -----
 	/** Une chambre : la paillasse derrière une cloison, l'horloge, les valises jamais défaites. */
 	inline void BedroomIn(FInside& I)

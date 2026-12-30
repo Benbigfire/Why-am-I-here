@@ -42,7 +42,7 @@ void AArcGameMode::StreamPate(const FVector& At, int32& Left)
 	for (int32 i = 0; i < int32(Clays.size()); ++i)
 	{
 		const ArcMap::FClay& S = Clays[i];
-		const float D = float(FVector::Dist2D(FVector(S.P.X, S.P.Y, 0.f), At));
+		const float D = float(FVector::Dist2D(AArcArena::Surface(FVector(S.P.X, S.P.Y, 0.f)), At));
 		const TWeakObjectPtr<AArcCasse>* Have = WestClay.Find(i);
 		if (Have)
 		{

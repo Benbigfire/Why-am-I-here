@@ -858,7 +858,7 @@ void AArcHUD::DrawMap(AArcHero* Me)
 		}
 	}
 
-	const FVector2D MeP = Me ? ToMap(Me->GetActorLocation()) : FVector2D(X0 + Size * 0.5f, Y0 + Size * 0.5f);
+	const FVector2D MeP = Me ? ToMap(AArcArena::Surface(Me->GetActorLocation())) : FVector2D(X0 + Size * 0.5f, Y0 + Size * 0.5f);
 
 	// le X du trésor et le chemin en pointillés
 	if (!G->bTreasureFound && !AArcArena::IsVillage() && !AArcArena::IsOuest() && AArcArena::RoomAt(AArcArena::TreasureSpot(G->Floor)) >= G->Room) // une salle quittée ne se rouvre pas

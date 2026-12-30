@@ -126,7 +126,7 @@ namespace ArcPassant
 		bool Visits(int House) const
 		{
 			const ArcMap::FHouse& H = M->Houses[size_t(House)];
-			if (H.Passage >= 0) return false;
+			if (H.Passage >= 0 || !H.Front[0]) return false; // une cave non plus
 			for (const ArcMap::FCamp& C : M->Camps) if (ArcOuest::Gap(H, C.P.X, C.P.Y) <= 0.f) return false;
 			return true;
 		}

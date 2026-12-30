@@ -57,7 +57,7 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
-	void Stream(const FVector& At, bool bNow);
+	void Stream(const FVector& Hero, bool bNow);
 	void Ask(int32 Quarter);
 	void Drop(int32 Quarter);
 	/** Pose le lot suivant : toutes les copies d'un même modèle, ou les lampes. */
@@ -67,6 +67,10 @@ private:
 	void BuildLand();
 	void BuildRivers();
 	void BuildFronts();
+	/** Les caves : un sol noir tout autour, deux lampes dans chacune. */
+	void BuildCellars();
+	/** Le héros vient de descendre dans cette cave, ou de remonter (-1). */
+	void Descend(int32 Cellar);
 	void MoveHouses(const FVector& At, float DeltaSeconds, bool bNow);
 	/** Les bandits et les caisses d'un bâtiment ne se voient qu'une fois dedans. Les habitants et les prisonniers s'en chargent eux-mêmes. */
 	void Veil();
@@ -120,6 +124,11 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Fronts;
+
+	/** Par cave : son sol noir, puis ses lampes. */
+	UPROPERTY()
+	TArray<FArcQuarterLook> Depths;
+	int32 Below = INDEX_NONE;
 
 	UPROPERTY()
 	TArray<FArcQuarterLook> Rooms;

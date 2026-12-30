@@ -73,6 +73,7 @@ UArcOuest* UArcOuest::Build(AActor* Arena)
 	O->BuildLand();
 	O->BuildRivers();
 	O->BuildFronts();
+	O->BuildCellars();
 	return O;
 }
 
@@ -185,8 +186,8 @@ void UArcOuest::BuildFronts()
 	Rooms.SetNum(Homes.Num());
 	for (const ArcMap::FHouse& H : M.Houses)
 	{
-		UStaticMesh* Mesh = UArcModel::Mesh(ANSI_TO_TCHAR(H.Front), TEXT("corps"));
-		if (!Mesh) UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele absent, %s"), ANSI_TO_TCHAR(H.Front));
+		UStaticMesh* Mesh = H.Front[0] ? UArcModel::Mesh(ANSI_TO_TCHAR(H.Front), TEXT("corps")) : nullptr; // une cave n'a pas de façade
+		if (!Mesh && H.Front[0]) UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele absent, %s"), ANSI_TO_TCHAR(H.Front));
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(GetOwner());
 		C->SetStaticMesh(Mesh);
 		C->SetMobility(EComponentMobility::Movable);
@@ -201,6 +202,69 @@ void UArcOuest::BuildFronts()
 		C->RegisterComponent();
 		Fronts.Add(C);
 	}
+}
+
+void UArcOuest::BuildCellars()
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	UMaterialInstanceDynamic* Black = UMaterialInstanceDynamic::Create(UArcModel::Clay(), this);
+	Arc::SetColor(Black, FLinearColor(0.004f, 0.003f, 0.004f), 0.f);
+	Depths.SetNum(int32(M.Cellars.size()));
+	for (int32 k = 0; k < Depths.Num(); ++k)
+	{
+		const ArcMap::FHouse& H = M.Houses[M.Cellars[k].House];
+		const ArcMap::FPt Mid = ArcOuest::At(H, 0.f, H.Deep * 0.5f);
+		// un sol étroit qui porte le héros (il n'y a pas de terrain dans ces coins de la carte), et du noir aussi loin que voit la caméra
+		for (const bool bSolid : { true, false })
+		{
+			UStaticMeshComponent* Floor = NewObject<UStaticMeshComponent>(GetOwner());
+			Floor->SetStaticMesh(Arc::Shape(TEXT("Cube")));
+			Floor->SetMobility(EComponentMobility::Movable);
+			if (bSolid)
+			{
+				Floor->SetCollisionProfileName(TEXT("BlockAll"));
+				Floor->SetCollisionObjectType(ECC_WorldStatic);
+			}
+			else Floor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Floor->SetCanEverAffectNavigation(false);
+			Floor->SetCastShadow(false);
+			Floor->SetupAttachment(this);
+			Floor->SetRelativeLocation(FVector(Mid.X, Mid.Y, H.Z - 50.f - (bSolid ? 0.f : 2.f)));
+			Floor->SetRelativeScale3D(bSolid ? FVector(26.f, 26.f, 1.f) : FVector(140.f, 140.f, 1.f));
+			Floor->SetMaterial(0, Black);
+			Floor->SetVisibility(false);
+			Floor->RegisterComponent();
+			Depths[k].Parts.Add(Floor);
+		}
+		// sans ombres, donc presque gratuites : elles restent même en éclairage allégé, la cave serait noire
+		for (const FVector2D& P : { FVector2D(-0.27, 0.6), FVector2D(0.27, 0.45) })
+		{
+			const ArcMap::FPt At = ArcOuest::At(H, float(P.X) * H.Wide, float(P.Y) * H.Deep);
+			UPointLightComponent* L = NewObject<UPointLightComponent>(GetOwner());
+			L->SetupAttachment(this);
+			L->SetMobility(EComponentMobility::Movable);
+			L->SetRelativeLocation(FVector(At.X, At.Y, H.Z + 300.f));
+			L->SetIntensityUnits(ELightUnits::Candelas);
+			L->SetIntensity(34.f);
+			L->SetAttenuationRadius(1100.f);
+			L->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f));
+			L->SetCastShadows(false);
+			L->SetSpecularScale(0.4f);
+			L->SetVisibility(false);
+			L->RegisterComponent();
+			Depths[k].Parts.Add(L);
+		}
+	}
+}
+
+void UArcOuest::Descend(int32 Cellar)
+{
+	if (Cellar == Below) return;
+	Below = Cellar;
+	for (int32 k = 0; k < Depths.Num(); ++k) for (const TObjectPtr<USceneComponent>& C : Depths[k].Parts) if (C) C->SetVisibility(k == Below);
+	for (const TObjectPtr<UProceduralMeshComponent>& C : Lands) if (C) C->SetVisibility(Below == INDEX_NONE); // on marche encore dessus, on ne le voit plus
+	for (const TObjectPtr<UInstancedStaticMeshComponent>& C : Rivers) if (C) C->SetVisibility(Below == INDEX_NONE);
+	if (AArcArena* Arena = Cast<AArcArena>(GetOwner())) Arena->SetCellar(Below != INDEX_NONE);
 }
 
 UArcOuest* UArcOuest::Get(const UWorld* W)
@@ -224,9 +288,10 @@ void UArcOuest::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompon
 	}
 }
 
-void UArcOuest::Stream(const FVector& At, bool bNow)
+void UArcOuest::Stream(const FVector& Hero, bool bNow)
 {
 	const ArcMap::FMap& M = AArcArena::Plan();
+	const FVector At = AArcArena::Surface(Hero); // dans une cave, la ville du dessus reste en place
 	if (!AArcArena::IsOuest() || Views.Num() != int32(M.Quarters.size())) return; // la carte vient de changer : cette arène va disparaître
 	const bool bJump = FVector::Dist2D(At, LastAt) > OuestJump; // téléporté : l'image attend, et c'est normal
 	LastAt = At;
@@ -276,6 +341,8 @@ void UArcOuest::MoveHouses(const FVector& At, float DeltaSeconds, bool bNow)
 	const ArcMap::FMap& M = AArcArena::Plan();
 	if (!AArcArena::IsOuest() || Homes.Num() != int32(M.Houses.size())) return;
 	const float X = float(At.X), Y = float(At.Y);
+	const ArcMap::FPt On = M.Surface(X, Y);
+	Descend(M.CellarAt(X, Y));
 
 	// ----- Qui ne doit pas être caché : le héros, et ceux qui l'attaquent -----
 	TArray<ArcMap::FSpot> Seen;
@@ -302,13 +369,17 @@ void UArcOuest::MoveHouses(const FVector& At, float DeltaSeconds, bool bNow)
 	{
 		const ArcMap::FHouse& H = M.Houses[k];
 		FHome& Home = Homes[k];
-		const float Gap = ArcOuest::Gap(H, X, Y);
+		// une cave se prépare dès qu'on est dans le bâtiment du dessus, ou tout près
+		const bool bCave = !H.Front[0];
+		int32 Top = k;
+		if (bCave) for (const ArcMap::FCellar& C : M.Cellars) if (C.House == k) Top = C.Top;
+		const float Gap = ArcOuest::Gap(M.Houses[Top], On.X, On.Y), Soon = bCave ? 500.f : ArcOuest::InsideAt;
 		if (Gap > ArcOuest::DropAt && !Home.In.bAsked && Home.Flat <= 0.f && !Home.bInside) continue;
 
 		// ----- Dedans ou dehors -----
 		const bool bInside = ArcOuest::Inside(M, H, X, Y, Home.bInside);
-		if (Gap < ArcOuest::InsideAt || bInside) { if (!Home.In.bDone) Furnish(k, bInside || bNow); }
-		else if (Gap > ArcOuest::InsideAt + 600.f && Home.In.bAsked) Empty(k);
+		if (Gap < Soon || bInside) { if (!Home.In.bDone) Furnish(k, bInside || bNow); }
+		else if (Gap > Soon + 600.f && Home.In.bAsked) Empty(k);
 		if (bInside != Home.bInside)
 		{
 			Home.bInside = bInside;
@@ -551,6 +622,7 @@ bool UArcOuest::AtTrail(const AArcHero& H)
 
 FString UArcOuest::Status(const AArcGameState& G, const FVector& Me)
 {
-	const FString Name = QuarterName(ArcOuest::QuarterAt(AArcArena::Plan(), float(Me.X), float(Me.Y)));
+	const int32 Under = AArcArena::CellarAt(Me);
+	const FString Name = Under >= 0 ? FString(UTF8_TO_TCHAR(AArcArena::Plan().Cellars[Under].Name)) : FString(QuarterName(ArcOuest::QuarterAt(AArcArena::Plan(), float(Me.X), float(Me.Y))));
 	return G.Phase == EArcPhase::Fight ? Name + TEXT("  ·  on vous a repéré") : Name;
 }

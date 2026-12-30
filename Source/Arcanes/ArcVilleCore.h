@@ -538,6 +538,10 @@ namespace ArcVille
 		Roads(P); Trails(P); Hills(P);
 		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); DigSite(P); HighLands(P); Creek(P); Farm(P); Rim(P); P.S += 5; Fill(P); // un tirage où rien ne coince (Outils/ApercuOuest, VerifPate)
 		Land(P);
+		// les caves des trois grands bâtiments : dans les coins vides de la carte, où l'on ne va que par leur trappe
+		P.Under("cave_saloon", "La cave du saloon", "saloon", 50, 548, 660, -16300, -16300, ArcInterieurs::SaloonCellar);
+		P.Under("cave_banque", "La cave de la banque", "banque", 53, -120, 655, -16300, 16300, ArcInterieurs::BankCellar);
+		P.Under("cave_hotel", "La cave de l'hôtel", "hotel", 56, -420, 655, 16300, -16300, ArcInterieurs::HotelCellar);
 		P.Ox = P.Oy = 0;
 		for (const ArcPate::FResteSpot& R : ArcPate::Restes) for (int q = 0; q < ArcOuest::Quarters; ++q) if (!std::strcmp(ArcOuest::Ids[q], R.Quarter)) M.Clays.push_back({ R.Id, q, { R.X, R.Y }, R.bBig, R.Num, { R.Balls[0], R.Balls[1], R.Balls[2] } });
 		P.Bake();

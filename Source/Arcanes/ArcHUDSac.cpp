@@ -328,8 +328,10 @@ void AArcHUD::DrawQuestGuide(const AArcHero* H)
 	if (!Q || G->Phase == EArcPhase::Fight) return; // en combat, rien de plus à lire
 
 	// ----- La flèche, posée au sol aux pieds du héros -----
-	FVector Aim;
-	if (Quests->GetAim(Aim) && FVector::Dist2D(Aim, At) > ArcQuete::NearZone)
+	FVector Aim = FVector::ZeroVector;
+	const bool bAim = Quests->GetAim(Aim);
+	Aim += At - AArcArena::Surface(At); // d'une cave, la même direction que d'au-dessus
+	if (bAim && FVector::Dist2D(Aim, At) > ArcQuete::NearZone)
 	{
 		const FVector Dir = (Aim - At).GetSafeNormal2D(), Side(-Dir.Y, Dir.X, 0.f), Feet(At.X, At.Y, H->GetFeetZ() + 6.f);
 		const float A = FMath::Clamp((float(FVector::Dist2D(Aim, At)) - ArcQuete::NearZone) / 400.f, 0.f, 1.f), Beat = 8.f * FMath::Sin(float(GetWorld()->GetTimeSeconds()) * 3.f);

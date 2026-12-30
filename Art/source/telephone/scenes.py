@@ -480,6 +480,55 @@ def piste_carcasse():
     camera((.25, -3.0, 1.75), (.12, 1.5, 1.02), 32); lampe((-5, -6, 8), (0, 0, 0), 3.4, .06, '#ffe2b8', 'SUN'); photo('piste_carcasse')
 
 
+# ------------------------------------------------------------------ « Les Aventuriers 5 », le film que tout le monde a vu dans notre univers : aucun nom, aucun costume, aucune image d'un vrai film
+def arme(nom, ou, rot=(0, 0, 0), ech=1., part='arme'):
+    """seulement l'arme d'un personnage, centrée sur ou"""
+    O = charge(nom, doux=0); a = O[part]; M = a.matrix_world.copy()
+    for k, o in O.items():
+        if k != 'racine' and o.type == 'MESH' and o is not a: o.hide_render = True
+    c = M @ (sum((Vector(q) for q in a.bound_box), Vector()) / 8); a.parent = None
+    R = Matrix.Rotation(math.radians(rot[2]), 4, 'Z') @ Matrix.Rotation(math.radians(rot[1]), 4, 'Y') @ Matrix.Rotation(math.radians(rot[0]), 4, 'X')
+    a.matrix_world = Matrix.Translation(ou) @ R @ Matrix.Scale(ech, 4) @ Matrix.Translation(-c) @ M
+
+
+def film_affiche():
+    """l'affiche du film : beaucoup trop de héros"""
+    neuf(); fond((.45, .5, .95), .6); boite((0, 9, 4), (40, .2, 24), mat('#33306e', 1., .35), biseau=0); boule((0, 8, 3.6), (3.0, .2, 3.0), mat('#ff9d3c', 1., 1.3))
+    G = random.Random(4); V = ('blonde', 'violet', 'ancien', 'os', 'rouge', 'brune', 'heros')
+    L = [(n, x, y, z) for z, y, r in ((0, 0, ('archer', 'guerrier', 'mage', 'clerc')), (.75, 1.1, ('pistolero', 'musicien', 'chevalier', 'necromancien', 'sherif')), (1.5, 2.2, ('citoyen_cuisinier', 'bandit_dynamite', 'citoyen_fermier', 'citoyenne_poule', 'citoyen_mineur', 'citoyenne_mamie'))) for x, n in zip([(i - (len(r) - 1) / 2) * (1.02 - .04 * z) for i in range(len(r))], r)]
+    for i, (n, x, y, z) in enumerate(L): gars(n, V[i % 7], ou=(x, y, z), rz=-x * 11, tete=(0, G.uniform(-6, 6), 0), cou=.84, mine='content' if i % 3 == 0 else 'neutre', doux=0)
+    camera((0, -7.5, 1.6), (0, 0, 1.55), 58); lampe((-4, -6, 6), (0, 0, 1.4), 620, 2., '#ffe2c0'); lampe((4, 5, 6), (0, 0, 2), 500, 2., '#ff9d5a')
+    photo('film_affiche', lambda im: [ecrit(im, 'LES AVENTURIERS 5', 320, 498, 58, '#ffd85a'), ecrit(im, 'LA FIN DE LA FIN', 320, 553, 44), ecrit(im, 'avec tout le monde, et 47 autres', 320, 602, 25)])
+
+
+def film_armes():
+    """le chouchou du réalisateur a pris toutes les armes"""
+    neuf(); fond((.7, .75, 1.), .7); sol('#5a5f8c'); boite((0, 5, 3), (30, .2, 14), mat('#7c84b8', .95), biseau=0)
+    gars('guerrier', 'heros', ou=(0, 0, 0), tete=(0, 0, 0), cou=.86, taille=1.05, mine='content')
+    for n, ou, rot, e, q in (('mage', (-.72, -.18, 1.15), (0, -28, 0), 1., 'arme'), ('archer', (.80, -.15, 1.25), (0, 20, 0), 1., 'arme'), ('clerc', (-.98, .05, .85), (0, -52, 0), 1., 'arme'), ('ogre', (.98, .15, .95), (0, 48, 0), .75, 'arme'), ('chevalier', (-.45, .32, 1.75), (0, -18, 0), 1., 'arme'), ('musicien', (.42, .32, 1.72), (0, 150, 0), 1., 'arme'), ('necromancien', (.1, -.48, .55), (0, 0, 10), .9, 'arme'), ('guerrier', (-.55, -.42, .60), (0, 0, 0), .9, 'bouclier'), ('pistolero', (.52, -.45, .72), (0, 0, 0), 1.2, 'arme')): arme(n, ou, rot, e, q)
+    for c, v, x, y, rz in (('archer', 'blonde', -1.85, .5, 30), ('citoyen_mineur', 'ancien', 1.85, .5, -30), ('clerc', 'os', -1.75, 2.2, 30), ('sherif', 'violet', 1.85, 2.2, -30)): gars(c, v, ou=(x, y, 0), rz=rz, tete=(8, 0, 0), cou=.84, doux=0, cache=('arme', 'bouclier'))
+    camera((0, -7.0, 1.6), (0, 0, 1.12), 56); lampe((-4, -6, 7), (0, 0, .8), 3., .08, '#fff0dc', 'SUN')
+    photo('film_armes', lambda im: [ecrit(im, 'LE PRÉFÉRÉ DU RÉALISATEUR', 320, 42, 38), ecrit(im, 'LES 60 AUTRES HÉROS', 320, 596, 44)])
+
+
+def film_salle():
+    """au cinéma : lui, il a reconnu quelqu'un ; elle, non"""
+    neuf(); fond((.25, .3, .65), .35); boite((0, 9, 3), (30, .2, 14), mat('#1d1836', .95), biseau=0); siege = mat('#a8322c', .9)
+    def rang(y, z, X):
+        for x in X: boite((x, y + .30, z + .75), (.86, .22, 1.05), siege, biseau=.10); boite((x, y - .05, z + .22), (.86, .7, .24), siege, biseau=.08)
+    rang(0, 0, (-1.35, -.45, .45, 1.35)); rang(1.6, .55, (-1.8, -.9, 0, .9, 1.8)); rang(3.2, 1.1, (-2.25, -1.35, -.45, .45, 1.35, 2.25))
+    for i, (n, v, x, y, z) in enumerate((('citoyen_fermier', 'ancien', -1.8, 1.45, .75), ('sherif', 'rouge', -.9, 1.45, .75), ('citoyenne_mamie', 'brune', .05, 1.45, .75), ('citoyen_mineur', 'violet', 1.8, 1.45, .75), ('bandit_fusil', 'os', -1.35, 3.05, 1.3), ('mage', 'heros', .45, 3.05, 1.3), ('clerc', 'blonde', 1.35, 3.05, 1.3))): gars(n, v, ou=(x, y, z), cou=.84, doux=0, mine='content' if i % 2 else 'neutre', cache=('arme',))
+    gars('citoyen_dandy', 'plant', ou=(-.45, -.1, .34), tete=(-8, 0, 6), cou=.86, taille=1.06, mine='content', cache=('bras_g', 'bras_d', 'main_g', 'main_d'))
+    gars('citoyenne_vachere', 'brune', ou=(.52, -.1, .30), rz=12, tete=(2, 0, 28), cou=.84, mine='neutre')
+    peau, manche = mat('#6fae5a', .7), mat('#3c3350', .8)
+    for k, dx in ((-1, -.12), (1, .02)): tube([(-.45 + k * .30, -.05, 1.12), (-.45 + k * .52, -.2, 1.35), (-.45 + k * .46 + dx, -.28, 1.98)], .09, manche, perso=True); boule((-.45 + k * .46 + dx, -.30, 2.08), (.13, .11, .14), peau, perso=True)
+    g = random.Random(2); mais = mat('#fff0b8', .8)
+    tour([(0, 0), (.17, 0), (.23, .42), (.20, .42), (0, .38)], mat('#e9e2d2', .8), c=(.05, -.62, .72), rot=(14, -38, 0)); tour([(.200, .14), (.216, .28)], mat('#c93a2e', .8), c=(.05, -.62, .72), rot=(14, -38, 0))
+    for _ in range(46): boule((g.gauss(-.05, .55), -.6 + g.gauss(0, .15), 1.25 + abs(g.gauss(0, .5))), g.uniform(.035, .055), mais, seg=12)
+    camera((0, -5.2, 1.75), (0, 0, 1.35), 62); lampe((0, -7, 4), (0, 0, 1.2), 520, 3., '#a9c4ff'); lampe((-3, -3, 1), (0, 0, 1), 60, 1., '#ffcf9a')
+    photo('film_salle', lambda im: [ecrit(im, "C'EST LUIIII !!!", 200, 44, 54, '#ffd85a'), ecrit(im, "c'est qui, lui ?", 480, 596, 36)])
+
+
 def rond(im, t=112, bord=6):
     """une pastille cernée d'encre"""
     g = t * 4; m = Image.new('L', (g, g)); d = ImageDraw.Draw(m); d.ellipse((0, 0, g - 1, g - 1), fill=255); o = Image.new('RGBA', (g, g), '#17121f')
@@ -494,4 +543,4 @@ def avatars():
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds', 'noir', 'piste_eolienne', 'piste_job', 'piste_carcasse'): globals()[n]()
+    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds', 'noir', 'piste_eolienne', 'piste_job', 'piste_carcasse', 'film_affiche', 'film_armes', 'film_salle'): globals()[n]()

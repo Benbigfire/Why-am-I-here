@@ -86,7 +86,9 @@ enum class EArcForm : uint8
 	Echo,        // rejoue le dernier sort d'un allié, en plus faible
 	Hook,        // harpon : ramène un ennemi, ou tire le lanceur vers un boss
 	Stance,      // quelques secondes où le lanceur se bat autrement (représailles, arme bénie)
-	Spirit       // petit compagnon qui suit le lanceur, soigne et tire tout seul
+	Spirit,      // petit compagnon qui suit le lanceur, soigne et tire tout seul
+	Bomb,        // bâton de dynamite lancé au réticule (ArcPetard)
+	Noon         // une balle pour chaque ennemi visible autour de soi
 };
 
 UENUM()

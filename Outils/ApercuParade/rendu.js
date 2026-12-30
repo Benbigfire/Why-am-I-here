@@ -20,7 +20,7 @@ const I={t:new T.Vector3(),q:new T.Quaternion(),s:new T.Vector3(1,1,1)};
 function pose(m,f,names){ const R=delta(f.p[0]); m.root.position.set(-f.y*.01,0,f.x*.01); m.root.rotation.y=-f.w*Math.PI/180;
   for(const e of m.P){ let i=names.indexOf(e.name); if(i<0&&e.name.startsWith('visage_'))i=names.indexOf('visage'); const d=i>=0?delta(f.p[i]):I,p=e.par||R;
     e.s.copy(p.s).multiply(d.s); e.q.copy(p.q).multiply(d.q); e.t.copy(e.rest).add(d.t).multiply(p.s).applyQuaternion(p.q).add(p.t);
-    if(e.name.startsWith('visage_'))e.o.visible=e.name===(f.f.startsWith('visage_')?f.f:'visage_'+f.f); e.o.matrix.compose(e.t,e.q,e.s); } }
+    if(e.name.startsWith('visage_'))e.o.visible=e.name===(f.f.startsWith('visage_')?f.f:'visage_'+f.f); if(f.h&&!e.name.startsWith('visage_'))e.o.visible=!f.h.includes(e.name); e.o.matrix.compose(e.t,e.q,e.s); } }
 const fl=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshStandardMaterial({color:'#39454a',roughness:.9,normalMap:nm})); fl.rotation.x=-Math.PI/2; fl.receiveShadow=true; {const uv=fl.geometry.attributes.uv; for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*40,uv.getY(i)*40);} S.add(fl);
 const a=new T.DirectionalLight('#ffd0a0',2.6); a.position.set(-3,7,3); a.castShadow=true; a.shadow.mapSize.set(2048,2048); Object.assign(a.shadow.camera,{left:-9,right:9,top:9,bottom:-9,far:30}); a.shadow.bias=-.002; a.shadow.normalBias=.03; S.add(a);
 const b=new T.DirectionalLight('#5aa0e0',2.2); b.position.set(4,4,-4); S.add(b,new T.HemisphereLight('#7fa6c0','#2a2018',1.1));

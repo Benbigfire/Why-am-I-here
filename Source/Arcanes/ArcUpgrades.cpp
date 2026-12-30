@@ -356,6 +356,61 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Radius = 500; A.Push = 0; LeaveFire(A, 420, 5, 14); }));
 	}
 
+	void AddGunslinger(TArray<FArcUpgradeDef>& O)
+	{
+		// L'attaque de base a aussi ses améliorations. Elles se lisent sur le revolver ; ArcPistolero.cpp en tire le tromblon.
+		O.Add(Better(TEXT("revolver"), TEXT("gros_barillet"), TEXT("Gros barillet"), TEXT("Trois balles de plus dans le revolver avant de recharger."),
+			[](FArcAbility& A) { A.Perk.Mag = 3; }));
+		O.Add(After(TEXT("gros_barillet"), Better(TEXT("revolver"), TEXT("triple_canon"), TEXT("Triple canon"), TEXT("Le tromblon tire un coup de plus, et sa gerbe est plus large."),
+			[](FArcAbility& A) { A.Perk.Blasts = 1; })));
+		O.Add(Variant(TEXT("revolver"), TEXT("akimbo"), TEXT("Akimbo"), TEXT("Un revolver dans chaque main : tu tires plus vite, et sur deux ennemis à la fois."),
+			[](FArcAbility& A) { A.Perk.bAkimbo = true; A.Damage *= 0.6f; A.Cooldown *= 0.8f; }));
+
+		O.Add(Better(TEXT("dynamite"), TEXT("eclats"), TEXT("Petits bâtons"), TEXT("L'explosion lance cinq petits bâtons, qui sautent à leur tour."),
+			[](FArcAbility& A) { A.Perk.Split = 5; }));
+		O.Add(After(TEXT("eclats"), Better(TEXT("dynamite"), TEXT("collante"), TEXT("Dynamite collante"), TEXT("Elle colle à l'ennemi touché, frappe plus fort et l'étourdit."),
+			[](FArcAbility& A) { A.Perk.bStick = true; A.Damage *= 1.3f; A.Stun = 1; })));
+		O.Add(Variant(TEXT("dynamite"), TEXT("detonateur"), TEXT("Détonateur"), TEXT("Elle attend par terre. Appuie encore pour la faire sauter, bien plus fort."),
+			[](FArcAbility& A) { A.Perk.bRemote = true; A.Damage *= 1.6f; A.Radius *= 1.2f; }));
+		O.Add(Variant(TEXT("dynamite"), TEXT("dynamite_ardente"), TEXT("Dynamite ardente"), TEXT("Elle brûle les ennemis et met le feu au sol, mais éclate moins loin."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Radius *= 0.85f; LeaveFire(A, 380, 5, 14); }));
+
+		O.Add(Better(TEXT("barillet"), TEXT("dix_coups"), TEXT("Dix coups"), TEXT("Quatre balles de plus partent dans la même rafale."),
+			[](FArcAbility& A) { A.Count += 4; }));
+		O.Add(After(TEXT("dix_coups"), Better(TEXT("barillet"), TEXT("balles_percantes"), TEXT("Balles perçantes"), TEXT("Chaque balle traverse les ennemis et touche ceux de derrière."),
+			[](FArcAbility& A) { A.bPierce = true; })));
+		O.Add(Variant(TEXT("barillet"), TEXT("balles_ardentes"), TEXT("Balles ardentes"), TEXT("Chaque balle met le feu à l'ennemi, mais frappe un peu moins fort."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Damage *= 0.8f; }));
+
+		O.Add(Better(TEXT("lasso"), TEXT("grand_lasso"), TEXT("Grand lasso"), TEXT("Il attrape jusqu'à trois ennemis d'un coup."),
+			[](FArcAbility& A) { A.Count = 3; }));
+		O.Add(After(TEXT("grand_lasso"), Better(TEXT("lasso"), TEXT("noeud_serre"), TEXT("Nœud serré"), TEXT("Les ennemis attrapés restent ficelés bien plus longtemps."),
+			[](FArcAbility& A) { A.Stun += 1.2f; })));
+		O.Add(Variant(TEXT("lasso"), TEXT("rodeo"), TEXT("Rodéo"), TEXT("C'est toi qui files au bout de la corde, jusqu'à l'ennemi."),
+			[](FArcAbility& A) { A.Perk.bZip = true; }));
+
+		O.Add(Better(TEXT("recul"), TEXT("double_canon"), TEXT("Double canon"), TEXT("Le coup porte plus loin et frappe bien plus fort."),
+			[](FArcAbility& A) { A.Range = 820; A.Damage *= 1.4f; }));
+		O.Add(After(TEXT("double_canon"), Better(TEXT("recul"), TEXT("recul_charge"), TEXT("Rechargé en vol"), TEXT("Pendant le recul, tes deux armes se rechargent d'un coup."),
+			[](FArcAbility& A) { A.Perk.bReload = true; })));
+		O.Add(Variant(TEXT("recul"), TEXT("tir_au_sol"), TEXT("Tir au sol"), TEXT("Tu tires par terre : l'onde frappe tout autour, et tu restes sur place."),
+			[](FArcAbility& A) { A.AngleDeg = 360; A.Range = 440; A.Perk.Recoil = 0; A.Stun = 0.6f; }));
+
+		O.Add(Better(TEXT("ricochet"), TEXT("billard"), TEXT("Billard"), TEXT("La balle rebondit sur trois ennemis de plus."),
+			[](FArcAbility& A) { A.Bounces += 3; }));
+		O.Add(After(TEXT("billard"), Better(TEXT("ricochet"), TEXT("encore_une"), TEXT("Encore une !"), TEXT("Si la balle tue un ennemi, le sort est prêt aussitôt."),
+			[](FArcAbility& A) { A.Perk.bKillReady = true; })));
+		O.Add(Variant(TEXT("ricochet"), TEXT("balle_givre"), TEXT("Balle de givre"), TEXT("Chaque ennemi touché est glacé, puis gelé au deuxième coup."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Cold); A.Damage *= 0.85f; }));
+
+		O.Add(Better(TEXT("midi_pile"), TEXT("deuxieme_coup"), TEXT("Midi une"), TEXT("Une deuxième volée part juste après la première."),
+			[](FArcAbility& A) { A.Hits = 2; }));
+		O.Add(After(TEXT("deuxieme_coup"), Better(TEXT("midi_pile"), TEXT("pas_de_quartier"), TEXT("Pas de quartier"), TEXT("Chaque ennemi tué par ce sort te rend de la vie."),
+			[](FArcAbility& A) { A.Perk.KillLife = 0.06f; })));
+		O.Add(Variant(TEXT("midi_pile"), TEXT("duel"), TEXT("Le duel"), TEXT("Une seule balle, pour l'ennemi le plus solide, mais trois fois plus forte."),
+			[](FArcAbility& A) { A.Perk.bDuel = true; A.Damage *= 3; }));
+	}
+
 	void AddCommon(TArray<FArcUpgradeDef>& O)
 	{
 		O.Add(Better(TEXT("glas"), TEXT("double_glas"), TEXT("Double glas"), TEXT("L'onde part deux fois : la deuxième gèle."),
@@ -376,6 +431,7 @@ namespace ArcUpgrades
 		else if (ClassId == TEXT("archer")) ArcUpgradeTable::AddArcher(O);
 		else if (ClassId == TEXT("necromancien")) ArcUpgradeTable::AddNecromancer(O);
 		else if (ClassId == TEXT("musicien")) ArcUpgradeTable::AddMusician(O);
+		else if (ClassId == TEXT("pistolero")) ArcUpgradeTable::AddGunslinger(O);
 		ArcUpgradeTable::AddCommon(O);
 		return O;
 	}
@@ -446,10 +502,11 @@ namespace ArcUpgrades
 		};
 
 		// 1. une seule carte qui change la façon de jouer : variante, sort à échanger, amélioration ou élément
-		TArray<FName> Better, Variants;
+		TArray<FName> Better, Variants, Hands = Spells;
+		Hands.Add(C.Abilities[0].Id); // le pistolero améliore aussi son attaque de base
 		for (const FArcUpgradeDef& U : C.Upgrades)
 		{
-			if (CanOffer(U, C.Upgrades, Spells, Owned, bCoop)) (U.bVariant ? Variants : Better).Add(U.Id);
+			if (CanOffer(U, C.Upgrades, Hands, Owned, bCoop)) (U.bVariant ? Variants : Better).Add(U.Id);
 		}
 		const float Dice = FMath::FRand();
 		if (Dice < 0.35f && Variants.Num() > 0) Out.Add(Take(Variants));

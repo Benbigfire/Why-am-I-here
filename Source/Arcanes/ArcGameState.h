@@ -107,6 +107,10 @@ public:
 	UPROPERTY(Replicated)
 	uint8 ChoiceSeconds = 0;
 
+	/** Classes débloquées par l'hôte (ArcDeblocage). */
+	UPROPERTY(Replicated)
+	TArray<FName> OpenClasses;
+
 	/** Reconstruit le décor pour l'étage courant (serveur : appelé par le mode de jeu ; clients : à la réplication). */
 	void RebuildArena(bool bAnew = false); // bAnew : même si c'est déjà cet étage (caisses et décor remis à neuf)
 

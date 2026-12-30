@@ -1,11 +1,12 @@
 // La compétence de classe dans l'interface, un losange et sa touche : le bouclier du guerrier, qui s'éclaire quand il est levé,
-// ou l'autre mode de la guitare du musicien.
+// l'autre mode de la guitare du musicien, ou l'autre arme du pistolero et ses balles.
 #include "ArcHUD.h"
 #include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcMusic.h"
 #include "ArcNecro.h"
 #include "ArcPad.h"
+#include "ArcPistolero.h"
 #include "ArcPlayerController.h"
 
 void AArcHUD::DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPad, float KeyDy, float KeyScale)
@@ -31,6 +32,27 @@ void AArcHUD::DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPa
 		Base.A = 1.f;
 		Piece(TEXT("losange"), Cx - R, Cy - R, 2 * R, 2 * R, Base);
 		Icon(FName(*(TEXT("T_Sort_") + H->GetMusic()->OtherMode().Id.ToString())), Cx, Cy, R * 1.3f, Tone);
+		Key(KeyName, Cx, Cy + KeyDy, KeyScale);
+		return;
+	}
+	if (const UArcPistolero* G = H->GetPistolero(); G->CanUse())
+	{
+		// l'autre arme et ce qu'il y a dedans ; au-dessus, les balles de celle qu'il tient
+		const FLinearColor Fire(1.f, 0.5f, 0.1f), Brass(1.f, 0.82f, 0.4f);
+		const int32 Left = G->Loaded(false), Mag = G->MagSize(false), Other = G->Loaded(true);
+		const float Beat = Left == 0 && Other > 0 ? 0.5f + 0.5f * FMath::Sin(float(FPlatformTime::Seconds()) * 12.f) : 0.f; // vide : change d'arme !
+		FLinearColor Back = FMath::Lerp(Fire * (Other > 0 ? 0.35f : 0.12f), Brass, 0.6f * Beat);
+		Back.A = 1.f;
+		const float Big = R * (1.f + 0.1f * Beat);
+		Piece(TEXT("losange"), Cx - Big, Cy - Big, 2 * Big, 2 * Big, Back);
+		Icon(FName(*(TEXT("T_Sort_") + G->OtherId().ToString())), Cx, Cy, Big * 1.35f, Fire, Other > 0 ? 1.f : 0.45f);
+		const float Dot = R * 0.2f, Step = FMath::Min(Dot * 1.35f, 2.6f * R / FMath::Max(1, Mag));
+		for (int32 i = 0; i < Mag; ++i)
+		{
+			FLinearColor Tone = i < Left ? Brass : FLinearColor(0.12f, 0.1f, 0.09f);
+			Tone.A = 1.f;
+			Piece(TEXT("losange"), Cx + (i - (Mag - 1) * 0.5f) * Step - Dot, Cy - R * 1.35f - Dot, 2 * Dot, 2 * Dot, Tone);
+		}
 		Key(KeyName, Cx, Cy + KeyDy, KeyScale);
 		return;
 	}

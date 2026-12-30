@@ -312,6 +312,8 @@ namespace ArcVoix
 			{ TEXT("tir"), TEXT("arc") }, { TEXT("givre"), TEXT("givre") }, { TEXT("explosive"), TEXT("arc") }, { TEXT("huile"), TEXT("huile") }, { TEXT("pluie"), TEXT("pluie_fleches") },
 			{ TEXT("drain"), TEXT("drain") }, { TEXT("relever"), TEXT("relever") }, { TEXT("lance_sang"), TEXT("sang") }, { TEXT("mare_sang"), TEXT("sang") }, { TEXT("sacrifice"), TEXT("sacrifice") },
 			{ TEXT("morsure"), TEXT("morsure") }, { TEXT("vol_livre"), TEXT("livre_vol") }, { TEXT("festin"), TEXT("festin") },
+			{ TEXT("revolver"), TEXT("revolver") }, { TEXT("akimbo"), TEXT("revolver") }, { TEXT("barillet"), TEXT("revolver") }, { TEXT("ricochet"), TEXT("revolver") }, { TEXT("midi_pile"), TEXT("tromblon") },
+			{ TEXT("tromblon"), TEXT("tromblon") }, { TEXT("recul"), TEXT("tromblon") }, { TEXT("dynamite"), TEXT("lance_lourd") }, { TEXT("lasso"), TEXT("lance_lourd") },
 			{ TEXT("tentacules"), TEXT("tentacule_sort") }, { TEXT("souffle"), TEXT("dragon_feu") }, { TEXT("glas"), TEXT("givre") }, { TEXT("tonnerre"), nullptr }, // les éclairs font déjà leur bruit (MulticastBeam)
 		};
 		for (const FSpell& S : Spells)

@@ -529,6 +529,52 @@ def film_salle():
     photo('film_salle', lambda im: [ecrit(im, "C'EST LUIIII !!!", 200, 44, 54, '#ffd85a'), ecrit(im, "c'est qui, lui ?", 480, 596, 36)])
 
 
+def film_mondes():
+    """le début du film : deux mondes se rentrent dedans, et trois gars s'obstinent quand même"""
+    neuf(); fond((1., .55, .42), .7); boite((0, 12, -.1), (120, 60, .2), mat('#c98a56', .95), biseau=0); boite((0, 44, 6), (120, .2, 90), mat('#e8664a', 1., .55), biseau=0); boule((-1, 42, 6), (17, .2, 5.5), mat('#ffd27a', 1., 1.2))
+    for n, x, y, a in (('western_maison', -6.2, 21, 14), ('western_eglise', 6.4, 24, -12)): charge(n, ou=(x, y, 0), rz=a, perso=False, doux=0)
+    with Groupe() as G:                                    # l'autre monde, à l'envers
+        boite((0, 0, -.6), (60, 16, 1.2), mat('#5f8f58', .95), biseau=0)
+        for n, x, y, a in (('western_saloon', -4.6, -.5, 10), ('western_hotel', 4.4, .5, -8), ('western_chateau_eau', .2, .5, 0)): charge(n, ou=(x, y, 0), rz=a, perso=False, doux=0)
+    G.placer((0, 26, 13.4), (180, 6, 0), 1.)
+    g = random.Random(5)
+    for _ in range(26): e = g.uniform(.12, .42); boite((g.uniform(-5, 5), g.uniform(5, 10), g.uniform(2.2, 6)), (e, e * .8, e * .9), mat(g.choice(('#8a5530', '#5f8f58', '#c98a56')), .9), biseau=.03, rot=tuple(g.uniform(0, 90) for _ in range(3)))
+    fer, noir, corde = mat('#b9bfc9', .35, metal=.7), mat('#2b2338', .5), mat('#caa468', .9)
+    gars('citoyen_cuisinier', 'ancien', ou=(-1.25, .1, 0), rz=24, tete=(4, 0, 12), cou=.84, cache=('arme',))
+    for k in (-1, 1):                                      # des fourchettes entre les doigts
+        for j in range(3): tube([(-1.25 + k * .50 + .05 * j, -.38, .60 + .05 * j), (-1.25 + k * .56 + .09 * j, -.62, .92 + .03 * j)], .022, fer); [tube([(-1.25 + k * .56 + .09 * j + t, -.62, .92 + .03 * j), (-1.25 + k * .57 + .09 * j + t, -.66, 1.04 + .03 * j)], .008, fer) for t in (-.025, 0, .025)]
+    gars('bandit_revolver', 'rouge', ou=(-.15, .75, 0), rz=6, tete=(0, 8, 8), cou=.84, mine='content', cache=('arme',))
+    boule((-.12, .02, .62), .30, noir); tube([(-.12, .02, .9), (-.05, .0, 1.06), (.05, .0, 1.08)], .025, corde); boule((.07, 0, 1.10), .07, mat('#ffb02e', .5, 5.))
+    with Groupe() as H: gars('citoyen_mineur', 'violet', ou=(0, 0, 0), cou=.86, taille=1.05, mine='neutre', cache=('arme',))
+    H.placer((1.35, .1, 2.55), (0, 180, 18), 1.); tube([(1.35, .1, 2.45), (1.42, .2, 4.0), (1.3, .5, 7)], .035, corde)
+    camera((0, -6.4, 1.55), (0, 0, 1.45), 54); lampe((-5, -7, 7), (0, 0, 1), 3.2, .06, '#ffdcb8', 'SUN')
+    photo('film_mondes', lambda im: [ecrit(im, "TASSE-TOI,\nLE JEUNE.", 130, 560, 40), ecrit(im, "J'AI 51 ANS.", 505, 590, 40)])
+
+
+def film_masque():
+    """dans le vaisseau : il a un seau sur la tête, et le héros est certain de l'avoir déjà vu quelque part"""
+    neuf(); fond((.35, .45, .8), .45); fer, clair, vitre = mat('#59607a', .6), mat('#8d95ad', .5), mat('#0e1030', .4, .2); sol('#474d66'); boite((0, 3.2, 2), (14, .2, 7), fer, biseau=0)
+    g = random.Random(8)
+    for x in (-1.75, 0, 1.75):
+        tour([(.62, 0), (.74, .02), (.74, .10), (.62, .12)], clair, c=(x, 3.08, 2.0), rot=(90, 0, 0)); boule((x, 3.05, 2.0), (.63, .02, .63), vitre)
+        for _ in range(16):
+            a, q = g.uniform(0, 6.3), .58 * g.random() ** .5; boule((x + q * math.cos(a), 3.0, 2.0 + q * math.sin(a)), g.uniform(.008, .02), mat('#fff4d0', .5, 6.), seg=8)
+    for x in range(-6, 7): boule((x * .55, 3.05, .95), .045, clair, seg=12)
+    boite((0, 2.6, .35), (9, .9, .7), clair, biseau=.08)
+    for i in range(18): boule((-2.6 + i * .31, 2.2, .78), .05, mat(g.choice(('#ff5a4a', '#ffd23e', '#5ad48a', '#5aa7f0')), .4, 2.5), seg=12)
+    gars('mage', 'heros', ou=(.78, .0, 0), rz=-14, tete=(0, 0, -10), cou=.86, taille=1.06, mine='neutre', cache=('arme',))
+    gars('guerrier', 'heros', ou=(-.72, -.05, 0), rz=36, tete=(8, 0, 26), cou=.86, taille=1.04, mine='neutre', cache=('arme', 'bouclier'))
+    # le seau : relevé juste assez pour voir le nez, la moustache et la langue
+    seau = mat('#a9afbb', .35, metal=.6); c, r = (.79, -.03, 1.40), (-10, 6, 0)
+    with Groupe() as G:
+        tour([(.50, 0), (.53, .0), (.53, .04), (.505, .05), (.43, .62), (0, .62)], seau); tour([(.475, .30), (.492, .30), (.485, .35), (.468, .35)], mat('#7b8190', .4, metal=.6))
+        for k in (-1, 1): boule((k * .17, -.462, .20), (.085, .05, .055), mat('#17121f', .9))
+        tube([(-.52, 0, .06), (-.62, -.12, -.18), (-.3, -.62, -.38), (.3, -.62, -.38), (.62, -.12, -.18), (.52, 0, .06)], .016, mat('#7b8190', .4, metal=.6))
+    G.placer(c, r, 1.)
+    camera((.08, -4.6, 1.5), (.08, 0, 1.22), 62); lampe((-3, -5, 5), (0, 0, 1.1), 420, 1.6, '#dfe6ff'); lampe((3, -3, 1), (0, 0, 1), 60, 1., '#ffb98a')
+    photo('film_masque', lambda im: [ecrit(im, "TU ME RAPPELLES\nQUELQU'UN...", 205, 62, 42), ecrit(im, 'non', 500, 590, 48)])
+
+
 def rond(im, t=112, bord=6):
     """une pastille cernée d'encre"""
     g = t * 4; m = Image.new('L', (g, g)); d = ImageDraw.Draw(m); d.ellipse((0, 0, g - 1, g - 1), fill=255); o = Image.new('RGBA', (g, g), '#17121f')
@@ -543,4 +589,4 @@ def avatars():
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds', 'noir', 'piste_eolienne', 'piste_job', 'piste_carcasse', 'film_affiche', 'film_armes', 'film_salle'): globals()[n]()
+    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds', 'noir', 'piste_eolienne', 'piste_job', 'piste_carcasse', 'film_affiche', 'film_armes', 'film_salle', 'film_mondes', 'film_masque'): globals()[n]()

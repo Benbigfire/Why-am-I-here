@@ -1,6 +1,7 @@
 #include "ArcEntremonde.h"
 #include "ArcArena.h"
 #include "ArcClay.h"
+#include "ArcDeck.h"
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -21,6 +22,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 
 TWeakObjectPtr<AArcEntremonde> AArcEntremonde::Active;
 
@@ -29,6 +31,8 @@ namespace ArcEntreLook
 {
 	using namespace ArcEntremonde;
 	static TAutoConsoleVariable<int32> CVarCalm(TEXT("arc.EntremondeCalme"), 0, TEXT("1 : moins de roulis, de zoom et de flou entre la tour et le désert"));
+
+	static TAutoConsoleVariable<float> CVarForce(TEXT("arc.EntremondeForce"), 1.35f, TEXT("Lumière de la spirale, de la rivière et du ciel entre la tour et le désert"));
 
 	static FVector Vec(const FVec& P) { return FVector(P.X, P.Y, P.Z); }
 	static FLinearColor Tone(const FRgb& P) { return FLinearColor(FColor(P.R, P.G, P.B)); }
@@ -72,7 +76,15 @@ bool AArcEntremonde::IsFlying(const UWorld* W)
 {
 	using namespace ArcEntreLook;
 	const AArcEntremonde* E = Get(W);
-	return E && (E->Step == EStep::Aspire || E->Step == EStep::Waves || E->Step == EStep::Lift || E->Step == EStep::Fall) && Body(E->Step, E->Time).Off.Z > 5.f;
+	return E && E->Step == EStep::Aspire && Body(E->Step, E->Time).Off.Z > 5.f;
+}
+float AArcEntremonde::FloatAlpha(const UWorld* W) { using namespace ArcEntremonde; const AArcEntremonde* E = Get(W); return E ? Floating(E->Step, E->Time) : 0.f; }
+float AArcEntremonde::RaiseAlpha(const UWorld* W) { using namespace ArcEntremonde; const AArcEntremonde* E = Get(W); return E ? Raised(E->Step, E->Time) : 0.f; }
+bool AArcEntremonde::IsBlissful(const UWorld* W)
+{
+	using namespace ArcEntreLook;
+	const AArcEntremonde* E = Get(W);
+	return E && (Floating(E->Step, E->Time) > 0.1f || Body(E->Step, E->Time).Lying > 0.3f);
 }
 float AArcEntremonde::WakeAlpha(const UWorld* W)
 {
@@ -94,8 +106,9 @@ AArcEntremonde* AArcEntremonde::Begin(AArcHero* InHero, EStep From)
 	E->Hero = InHero;
 	E->Cam = W->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, P);
 	if (E->Cam) E->Cam->GetCameraComponent()->bConstrainAspectRatio = false;
-	for (const TCHAR* Name : { TEXT("neutre"), TEXT("entre_vague"), TEXT("entre_ile"), TEXT("entre_trou") }) E->Models.Add(UArcModel::Preload(Name));
-	for (int32 i = 0; i < FMath::Max(Spiral, Dreams); ++i)
+	for (const TCHAR* Name : { TEXT("neutre"), TEXT("entre_ile"), TEXT("entre_trou"), TEXT("entre_pot") }) E->Models.Add(UArcModel::Preload(Name));
+	for (const FProp& Prop : Props) E->Models.Add(UArcModel::Preload(ANSI_TO_TCHAR(Prop.Model)));
+	for (int32 i = 0; i < FMath::Max3(Spiral, Dreams, Lumps); ++i)
 	{
 		UStaticMeshComponent* Ball = Arc::AddPart(E, E->RootComponent, TEXT("Sphere"), FVector::ZeroVector, FVector::OneVector, FRotator::ZeroRotator, FLinearColor::White, 0.f);
 		Ball->SetVisibility(false);
@@ -139,8 +152,6 @@ void AArcEntremonde::Go(EStep Next)
 	if (Next == EStep::Fall)
 	{
 		ClearTable();
-		for (USceneComponent* S : Scenery) if (S) S->SetVisibility(false, true);
-		for (UInstancedStaticMeshComponent* W : Waves) if (W) W->SetVisibility(false);
 		GM->LeaveEntremonde();
 		if (!AArcArena::IsOuest()) { Finish(); return; }
 	}
@@ -158,6 +169,8 @@ void AArcEntremonde::Go(EStep Next)
 		Last = Hero->GetActorLocation();
 		Walked = 0.f;
 	}
+	if (Next == EStep::Lift) LiftFrom = Base;
+	DrawWorld();
 	if (Next == EStep::Gather) PlaceClay();
 	if (Next == EStep::Table) PlaceTable();
 
@@ -167,7 +180,6 @@ void AArcEntremonde::Go(EStep Next)
 	case EStep::Waves: if (!ArcSound::Cue2D(this, TEXT("entre_vague"))) ArcSound::Play2D(this, EArcSfx::Whoosh, 0.9f, 0.45f); break;
 	case EStep::Wake: case EStep::Rise: if (!ArcSound::Cue2D(this, TEXT("entre_reveil"))) ArcSound::Play2D(this, EArcSfx::Drip, 0.7f); break;
 	case EStep::Sleep: ArcSound::Cue2D(this, TEXT("entre_souffle")); break;
-	case EStep::Lift: if (!ArcSound::Cue2D(this, TEXT("entre_couleur"))) ArcSound::Play2D(this, EArcSfx::Wind, 1.f, 0.85f); break;
 	default: break;
 	}
 }
@@ -215,7 +227,6 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 	const float Before = Time;
 	Time += DeltaSeconds;
 	Clock += DeltaSeconds;
-	Flow += FlowSpeed(Step, Time) * DeltaSeconds;
 	auto Passed = [&](float At) { return Before < At && Time >= At; };
 
 	if (Inside(Step) && !bSaved) if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) bSaved = GM->StoreRun(false);
@@ -228,10 +239,13 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 		if (Passed(DreamAt[3])) ArcSound::Play2D(this, EArcSfx::Guitar, 0.5f);
 		if (Passed(DreamAt[4])) ArcSound::Play2D(this, EArcSfx::Anvil, 0.6f, 1.2f);
 	}
+	// une note par couleur, sur celles de la musique
+	if (Step == EStep::Lift) for (int32 i = 0; i < MusicColors; ++i) if (Passed(MusicFirstColor + 1.5f * i)) ArcSound::Cue2D(this, TEXT("entre_couleur"));
+	if (Step == EStep::Fall && Passed(PotAt)) ArcSound::Cue2D(this, TEXT("entre_pot"));
 	if (Step == EStep::Fall && Passed(LandAt))
 	{
 		if (!ArcSound::Cue2D(this, TEXT("entre_monde"))) ArcSound::Play2D(this, EArcSfx::Thump, 1.f);
-		if (AArcGameState* G = GetWorld()->GetGameState<AArcGameState>()) G->MulticastBurst(Base + FVector(0, 0, 40), 260.f, FLinearColor(0.9f, 0.7f, 0.42f));
+		if (AArcGameState* G = GetWorld()->GetGameState<AArcGameState>()) G->MulticastBurst(Base + FVector(0, 0, 40), 180.f, FLinearColor(0.9f, 0.7f, 0.42f));
 	}
 
 	// ----- Ce que fait le joueur -----
@@ -271,7 +285,13 @@ void AArcEntremonde::MoveHero(float DeltaSeconds)
 	FRotator Turn(P.Pitch, P.Yaw, P.Roll);
 	// il finit de se tourner, au lieu de sauter d'une direction à l'autre
 	if (Step == EStep::Sleep) Turn.Yaw = FMath::FixedTurn(float(Hero->GetActorRotation().Yaw), P.Yaw, 260.f * DeltaSeconds);
-	if (Step == EStep::Lift || Step == EStep::Aspire) Turn.Yaw += StartYaw;
+	if (Step == EStep::Aspire) Turn.Yaw += StartYaw;
+	if (Step == EStep::Lift)
+	{
+		// il glisse vers sa place, à côté de la table, et se tourne vers nous
+		Turn.Yaw = FMath::FixedTurn(float(Hero->GetActorRotation().Yaw), P.Yaw, 90.f * DeltaSeconds);
+		Base = FMath::Lerp(LiftFrom, Vec(Spot), Smooth(0.f, 3.4f, Time));
+	}
 	Hero->SetActorLocationAndRotation(Base + Vec(P.Off) + FVector(0, 0, Half + 2.f), Turn, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
@@ -310,48 +330,221 @@ UStaticMeshComponent* AArcEntremonde::AddModel(const TCHAR* Model, const TCHAR* 
 	return S;
 }
 
+UMaterialInstanceDynamic* AArcEntremonde::Paint(const TCHAR* Name, const FLinearColor& Fallback)
+{
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Arc/BD/%s.%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!M) UE_LOG(LogTemp, Warning, TEXT("Entremonde : matiere absente, %s (Art/importer_bd.py)"), Name);
+	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(M ? M : Arc::BaseMaterial(), this);
+	Arc::SetColor(MID, Fallback, 0.8f);
+	return MID;
+}
+
+UProceduralMeshComponent* AArcEntremonde::AddSheet(int32 Nu, int32 Nv, TFunctionRef<FVector(float, float)> At, UMaterialInterface* Look, const FLinearColor& Color)
+{
+	TArray<FVector> Points, Normals;
+	TArray<FVector2D> UVs;
+	TArray<FLinearColor> Colors;
+	TArray<FProcMeshTangent> Tangents;
+	TArray<int32> Faces;
+	for (int32 i = 0; i <= Nu; ++i) for (int32 j = 0; j <= Nv; ++j)
+	{
+		const float U = float(i) / Nu, V = float(j) / Nv, E = 0.002f;
+		Points.Add(At(U, V));
+		const FVector Du = At(U + E, V) - At(U - E, V), Dv = At(U, V + E) - At(U, FMath::Max(0.f, V - E));
+		Normals.Add(FVector::CrossProduct(Du, Dv).GetSafeNormal());
+		UVs.Add(FVector2D(U, V));
+		Colors.Add(FLinearColor(Color.R, Color.G, Color.B, 0.f)); // A : la lueur du modèle (M_ArgileBD)
+		Tangents.Add(FProcMeshTangent(1.f, 0.f, 0.f));
+	}
+	for (int32 i = 0; i < Nu; ++i) for (int32 j = 0; j < Nv; ++j)
+	{
+		const int32 P00 = i * (Nv + 1) + j, P01 = P00 + 1, P10 = P00 + Nv + 1, P11 = P10 + 1;
+		Faces.Append({ P00, P01, P11, P00, P11, P10 });
+	}
+	UProceduralMeshComponent* S = NewObject<UProceduralMeshComponent>(this);
+	S->SetupAttachment(RootComponent);
+	S->SetMobility(EComponentMobility::Movable);
+	S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	S->SetCanEverAffectNavigation(false);
+	S->SetCastShadow(false);
+	S->RegisterComponent();
+	S->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UVs, Colors, Tangents, false, false);
+	S->SetMaterial(0, Look);
+	return S;
+}
+
+UInstancedStaticMeshComponent* AArcEntremonde::AddStars(USceneComponent* Parent, int32 Count, float Size, TFunctionRef<FVector(int32)> At)
+{
+	UInstancedStaticMeshComponent* S = NewObject<UInstancedStaticMeshComponent>(this);
+	S->SetStaticMesh(Arc::Shape(TEXT("Sphere")));
+	S->SetMobility(EComponentMobility::Movable);
+	S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	S->SetCastShadow(false);
+	S->SetupAttachment(Parent);
+	for (int32 i = 0; i < Count; ++i) S->AddInstance(FTransform(FQuat::Identity, At(i), FVector(Size * (0.5f + ArcEntremonde::Rnd(i + 900)) / 50.f)));
+	S->RegisterComponent();
+	const FLinearColor Star(1.f, 0.92f, 0.72f);
+	UMaterialInstanceDynamic* MID = Paint(TEXT("M_EntreCiel"), Star);
+	MID->SetVectorParameterValue(TEXT("Couleur"), Star);
+	MID->SetScalarParameterValue(TEXT("Force"), 2.f);
+	S->SetMaterial(0, MID);
+	return S;
+}
+
 void AArcEntremonde::BuildWorld()
 {
 	using namespace ArcEntreLook;
-	if (Waves.Num() > 0) return;
-	// ----- Le ciel : une grande boule vue de l'intérieur. Le fond : un plan sous les rouleaux -----
-	UStaticMeshComponent* Sky = Arc::AddPart(this, RootComponent, TEXT("Sphere"), FVector::ZeroVector, FVector(-560.f, 560.f, 560.f), FRotator::ZeroRotator, FLinearColor(0.9f, 0.62f, 0.55f), 0.8f);
-	Sky->SetCastShadow(false);
-	UStaticMeshComponent* Deep = Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector(2500.f, 0.f, DeepZ - 100.f), FVector(300.f, 420.f, 2.f), FRotator::ZeroRotator, Tone(DeepColor), 0.f);
-	Deep->SetCastShadow(false);
-	DeepPaint = Cast<UMaterialInstanceDynamic>(Deep->GetMaterial(0));
-	Scenery = { Sky, Deep, AddModel(TEXT("entre_ile"), TEXT("Cylinder"), FVector::ZeroVector, FVector::OneVector, FVector(13.f, 13.f, 1.f), FLinearColor(FColor(91, 74, 168))) };
-	if (!UArcModel::Mesh(TEXT("entre_ile"), TEXT("corps"))) Scenery.Last()->SetRelativeLocation(FVector(0, 0, -50.f));
-
-	// ----- Les vagues : un lot par rouleau, que l'on déplace d'un bloc -----
-	UStaticMesh* Roll = UArcModel::Mesh(TEXT("entre_vague"), TEXT("corps"));
-	UMaterialInterface* Clay = UArcModel::Clay();
-	for (int32 i = 0; i < Rows; ++i)
+	if (Sky) return;
+	const FLinearColor Dark = Tone({ 21, 18, 60 });
+	// un ciel, vu de l'intérieur : de nuit, puis blanc
+	const auto Ball = [this](USceneComponent* Parent, float Radius, UMaterialInterface* Look)
 	{
-		UInstancedStaticMeshComponent* R = NewObject<UInstancedStaticMeshComponent>(this);
-		R->SetStaticMesh(Roll && Clay ? Roll : Arc::Shape(TEXT("Cylinder")));
-		R->SetMobility(EComponentMobility::Movable);
-		R->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		R->SetCastShadow(false);
-		R->SetReceivesDecals(false);
-		R->SetupAttachment(RootComponent);
-		// sans les modèles importés : de simples cylindres couchés
-		if (Roll && Clay) for (int32 k = 0; k < WavePieces; ++k) R->AddInstance(FTransform(FRotator(0.f, 90.f, 0.f), FVector(0.f, (k - (WavePieces - 1) * 0.5f) * WavePeriod, 0.f)));
-		else R->AddInstance(FTransform(FRotator(0.f, 0.f, 90.f), FVector::ZeroVector, FVector(4.2f, 4.2f, WavePieces * WavePeriod / 100.f)));
-		R->RegisterComponent();
-		if (Roll && Clay)
-		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Clay, R);
-			R->SetMaterial(0, MID);
-			WavePaint.Add(MID);
-		}
-		else WavePaint.Add(Arc::Paint(R, FLinearColor::White, 0.f));
-		Waves.Add(R);
+		UStaticMeshComponent* S = Arc::AddPart(this, Parent, TEXT("Sphere"), FVector::ZeroVector, FVector(Radius / 50.f), FRotator::ZeroRotator, FLinearColor::White, 0.f);
+		S->SetMaterial(0, Look);
+		S->SetCastShadow(false);
+		return S;
+	};
+	SkyPaint = Paint(TEXT("M_EntreCiel"), Dark);
+	Sky = Ball(RootComponent, 11500.f, SkyPaint);
+
+	// ----- La spirale, et la nuit au bout -----
+	SpiralPaint = Paint(TEXT("M_EntreSpirale"), Tone(WaveColor(3)));
+	TunnelParts.Add(AddSheet(TunnelAround, TunnelAlong, [](float U, float V) { return Vec(TunnelWall(U, FMath::Clamp(V, 0.f, 1.f))) + FVector(0, 0, TunnelZ); }, SpiralPaint, FLinearColor::White));
+	Night = NewObject<USceneComponent>(this);
+	Night->SetMobility(EComponentMobility::Movable);
+	Night->SetupAttachment(RootComponent);
+	Night->RegisterComponent();
+	UMaterialInstanceDynamic* Deep = Paint(TEXT("M_EntreCiel"), Dark);
+	Deep->SetVectorParameterValue(TEXT("Couleur"), Dark);
+	Ball(Night, NightR, Deep);
+	AddStars(Night, NightStars, 9.f, [](int32 I) { return Vec(NightStar(I)); });
+	TunnelParts.Add(Night);
+
+	// ----- La rivière de nuit, son galet, les étoiles -----
+	RiverPaint = Paint(TEXT("M_EntreNuit"), Dark);
+	static constexpr float Far = 11400.f;
+	RiverParts.Add(AddSheet(24, 24, [](float U, float V) { return FVector((U * 2 - 1) * Far, (V * 2 - 1) * Far, RiverZ); }, RiverPaint, FLinearColor::White));
+	RiverParts.Add(AddStars(RootComponent, SkyStars, 20.f, [](int32 I) { return Vec(SkyStar(I)); }));
+	Pebble = AddModel(TEXT("entre_ile"), TEXT("Cylinder"), FVector::ZeroVector, FVector::OneVector, FVector(13.f, 13.f, 1.f), FLinearColor(FColor(91, 74, 168)));
+	if (!UArcModel::Mesh(TEXT("entre_ile"), TEXT("corps"))) Pebble->SetRelativeLocation(FVector(0, 0, -50.f));
+	RiverParts.Add(Pebble);
+
+	// ----- La page blanche : le sol, et le désert qui attend -----
+	PagePaint = Paint(TEXT("M_EntrePage"), FLinearColor(0.905f, 0.855f, 0.76f));
+	Arc::SetColor(PagePaint, FLinearColor::White, 1.6f); // clair partout, même à l'ombre
+	PagePaint->SetVectorParameterValue(TEXT("Centre"), FLinearColor(Spot.X, Spot.Y, 0.f));
+	PageParts.Add(AddSheet(70, 70, [](float U, float V)
+	{
+		// serré au milieu, large au loin
+		const auto Wide = [](float K) { K = K * 2 - 1; return Far * K * (0.25f + 0.75f * K * K); };
+		const float X = Wide(U), Y = Wide(V);
+		return FVector(X, Y, PageGround(X, Y));
+	}, PagePaint, FLinearColor(0.767f, 0.351f, 0.095f)));
+	for (const FProp& P : Props)
+	{
+		UStaticMesh* M = UArcModel::Mesh(ANSI_TO_TCHAR(P.Model), TEXT("corps"));
+		if (!M) UE_LOG(LogTemp, Warning, TEXT("Entremonde : modele absent, %s"), ANSI_TO_TCHAR(P.Model));
+		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this);
+		S->SetStaticMesh(M);
+		S->SetMobility(EComponentMobility::Movable);
+		S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		S->SetGenerateOverlapEvents(false);
+		S->SetCanEverAffectNavigation(false);
+		S->SetCastShadow(!UArcDeck::IsFast());
+		S->SetupAttachment(RootComponent);
+		S->RegisterComponent();
+		S->SetMaterial(0, PagePaint);
+		PropMesh.Add(S);
+		PropSize.Add(M ? P.Size * 50.f / FMath::Max(1.f, float(M->GetBounds().BoxExtent.GetMax())) : 1.f);
 	}
-	Lit = -1.f;
+
+	// ----- Les nuages de l'arrivée, et le pot -----
+	UStaticMesh* Cloud = ArcClay::Mesh(TEXT("nuage"));
+	for (int32 i = 0; i < Wisps; ++i)
+	{
+		UStaticMeshComponent* S = Arc::AddPart(this, RootComponent, TEXT("Sphere"), FVector::ZeroVector, FVector::OneVector, FRotator(0.f, i * 77.f, 0.f), FLinearColor(1.f, 0.93f, 0.82f), 1.f);
+		if (UMaterialInterface* Clay = UArcModel::Clay(); Clay && Cloud)
+		{
+			S->SetStaticMesh(Cloud);
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Clay, S);
+			Arc::SetColor(MID, FLinearColor(1.f, 0.93f, 0.82f), 1.f);
+			S->SetMaterial(0, MID);
+		}
+		S->SetCastShadow(false);
+		S->SetVisibility(false);
+		WispMesh.Add(S);
+	}
+	if (UArcModel::Mesh(TEXT("entre_pot"), TEXT("corps")))
+	{
+		PotMesh = AddModel(TEXT("entre_pot"), TEXT("Cylinder"), FVector::ZeroVector, FVector::OneVector, FVector::OneVector, FLinearColor::White);
+		PotMesh->SetVisibility(false);
+	}
 }
 
-void AArcEntremonde::ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLinearColor& Color)
+/** Le bon décor pour ce moment, à sa lumière. */
+void AArcEntremonde::DrawWorld()
+{
+	using namespace ArcEntreLook;
+	if (!Sky) return;
+	const EWorld Now = World(Step);
+	const auto Show = [](USceneComponent* S, bool bShown) { if (S && S->IsVisible() != bShown) S->SetVisibility(bShown, true); };
+	for (USceneComponent* S : TunnelParts) Show(S, Now == EWorld::Tunnel);
+	for (USceneComponent* S : RiverParts) Show(S, Now == EWorld::River && (S != Pebble.Get() || Step != EStep::Drift)); // tant qu'il flotte, rien que la rivière
+	for (USceneComponent* S : PageParts) Show(S, Now == EWorld::Page);
+	Show(Sky, Now == EWorld::River || Now == EWorld::Page);
+
+	const float Force = CVarForce.GetValueOnGameThread();
+	if (Now == EWorld::Tunnel)
+	{
+		SpiralPaint->SetScalarParameterValue(TEXT("Temps"), Clock);
+		SpiralPaint->SetScalarParameterValue(TEXT("Force"), Force);
+		Night->SetRelativeLocation(Vec(NightBall(Time)));
+	}
+	if (Now == EWorld::River)
+	{
+		RiverPaint->SetScalarParameterValue(TEXT("Temps"), Clock);
+		RiverPaint->SetScalarParameterValue(TEXT("Force"), Force * Light(Step, Time));
+		SkyPaint->SetVectorParameterValue(TEXT("Couleur"), Tone({ 21, 18, 60 }));
+		SkyPaint->SetScalarParameterValue(TEXT("Part"), 0.f);
+		SkyPaint->SetScalarParameterValue(TEXT("Force"), Force);
+	}
+	if (Now == EWorld::Page)
+	{
+		SkyPaint->SetVectorParameterValue(TEXT("Couleur"), Tone({ 251, 245, 234 }));
+		SkyPaint->SetVectorParameterValue(TEXT("Couleur2"), Tone({ 124, 201, 214 }));
+		SkyPaint->SetScalarParameterValue(TEXT("Part"), SkyWave(Step, Time));
+		SkyPaint->SetScalarParameterValue(TEXT("Force"), Force * 1.5f); // le blanc doit rester blanc
+		PagePaint->SetScalarParameterValue(TEXT("Rayon"), WaveRadius(Step, Time));
+	}
+	for (int32 i = 0; i < PropMesh.Num(); ++i)
+	{
+		const FPropPose P = Now == EWorld::Page ? PropPose(i, Step == EStep::Lift ? Time : -100.f, Clock) : FPropPose();
+		const bool bShown = Now == EWorld::Page && P.High > 0.01f;
+		Show(PropMesh[i], bShown);
+		if (!bShown) continue;
+		const float Big = PropSize[i];
+		PropMesh[i]->SetRelativeTransform(FTransform(FRotator(P.Pitch, 90.f - Props[i].Turn, P.Roll), Vec(P.Place), FVector(Big * P.Wide, Big * P.Wide, Big * P.High)));
+	}
+
+	for (int32 i = 0; i < WispMesh.Num(); ++i)
+	{
+		const FCloud C = Wisp(i, Step, Time);
+		Show(WispMesh[i], C.R.X > 1.f);
+		if (C.R.X > 1.f)
+		{
+			WispMesh[i]->SetWorldLocation(Base + Vec(C.P));
+			WispMesh[i]->SetWorldScale3D(Vec(C.R) / 50.f);
+		}
+	}
+	if (PotMesh)
+	{
+		const FPot P = Pot(Step, Time);
+		Show(PotMesh, P.bShown);
+		if (P.bShown) PotMesh->SetWorldLocationAndRotation(Base + Vec(P.Place), FRotator(0.f, 90.f + P.Turn, 0.f));
+	}
+}
+
+void AArcEntremonde::ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLinearColor& Color, const FVector& From)
 {
 	using namespace ArcEntreLook;
 	UStaticMeshComponent* S = Balls.IsValidIndex(I) ? Balls[I].Get() : nullptr;
@@ -359,35 +552,19 @@ void AArcEntremonde::ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLin
 	const bool bShown = B.R > 0.5f;
 	if (S->IsVisible() != bShown) S->SetVisibility(bShown);
 	if (!bShown) return;
-	S->SetWorldLocationAndRotation(Base + Vec(B.P), FRotator::ZeroRotator);
+	S->SetWorldLocationAndRotation(From + Vec(B.P), FRotator::ZeroRotator);
 	S->SetWorldScale3D(FVector(B.R / 50.f));
 	if (BallColor[I] != Color)
 	{
 		BallColor[I] = Color;
-		Arc::SetColor(Cast<UMaterialInstanceDynamic>(S->GetMaterial(0)), Color, 0.f);
+		Arc::SetColor(Cast<UMaterialInstanceDynamic>(S->GetMaterial(0)), Color, Color.A);
 	}
 }
 
 void AArcEntremonde::Draw(float)
 {
 	using namespace ArcEntreLook;
-	// ----- Les vagues -----
-	if (Inside(Step))
-	{
-		const float W = Wild(Step, Time), Glow = Light(Step, Time);
-		for (int32 i = 0; i < Waves.Num(); ++i)
-		{
-			const FRow R = Row(i, Flow, Clock, W);
-			Waves[i]->SetRelativeTransform(FTransform(FRotator::ZeroRotator, FVector(R.X, R.Y, R.Z), FVector(R.Scale, 1.f, R.Scale)));
-		}
-		if (FMath::Abs(Glow - Lit) > 0.004f)
-		{
-			Lit = Glow;
-			for (int32 i = 0; i < WavePaint.Num(); ++i) Arc::SetColor(WavePaint[i], Tone(WaveColor(i)) * Glow, 0.f);
-			Arc::SetColor(DeepPaint, Tone(DeepColor) * Glow, 0.f);
-			if (UStaticMeshComponent* Sky = Cast<UStaticMeshComponent>(Scenery.Num() > 0 ? Scenery[0].Get() : nullptr)) Arc::SetColor(Cast<UMaterialInstanceDynamic>(Sky->GetMaterial(0)), FLinearColor(0.9f, 0.62f, 0.55f) * Glow, 0.8f);
-		}
-	}
+	DrawWorld();
 
 	// ----- Le trou dans le ciel -----
 	const FMouth M = ArcEntremonde::Mouth(Step, Time);
@@ -417,20 +594,24 @@ void AArcEntremonde::Draw(float)
 			Mouth->SetWorldLocationAndRotation(Base + Vec(M.Place), FRotator(0.f, M.Turn, 0.f));
 			Mouth->SetWorldScale3D(FVector(M.Scale));
 			Clouds->SetWorldLocation(Base + Vec(M.Place));
-			// de nuit en haut de la tour, clairs dans l'entremonde
-			if (Time < 0.7f) Arc::SetColor(Cast<UMaterialInstanceDynamic>(Clouds->GetMaterial(0)), Step == EStep::Aspire ? FLinearColor(0.42f, 0.4f, 0.6f) : FLinearColor(0.95f, 0.85f, 0.78f), 0.6f);
+			if (Time < 0.7f) Arc::SetColor(Cast<UMaterialInstanceDynamic>(Clouds->GetMaterial(0)), FLinearColor(0.42f, 0.4f, 0.6f), 0.6f);
 		}
 	}
 
-	// ----- Les boules : aspirées en spirale, ou figures du rêve -----
-	const bool bSpiral = Step == EStep::Aspire || Step == EStep::Lift;
-	const FVec Eye = View(Step, Time, false).Eye;
+	// ----- Les boules : aspirées, à la dérive, bulles de lumière, figures du rêve, ou gouttes de couleur -----
+	const FVec Eye = Step == EStep::Aspire ? View(Step, Time, false).Eye : FVec();
+	const bool bNight = World(Step) == EWorld::River && Step != EStep::Dream;
 	for (int32 i = 0; i < Balls.Num(); ++i)
 	{
 		FBall B;
-		if (bSpiral && i < Spiral) B = Sucked(i, Time, 2600.f, Eye);
-		else if (Step == EStep::Dream && i < Dreams) B = Dream(i, Time);
-		ShowBall(i, B, Tone(bSpiral ? WaveColor(B.Color) : ClayColor(B.Color)));
+		FLinearColor C = FLinearColor::White;
+		if (Step == EStep::Aspire && i < Spiral) { B = Sucked(i, Time, 2600.f, Eye); C = Tone(WaveColor(B.Color)); C.A = 0.f; }
+		else if (Step == EStep::Waves && i < Lumps) { B = Lump(i, Clock); C = Tone(WaveColor(B.Color)); C.A = 0.6f; }
+		else if (Step == EStep::Dream && i < Dreams) { B = Dream(i, Time); C = Tone(ClayColor(B.Color)); C.A = 0.3f; }
+		else if (Step == EStep::Lift && i < Drops) { B = Drop(i, Time); C = Tone(i == 0 ? ClayColor(1) : WaveColor(B.Color)); C.A = 0.6f; }
+		else if (bNight && i < Lumps) { B = Bubble(i, Clock); C = Tone(BubbleColor(i)); C.A = 1.5f; }
+		// les bulles restent au-dessus de la rivière, où qu'il soit
+		ShowBall(i, B, C, bNight || Step == EStep::Waves ? FVector::ZeroVector : Base);
 	}
 }
 

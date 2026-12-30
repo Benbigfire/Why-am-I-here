@@ -153,6 +153,9 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	Input.TurnRate = FMath::Clamp(Turn, -900.f, 900.f);
 	Input.Health = Health;
 	Input.Wake = FMath::Min(AArcIntro::WakeAlpha(GetWorld()), AArcEntremonde::WakeAlpha(GetWorld()));
+	Input.Float = AArcEntremonde::FloatAlpha(GetWorld());
+	Input.Raise = AArcEntremonde::RaiseAlpha(GetWorld());
+	Input.bBliss = AArcEntremonde::IsBlissful(GetWorld());
 	Input.bSwimming = Movement->IsSwimming() || Hero->IsInDeepWater();
 	Input.bSinking = Hero->IsSinking();
 	Input.bAirborne = Movement->IsFalling() || Hero->IsJumping() || AArcEntremonde::IsFlying(GetWorld());

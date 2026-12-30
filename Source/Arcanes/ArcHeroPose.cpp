@@ -1858,6 +1858,7 @@ namespace ArcHeroPose
 	EFace FAnimator::PickFace(const FInput& In, EFace ClipFace) const
 	{
 		if (In.bDead) return ClipFace == FaceAuto ? Mort : ClipFace;
+		if (In.bBliss) return Content;
 		if (HurtT < 0.32f) return Touche;
 		if (In.bFrozen || In.bSinking) return Peur;
 		if (In.bStunned) return Touche;
@@ -2079,6 +2080,19 @@ namespace ArcHeroPose
 		if (!In.bDead && In.Wake >= 1.f) P.J[Tete].P -= Hero == Mage || Hero == Musicien || Hero == Pistolero ? 22.f : 14.f; // le bord du chapeau cache les yeux
 
 		if (bStyled && !In.bDead) P.J[Tete].P = std::min(P.J[Tete].P, std::max(-55.f, 16.f - P.J[Corps].P)); // même plié en deux, on voit son visage
+		if (In.Float > 0.f || In.Raise > 0.f)
+		{
+			// rien ne le presse : chaque membre dérive à son rythme
+			const auto Sway = [this](float Every, float Shift) { return std::sin(float(std::fmod(double(Time), double(Every))) / Every * 2.f * Pi + Shift); };
+			const float K = In.Float, Left = 1.f - In.Raise;
+			FJoint& G = P.J[BrasG]; G.Y -= K * (6.f + 3.f * Sway(4.8f, 0.f)); G.Z += K * (16.f + 7.f * Sway(4.4f, 1.f)); G.R -= K * 18.f;
+			FJoint& R = P.J[BrasD]; R.Y += K * Left * (6.f + 3.f * Sway(5.2f, 2.f)); R.Z += K * Left * (14.f + 7.f * Sway(4.1f, 3.f)); R.R += K * Left * 18.f;
+			P.J[JambeG].X += K * (5.f + 7.f * Sway(4.2f, 0.f)); P.J[JambeG].P += K * 14.f * Sway(4.2f, 0.4f); P.J[JambeG].Z -= K * 3.f;
+			P.J[JambeD].X += K * (-3.f + 7.f * Sway(4.6f, 2.4f)); P.J[JambeD].P += K * 14.f * Sway(4.6f, 2.8f); P.J[JambeD].Z -= K * 3.f;
+			P.J[Tete].R += K * 5.f * Sway(6.4f, 0.f); P.J[Tete].W += K * 7.f * Sway(7.6f, 1.f);
+			const float H = In.Raise;
+			R.X += (8.f - R.X) * H; R.Y += (4.f - R.Y) * H; R.Z += (74.f + 4.f * Sway(4.f, 0.f) - R.Z) * H; R.P += (-6.f - R.P) * H; R.W += (0.f - R.W) * H; R.R += (0.f - R.R) * H;
+		}
 		const EFace Face = PickFace(In, ClipFace);
 		Out.Face = Face;
 

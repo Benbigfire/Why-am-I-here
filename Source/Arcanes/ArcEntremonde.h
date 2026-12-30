@@ -1,13 +1,14 @@
 // L'entremonde (nom provisoire) : ce qui se passe entre la tour et le désert. Seul et hors ligne, comme le reste de la zone 2.
-// Le héros est aspiré en haut de la tour, traverse des vagues de pâte, se réveille sans rien, se rendort, comprend en rêve à quoi sert la pâte,
-// fabrique sa première arme, puis le dispositif revient et le lâche dans le désert.
-// Le déroulement, les caméras et les vagues sont dans ArcEntremondeCore.h ; ce qui touche la table de fabrication et la pâte, dans ArcEntremondeTable.cpp ;
+// Le héros est aspiré en haut de la tour, dérive dans une spirale, flotte au-dessus d'une rivière de nuit, se réveille sans rien, se rendort, comprend en rêve
+// à quoi sert la pâte, se réveille dans un monde blanc où il fabrique sa première arme ; elle met les couleurs, le désert se construit autour de lui, et il y est.
+// Le déroulement, les caméras et la place de chaque chose sont dans ArcEntremondeCore.h ; la rivière, la spirale, le ciel et la page blanche sont quatre matières,
+// écrites dans Art/source/entre_*.hlsl et créées par Art/importer_bd.py ; ce qui touche la table de fabrication et la pâte, dans ArcEntremondeTable.cpp ;
 // le changement d'étage et la sauvegarde, dans ArcGameModeEntremonde.cpp.
-// Console : arc.EntremondeCalme 1 pour moins de roulis et de flou. Menu Debug : « L'entremonde ».
+// Console : arc.EntremondeCalme 1 pour moins de roulis et de flou ; arc.EntremondeForce pour la lumière de la spirale et de la rivière. Menu Debug : « L'entremonde ».
 //
 // Pour y jouer à plusieurs, il faudrait :
 // - que le serveur garde le moment en cours et son heure de début (un état répliqué dans AArcGameState), au lieu de cet acteur local ;
-// - que chaque machine dessine les vagues et sa caméra à partir de cette heure : ArcEntremondeCore.h ne dépend que du temps, il suffit donc tel quel ;
+// - que chaque machine dessine le décor et sa caméra à partir de cette heure : ArcEntremondeCore.h ne dépend que du temps, il suffit donc tel quel ;
 //   sur le canapé, une seule caméra pour tous pendant les scènes, l'image commune pendant les moments joués ;
 // - des places autour du plateau (un héros par quart), et passer une scène seulement quand tous l'ont demandé ;
 // - un tas de pâte et une table par joueur, et le départ quand la dernière arme est faite ;
@@ -24,6 +25,7 @@ class AArcEtabli;
 class AArcHero;
 class ACameraActor;
 class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 
@@ -49,6 +51,11 @@ public:
 	static bool IsBare(const UWorld* W);
 	/** Il est emporté, ou il tombe. */
 	static bool IsFlying(const UWorld* W);
+	/** Il flotte (0 à 1) : bras et jambes à la dérive. Et il lève son arme (0 à 1). */
+	static float FloatAlpha(const UWorld* W);
+	static float RaiseAlpha(const UWorld* W);
+	/** Il est bien : il sourit, même endormi. */
+	static bool IsBlissful(const UWorld* W);
 	/** 0 : étendu, 1 : debout (1 aussi hors d'ici). */
 	static float WakeAlpha(const UWorld* W);
 	/** Ce que la sauvegarde écrit dans FArcSavedRun::Place. */
@@ -61,7 +68,7 @@ public:
 
 	// ----- Lecture par l'ATH -----
 	float GetEyes() const { return ArcEntremonde::Eyes(Step, Time); }
-	float GetWhite() const { return ArcEntremonde::White(Step, Time); }
+	ArcEntremonde::FVeil GetVeil() const { return ArcEntremonde::Veil(Step, Time); }
 	FString GetLine() const;
 
 private:
@@ -72,8 +79,14 @@ private:
 	void Draw(float DeltaSeconds);
 	void Hold(bool bHeld);
 	void BuildWorld();
+	/** Une nappe de triangles : At(u, v), de 0 à 1. */
+	UProceduralMeshComponent* AddSheet(int32 Nu, int32 Nv, TFunctionRef<FVector(float, float)> At, UMaterialInterface* Paint, const FLinearColor& Color);
+	UInstancedStaticMeshComponent* AddStars(USceneComponent* Parent, int32 Count, float Size, TFunctionRef<FVector(int32)> At);
+	/** Une des matières de l'entremonde (M_Entre...) ; sans elle, une couleur unie. */
+	UMaterialInstanceDynamic* Paint(const TCHAR* Name, const FLinearColor& Fallback);
+	void DrawWorld();
 	UStaticMeshComponent* AddModel(const TCHAR* Model, const TCHAR* Fallback, const FVector& At, const FVector& Scale, const FVector& FallbackScale, const FLinearColor& Color);
-	void ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLinearColor& Color);
+	void ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLinearColor& Color, const FVector& From);
 
 	// ----- Pâte et table (ArcEntremondeTable.cpp) -----
 	void PlaceClay();
@@ -88,14 +101,33 @@ private:
 	TObjectPtr<AArcHero> Hero;
 	UPROPERTY()
 	TObjectPtr<ACameraActor> Cam;
+	// les trois décors : un seul se voit à la fois (ArcEntremonde::World)
 	UPROPERTY()
-	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Waves;
+	TArray<TObjectPtr<USceneComponent>> TunnelParts;
 	UPROPERTY()
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> WavePaint;
+	TArray<TObjectPtr<USceneComponent>> RiverParts;
 	UPROPERTY()
-	TArray<TObjectPtr<USceneComponent>> Scenery; // le plateau, le fond, le ciel : dans l'entremonde seulement
+	TArray<TObjectPtr<USceneComponent>> PageParts;
 	UPROPERTY()
-	TObjectPtr<UMaterialInstanceDynamic> DeepPaint;
+	TObjectPtr<UStaticMeshComponent> Sky;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Night;    // au bout de la spirale
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Pebble;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> PropMesh;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> WispMesh;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> PotMesh;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SpiralPaint;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> RiverPaint;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SkyPaint;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> PagePaint; // tout le monde blanc a la même : une seule vague de couleur
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Mouth;
 	UPROPERTY()
@@ -108,13 +140,12 @@ private:
 	TObjectPtr<AArcEtabli> Bench;
 
 	TArray<TSharedPtr<struct FStreamableHandle>> Models;
-	TArray<FLinearColor> BallColor;
+	TArray<FLinearColor> BallColor;       // A : son éclat
+	TArray<float> PropSize;
 	EStep Step = EStep::Aspire;
 	float Time = 0.f;
-	float Flow = 0.f;    // chemin parcouru par les vagues
-	float Clock = 0.f;
+	float Clock = 0.f;   // ne revient jamais à zéro : le flottement ne saute pas d'un moment à l'autre
 	float Walked = 0.f;
-	float Lit = -1.f;    // dernière lumière donnée aux vagues
 	float StartYaw = 0.f;
 	int32 StartFloor = 0;
 	int32 Picked = 0;
@@ -125,6 +156,7 @@ private:
 	FVector Base = FVector::ZeroVector;  // point du sol d'où partent les scènes
 	FVector Focus = FVector::ZeroVector; // ce que suit la caméra
 	FVector Last = FVector::ZeroVector;
+	FVector LiftFrom = FVector::ZeroVector; // d'où il part quand les couleurs arrivent
 
 	static TWeakObjectPtr<AArcEntremonde> Active;
 };

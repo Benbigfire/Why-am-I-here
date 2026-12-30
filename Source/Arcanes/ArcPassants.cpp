@@ -1,5 +1,6 @@
 #include "ArcPassants.h"
 #include "ArcArena.h"
+#include "Arcanes.h"
 #include "ArcDeck.h"
 #include "ArcFx.h"
 #include "ArcGameState.h"

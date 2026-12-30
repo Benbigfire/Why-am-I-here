@@ -420,6 +420,22 @@ def voiture_fermee():
     for x in(-L/2-.16,-1.45,1.45,L/2+.16): tube([(x,-y1+2*y1*i/8,SOL+H_+g(-y1+2*y1*i/8)+.045) for i in range(9)],.035,fonte(),b,res=2)
     for s in(-1,1): tube([(-L/2-.3,s*y1,SOL+H_+g(y1)),(0,s*y1,SOL+H_+g(y1)),(L/2+.3,s*y1,SOL+H_+g(y1))],.07,laiton(),b)
     FINI.update(o.name for o in set(bpy.data.objects)-avant); return elargir(r)
+def vigie():
+    """Cabine à toit posée sur un wagon haut : une porte et une fenêtre du côté de la caméra, d'où sortent des bandits. Peureuse : à l'approche d'un panneau, elle rentre dans le wagon sur son soufflet de cuir. Origine sur le toit."""
+    r=base('vigie'); b=r.body; q=random.Random(57); W,D,H=3.0,2.5,1.95; W1=mat(BORD,.8,scale=2); W2=mat(BORD2,.85,scale=2); C=mat(CREME,.8,scale=3); cuir=mat('#5a3a2a',.9,scale=3); g=laiton(); y0,y1=-D/2,D/2
+    for i in range(3): box((0,0,.06+.1*i),(W+.24-.1*(i%2),D+.24-.1*(i%2),.1),cuir,b,bevel=.045,wob=.02)
+    z=.34; box((0,0,z),(W,D,.08),mat('#7a4e2c',.9,scale=3),b,bevel=.02); box((0,y1-.06,z+H/2),(W,.12,H),lueur('#c08038',.34),b,bevel=0)
+    for s in(-1,1):
+        box((s*(W/2-.06),0,z+.4),(.12,D,.8),W2,b,bevel=.03,wob=.015); box((s*(W/2-.06),0,z+H-.12),(.14,D,.26),W1,b,bevel=.03)
+        for y in(y0+.08,y1-.08): box((s*(W/2-.08),y,z+H/2),(.2,.2,H),W1,b,bevel=.035,wob=.015); box((s*(W/2-.08),y-.02,z+H-.3),(.26,.24,.1),g,b,bevel=.025)
+    box((.18,y0+.08,z+H/2),(.18,.18,H),W1,b,bevel=.035,wob=.015); box((.82,y0+.06,z+.33),(1.16,.12,.66),W2,b,bevel=.03,wob=.015); box((.82,y0+.02,z+.7),(1.24,.24,.09),C,b,bevel=.025); box((0,y0+.06,z+H-.1),(W,.14,.24),W1,b,bevel=.03)
+    for k in(-1,1): box((.82+k*.29,y0-.01,z+.35),(.44,.06,.4),W1,b,bevel=.04,wob=.015)
+    e=empty('porte',b,(-1.32,y0+.02,z+.02),(0,0,-112)); box((.6,0,.82),(1.16,.08,1.6),W1,e,bevel=.04,wob=.02); box((.6,-.05,1.12),(.6,.05,.55),C,e,bevel=.03); sph((1.05,-.09,.75),(.06,.06,.06),g,e,seg=10)
+    n=9; T=['#3a565c','#33505a','#44616a','#2e4650','#3f5a58']; pw=(D+.7)/n
+    for i in range(n): yy=-(D+.7)/2+pw*(i+.5); zz=.34*(1-(yy/((D+.7)/2))**2); planche(b,(0,yy,z+H+.06+zz),(W+.5,pw-.01,.1),T[(i*2)%5],q,rot=(math.degrees(math.atan(-2*.34*yy/((D+.7)/2)**2)),0,0),b=.03)
+    for s in(-1,1): tube([(-W/2-.27,s*(D/2+.34),z+H+.05),(W/2+.27,s*(D/2+.34),z+H+.05)],.055,g,b)
+    lathe([(.17,0),(.14,.3),(.25,.36),(.21,.46),(.0005,.52)],fonte(),b,loc=(.85,.5,z+H+.3),seg=14); lanterne(b,(-.1,y0-.18,z+1.3),1.2,0)
+    return r
 def rampe(L=3.692,H_=2.92,caisses=True):
     """D'un dessus de wagon à l'autre : elle monte vers +X, 2,15 m de large. On voyage aussi dans les caisses, en clandestin."""
     r=base('rampe'); b=r.body; q=random.Random(31); W=2.15; a=math.degrees(math.atan2(H_,L)); pente=math.hypot(L,H_); n=max(5,round(pente*17/4.707))
@@ -817,7 +833,7 @@ def carcasse():
 OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'train_wagon_plat':(wagon_plat,8000),'train_voiture':(voiture,13000),'train_echelle':(echelle,700),'train_coffre_fort':(coffre_fort,3000),'train_banquette':(banquette,1600),'train_dynamite':(dynamite,1800),'train_sacs_or':(sacs_or,2000),'train_voie':(voie,1600),
  'desert_cactus_1':(lambda:cactus(0),2600),'desert_cactus_2':(lambda:cactus(1),2200),'desert_cactus_3':(lambda:cactus(2),1800),'desert_butte_1':(lambda:butte(0),3500),'desert_butte_2':(lambda:butte(1),3500),'desert_butte_3':(lambda:butte(2),3500),'desert_rocher_1':(lambda:rocher(0),300),'desert_rocher_2':(lambda:rocher(1),700),'desert_rocher_3':(lambda:rocher(2),900),
  'train_panneau_1':(lambda:panneau(0),3200),'train_panneau_2':(lambda:panneau(1),2200),
- 'train_voiture_fermee':(voiture_fermee,9500),'train_rampe':(rampe,5200),'train_passerelle':(passerelle,300),'train_pont':(pont,2600),'desert_canyon_1':(lambda:canyon(0),6000),'desert_canyon_2':(lambda:canyon(1),6000),'desert_canyon_3':(lambda:canyon(2),6000),'desert_canyon_4':(lambda:canyon(3),6000),'desert_canyon_5':(lambda:canyon(4),6000),'train_rampe_2':(lambda:rampe(290/130,215/130,False),1900),'train_rampe_3':(lambda:rampe(215/130,165/130,False),1500),'train_rampe_4':(lambda:rampe(180/130,1.,False),1500),'train_rampe_5':(lambda:rampe(2.5,250/130,False),1900),
+ 'train_voiture_fermee':(voiture_fermee,9500),'train_rampe':(rampe,5200),'train_vigie':(vigie,3200),'train_passerelle':(passerelle,300),'train_pont':(pont,2600),'desert_canyon_1':(lambda:canyon(0),6000),'desert_canyon_2':(lambda:canyon(1),6000),'desert_canyon_3':(lambda:canyon(2),6000),'desert_canyon_4':(lambda:canyon(3),6000),'desert_canyon_5':(lambda:canyon(4),6000),'train_rampe_2':(lambda:rampe(290/130,215/130,False),1900),'train_rampe_3':(lambda:rampe(215/130,165/130,False),1500),'train_rampe_4':(lambda:rampe(180/130,1.,False),1500),'train_rampe_5':(lambda:rampe(2.5,250/130,False),1900),
  'train_citerne':(citerne,12500),'train_wagon_foin':(wagon_foin,8500),'train_wagon_prison':(wagon_prison,9500),
  'brique_1x1':(lambda:brique(1,1,'#8f4a35'),500),'brique_2x2':(lambda:brique(2,2,'#9c7240'),900),'brique_4x4':(lambda:brique(4,4,'#5d5a63'),1900),'brique_4x8':(lambda:brique(4,8,'#8c4632'),3400),
  'desert_sol':(desert_sol,5600),'desert_ciel':(ciel,3200),'train_levier':(levier,2600),

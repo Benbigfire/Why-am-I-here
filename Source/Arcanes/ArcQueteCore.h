@@ -63,7 +63,9 @@ namespace ArcQuete
 		std::string Where;                      // lieu
 		std::vector<std::vector<FPack>> Waves;  // groupe : une seule
 	};
-	struct FStep { std::string Text; std::vector<FWay> Ways; int Row = 0; };
+	/** Une énigme écrite dans le journal, tant que ce signal n'est pas arrivé. */
+	struct FHint { std::string Until, Text; };
+	struct FStep { std::string Text; std::vector<FWay> Ways; int Row = 0; std::vector<FHint> Hints; };
 	struct FPerson { std::string Id, Bank, Where, Name; int Row = 0; };
 	/** Des ennemis de la quête battus avant qu'on la reçoive. */
 	enum class EEarly { Perdue, Comptee, Reviennent };
@@ -75,6 +77,7 @@ namespace ArcQuete
 		std::vector<FStep> Steps;
 		std::vector<ArcParole::FTalk> Talks;
 		EEarly Early = EEarly::Perdue;
+		bool bSecret = false; // ni « ! », ni « ? », ni flèche
 		int Gold = 0, Levels = 0, Spells = 0, Row = 0; // Spells : sorts de sa classe rendus au héros
 
 		const ArcParole::FTalk* Talk(const std::string& Name) const
@@ -139,6 +142,7 @@ namespace ArcQuete
 	{
 		for (const ArcMap::FLieu& L : M.Lieux) if (Id == L.Id) { Out = L.P; return true; }
 		for (const ArcMap::FFolk& F : M.Folks) if (Id == F.Id) { Out = F.P; return true; }
+		for (const ArcMap::FErrant& G : M.Errants) if (Id == G.Id) { Out = G.P; return true; }
 		for (const ArcMap::FCamp& C : M.Camps) if (Id == std::string(M.Quarters[size_t(C.Quarter)].Id) + "." + std::to_string(C.Id)) { Out = C.P; return true; }
 		if (const FPerson* P = B.Person(Id)) for (const ArcMap::FLieu& L : M.Lieux) if (P->Where == L.Id) { Out = L.P; return true; }
 		return false;
@@ -275,7 +279,19 @@ namespace ArcQuete
 			else if (Key == "donnee par") Q.Giver = Lower(Value);
 			else if (Key == "rendre a") Q.Back = Plain(Value) == "personne" ? std::string() : Lower(Value);
 			else if (Key == "apres") for (const std::string& P : Parts) Q.After.push_back(Lower(P));
-			else if (Key == "etape") Q.Steps.push_back({ Typeset(Value), {}, Row });
+			else if (Key == "etape") Q.Steps.push_back({ Typeset(Value), {}, Row, {} });
+			else if (Key == "secrete")
+			{
+				Q.bSecret = Plain(Value) == "oui";
+				if (!Q.bSecret && Plain(Value) != "non") Note(Row, "il faut oui ou non");
+			}
+			else if (Key == "indice")
+			{
+				const size_t Comma = Value.find(',');
+				if (Q.Steps.empty()) Note(Row, "cet indice n'est dans aucune étape : il manque une ligne « étape : » au-dessus");
+				else if (Comma == std::string::npos || !IsId(Lower(Parts[0])) || Trim(Value.substr(Comma + 1)).empty()) Note(Row, "il faut : signal, texte de l'indice");
+				else Q.Steps.back().Hints.push_back({ Lower(Parts[0]), Typeset(Trim(Value.substr(Comma + 1))) });
+			}
 			else if (Key == "note") {}
 			else if (Key == "deja vaincus")
 			{
@@ -343,7 +359,7 @@ namespace ArcQuete
 		{
 			auto Note = [&](const std::string& What) { Out.push_back("[" + Q.Id + "] : " + What); };
 			ArcMap::FPt P;
-			auto IsSomeone = [&](const std::string& Id) { bool bYes = B.Person(Id) != nullptr; for (const ArcMap::FFolk& F : M.Folks) bYes |= Id == F.Id; return bYes; };
+			auto IsSomeone = [&](const std::string& Id) { bool bYes = B.Person(Id) != nullptr; for (const ArcMap::FFolk& F : M.Folks) bYes |= Id == F.Id; for (const ArcMap::FErrant& G : M.Errants) bYes |= Id == G.Id; return bYes; };
 			auto Someone = [&](const std::string& Id) { if (!IsSomeone(Id)) Note("personne ne s'appelle \"" + Id + "\" sur la carte"); };
 			Someone(Q.Giver);
 			if (!Q.Back.empty() && Q.Back != Q.Giver) Someone(Q.Back);

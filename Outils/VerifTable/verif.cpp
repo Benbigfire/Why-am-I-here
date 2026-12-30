@@ -413,6 +413,16 @@ int main(int Argc, char** Argv)
 		T.Layout(1920, false);
 		Mat(T, 1920, 5.05, 1.95);
 		Save(T, Dir, "tapis", 1920, false);
+		{
+			// les morceaux de la tête du sage, au-dessus des armes : deux moitiés, une seule, un entier
+			FTable R = T;
+			using ERelic = FTable::ERelic;
+			R.SetRelics({ ERelic::Both, ERelic::First, ERelic::Whole });
+			R.Layout(1920, false);
+			Mat(R, 1920, 5.05, 4.02);
+			Save(R, Dir, "relique", 1920, false);
+			Check(R.Down() == EAsk::Glue && R.GetRelics()[0] == ERelic::Whole, "les deux moitiés se rejoignent sous la main");
+		}
 		size_t Tris = 0;
 		for (const FDraw& D : T.Draws()) if (D.Front) Tris += (D.Front->Ink.size() + D.Front->Paint.size()) / 3;
 		T0 = Ms();

@@ -8,6 +8,7 @@
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcPrison.h"
+#include "ArcSage.h"
 #include "ArcTrappe.h"
 #include "ArcTrain.h"
 #include "ArcVillage.h"
@@ -78,6 +79,18 @@ void AArcHUD::DrawDynamites(const TArray<AArcHero*>& Heroes)
 		Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), X - (bPad ? 78.f : 98.f) * U, Y, 1.f);
 		Say(Trap ? Trap->Verb(*H) : bTrail ? TEXT("Prendre la route du village") : bBar ? TEXT("Demander une bière") : TEXT("Ouvrir la cellule"), X - 52.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
 		break;
+	}
+	// un socle du sage, ou le lit de son antre
+	if (const UArcSage* Sage = UArcSage::Get(this)) for (const AArcHero* H : Heroes)
+	{
+		FVector Where, S;
+		FString Verb;
+		bool bKey = false;
+		if (!H || !Sage->Prompt(*H, Where, Verb, bKey) || !ToView(Where, S, 80.f * U)) continue;
+		const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
+		const bool bPad = PC && PC->IsUsingGamepad();
+		if (bKey) Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), float(S.X) - (bPad ? 78.f : 98.f) * U, float(S.Y), 1.f);
+		Say(Verb, float(S.X) - (bKey ? 52.f * U : 0.f), float(S.Y), 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), bKey ? 0.f : 0.5f, true);
 	}
 	for (TActorIterator<AArcCoffreFort> It(GetWorld()); It; ++It)
 	{

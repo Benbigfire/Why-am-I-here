@@ -155,6 +155,78 @@ namespace ArcTable
 		if (!Closed.empty()) Say(Closed, 6);
 	}
 
+	namespace
+	{
+		constexpr double RelicY = 4.02;
+		double RelicX(int I) { return 5.05 + I * 1.62; }
+		constexpr const char* RelicNames[FTable::Relics] = { "L'oreille de pierre", "L'œil de pierre", "La bouche de pierre" };
+	}
+
+	void FTable::SetRelics(const std::array<ERelic, Relics>& In)
+	{
+		Relic = In;
+		Objects.erase(std::remove_if(Objects.begin(), Objects.end(), [](const FObject& O) { return O.Act == EAct::Relic; }), Objects.end());
+		for (int I = 0; I < Relics; ++I) if (Relic[size_t(I)] != ERelic::None) Objects.push_back({ RelicX(I), RelicY, .72, .6, EAct::Relic, I });
+		BuildRelics();
+	}
+
+	/** Chaque morceau est dessiné entier, puis coupé en deux par une cassure ; une moitié qui manque laisse son ombre. */
+	void FTable::BuildRelics()
+	{
+		Bits = FFront();
+		using FV = FFront::FV;
+		const auto Draw = [](int I, FBrush& B, bool bShade)
+		{
+			const FTint Edge = bShade ? Hex(0xD3BC87) : Ink(), Rock = bShade ? Edge : Hex(0xD99A62), Deep = bShade ? Edge : Hex(0x9A5638), White1 = bShade ? Edge : Hex(0xFFF3DA), Dark = bShade ? Edge : Hex(0x3F8F86);
+			if (I == 0)
+			{
+				B.Oval(0, 0, .40, .54, Edge, 26); B.Oval(0, 0, .345, .485, Rock, 26);
+				B.Way({ { -.12, .22 }, { .06, .30 }, { .17, .12 }, { .08, -.08 }, { -.04, -.20 } }, .05, Deep, 8);
+			}
+			else if (I == 1)
+			{
+				B.Oval(0, 0, .58, .40, Edge, 26); B.Oval(0, 0, .525, .345, White1, 26);
+				B.Disc(0, 0, .22, Edge, 22); B.Disc(0, 0, .175, Dark, 22); B.Disc(0, 0, .08, bShade ? Edge : Ink(), 14);
+			}
+			else
+			{
+				B.Oval(0, 0, .60, .34, Edge, 26); B.Oval(0, 0, .545, .285, bShade ? Edge : Hex(0xA4483A), 26); B.Oval(0, -.02, .40, .13, bShade ? Edge : Hex(0x2B1A20), 24);
+				for (int K = -1; K <= 1; ++K) B.Bar(K * .2 - .07, .06, K * .2 + .07, .06, .045, White1);
+			}
+		};
+		// garde ce qui est d'un côté de la cassure, puis l'écarte de Gap
+		const auto Keep = [this](const std::vector<FV>& In, int I, int S, double Gap)
+		{
+			const auto Side = [S](const FV& P) { return S * (double(P.X) - .09 * std::sin(double(P.Y) * 11)); };
+			for (size_t K = 0; K + 2 < In.size(); K += 3)
+			{
+				std::vector<FV> Poly;
+				for (size_t V = 0; V < 3; ++V)
+				{
+					const FV &A = In[K + V], &B = In[K + (V + 1) % 3];
+					const double Da = Side(A), Db = Side(B);
+					if (Da >= 0) Poly.push_back(A);
+					if ((Da >= 0) != (Db >= 0)) { const float T = float(Da / (Da - Db)); Poly.push_back({ A.X + (B.X - A.X) * T, A.Y + (B.Y - A.Y) * T, A.R, A.G, A.B }); }
+				}
+				for (size_t V = 1; V + 1 < Poly.size(); ++V) for (const FV& P : { Poly[0], Poly[V], Poly[V + 1] }) Bits.Paint.push_back({ float(P.X + S * Gap + RelicX(I)), float(P.Y + RelicY), P.R, P.G, P.B });
+			}
+		};
+		for (int I = 0; I < Relics; ++I)
+		{
+			const ERelic R = Relic[size_t(I)];
+			if (R == ERelic::None) continue;
+			FFront Full, Shade;
+			{ FBrush B{ Full.Paint }; Draw(I, B, false); }
+			{ FBrush B{ Shade.Paint }; Draw(I, B, true); }
+			const double Gap = R != ERelic::Whole ? .10 : Gluing == I ? .10 * (1 - Ease(GlueT)) : 0;
+			for (const int S : { -1, 1 })
+			{
+				const bool bHas = R == ERelic::Both || R == ERelic::Whole || (R == ERelic::First) == (S < 0);
+				Keep(bHas ? Full.Paint : Shade.Paint, I, S, Gap);
+			}
+		}
+	}
+
 	void FTable::Load(int I)
 	{
 		At = I;
@@ -346,6 +418,7 @@ namespace ArcTable
 		case EAct::Handle: return HandleTitles[O.Arg];
 		case EAct::Mirror: return bMirror ? "Ranger le miroir" : "Miroir : dessine les deux côtés";
 		case EAct::Book: return "Ton carnet";
+		case EAct::Relic: return Relic[size_t(O.Arg)] == ERelic::Both ? "Assembler les deux moitiés" : Relic[size_t(O.Arg)] == ERelic::Whole ? RelicNames[O.Arg] : "Une moitié";
 		case EAct::Weapon:
 			if (O.Arg == At) return "Reposer ici";
 			return Mine[size_t(O.Arg)].Ps.empty() ? (IsBare() ? "" : "Ranger ici") : NiceName(Mine[size_t(O.Arg)].Form, Mine[size_t(O.Arg)].Ps);
@@ -671,6 +744,19 @@ namespace ArcTable
 		case EAct::Mirror: bMirror = !bMirror; break;
 		case EAct::Book: if (bFirst) break; DropClay(); return EAsk::Book;
 		case EAct::Weapon: if (!bFirst) PickWeapon(Arg); break;
+		case EAct::Relic:
+			if (Arg < 0 || Arg >= Relics) break;
+			DropClay();
+			if (Relic[size_t(Arg)] == ERelic::Whole) Say("Il cherche son socle.");
+			else if (Relic[size_t(Arg)] == ERelic::Both)
+			{
+				Relic[size_t(Arg)] = ERelic::Whole;
+				Gluing = Arg; GlueT = 0;
+				Say(std::string(RelicNames[Arg]) + " est en un seul morceau.");
+				return EAsk::Glue;
+			}
+			else Say("Il manque l'autre moitié.");
+			break;
 		case EAct::Undo:
 			if (Undos.empty()) break;
 			Arme = Undos.back();
@@ -707,6 +793,7 @@ namespace ArcTable
 		Age += Dt;
 		NoteLeft = std::max(0., NoteLeft - Dt);
 		Tap = std::max(0., Tap - Dt * 4.5);
+		if (Gluing >= 0) { GlueT += Dt * 3.2; if (GlueT >= 1) { GlueT = 1; Gluing = -1; } BuildRelics(); }
 		if (Fuse < 1) { Fuse = std::min(1., Fuse + Dt * 2.6); bSkinOld = true; }
 		// la boule suit la main, en retard d'un souffle ; elle la rattrape quand il dessine
 		Fv += Dt;
@@ -946,6 +1033,7 @@ namespace ArcTable
 		Ground.W = Wide; Ground.H = 1080; Ground.C = Solid(0xE2A55E);
 		Drawn.push_back(Ground);
 		Mesh(Mat, 0, 0, 1);
+		Mesh(Bits, 0, 0, 1);
 		Mesh(Heaps, 0, 0, 1);
 		for (size_t I = 0; I < Slots; ++I) Mesh(Shelf[I], ShelfAt[I][0], ShelfAt[I][1], ShelfAt[I][2]);
 		for (int C = 0; C < NumClay; ++C) if (Total[size_t(C)] >= 0)

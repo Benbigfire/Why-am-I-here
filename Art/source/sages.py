@@ -9,6 +9,8 @@ from chars import rig,surf
 from faces import faces
 from bandits import surface
 VERT='#5d8a58'; VERT2='#446b48'; PIERRE='#b5663f'; PIERRE2='#94502f'; PIERRE3='#c98253'; ROCHE='#8d8378'; ROCHE2='#6e665f'; LAINE='#f0e8d6'
+import bpy
+from mathutils import Vector
 def cotele(prof,n,amp,m,p,seg=6,**k):
     """une colonne à côtes de cactus ; prof [(rayon, z)] de bas en haut, adoucie"""
     from tenues import courbe
@@ -196,6 +198,20 @@ OBJ={'oeil':oeil,'oreille':oreille,'bouche':bouche}
 def objet(n):
     def g(): r=base(n); e=empty('t',r.body,(0,0,.42)); OBJ[n](e); return r
     return g
+def moitie(n,k):
+    """une des deux moitiés, k : -1 ou 1. Coupée un peu de travers, à la même place que l'objet entier : les deux se rejoignent exactement."""
+    def g():
+        import bmesh
+        r=base(n); e=empty('t',r.body,(0,0,.42)); OBJ[n](e); bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get()
+        for o in [o for o in e.children_recursive if o.type=='MESH']:
+            ev=o.evaluated_get(dg); me=bpy.data.meshes.new_from_object(ev,preserve_all_data_layers=True,depsgraph=dg); M=o.matrix_world; I_=M.inverted()
+            bm=bmesh.new(); bm.from_mesh(me); co=I_@Vector((.02,0,.42)); no=(M.to_3x3().transposed()@Vector((k,0,k*.30))).normalized()
+            q=bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=co,plane_no=no,clear_inner=True)
+            bmesh.ops.holes_fill(bm,edges=[x for x in q['geom_cut'] if isinstance(x,bmesh.types.BMEdge)]); 
+            if not bm.faces: bm.free(); bpy.data.objects.remove(o); continue
+            bm.to_mesh(me); bm.free(); o.modifiers.clear(); o.data=me
+        return r
+    return g
 def socle(n=None,plein=False):
     """1,1 m : une colonne trapue ; au-dessus, un creux qui a la forme de ce qu'il attend"""
     def g():
@@ -250,7 +266,7 @@ def antre():
     return r
 H_={'sage_plant':2.5,'sage_cactus':2.15,'sage_tortue':1.75,'sage_taupe':1.72}
 TOUT={'sage_plant':(sage_plant,11000),'sage_cactus':(sage_cactus,7900),'sage_tortue':(sage_tortue,9000),'sage_taupe':(sage_taupe,7900),'sage_visage':(visage(),9000),'sage_visage_ouvert':(visage(True),12000),
- **{'sage_'+n:(objet(n),2200) for n in OBJ},**{'sage_socle_'+n:(socle(n),2600) for n in OBJ},**{'sage_socle_%s_plein'%n:(socle(n,True),4200) for n in OBJ},'sage_socle':(socle(),1500),'sage_antre':(antre,8000)}
+ **{'sage_'+n:(objet(n),2200) for n in OBJ},**{'sage_%s_%d'%(n,i+1):(moitie(n,(-1,1)[i]),1300) for n in OBJ for i in(0,1)},**{'sage_socle_'+n:(socle(n),2600) for n in OBJ},**{'sage_socle_%s_plein'%n:(socle(n,True),4200) for n in OBJ},'sage_socle':(socle(),1500),'sage_antre':(antre,8000)}
 if __name__=='__main__':
     import export_ue as X
     for n in sys.argv[1].split(',') if len(sys.argv)>1 else TOUT:

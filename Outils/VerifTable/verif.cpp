@@ -346,6 +346,58 @@ int main(int Argc, char** Argv)
 		Save(V, Dir, "classe", 1728, true);
 	}
 	{
+		// les vraies armes : reconnues, sans pâte, jamais mêlées à elle
+		std::vector<FWeapon> Mine1;
+		for (const int F : { Marteau, Hache, Pioche, Arc, Guitare, Epee, Lance })
+		{
+			const FWeapon W{ Real(F), F };
+			const FMesh M = Finish(W, .085);
+			double Vol = 0;
+			for (size_t I = 0; I < M.Tri.size(); I += 3)
+			{
+				const auto &A = M.Pos[M.Tri[I]], &B = M.Pos[M.Tri[I + 1]], &C = M.Pos[M.Tri[I + 2]];
+				Vol += (A[0] * (B[1] * C[2] - B[2] * C[1]) + A[1] * (B[2] * C[0] - B[0] * C[2]) + A[2] * (B[0] * C[1] - B[1] * C[0])) / 6;
+			}
+			bool bTurned = false;
+			for (size_t I = 0; I < M.Tri.size(); I += 3)
+			{
+				const auto &A = M.Pos[M.Tri[I]], &B = M.Pos[M.Tri[I + 1]], &C = M.Pos[M.Tri[I + 2]], &N = M.Nor[M.Tri[I]];
+				const float Ux = B[0] - A[0], Uy = B[1] - A[1], Uz = B[2] - A[2], Vx = C[0] - A[0], Vy = C[1] - A[1], Vz = C[2] - A[2];
+				bTurned |= (Uy * Vz - Uz * Vy) * N[0] + (Uz * Vx - Ux * Vz) * N[1] + (Ux * Vy - Uy * Vx) * N[2] < -1e-5f;
+			}
+			Check(Vol > 0 && !bTurned && M.Tri.size() < 9000, std::string("vraie arme, peau tournée vers l'extérieur : ") + FormId(F));
+			const FStats A = Stats(W.Ps, F, "");
+			printf("vraie %s : %s, %zu triangles, %.1f dégâts toutes les %.2f s, portée %.0f\n", FormId(F), NiceName(F, W.Ps).c_str(), M.Tri.size() / 3, A.Damage, A.Period, A.Range);
+			Check(Recognize(W.Ps, "mage").Form == F && Cost(W.Ps) == 0 && A.Level == 2, "sans pâte, son nom ne bouge pas");
+			if (Mine1.size() < 5) Mine1.push_back(W);
+		}
+		FTable T;
+		T.Open("guerrier", Mine1, { 3, 3, 0, 0 }, 2, false);
+		T.Layout(1728, true);
+		Check(T.Form() == Pioche && T.Left(Grise) == 3, "la pioche est au milieu");
+		Save(T, Dir, "vraies", 1728, true);
+		Check(!T.Keep(Held)[2].bNew && Held == 2, "refermé : rien ne change");
+		T.Nudge(-20, -20); T.Nudge(9.3, 4.6 + FTable::HandY + 1);
+		T.RightClick();
+		Check(T.Weapon().size() == 2, "on ne lui enlève pas un morceau");
+		Check(T.Stroke({ { -.3, .8 }, { -.3, 2.6 }, { 0, 3.2 }, { .3, 2.6 }, { .3, .8 }, { -.2, .8 } }, Orange, 1) && T.Form() == Epee, "prendre de la pâte la repose et dégage le bois");
+		std::vector<FTable::FKept> K = T.Keep(Held);
+		Check(K.size() == 6 && Held == 5 && IsReal(K[2].W.Ps) && !IsReal(K[5].W.Ps), "les deux sont gardées");
+		T.Do(EAct::Weapon, 4);
+		Check(T.Form() == Guitare, "la guitare au milieu");
+		Save(T, Dir, "vraie_guitare", 1728, true);
+		{
+			FTable B;
+			B.Open("guerrier", { { Real(Epee), Epee }, { Real(Lance), Lance }, { Real(Hache), Hache }, { Real(Marteau), Marteau } }, {}, 2, false);
+			B.Layout(1728, true);
+			Save(B, Dir, "vraie_hache", 1728, true);
+		}
+		T.Nudge(-20, -20); T.Nudge(9.3, 4.6 + FTable::HandY); T.Down();
+		T.Nudge(0, 12); T.Layout(1728, true); T.Up();
+		K = T.Keep(Held);
+		Check(K.size() == 5 && T.Rest()[Grise] == 3, "tirée hors de la feuille : elle s'en va, sans pâte en échange");
+	}
+	{
 		// six armes : pas une de plus
 		std::vector<FWeapon> Six(6, { { Handle(0), Put(Plaque, 1, 0, 1.7) }, Epee });
 		FTable T;

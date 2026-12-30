@@ -130,11 +130,30 @@ void UArcForge::Refill(const std::vector<ArcTable::FTable::FKept>& All, int32 Ha
 {
 	const bool bSame = Hand == Held && int32(All.size()) == Made.Num() && std::none_of(All.begin(), All.end(), [](const ArcTable::FTable::FKept& K) { return K.bNew; });
 	if (bSame) return;
+	const auto Reals = [this]
+	{
+		TArray<FName> Out;
+		for (int32 i = 0; i < Made.Num(); ++i) if (ArcTable::IsReal(Made[i].Ps)) Out.Add(Get(i).Form);
+		return Out;
+	};
+	const TArray<FName> Had = Reals();
 	Made.Reset();
 	for (const ArcTable::FTable::FKept& K : All) if (Made.Num() < Most) Made.Add(K.W);
 	Held = Made.IsValidIndex(Hand) ? Hand : INDEX_NONE;
+	const TArray<FName> Still = Reals();
+	for (const FName& Form : Had) if (!Still.Contains(Form)) Picked.Remove(Form); // tirée hors du tapis : elle retourne à sa place
 	Changed();
 	for (const ArcTable::FTable::FKept& K : All) if (K.bNew) OnMade.Broadcast(FName(ANSI_TO_TCHAR(ArcTable::FormId(K.W.Form))));
+}
+
+bool UArcForge::PickUp(FName Form)
+{
+	ArcTable::FWeapon W;
+	W.Form = ArcTable::FindForm(std::string(TCHAR_TO_UTF8(*Form.ToString().ToLower())));
+	W.Ps = ArcTable::Real(W.Form);
+	if (W.Ps.empty() || Made.Num() >= Most) return false;
+	Picked.AddUnique(Form); // avant Put, qui sauvegarde
+	return Put(INDEX_NONE, W) != INDEX_NONE;
 }
 
 bool UArcForge::PutExample(FName Form)
@@ -154,7 +173,8 @@ void UArcForge::StoreTo(FArcSavedRun& Run) const
 	{
 		FArcForged& F = Run.Forged.AddDefaulted_GetRef();
 		F.Form = FName(ANSI_TO_TCHAR(ArcTable::FormId(W.Form)));
-		for (const ArcTable::FPiece& P : W.Ps)
+		F.bFound = ArcTable::IsReal(W.Ps);
+		if (!F.bFound) for (const ArcTable::FPiece& P : W.Ps)
 		{
 			FArcForgedPiece& S = F.Pieces.AddDefaulted_GetRef();
 			S.Kind = P.K; S.Size = P.T; S.Color = P.C;
@@ -164,12 +184,14 @@ void UArcForge::StoreTo(FArcSavedRun& Run) const
 		}
 	}
 	Run.ForgedInHand = Held;
+	Run.FoundArms = Picked;
 }
 
 void UArcForge::RestoreFrom(const FArcSavedRun& Run)
 {
 	Made.Reset();
 	Held = INDEX_NONE;
+	Picked = Run.FoundArms;
 	for (int32 i = 0; i < Run.Forged.Num() && Made.Num() < Most; ++i)
 	{
 		const FArcForged& F = Run.Forged[i];
@@ -184,8 +206,9 @@ void UArcForge::RestoreFrom(const FArcSavedRun& Run)
 			for (const FVector2f& V : S.Points) P.Pts.push_back({ double(V.X), double(V.Y) });
 			W.Ps.push_back(P);
 		}
+		if (F.bFound) W.Ps = ArcTable::Real(W.Form);
 		if (!ForgeClean(W)) continue;
-		W.Ps[0] = W.Ps[0].K == ArcTable::Paume ? ArcTable::Hand() : ArcTable::Handle(W.Ps[0].T);
+		if (!F.bFound) W.Ps[0] = W.Ps[0].K == ArcTable::Paume ? ArcTable::Hand() : ArcTable::Handle(W.Ps[0].T);
 		if (i == Run.ForgedInHand) Held = Made.Num();
 		Made.Add(W);
 	}
@@ -399,7 +422,7 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 		double Lean = 0;
 		const ArcTable::FPieces Ps = ArcTable::Grip(W.Ps, W.Form);
 		for (size_t i = 1; i < Ps.size(); ++i) Lean += Ps[i].X * (0.5 + ArcTable::Balls(Ps[i]));
-		Turn = Lean < -0.05 ? -90.f : 90.f;
+		Turn = Lean < -0.05 && !ArcTable::IsReal(W.Ps) ? -90.f : 90.f;
 	}
 	// Les gros poings, eux, se couchent vers l'avant, un peu écartés : debout, ils cachaient son visage. Sa droite est du côté de -X.
 	const auto Add = [&](const TCHAR* Arm, UStaticMesh* Mesh, float Side)

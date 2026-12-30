@@ -295,6 +295,12 @@ void AArcHUD::DrawBigSheet(AArcHero* H, FSheet& S)
 	Say(Level, Ix + 78.f * U, Top + 74.f * U, 20.f * U, FicheGold, 0.f, false, Iw - 90.f * U);
 	Key(bPad ? TEXT(">") : TEXT("C"), X + W - 48.f * U, Top + 46.f * U, 0.75f);
 	Say(TEXT("fermer"), X + W - 48.f * U, Top + 74.f * U, 16.f * U, FicheSoft, 0.5f, false, 0.f, true);
+	if (H->UsesTree())
+	{
+		const bool bPoint = H->GetTree().Points > 0;
+		Key(bPad ? TEXT("^") : TEXT("K"), X + W - 134.f * U, Top + 46.f * U, 0.75f);
+		Say(bPoint ? TEXT("un point !") : TEXT("ton arbre"), X + W - 134.f * U, Top + 74.f * U, 16.f * U, bPoint ? FicheGold : FicheSoft, 0.5f, false, 0.f, true);
+	}
 	float Y = DrawSheetStats(*H, Ix, Top + 104.f * U, Iw) + 14.f * U;
 	for (const FArcSheetLine& L : Lines) Y = DrawSheetLine(L, Ix, Y, Iw, Ups > 4) + 12.f * U;
 	S.Tall = (Y - Top + 14.f * U) / U;

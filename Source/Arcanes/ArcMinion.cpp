@@ -6,6 +6,7 @@
 #include "ArcMonsterAnim.h"
 #include "ArcPackCore.h"
 #include "ArcRules.h"
+#include "ArcVoie.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -309,4 +310,16 @@ void AArcMinion::OnDied(AArcCharacterBase*)
 {
 	SetLifeSpan(1.5f);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastBurst(GetActorLocation(), 70.f + Def(Kind).Radius * BodySize, ArcMinionTuning::Soul * 0.6f);
+	if (Master.IsValid()) Master->GetVoie()->ServantFell(*this);
+}
+
+float AArcMinion::OutgoingDamageMul(EArcElement El) const
+{
+	return Super::OutgoingDamageMul(El) * (Master.IsValid() ? Master->GetVoie()->PackPower() : 1.f); // La meute
+}
+
+void AArcMinion::OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled)
+{
+	Super::OnDealtHit(Victim, Hit, Amount, bKilled);
+	if (Master.IsValid()) Master->GetVoie()->ServantStruck();
 }

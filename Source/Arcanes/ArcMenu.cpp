@@ -503,7 +503,7 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Bosses, TEXT("Régler les boss") });
 		Add(TEXT("Refaire dialogues et quêtes"), FString(), TEXT("oublier"), TEXT(""));
 		Add(TEXT("Tempête de sable"), UArcTempete::DebugNext(PC ? PC->GetWorld() : nullptr), TEXT("tempete"), TEXT(""));
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("Arbre de compétences"), TEXT("+9 points, dans l'Ouest"), TEXT("arbre"), TEXT(""));
 		Items.Add({ A::Title, FString() }); // place vide
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));

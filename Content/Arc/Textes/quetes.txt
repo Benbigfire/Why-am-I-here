@@ -18,7 +18,7 @@
 #   - signal : porte_brisee           quelque chose de spécial, prévu dans le code
 #   déjà vaincus : perdue             ses ennemis battus avant : perdue (rien), comptée (ça compte), reviennent.
 #   rendre à : mineur                 celui qu'on revoit à la fin. Sans cette ligne : celui qui la donne. « personne » : finie tout de suite.
-#   récompense : 20 pièces, 1 niveau, 1 sort      « sort » : le héros choisit un sort, de sa classe ou d'une autre
+#   récompense : 20 pièces, 1 niveau, 1 sort      « sort » : un sort qui dort revient, sinon un point pour l'arbre
 #   note : pour Claude                le jeu ne la lit pas.
 #
 # Puis ce qu'on y dit, une ligne par bulle :

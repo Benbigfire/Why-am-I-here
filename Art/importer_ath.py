@@ -26,10 +26,11 @@ for dossier, racine in (("ath", "/Game/Arc/ATH"), ("icones", "/Game/Arc/Icones")
         if not tex:
             unreal.log_error("ARCATH image refusee : " + f)
             continue
-        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)
+        film = nom.startswith("T_Film_")  # les petits films de l'arbre : quatre fois moins de memoire, jamais reduits
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7 if film else unreal.TextureCompressionSettings.TC_EDITOR_ICON)
         tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
         # une icone de 512 affichee a 90 pixels a besoin de versions reduites pour rester nette
-        tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE)
+        tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS if film else unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE)
         tex.set_editor_property("never_stream", True)
         tex.set_editor_property("srgb", True)
         EAL.save_loaded_asset(tex)

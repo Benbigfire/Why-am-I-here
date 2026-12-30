@@ -27,6 +27,8 @@ namespace ArcConfort
 	const TCHAR* KeyOf(int32 Slot);
 	const TCHAR* GuardKey();
 
-	/** Serveur : ce coup vient de déclencher un combo sur Victim. Ne compte que si c'est un sort d'un héros. */
-	void Combo(AArcCharacterBase* Source);
+	/** Storm : foudre sur un ennemi mouillé. Oil : huile et feu. Ice : gel. Shatter : un ennemi gelé brisé. */
+	enum class ECombo : uint8 { Storm, Oil, Ice, Shatter };
+	/** Serveur : ce coup vient de déclencher un combo. Ne compte que si c'est un sort d'un héros. */
+	void Combo(AArcCharacterBase* Source, ECombo Kind);
 }

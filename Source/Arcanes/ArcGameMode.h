@@ -174,6 +174,8 @@ private:
 	void StreamTraps(const FVector& At, bool bLeave = false);
 	void CampCleared(const ArcMap::FCamp& Camp);
 public:
+	/** Quelque chose a changé chez le héros (un choix dans l'arbre) : à sauvegarder dès que c'est calme. */
+	void TouchWest() { bWestDirty = true; }
 	/** Grande carte : ce pont vient d'être construit (sa place dans FMap::Passages). On y passe, et la sauvegarde le retient. */
 	void OpenWestPassage(int32 Index);
 	/** Grande carte : le héros vient d'ouvrir cette cellule (sa place dans FMap::Jails). */

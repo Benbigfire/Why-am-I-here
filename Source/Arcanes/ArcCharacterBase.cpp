@@ -320,7 +320,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		if (HasStatus(EArcStatus::Oiled))
 		{
 			Status->Remove(EArcStatus::Oiled);
-			ArcConfort::Combo(Source);
+			ArcConfort::Combo(Source, ArcConfort::ECombo::Oil);
 			ArcRules::OilBlast(GetWorld(), GetActorLocation(), Source);
 			AddStatus(EArcStatus::Burning, 8.f);
 			return;
@@ -340,7 +340,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 			const bool bWas = HasStatus(EArcStatus::Frozen);
 			Status->Remove(EArcStatus::Chilled);
 			AddStatus(EArcStatus::Frozen, 2.5f);
-			if (!bWas && HasStatus(EArcStatus::Frozen)) ArcConfort::Combo(Source); // un boss qui résiste ne rapporte rien
+			if (!bWas && HasStatus(EArcStatus::Frozen)) ArcConfort::Combo(Source, ArcConfort::ECombo::Ice); // un boss qui résiste ne rapporte rien
 		}
 		else
 		{
@@ -354,7 +354,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		{
 			const bool bWas = HasStatus(EArcStatus::Stunned);
 			AddStatus(EArcStatus::Stunned, 1.2f);
-			if (!bWas && HasStatus(EArcStatus::Stunned)) ArcConfort::Combo(Source);
+			if (!bWas && HasStatus(EArcStatus::Stunned)) ArcConfort::Combo(Source, ArcConfort::ECombo::Storm);
 		}
 		break;
 
@@ -374,7 +374,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		{
 			Status->Remove(EArcStatus::Burning);
 			Status->Remove(EArcStatus::Oiled);
-			ArcConfort::Combo(Source);
+			ArcConfort::Combo(Source, ArcConfort::ECombo::Oil);
 			ArcRules::OilBlast(GetWorld(), GetActorLocation(), Source);
 			AddStatus(EArcStatus::Burning, 8.f);
 		}
@@ -415,7 +415,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		M *= 1.8f;
 		Status->Remove(EArcStatus::Frozen);
 		FloatText(TEXT("Brisé"), Arc::StatusColor(EArcStatus::Frozen), true);
-		if (Source && IsEnemyOf(Source)) ArcConfort::Combo(Source);
+		if (Source && IsEnemyOf(Source)) ArcConfort::Combo(Source, ArcConfort::ECombo::Shatter);
 		if (GS) GS->MulticastBurst(GetActorLocation(), 160.f, Arc::StatusColor(EArcStatus::Frozen));
 	}
 	// un poison ou une brûlure ne réveille pas : il faut un vrai coup
@@ -668,6 +668,7 @@ void AArcCharacterBase::Kill(AArcCharacterBase* Killer)
 	if (!HasAuthority() || bDead || CheatDeath()) return;
 	bDead = true;
 	Health = 0.f;
+	bDiedBurning = HasStatus(EArcStatus::Burning);
 	Status->Clear();
 	OnRep_Dead();
 	OnDied(Killer);

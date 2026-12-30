@@ -1,4 +1,5 @@
 #include "ArcGameMode.h"
+#include "ArcVoie.h"
 #include "ArcDeblocage.h"
 #include "ArcCine.h"
 #include "ArcBossCine.h"
@@ -941,6 +942,7 @@ void AArcGameMode::NotifyDeath(AArcCharacterBase* Victim, AArcCharacterBase* Kil
 	}
 	if (AArcPlayerState* S = AArcPlayerState::Of(Killer)) S->AddKill();
 	UArcNecro::Corpse(*M);
+	UArcVoie::Fell(*M, M->bDiedBurning, Killer);
 
 	const FVector At = M->GetActorLocation();
 	if (M->Kind == EArcMonsterKind::Tentacule)
@@ -1038,6 +1040,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		if (Arg == TEXT("tous")) for (AArcHero* Each : Heroes()) Each->ServerLevelUp();
 		else H->ServerLevelUp();
 	}
+	else if (Cmd == TEXT("arbre") && H) H->DebugTree(9);
 	else if (Cmd == TEXT("stuff"))
 	{
 		for (AArcHero* Each : Heroes()) Each->DebugKit(Arg.IsEmpty() ? 10 : FCString::Atoi(*Arg));

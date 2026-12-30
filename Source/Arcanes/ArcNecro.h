@@ -31,6 +31,11 @@ public:
 	bool HasTroop() const;
 	bool IsFlying() const;
 	float FlySpeed() const { return IsFlying() ? 1.5f : 1.f; }
+	int32 CountServants() const;
+	/** Le colosse (ArcVoie) : tous ses serviteurs retombent, pour se coller ensemble. Rend leur nombre. */
+	int32 Gather(const FVector& To);
+	/** Un serviteur levé ailleurs qu'ici : il est mené comme les autres. */
+	void Enlist(AArcMinion& M);
 	/** Un ordre d'attaque est en cours (interface). */
 	bool HasOrder() const { return Order != nullptr; }
 
@@ -62,7 +67,6 @@ private:
 
 	AArcHero* Hero() const;
 	int32 MaxServants() const;
-	int32 CountServants() const;
 	void LeadServants();
 	/** Le plus vieux laisse sa place quand la troupe est pleine. */
 	void MakeRoom(int32 Needed);

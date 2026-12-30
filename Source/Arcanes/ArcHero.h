@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcArbreCore.h"
 #include "ArcPerks.h"
 #include "ArcCharacterBase.h"
 #include "ArcAbilities.h"
@@ -17,6 +18,7 @@ class UArcRelicBag;
 class UArcNecro;
 class UArcForge;
 struct FArcSavedRun;
+namespace ArcConfort { enum class ECombo : uint8; }
 
 /** Un saut hors du train (ArcChuteCore.h). */
 USTRUCT()
@@ -47,6 +49,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 	friend class UArcMusic;   // la guitare change l'attaque de base
 	friend class UArcPistolero; // ses deux armes changent l'attaque de base et sa recharge
 	friend class UArcSucre;   // le bonbon magique : vitesse
+	friend class UArcVoie;    // les passifs et le grand pouvoir de l'arbre : recharges, vitesse, corps caché dans la boule
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
@@ -89,6 +92,8 @@ public:
 	/** Les armes qu'il a fabriquées (à partir de l'Ouest). */
 	UArcForge* GetForge() const { return Forge; }
 	class UArcSucre* GetSucre() const { return Sucre; }
+	/** Les passifs et le grand pouvoir de son arbre. */
+	class UArcVoie* GetVoie() const { return Voie; }
 	/** Son corps en pâte ; nullptr si les modèles ne sont pas importés. */
 	UArcModel* GetBodyModel() const { return Model; }
 	bool IsDashing() const { return DashLeft > 0.f; }
@@ -135,14 +140,33 @@ public:
 	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
 	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
 	void ServerLevelUp(bool bCardsNow = true);
-	/** Sorts qui lui manquent encore : ceux qui dorment depuis l'entremonde, et les emplacements vides. */
-	int32 SpellsOwed() const;
-	/** L'Ouest, camp ou quête : un sort à choisir, le sien ou celui d'une autre classe. Les cartes viennent au calme (OfferPending). */
-	void FindSpell() { if (SpellsOwed() > 0) ++PendingWakes; }
-	/** Un camp de l'Ouest est nettoyé : un sort s'il lui en manque, sinon un niveau une fois sur deux. */
+	/** L'Ouest, quête : un de ses sorts qui dormaient revient ; s'il les a tous, un point pour l'arbre. */
+	void FindSpell();
+	/** Un camp de l'Ouest est nettoyé : un sort qui dormait, sinon un niveau une fois sur deux. */
 	void CampReward();
-	/** Propose les cartes qui attendent. */
+	/** Propose les cartes qui attendent, ou ouvre l'arbre s'il y a un point à placer. */
 	void OfferPending();
+
+	// ----- L'arbre de compétences, dès l'Ouest et seul : ArcHeroArbre.cpp, règles dans ArcArbreCore.h -----
+	bool UsesTree() const;
+	const ArcArbre::FTree& GetTree() const { return Tree; }
+	ArcArbre::FOwned GetOwned() const;
+	/** Appris mais pas en main. */
+	const TArray<FName>& GetBench() const { return Bench; }
+	bool IsTreeOpen() const { return bTreeOpen; }
+	/** Le sort qui attend qu'on lui choisisse une place ; vide : aucun. */
+	FName GetSwapIn() const { return SwapIn; }
+	const TArray<FName>& GetSpells() const { return Spells; }
+	/** Faux : pas d'arbre ici, ou un combat. */
+	bool OpenTree();
+	/** Un pas en arrière, puis la fermeture. */
+	void CloseTree();
+	/** Une case de l'écran : 7 par voie, puis les sorts en réserve ; pendant un échange, l'emplacement. */
+	void ChooseNode(int32 Index);
+	/** Essais et menu Debug : des points, et le grand pouvoir chargé. */
+	void DebugTree(int32 Points);
+	/** Une classe, des cartes ou l'arbre attendent sa réponse. */
+	bool HasMenu() const { return !bClassChosen || Offers.Num() > 0 || bTreeOpen; }
 	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
 	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
@@ -161,7 +185,7 @@ public:
 	/** Reprise : sur un héros tout neuf. */
 	void RestoreFrom(const FArcSavedRun& Run);
 	/** Classe et cartes choisies : rien n'attend une réponse du joueur. */
-	bool IsSettled() const { return bClassChosen && !bDead && Offers.Num() == 0 && PendingLevels == 0 && PendingWakes == 0; }
+	bool IsSettled() const { return bClassChosen && !bDead && Offers.Num() == 0 && PendingLevels == 0 && !bTreeOpen && !bTreeNews; }
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	/** Même limite de temps, pour la fiche : elle se referme chez ce joueur. */
@@ -190,7 +214,7 @@ public:
 	void Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip);
 
 	/** Serveur : un de ses sorts vient de déclencher un combo d'éléments. Ses autres sorts reviennent un peu plus vite (ArcConfortCore.h). */
-	void RewardCombo();
+	void RewardCombo(ArcConfort::ECombo Kind);
 	/** Chez son joueur, pour l'ATH : dernier combo ou dernière esquive parfaite, et dernier sort demandé mais pas prêt. */
 	double RewardedAt = -10.0;
 	double RefusedAt = -10.0;
@@ -402,7 +426,15 @@ private:
 	static float DashTime(const FArcAbility& A) { return A.ZoneDuration > 0.f ? A.ZoneDuration : 0.3f; }
 	void RollOffers();
 	void RollNext();
-	void RollSpell();
+	/** L'arbre a un point à placer : vrai s'il s'est ouvert, ou s'il attend la fin du combat. */
+	bool OfferTree();
+	void GivePoint();
+	void SpendRest();
+	void PutSpell(FName Id, int32 At);
+	void ForgetTree();
+	void StoreTree(FArcSavedRun& Run) const;
+	void RestoreTree(const FArcSavedRun& Run);
+	bool IsBareHanded() const { return bBare || bRaw; }
 	/** Applique une carte, sans refaire le kit. */
 	void TakeOffer(FName Packed);
 	void OffersChanged();
@@ -430,6 +462,11 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcForge> Forge;
+
+	UPROPERTY()
+	TObjectPtr<class UArcVoie> Voie;
+
+	UPROPERTY()
 	TObjectPtr<class UArcSucre> Sucre;
 
 	UPROPERTY(VisibleAnywhere)
@@ -524,8 +561,13 @@ private:
 	FName BuiltClass;
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;
-	int32 PendingWakes = 0; // sorts à choisir (FindSpell)
 	int32 CampsDone = 0;    // depuis qu'il a tous ses sorts
+	ArcArbre::FTree Tree;   // solo seulement, donc pas répliqué, comme tout ce qui suit
+	TArray<FName> Bench;    // sorts appris, mais pas en main
+	FName SwapIn;           // celui-ci attend qu'on lui choisisse une place
+	bool bTreeOpen = false;
+	bool bTreeAuto = false; // ouvert tout seul par un point gagné : il se refermera tout seul
+	bool bTreeNews = false; // un point neuf : l'arbre s'ouvre dès que c'est calme
 	int32 OilShots = 0;
 
 	// Préparation d'un sort

@@ -612,7 +612,7 @@ namespace ArcData
 			}
 		}
 		if (const FArcAbility* A = CommonSpells().FindByPredicate([SpellId](const FArcAbility& It) { return It.Id == SpellId; })) return A;
-		const FArcClassDef* Home = HomeOf(SpellId); // dès l'Ouest, il peut venir d'une autre classe
+		const FArcClassDef* Home = HomeOf(SpellId); // dès l'Ouest, l'arbre donne des sorts d'autres classes
 		return Home && Home->Id != ClassId ? Home->Abilities.FindByPredicate([SpellId](const FArcAbility& A) { return A.Id == SpellId; }) : nullptr;
 	}
 
@@ -623,19 +623,6 @@ namespace ArcData
 			for (int32 i = 1; i < C.Abilities.Num(); ++i) if (C.Abilities[i].Id == SpellId) return &C;
 		}
 		return nullptr;
-	}
-
-	TArray<FName> MixSpells(FName ClassId)
-	{
-		// le livre du nécromancien et ses serviteurs, la masse du clerc, les armes du pistolero : rien à faire sans eux
-		static const TArray<FName> Bound = { FName(TEXT("sacrifice")), FName(TEXT("festin")), FName(TEXT("arme_benie")), FName(TEXT("barillet")), FName(TEXT("recul")) };
-		TArray<FName> Out;
-		for (const FArcClassDef& C : Classes())
-		{
-			if (C.Id == ClassId) continue;
-			for (int32 i = 1; i < C.Abilities.Num(); ++i) if (!C.Abilities[i].bCoop && !Bound.Contains(C.Abilities[i].Id)) Out.Add(C.Abilities[i].Id);
-		}
-		return Out;
 	}
 
 	FName TrophyFor(EArcTitan Titan)

@@ -326,6 +326,14 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 		const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 		Key(PC && PC->IsUsingGamepad() ? TEXT(">") : TEXT("C"), 276.f * U, 176.f * U, 0.66f);
 		Say(TEXT("Ta fiche"), 297.f * U, 176.f * U, 19.f * U, UiSoft, 0.f, true);
+		if (Me->UsesTree())
+		{
+			// un point qui attend se voit, sans rien cacher du jeu
+			const bool bPoint = Me->GetTree().Points > 0, bStick = PC && PC->IsUsingGamepad();
+			const float Tx = 276.f * U + 21.f * U + TextWidth(TEXT("Ta fiche"), Grown(19.f * U)) + 40.f * U;
+			if (!bStick) Key(TEXT("K"), Tx, 176.f * U, 0.66f);
+			if (!bStick || bPoint) Say(bPoint ? TEXT("Un point à placer") : TEXT("Ton arbre"), Tx + (bStick ? -16.f : 21.f) * U, 176.f * U, 19.f * U, bPoint ? UiGold : UiSoft, 0.f, true);
+		}
 	}
 
 	// effets en cours : un logo et ses secondes, côte à côte
@@ -452,4 +460,5 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 		}
 		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(ArcConfort::KeyOf(i)), Cx, Cy + 72.f * U);
 	}
+	DrawPower(Me, Mx + (bRelic ? 521.f : 371.f) * U, Cy, bPad);
 }

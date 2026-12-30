@@ -87,7 +87,7 @@ namespace ArcConfort
 
 	const TCHAR* GuardKey() { return Now().Keys == Mouse ? TEXT("S") : TEXT("Clic D"); }
 
-	void Combo(AArcCharacterBase* Source)
+	void Combo(AArcCharacterBase* Source, ECombo Kind)
 	{
 		AArcHero* H = Cast<AArcHero>(Source);
 		if (!H) return;
@@ -95,6 +95,6 @@ namespace ArcConfort
 		const FArcAbility* A = ArcPerks::Current();
 		const TArray<FArcAbility>& Kit = H->GetKit().Abilities;
 		if (A && Kit.Num() > 0 && A->Id == Kit[0].Id) return;
-		H->RewardCombo();
+		H->RewardCombo(Kind);
 	}
 }

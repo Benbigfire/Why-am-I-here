@@ -15,6 +15,7 @@
 #include "ArcArena.h"
 #include "ArcCouchFrame.h"
 #include "ArcBonbon.h"
+#include "ArcVoie.h"
 #include "ArcGuard.h"
 #include "ArcMenu.h"
 #include "ArcSoulCore.h"
@@ -91,6 +92,7 @@ AArcHero::AArcHero()
 	Music = CreateDefaultSubobject<UArcMusic>(TEXT("Music"));
 	Pistolero = CreateDefaultSubobject<UArcPistolero>(TEXT("Pistolero"));
 	Sucre = CreateDefaultSubobject<UArcSucre>(TEXT("Sucre"));
+	Voie = CreateDefaultSubobject<UArcVoie>(TEXT("Voie"));
 	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
 	Forge = CreateDefaultSubobject<UArcForge>(TEXT("Forge"));
 
@@ -143,16 +145,7 @@ void AArcHero::BeginPlay()
 FArcCard AArcHero::DescribeOffer(int32 Index) const
 {
 	if (!Offers.IsValidIndex(Index)) return FArcCard();
-	FArcCard Card = ArcData::DescribeOffer(ClassId, Pistolero->Plain(Kit), Offers[Index], ShownDamageScale());
-	const FArcOffer O = FArcOffer::Unpack(Offers[Index]);
-	if (O.Type == EArcOffer::Spell && O.Replaces.IsNone())
-	{
-		const FArcClassDef* Home = ArcData::HomeOf(O.Id);
-		if (Spells.Contains(O.Id)) Card.Kind = TEXT("Ton sort revient");
-		else if (Home && Home->Id != ClassId) Card.Kind = (Home->Id == TEXT("archer") ? TEXT("Sort de l'") : TEXT("Sort du ")) + Home->Name.ToLower();
-		if (Spells.Contains(O.Id) || (Home && Home->Id != ClassId)) Card.About = Card.Kind; // écrit à côté de la touche
-	}
-	return Card;
+	return ArcData::DescribeOffer(ClassId, Pistolero->Plain(Kit), Offers[Index], ShownDamageScale());
 }
 
 FString AArcHero::GetDisplayName() const
@@ -385,6 +378,7 @@ void AArcHero::SetClass(FName NewClass)
 	Upgrades.RemoveAll([C](const FName& U) { return ArcData::FindUpgrade(C->Id, U) == nullptr; });
 	const AGameStateBase* Base = GetWorld()->GetGameState();
 	Spells = ArcData::StartSpells(C->Id, Base && Base->PlayerArray.Num() > 1);
+	ForgetTree();
 	PerkState.DropStance();
 	RebuildKit();
 	Health = MaxHealth;
@@ -499,6 +493,7 @@ void AArcHero::StoreTo(FArcSavedRun& Run) const
 	Run.Equipped = Equipped;
 	Relics->StoreTo(Run);
 	Forge->StoreTo(Run);
+	StoreTree(Run);
 }
 
 void AArcHero::RestoreFrom(const FArcSavedRun& Run)
@@ -508,7 +503,7 @@ void AArcHero::RestoreFrom(const FArcSavedRun& Run)
 	SetClass(C->Id);
 	Level = FMath::Max(1, Run.Level);
 	XP = 0;
-	PendingLevels = PendingWakes = 0;
+	PendingLevels = 0;
 	CampsDone = Run.Camps;
 	Offers.Reset();
 	// ce qui n'existe plus dans cette version du jeu est laissé de côté
@@ -523,6 +518,7 @@ void AArcHero::RestoreFrom(const FArcSavedRun& Run)
 	SpellsAwake = Run.Awake < 0 || Run.Awake >= Spells.Num() ? -1 : Run.Awake;
 	Relics->RestoreFrom(Run);
 	Forge->RestoreFrom(Run);
+	RestoreTree(Run);
 	RebuildKit();
 	Health = MaxHealth;
 	Resource = MaxResource;
@@ -576,7 +572,7 @@ void AArcHero::FaceTowards(const FVector& Point)
 bool AArcHero::TryCast(int32 Slot)
 {
 	if (!Kit.Abilities.IsValidIndex(Slot) || !Kit.Abilities[Slot].IsValid()) return false;
-	if (!CanAct() || NeedsClassChoice() || IsCasting() || (bJump && bJumpUsed)) return false;
+	if (!CanAct() || NeedsClassChoice() || IsCasting() || (bJump && bJumpUsed) || Voie->IsBall()) return false; // en boule, on roule
 	const FArcAbility& A = Kit.Abilities[Slot];
 	if (GetCooldownLeft(Slot) > 0.f) return false;
 	if (!CanPay(A)) return false;
@@ -977,6 +973,7 @@ void AArcHero::OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float A
 	ArcPerks::OnHit(*this, Victim, bKilled);
 	if (const FArcAbility* A = ArcPerks::Current(); A && Victim && UArcForge::IsForged(A->Id)) Forge->Struck(*Victim);
 	Relics->OnDealtHit(Victim, Hit, Amount, bKilled);
+	Voie->Struck(Victim, Hit, Amount, bKilled);
 }
 
 void AArcHero::ClientHitFeedback_Implementation(bool bHeavy, bool bKilled)
@@ -1009,7 +1006,7 @@ void AArcHero::UpdateShake(float Dt)
 
 void AArcHero::TryDodge()
 {
-	if (!CanAct()) return;
+	if (!CanAct() || Voie->IsBall()) return;
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < DodgeReady) return;
 	DodgeReady = T + 1.1 * Relics->DodgeDelayMul();
@@ -1410,11 +1407,12 @@ float AArcHero::Endure(float Amount)
 	return Amount <= 0.f || Scale == 1.f ? Amount : FMath::Max(1.f, FMath::RoundToFloat(Amount * Scale));
 }
 
-void AArcHero::RewardCombo()
+void AArcHero::RewardCombo(ArcConfort::ECombo Kind)
 {
 	const double T = Arc::Now(this);
 	if (!HasAuthority() || IsDead() || T < NextCombo) return;
 	NextCombo = T + ArcConfort::ComboDelay;
+	Voie->Combo(Kind);
 	// le sort qui vient de partir compte aussi : sa recharge a commencé avec le geste
 	for (int32 i = 1; i < ReadyAt.Num(); ++i) if (ReadyAt[i] > T) SetReady(i, ArcConfort::AfterCombo(T, ReadyAt[i]));
 	ClientReward(false);
@@ -1453,12 +1451,12 @@ uint32 AArcHero::GetAimedState()
 
 bool AArcHero::HoldsFirm() const
 {
-	return Super::HoldsFirm() || Sucre->IsOn() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
+	return Super::HoldsFirm() || Sucre->IsOn() || Voie->IsBall() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
 }
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
 {
-	return Arc::Now(this) < InvulnUntil || IsOverboard() || AArcCine::IsPlaying(GetWorld()) ? 0.f : Relics->IncomingMul(Hit);
+	return Arc::Now(this) < InvulnUntil || IsOverboard() || AArcCine::IsPlaying(GetWorld()) ? 0.f : Relics->IncomingMul(Hit) * Voie->HurtScale();
 }
 
 void AArcHero::StartDash(const FVector& Dir, float Speed, float Duration)
@@ -1537,6 +1535,7 @@ void AArcHero::TakeOffer(FName Packed)
 		if (At == INDEX_NONE && SpellsAwake >= 0) At = SpellsAwake; // choisi à la place du sort qui dormait là
 		if (Spells.IsValidIndex(At))
 		{
+			if (Tree.Any() && !Pick.Replaces.IsNone() && Spells[At] == Pick.Replaces) Bench.AddUnique(Pick.Replaces); // il pourra le reprendre dans l'arbre
 			Spells[At] = Pick.Id;
 			// un sort appris maintenant est éveillé tout de suite, devant ceux qui dorment encore
 			if (SpellsAwake >= 0 && At >= SpellsAwake)
@@ -1553,6 +1552,7 @@ void AArcHero::TakeOffer(FName Packed)
 void AArcHero::ChooseForMe()
 {
 	if (HasAuthority() && Offers.Num() > 0) ServerChooseOffer_Implementation(0);
+	if (bTreeOpen) { SwapIn = NAME_None; CloseTree(); }
 }
 
 void AArcHero::ServerSetReading_Implementation(bool bOn)
@@ -1578,7 +1578,7 @@ void AArcHero::ClientStopReading_Implementation()
 
 void AArcHero::OffersChanged()
 {
-	bChoosing = Offers.Num() > 0;
+	bChoosing = Offers.Num() > 0 || bTreeOpen;
 	ForceNetUpdate(); // le temps du jeu peut être arrêté : on n'attend pas le prochain envoi
 	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->UpdateChoicePause();
 }
@@ -1587,70 +1587,12 @@ void AArcHero::OffersChanged()
 // Serveur : niveaux, butin, résurrection
 // ------------------------------------------------------------------------------------------------
 
-int32 AArcHero::SpellsOwed() const
-{
-	const int32 Asleep = SpellsAwake >= 0 ? FMath::Max(0, Spells.Num() - SpellsAwake) : 0;
-	return Asleep + ArcData::MaxSpells - Spells.Num() - PendingWakes;
-}
-
-void AArcHero::CampReward()
-{
-	if (!HasAuthority()) return;
-	if (SpellsOwed() > 0) FindSpell();
-	else if (++CampsDone % 2 == 1) ServerLevelUp(false);
-}
-
 void AArcHero::RollNext()
 {
-	if (PendingWakes > 0)
-	{
-		--PendingWakes;
-		RollSpell();
-	}
 	if (Offers.Num() == 0 && PendingLevels > 0)
 	{
 		--PendingLevels;
 		RollOffers();
-	}
-}
-
-void AArcHero::RollSpell()
-{
-	Offers.Reset();
-	const FArcClassDef* C = ArcData::FindClass(ClassId);
-	if (!C || (SpellsAwake < 0 && Spells.Num() >= ArcData::MaxSpells)) return;
-	const auto Put = [this](FName Id)
-	{
-		FArcOffer O;
-		O.Type = EArcOffer::Spell;
-		O.Id = Id;
-		Offers.Add(O.Pack());
-	};
-	// la première carte est toujours un sort qu'il connaît : le sien qui dort, sinon un autre de sa classe
-	if (Spells.IsValidIndex(SpellsAwake)) Put(Spells[SpellsAwake]);
-	else
-	{
-		TArray<FName> Own;
-		for (int32 i = 1; i < C->Abilities.Num(); ++i) if (!C->Abilities[i].bCoop && !C->Abilities[i].bRare && !Spells.Contains(C->Abilities[i].Id)) Own.Add(C->Abilities[i].Id);
-		if (Own.Num() > 0) Put(Own[FMath::RandRange(0, Own.Num() - 1)]);
-	}
-
-	// les deux autres viennent de deux autres classes ; l'une apporte un élément qu'il n'a pas, pour les combos
-	TArray<EArcElement> Known = { EArcElement::None };
-	for (int32 i = 0; i < Spells.Num(); ++i) if (SpellsAwake < 0 || i < SpellsAwake) if (const FArcAbility* A = ArcData::FindSpell(ClassId, Spells[i])) Known.AddUnique(A->Element);
-	TArray<FName> Others = ArcData::MixSpells(ClassId);
-	const bool bRare = FMath::FRand() < 0.3f; // comme aux niveaux : un sort rare n'est dans le chapeau que trois fois sur dix
-	Others.RemoveAll([this, bRare](const FName& Id) { const FArcAbility* A = ArcData::FindSpell(ClassId, Id); return Spells.Contains(Id) || !A || (A->bRare && !bRare); });
-	for (const bool bElement : { true, false })
-	{
-		TArray<FName> Hat = Others;
-		if (bElement) Hat.RemoveAll([this, &Known](const FName& Id) { return Known.Contains(ArcData::FindSpell(ClassId, Id)->Element); });
-		if (Hat.Num() == 0) Hat = Others;
-		if (Hat.Num() == 0) break;
-		const FName Id = Hat[FMath::RandRange(0, Hat.Num() - 1)];
-		const FArcClassDef* Home = ArcData::HomeOf(Id);
-		Put(Id);
-		Others.RemoveAll([Home](const FName& O) { return ArcData::HomeOf(O) == Home; });
 	}
 }
 
@@ -1666,13 +1608,13 @@ void AArcHero::ServerLevelUp(bool bCardsNow)
 		GS->MulticastPillar(GetActorLocation(), 70.f, FLinearColor(1.f, 0.85f, 0.4f));
 		GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
 	}
-	++PendingLevels;
+	GivePoint(); // la tour : des cartes ; dès l'Ouest, un point pour l'arbre
 	if (bCardsNow) OfferPending();
 }
 
 void AArcHero::OfferPending()
 {
-	if (!HasAuthority() || !bClassChosen || Offers.Num() > 0 || (PendingLevels == 0 && PendingWakes == 0)) return;
+	if (!HasAuthority() || !bClassChosen || Offers.Num() > 0 || OfferTree() || PendingLevels == 0) return;
 	RollNext();
 	OffersChanged();
 }
@@ -1694,11 +1636,8 @@ void AArcHero::RollOffers()
 	const AGameStateBase* GS = GetWorld()->GetGameState();
 	const bool bCoop = GS && GS->PlayerArray.Num() > 1;
 	TArray<FName> New = ArcData::LearnableSpells(ClassId, bCoop); // seul, jamais l'Écho
-	// dès l'Ouest, seul, les sorts de toutes les classes ; la tour et les parties à plusieurs gardent les classes
-	const bool bMixed = Spells.ContainsByPredicate([this](const FName& Id) { const FArcClassDef* Home = ArcData::HomeOf(Id); return Home && Home->Id != ClassId; });
-	if (!bCoop && (AArcArena::IsOuest() || bMixed)) New.Append(ArcData::MixSpells(ClassId));
 	const FName Relic = Kit.Abilities.IsValidIndex(ArcData::RelicSlot) ? Kit.Abilities[ArcData::RelicSlot].Id : FName();
-	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Id == Relic; });
+	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Bench.Contains(Id) || Id == Relic; });
 	if (New.Num() > NumCards && FMath::FRand() < 0.7f)
 	{
 		// un sort rare n'est dans le chapeau que trois fois sur dix
@@ -1915,7 +1854,7 @@ void AArcHero::UpdateMovementSpeed()
 		GetCharacterMovement()->MaxWalkSpeed *= 0.4f;
 		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
 	}
-	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale() * Sucre->MoveScale();
+	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale() * Sucre->MoveScale() * Voie->MoveScale();
 	GetCharacterMovement()->MaxFlySpeed *= Necro->FlySpeed();
 	GetCharacterMovement()->bOrientRotationToMovement = (!IsCasting() || Music->IsStrolling()) && !Guard->IsUp();
 }
@@ -2374,7 +2313,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	}
 
 	// bruits de pas (sur chaque machine, ils résonnent dans le donjon)
-	if (GetCharacterMovement()->IsMovingOnGround() && GetVelocity().Size2D() > 150.f)
+	if (GetCharacterMovement()->IsMovingOnGround() && GetVelocity().Size2D() > 150.f && !Voie->IsRiding() && !Voie->IsBall())
 	{
 		StepTimer -= DeltaSeconds;
 		if (StepTimer <= 0.f)

@@ -226,8 +226,6 @@ namespace ArcData
 	/** Tous les sorts que cette classe peut apprendre. */
 	/** bCoop faux = seul : sans les sorts qui demandent un allié. */
 	TArray<FName> LearnableSpells(FName ClassId, bool bCoop = true);
-	/** Sorts des autres classes que ce héros peut apprendre dès l'Ouest (Benjamin, 30 décembre) : sans ceux qui ne marchent pas hors de leur classe. */
-	TArray<FName> MixSpells(FName ClassId);
 	/** La classe d'où vient ce sort ; nullptr : il est commun à toutes. */
 	const FArcClassDef* HomeOf(FName SpellId);
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& Items, EArcElement BaseElement = EArcElement::None);

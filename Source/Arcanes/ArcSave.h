@@ -126,6 +126,13 @@ struct FArcSavedRun
 	/** Camps nettoyés depuis qu'il a tous ses sorts : un sur deux donne un niveau. */
 	UPROPERTY() int32 Camps = 0;
 
+	// ----- L'arbre de compétences (ArcArbreCore.h) : une case par voie, dans l'ordre d'ArcArbre::EVoie -----
+	UPROPERTY() TArray<int32> TreeDone;
+	UPROPERTY() TArray<int32> TreeFork;
+	UPROPERTY() int32 TreePoints = 0;
+	/** Sorts appris mais pas en main. */
+	UPROPERTY() TArray<FName> Bench;
+
 	// ----- Les dialogues -----
 	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */
 	UPROPERTY() TArray<FName> Heard;

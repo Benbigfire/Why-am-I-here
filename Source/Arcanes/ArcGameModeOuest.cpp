@@ -431,7 +431,7 @@ void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 	for (AArcHero* H : Heroes())
 	{
 		if (!H->IsDead()) H->Heal(H->GetMaxHealth() * CampHeal);
-		H->CampReward(); // un sort à choisir, puis un niveau un camp sur deux ; les cartes attendent le calme
+		H->CampReward(); // un sort qui revient, ou un niveau un camp sur deux ; l'arbre attend le calme
 	}
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->CampCleared(FString::Printf(TEXT("%s.%d"), ANSI_TO_TCHAR(AArcArena::Plan().Quarters[Camp.Quarter].Id), Camp.Id));
 	const ArcMap::FMap& M = AArcArena::Plan();

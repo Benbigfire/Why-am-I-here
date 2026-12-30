@@ -262,7 +262,7 @@ void AArcHUD::DrawHUD()
 	if (!bShared) DrawLowLife(Me);
 
 	// des cartes à choisir dans cette vue : vrai dès leur première image, alors que bMenuOpen ne change qu'en les dessinant
-	const auto HasCards = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const auto HasCards = [](const AArcHero* H) { return H && H->HasMenu(); };
 	const bool bChoosing = bMenuOpen || (bShared ? CouchPCs.ContainsByPredicate([&HasCards](const AArcPlayerController* P) { return HasCards(P->GetHero()); }) : HasCards(Me));
 	if (bChoosing) LastChoosing = FPlatformTime::Seconds();
 
@@ -327,7 +327,7 @@ void AArcHUD::DrawHUD()
 	if (AnySheetOpen()) DrawRect(FLinearColor(0.004f, 0.002f, 0.007f, 0.5f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 
 	// le titre du menu prend la place du haut, dès l'image où il s'ouvre (bMenuOpen ne change qu'à la fin de celle-ci)
-	const auto MustChoose = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const auto MustChoose = [](const AArcHero* H) { return H && H->HasMenu(); };
 	const bool bMenuNow = bShared ? CouchPCs.ContainsByPredicate([&](const AArcPlayerController* P) { return MustChoose(P->GetHero()); }) : MustChoose(Me);
 	NoteMap();
 	if (bBigMap && (bChoosing || bMenuNow || ShouldShowScores())) CloseMap(Me); // autre chose à lire d'abord
@@ -359,7 +359,7 @@ void AArcHUD::DrawHUD()
 		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
 		{
 			const AArcHero* H = P->GetHero();
-			return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0);
+			return H && H->HasMenu();
 		});
 		if (Next) Chooser = (*Next)->GetHero();
 	}

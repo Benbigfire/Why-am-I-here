@@ -10,6 +10,7 @@
 #include "ArcModel.h"
 #include "ArcPerks.h"
 #include "ArcRules.h"
+#include "ArcVoie.h"
 #include "ArcWater.h"
 #include "ArcZone.h"
 #include "Components/CapsuleComponent.h"
@@ -96,6 +97,7 @@ bool UArcNecro::HasTroop() const
 	const AArcHero* H = Hero();
 	// un danseur déjà levé reste jusqu'au bout de son temps, même si le sort a été remplacé entre-temps
 	if (Servants.ContainsByPredicate([](const TWeakObjectPtr<AArcMinion>& M) { return M.IsValid() && !M->IsDead() && M->IsDancer(); })) return true;
+	if (H && H->GetVoie()->HasGiant()) return true; // le colosse aussi
 	return Raises() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Echo || (A.Form == EArcForm::Nova && A.ServantLife > 0.f); })); // un écho peut lever les siens
 }
 
@@ -128,10 +130,31 @@ void UArcNecro::MakeRoom(int32 Needed)
 	for (int32 i = 0; i < Servants.Num() && Extra > 0; ++i)
 	{
 		AArcMinion* M = Servants[i].Get();
-		if (!M || M->IsDead() || M->GetSpec().Titan != EArcTitan::Aucun) continue;
+		if (!M || M->IsDead() || M->GetSpec().Titan != EArcTitan::Aucun || M->GetSpec().bGiant) continue;
 		M->Kill(nullptr);
 		--Extra;
 	}
+}
+
+int32 UArcNecro::Gather(const FVector& To)
+{
+	AArcGameState* GS = ArcRules::GS(Hero());
+	int32 Num = 0;
+	for (const TWeakObjectPtr<AArcMinion>& M : TArray<TWeakObjectPtr<AArcMinion>>(Servants))
+	{
+		if (!M.IsValid() || M->IsDead()) continue;
+		if (!M->GetSpec().bLimb) ++Num;
+		if (GS) GS->MulticastBeam(M->GetActorLocation(), To + FVector(0, 0, 60.f), Soul, false);
+		M->Kill(nullptr);
+	}
+	Servants.Reset();
+	return Num;
+}
+
+void UArcNecro::Enlist(AArcMinion& M)
+{
+	Servants.Add(&M);
+	NextLead = 0.0;
 }
 
 void UArcNecro::Corpse(const AArcMonster& M)

@@ -1,6 +1,7 @@
 #include "ArcHeroAnim.h"
 #include "ArcGuard.h"
 #include "ArcNecro.h"
+#include "ArcVoie.h"
 #include "ArcArena.h"
 #include "ArcHero.h"
 #include "ArcEntremonde.h"
@@ -145,7 +146,7 @@ bool UArcHeroAnim::Watch(float Dt, const FArcPose& Pose)
 	const bool bGuard = Hero->GetGuard()->IsUp();
 	if (Hero->IsDead() != Input.bDead || bGuard != Input.bGuard) bCue = true;
 	Input.bGuard = bGuard;
-	Input.bRide = Hero->GetNecro()->IsFlying();
+	Input.bRide = Hero->GetNecro()->IsFlying() || Hero->GetVoie()->IsRiding();
 	Input.VelForward = float(Local.X);
 	Input.VelRight = float(Local.Y);
 	Input.VelUp = float(Vel.Z);

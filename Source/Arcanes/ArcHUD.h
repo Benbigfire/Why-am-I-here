@@ -82,6 +82,8 @@ public:
 	bool MenuIsFor(const AArcHero* H) const { return !bMenuOpen || MenuOwner.Get() == H; }
 	int32 HoveredCard() const { return HoverCard; }
 	int32 NumCards() const { return MenuCards.Num(); }
+	/** L'arbre, à la manette : la case d'à côté. ArcHUDArbre.cpp. */
+	void MoveTree(int32 Dx, int32 Dy);
 	/** Choix du héros : celui qui joue déjà cette carte, nul si elle est libre. Relu à chaque image. */
 	const AArcHero* CardTakenBy(int32 Index) const;
 	/** Essais automatiques : fait comme si la souris était sur cette carte. */
@@ -109,6 +111,27 @@ private:
 	/** Bouclier du guerrier : losange à gauche des sorts, avec sa touche. Rien pour les autres classes. */
 	void DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPad, float KeyDy, float KeyScale);
 	void DrawMenus(AArcHero* Me);
+	// l'arbre de compétences : ArcHUDArbre.cpp
+	struct FArcTileLook { bool bHave = false; bool bNext = false; bool bShut = false; float Over = 0.f; };
+	void DrawTree(AArcHero* Me);
+	void DrawTreeTile(int32 V, int32 Tile, const FArcTileLook& Look, FName IconName);
+	/** Le petit film d'une capacité, ou son icône en grand s'il n'est pas importé. */
+	void DrawFilm(FName Id, FName Fallback, float X, float Y, float W, float H, const FLinearColor& C);
+	/** Le grand pouvoir, à droite des sorts : sa charge et sa touche. */
+	void DrawPower(const AArcHero* Me, float Cx, float Cy, bool bPad);
+	bool bMenuTree = false;
+	float TreeLeft = 0.f;
+	float TreeTop = 0.f;
+	int32 TreeSeen = 0; // la dernière case visée
+	int32 TreeBack = 0; // où était la manette avant l'échange
+	FName TreeSwap;
+	FName FilmOf;
+	double FilmSince = 0.0;
+	bool bFilmAsked = false;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> Film;
+
 	/** Classement de fin de partie, centré sur Cx à partir de Y : ArcHUDScores.cpp. */
 	void DrawScores(float Cx, float Y, float MaxW);
 	/** Place que prendra DrawScores, pour poser des boutons dessous. */

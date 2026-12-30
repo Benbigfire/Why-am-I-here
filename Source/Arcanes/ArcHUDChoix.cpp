@@ -407,9 +407,16 @@ void AArcHUD::DrawChooser(AArcHero* Me, float Top, bool bGroup, const FLinearCol
 }
 
 void AArcHUD::DrawMenus(AArcHero* Me)
-{	const double Real = FPlatformTime::Seconds();
+{
+	const double Real = FPlatformTime::Seconds();
 	MenuDt = MenuLast > 0.0 ? FMath::Min(0.1f, float(Real - MenuLast)) : 0.f;
 	MenuLast = Real;
+	if (Me->IsTreeOpen())
+	{
+		DrawTree(Me);
+		return;
+	}
+	bMenuTree = false;
 	const TArray<FName>& Offers = Me->GetOffers();
 	const bool bClass = Me->NeedsClassChoice();
 	const bool bOpen = bClass || Offers.Num() > 0;

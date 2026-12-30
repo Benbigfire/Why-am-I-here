@@ -50,7 +50,8 @@ public:
 
 	/** Carte en surbrillance quand on choisit à la manette. */
 	int32 GetPadCard() const { return PadCard; }
-	void ResetPadCard(int32 At = 0) { PadCard = At; bStickNav = bStickHeld; } // le stick doit d'abord revenir au centre
+	void SetPadCard(int32 At) { PadCard = At; }
+	void ResetPadCard(int32 At = 0) { PadCard = At; bStickNav = bStickRise = bStickHeld; } // le stick doit d'abord revenir au centre
 
 	// ----- Commandes console (touche ² ou `) -----
 	UFUNCTION(Exec) void Arc_Aide();
@@ -72,6 +73,7 @@ public:
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
 	UFUNCTION(Exec) void Arc_Intro();
 	UFUNCTION(Exec) void Arc_Etage();
+	UFUNCTION(Exec) void Arc_Arbre();
 	UFUNCTION(Exec) void Arc_Magasin();
 	UFUNCTION(Exec) void Arc_Tempete(const FString& Which);
 	UFUNCTION(Exec) void Arc_Couch();
@@ -128,12 +130,19 @@ private:
 	void OnPadUp();
 	/** Les cartes affichées attendent le choix de ce joueur. */
 	bool IsMyMenuOpen() const;
-	void OnPick1() { Pick(0); }
-	void OnPick2() { Pick(1); }
-	void OnPick3() { Pick(2); }
-	void OnPick4() { Pick(3); }
-	void OnPick5() { Pick(4); }
-	void OnPick6() { Pick(5); }
+	/** Les chiffres du clavier ; dans l'arbre, ils ne servent qu'à choisir l'emplacement d'un sort. */
+	void PickKey(int32 Index);
+	void OnPick1() { PickKey(0); }
+	void OnPick2() { PickKey(1); }
+	void OnPick3() { PickKey(2); }
+	void OnPick4() { PickKey(3); }
+	void OnPick5() { PickKey(4); }
+	void OnPick6() { PickKey(5); }
+	/** L'arbre de compétences est ouvert pour ce joueur. */
+	bool IsMyTreeOpen() const;
+	void OnTree();
+	/** Le grand pouvoir de l'arbre. */
+	void OnPower();
 	void OnDbgGod() { Debug(TEXT("dieu")); }
 	void OnDbgMonster() { Debug(TEXT("monstre")); }
 	void OnDbgLevel() { Debug(TEXT("niveau")); }
@@ -174,6 +183,7 @@ private:
 	bool bAutoCast = false;
 	int32 PadCard = 0;
 	bool bStickHeld = false;
+	bool bStickRise = false; // la même chose, de haut en bas (l'arbre)
 	bool bStickNav = false; // le stick a déjà changé de carte, il doit revenir au centre
 	double LastStickAim = -10.0;
 	double LastPad = -10.0;   // dernière utilisation d'un stick

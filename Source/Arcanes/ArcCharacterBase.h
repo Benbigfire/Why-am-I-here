@@ -153,6 +153,9 @@ public:
 	float SpeedMul = 1.f;
 	float DamageMul = 1.f;
 
+	/** Serveur : il brûlait encore en tombant. */
+	bool bDiedBurning = false;
+
 	/** Dernier coup reçu, pour créditer l'élimination (huile, noyade...). */
 	TWeakObjectPtr<AArcCharacterBase> LastHitBy;
 

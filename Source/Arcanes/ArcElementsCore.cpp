@@ -30,13 +30,13 @@ namespace ArcElem
 
 	int FField::At(float X, float Y)
 	{
-		const int R = int(std::floor((X + ArcMap::Half) / Cell)), C = int(std::floor((Y - MidY + ArcMap::Half) / Cell));
+		const int R = int(std::floor((X - MidX + ArcMap::Half) / Cell)), C = int(std::floor((Y - MidY + ArcMap::Half) / Cell));
 		return R < 0 || C < 0 || R >= G || C >= G ? -1 : R * G + C;
 	}
 
 	template <class F> void FField::Disc(float X, float Y, float R, F Fn)
 	{
-		const int A0 = std::max(0, int((X - R + ArcMap::Half) / Cell)), A1 = std::min(G - 1, int((X + R + ArcMap::Half) / Cell));
+		const int A0 = std::max(0, int((X - MidX - R + ArcMap::Half) / Cell)), A1 = std::min(G - 1, int((X - MidX + R + ArcMap::Half) / Cell));
 		const int B0 = std::max(0, int((Y - MidY - R + ArcMap::Half) / Cell)), B1 = std::min(G - 1, int((Y - MidY + R + ArcMap::Half) / Cell));
 		const int Mid = At(X, Y);
 		const float Z = Mid >= 0 ? Ground[Mid] : 0.f;
@@ -71,7 +71,7 @@ namespace ArcElem
 			if (std::fabs(Ground[I] - Map.LevelAt(X, Y)) > 1.f) continue;
 			Mat[I] = C == ArcMap::ECell::Eau ? EMat::Bassin : EMat::Pierre;
 		}
-		for (const ArcMap::FItem& It : Map.Items)
+		auto Lay = [&](const ArcMap::FItem& It)
 		{
 			for (const FBurnable& B : Burnables)
 			{
@@ -85,7 +85,9 @@ namespace ArcElem
 					if (std::fabs(DX * Ca + DY * Sa) <= HY + 12.f && std::fabs(DY * Ca - DX * Sa) <= HX + 12.f && Mat[I] == EMat::Pierre) Mat[I] = B.Mat;
 				});
 			}
-		}
+		};
+		for (const ArcMap::FItem& It : Map.Items) Lay(It);
+		for (const ArcMap::FQuarter& Q : Map.Quarters) for (const ArcMap::FItem& It : Q.Items) Lay(It);
 		Clear();
 	}
 
@@ -470,7 +472,7 @@ namespace ArcElem
 	bool FField::Bounds(ArcMap::FRect& Out) const
 	{
 		if (R1 < 0) return false;
-		Out.X0 = (R0 - 1) * Cell - ArcMap::Half; Out.X1 = (R1 + 2) * Cell - ArcMap::Half;
+		Out.X0 = (R0 - 1) * Cell - ArcMap::Half + MidX; Out.X1 = (R1 + 2) * Cell - ArcMap::Half + MidX;
 		Out.Y0 = (C0 - 1) * Cell - ArcMap::Half + MidY; Out.Y1 = (C1 + 2) * Cell - ArcMap::Half + MidY;
 		Out.Z = 0.f;
 		return true;

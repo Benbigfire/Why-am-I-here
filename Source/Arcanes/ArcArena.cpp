@@ -11,6 +11,8 @@
 #include "ArcTrainCore.h"
 #include "ArcVillage.h"
 #include "ArcVillageCore.h"
+#include "ArcOuest.h"
+#include "ArcOuestCore.h"
 #include "ArcShop.h"
 #include "ArcCoffreFort.h"
 #include "ArcMapCore.h"
@@ -199,7 +201,7 @@ void AArcArena::BuildGeometry()
 	using namespace ArcMap;
 	const FMap& M = CurrentMap();
 	const bool bTrain = M.Kind == EKind::Train; // le sol se voit dans les wagons (UArcTrain) : ici, seulement de quoi marcher dessus
-	const bool bSet = bTrain || M.Kind == EKind::Village; // la rue et les planchers sont dans le décor
+	const bool bSet = bTrain || M.Kind == EKind::Village || M.Kind == EKind::Ouest; // la rue et les planchers sont dans le décor
 	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
 	if (bClay && UArcDeck::IsFast() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"))->GetNumLODs() < 2)
@@ -346,7 +348,7 @@ void AArcArena::BuildGeometry()
 
 void AArcArena::BuildDoors()
 {
-	if (Th.Kind >= 5) return; // le train n'a pas de portes ; celles du village sont dans ses façades
+	if (Th.Kind >= 5) return; // le train et la grande carte n'ont pas de portes ; celles du village sont dans ses façades
 	// L'arche est dans le décor (ArcMapCore, Doors). Ici, le battant, et la lumière qui dit « c'est ouvert ».
 	constexpr float Half = 69.f; // demi-largeur du battant
 	const ArcMap::FMap& M = CurrentMap();
@@ -611,6 +613,7 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 3) Galerie = UArcGalerie::Build(this);
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
+	if (Th.Kind == 7) UArcOuest::Build(this);
 	BuildLighting();
 	SpawnWaters();
 	SpawnBreaks();
@@ -678,6 +681,17 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 		}
 		return;
 	}
+	if (GMap.Kind == ArcMap::EKind::Ouest)
+	{
+		// la carte : les quartiers, leurs passages, et les murs à l'intérieur ; le bord du sol se voit déjà
+		for (const ArcMap::FRect& R : GMap.Ground) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 0 });
+		for (const ArcMap::FWall& W : GMap.Inner)
+		{
+			const float T = 60.f;
+			GRects.Add({ FMath::Min(W.A.X, W.B.X) - T, FMath::Max(W.A.X, W.B.X) + T, FMath::Min(W.A.Y, W.B.Y) - T, FMath::Max(W.A.Y, W.B.Y) + T, 5 });
+		}
+		return;
+	}
 	for (int32 i = 0; i < ArcMap::N; ++i) for (int32 j = 0; j < ArcMap::N; ++j)
 	{
 		// le sol par rangées de cases dont le centre est dans l'enceinte
@@ -711,7 +725,7 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	}
 }
 
-float AArcArena::MapExtent() { return IsTrain() ? ArcTrain::HalfLong + 100.f : ArcMap::Half; }
+float AArcArena::MapExtent() { return IsTrain() ? ArcTrain::HalfLong + 100.f : IsOuest() ? ArcOuest::Extent : ArcMap::Half; }
 UPrimitiveComponent* AArcArena::PostBarrier(const UWorld* W)
 {
 	for (TActorIterator<AArcArena> It(W); It; ++It) if (It->BarrierRound) return It->BarrierRound;
@@ -791,6 +805,14 @@ namespace
 }
 bool AArcArena::IsTrain() { return CurrentMap().Kind == ArcMap::EKind::Train; }
 bool AArcArena::IsVillage() { return CurrentMap().Kind == ArcMap::EKind::Village; }
+bool AArcArena::IsOuest() { return CurrentMap().Kind == ArcMap::EKind::Ouest; }
+void AArcArena::Follow(const FVector& P)
+{
+	if (!IsOuest() || FMath::Max(FMath::Abs(float(P.X) - GMap.MidX), FMath::Abs(float(P.Y) - GMap.MidY)) < ArcOuest::NavStep) return;
+	GMap.MidX = FMath::RoundToFloat(float(P.X) / ArcMap::Cell) * ArcMap::Cell;
+	GMap.MidY = FMath::RoundToFloat(float(P.Y) / ArcMap::Cell) * ArcMap::Cell;
+	GNav.Build(GMap);
+}
 bool AArcArena::IsBrawl() { return IsVillage() && LockedRoom() == ArcVillage::Saloon; }
 FTransform AArcArena::VaultSpot() { return FTransform(FRotator(0.f, 152.f, 0.f), FVector(ArcTrain::VaultX, ArcTrain::VaultY, 0.f)); }
 FTransform AArcArena::BalconySpot() { return OnWall(CurrentMap().Balcony); }
@@ -841,6 +863,14 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Flame = FLinearColor(1.f, 0.62f, 0.28f); R.Moon = FLinearColor(1.f, 0.78f, 0.5f); R.Sky = FLinearColor(0.66f, 0.55f, 0.82f);
 		R.Fog = FLinearColor(0.46f, 0.25f, 0.2f);
 		R.FogDensity = 0.008f; R.MoonIntensity = 5.5f;
+		return R;
+	}
+	if (R.Kind == 7)
+	{
+		// La grande carte : pour l'instant, la lumière du village
+		R = Theme(ArcMap::VillageFloor);
+		R.Kind = 7;
+		R.Name = TEXT("L'Ouest");
 		return R;
 	}
 	switch (R.Kind)

@@ -3,6 +3,7 @@
 #include "ArcArena.h"
 #include "ArcMapCore.h"
 #include "ArcMenu.h"
+#include "ArcOuest.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
@@ -75,5 +76,6 @@ bool UArcSave::Write(const FArcSavedRun& Run)
 FString UArcSave::Describe(const FArcSavedRun& Run)
 {
 	const FArcClassDef* C = ArcData::FindClass(Run.ClassId);
+	if (const int32 Quarter = UArcOuest::QuarterOf(Run.Place); Quarter != INDEX_NONE) return FString::Printf(TEXT("%s niveau %d, dans l'Ouest : %s"), C ? *C->Name : TEXT("Héros"), Run.Level, UArcOuest::QuarterName(Quarter));
 	return FString::Printf(TEXT("%s niveau %d, étage %d : %s"), C ? *C->Name : TEXT("Héros"), Run.Level, Run.Floor, *AArcArena::FloorName(Run.Floor));
 }

@@ -1,0 +1,59 @@
+"""La grande carte vue par la caméra du jeu, ou de haut. Le plan vient de verif_ouest (même code que le jeu).
+python3 vue.py sortie.png X Y [calme|combat] [largeur] [qualité]    ce que voit le joueur, héros en X, Y
+python3 vue.py sortie.png haut [largeur] [qualité]                  toute la carte
+Seuls les quartiers assez proches pour être chargés sont dessinés, comme en jeu."""
+import sys, os, json, math, subprocess
+ICI = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(ICI, '..', '..', 'Art'); sys.path.insert(0, os.path.join(ART, 'source'))
+from lib import *; import numpy as np
+A = sys.argv[1:]; sortie = A[0]; HAUT = A[1] == 'haut'; reste = A[2:] if HAUT else A[4:]
+W = int(reste[0]) if reste else 1280; SPP = int(reste[1]) if len(reste) > 1 else 12
+reset()
+m = D.materials.new('a'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; c = N.new('ShaderNodeVertexColor'); c.layer_name = 'Color'; b.inputs['Roughness'].default_value = .75
+L.new(c.outputs[0], b.inputs['Base Color'])
+CACHE, FV, FF, FC, MANQUE = {}, [], [], [], set()
+def charge(n):
+    """sommets dans le repère du modèle importé dans Unreal (avant : +Y), en mètres"""
+    if n in CACHE: return CACHE[n]
+    f = next((p for p in (os.path.join(ART, d, n + '.glb') for d in ('decor', 'personnages', 'boss')) if os.path.exists(p)), None)
+    if not f: MANQUE.add(n); CACHE[n] = None; return None
+    a = set(D.objects); bpy.ops.import_scene.gltf(filepath=f); bpy.context.view_layer.update(); V, F, C, k = [], [], [], 0
+    for o in set(D.objects) - a:
+        if o.type != 'MESH' or (o.name.startswith('visage_') and 'neutre' not in o.name): continue
+        me = o.data; me.calc_loop_triangles(); v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); w = np.array(o.matrix_world); v = v @ w[:3, :3].T + w[:3, 3]
+        t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('vertices', t); lo = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', lo)
+        at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v)
+    for o in set(D.objects) - a: D.objects.remove(o)
+    v = np.concatenate(V); CACHE[n] = (np.stack([v[:, 0], -v[:, 1], v[:, 2]], 1), np.concatenate(F), np.concatenate(C)); return CACHE[n]
+def pose(n, x, y, z=0, yaw=90., sx=1, sy=1, sz=1):
+    d = charge(n)
+    if not d: return
+    v, f, col = d; a = math.radians(yaw - 90); P = v * 100 * np.array((sx, sy, sz)); ca, sa = math.cos(a), math.sin(a)
+    P = np.stack([P[:, 0] * ca - P[:, 1] * sa + x, P[:, 0] * sa + P[:, 1] * ca + y, P[:, 2] + z], 1)
+    FV.append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FF.append(f); FC.append(col)
+hx, hy = (-4750, 0) if HAUT else (float(A[1]), float(A[2]))
+J = json.loads(subprocess.run(['/tmp/verif_ouest', 'json', str(hx), str(hy)] + (['combat'] if A[3:4] == ['combat'] else []), capture_output=True, text=True).stdout)
+for i in J['toujours']:
+    if not (HAUT and i[0] == 'desert_ciel'): pose(*i)
+for q in J['quartiers']:
+    if HAUT or q['dist'] < 5200:
+        for i in q['items']: pose(*i)
+for n, x, y, yaw in J['caisses']: pose(n, x, y, 0, yaw, 1.25, 1.25, 1.25)
+for x, y, *nb in J['camps']:
+    k = 0
+    for n, c in zip(('bandit_revolver', 'bandit_fusil', 'bandit_dynamite', 'squelette'), nb):
+        for _ in range(c): a = k * 1.3; pose(n, x + 180 * math.cos(a), y + 180 * math.sin(a), 0, math.degrees(a)); k += 1
+if not HAUT: pose('guerrier', hx, hy, 0, 0)
+if MANQUE: print('absents :', sorted(MANQUE))
+k = 0; F = []
+for v, f in zip(FV, FF): F.append(f + k); k += len(v)
+V, F, C = np.concatenate(FV).astype('f'), np.concatenate(F).reshape(-1, 3)[:, ::-1], np.concatenate(FC).reshape(-1, 3, 4)[:, ::-1].reshape(-1, 4)
+me = D.meshes.new('monde'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.ravel()); me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 3)); me.update(calc_edges=True); me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', C.ravel()); me.polygons.foreach_set('use_smooth', np.zeros(len(F), bool)); me.materials.append(m)
+bpy.context.collection.objects.link(D.objects.new('monde', me)); print('triangles', len(F))
+l = D.lights.new('s', 'SUN'); l.color = lin('#ffc890'); l.energy = 4.2; l.angle = .03; o = D.objects.new('s', l); bpy.context.collection.objects.link(o)
+az, el = math.radians(-52), math.radians(40); o.rotation_euler = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
+if HAUT:
+    p = math.radians(58); cam = camera((0, -152, 200), (0, -152 + 10 * math.cos(p), 200 - 10 * math.sin(p)), fov=62)
+else:
+    e = [v / 100 for v in J['oeil']]; p = math.radians(J['angle']); cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55)
+cam.data.clip_end = 1200
+render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#8a7ab0', ambs=.75)

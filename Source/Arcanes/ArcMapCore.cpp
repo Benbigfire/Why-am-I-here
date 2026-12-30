@@ -1,6 +1,7 @@
 #include "ArcMapCore.h"
 #include "ArcCasseCore.h"
 #include "ArcIntroCore.h"
+#include "ArcOuestCore.h"
 #include "ArcTrainCore.h"
 #include "ArcVillageCore.h"
 
@@ -1112,7 +1113,7 @@ namespace ArcMap
 
 	int FMap::RoomAt(float X, float Y) const
 	{
-		if (Kind == EKind::Train) return 0;
+		if (Kind == EKind::Train || Kind == EKind::Ouest) return 0;
 		if (Kind == EKind::Village) return ArcVillage::RoomAt(*this, X, Y);
 		if (X < Box[0].X0) return Y < Box[0].Y1 ? 1 : 2;
 		if (X < Box[0].X1) return Y < Box[0].Y1 ? 0 : 3;
@@ -1184,7 +1185,7 @@ namespace ArcMap
 	float FMap::LevelAt(float X, float Y) const
 	{
 		if (Kind == EKind::Train) for (const FRect& R : Ground) if (Y < R.Y1) return R.Z; // d'arrière en avant : plancher, toit, plancher, toit
-		if (Kind == EKind::Village) return 0.f;
+		if (Kind == EKind::Village || Kind == EKind::Ouest) return 0.f;
 		return Kind == EKind::Train ? Ground.back().Z : RoomZ(RoomAt(X, Y));
 	}
 
@@ -1192,6 +1193,11 @@ namespace ArcMap
 	{
 		if (Kind == EKind::Train) return Aboard(X, Y) ? ECell::Sol : ECell::Vide;
 		if (OuterGap(X, Y) < 0) return ECell::Vide;
+		if (Kind == EKind::Ouest)
+		{
+			for (const FRect& R : Ground) if (X >= R.X0 && X <= R.X1 && Y >= R.Y0 && Y <= R.Y1) return ECell::Sol;
+			return ECell::Vide;
+		}
 		const int i = int(std::floor((X + Half) / Cell)), j = int(std::floor((Y + Half) / Cell));
 		return In(i, j) ? Cells[i][j] : ECell::Vide;
 	}
@@ -1206,6 +1212,12 @@ namespace ArcMap
 	float FMap::WallGap(float X, float Y) const
 	{
 		float Best = OuterGap(X, Y);
+		if (Kind == EKind::Ouest)
+		{
+			// au-delà de ArcOuest::Reach, peu importe le nombre exact : on est loin de tout mur
+			for (short K : Near[ArcOuest::Bucket(X, Y)].Walls) Best = std::min(Best, SegDist({ X, Y }, Inner[K].A, Inner[K].B) - Inner[K].T);
+			return Best;
+		}
 		for (const FWall& W : Inner) Best = std::min(Best, SegDist({ X, Y }, W.A, W.B) - W.T);
 		return Best;
 	}
@@ -1232,7 +1244,12 @@ namespace ArcMap
 			return true;
 		}
 		if (OuterGap(X, Y) < R) return false;
-		if (Kind == EKind::Village && At(X, Y) == ECell::Vide) return false; // entre les bâtiments, il n'y a rien où marcher
+		if ((Kind == EKind::Village || Kind == EKind::Ouest) && At(X, Y) == ECell::Vide) return false; // entre les bâtiments, il n'y a rien où marcher
+		if (Kind == EKind::Ouest)
+		{
+			for (short K : Near[ArcOuest::Bucket(X, Y)].Posts) if (std::hypot(Posts[K].X - X, Posts[K].Y - Y) < Posts[K].R + R) return false;
+			return WallGap(X, Y) >= R;
+		}
 		for (const FPost& P : Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + R) return false;
 		return WallGap(X, Y) >= R;
 	}
@@ -1259,6 +1276,21 @@ namespace ArcMap
 		}
 		if (Free(P.X, P.Y, R) && (Only < 0 || RoomAt(P.X, P.Y) == Only)) return P;
 		FPt Best = Only >= 0 ? Enter[Only] : Hero; float BestD = 1e18f;
+		if (Kind == EKind::Ouest)
+		{
+			// de plus en plus loin : presque toujours, c'est tout près
+			P.X = std::min(Hx, std::max(-Hx, P.X)); P.Y = std::min(Hy, std::max(-Hy, P.Y));
+			for (float Far : { 600.f, 2400.f, 4 * Hx })
+			{
+				for (float X = std::max(-Hx, P.X - Far); X <= std::min(Hx, P.X + Far); X += 50) for (float Y = std::max(-Hy, P.Y - Far); Y <= std::min(Hy, P.Y + Far); Y += 50)
+				{
+					const float D = (X - P.X) * (X - P.X) + (Y - P.Y) * (Y - P.Y);
+					if (D < BestD && Free(X, Y, R)) { BestD = D; Best = { X, Y }; }
+				}
+				if (BestD <= Far * Far) break;
+			}
+			return Best;
+		}
 		for (float X = -Half + 25; X < Half; X += 50) for (float Y = -Half + 25; Y < Half; Y += 50)
 		{
 			const float D = (X - P.X) * (X - P.X) + (Y - P.Y) * (Y - P.Y);
@@ -1351,6 +1383,12 @@ namespace ArcMap
 			ArcVillage::Plan(Out, Seed);
 			return;
 		}
+		if (KindOf(Floor) == EKind::Ouest)
+		{
+			Out = FMap();
+			ArcOuest::Plan(Out);
+			return;
+		}
 		// On retire au sort jusqu'à une map qui passe toutes les règles : jamais une map douteuse en jeu.
 		for (unsigned Try = 0;; ++Try)
 		{
@@ -1392,7 +1430,7 @@ namespace ArcMap
 	{
 		M = &Map;
 		const bool bTrain = Map.Kind == EKind::Train;
-		Nx = Ny = N; Nl = 1; Step = Cell; X0 = Y0 = -Half;
+		Nx = Ny = N; Nl = 1; Step = Cell; X0 = Map.MidX - Half; Y0 = Map.MidY - Half;
 		if (bTrain)
 		{
 			Step = 80.f; Nl = 2;
@@ -1472,6 +1510,7 @@ namespace ArcMap
 	FPt FNav::Steer(FPt From, FPt To, float Radius)
 	{
 		if (!M || M->LineFree(From, To, Radius)) return To;
+		if (M->Kind == EKind::Ouest && std::max(std::abs(From.X - X0 - Half), std::abs(From.Y - Y0 - Half)) > Half - Cell) return To; // hors de la grille, loin du héros : tout droit
 		int Goal = Nearest(To);
 		int Start = Nearest(From);
 		if (Goal < 0 || Start < 0) return To;

@@ -302,7 +302,7 @@ namespace ArcCarte
 			const int Z = Trod > 120.f + 25.f * W ? 5 : Out2 > 70.f + 60.f * W ? 4 : Tone;
 			Zone[size_t(j) * N + i] = (unsigned char)Z;
 			// au loin, la roche monte par marches, comme un canyon
-			const float Step = (Out2 + 420.f * W + 260.f * std::sin(X * 0.0011f + Y * 0.0007f)) / 1300.f, Part = Step - std::floor(Step);
+			const float Step = (Out2 + 90.f * W + 260.f * std::sin(X * 0.0011f + Y * 0.0007f)) / 1300.f, Part = Step - std::floor(Step);
 			const FColor Far = Darker(Rock, (int(std::floor(Step)) % 2 ? 0.9f : 1.f) * (Part < 0.05f ? 0.72f : 1.f));
 			B.Dot(i, j, Z == 5 ? Street : Z == 4 ? Far : (bWild ? Wild : Sand)[Z], 1.f);
 		}

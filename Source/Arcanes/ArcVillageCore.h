@@ -117,6 +117,12 @@ namespace ArcVillage
 		float Facing(float Turn) const { return Side > 0 ? 90.f + Turn : -90.f - Turn; }
 		void In(const char* Name, float U, float D, float Yaw, float S = 1.f, float Z = 0.f) { const FPt P = At(U, D); Put(Name, P.X, P.Y, Yaw, S, Z); }
 		void InPost(float U, float D, float Rad, float High) { const FPt P = At(U, D); Post(P.X, P.Y, Rad, High); }
+		/** Quelqu'un debout, tourné vers la caméra. Rad : la place qu'il prend, 0 s'il est derrière un mur. */
+		void Who(const char* Model, float U, float D, float Rad, bool bLow = false, float Forward = 0.f)
+		{
+			if (Rad > 0.f) InPost(U, D, Rad, 100);
+			M.Folk.push_back({ Model, At(U, D), At(U - Forward, D), 180.f, Room, bLow });
+		}
 		void InWall(float U0, float D0, float U1, float D1, float High, float T) { Wall(At(U0, D0), At(U1, D1), High, T); }
 
 		void Shell(int DoorSlot)
@@ -213,6 +219,9 @@ namespace ArcVillage
 			In("western_ratelier", DoorU() + (DoorU() < 100 ? 330.f : -330.f), 40, Facing(0));
 			In("western_lustre", -100, 1500, 0, 1.f, 335.f);
 			Lantern(900, 500, 90.f); Lantern(900, 2560, 90.f);
+			// ceux qui étaient venus boire tranquillement : deux derrière le comptoir, deux au fond de la salle
+			Who("citoyen_barman", 640, 1400, 34, true); Who("citoyen_mineur", 640, 1960, 34, true);
+			Who("citoyenne_poule", 840, 2560, 34); Who("citoyen_dandy", 840, 740, 34);
 		}
 
 		void SheriffIn()
@@ -223,6 +232,9 @@ namespace ArcVillage
 			{
 				const float D = 900.f + 640.f * k;
 				In(k == Open ? "western_cellule_ouverte" : "western_cellule", 780, D, 180.f);
+				// le shérif est enfermé dans son propre poste : sa grille est ouverte, il n'ose sortir qu'une fois les bandits partis
+				if (k == Open) Who("sherif", 715, D, 0, false, 185);
+				else if (k == (Open ? 0 : 1)) Who("sherif_adjoint", 700, D + 40.f, 0);
 			}
 			InWall(790, 720, 790, 2340, 300, 165); // les cellules ne sont qu'un décor : on n'y entre pas
 			float U, D;

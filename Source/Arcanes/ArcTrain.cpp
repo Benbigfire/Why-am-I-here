@@ -5,6 +5,7 @@
 #include "ArcArena.h"
 #include "ArcCasse.h"
 #include "ArcGameState.h"
+#include "ArcGens.h"
 #include "ArcHero.h"
 #include "ArcModel.h"
 #include "ArcShop.h"
@@ -51,6 +52,7 @@ UArcTrain* UArcTrain::Build(AActor* Arena, int32 Seed)
 	T->Sun = Arena->FindComponentByClass<UDirectionalLightComponent>();
 	if (T->Sun) T->SunYaw = float(T->Sun->GetRelativeRotation().Yaw);
 	T->BuildCars();
+	UArcGens::Coach(Arena, T->Berths[ArcTrain::CoachCar - 1], T->BerthY[ArcTrain::CoachCar - 1]);
 	T->Rim = T->Hook(T, FVector(0, 0, ArcTrain::RailZ - 24.f * ArcTrain::Metre), 0.f); // l'horizon est plus bas que la voie : elle longe un plateau
 	if (UArcModel* Sky = UArcModel::Build(Arena, T->Rim, TEXT("desert_ciel"), ArcTrain::Size))
 	{

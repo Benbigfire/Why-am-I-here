@@ -25,6 +25,7 @@
 #include "ArcDeck.h"
 #include "ArcEncre.h"
 #include "ArcGameState.h"
+#include "ArcGens.h"
 #include "ArcSound.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -615,6 +616,7 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 3) Galerie = UArcGalerie::Build(this);
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
+	if (Th.Kind == 6) UArcGens::Village(this);
 	if (Th.Kind == 7) UArcOuest::Build(this);
 	BuildLighting();
 	SpawnWaters();

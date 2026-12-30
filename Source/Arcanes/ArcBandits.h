@@ -106,6 +106,8 @@ public:
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
+	/** Au village ou sur la grande carte : les réglages des bandits de l'Ouest s'appliquent (ArcJeu::WestLife et suivants). */
+	static bool InWest();
 	virtual void Tick(float DeltaSeconds) override;
 	virtual bool FillPack() override;
 

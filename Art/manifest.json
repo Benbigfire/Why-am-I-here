@@ -7582,8 +7582,8 @@
   },
   {
    "fichier": "decor/western_chambre_forte.glb",
-   "triangles_affiches": 2199,
-   "hauteur_totale_m": 2.9,
+   "triangles_affiches": 4196,
+   "hauteur_totale_m": 3.4,
    "objets": [
     {
      "nom": "corps",
@@ -7598,7 +7598,39 @@
       0.0,
       0.0
      ],
-     "triangles": 2199,
+     "triangles": 1470,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "porte",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -1.48,
+      -0.3,
+      1.27
+     ],
+     "pivot_monde_m": [
+      -1.48,
+      -0.3,
+      1.27
+     ],
+     "triangles": 2232,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "volant",
+     "parent": "porte",
+     "pivot_parent_m": [
+      1.48,
+      -0.2,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.5,
+      1.27
+     ],
+     "triangles": 494,
      "visible_au_depart": true
     }
    ]
@@ -8979,6 +9011,61 @@
       0.0
      ],
      "triangles": 560,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_petit_coffre.glb",
+   "triangles_affiches": 1498,
+   "hauteur_totale_m": 1.38,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 974,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "porte",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.6,
+      -0.47,
+      0.72
+     ],
+     "pivot_monde_m": [
+      -0.6,
+      -0.47,
+      0.72
+     ],
+     "triangles": 404,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "volant",
+     "parent": "porte",
+     "pivot_parent_m": [
+      0.68,
+      -0.11,
+      0.05
+     ],
+     "pivot_monde_m": [
+      0.08,
+      -0.58,
+      0.77
+     ],
+     "triangles": 120,
      "visible_au_depart": true
     }
    ]

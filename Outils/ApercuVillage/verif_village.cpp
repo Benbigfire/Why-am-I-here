@@ -20,6 +20,7 @@ static int Bad = 0;
 static float FuiteMax = 0, FuiteFrom = 0;
 static void Check(bool bOk, int Seed, const char* What) { if (!bOk && ++Bad < 40) printf("FAUTE graine %d : %s\n", Seed, What); }
 
+static float Dist2(FPt A, FPt B) { return std::hypot(A.X - B.X, A.Y - B.Y); }
 static float Walk(const FMap& M, FNav& Nav, FPt P, FPt To, float R)
 {
 	float Long = 0;
@@ -73,7 +74,8 @@ static void Json(const FMap& M, FPt H, bool bCalm)
 	}
 	printf("],\n\"bricoles\":[");
 	{ int k = 0; for (const ArcBagarre::FSpot& B : ArcBagarre::Gather(M.Items, ArcVillage::Saloon)) printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.1f,%d]", k++ ? "," : "", ArcBagarre::Of(B.Kind).Model, B.P.X, B.P.Y, B.Z, B.Yaw, B.Lean, B.Tint); }
-	printf("],\n\"vide\":[%.0f,%.0f,%.0f],\n\"plans\":[", M.Emptied.X, M.Emptied.Y, M.Emptied.Yaw);
+	printf("],\n\"coffres\":["); for (size_t i = 0; i < M.Safes.size(); ++i) printf("%s[%.0f,%.0f]", i ? "," : "", M.Safes[i].X, M.Safes[i].Y);
+	printf("],\n\"plans\":[");
 	{ int k = 0; for (const ArcVillage::FShot& S : M.RoomAt(H.X, H.Y) > 0 ? ArcVillage::Shots(M, M.RoomAt(H.X, H.Y)) : ArcFuite::Shots(M)) { printf("%s[%.2f", k++ ? "," : "", S.Time); for (const float* P : { S.From, S.To, S.LookFrom, S.LookTo }) printf(",%.0f,%.0f,%.0f", P[0], P[1], P[2]); printf(",%.0f,%.0f]", S.Fov0, S.Fov1); } }
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
@@ -117,7 +119,26 @@ int main(int C, char** V)
 		FMap M; Generate(M, s, VillageFloor);
 		std::string Key; for (auto& Sd : M.Lots) for (int L : Sd) Key += char('0' + L);
 		++Plans[Key]; MostItems = std::max(MostItems, M.Items.size());
-		ArcVillage::FPlanner Again(M, 1); Check(Again.Linked(), s, "un recoin sans issue");
+		{	// la chambre forte : fermée, personne n'y va ; ouverte, on rejoint chaque petit coffre
+			const FPt In{ M.Vault.P.X + 230, M.Vault.P.Y };
+			Check(!M.Free(In.X, In.Y, 10), s, "la chambre forte fermee laisse passer");
+			M.Unseal(); Check(M.Free(In.X, In.Y, 60) && M.Free(M.Vault.P.X, M.Vault.P.Y, 78), s, "on n'entre pas dans la chambre forte ouverte");
+			for (const FPt& P : M.Safes) Check(M.Free(P.X - 160, P.Y, 45), s, "petit coffre inaccessible");
+			ArcVillage::FPlanner Again(M, 1); Check(Again.Linked(), s, "un recoin sans issue");
+		}
+		{	// à la banque, chacun a sa place : ni dans un meuble, ni dans son voisin, ni dans la camera
+			std::vector<FPt> Men; for (const FActor& A : M.Cast) if (A.Room == ArcVillage::Bank) Men.push_back(A.P);
+			for (size_t i = 0; i < Men.size(); ++i)
+			{
+				Check(M.Free(Men[i].X, Men[i].Y, 48), s, "un bandit de la banque est dans un meuble");
+				for (size_t j = 0; j < i; ++j) Check(Dist2(Men[i], Men[j]) > 105, s, "deux bandits l'un dans l'autre");
+				for (const auto& Sh : ArcVillage::Shots(M, ArcVillage::Bank)) for (float K = 0; K <= 1; K += 0.1f)
+				{
+					const FPt Eye{ Sh.From[0] + (Sh.To[0] - Sh.From[0]) * K, Sh.From[1] + (Sh.To[1] - Sh.From[1]) * K };
+					Check(Dist2(Men[i], Eye) > 130, s, "la camera est dans un bandit");
+				}
+			}
+		}
 		for (int k = 0; k < Rooms; ++k)
 		{
 			int N = 0; for (const FPt& P : M.Spawns) if (M.RoomAt(P.X, P.Y) == k) { ++N; Check(M.Free(P.X, P.Y, 80), s, "arrivee d'un ennemi dans un meuble"); }

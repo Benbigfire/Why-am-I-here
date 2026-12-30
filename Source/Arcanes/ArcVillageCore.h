@@ -52,6 +52,11 @@ namespace ArcVillage
 	constexpr float BarReach = 190.f;     // d'où l'on peut commander à boire
 	constexpr float CellReach = 190.f;    // d'où l'on peut les ouvrir
 	constexpr float SeatUp = 20.f, StoolUp = 50.f; // assis sur une chaise, sur un tabouret : de combien le corps monte
+	// La banque : la grande porte ronde de la chambre forte, au milieu de sa façade
+	constexpr float CounterU = -110.f;    // les guichets
+	constexpr float VaultU = 420.f, VaultD = 1230.f, VaultHalf = 470.f; // la façade, et la moitié de sa largeur ; la salle va jusqu'au mur du fond
+	constexpr float VaultWay = 135.f;     // la moitié du passage
+	constexpr float SafeReach = 230.f;    // un petit coffre s'ouvre quand un héros est à cette distance
 	inline float CellD(int K) { return 1255.f + 630.f * K; }
 	constexpr float DoorReach = 185.f;    // un groupe de quatre tient devant une porte
 	constexpr float DoorHold = 0.6f;      // s'arrêter à la porte, pas seulement passer devant
@@ -109,7 +114,7 @@ namespace ArcVillage
 	/** Un plan de la petite cinématique d'entrée : de l'œil et du point visé, au début et à la fin. Points du monde, en cm ; champ en degrés. */
 	struct FShot { float Time; float From[3], To[3], LookFrom[3], LookTo[3]; float Fov0, Fov1, Glide; };
 	/** Dans les plans, quand ils nous remarquent (secondes). */
-	inline float SeenAt(int Room) { return Room == Saloon ? 6.1f : 6.3f; }
+	inline float SeenAt(int Room) { return Room == Saloon ? 6.1f : Room == Bank ? 8.4f : 6.3f; }
 	/** Les plans d'une salle, dans l'ordre. L'œil ne passe jamais derrière un mur, ni du côté de la caméra du jeu en regardant vers -X. */
 	inline std::vector<FShot> Shots(const FMap& M, int Room)
 	{
@@ -137,10 +142,11 @@ namespace ArcVillage
 			Add(1.9f, { Door - 120, 40, 350 }, { Door - 60, 300, 300 }, { 90, 1230, 90 }, { 90, 1230, 100 }, 50, 34); // ils nous voient
 			break;
 		case Bank:
-			Add(2.4f, { 430, 400, 210 }, { 500, 460, 185 }, { 650, 880, 85 }, { 650, 880, 90 }, 54, 46);            // le coffre déjà vidé
-			Add(2.2f, { 430, 1590, 170 }, { 460, 1530, 145 }, { 640, 1250, 75 }, { 640, 1250, 75 }, 52, 38);        // la dynamite sur l'autre
-			Add(1.7f, { 250, 1850, 190 }, { 290, 1860, 175 }, { 660, 1990, 95 }, { 680, 1990, 95 }, 52, 44);       // le directeur, sous son bureau
-			Add(1.9f, { 230, 470, 215 }, { 280, 540, 190 }, { 570, 960, 90 }, { 570, 960, 100 }, 60, 48);         // les mêmes, stupéfaits
+			Add(2.6f, { 290, 330, 270 }, { 260, 430, 235 }, { 165, 1130, 95 }, { 165, 1130, 100 }, 62, 52);           // tout le hold-up d'un coup : les guichets d'un côté, la grande porte ronde de l'autre
+			Add(1.9f, { 330, 640, 190 }, { 290, 690, 170 }, { 60, 990, 85 }, { 60, 990, 90 }, 56, 48);              // les deux qui vident les tiroirs
+			Add(2.1f, { 325, 830, 175 }, { 330, 900, 155 }, { 250, 1265, 100 }, { 255, 1265, 105 }, 56, 46);      // la dynamite sur la grande porte
+			Add(1.6f, { 250, 1800, 190 }, { 290, 1820, 175 }, { 650, 1990, 95 }, { 680, 1990, 95 }, 52, 44);       // le directeur, sous son bureau
+			Add(1.9f, { 270, 430, 215 }, { 245, 510, 190 }, { 130, 1080, 90 }, { 130, 1080, 100 }, 62, 50);          // les mêmes, stupéfaits
 			break;
 		default: break;
 		}
@@ -426,38 +432,47 @@ namespace ArcVillage
 
 		void BankIn()
 		{
-			// trois guichets séparés par leurs cloisons ; derrière, le coffre-fort, sa grande porte et les coffrets numérotés
-			for (int k = 0; k < 3; ++k) In("western_box", 250, 776.f + 312.f * k, 180.f);
-			InWall(250, 665, 250, 1510, 112, 46);
-			M.Vault = { At(740, 1250), 180.f };
-			InPost(740, 1250, 95, 118);
-			// le premier a déjà été vidé ; la dynamite est pour le second
-			{ const FPt P = At(740, 880); M.Emptied = { P.X, P.Y, 180.f, 0.f }; InPost(740, 880, 95, 118); }
-			Play("bandit_revolver", 575, 800, 720, 880, ArcMap::EAct::Sac, 0); Play("bandit_revolver", 560, 960, 720, 900, ArcMap::EAct::Rit, 0);
-			Play("bandit_dynamite", 600, 1250, 740, 1250, ArcMap::EAct::Mine, 2);
-			Play("bandit_fusil", 470, 2010, 760, 1985, ArcMap::EAct::Vise, 1); Play("bandit_revolver", -40, 1640, DoorU(), 200, ArcMap::EAct::Guette, 0);
-			In("western_chambre_forte", 944, 1088, 180.f);
-			for (int k = 0; k < 3; ++k) { In("western_casiers", 944, 542.f + 160.f * k - 5.f, 180.f); In("western_casiers", 944, 1319.f + 160.f * k, 180.f); }
-			BackBlock(455, 1720, 270, 22);
-			In("western_or", 610, 880, 170, 0.8f); In("western_or", 800, 1065, 200, 0.8f);
-			// le bureau du directeur, dans sa cage de verre
-			InWall(360, 1760, 940, 1760, 175, 12); for (int k = 0; k < 3; ++k) In("western_cloison", 440.f + 200.f * k, 1760, 90.f + 90.f - Side * 90.f);
+			// trois guichets ; derrière, la grande porte ronde de la chambre forte, face à la caméra
+			for (int k = 0; k < 3; ++k) In("western_box", CounterU, VaultD + 312.f * (k - 1), 180.f);
+			InWall(CounterU, VaultD - 423, CounterU, VaultD + 423, 112, 46);
+			// la chambre forte : ses murs et sa porte sont posés par AArcCoffreFort, qui les baisse quand un héros est dedans
+			constexpr float D0 = VaultD - VaultHalf + 21, D1 = VaultD + VaultHalf - 21, Jamb = VaultWay + 25;
+			M.Vault = { At(VaultU, VaultD), 180.f };
+			InWall(VaultU, D0, VaultU, VaultD - Jamb, 330, 25); InWall(VaultU, VaultD + Jamb, VaultU, D1, 330, 25);
+			InWall(VaultU, D0, InHalf, D0, 330, 25); InWall(VaultU, D1, InHalf, D1, 330, 25);
+			// dedans, contre le mur du fond : les petits coffres, puis les coffrets numérotés
+			for (int s = -1; s <= 1; s += 2)
+			{
+				M.Safes.push_back(At(880, VaultD + 105.f * s));
+				In("western_casiers", 944, VaultD + 265.f * s, 180.f);
+			}
+			InWall(885, VaultD - 130, 885, VaultD + 130, 145, 50); BackBlock(VaultD - 395, VaultD + 395, 270, 22);
+			In("western_casiers", 690, D0 + 30, Facing(0)); In("western_casiers", 690, D1 - 30, Facing(180)); InWall(630, D0 + 30, 750, D0 + 30, 270, 25); InWall(630, D1 - 30, 750, D1 - 30, 270, 25);
+			In("western_or", 885, VaultD - 380, 170); In("western_or", 885, VaultD + 380, 200); InPost(885, VaultD - 380, 50, 60); InPost(885, VaultD + 380, 50, 60);
+			In("western_tapis_rouge", 640, VaultD, 90.f, 0.7f);
+			// les bandits : deux vident les tiroirs des guichets, un mine la grande porte, un tient le directeur, un fait le guet
+			Play("bandit_revolver", CounterU + 160, VaultD - 312, CounterU, VaultD - 312, ArcMap::EAct::Sac, 0);
+			Play("bandit_revolver", CounterU + 170, VaultD - 130, CounterU + 150, VaultD - 312, ArcMap::EAct::Rit, 0);
+			Play("bandit_dynamite", VaultU - 215, VaultD + 40, VaultU, VaultD, ArcMap::EAct::Mine, 2);
+			Play("bandit_fusil", 470, 1990, 760, 1985, ArcMap::EAct::Vise, 1); Play("bandit_revolver", CounterU - 190, VaultD + 330, DoorU(), 200, ArcMap::EAct::Guette, 0);
+			// le bureau du directeur
 			In("western_tapis_rouge", 640, 1985, 90.f, 0.8f); In("western_bureau", 640, 1985, 180.f);
 			InWall(775, 1880, 775, 2060, 90, 175);
 			Who("citoyen_dandy", 760, 1985, 0, true);
 			OnFar("western_carte", 640, 120.f, 0.9f);
 			// la salle : des files d'attente, un pupitre, des bancs, l'heure
-			for (int k = 0; k < 2; ++k) { const float D = 932.f + 312.f * k; In("western_cordon", 48, D, 90.f + 90.f + Side * 90.f); InWall(-105, D, 200, D, 90, 10); }
-			In("western_tapis_rouge", -420, 1088, 90.f, 1.1f);
+			for (int s = -1; s <= 1; s += 2) { const float D = VaultD + 156.f * s; In("western_cordon", CounterU - 210, D, 90.f + 90.f + Side * 90.f); InWall(CounterU - 363, D, CounterU - 58, D, 90, 10); }
+			In("western_tapis_rouge", -650, VaultD, 90.f, 1.1f);
 			float U, D;
-			if (Spot(78, 165, -700, -330, 700, 1500, U, D)) { InPost(U, D, 78, 105); In("western_pupitre", U, D, R.R(0, 360)); }
+			if (Spot(78, 165, -760, -400, 700, 1850, U, D)) { InPost(U, D, 78, 105); In("western_pupitre", U, D, R.R(0, 360)); }
 			OnFar("western_horloge", -120); FarBlock(-165, -75, 240, 26);
 			for (int k = 0; k < 2; ++k) { const float X = -330.f - 260.f * k; OnFar("western_banc", X); }
 			FarBlock(-690, -230, 60, 27);
 			In("western_cactus_pot", -850, Deep - 90, R.R(0, 360)); InPost(-850, Deep - 90, 45, 120);
 			const float Pot = DoorU() > 0 ? -850.f : 800.f; In("western_cactus_pot", Pot, 90, R.R(0, 360)); InPost(Pot, 90, 45, 120);
-			In("western_avis", 938, 300, 180.f, 0.85f, 110.f); Frames("western_carte", "western_etoile", 120.f, 150.f, 0.9f);
-			In("western_tapis_vert", DoorU(), 430, 90.f, 0.9f); Clutter("western_or", "western_caisses", 500, 1800);
+			In("western_avis", 938, 300, 180.f, 0.85f, 110.f); In("western_classeur", 938, 560, 180.f); BackBlock(500, 620, 140, 30); Frames("western_carte", "western_etoile", 120.f, 150.f, 0.9f);
+			In("western_tapis_vert", DoorU(), 430, 90.f, 0.9f);
+			Lantern(925, VaultD, 90.f);
 			In("western_lustre", Glow, 400, 0, 1.f, 335.f);
 			Lantern(925, 170, 90.f); Lantern(-450, Deep - 25, 180.f);
 		}
@@ -724,6 +739,16 @@ namespace ArcVillage
 			}
 		}
 
+		/** La porte de la chambre forte est fermée : rien n'y entre, n'y arrive et n'y tombe. FMap::Unseal l'ouvre. */
+		void Seal()
+		{
+			Room = Bank; Side = SideOf(M, Bank); Lot = M.Box[Bank].X0 + InHalf;
+			constexpr float T = (InHalf - VaultU + 25) / 2, U = VaultU - 25 + T;
+			M.Sealed = int(M.Inner.size());
+			InWall(U, VaultD - VaultHalf + T, U, VaultD + VaultHalf - T, 330, T);
+			M.Spawns.erase(std::remove_if(M.Spawns.begin(), M.Spawns.end(), [&](const FPt& P) { return !M.Free(P.X, P.Y, 90.f); }), M.Spawns.end());
+		}
+
 		/** Dans chaque salle, toute place libre se rejoint à pied, pour chaque taille de corps. */
 		bool Linked(int* Where = nullptr) const
 		{
@@ -768,7 +793,9 @@ namespace ArcVillage
 			Out = FMap();
 			FPlanner P(Out, Seed * 7919u + Try * 31u + 17u);
 			P.Plan();
-			if (P.Linked() || Try > 60) return;
+			if (!P.Linked() && Try <= 60) continue;
+			P.Seal();
+			return;
 		}
 	}
 }

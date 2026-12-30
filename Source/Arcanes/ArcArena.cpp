@@ -320,6 +320,7 @@ void AArcArena::BuildGeometry()
 	}
 	if (!bTrain) for (const FWall& W : M.Inner) // au train, ils ne servent qu'aux chemins : le toit et la rampe arrêtent déjà les corps, et un héros peut sauter du toit
 	{
+		if (M.Sealed >= 0 && &W == &M.Inner[M.Sealed]) continue; // la chambre forte : c'est sa porte qui arrête (AArcCoffreFort)
 		const float Long = FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y));
 		if (W.Passage >= 0)
 		{
@@ -867,6 +868,12 @@ ArcMap::FNav& AArcArena::Nav()
 int32 AArcArena::RoomOf(int32 Round) { return (FMath::Max(1, Round) - 1) % (ArcMap::Fights + 1); }
 int32 AArcArena::RoomAt(const FVector& P) { return CurrentMap().RoomAt(P.X, P.Y); }
 void AArcArena::LockRoom(int32 Room) { CurrentMap(); GMap.Only = Room; }
+void AArcArena::OpenVault()
+{
+	if (!IsVillage() || GMap.Sealed < 0) return;
+	GMap.Unseal();
+	GNav.Build(GMap);
+}
 int32 AArcArena::LockedRoom() { return CurrentMap().Only; }
 bool AArcArena::Holds(int32 Room, const FVector& P, float Radius) { return CurrentMap().Holds(Room, P.X, P.Y, Radius); }
 float AArcArena::FloorHeight(const FVector& P) { return CurrentMap().FloorAt(P.X, P.Y, P.Z); }

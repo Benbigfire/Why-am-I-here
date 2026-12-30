@@ -10,6 +10,7 @@ def cy(p,loc,r0,r1,h,c,seg=14,**k): return cyl(loc,r0,r1,h,mat(c,.75),p,seg=seg,
 def etoile_(p,loc,r,c,rot=(0,0,0),ep=.06):
     P=[((r if i%2==0 else r*.45)*cos(pi/2+i*pi/5),(r if i%2==0 else r*.45)*sin(pi/2+i*pi/5)) for i in range(10)]; poly(P,ep,mat(c,.45),p,loc=loc,rot=rot,bevel=.015)
     for i in range(5): a=pi/2+i*2*pi/5; bou(p,(loc[0]+r*cos(a),loc[1],loc[2]+r*sin(a)),(r*.13,ep*.8,r*.13),c,8) if rot==(0,0,0) else None
+def noeud(r,n,p,loc=(0,0,0)): e=empty(n,p,loc); r[n]=e; return e
 BOIS='#7a4f35'; BOIS2='#5c3a29'; BOIS3='#96683f'; ENCRE_='#33262c'; OR_='#d0a044'; FER='#4c5058'; PAPIER='#d9c9a0'; ROUGE='#94403a'; VERT='#4f6a55'; VIOLET='#54426a'; BLEU='#48667a'; OCRE='#b98a3e'; CREME_='#c9b48a'
 # ---------------------------------------------------------------- MURS : chaque bâtiment a le sien
 MURS={'saloon':('#8a3b36','#9b4a40',BOIS2),'sherif':('#6f8078','#7d8e84',BOIS),'pompes':('#4a3d5e','#57486c','#34283c'),'banque':('#4f6e5c','#5c7c68','#c2a878'),'magasin':('#c19a55','#cda866','#6d4a38')}
@@ -127,9 +128,31 @@ def casiers():
             bo(b,(x,-.28,z),(.34,.06,.37),('#8b8f80','#7c8274')[(i+j)%2],.03); bou(b,(x+.1,-.33,z),(.032,.03,.032),OR_,6)
     return r
 def chambre_forte():
-    """la grande porte ronde, au mur derrière le coffre ; décor"""
-    r=base('forte'); b=r.body; bo(b,(0,-.06,1.45),(2.9,.16,2.9),'#5b6068',.05); lathe([(1.25,0),(1.25,.12),(1.05,.22),(.0005,.22)],mat('#8d959c',.45),b,loc=(0,-.12,1.45),rot=(90,0,0),seg=28); torus((0,-.26,1.45),1.12,.07,mat(OR_,.4),b,rot=(90,0,0))
-    [bou(b,(1.12*cos(a),-.3,1.45+1.12*sin(a)),(.085,.05,.085),FER,8) for a in [i*pi/5 for i in range(10)]]; torus((0,-.5,1.45),.42,.05,mat(OR_,.4),b,rot=(90,0,0)); [tu(b,[(.6*cos(a),-.5,1.45+.6*sin(a)),(-.6*cos(a),-.5,1.45-.6*sin(a))],.04,OR_) for a in(.3,1.35,2.4)]; bou(b,(0,-.52,1.45),(.13,.12,.13),OR_); cy(b,(0,-.3,1.45),.1,.1,.22,FER,10,rot=(90,0,0)); return r
+    """la salle des coffres : 9,4 m de large, 5,3 m de profond. L'origine est au pied de la grande porte ronde, la salle est derrière (+Y).
+    La porte tourne autour de sa charnière et se rabat contre le mur ; le volant est sur elle."""
+    r=base('forte'); b=r.body; A1,A2,A3='#76808b','#59626d','#9aa3ab'; L=4.7; H=3.3; P=5.3; R=1.42; Z=1.27
+    arc=[(R*cos(a),Z+R*sin(a)) for a in [-pi/2+pi*i/16 for i in range(17)]]; arc=[(x,z) for x,z in arc if z>.02]; x0=(R*R-Z*Z)**.5
+    for s in(-1,1):   # la façade, en deux moitiés autour du trou rond
+        c=[(s*x0,0)]+[(s*x,z) for x,z in arc]+[(0,H),(s*L,H),(s*L,0)]; poly(c if s<0 else c[::-1],.42,mat(A1),b,bevel=.02)
+        bo(b,(s*(L-.12),P/2,H/2),(.24,P,H),A2,.03); bo(b,(s*(L-.1),-.02,H/2),(.34,.56,H+.06),A3,.05)
+        [bou(b,(s*(L-.1),-.32,.35+.52*i),(.07,.05,.07),OR_,8) for i in range(6)]
+    bo(b,(0,-.02,H),(2*L+.2,.56,.2),A3,.05); torus((0,-.2,Z),R+.1,.13,mat(A3,.45),b,rot=(90,0,0)); torus((0,-.3,Z),R+.12,.045,mat(OR_,.4),b,rot=(90,0,0))
+    bo(b,(0,0,.02),(2.2,.6,.05),A3,.015)
+    p=noeud(r,'porte',b,(-R-.06,-.3,Z)); c=R+.06
+    lathe([(.0005,-.12),(R-.08,-.12),(R-.03,-.06),(R-.03,.1),(R-.14,.17),(.0005,.17)],mat(A3,.45),p,loc=(c,0,0),rot=(90,0,0),seg=32); torus((c,-.17,0),1.04,.06,mat(OR_,.4),p,rot=(90,0,0)); lathe([(.0005,.16),(.98,.16),(.92,.21),(.0005,.21)],mat(A1),p,loc=(c,0,0),rot=(90,0,0),seg=28)
+    [bou(p,(c+1.2*cos(a),-.17,1.2*sin(a)),(.075,.05,.075),FER,8) for a in [i*pi/6 for i in range(12)]]
+    for z in(-.55,.55): bo(p,(.16,-.04,z),(.62,.24,.24),FER,.05); cy(p,(0,-.02,z-.17),.1,.1,.34,OR_,12)
+    [cy(p,(c+.62*cos(a),.13,.62*sin(a)),.075,.075,.2,OR_,10,rot=(90,0,0)) for a in [i*pi/3 for i in range(6)]]   # derrière, les verrous
+    v=noeud(r,'volant',p,(c,-.2,0)); cy(v,(0,.04,0),.1,.1,.3,FER,10,rot=(90,0,0)); torus((0,-.3,0),.46,.055,mat(OR_,.4),v,rot=(90,0,0)); [tu(v,[(.62*cos(a),-.3,.62*sin(a)),(-.62*cos(a),-.3,-.62*sin(a))],.042,OR_) for a in(.3,1.35,2.4)]; bou(v,(0,-.32,0),(.14,.12,.14),OR_); return r
+def petit_coffre():
+    """un des coffres rangés au fond de la chambre forte ; la porte et son bouton tournent"""
+    r=base('petitcoffre'); b=r.body; A1,A2='#4b5a63','#3b464e'
+    for x in(-1,1): bo(b,(x*.61,0,.72),(.14,.9,1.3),A1,.04); [bou(b,(x*.52,y,.06),(.1,.1,.07),OR_,8) for y in(-.32,.32)]
+    for z in(.14,1.3): bo(b,(0,0,z),(1.34,.92,.16),A1,.05)
+    bo(b,(0,.4,.72),(1.2,.1,1.1),A2,.02); bo(b,(0,.02,.7),(1.12,.7,.05),A2,.01)
+    [bo(b,(-.3+.3*i,-.05,.28+.11*j),(.26,.4,.1),OR_,.025) for j in range(3) for i in range(3-j)]; [cy(b,(-.32+.21*i,-.1,.73),.085,.085,.06+.05*((i*2)%4),OR_,12) for i in range(4)]; bo(b,(.3,.12,.8),(.3,.2,.12),VERT,.02)
+    p=noeud(r,'porte',b,(-.6,-.47,.72)); bo(p,(.6,0,0),(1.2,.14,1.1),A2,.05); bo(p,(.6,-.07,0),(.98,.05,.88),A1,.03); [cy(p,(0,0,z-.1),.06,.06,.2,OR_,10) for z in(-.35,.35)]
+    v=noeud(r,'volant',p,(.68,-.11,.05)); cy(v,(0,0,0),.17,.15,.1,OR_,18,rot=(90,0,0)); bo(v,(0,-.08,0),(.05,.05,.24),ENCRE_,.01); bo(p,(.22,-.12,.05),(.06,.1,.34),OR_,.025); return r
 def cloison():
     """2 m de cloison vitrée, à hauteur de chapeau"""
     r=base('cloison'); b=r.body; bo(b,(0,0,.5),(2.,.1,1.),BOIS2,.02); [bo(b,(s*.48,t*.06,.52),(.78,.04,.66),BOIS,.03) for s in(-1,1) for t in(-1,1)]; bo(b,(0,0,1.72),(2.,.14,.12),BOIS,.04); bo(b,(0,0,1.03),(2.,.16,.09),BOIS,.03); [bo(b,(x,0,1.36),(.1,.12,.7),BOIS,.03) for x in(-.95,0,.95)]; [bo(b,(s*.475,0,1.36),(.84,.02,.6),'#a9c0bb',0) for s in(-1,1)]; return r
@@ -254,7 +277,7 @@ def sac_butin():
 O={'chope':(chope,700),'cartes':(cartes,300),'sac_butin':(sac_butin,900),
  'carrelage':(carrelage,420),'tapis_rouge':(lambda:tapis_('#9a443c','#d2b277'),600),'tapis_vert':(lambda:tapis_('#56725c','#cfae72'),600),'tapis_violet':(lambda:tapis_('#5d4a76','#b49a6a'),600),'tapis_rond':(lambda:tapis_('#48667a','#d2b277',True),700),
  'cellule':(cellule_,2600),'grille':(grille,700),'armoire_fusils':(armoire_fusils,1600),'classeur':(classeur,700),'banc':(banc,500),'carte':(carte,900),'cles':(cles,600),'portemanteau':(portemanteau,1100),'balustrade':(balustrade,900),'papiers':(papiers,150),'chien':(chien,1800),'etoile':(etoile,400),'cafetiere':(cafetiere,900),
- 'box':(box_,1900),'casiers':(casiers,2200),'chambre_forte':(chambre_forte,2200),'cloison':(cloison,500),'cordon':(cordon,1300),'pupitre':(pupitre,1300),'cactus_pot':(cactus_pot,1100),'horloge':(horloge,1300),
+ 'box':(box_,1900),'casiers':(casiers,2200),'chambre_forte':(chambre_forte,4200),'petit_coffre':(petit_coffre,1500),'cloison':(cloison,500),'cordon':(cordon,1300),'pupitre':(pupitre,1300),'cactus_pot':(cactus_pot,1100),'horloge':(horloge,1300),
  'scene':(scene,2800),'roulette':(roulette,2000),'trophee':(trophee,1500),'crachoir':(crachoir,300),'tonneaux_bar':(tonneaux_bar,1700),
  'orgue':(orgue,2300),'candelabre':(candelabre,1300),'etabli':(etabli,1500),'catafalque':(catafalque,2200),
  'presentoir':(presentoir,2400),'caisse_tiroir':(caisse_tiroir,1800),'mannequin':(mannequin,1300),'suspension':(suspension,2000),'sacs_grain':(sacs_grain,900),'echelle':(echelle_,500),'tissus':(tissus,700),

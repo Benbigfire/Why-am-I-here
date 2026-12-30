@@ -126,10 +126,16 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 16:
 	{
-		if (Shot == 0) { Shot = 1; Join("pretre", -330.f); Until = FPlatformTime::Seconds() + 1.5; return; }
 		// la vie de la ville : le pretre et les fideles, le pianiste, le cimetiere
 		const UArcPassants* P = UArcPassants::Get(W);
-		Check(P && P->CountAt(ArcPassant::EErrand::Priere) >= 1, TEXT("quelqu'un prie a l'eglise"));
+		if (Shot == 0)
+		{
+			Check(P && P->CountAt(ArcPassant::EErrand::Priere) >= 1, TEXT("quelqu'un prie a l'eglise"));
+			Shot = 1;
+			Join("pretre", -330.f); // dedans, pour la photo
+			Until = FPlatformTime::Seconds() + 1.5;
+			return;
+		}
 		Photo(TEXT("4_eglise"));
 		Next(0.5);
 		break;

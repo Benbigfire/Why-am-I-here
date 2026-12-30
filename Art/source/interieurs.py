@@ -224,7 +224,21 @@ def sacs_grain():
 def echelle_(): r=base('echellem'); b=r.body; [tu(b,[(s*.3,-.7,0),(s*.24,-.05,2.8)],.045,BOIS3) for s in(-1,1)]; [tu(b,[(-.29+.007*i,-.64+.075*i,.25+.32*i),(.29-.007*i,-.64+.075*i,.25+.32*i)],.035,BOIS2) for i in range(8)]; return r
 def tissus():
     r=base('tissus'); b=r.body; bo(b,(0,-.3,.4),(1.9,.6,.8),BOIS2,.04); bo(b,(0,-.3,.82),(2.,.7,.07),BOIS,.03); [cy(b,(-.8,-.5+.22*(i%3)+.11*(i//3),.95+.18*(i//3)),.1,.1,1.6,c,12,rot=(0,90,0)) for i,c in enumerate((ROUGE,BLEU,OCRE,VERT,VIOLET))]; return r
-O={'carrelage':(carrelage,420),'tapis_rouge':(lambda:tapis_('#9a443c','#d2b277'),600),'tapis_vert':(lambda:tapis_('#56725c','#cfae72'),600),'tapis_violet':(lambda:tapis_('#5d4a76','#b49a6a'),600),'tapis_rond':(lambda:tapis_('#48667a','#d2b277',True),700),
+def chope():
+    """tenue dans la main gauche : le milieu de la chope à l'origine"""
+    r=base('chope'); b=r.body; cy(b,(0,0,-.1),.1,.11,.22,OCRE); [torus((0,0,z),.108,.014,mat(FER),b) for z in(-.06,.08)]; torus((.13,0,.01),.06,.02,mat(BOIS2),b,rot=(90,0,0)); bou(b,(0,0,.13),(.115,.115,.06),PAPIER); bou(b,(.05,-.04,.17),(.055,.055,.045),PAPIER,8); return r
+def cartes():
+    """cinq cartes en éventail, le dos vers l'avant"""
+    r=base('cartes'); b=r.body
+    for i in range(5): a=-32+16*i; e=empty('c',b,(0,-.004*i,-.06),(0,a,0)); bo(e,(0,0,.15),(.13,.008,.2),PAPIER,.004); bo(e,(0,-.006,.15),(.09,.006,.15),ROUGE,.003)
+    return r
+def sac_butin():
+    """un sac de toile qui bâille, plein de billets et de pièces ; l'ouverture à l'origine"""
+    r=base('sacb'); b=r.body; lathe([(.0005,-.5),(.22,-.5),(.3,-.36),(.28,-.16),(.2,-.03),(.24,.03),(.2,.02),(.0005,-.05)],mat(CREME_),b,seg=18); torus((0,0,-.04),.2,.022,mat(BOIS2),b)
+    for x,y,z,a in((-.08,-.05,.05,20),(.09,.02,.07,-25),(.0,.09,.06,5)): bo(b,(x,y,z),(.15,.03,.12),VERT,.008,(12,a,a))
+    [bou(b,(.12*cos(k*2.1),.12*sin(k*2.1),.02),(.045,.045,.02),OR_,8) for k in range(4)]; etoile_(b,(0,-.3,-.28),.11,OR_,ep=.03); return r
+O={'chope':(chope,700),'cartes':(cartes,300),'sac_butin':(sac_butin,900),
+ 'carrelage':(carrelage,420),'tapis_rouge':(lambda:tapis_('#9a443c','#d2b277'),600),'tapis_vert':(lambda:tapis_('#56725c','#cfae72'),600),'tapis_violet':(lambda:tapis_('#5d4a76','#b49a6a'),600),'tapis_rond':(lambda:tapis_('#48667a','#d2b277',True),700),
  'cellule':(cellule_,2600),'grille':(grille,700),'armoire_fusils':(armoire_fusils,1600),'classeur':(classeur,700),'banc':(banc,500),'carte':(carte,900),'cles':(cles,600),'portemanteau':(portemanteau,1100),'balustrade':(balustrade,900),'papiers':(papiers,150),'chien':(chien,1800),'etoile':(etoile,400),'cafetiere':(cafetiere,900),
  'box':(box_,1900),'casiers':(casiers,2200),'chambre_forte':(chambre_forte,2200),'cloison':(cloison,500),'cordon':(cordon,1300),'pupitre':(pupitre,1300),'cactus_pot':(cactus_pot,1100),'horloge':(horloge,1300),
  'scene':(scene,2800),'roulette':(roulette,2000),'trophee':(trophee,1500),'crachoir':(crachoir,300),'tonneaux_bar':(tonneaux_bar,1700),

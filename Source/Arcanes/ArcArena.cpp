@@ -9,6 +9,7 @@
 #include "ArcVivant.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
+#include "ArcTroupe.h"
 #include "ArcVillage.h"
 #include "ArcVillageCore.h"
 #include "ArcOuest.h"
@@ -619,6 +620,7 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 5) UArcTrain::Build(this, Seed);
 	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
 	if (Th.Kind == 6) UArcGens::Village(this);
+	if (Th.Kind == 6) UArcTroupe::Build(this);
 	if (Th.Kind == 7)
 	{
 		UArcOuest::Build(this);

@@ -147,7 +147,10 @@ void UArcGens::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompone
 		if (!Near) continue;
 
 		const bool bDanger = W.Room >= 0 ? (GS->VillageDone & (1 << W.Room)) == 0 : GS->Phase == EArcPhase::Fight && !GS->TrainOrder.bStation;
-		W.Fear = FMath::FInterpConstantTo(W.Fear, bDanger ? 1.f : 0.f, DeltaTime, bDanger ? 4.f : 1.2f);
+		// au saloon, avant la bagarre, le barman et la chanteuse n'ont pas encore peur : eux aussi nous regardent, sans un geste
+		const bool bCalm = W.Room == ArcVillage::Saloon && GS->VillageScene != ArcVillage::SceneNone;
+		if (bCalm) { W.Fear = 0.f; W.Wave = WaveTime; }
+		else W.Fear = FMath::FInterpConstantTo(W.Fear, bDanger ? 1.f : 0.f, DeltaTime, bDanger ? 4.f : 1.2f);
 
 		FArcPose P;
 		P.Face = W.Fear > 0.5f ? EArcFace::Peur : EArcFace::Content;

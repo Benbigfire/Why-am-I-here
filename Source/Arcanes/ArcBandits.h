@@ -87,6 +87,8 @@ public:
 	static AArcBandit* SpawnAtWindow(UWorld* W, EArcMonsterKind K, int32 Window, float HealthMul, float DamageMul);
 	/** Serveur : la même chose, par la porte d'une cabine à toit (ArcTrain::CabinY) ; nullptr si elle est prise ou rentrée. */
 	static AArcBandit* SpawnInCabin(UWorld* W, EArcMonsterKind K, int32 Cabin, float HealthMul, float DamageMul);
+	/** Serveur : un bandit à pied qui prend la place de quelqu'un d'une mise en scène (ArcTroupe). InSkin : son modèle ; au saloon, ce sont les clients qui se battent. */
+	static AArcBandit* SpawnFromCast(UWorld* W, EArcMonsterKind K, const FVector& Ground, float Yaw, FName InSkin, float HealthMul, float DamageMul);
 	/** Serveur : quelqu'un est-il à cette fenêtre, ou en train d'en sortir ? */
 	static bool IsWindowTaken(UWorld* W, int32 Window);
 	/** Serveur : la place libre la plus proche de Lane pour un cheval ou un chariot ; Age : quand partir. Faux s'il n'y en a plus. */
@@ -151,6 +153,10 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bBare = false;
+
+	/** Un autre corps que celui de son espèce ; vide : le sien. */
+	UPROPERTY(Replicated)
+	FName Skin;
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> HorseRoot;

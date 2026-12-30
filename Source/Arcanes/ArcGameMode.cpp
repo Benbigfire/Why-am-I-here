@@ -367,7 +367,8 @@ void AArcGameMode::SpawnFromQueue()
 	{
 		if (!It->IsDead() && !It->IsServant()) ++Alive;
 	}
-	const int32 Burst = FMath::Min3(ArcBalance::Burst(NumHeroes(false)), Queue.Num(), FMath::Max(0, ArcJeu::MaxAlive(GS() ? GS()->Round : 1, NumHeroes(false)) - Alive));
+	const int32 Kept = AArcArena::IsVillage() ? RiseFromCast(Alive) : 0;
+	const int32 Burst = FMath::Min3(ArcBalance::Burst(NumHeroes(false)), Queue.Num() - Kept, FMath::Max(0, ArcJeu::MaxAlive(GS() ? GS()->Round : 1, NumHeroes(false)) - Alive));
 	const int32 Room = GS() ? GS()->Room : 0;
 	// dans la rue, qui est bien plus longue que l'image, ils arrivent à portée de vue ; aux pompes funèbres, ils sortent des cercueils
 	const bool bRoad = AArcArena::IsVillage() && Room == ArcVillage::Street;
@@ -795,7 +796,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	if (SpawnCd <= 0.f && Queue.Num() > 0)
 	{
 		SpawnFromQueue();
-		SpawnCd = G->Phase == EArcPhase::Boss ? 12.f : AArcArena::IsTrain() ? TrainRenew : 3.f;
+		SpawnCd = AArcArena::IsVillage() && G->Room != ArcVillage::Street ? 1.f : G->Phase == EArcPhase::Boss ? 12.f : AArcArena::IsTrain() ? TrainRenew : 3.f;
 	}
 
 	int32 Alive = 0;

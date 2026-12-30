@@ -48,6 +48,10 @@ public:
 
 	/** Une cellule du shérif s'ouvre, ses prisonniers sortent (AArcHero::ServerOpenCell). */
 	void OpenCell(int32 Cell);
+	/** Au saloon, avant la bagarre : Who a bousculé, frappé ou cassé quelque chose. Sans effet si elle est déjà lancée. */
+	void StartBrawl(AArcHero* Who);
+	/** Il demande une bière au comptoir, et le voisin prend un coup de coude (AArcHero::ServerVillageAct). */
+	void OrderBeer(AArcHero* Who);
 
 private:
 	void StartRound(int32 N);
@@ -116,6 +120,14 @@ private:
 	/** On vient d'arriver dans la rue ou dans un bâtiment. */
 	void ArriveInVillage();
 	void StartVillageFight();
+	/** On entre dans un bâtiment plein de monde : la petite cinématique, puis ce qui suit. Faux s'il n'y a rien à montrer. */
+	bool StartVillageScene();
+	/** Ils nous ont vus. */
+	void NoticeHeroes();
+	/** Vrai : la mise en scène tient encore tout le monde, rien d'autre à faire. */
+	bool UpdateVillageScene();
+	/** Les ennemis prennent la place de ceux qu'on a surpris, chacun la sienne. Rend le nombre de ceux qui attendent encore la leur. */
+	int32 RiseFromCast(int32& Alive);
 	void EndVillageFight();
 	/** La banque : tant que le coffre est fermé, il faut quelqu'un qui apporte de la dynamite. */
 	int32 UpdateBank(float DeltaSeconds);
@@ -183,6 +195,10 @@ private:
 	int32 VillageTo = 0;         // où mène le passage en cours
 	int32 VillageDoor = 0;       // bâtiment dont on vient de sortir, ou où l'on vient d'entrer
 	bool bVillageLeft = true;    // on s'est éloigné de cette porte : elle sert de nouveau
+	double SceneSeenAt = 0.0, SceneEnd = 0.0; // mise en scène d'un bâtiment : quand ils nous remarquent, quand on reprend la main
+	uint8 ScenesShown = 0;       // un bit par salle : la cinématique n'est montrée qu'une fois
+	double BeerAt = 0.0;         // la bière commandée se renverse à cette heure ; 0 : aucune
+	TWeakObjectPtr<AArcHero> BeerHero;
 	bool bVillageLevel = false;  // un niveau à donner à la sortie
 	float VillageHold = 0.f;     // depuis quand tout le groupe attend devant la porte
 	float VillageBomberCd = 0.f;

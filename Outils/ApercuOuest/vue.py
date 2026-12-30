@@ -46,6 +46,10 @@ def terrain():
     sable, rue, creux = (np.array(lin(c)[:3]) for c in ('#94603f', '#c28c60', '#6e432f')); t = RU.ravel()[:, None]; d = np.clip((100 - RE.ravel()) / 140, 0, 1)[:, None]
     c = sable * (1 - t) + rue * t; c = c * (1 - d) + creux * d; c = np.concatenate([c, np.ones((len(c), 1))], 1); FF.append(F.ravel()); FC.append(c[F].reshape(-1, 4))
 terrain()
+for r in J.get('rivieres', []):  # l'eau : un ruban plat, à sa hauteur
+    P = np.array(r['ligne'], float); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; O = np.stack([-T[:, 1], T[:, 0]], 1) * (r['demi'] + 45); n = len(P)
+    V = np.concatenate([P + O, P - O]); F = np.array([f for k in range(n - 1) for f in ((k, k + n, k + 1), (k + 1, k + n, k + n + 1))])
+    FV.append(np.stack([V[:, 1], V[:, 0], np.full(2 * n, r['z'])], 1).astype('f') / 100); FF.append(F.ravel()); FC.append(np.tile(np.array([*lin('#3f8fb0')[:3], 1.]), (len(F) * 3, 1)))
 for i in J['toujours']:
     if not (HAUT and i[0] == 'desert_ciel'): pose(*i)
 for q in J['quartiers']:

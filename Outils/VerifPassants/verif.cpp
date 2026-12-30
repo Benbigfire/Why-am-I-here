@@ -20,7 +20,7 @@ int main(int C, char** V)
 		for (int k = 0; k < 150; ++k) { printf("%d %.0f %.0f %.0f %.2f\n", int(W.Mood), W.X - M.Quarters[0].In.X, W.Z, W.Tumble, W.Limp); W.Step(Town, 1 / 30.f, -1e4f, 0, false); }
 		return 0;
 	}
-	for (int i = 0; i < NumKinds; ++i) for (int j = 0; j < i; ++j) Check(std::strcmp(Bank[i].Id, Bank[j].Id) && std::strcmp(Bank[i].Model, Bank[j].Model), "deux habitants du meme nom");
+	for (int i = 0; i < NumKinds; ++i) for (int j = 0; j < i; ++j) Check(std::strcmp(Bank[i].Id, Bank[j].Id) && (i >= Strollers || std::strcmp(Bank[i].Model, Bank[j].Model)), "deux habitants du meme nom");
 	for (int i = 0; i < Strollers; ++i) Check(!Bank[i].bUnique && Bank[i].Pace > 0, "un personnage unique se promene");
 	for (const ArcMap::FFolk& F : M.Folks) Check(Find(F.Id) && !std::strcmp(Find(F.Id)->Model, F.Model), "un habitant pose n'est pas dans la banque");
 

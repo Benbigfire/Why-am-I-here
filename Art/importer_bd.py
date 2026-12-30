@@ -1,6 +1,6 @@
 # Installe le style « BD avec empreintes » : la matière du trait et des hachures, la pâte sans grain, et tous les modèles restylés.
 # Usage : UnrealEditor.exe Arcanes.uproject -ExecutePythonScript="<chemin>/Art/importer_bd.py" -RenderOffscreen -unattended
-# Résultat : /Game/Arc/BD/M_Encre, M_ArgileBD, M_DesertBD, M_ArgileFxBD, M_EntreNuit, M_EntreSpirale, M_EntreCiel, M_EntrePage, M_ArgileFenetre, T_Empreinte et /Game/Arc/BD/<modèle>/SM_<objet>. Rien de l'ancien rendu (/Game/Arc/Modeles) n'est touché.
+# Résultat : /Game/Arc/BD/M_Encre, M_ArgileBD, M_DesertBD, M_ArgileFxBD, M_EntreNuit, M_EntreSpirale, M_EntreCiel, M_EntrePage, T_Empreinte, M_ArgileFenetre et /Game/Arc/BD/<modèle>/SM_<objet>. Rien de l'ancien rendu (/Game/Arc/Modeles) n'est touché.
 # ARC_SEUL="guerrier,mur" pour quelques modèles : les matières déjà là ne sont alors pas refaites. ARC_SEUL="aucun" pour les matières seulement. Lancer ensuite alleger.py avec les mêmes noms.
 # Les modèles sont restylés ici même par Art/source/styliser.py, à partir de Art/<dossier>/*.glb, dans Art/bd/ (hors du dépôt : 140 Mo refaits en deux minutes).
 # Il faut numpy : s'il manque au Python d'Unreal, il est installé dans Saved/Python (ou lancer soi-même « python Art/source/styliser.py » avant, ailleurs).
@@ -159,66 +159,6 @@ def creer_encre():
     EAL.save_loaded_asset(mat)
 
 
-def lire_hlsl(nom):
-    with open(os.path.join(ART, "source", nom), encoding="utf-8") as f:
-        return re.sub(r"//.*", "", f.read()).strip()
-
-
-# L'entremonde (Source/Arcanes/ArcEntremonde.cpp) : trois matières sans éclairage, visibles des deux côtés. (nom, texte, entrées, réglages, couleurs)
-ENTREMONDE = (
-    ("M_EntreNuit", "entre_nuit.hlsl", ("P",), (("Temps", 0.0), ("Force", 1.0)), ()),
-    ("M_EntreSpirale", "entre_spirale.hlsl", ("U",), (("Temps", 0.0), ("Force", 1.0)), ()),
-    ("M_EntreCiel", "entre_ciel.hlsl", ("P",), (("Part", 0.0), ("Force", 1.0)), ("Couleur", "Couleur2")),
-)
-
-
-def creer_entremonde(nom, fichier, places, reglages, couleurs):
-    chemin = RACINE + "/" + nom
-    if EAL.does_asset_exist(chemin):
-        mat = EAL.load_asset(chemin)
-        MEL.delete_all_material_expressions(mat)
-    else:
-        mat = OUTILS.create_asset(nom, RACINE, unreal.Material, unreal.MaterialFactoryNew())
-    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    mat.set_editor_property("two_sided", True)
-    mat.set_editor_property("used_with_instanced_static_meshes", True)
-
-    def lier(a, sortie, b, entree):
-        if not MEL.connect_material_expressions(a, sortie, b, entree):
-            raise RuntimeError("%s : liaison vers %s.%s" % (nom, b.get_name(), entree))
-
-    entrees = {}
-    if "P" in places:
-        monde = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -1100, 0)
-        entrees["P"] = MEL.create_material_expression(mat, unreal.MaterialExpressionTruncateLWC, -850, 0)
-        lier(monde, "", entrees["P"], "")
-    if "U" in places:
-        entrees["U"] = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -850, 0)
-    for i, (n, valeur) in enumerate(reglages):
-        entrees[n] = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -850, 150 + 100 * i)
-        entrees[n].set_editor_property("parameter_name", n)
-        entrees[n].set_editor_property("default_value", valeur)
-    for i, n in enumerate(couleurs):
-        entrees[n] = MEL.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -850, 400 + 200 * i)
-        entrees[n].set_editor_property("parameter_name", n)
-        entrees[n].set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
-    code = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -450, 0)
-    code.set_editor_property("code", lire_hlsl(fichier))
-    code.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    liste = []
-    for n in entrees:
-        e = unreal.CustomInput()
-        e.set_editor_property("input_name", n)
-        liste.append(e)
-    code.set_editor_property("inputs", liste)
-    for n, e in entrees.items():
-        lier(e, "", code, n)
-    if not MEL.connect_material_property(code, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
-        raise RuntimeError(nom + " : sortie")
-    MEL.recompile_material(mat)
-    EAL.save_loaded_asset(mat)
-
-
 # Un rond ouvert dans un bâtiment, autour de quelqu'un qu'il cache. Rond0 à Rond3 : où il est, et le rayon de l'ouverture (cm, à sa distance de l'œil).
 # V : 0 dans le rond (découpé), 1 sur son bord clair, 2 ailleurs. Voir UArcOuest::Pierce.
 ROND = """
@@ -290,6 +230,66 @@ def creer_materiau_fenetre(empreinte):
     bord = calcul("return E + (V > 0.5 && V < 1.5 ? float3(1.0, 0.72, 0.36) : float3(0, 0, 0));", unreal.CustomMaterialOutputType.CMOT_FLOAT3, {"V": (ou, ""), "E": (avant, "")}, -400, 1500)
     if not MEL.connect_material_property(bord, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError("M_ArgileFenetre : bord")
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+
+
+def lire_hlsl(nom):
+    with open(os.path.join(ART, "source", nom), encoding="utf-8") as f:
+        return re.sub(r"//.*", "", f.read()).strip()
+
+
+# L'entremonde (Source/Arcanes/ArcEntremonde.cpp) : trois matières sans éclairage, visibles des deux côtés. (nom, texte, entrées, réglages, couleurs)
+ENTREMONDE = (
+    ("M_EntreNuit", "entre_nuit.hlsl", ("P",), (("Temps", 0.0), ("Force", 1.0)), ()),
+    ("M_EntreSpirale", "entre_spirale.hlsl", ("U",), (("Temps", 0.0), ("Force", 1.0)), ()),
+    ("M_EntreCiel", "entre_ciel.hlsl", ("P",), (("Part", 0.0), ("Force", 1.0)), ("Couleur", "Couleur2")),
+)
+
+
+def creer_entremonde(nom, fichier, places, reglages, couleurs):
+    chemin = RACINE + "/" + nom
+    if EAL.does_asset_exist(chemin):
+        mat = EAL.load_asset(chemin)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = OUTILS.create_asset(nom, RACINE, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+
+    def lier(a, sortie, b, entree):
+        if not MEL.connect_material_expressions(a, sortie, b, entree):
+            raise RuntimeError("%s : liaison vers %s.%s" % (nom, b.get_name(), entree))
+
+    entrees = {}
+    if "P" in places:
+        monde = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -1100, 0)
+        entrees["P"] = MEL.create_material_expression(mat, unreal.MaterialExpressionTruncateLWC, -850, 0)
+        lier(monde, "", entrees["P"], "")
+    if "U" in places:
+        entrees["U"] = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -850, 0)
+    for i, (n, valeur) in enumerate(reglages):
+        entrees[n] = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -850, 150 + 100 * i)
+        entrees[n].set_editor_property("parameter_name", n)
+        entrees[n].set_editor_property("default_value", valeur)
+    for i, n in enumerate(couleurs):
+        entrees[n] = MEL.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -850, 400 + 200 * i)
+        entrees[n].set_editor_property("parameter_name", n)
+        entrees[n].set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+    code = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -450, 0)
+    code.set_editor_property("code", lire_hlsl(fichier))
+    code.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    liste = []
+    for n in entrees:
+        e = unreal.CustomInput()
+        e.set_editor_property("input_name", n)
+        liste.append(e)
+    code.set_editor_property("inputs", liste)
+    for n, e in entrees.items():
+        lier(e, "", code, n)
+    if not MEL.connect_material_property(code, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(nom + " : sortie")
     MEL.recompile_material(mat)
     EAL.save_loaded_asset(mat)
 

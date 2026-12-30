@@ -35521,6 +35521,259 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "decor/mine_bloc.glb",
+   "triangles_affiches": 700,
+   "hauteur_totale_m": 1.28,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 700,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/mine_eboulis.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 1.33,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/mine_entree.glb",
+   "triangles_affiches": 6499,
+   "hauteur_totale_m": 6.45,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 6499,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/mine_filon.glb",
+   "triangles_affiches": 1000,
+   "hauteur_totale_m": 1.17,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1000,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/mine_mur.glb",
+   "triangles_affiches": 420,
+   "hauteur_totale_m": 3.3,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 420,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/mine_mur_or.glb",
+   "triangles_affiches": 698,
+   "hauteur_totale_m": 3.3,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 698,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/mine_paroi.glb",
+   "triangles_affiches": 1100,
+   "hauteur_totale_m": 3.9,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1100,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/mine_sol.glb",
+   "triangles_affiches": 419,
+   "hauteur_totale_m": 0.12,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 419,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_magasin_tour.glb",
+   "triangles_affiches": 6246,
+   "hauteur_totale_m": 8.45,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 6246,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_maison_rondins.glb",
+   "triangles_affiches": 6500,
+   "hauteur_totale_m": 6.31,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 6500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_maison_terre.glb",
+   "triangles_affiches": 6000,
+   "hauteur_totale_m": 5.41,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 6000,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

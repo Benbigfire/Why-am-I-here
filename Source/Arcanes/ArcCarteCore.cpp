@@ -68,7 +68,8 @@ namespace ArcCarte
 		{ "western_saloon", "saloon", "Le saloon", { 0xC8, 0x45, 0x3A } }, { "western_sherif", "sherif", "Le shérif", { 0x4A, 0x78, 0xB0 } }, { "western_hotel", "hotel", "L'hôtel", { 0x86, 0x62, 0xA8 } },
 		{ "western_banque", "banque", "La banque", { 0x5F, 0x95, 0x4B } }, { "western_magasin", "magasin", "Le magasin", { 0xE0, 0x9B, 0x2D } }, { "western_barbier", "barbier", "Le barbier", { 0x4F, 0xA3, 0xA0 } },
 		{ "western_ecurie", "ecurie", "L'écurie", { 0x95, 0x5E, 0x38 } }, { "western_pompes", "pompes", "Pompes funèbres", { 0x5B, 0x55, 0x66 } }, { "western_eglise", "eglise", "L'église", { 0xEC, 0xE4, 0xD6 } },
-		{ "western_distillerie", "distillerie", "La distillerie", { 0xE0, 0x72, 0x9C } }, { "western_maison", "", "", { 0xB9, 0x6A, 0x45 } } };
+		{ "western_distillerie", "distillerie", "La distillerie", { 0xE0, 0x72, 0x9C } }, { "western_magasin_tour", "magasin", "Le magasin", { 0xE0, 0x9B, 0x2D } }, { "mine_entree", "grotte", "La grotte", { 0x9A, 0x8A, 0x86 } },
+		{ "western_maison", "", "", { 0xB9, 0x6A, 0x45 } } };
 	/** Les décors qui font un lieu. Plusieurs du même genre, proches : un seul lieu, au milieu. */
 	static const FKind ItemKinds[] = {
 		{ "western_puits", "puits", "Le puits", {} }, { "tombe", "cimetiere", "Le cimetière", {} }, { "western_chateau_eau", "chateau_eau", "Le château d'eau", {} }, { "desert_eolienne", "eolienne", "L'éolienne", {} },
@@ -300,7 +301,10 @@ namespace ArcCarte
 			const int Tone = High < -28 ? 0 : High < 22 ? 1 : High < 62 ? 2 : 3;
 			const int Z = Trod > 120.f + 25.f * W ? 5 : Out2 > 70.f + 60.f * W ? 4 : Tone;
 			Zone[size_t(j) * N + i] = (unsigned char)Z;
-			B.Dot(i, j, Z == 5 ? Street : Z == 4 ? Rock : (bWild ? Wild : Sand)[Z], 1.f);
+			// au loin, la roche monte par marches, comme un canyon
+			const float Step = (Out2 + 90.f * W + 260.f * std::sin(X * 0.0011f + Y * 0.0007f)) / 1300.f, Part = Step - std::floor(Step);
+			const FColor Far = Darker(Rock, (int(std::floor(Step)) % 2 ? 0.9f : 1.f) * (Part < 0.05f ? 0.72f : 1.f));
+			B.Dot(i, j, Z == 5 ? Street : Z == 4 ? Far : (bWild ? Wild : Sand)[Z], 1.f);
 		}
 		for (int j = 1; j < N - 1; ++j) for (int i = 1; i < N - 1; ++i)
 		{
@@ -339,6 +343,20 @@ namespace ArcCarte
 				if (std::strncmp(T.Name, D.Start, std::strlen(D.Start))) continue;
 				if (D.Rad > 0) B.Disc(T.X, T.Y, D.Rad * T.SX * B.K + (Pass ? -0.3f : 1.f) * Big, Pass ? D.C : Ink, Pass ? 1.f : 0.85f);
 				break;
+			}
+		}
+
+		// ----- Les rivières : l'eau, un reflet au milieu ; elles s'arrêtent au bord de la carte -----
+		for (int Pass = 0; Pass < 3; ++Pass) for (const ArcMap::FRiver& R : M.Rivers) for (size_t k = 1; k < R.Line.size(); ++k)
+		{
+			const FPt From = R.Line[k - 1], To = R.Line[k];
+			const int Num = std::max(1, int(std::hypot(To.X - From.X, To.Y - From.Y) / 150.f + 0.5f));
+			for (int i = 0; i < Num; ++i)
+			{
+				auto On = [&](float T) { return FPt{ From.X + (To.X - From.X) * T / Num, From.Y + (To.Y - From.Y) * T / Num }; };
+				const FPt P0 = On(float(i)), P1 = On(float(i + 1));
+				if (!Inside(P0.X, P0.Y) || !Inside(P1.X, P1.Y) || (Pass == 2 && (i + int(k)) % 3 == 0)) continue;
+				B.Line(P0, P1, Pass == 2 ? 0.22f * R.Half * B.K : R.Half * B.K + (Pass ? 0.f : 2.2f * Big), Pass == 0 ? Ink : Pass == 1 ? FColor{ 0x58, 0xAE, 0xD0 } : FColor{ 0x9C, 0xD8, 0xE8 }, 1.f, Pass == 0 ? 0.7f : 0.f);
 			}
 		}
 

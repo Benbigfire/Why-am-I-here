@@ -1,12 +1,14 @@
 // La grande carte de l'Ouest, à ciel ouvert, faite de quartiers : les mesures et les outils pour la dessiner, sans aucune dépendance à Unreal
 // (Outils/ApercuOuest la vérifie et la dessine). Ce qui est posé où : ArcVilleCore.h. Ce qu'il y a dans les bâtiments : ArcInterieursCore.h.
 //
-//          fond de l'image (+X)
-//     campement      désert        ravin
-//     écuries      grand-place     église          (+Y : à droite)
-//     faubourg      rue basse      entrepôts
+//                         fond de l'image (+X)
+//                                          hauteurs      rivière
+//     carrière   campement      désert      ravin         ranch
+//                écuries      grand-place   église                    (+Y : à droite)
+//                faubourg      rue basse    entrepôts
 //
-// Neuf quartiers de 70 m, collés : on passe de l'un à l'autre sans s'en rendre compte.
+// Treize quartiers de 70 m, collés : on passe de l'un à l'autre sans s'en rendre compte. Leur réunion n'est pas un carré : le bord de la carte la suit
+// (Out, Rim). Le ravin coupe le coin du haut, à droite : la rivière, le ranch et le fond des hauteurs ne s'atteignent que par le pont.
 // Tout le plan (relief, murs, obstacles) est toujours là : personne ne tombe dans le vide, les chemins marchent partout, et c'est léger.
 // Ce qui pèse, les décors, les caisses et les ennemis, n'existe que près du héros : UArcOuest et ArcGameModeOuest.cpp.
 //
@@ -32,17 +34,18 @@ namespace ArcOuest
 	using ArcMap::FHouse;
 	using ArcMap::ETint;
 
-	enum EQuarter { Place, Desert, Camp, Stables, Church, Suburb, LowStreet, Stores, Ravine, Quarters };
+	enum EQuarter { Place, Desert, Camp, Stables, Church, Suburb, LowStreet, Stores, Ravine, Quarry, River, Ranch, Heights, Quarters };
 	/** Leurs noms dans la sauvegarde. */
-	constexpr const char* Ids[Quarters] = { "grand_place", "desert", "campement", "ecuries", "eglise", "faubourg", "rue_basse", "entrepots", "ravin" };
+	constexpr const char* Ids[Quarters] = { "grand_place", "desert", "campement", "ecuries", "eglise", "faubourg", "rue_basse", "entrepots", "ravin", "carriere", "riviere", "ranch", "hautes_terres" };
 
 	// ----- Mesures -----
 	constexpr float Side = 7000.f;        // côté d'un quartier
-	constexpr float Far = 1.5f * Side;    // du milieu de la carte à son bord
+	constexpr float Far = 2.5f * Side;    // du milieu de la grand-place au bord le plus lointain : les grilles de la carte vont de -Far à Far
 	constexpr float Extent = Far + 150.f; // demi-côté de tout ce qui est rangé par cases
 	constexpr float Thick = 42.f;         // demi-épaisseur des murs invisibles
 	constexpr float Base = 160.f;         // hauteur du terrain plat : les trous restent au-dessus de 0
-	constexpr float Edge = 14500.f;       // le terrain dépasse de 40 m : on ne voit jamais son bout
+	constexpr float Margin = 4000.f;      // le terrain dépasse de 40 m : on ne voit jamais son bout
+	constexpr float Edge = Far + Margin;
 	constexpr float Chunk = 2900.f;       // côté d'un morceau de terrain affiché
 
 	// ----- Ce qui existe autour du héros -----
@@ -69,6 +72,9 @@ namespace ArcOuest
 
 	inline float Gap(const FRect& R, float X, float Y) { return std::hypot(std::max({ R.X0 - X, 0.f, X - R.X1 }), std::max({ R.Y0 - Y, 0.f, Y - R.Y1 })); }
 	inline float Gap(const ArcMap::FQuarter& Q, float X, float Y) { return Gap(Q.Box, X, Y); }
+	/** De combien ce point est hors de la carte ; 0 dedans. */
+	inline float Out(const FMap& M, float X, float Y) { float Best = 1e9f; for (const ArcMap::FQuarter& Q : M.Quarters) Best = std::min(Best, Gap(Q.Box, X, Y)); return Best; }
+	inline bool Within(const FMap& M, float X, float Y) { for (const ArcMap::FQuarter& Q : M.Quarters) if (X >= Q.Box.X0 && X <= Q.Box.X1 && Y >= Q.Box.Y0 && Y <= Q.Box.Y1) return true; return false; }
 	/** Le quartier où l'on est. */
 	inline int QuarterAt(const FMap& M, float X, float Y)
 	{
@@ -113,16 +119,20 @@ namespace ArcOuest
 		return T0 < T1;
 	}
 
-	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Candy, Buildings };
+	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Candy, Cave, Buildings };
 	/** Wide, Deep, High : le modèle, avant agrandissement. DoorU : où est sa porte. */
 	struct FBuilding { const char* Front; float Wide, Deep, High, DoorU; };
 	constexpr FBuilding Of[Buildings] = {
 		{ "western_hotel", 980, 540, 850, 0 }, { "western_saloon", 1180, 520, 800, 0 }, { "western_barbier", 600, 440, 480, -140 }, { "western_banque", 880, 480, 640, 0 }, { "western_maison", 680, 500, 560, 80 },
 		{ "western_ecurie", 940, 600, 700, 0 }, { "western_magasin", 880, 480, 560, 0 }, { "western_pompes", 800, 460, 660, 0 }, { "western_eglise", 700, 600, 700, 0 }, { "western_sherif", 840, 460, 560, 0 },
-		{ "western_distillerie", ArcDistillerie::Half * 2, 574, 925, 0 } }; // la distillerie est déjà à la bonne taille
+		{ "western_distillerie", ArcDistillerie::Half * 2, 574, 925, 0 }, // la distillerie est déjà à la bonne taille
+		{ "mine_entree", 900, 560, 620, 0 } }; // une grotte est un bâtiment comme un autre : sa façade est un tas de roche
+	/** D'autres façades, pour que deux maisons ne se ressemblent pas : même encombrement et même porte que le modèle de leur genre. À passer à Row ou House. */
+	constexpr const char *Adobe = "western_maison_terre", *Logs = "western_maison_rondins", *Tower = "western_magasin_tour";
+	inline float HighOf(const char* Front, float Usual) { return !std::strcmp(Front, Adobe) ? 545.f : !std::strcmp(Front, Logs) ? 640.f : !std::strcmp(Front, Tower) ? 850.f : Usual; }
 	/** Leurs murs, vus de dedans : les papiers et les planches du village. */
-	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif" };
-	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre" };
+	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif", "mine_mur" };
+	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre", "mine_mur_or" };
 	constexpr float BigWide = 1.12f, BigDeep = 1.5f; // agrandis, et surtout plus profonds : on entre vraiment dedans
 	/** Un bâtiment agrandi gagne moins en hauteur qu'en largeur. */
 	constexpr float TallOf(float Grow) { return 1.f + (Grow - 1.f) * 0.5f; }
@@ -177,6 +187,20 @@ namespace ArcOuest
 			N.Box = { (Row - 0.5f) * Side, (Row + 0.5f) * Side, (Col - 0.5f) * Side, (Col + 0.5f) * Side, Base };
 			M.Ground.push_back(N.Box);
 		}
+		/** Un cours d'eau peu profond, où l'on marche : l'eau a partout la même hauteur, la terre s'aplanit autour. Line : positions de la carte. */
+		void Stream(std::vector<FPt> Line, float Half)
+		{
+			for (int k = 0; k < 2; ++k) // on arrondit les coudes
+			{
+				std::vector<FPt> Soft{ Line.front() };
+				for (size_t i = 0; i + 1 < Line.size(); ++i) { const FPt A = Line[i], B = Line[i + 1]; Soft.push_back({ A.X * 0.75f + B.X * 0.25f, A.Y * 0.75f + B.Y * 0.25f }); Soft.push_back({ A.X * 0.25f + B.X * 0.75f, A.Y * 0.25f + B.Y * 0.75f }); }
+				Soft.push_back(Line.back()); Line = Soft;
+			}
+			M.Rivers.push_back({ Line, Half, Base - 16.f });
+		}
+		float RiverGap(float X, float Y) const { float Best = 1e9f; for (const ArcMap::FRiver& R : M.Rivers) for (size_t k = 1; k < R.Line.size(); ++k) Best = std::min(Best, SegDist({ X, Y }, R.Line[k - 1], R.Line[k]) - R.Half); return Best; }
+		/** Un reste de pâte dehors : numéro à partir de 1, neuf dans son quartier. */
+		void Heap(int Id, float X, float Y, int A, int B = -1, int C = -1) { M.Clays.push_back({ Id, Q, { X + Ox, Y + Oy }, C >= 0, 1 + (B >= 0) + (C >= 0), { A, std::max(0, B), std::max(0, C) } }); }
 		/** Tout ce qui suit est à ce quartier, en coordonnées mesurées depuis son milieu. */
 		void Begin(EQuarter Which) { Q = Which; const FRect& B = M.Quarters[Q].Box; Ox = (B.X0 + B.X1) / 2; Oy = (B.Y0 + B.Y1) / 2; }
 
@@ -242,7 +266,7 @@ namespace ArcOuest
 		}
 		/** Un bâtiment au bord de la rue la plus proche de (X, Y), tourné vers elle. Back : du bord de la rue à sa façade. Une façade ne tourne jamais le
 		    dos à la caméra : de l'autre côté d'une rue qui va de gauche à droite, pas de maison, plutôt un enclos ou un jardin. */
-		int Row(const char* Id, EBuilding Kind, float X, float Y, int DoorId = 0, FFill Fill = nullptr, float Grow = 1.f, float Back = 250.f)
+		int Row(const char* Id, EBuilding Kind, float X, float Y, int DoorId = 0, FFill Fill = nullptr, float Grow = 1.f, float Back = 250.f, const char* Front = nullptr)
 		{
 			float Half;
 			const FPt P{ X + Ox, Y + Oy }, C = OnStreet(P, Half);
@@ -251,15 +275,15 @@ namespace ArcOuest
 			float Yaw = std::atan2(-N.Y, -N.X) * 57.29578f; if (Yaw < 0) Yaw += 360.f;
 			Yaw = std::min(262.f, std::max(98.f, Yaw + R(-5, 5)));
 			const float Off = Half + Back + R(-25, 25);
-			return House(Id, Kind, C.X + N.X * Off - Ox, C.Y + N.Y * Off - Oy, Yaw, DoorId, Fill, Grow);
+			return House(Id, Kind, C.X + N.X * Off - Ox, C.Y + N.Y * Off - Oy, Yaw, DoorId, Fill, Grow, Front);
 		}
 		float StreetGap(float X, float Y) const { float Best = 1e9f; for (const FStreet& T : Streets) for (size_t k = 1; k < T.P.size(); ++k) Best = std::min(Best, SegDist({ X, Y }, T.P[k - 1], T.P[k]) - T.Half); return Best; }
 		float Raw(float X, float Y) const
 		{
 			float H = Base + 22.f * std::sin(X * 0.0021f + 1.3f) * std::cos(Y * 0.0017f) + 14.f * std::sin(X * 0.0047f + Y * 0.0039f) + 7.f * std::sin(X * 0.011f - Y * 0.009f);
 			for (const FBump& B : Bumps) { const float T = std::hypot(X - B.X, Y - B.Y) / B.R; if (T < 1.f) H += B.H * (1 - T * T) * (1 - T * T); }
-			const float Out = std::max(std::fabs(X), std::fabs(Y)) - Far;
-			if (Out > 0.f) H += Out < 1800.f ? 130.f * (Out / 1800.f) : 130.f - 700.f * std::min(1.f, (Out - 1800.f) / 2000.f); // une dune tout autour, puis le terrain plonge sous le désert
+			const float Off = Out(M, X, Y);
+			if (Off > 0.f) H += Off < 1800.f ? 130.f * (Off / 1800.f) : 130.f - 700.f * std::min(1.f, (Off - 1800.f) / 2000.f); // une dune tout autour, puis le terrain plonge sous le désert
 			return H;
 		}
 		/** À la toute fin : le terrain, et la hauteur de tout ce qui est posé dessus. */
@@ -279,6 +303,12 @@ namespace ArcOuest
 					Sum += P.Z * W * W; All += W * W; Most = std::max(Most, W);
 				}
 				if (All > 0) H += (Sum / All - H) * Most;
+				if (const float Bank = RiverGap(X, Y); Bank < 600.f)
+				{
+					const float T = std::min(1.f, std::max(0.f, (600.f - Bank) / 450.f)), In = std::min(1.f, std::max(0.f, (60.f - Bank) / 220.f));
+					H += (Base - H) * T * T * (3 - 2 * T);
+					H -= 58.f * In * In * (3 - 2 * In);
+				}
 				float Drop = 0;
 				for (const FRift& P : Rifts) { const float In = P.Half - SegDist({ X, Y }, P.A, P.B); if (In > 0) { Drop = std::max(Drop, P.Deep * std::min(1.f, In / 160.f)); } } // pas à pic : le bord reste droit malgré la grille d'un mètre
 				H -= Drop;
@@ -297,11 +327,13 @@ namespace ArcOuest
 		    Grow : plus grand que d'habitude (1,35 : près de deux fois plus de place) ; à donner aux salles où l'on se bat. Voir ArcInterieursCore.h. */
 		int House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId = 0, FFill Fill = nullptr, float Grow = 1.f, const char* Front = nullptr);
 
+		/** Le bord de la carte est-il à moins de Near ? */
+		bool Close(float X, float Y, float Near) const { for (int i = -1; i <= 1; ++i) for (int j = -1; j <= 1; ++j) if (!Within(M, X + i * Near, Y + j * Near)) return true; return false; }
 		/** Assez de place ici pour un obstacle de ce rayon ? Le reste : distance gardée avec tout ce qui est déjà posé. */
 		bool Clear(float X, float Y, float Rad, float Rest) const
 		{
 			X += Ox; Y += Oy;
-			if (Gap(M.Quarters[Q].Box, X, Y) > 0 || std::max(std::fabs(X), std::fabs(Y)) > Far - Rad - 60.f) return false;
+			if (Gap(M.Quarters[Q].Box, X, Y) > 0 || Close(X, Y, Rad + 60.f) || RiverGap(X, Y) < Rad + 40.f) return false;
 			for (const ArcMap::FPost& P : M.Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + Rad + Rest) return false;
 			for (const ArcMap::FWall& W : M.Inner) if (SegDist({ X, Y }, W.A, W.B) < W.T + Rad + Rest) return false;
 			for (const FHouse& H : M.Houses) { if (Gap(H, X, Y) < Rad + Rest) return false; float U, D; Local(H, X, Y, U, D); if (D < 0 && D > -210 - Rad && std::fabs(U) < H.Wide / 2 + Rad) return false; const FPt P = At(H, H.DoorU, -260); if (std::hypot(P.X - X, P.Y - Y) < Rad + 300) return false; }
@@ -384,6 +416,14 @@ namespace ArcOuest
 			Bar(U - 318 + JailD / 2, Deep - 28 - JailD / 2, U + 318 - JailD / 2, Deep - 28 - JailD / 2, JailD / 2, 280);
 			P.M.Jails.push_back({ Id, Camp, P.Q, Index, At(H(), U, Deep - 28 - JailD), H().Yaw, H().Z, {} });
 		}
+		/** Un éboulis qui ferme un passage de large en large, entre deux obstacles : à la pioche ou à l'explosif (ArcCasse::Eboulis). Id : un numéro de caisse neuf. */
+		void Rubble(int Id, float U, float D, float Half)
+		{
+			const FPt A = At(H(), U - Half, D), B = At(H(), U + Half, D);
+			P.M.Passages.push_back({ Id, P.Q, ArcMap::EPassage::Porte, A, B, 45.f, H().Z });
+			P.M.Inner.push_back({ A, B, 45.f, 160.f, 0.f, false, short(P.M.Passages.size() - 1), short(Index) });
+			P.M.Stashes.push_back({ Id, P.Q, At(H(), U, D), H().Yaw, 8, 1.f });
+		}
 		/** Quelqu'un dans la dernière cellule posée. U : sa place ; OutU, OutD : où il s'arrête une fois libre. */
 		void Captive(const char* Model, float U, float OutU, float OutD) { P.M.Jails.back().Captives.push_back({ Model, At(H(), U, Deep - 28 - JailD / 2), At(H(), OutU, OutD) }); }
 		/** Une caisse à briser, un groupe d'ennemis : numéros du quartier, gardés par la sauvegarde. */
@@ -408,7 +448,7 @@ namespace ArcOuest
 		N.Id = Id; N.Quarter = Q; N.Door = { X + Ox, Y + Oy }; N.Yaw = Yaw;
 		const float Big = Kind == Candy ? 1.f : BigWide * Grow, Long = Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep * Grow, Gate = 130.f * Grow, Free = DoorFree * Grow;
 		N.Wide = B.Wide * Big; N.Deep = B.Deep * Long; N.High = B.High * (Kind == Candy ? 1.f : BigWide * TallOf(Grow)); N.DoorU = B.DoorU * Big;
-		N.Front = Front ? Front : B.Front; N.SX = Big; N.SZ = N.High / B.High; N.SY = Long;
+		N.Front = Front ? Front : B.Front; N.SX = Big; N.SZ = N.High / B.High; N.SY = Long; N.High = N.SZ * HighOf(N.Front, B.High);
 		{ const FPt C = At(N, 0, N.Deep / 2); N.Z = Raw(C.X, C.Y) + 6.f; }
 		{
 			FHouse Pad = N; Pad.Door = At(N, 0, -230); Pad.Deep += 230; Pads.push_back(Pad); // le trottoir aussi est plat
@@ -449,7 +489,7 @@ namespace ArcOuest
 			for (int i = 0; i < A; ++i) for (int j = 0; j < C; ++j)
 			{
 				const FPt O = At(N, -W + 2 * W * (i + 0.5f) / A, D * (j + 0.5f) / C);
-				M.Houses[Index].Items.push_back({ "western_parquet", O.X, O.Y, 3.f, Yaw, 2 * W / A / 398.f, D / C / 380.f, 1, ETint::Blanc, 0 });
+				M.Houses[Index].Items.push_back({ Kind == Cave ? "mine_sol" : "western_parquet", O.X, O.Y, 3.f, Yaw, 2 * W / A / 398.f, D / C / 380.f, 1, ETint::Blanc, 0 });
 			}
 		}
 		// ----- Un sentier, de la porte à la rue -----
@@ -460,7 +500,7 @@ namespace ArcOuest
 		}
 		// ----- Devant : le trottoir de planches, une lampe -----
 		const int K = std::max(2, int(N.Wide / 300.f + 0.5f));
-		for (int k = 0; k < K; ++k) { const FPt A = At(N, -W + N.Wide / K * (k + 0.5f), -100); M.Quarters[Q].Items.push_back({ "western_trottoir", A.X, A.Y, 0, Yaw, N.Wide / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
+		if (Kind != Cave) for (int k = 0; k < K; ++k) { const FPt A = At(N, -W + N.Wide / K * (k + 0.5f), -100); M.Quarters[Q].Items.push_back({ "western_trottoir", A.X, A.Y, 0, Yaw, N.Wide / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
 
 		(Fill ? Fill : ArcInterieurs::Usual(Kind))(In);
 		return Index;

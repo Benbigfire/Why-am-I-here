@@ -224,12 +224,27 @@ def sacs_grain():
 def echelle_(): r=base('echellem'); b=r.body; [tu(b,[(s*.3,-.7,0),(s*.24,-.05,2.8)],.045,BOIS3) for s in(-1,1)]; [tu(b,[(-.29+.007*i,-.64+.075*i,.25+.32*i),(.29-.007*i,-.64+.075*i,.25+.32*i)],.035,BOIS2) for i in range(8)]; return r
 def tissus():
     r=base('tissus'); b=r.body; bo(b,(0,-.3,.4),(1.9,.6,.8),BOIS2,.04); bo(b,(0,-.3,.82),(2.,.7,.07),BOIS,.03); [cy(b,(-.8,-.5+.22*(i%3)+.11*(i//3),.95+.18*(i//3)),.1,.1,1.6,c,12,rot=(0,90,0)) for i,c in enumerate((ROUGE,BLEU,OCRE,VERT,VIOLET))]; return r
+# ---------------------------------------------------------------- LA BAGARRE (ArcBagarre) : la table de billard et ce qu'on attrape
+def billard():
+    """2,6 m sur 1,5 m, longue le long de X ; tapis à 0,8 m, six poches. Les boules sont à part (ArcBagarreCore)."""
+    r=base('billard'); b=r.body; bo(b,(0,0,.62),(2.36,1.26,.26),BOIS2,.06); bo(b,(0,0,.77),(2.4,1.3,.06),'#7fb86c',0)
+    for s in(-1,1): bo(b,(0,s*.69,.8),(2.6,.13,.14),BOIS3,.05); bo(b,(s*1.235,0,.8),(.13,1.4,.14),BOIS3,.05)
+    for sx in(-1,0,1):
+        for sy in(-1,1): cy(b,(sx*1.17,sy*(.65 if not sx else .625),.79),.1,.1,.09,ENCRE_,14); torus((sx*1.17,sy*(.65 if not sx else .625),.88),.105,.025,mat(OR_,.4),b)
+    [lathe([(.0005,0),(.09,0),(.13,.08),(.07,.16),(.12,.36),(.13,.52),(.0005,.54)],mat(BOIS3),b,loc=(sx*.98,sy*.46,0),seg=12) for sx in(-1,1) for sy in(-1,1)]; return r
+def bouteille(): r=base('bouteille'); b=r.body; lathe([(.0005,0),(.095,0),(.11,.03),(.11,.25),(.045,.35),(.042,.46),(.0005,.46)],mat('#4f8f62',.35),b,seg=18); lathe([(.114,.08),(.114,.21)],mat('#efe0b8'),b,seg=18); torus((0,0,.43),.046,.016,mat('#3b6f4c'),b); cy(b,(0,0,.46),.032,.036,.06,'#c99a62',10); return r
+def verre(): r=base('verre'); b=r.body; lathe([(.0005,0),(.085,0),(.1,.03),(.115,.24),(.1,.24),(.095,.2),(.0005,.2)],mat('#e0a63c',.35),b,seg=18); bou(b,(0,0,.225),(.115,.115,.055),'#fbf0d4',16); [bou(b,(x,y,.25),(.05,.05,.04),'#fbf0d4',10) for x,y in((.05,.03),(-.05,-.02),(.01,-.06))]; tu(b,[(.1,0,.2),(.19,0,.18),(.19,0,.08),(.1,0,.06)],.022,'#e0a63c',3); return r
+def baguette():
+    """debout, le gros bout en bas : la main la tient à 0,35 m"""
+    r=base('baguette'); b=r.body; lathe([(.0005,0),(.045,0),(.05,.03),(.042,.55),(.0005,.55)],mat('#6b3a2c'),b,seg=12); lathe([(.0425,.55),(.026,1.62),(.0005,1.62)],mat('#d9a968'),b,seg=12); torus((0,0,.55),.042,.014,mat(OR_,.4),b); cy(b,(0,0,1.62),.027,.025,.05,CREME_,10); cy(b,(0,0,1.67),.024,.02,.025,BLEU,10); return r
+def boule(): r=base('boule'); bou(r.body,(0,0,.075),.075,'#f4ecdc',18); return r
 O={'carrelage':(carrelage,420),'tapis_rouge':(lambda:tapis_('#9a443c','#d2b277'),600),'tapis_vert':(lambda:tapis_('#56725c','#cfae72'),600),'tapis_violet':(lambda:tapis_('#5d4a76','#b49a6a'),600),'tapis_rond':(lambda:tapis_('#48667a','#d2b277',True),700),
  'cellule':(cellule_,2600),'grille':(grille,700),'armoire_fusils':(armoire_fusils,1600),'classeur':(classeur,700),'banc':(banc,500),'carte':(carte,900),'cles':(cles,600),'portemanteau':(portemanteau,1100),'balustrade':(balustrade,900),'papiers':(papiers,150),'chien':(chien,1800),'etoile':(etoile,400),'cafetiere':(cafetiere,900),
  'box':(box_,1900),'casiers':(casiers,2200),'chambre_forte':(chambre_forte,2200),'cloison':(cloison,500),'cordon':(cordon,1300),'pupitre':(pupitre,1300),'cactus_pot':(cactus_pot,1100),'horloge':(horloge,1300),
  'scene':(scene,2800),'roulette':(roulette,2000),'trophee':(trophee,1500),'crachoir':(crachoir,300),'tonneaux_bar':(tonneaux_bar,1700),
  'orgue':(orgue,2300),'candelabre':(candelabre,1300),'etabli':(etabli,1500),'catafalque':(catafalque,2200),
- 'presentoir':(presentoir,2400),'caisse_tiroir':(caisse_tiroir,1800),'mannequin':(mannequin,1300),'suspension':(suspension,2000),'sacs_grain':(sacs_grain,900),'echelle':(echelle_,500),'tissus':(tissus,700)}
+ 'presentoir':(presentoir,2400),'caisse_tiroir':(caisse_tiroir,1800),'mannequin':(mannequin,1300),'suspension':(suspension,2000),'sacs_grain':(sacs_grain,900),'echelle':(echelle_,500),'tissus':(tissus,700),
+ 'billard':(billard,2200),'bouteille':(bouteille,420),'verre':(verre,420),'baguette':(baguette,260),'boule':(boule,200)}
 O.update({f'stele_{k+1}':((lambda k:lambda:stele(k))(k),800) for k in range(3)})
 O.update({f'mur_{m}'+('_'+k if k else ''):((lambda m,k:lambda:mur_(m,k))(m,k),{'':300,'fenetre':700,'porte':420}[k]) for m in MURS for k in('','fenetre','porte')})
 if __name__=='__main__':

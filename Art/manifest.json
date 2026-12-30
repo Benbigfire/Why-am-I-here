@@ -6416,6 +6416,29 @@
    ]
   },
   {
+   "fichier": "decor/western_baguette.glb",
+   "triangles_affiches": 259,
+   "hauteur_totale_m": 1.69,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 259,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/western_balustrade.glb",
    "triangles_affiches": 900,
    "hauteur_totale_m": 1.0,
@@ -6526,6 +6549,75 @@
       0.0
      ],
      "triangles": 348,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_billard.glb",
+   "triangles_affiches": 2200,
+   "hauteur_totale_m": 0.9,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2200,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_boule.glb",
+   "triangles_affiches": 200,
+   "hauteur_totale_m": 0.15,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 200,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_bouteille.glb",
+   "triangles_affiches": 419,
+   "hauteur_totale_m": 0.52,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 419,
      "visible_au_depart": true
     }
    ]
@@ -8918,6 +9010,29 @@
       0.0
      ],
      "triangles": 236,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/western_verre.glb",
+   "triangles_affiches": 420,
+   "hauteur_totale_m": 0.29,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 420,
      "visible_au_depart": true
     }
    ]

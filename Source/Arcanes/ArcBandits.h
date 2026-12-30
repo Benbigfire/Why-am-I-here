@@ -27,6 +27,10 @@ struct FArcRide
 	UPROPERTY()
 	bool bWindow = false;
 
+	/** Dans une cabine à toit : il monte et sort par la porte (avec bWindow). Seat : devant la porte. */
+	UPROPERTY()
+	bool bCabin = false;
+
 	/** Le cocher : assis, il tient les rênes. */
 	UPROPERTY()
 	bool bDriver = false;
@@ -81,6 +85,8 @@ public:
 	static AArcBandit* SpawnPassenger(AArcChariot& Cart, EArcMonsterKind K, const FVector& Seat, bool bDriver, const FVector& Board, float After, float HealthMul, float DamageMul);
 	/** Serveur : un bandit de plus dans la voiture des voyageurs, qui sort par cette fenêtre (ArcTrain::WindowY) et se hisse sur le toit ; nullptr si elle est prise. */
 	static AArcBandit* SpawnAtWindow(UWorld* W, EArcMonsterKind K, int32 Window, float HealthMul, float DamageMul);
+	/** Serveur : la même chose, par la porte d'une cabine à toit (ArcTrain::CabinY) ; nullptr si elle est prise ou rentrée. */
+	static AArcBandit* SpawnInCabin(UWorld* W, EArcMonsterKind K, int32 Cabin, float HealthMul, float DamageMul);
 	/** Serveur : quelqu'un est-il à cette fenêtre, ou en train d'en sortir ? */
 	static bool IsWindowTaken(UWorld* W, int32 Window);
 	/** Serveur : la place libre la plus proche de Lane pour un cheval ou un chariot ; Age : quand partir. Faux s'il n'y en a plus. */
@@ -104,7 +110,7 @@ public:
 	virtual const FArcMonsterDef& Own() const override;
 	bool IsMounted() const { return Ride.bOn; }
 	const FArcRide& GetRide() const { return Ride; }
-	virtual bool IsOutboard() const override { return Ride.bOn || bHovering; }
+	virtual bool IsOutboard() const override { return (Ride.bOn || bHovering) && !Ride.bCabin; }
 	/** Serveur : harponné, il est arraché de sa selle et saute à bord plus tôt que prévu. */
 	virtual void Unseat() override { JumpNow(); }
 	/** Serveur : le chariot est détruit sous lui, il saute à bord tout de suite. */
@@ -128,6 +134,7 @@ private:
 	void Shoot(float SpreadDeg);
 	void RideAlong(float Dt);
 	void WaitAtWindow(float Dt);
+	void LeaveCabin();
 	void StartLeap();
 	bool IsHanging() const;
 	void Leap(float Dt);

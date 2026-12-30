@@ -1,4 +1,5 @@
 #include "ArcPackCore.h"
+#include "ArcTrainCore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -236,6 +237,8 @@ namespace ArcPack
 			{
 				const float T = float(k) / K;
 				if (M.Solid(A.X + Dx * T, A.Y + Dy * T, A.Z + (B.Z - A.Z) * T + 95.f)) return false;
+				for (const ArcMap::FPost& P : M.Posts) // une cabine à toit arrête les balles
+					if (P.H >= ArcMap::ShotH && A.Z > ArcTrain::RoofZ - 60.f && std::hypot(A.X + Dx * T - P.X, A.Y + Dy * T - P.Y) < P.R + 15.f) return false;
 			}
 			return true;
 		}

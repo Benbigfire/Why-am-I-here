@@ -414,18 +414,20 @@ void AArcGameMode::SpawnFromQueue()
 			const ArcMap::FPt Spot = ArcPack::HideSpot(AArcArena::Plan(), Preys, AArcMonster::Def(K).Radius, uint32(FMath::Rand()));
 			P = FVector(Spot.X, Spot.Y, AArcArena::FloorHeight(FVector(Spot.X, Spot.Y, 0.f)));
 		}
-		// la voiture des voyageurs est là : il en sort par une fenêtre. Si elle est hors de l'image, elle se remplit toujours ; sinon une fois sur deux
+		// la voiture des voyageurs ou une cabine est là : il en sort. Fenêtre hors de l'image : elle se remplit toujours ; sinon, une fois sur deux, il arrive comme les autres
 		if (bFight && AArcArena::IsTrain())
 		{
+			using namespace ArcTrain;
 			const float Mid = TrainGroupY();
-			const int32 First = FMath::RandRange(0, ArcTrain::NumWindows - 1);
+			const int32 Exits = NumWindows + NumCabins, First = FMath::RandRange(0, Exits - 1);
+			const bool bPlain = FMath::RandBool();
 			bool bOut = false;
-			for (int32 w = 0; w < ArcTrain::NumWindows && !bOut; ++w)
+			for (int32 w = 0; w < Exits && !bOut; ++w)
 			{
-				const int32 Window = (First + w) % ArcTrain::NumWindows;
-				const float Far = FMath::Abs(ArcTrain::WindowY(Window) - Mid);
-				if (Far > ArcTrain::NearHalf || (Far < 1700.f && w == 0 && FMath::RandBool())) break;
-				bOut = AArcBandit::SpawnAtWindow(GetWorld(), K, Window, HealthScale(), DamageScale()) != nullptr;
+				const int32 Door = (First + w) % Exits, Cabin = Door - NumWindows;
+				const float Far = FMath::Abs((Cabin < 0 ? WindowY(Door) : CabinY(Cabin)) - Mid);
+				if (Cabin >= 0) bOut = !bPlain && Far < 1700.f && AArcBandit::SpawnInCabin(GetWorld(), K, Cabin, HealthScale(), DamageScale()); // on le voit monter : seulement si la cabine est à l'image
+				else bOut = Far < NearHalf && !(bPlain && Far < 1700.f) && AArcBandit::SpawnAtWindow(GetWorld(), K, Door, HealthScale(), DamageScale());
 			}
 			if (bOut) continue;
 		}

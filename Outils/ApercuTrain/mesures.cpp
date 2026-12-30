@@ -20,5 +20,6 @@ int main(int C, char** V)
 	const long long A = (long long)std::floor(N0 + F / Tile + 0.5);
 	for (long long N = A - 4; N < A + 8; ++N) printf("dalle %lld %d %d %d\n", N, Canyon(N), Ledge(N), int(ZoneOf(N)));
 	for (const FLandmark& L : Landmarks) printf("repere %d %s %f %f %f %f %f %f %f %d\n", L.Tile, L.Model, L.Along, L.Away, L.Up, L.Pitch, L.Yaw, L.Roll, L.Scale, L.bOnGround);
+	for (int i = 0; i < NumCabins; ++i) printf("cabine %f %f %f\n", CabinX, CabinY(i), RoofZ);
 	printf("oeil %f %f %f %f %f\n", OpenX, OpenY, OpenZ, OpenYaw, OpenPitch);
 }

@@ -1446,9 +1446,9 @@ void AArcGameMode::UpdateStation()
 	if (Left > 0.0) return;
 	TrainStop = 0;
 	if (bTrainOver) return; // le retour à la tour range tout (StartRound)
+	AArcArena::SetQuay(W, false, 0.f); // d'abord : sinon un héros au-delà du bout du train serait reposé sur le quai
 	BoardTrain();
 	UArcTrain::Order(W, EArcTrainNotch::Cruise);
-	AArcArena::SetQuay(W, false, 0.f);
 	TrainShut = T + 7.0;
 	NextPhase = T + 7.0;
 	G->PhaseEnd = NextPhase;

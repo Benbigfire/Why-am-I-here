@@ -19,7 +19,7 @@ RACINE = "/Game/Arc/Fonds"
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
-NOMS = ("nuages", "loin", "lointain", "vallee", "pres")
+NOMS = ("nuages", "loin")
 
 
 def image(nom):

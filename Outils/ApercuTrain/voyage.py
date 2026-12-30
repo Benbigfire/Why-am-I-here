@@ -45,9 +45,6 @@ def le_long(y): # ArcTrain::AlongCurve
 def voile(V): # ArcTrain::Veil
     k = np.clip((np.abs(V) - 12500) / (np.where(V > 0, VOILE[0], VOILE[1]) - 12500), 0, 1); return k * k * (3 - 2 * k)
 OEILM = [float(x) for x in (OEIL if os.environ.get('LOIN', '1') == '1' else os.environ['LOIN'].split())]
-def replie(P): # le fond de la vallée rentre sous la falaise avant que la voie ne le courbe : comme REPLI (Art/importer_unreal.py)
-    pas = lambda a, b, t: (lambda k: k * k * (3 - 2 * k))(np.clip((t - a) / (b - a), 0, 1)); r = (1 - pas(-1400, -600, P[:, 2])) * pas(8000, 12500, np.abs(P[:, 1] - FOCUS)) * pas(1000, 2200, P[:, 0])
-    P = P.copy(); P[:, 0] += r * np.minimum(0, float(os.environ.get('PLI', 2600)) - P[:, 0]); P[:, 2] += r * float(os.environ.get('MONTE', .6)) * np.maximum(0, -1400 - P[:, 2]); return P
 def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, teint=None):
     """x, y, z en cm du jeu ; yaw comme dans le jeu (90 : comme sur la voie)"""
     v, f, col = charge(n); col = col if teint is None else col * np.array([*teint, 1.])
@@ -57,7 +54,7 @@ def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, tein
     ca, sa = math.cos(a), math.sin(a); P = np.stack([P[:, 0] * ca - P[:, 1] * sa, P[:, 0] * sa + P[:, 1] * ca, P[:, 2]], 1)
     if rigide is not False:
         P[:, 1] += y - rigide; y = le_long(rigide); q = courbe(np.array([[0, y - 50, z], [0, y + 50, z]])); t = math.atan2(q[1, 0] - q[0, 0], q[1, 1] - q[0, 1]); P = np.stack([P[:, 0] * math.cos(t) + P[:, 1] * math.sin(t), P[:, 1] * math.cos(t) - P[:, 0] * math.sin(t), P[:, 2]], 1); P += q.mean(0) + (x, 0, 0)
-    else: P = P + (x, y, z); Q_ = P; P = courbe(replie(P)) if plie else P
+    else: P = P + (x, y, z); Q_ = P; P = courbe(P) if plie else P
     k_ = np.zeros(len(P)); GARDE = None
     if plie and VOILE[2]: k_ = voile(Q_[:, 1] - FOCUS) # comme ciel.voile
     elif plie and 'LOIN' in os.environ: # avant : Unreal ne dessine pas une chose dont la place sur la voie droite est hors de l'image
@@ -68,16 +65,20 @@ def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, tein
     FAT.setdefault('v', []).append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FAT.setdefault('f', []).append((f, col))
 def sol(x, y): # ArcTrain::Ground
     w = 2 * math.pi / 28; d = max(0, abs(y) - 3.2); k = min(1, d / 9)
-    return -.19 + .05 * math.sin(w * 3 * x + y * 1.3) * min(1, d) + k * (.28 * math.sin(w * 2 * x + y * .33) + .2 * math.sin(w * x - y * .21 + 1) + .16 * math.sin(w * 4 * x + y * .5)) + .55 * k * k * (1 if y > 0 else .3)
+    return -.19 + .05 * math.sin(w * 3 * x + y * 1.3) * min(1, d) + k * (.28 * math.sin(w * 2 * x + y * .33) + .2 * math.sin(w * x - y * .21 + 1) + .16 * math.sin(w * 4 * x + y * .5)) + .55 * k * k * (1 if y > 0 else .3) + (-.004 * (-y - 20) ** 1.3 if y < -20 else 0) + (min(1, (y - 43) / 40) * (.4 * math.sin(w * x + y * .09) * math.sin(y * .13) + .2 * math.sin(2 * w * x - y * .17)) if y > 43 else 0)
 # --------------------------------------------------------------- le paysage : comme LayTile (ArcTrain.cpp)
 GARE = float(os.environ['GARE']) if 'GARE' in os.environ else None # Y du milieu du quai
+DECOR = {}
+for l in MES:
+    if l[0] == 'decor': DECOR.setdefault(int(l[1]), []).append((l[2], *map(float, l[3:]))) # ArcTrain::Decor
 for n, gorge, bord, zone in DALLES:
     h = n % LOOP; mid = (n - N0) * TILE; q = random.Random(n * 977 + 12); R = q.uniform; C_, B_ = zone == 1, zone == 2
     put = lambda mod, al, aw, up, yaw=90., s=1., tilt=(0, 0): pose(mod, aw * M, mid + al * M, RAIL + up * M, yaw, 1.3 * s, tilt, True)
     def st(mod, al, aw, up=0., *a):
         if (bord and aw > 10.9) or (GARE is not None and 3 < aw < 19 and abs(mid + al * M - GARE) < 2350): return
         put(mod, al, aw, sol(al, aw) + up, *a)
-    put('desert_canyon_%d' % gorge if gorge else 'desert_corniche_%d' % bord if bord else 'desert_sol', 0, 0, 0)
+    put('desert_canyon_%d' % gorge if gorge else 'desert_sol', 0, 0, 0)
+    for l in DECOR.get(n, []): st(l[0], l[1], l[2], l[3], l[4], l[5])
     for k in range(7): put('train_voie', (k - 3) * 4, 0, 0)
     for r in REPERES:
         if r[0] == h: (st if r[9] else put)(r[1], r[2], r[3], r[4], r[6] + 90, r[8], (r[5], r[7]))
@@ -85,13 +86,7 @@ for n, gorge, bord, zone in DALLES:
     put('desert_avant', 0, 0, 0)
     for k in range(2): st('desert_poteau', -7 + 14 * k, 10.8, 0, 90 + R(-5, 5))
     if h % 7 == 1: st('desert_vautour', 7, 10.8, 5.27, 180, 1.3)
-    for i in range(12):
-        a = (R(-13, 13), R(11, 17) if i < 5 else R(13, 17.3), 0, R(90, 270), R(.8, 1.7 if C_ else 1.2))
-        if (i < 9 + h % 4) if C_ else i == h % 5: st('desert_cactus_%d' % (i % 3 + 1), *a)
-    for i in range(9 if B_ else 6): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), R(-16, -11) if i % 3 == 2 else R(11, 17.3), 0, R(0, 360), R(.35, 1.6 if B_ else 1.))
     for i in range(12): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), (1 if i % 2 else -1) * R(4.8, 10), 0, R(0, 360), R(.1, .2))
-    i = h // 2 % 3; al, t, k = R(-6, 6), R(0, 360), R(0, 1) # une butte au bord du plateau, une dalle sur deux dans leur vallée
-    if B_ and h % 2 == 0: st('desert_butte_%d' % (i + 1), al, 15.8 + 1.2 * k, 0, t, .42 + .2 * k)
     if h % 9 == 3: st('desert_crane_vache', 4, -11.2, 0, 200, 1.5)
     if h % 4 == 2: st('desert_virevoltant', R(-8, 8), -11 if h % 8 == 2 else 10.9, 0, R(0, 360), 1.1)
 for l in MES:

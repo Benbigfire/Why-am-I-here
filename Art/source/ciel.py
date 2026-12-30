@@ -33,7 +33,7 @@ def _plaine():
 
 def voile():
     """La brume du désert : la couleur de ce qu'on verrait derrière (ciel et plaine), et sa part (0 à 1) dans le quatrième nombre. Q : la place du point avant la courbe de la voie.
-    VoileAvant, VoileArriere : à quelle distance du groupe (Foyer) elle est pleine. C'est là que la terre finit : elle finit sans qu'on le voie. Le bas des falaises, lui, se replie (REPLI, importer_unreal.py)."""
+    VoileAvant, VoileArriere : à quelle distance du groupe (Foyer) elle est pleine. C'est là que la terre finit : elle finit sans qu'on le voie."""
     return ("float V = Q.y - Foyer; float L = V > 0.0 ? VoileAvant : VoileArriere;\nfloat H = smoothstep(%.1f, max(L, %.1f), abs(V));\n"
             "[branch] if (H <= 0.0) return float4(0.0, 0.0, 0.0, 0.0);\n" % (DEBUT, DEBUT + 1)
             + _degrade() + _plaine() + "return float4(K, H);")

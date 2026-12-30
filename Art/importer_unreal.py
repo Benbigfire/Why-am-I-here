@@ -151,14 +151,6 @@ return float3(Virage * Tour / 5200.0, -V * Retard, 0.0);
 """
 
 
-# Loin du groupe, le fond plat de la vallée rentre sous la falaise, avant que la voie ne le courbe : on voit la plaine peinte (T_Fond_lointain) au pied d'une vraie falaise.
-# Sans cela, un virage étire ce fond en une longue bande de sable. Sous la voie, le canyon du pont garde sa profondeur.
-REPLI = VIRAGE.replace("float Loin =", """float Bas = (1.0 - smoothstep(-1400.0, -600.0, P.z)) * smoothstep(8000.0, 12500.0, abs(V)) * smoothstep(1000.0, 2200.0, P.x);
-float Repli = Bas * min(0.0, 2600.0 - P.x);
-P.x += Repli;
-float Loin =""", 1).replace("return float3(", "return float3(Repli + ", 1).replace("Retard, 0.0)", "Retard, Bas * 0.6 * max(0.0, -1400.0 - P.z))")
-
-
 def voiler(mat, avant, foyer):
     """Fond la matière dans le ciel, loin du groupe : c'est derrière cette brume que les dalles du train se posent et s'enlèvent (ArcTrain::FReach, ArcTrainCore.h).
     avant : la place du point sans la courbe ; foyer : le paramètre Foyer. Sans réglage (VoileAvant, VoileArriere), aucune brume."""
@@ -221,7 +213,7 @@ def creer_materiau_desert(tex, nom="M_Desert", bd=None, racine=RACINE):
         e.set_editor_property("parameter_name", nom)
         e.set_editor_property("default_value", valeur)
     code = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -650, 1100)
-    code.set_editor_property("code", REPLI)
+    code.set_editor_property("code", VIRAGE)
     code.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     entrees = []
     for nom in ("P", "Virage", "Foyer", "Plat"):

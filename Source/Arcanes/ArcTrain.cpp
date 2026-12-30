@@ -392,12 +392,8 @@ void UArcTrain::LayTile(int64 N, int32 Slot)
 	};
 	const bool bStation = StationAt >= 0.0;
 	const FRotator Rail(0.f, 90.f, 0.f);
-	const int32 Edge = Ledge(N);
-	const EZone Zone = ZoneOf(N);
-	Put(TEXT("desert_sol"), 1, Gorge == 0 && Edge == 0, 0.f, 0.f, 0.f, Rail, 1.f, false);
+	Put(TEXT("desert_sol"), 1, Gorge == 0, 0.f, 0.f, 0.f, Rail, 1.f, false);
 	Put(TEXT("desert_avant"), 1, Gorge == 0, 0.f, 0.f, 0.f, Rail, 1.f, false);
-	static const TCHAR* Ledges[3] = { TEXT("desert_corniche_1"), TEXT("desert_corniche_2"), TEXT("desert_corniche_3") };
-	for (int32 k = 0; k < 3; ++k) Put(Ledges[k], 1, Edge == k + 1, 0.f, 0.f, 0.f, Rail, 1.f, false);
 	static const TCHAR* Gorges[CanyonLong] = { TEXT("desert_canyon_1"), TEXT("desert_canyon_2"), TEXT("desert_canyon_3"), TEXT("desert_canyon_4"), TEXT("desert_canyon_5") };
 	for (int32 k = 0; k < CanyonLong; ++k) Put(Gorges[k], 1, Gorge == k + 1, 0.f, 0.f, 0.f, Rail, 1.f, false);
 	for (int32 k = 0; k < 4; ++k) Put(TEXT("train_pont"), 4, Gorge != 0, -10.5f + 7.f * k, 0.f, 0.f, Rail, 1.f, true);
@@ -405,39 +401,41 @@ void UArcTrain::LayTile(int64 N, int32 Slot)
 
 	// au voyage suivant, les mêmes lieux, mais rien n'y est à la même place
 	FRandomStream R(Plan * 31 + int32(N % 100000) * 977 + 5);
-	const bool bSand = Gorge == 0, bCliff = Edge != 0;
+	const bool bSand = Gorge == 0;
 	/** Une chose posée sur la terre de cette dalle. Rien dans les couloirs des chevaux (de 4,1 à 10,2 m de la voie), ni là où sera le quai. */
 	auto Stand = [&](const TCHAR* Model, int32 PerTile, bool bThere, float Along, float Away, float Up, const FRotator& Turn, float Scale, bool bShadow)
 	{
 		const bool bQuay = bStation && Away > 3.f && Away < 19.f && FMath::Abs(double(N) * Tile + Along * Metre - StationAt) < QuayHalf + 350.f;
-		Put(Model, PerTile, bThere && !bQuay && !(bCliff && Away > 10.9f), Along, Away, ArcTrain::Ground(Along, Away) + Up, Turn, Scale, bShadow);
+		Put(Model, PerTile, bThere && !bQuay, Along, Away, ArcTrain::Ground(Along, Away) + Up, Turn, Scale, bShadow);
 	};
 	auto Yaw = [&R] { return FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f); };
 	// peu de choses, mais à des distances bien séparées : le bord de la voie file, les buttes glissent à peine
 	for (int32 k = 0; k < 2; ++k) Stand(TEXT("desert_poteau"), 2, bSand, -7.f + 14.f * k, 10.8f, 0.f, FRotator(0.f, 90.f + R.FRandRange(-5.f, 5.f), 0.f), 1.f, true);
 	Stand(TEXT("desert_vautour"), 1, bSand && Here % 7 == 1, 7.f, 10.8f, 5.27f, FRotator(0.f, 180.f + R.FRandRange(-30.f, 30.f), 0.f), 1.3f, true);
-	static const TCHAR* Cactus[] = { TEXT("desert_cactus_1"), TEXT("desert_cactus_2"), TEXT("desert_cactus_3") };
-	static const TCHAR* Butte[] = { TEXT("desert_butte_1"), TEXT("desert_butte_2"), TEXT("desert_butte_3") };
 	static const TCHAR* Rock[] = { TEXT("desert_rocher_1"), TEXT("desert_rocher_2"), TEXT("desert_rocher_3") };
-	// une forêt de cactus, puis presque plus rien ; rien au-delà de 17,5 : la terre y tombe déjà, on flotterait au-dessus du vide
-	for (int32 i = 0; i < 12; ++i) Stand(Cactus[i % 3], 4, bSand && (Zone == EZone::Cactus ? i < 9 + Here % 4 : i == Here % 5), R.FRandRange(-13.f, 13.f), i < 5 ? R.FRandRange(11.f, 17.f) : R.FRandRange(13.f, 17.3f), 0.f, FRotator(0.f, R.FRandRange(90.f, 270.f), 0.f), R.FRandRange(0.8f, Zone == EZone::Cactus ? 1.7f : 1.2f), true);
-	for (int32 i = 0; i < 9; ++i) Stand(Rock[i % 3], 7, bSand && (i < 6 || Zone == EZone::Buttes), R.FRandRange(-13.f, 13.f), i % 3 == 2 ? R.FRandRange(-16.f, -11.f) : R.FRandRange(11.f, 17.3f), 0.f, Yaw(), R.FRandRange(0.35f, Zone == EZone::Buttes ? 1.6f : 1.f), false);
-	for (int32 i = 0; i < 12; ++i) Stand(Rock[i % 3], 7, bSand, R.FRandRange(-13.f, 13.f), (i % 2 ? 1.f : -1.f) * R.FRandRange(4.8f, 10.f), 0.f, Yaw(), R.FRandRange(0.1f, 0.2f), false); // des cailloux : ce sont eux qui filent
-	// au bord du plateau, dans leur vallée, une petite butte une dalle sur deux ; les grandes sont peintes, plus loin (Fonds)
-	for (int32 i = 0; i < 3; ++i)
+	for (int32 i = 0; i < 12; ++i) Stand(Rock[i % 3], 10, bSand, R.FRandRange(-13.f, 13.f), (i % 2 ? 1.f : -1.f) * R.FRandRange(4.8f, 10.f), 0.f, Yaw(), R.FRandRange(0.1f, 0.2f), false); // des cailloux : ce sont eux qui filent
+	// le relief, les plantes et les rochers (ArcTrain::Decor) : chaque sorte a ses places sur la dalle ; celles qui restent vides sont effacées
+	TArray<FProp, TInlineAllocator<32>> Props;
+	Decor(N, Plan, [&Props](const FProp& P) { Props.Add(P); });
+	for (const FKind& Kind : Kinds)
 	{
-		const float Along = R.FRandRange(-6.f, 6.f), Turned = R.FRandRange(0.f, 360.f), K = R.FRand();
-		Stand(Butte[i], 1, bSand && Zone == EZone::Buttes && Here % 2 == 0 && i == Here / 2 % 3, Along, 15.8f + 1.2f * K, 0.f, FRotator(0.f, Turned, 0.f), 0.42f + 0.2f * K, false);
+		const FString Model = UTF8_TO_TCHAR(Kind.Model);
+		const bool bRock = Model.StartsWith(TEXT("desert_rocher"));
+		const int32 PerTile = Kind.Most + (bRock ? 4 : 0) + (FCStringAnsi::Strcmp(Kind.Model, "desert_arche") == 0 || FCStringAnsi::Strcmp(Kind.Model, "desert_carcasse") == 0 ? 1 : 0); // les cailloux de la voie et les repères ont aussi les leurs
+		int32 Laid1 = 0;
+		for (const FProp& P : Props) if (Laid1 < Kind.Most && FCStringAnsi::Strcmp(P.Model, Kind.Model) == 0) { Stand(*Model, PerTile, true, P.Along, P.Away, P.Up, FRotator(0.f, P.Yaw, 0.f), P.Scale, Kind.bShadow); ++Laid1; }
+		for (; Laid1 < Kind.Most; ++Laid1) Put(*Model, PerTile, false, 0.f, 0.f, 0.f, Rail, 1.f, Kind.bShadow);
 	}
 	Stand(TEXT("desert_crane_vache"), 1, bSand && Here % 9 == 3, 4.f, -11.2f, 0.f, FRotator(0.f, 200.f, 0.f), 1.5f, false);
 	Stand(TEXT("desert_virevoltant"), 1, bSand && Here % 4 == 2, R.FRandRange(-8.f, 8.f), Here % 8 == 2 ? -11.f : 10.9f, 0.f, Yaw(), 1.1f, true);
 	for (const TCHAR* Model : { TEXT("brique_1x1"), TEXT("brique_2x2"), TEXT("brique_4x4"), TEXT("brique_4x8"), TEXT("desert_arche"), TEXT("desert_eolienne"), TEXT("desert_carcasse") })
 	{
+		const int32 Most = FCString::Strcmp(Model, TEXT("desert_arche")) == 0 || FCString::Strcmp(Model, TEXT("desert_carcasse")) == 0 ? 2 : 1; // Decor en pose aussi
 		const FLandmark* L = nullptr;
 		for (const FLandmark& Each : Landmarks) if (Each.Tile == Here && FCString::Strcmp(UTF8_TO_TCHAR(Each.Model), Model) == 0) L = &Each;
-		if (!L) Put(Model, 1, false, 0.f, 0.f, 0.f, Rail, 1.f, true);
-		else if (L->bOnGround) Stand(Model, 1, true, L->Along, L->Away, L->Up, FRotator(L->Pitch, L->Yaw + 90.f, L->Roll), L->Scale, true);
-		else Put(Model, 1, true, L->Along, L->Away, L->Up, FRotator(L->Pitch, L->Yaw + 90.f, L->Roll), L->Scale, true);
+		if (!L) Put(Model, Most, false, 0.f, 0.f, 0.f, Rail, 1.f, true);
+		else if (L->bOnGround) Stand(Model, Most, true, L->Along, L->Away, L->Up, FRotator(L->Pitch, L->Yaw + 90.f, L->Roll), L->Scale, true);
+		else Put(Model, Most, true, L->Along, L->Away, L->Up, FRotator(L->Pitch, L->Yaw + 90.f, L->Roll), L->Scale, true);
 	}
 }
 
@@ -454,34 +452,22 @@ void UArcTrain::BuildFonds()
 		if (MID)
 		{
 			const int32 Rank = Fonds.Num();
-			const bool bRing = Rank < ArcTrain::NumRings; // nuages et montagnes font le tour de l'horizon ; le reste longe la voie et la suit
-			const float High = bRing ? ArcTrain::RingZ(Rank, F.High) : F.High, Low = bRing ? ArcTrain::RingZ(Rank, F.Low) : F.Low;
+			const float High = ArcTrain::RingZ(Rank, F.High), Low = ArcTrain::RingZ(Rank, F.Low);
+			const ArcTrain::FRing& Ring = ArcTrain::Rings[Rank];
 			MID->SetTextureParameterValue(TEXT("Image"), Image);
 			MID->SetScalarParameterValue(TEXT("Long"), F.Long);
 			MID->SetScalarParameterValue(TEXT("Haut"), High);
 			MID->SetScalarParameterValue(TEXT("Bas"), Low);
-			if (bRing)
+			MID->SetScalarParameterValue(TEXT("Rond"), float(Ring.Turns));
+			MID->SetScalarParameterValue(TEXT("PiedHaut"), Ring.FootHigh); // son pied se perd dans la plaine
+			MID->SetScalarParameterValue(TEXT("PiedBas"), Ring.FootLow);
+			MID->SetScalarParameterValue(TEXT("Fane"), Ring.Haze);
+			const float Round = Ring.At;
+			C = AddFond(ArcTrain::RingSides, 1, [&](int32 U, int32 V)
 			{
-				const ArcTrain::FRing& Ring = ArcTrain::Rings[Rank];
-				MID->SetScalarParameterValue(TEXT("Rond"), float(Ring.Turns));
-				MID->SetScalarParameterValue(TEXT("PiedHaut"), Ring.FootHigh); // son pied se perd dans la plaine
-				MID->SetScalarParameterValue(TEXT("PiedBas"), Ring.FootLow);
-				MID->SetScalarParameterValue(TEXT("Fane"), Ring.Haze);
-				const float Round = Ring.At;
-				C = AddFond(ArcTrain::RingSides, 1, [&](int32 U, int32 V)
-				{
-					const float A = 2.f * PI * float(U) / float(ArcTrain::RingSides);
-					return FVector(-Round * FMath::Cos(A), -Round * FMath::Sin(A), V ? High : Low); // le raccord est dans le dos de la caméra
-				}, MID);
-			}
-			else
-			{
-				MID->SetScalarParameterValue(TEXT("Bord"), ArcTrain::FondEdge);
-				MID->SetScalarParameterValue(TEXT("VoileAvant"), Reach.Front() - ArcTrain::VeilEdge); // la vallée peinte se perd dans la même brume que la terre
-				MID->SetScalarParameterValue(TEXT("VoileArriere"), Reach.Rear() - ArcTrain::VeilEdge);
-				const float Back = -Reach.Rear();
-				C = AddFond(FMath::CeilToInt32((Reach.Front() + Reach.Rear()) / ArcTrain::FondStep), 1, [&](int32 U, int32 V) { return FVector(F.X, Back + float(U) * ArcTrain::FondStep, V ? High : Low); }, MID);
-			}
+				const float A = 2.f * PI * float(U) / float(ArcTrain::RingSides);
+				return FVector(-Round * FMath::Cos(A), -Round * FMath::Sin(A), V ? High : Low); // le raccord est dans le dos de la caméra
+			}, MID);
 		}
 		Fonds.Add(C); // vide si l'image manque : le numéro reste le même
 		FondPaints.Add(MID);
@@ -533,7 +519,6 @@ void UArcTrain::MoveFonds(double Dist)
 		Fonds[i]->SetRelativeLocation(FVector(0, Focus, 0));
 		FondPaints[i]->SetScalarParameterValue(TEXT("Foyer"), Focus);
 		FondPaints[i]->SetScalarParameterValue(TEXT("Derive"), Slide);
-		if (i >= ArcTrain::NumRings) FondPaints[i]->SetScalarParameterValue(TEXT("Virage"), Way);
 		FondPaints[i]->SetScalarParameterValue(TEXT("Plat"), Plat - 3.f);
 		FondPaints[i]->SetScalarParameterValue(TEXT("Glisse"), ArcTrain::FondAt(i, Dist, Focus));
 	}

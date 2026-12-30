@@ -23,6 +23,7 @@
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcGameMode.h"
+#include "ArcForge.h"
 #include "ArcSound.h"
 #include "ArcVoix.h"
 #include "ArcIntro.h"
@@ -75,6 +76,7 @@ AArcHero::AArcHero()
 	Necro = CreateDefaultSubobject<UArcNecro>(TEXT("Necro"));
 	Music = CreateDefaultSubobject<UArcMusic>(TEXT("Music"));
 	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
+	Forge = CreateDefaultSubobject<UArcForge>(TEXT("Forge"));
 
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->bOrientRotationToMovement = true;
@@ -161,6 +163,7 @@ void AArcHero::RebuildKit()
 	Relics->ApplyTo(Kit);
 	Music->ApplyTo(Kit);
 	Necro->Prepare();
+	Forge->ApplyTo(Kit); // à partir de l'Ouest, l'arme fabriquée remplace l'attaque de base
 	bBare = AArcArena::IsBrawl();
 	if (bBare) UArcVillage::BareHands(Kit);
 	BaseSpeed = C->Speed;
@@ -222,6 +225,12 @@ void AArcHero::BuildBody()
 		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
 		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
 		if (bBare) for (const TCHAR* Left : { TEXT("arme"), TEXT("bouclier") }) if (UStaticMeshComponent* Held = Model->Piece(Left)) Held->SetVisibility(false, true);
+		if (!bBare)
+		{
+			UMaterialInstanceDynamic* Forged = nullptr;
+			for (UStaticMeshComponent* Held : Forge->Dress(*Model, Forged)) BodyParts.Add(Held);
+			if (Forged) RegisterTint(Forged, FLinearColor::White, 0.f);
+		}
 		return;
 	}
 
@@ -406,6 +415,7 @@ void AArcHero::StoreTo(FArcSavedRun& Run) const
 	Run.Upgrades = Upgrades;
 	Run.Equipped = Equipped;
 	Relics->StoreTo(Run);
+	Forge->StoreTo(Run);
 }
 
 void AArcHero::RestoreFrom(const FArcSavedRun& Run)
@@ -427,6 +437,7 @@ void AArcHero::RestoreFrom(const FArcSavedRun& Run)
 	Equipped.RemoveAll([](const FName& Id) { return ArcData::FindItem(Id) == nullptr; });
 	BaseElement = Run.Element;
 	Relics->RestoreFrom(Run);
+	Forge->RestoreFrom(Run);
 	RebuildKit();
 	Health = MaxHealth;
 	Resource = MaxResource;
@@ -1963,8 +1974,8 @@ void AArcHero::Tick(float DeltaSeconds)
 	TickOverboard();
 	TickCast(DeltaSeconds);
 
-	// entré au saloon ou ressorti : pendant l'image noire, il pose ses armes ou les reprend
-	if (bBare != AArcArena::IsBrawl())
+	// entré au saloon ou ressorti : pendant l'image noire, il pose ses armes ou les reprend ; ou bien il vient de changer d'arme à la table
+	if (bBare != AArcArena::IsBrawl() || Forge->IsStale())
 	{
 		CancelCast();
 		BufferedSlot = INDEX_NONE;

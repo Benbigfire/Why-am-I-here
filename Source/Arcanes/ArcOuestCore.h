@@ -44,6 +44,7 @@ namespace ArcOuest
 	// ----- Ce qui existe autour du héros -----
 	constexpr float LoadAt = 5200.f;      // un quartier à cette distance commence à se construire, un peu à chaque image
 	constexpr float DropAt = 6000.f;      // et disparaît à celle-ci : entre les deux, rien ne clignote
+	constexpr ArcMap::FPt Bench{ -4450.f, -3750.f }; // l'établi de la grand-place
 	constexpr float MustAt = 4500.f;      // plus près, il pourrait être à l'image : on le finit tout de suite (Outils/ApercuOuest le vérifie)
 	constexpr float NavStep = 800.f;      // la grille des chemins, 84 m, se recentre quand le héros s'est éloigné d'autant
 	constexpr float Awake = 2600.f;       // un ennemi réveillé compte pour le combat jusque-là
@@ -214,6 +215,7 @@ namespace ArcOuest
 			Foes(1, -6700, -7000, 3, 1, 0, 0);
 			Foes(2, -2500, -6900, 2, 2, 0, 0);
 			Lieu("grand_place", "La grand-place", -5000, -3700); Lieu("chateau_eau", "Le château d'eau", -4700, -4650); Lieu("enclos", "L'enclos", -6050, -2300); Lieu("ruelle", "Le coin de l'église", -4300, -7200);
+			Post(Bench.X, Bench.Y, 100, 120); // l'établi (ArcTable.h, posé par ArcGameModeOuest.cpp)
 			Folk("barman", "citoyen_barman", -4500, -3000, 180); Folk("sherif", "sherif", -4150, -4150, 160);
 		}
 

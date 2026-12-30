@@ -8,6 +8,7 @@ public class Arcanes : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "Slate", "SlateCore",
 			"DeveloperSettings", // les pages de réglages (ArcReglages)
+			"MeshDescription", "StaticMeshDescription", "RenderCore", // les armes en pâte fabriquées par le joueur (ArcForge)
 			"ApplicationCore" // couch coop : état de branchement des manettes
 		});
 	}

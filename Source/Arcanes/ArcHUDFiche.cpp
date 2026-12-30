@@ -3,6 +3,7 @@
 // fiche par joueur au-dessus de son panneau, une page par sort ; le jeu reprend quand tout le monde a refermé la sienne.
 // Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
+#include "ArcForge.h"
 #include "ArcAbilities.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
@@ -82,7 +83,7 @@ TArray<FArcSheetLine> AArcHUD::SheetLines(const AArcHero& H, bool bPad)
 		if (A.IsValid())
 		{
 			FArcSheetLine L;
-			L.Icon = FName(*(TEXT("T_Sort_") + A.Id.ToString()));
+			L.Icon = UArcForge::IconOf(A.Id);
 			L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), Pads[i]) : FString(Keys[i]);
 			L.Name = A.Name;
 			L.Desc = A.Desc;

@@ -12,6 +12,7 @@
 #include "ArcStatusComponent.h"
 #include "ArcAbilities.h"
 #include "ArcQuetes.h"
+#include "ArcTable.h"
 #include "ArcPlayerController.h"
 #include "ArcIntro.h"
 #include "ArcGalerie.h"
@@ -215,6 +216,11 @@ void AArcHUD::DrawHUD()
 		if (bPrimary) DrawMenu(*Menu);
 		return;
 	}
+	if (UArcTable* Table = UArcTable::IsOpen(this) ? UArcTable::Get(this) : nullptr)
+	{
+		if (bPrimary) DrawTable(*Table);
+		return;
+	}
 	if (Couch && Couch->IsLobbyOpen())
 	{
 		if (bPrimary) DrawCouchLobby(*Couch);
@@ -361,7 +367,8 @@ void AArcHUD::DrawHUD()
 		DrawQuestGuide(Me);
 		DrawTalk(Me);
 		DrawBuild(Me);
-		DrawBag(Me);
+		DrawClay(Me);
+		DrawBench(Me);
 	}
 	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);

@@ -494,7 +494,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Village western"), TEXT("Puis le train"), TEXT("village"), TEXT(""));
 		Add(TEXT("Attaque du train"), FString(), TEXT("train"), TEXT(""));
 		Add(TEXT("La grande carte"), TEXT("Essai, seul"), TEXT("ouest"), TEXT("0"));
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("Table de fabrication"), TEXT("4 boules de chaque"), TEXT("table"), TEXT(""));
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
 		// une entrée de trop tomberait dans une colonne hors de l'écran : augmenter DebugRows, et combler les places vides avec A::Title
 		ensureMsgf(Items.Num() == 3 * DebugRows, TEXT("Menu debug : %d entrées pour 3 colonnes de %d"), Items.Num(), DebugRows);

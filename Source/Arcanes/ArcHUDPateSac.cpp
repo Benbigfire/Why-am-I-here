@@ -15,7 +15,7 @@ namespace
 	const FLinearColor BagWarm = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC4, 0x5A));
 }
 
-void AArcHUD::DrawBag(const AArcHero* H)
+void AArcHUD::DrawClay(const AArcHero* H)
 {
 	const UArcSac* Sac = UArcSac::Of(H);
 	if (!Sac || (Sac->Total() == 0 && !AArcArena::IsOuest())) return; // dans la tour, un sac vide ne prend pas de place

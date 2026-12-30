@@ -13,6 +13,7 @@
 #include "ArcMenu.h"
 #include "ArcParole.h"
 #include "ArcPate.h"
+#include "ArcTable.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
 #include "ArcDemo.h"
@@ -84,7 +85,7 @@ void AArcPlayerController::BeginPlay()
 
 bool AArcPlayerController::InIntro() const
 {
-	return AArcIntro::IsPlaying(GetWorld()) || UArcMenu::IsOpen(this);
+	return AArcIntro::IsPlaying(GetWorld()) || UArcMenu::IsOpen(this) || UArcTable::IsOpen(this);
 }
 
 void AArcPlayerController::OnSkip()
@@ -242,6 +243,8 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(CouchA, EKeys::J); MapKey(CouchA, EKeys::Gamepad_Special_Left);
 	CouchA->bTriggerWhenPaused = true; // une manette éteinte pendant son choix de carte bloquerait tout le monde
 	MapKey(BagA, EKeys::I);
+	UInputAction* TableA = MakeAction(TEXT("Table"));
+	MapKey(TableA, EKeys::T); // à la manette : le sac, ou un établi
 	MapKey(BagU, EKeys::Up); MapKey(BagD, EKeys::Down); MapKey(BagL, EKeys::Left); // la flèche droite est celle de la fiche
 	for (UInputAction* A : { BagA, BagU, BagD, BagL, PadU, MapA }) A->bTriggerWhenPaused = true; // le jeu est en pause quand il est ouvert
 	MapKey(Skip, EKeys::Enter);
@@ -308,6 +311,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
 	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
 	EIC->BindAction(BagA, ETriggerEvent::Started, this, &AArcPlayerController::OnBag);
+	EIC->BindAction(TableA, ETriggerEvent::Started, this, &AArcPlayerController::OnTable);
 	EIC->BindAction(BagU, ETriggerEvent::Started, this, &AArcPlayerController::OnBagUp);
 	EIC->BindAction(BagD, ETriggerEvent::Started, this, &AArcPlayerController::OnBagDown);
 	EIC->BindAction(BagL, ETriggerEvent::Started, this, &AArcPlayerController::OnBagLeft);
@@ -542,6 +546,12 @@ bool AArcPlayerController::MoveBag(int32 Tabs, int32 Rows)
 	return true;
 }
 
+void AArcPlayerController::OnTable()
+{
+	if (InIntro() || IsMyMenuOpen() || !AArcArena::IsOuest()) return;
+	if (UArcTable* Table = UArcTable::Get(this)) Table->Ask(this);
+}
+
 void AArcPlayerController::OnBag()
 {
 	// ouvert au clavier : ses touches sont celles du clavier, et la pause fige ce choix
@@ -701,6 +711,7 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 	if (H && H->TryOpenCell()) return; // devant une cellule du shérif, il ouvre la grille
 	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
 	if (H && AArcOuvrage::Press(*H)) return; // devant un tas de pâte, maintenu, il construit
+	if (H && AArcEtabli::Press(*H)) return; // devant un établi, il fabrique
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }
 

@@ -111,6 +111,18 @@ def feuille(p,L=.5,n=7,loc=(0,0,0),rot_=(0,0,0),c=FEUILLE,ouv=128):
         pts=bordd+[(0,l)]+[(-x,z) for x,z in reversed(bordd)]; poly(pts,.026,uni(c if i%2 else FEUILLE2 if c==FEUILLE else c),f,bevel=.008)
         tube([(0,-.016,0),(0,-.018,l*.55),(0,-.014,l*.86)],[.011,.009,.003],uni('#a9c982'),f,res=1)
     return e
+def langue_(p,m,P=((0,-.17,.050),(0,-.30,.062),(.004,-.372,.030),(.020,-.392,-.045),(.045,-.385,-.125),(.066,-.378,-.190)),W=.098,E=.026):
+    """une seule pièce qui sort de la bouche, passe la lèvre et pend de travers : bords parallèles, bout rond, à peine creusée au milieu, aucun trait"""
+    from tenues import courbe
+    n,N=26,28; A,_=courbe(P,[1]*len(P),n); v=[];f=[]
+    for i in range(n):
+        t=i/(n-1); d=(A[min(i+1,n-1)]-A[max(i-1,0)]).normalized(); nor=Vector((1,0,0)).cross(d).normalized(); nor=nor if nor.y<0 or nor.z>.3 else -nor; lat=d.cross(nor).normalized()
+        k=math.sqrt(max(.0009,1-max(0,(t-.72)/.28)**2)); w=W*(.88+.16*sin(pi*min(1,t*1.15)))*k; e=E*(.35+.65*k)
+        for j in range(N):
+            b=2*pi*j/N; x,y=cos(b),sin(b); c=-.011*math.exp(-(x*2.6)**2)*(1-t)**.6*(y>0); v.append(tuple(A[i]+lat*(w*x)+nor*(e*y*(1-.25*abs(x)**3)+c*y)))
+    for i in range(n-1):
+        for j in range(N): a=i*N+j; c=i*N+(j+1)%N; f.append((a,c,c+N,a+N))
+    f+=[tuple(reversed(range(N))),tuple(range((n-1)*N,n*N))]; return link(mesh(v,f),m,p)
 def grimace(r,h,S,k,peau,poil,encre_,langue):
     """un sourire d'une oreille à l'autre, la langue sortie, les yeux plissés par les joues ; « content » : les yeux fermés"""
     from faces import disc,oval,line,brow
@@ -118,8 +130,7 @@ def grimace(r,h,S,k,peau,poil,encre_,langue):
     W=.232; haut=lambda x:.135+.055*(x/W)**2; bas=lambda x:.19-.225*(1-(x/W)**2)**.62
     n=14; X=[W*(-1+2*i/n) for i in range(n+1)]; disc(S,[(x,haut(x)) for x in X]+[(x,bas(x)) for x in reversed(X[1:-1])],uni('#4a1f2a'),p,off=.004,bulge=.004)
     for i in range(6): x=(i-2.5)*.062; box(q(x,haut(x)-.017,.016),(.056,.02,.036),uni(LAINE,.4),p,bevel=.008)
-    # la langue : large, bombée, elle passe par-dessus la lèvre du bas
-    sph((0,surf(S,0,.05)-.035,.035),(.178,.062,.088),langue,p,seg=22,rot=(-16,0,0)); sph((0,surf(S,0,.0)-.065,-.030),(.135,.052,.082),langue,p,seg=22,rot=(-8,0,0)); tube([(0,surf(S,0,.05)-.099,.085),(0,surf(S,0,.05)-.106,.03),(0,surf(S,0,.05)-.103,-.055)],[.006,.009,.004],uni('#a94a58'),p,res=2)
+    langue_(p,langue)
     tube([q(x,haut(x),.012) for x in X],[.012]*len(X),peau,p,res=2); tube([q(x,bas(x),.012) for x in X],[.016]*len(X),peau,p,res=2)
     for s in(-1,1):
         sph(q(s*.225,.225,-.012),(.070,.052,.056),peau,p,seg=16)          # la joue remonte
@@ -146,7 +157,7 @@ def sage_plant(**k):
             a=2*pi*(i+.5*(j%2))/n+pi/2
             if sin(a)<-.30 and .0<z<.5: continue                       # la place du visage
             sph((R_*cos(a),R_*sin(a),z),(s_,s_*.62,s_*1.25),V2 if (i+j)%3==0 else V_,h,rot=(-16*1,0,math.degrees(a)+90),seg=12)
-    F_=uni('#8dbb66'); O_=uni(O.ENCRE); LG=uni('#d9707a',.5); S=(0,-.01,.25,.315,.30,.33); sph(S[:3],S[3:],F_,h)   # le visage, plus clair que les écailles
+    F_=uni('#8dbb66'); O_=uni(O.ENCRE); LG=uni('#d8504f',.5); S=(0,-.01,.25,.315,.30,.33); sph(S[:3],S[3:],F_,h)   # le visage, plus clair que les écailles
     faces(r,h,S,ball=uni('#f6efe0',.35),dx=.125,z=.36,rx=.066,rz=.066,mz=.08,mw=.12,mcol=O_,tongue=LG,teeth=uni(LAINE),bcol=P_,bz=.085,bl=.085,bt=.026,lid=uni('#6f9f50'),exprs=('attaque','touche','mort','peur'))
     for k_ in('neutre','content'): grimace(r,h,S,k_,F_,P_,O_,LG)
     # le gros nez, un clou d'un côté, un anneau de l'autre ; la petite moustache rousse

@@ -1,6 +1,7 @@
 // La compétence de classe dans l'interface, un losange et sa touche : le bouclier du guerrier, qui s'éclaire quand il est levé,
 // l'autre mode de la guitare du musicien, ou l'autre arme du pistolero et ses balles.
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcForge.h"
 #include "ArcGuard.h"
 #include "ArcHero.h"
@@ -12,7 +13,7 @@
 
 void AArcHUD::DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPad, float KeyDy, float KeyScale)
 {
-	const FString KeyName = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H->GetController()), TEXT("LT")) : FString(TEXT("S"));
+	const FString KeyName = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H->GetController()), TEXT("LT")) : FString(ArcConfort::GuardKey());
 	if (const UArcNecro* N = H->GetNecro(); N->IsNecro())
 	{
 		// nécromancien : l'ordre donné aux serviteurs, allumé tant qu'ils ont une proie

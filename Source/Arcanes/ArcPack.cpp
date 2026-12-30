@@ -1,4 +1,5 @@
 #include "ArcPack.h"
+#include "ArcRoster.h"
 #include "ArcArena.h"
 #include "ArcHero.h"
 #include "ArcMonster.h"
@@ -21,9 +22,8 @@ void UArcPack::Tick(float DeltaTime)
 	TArray<AArcCharacterBase*> Heroes;
 	std::vector<ArcPack::FBody*> Pack;
 	std::vector<ArcPack::FPrey> Preys;
-	for (TActorIterator<AArcCharacterBase> It(W); It; ++It)
+	for (AArcCharacterBase* C : UArcRoster::Characters(W))
 	{
-		AArcCharacterBase* C = *It;
 		if (C->IsDead() || C->IsOverboard()) continue;
 		if (C->GetTeam() == EArcTeam::Heroes)
 		{

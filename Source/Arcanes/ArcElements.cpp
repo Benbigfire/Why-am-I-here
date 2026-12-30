@@ -1,4 +1,5 @@
 #include "ArcElements.h"
+#include "ArcRoster.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
 #include "ArcClay.h"
@@ -401,7 +402,7 @@ void AArcElements::Tick(float DeltaSeconds)
 		// le train est plus long que la grille : elle suit le groupe, et repart à sec quand elle bouge (loin derrière, plus personne ne voit les flaques)
 		float Mid = 0.f;
 		int32 Num = 0;
-		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It) if (It->GetTeam() == EArcTeam::Heroes) { Mid += float(It->GetActorLocation().Y); ++Num; }
+		for (const AArcCharacterBase* It : UArcRoster::Characters(GetWorld())) if (It->GetTeam() == EArcTeam::Heroes) { Mid += float(It->GetActorLocation().Y); ++Num; }
 		if (Num > 0 && FMath::Abs(Mid / Num - Field.MidY) > (Field.NumWet + Field.NumHot > 0 ? 2600.f : 1500.f))
 		{
 			Field.MidY = FMath::RoundToFloat(Mid / Num / ArcMap::Cell) * ArcMap::Cell;
@@ -413,7 +414,7 @@ void AArcElements::Tick(float DeltaSeconds)
 		// la même chose dans les deux sens
 		FVector Mid = FVector::ZeroVector;
 		int32 Num = 0;
-		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It) if (It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) { Mid += It->GetActorLocation(); ++Num; }
+		for (const AArcCharacterBase* It : UArcRoster::Characters(GetWorld())) if (It->GetTeam() == EArcTeam::Heroes && !It->IsServant()) { Mid += It->GetActorLocation(); ++Num; }
 		if (Num > 0) Mid /= Num;
 		if (Num > 0 && FMath::Max(FMath::Abs(float(Mid.X) - Field.MidX), FMath::Abs(float(Mid.Y) - Field.MidY)) > (Field.NumWet + Field.NumHot > 0 ? 2600.f : 1500.f))
 		{

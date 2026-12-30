@@ -2,6 +2,7 @@
 // Les héros éveillés autour du feu montrent combien de joueurs vont jouer.
 // Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcArena.h"
 #include "ArcCouch.h"
 #include "ArcGameMode.h"
@@ -94,7 +95,7 @@ float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
 	if (Menu.GetPage() != EArcMenuPage::Defeat)
 	{
 		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.7f), 0, 0, Canvas->ClipX, Canvas->ClipY);
-		const TCHAR* Title = Menu.GetPage() == EArcMenuPage::Options ? TEXT("Options") : Menu.GetPage() == EArcMenuPage::Graphics ? TEXT("Graphismes") : TEXT("Pause");
+		const TCHAR* Title = Menu.GetPage() == EArcMenuPage::Options ? TEXT("Options") : Menu.GetPage() == EArcMenuPage::Graphics ? TEXT("Graphismes") : Menu.GetPage() == EArcMenuPage::Comfort ? TEXT("Confort") : TEXT("Pause");
 		Say(Title, Mx, 270 * U, 92.f * U, MenuBone, 0.5f, true);
 		return 390.f * U;
 	}
@@ -212,8 +213,8 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	const bool bDebug = Menu.GetPage() == EArcMenuPage::Debug;
 	int32 Over = bDebug ? DrawDebugPage(Menu, Mx, My) : INDEX_NONE;
 	int32 Small = 0;
-	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics || Menu.GetPage() == EArcMenuPage::Options; // neuf lignes : plus basses, avec des réglages en toutes lettres
-	const float RowH = Menu.GetPage() == EArcMenuPage::Options ? 47.f : 60.f; // dix lignes, et la place d'une explication sous les options
+	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics || Menu.GetPage() == EArcMenuPage::Options || Menu.GetPage() == EArcMenuPage::Comfort; // neuf lignes : plus basses, avec des réglages en toutes lettres
+	const float RowH = Menu.GetPage() == EArcMenuPage::Comfort ? 40.f : Menu.GetPage() == EArcMenuPage::Options ? 47.f : 60.f; // dix ou douze lignes, et la place d'une explication sous les options
 	for (int32 i = 0; i < Items.Num() && !bDebug; ++i)
 	{
 		const FArcMenuItem& It = Items[i];
@@ -251,23 +252,10 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	}
 	Menu.SetHovered(Over, bMoved);
 
-	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::AutoCast)
+	if (Menu.GetPage() == EArcMenuPage::Options || Menu.GetPage() == EArcMenuPage::Comfort)
 	{
-		Paragraph(TEXT("À la manette, ton héros attaque et lance ses sorts tout seul. En jeu, chacun peut changer avec la flèche du haut."),
-			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
-	}
-	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::Interface)
-	{
-		Paragraph(TEXT("Déplace, agrandis ou réduis la barre du boss, tes sorts et le reste de l'écran."), X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
-	}
-	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::PadButtons)
-	{
-		Paragraph(ArcPad::GetChoice() == 0 ? TEXT("Le jeu reconnaît la manette de chaque joueur. S'il se trompe, choisis ici.") : TEXT("Les mêmes boutons pour toutes les manettes."),
-			X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
-	}
-	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::Drunk)
-	{
-		Paragraph(TEXT("Quand ton héros est soûl, l'image tangue un peu. Si ça te dérange, réduis cet effet ou coupe-le."), X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+		const FString Note = OptionNote(Menu);
+		if (!Note.IsEmpty()) Paragraph(Note, X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
 	}
 	if (bInGame)
 	{
@@ -296,6 +284,7 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		FString Help = bPad ? TEXT("Stick gauche ou flèches : changer    ") + ArcPad::Word(bPs, TEXT("A")) + TEXT(" : choisir") : FString(TEXT("Clic, ou flèches et Entrée"));
 		if (bPause) Help += TEXT("    ") + Leave + TEXT(" : reprendre");
 		else if (Menu.GetPage() != EArcMenuPage::Defeat) Help += TEXT("    ") + Leave + TEXT(" : retour");
+		if (bPause) Say(ControlsLine(PC), Cx, Canvas->ClipY - 122 * U, 24.f * U, MenuBone, 0.5f, true, Canvas->ClipX - 60.f * U, true); // toutes les commandes, quand on les cherche
 		Say(Help, Cx, Canvas->ClipY - 74 * U, 27.f * U, MenuSoft, 0.5f, true, 0.f, true);
 	}
 	if (Menu.GetPage() == EArcMenuPage::Root)

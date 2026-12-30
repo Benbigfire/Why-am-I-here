@@ -22,6 +22,7 @@ enum class EArcMenuPage : uint8
 	Online,
 	Options,
 	Graphics, // sous-page des options
+	Comfort,  // sous-page des options : aide, touches, vibration, texte, couleurs (ArcConfort.h)
 	Interface, // sous-page des options : déplacer et redimensionner les éléments
 	Pause,   // en pleine partie
 	Defeat,  // tout le groupe est tombé
@@ -49,6 +50,16 @@ enum class EArcMenuAction : uint8
 	PadButtons, // Xbox ou PlayStation à l'écran
 	Fullscreen,
 	Graphics,
+	Comfort,
+	Help,     // dégâts reçus
+	Toggle,   // attaque : maintenir, ou un appui pour commencer et un pour arrêter
+	Keyboard, // bouger à la souris ou aux touches
+	Rumble,
+	Shake,
+	Calm,     // éclairs et clignotements
+	TextSize,
+	Colors,
+	Guide,    // sorts qui brillent, flèches, conseils
 	Interface,
 	LayoutReset, // tout remettre à sa place de départ, ou revenir sur ce choix
 	Quality,
@@ -181,6 +192,7 @@ private:
 	bool HandleBossKey(const FKeyEvent& E);
 	/** La prochaine entrée qui se choisit, en sautant les titres. */
 	int32 NextRow(int32 From, int32 Way) const;
+	void ChangeComfort(EArcMenuAction Action, int32 Direction);
 	void ChangeGraphics(EArcMenuAction Action, int32 Direction);
 	void Back();
 	void Play();

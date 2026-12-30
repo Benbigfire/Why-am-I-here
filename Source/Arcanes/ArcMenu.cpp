@@ -1,4 +1,5 @@
 #include "ArcMenu.h"
+#include "ArcConfort.h"
 #include "ArcDeblocage.h"
 #include "ArcCine.h"
 #include "ArcCouch.h"
@@ -109,6 +110,7 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Collection.InitializeDependency(UArcDeck::StaticClass()); // les choix du joueur passent après les réglages de la console
 	Graphics.Load();
+	ArcConfort::Load();
 	LoadLayout();
 	if (GConfig)
 	{
@@ -417,12 +419,29 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Volume, TEXT("Son"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(Volume * 100.f)) });
 		Items.Add({ A::Music, TEXT("Musique"), FString::Printf(TEXT("%d %%"), FMath::RoundToInt32(MusicVolume * 100.f)) });
 		Items.Add({ A::Steps, TEXT("Bruits de pas"), ArcSound::StepStyleName(ArcSound::GetStepStyle()) });
-		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::PadButtons, TEXT("Boutons de manette"), ArcPad::ChoiceName(ArcPad::GetChoice()) });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
-		Items.Add({ A::Drunk, TEXT("Effet soûl"), DrunkChoice == 2 ? TEXT("Coupé") : DrunkChoice == 1 ? TEXT("Léger") : TEXT("Normal") });
+		Items.Add({ A::Comfort, TEXT("Confort") });
 		Items.Add({ A::Graphics, TEXT("Graphismes") });
 		Items.Add({ A::Interface, TEXT("Interface") });
+		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
+		break;
+	}
+	case EArcMenuPage::Comfort:
+	{
+		const ArcConfort::FSet& S = ArcConfort::Now();
+		const auto Part = [](int32 Quarters) { return Quarters > 0 ? FString::Printf(TEXT("%d %%"), Quarters * 25) : FString(TEXT("Coupé")); };
+		Items.Add({ A::Help, TEXT("Dégâts reçus"), S.Help == 2 ? TEXT("Moitié moins") : S.Help == 1 ? TEXT("Un quart de moins") : TEXT("Normaux") });
+		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
+		Items.Add({ A::Toggle, TEXT("Attaque"), S.bToggle ? TEXT("Un appui") : TEXT("Maintenir") });
+		Items.Add({ A::Keyboard, TEXT("Clavier"), S.Keys == ArcConfort::Mouse ? TEXT("Clic droit") : S.Keys == ArcConfort::Wasd ? TEXT("W A S D") : TEXT("Z Q S D") });
+		Items.Add({ A::Rumble, TEXT("Vibration"), Part(S.Rumble) });
+		Items.Add({ A::Shake, TEXT("Secousses"), Part(S.Shake) });
+		Items.Add({ A::Drunk, TEXT("Effet soûl"), DrunkChoice == 2 ? TEXT("Coupé") : DrunkChoice == 1 ? TEXT("Léger") : TEXT("Normal") });
+		Items.Add({ A::Calm, TEXT("Éclairs"), S.bCalm ? TEXT("Adoucis") : TEXT("Normaux") });
+		Items.Add({ A::TextSize, TEXT("Petits textes"), S.Text == 2 ? TEXT("Très grands") : S.Text == 1 ? TEXT("Grands") : TEXT("Normaux") });
+		Items.Add({ A::Colors, TEXT("Couleurs"), S.Vision == ArcConfort::RedGreen ? TEXT("Daltonien") : TEXT("Habituelles") });
+		Items.Add({ A::Guide, TEXT("Repères"), S.bGuide ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
 		break;
 	}
@@ -587,7 +606,7 @@ void UArcMenu::Back()
 	if (Page == Home) return;
 	SaveOptions();
 	Notice.Reset();
-	Show(Page == EArcMenuPage::Bosses ? BossFrom : Page == EArcMenuPage::Graphics || Page == EArcMenuPage::Interface ? EArcMenuPage::Options : Home);
+	Show(Page == EArcMenuPage::Bosses ? BossFrom : Page == EArcMenuPage::Graphics || Page == EArcMenuPage::Comfort || Page == EArcMenuPage::Interface ? EArcMenuPage::Options : Home);
 }
 
 void UArcMenu::Activate(int32 Direction)
@@ -710,6 +729,20 @@ void UArcMenu::Activate(int32 Direction)
 	case EArcMenuAction::Interface:
 		Show(EArcMenuPage::Interface);
 		break;
+	case EArcMenuAction::Comfort:
+		Show(EArcMenuPage::Comfort);
+		break;
+	case EArcMenuAction::Help:
+	case EArcMenuAction::Toggle:
+	case EArcMenuAction::Keyboard:
+	case EArcMenuAction::Rumble:
+	case EArcMenuAction::Shake:
+	case EArcMenuAction::Calm:
+	case EArcMenuAction::TextSize:
+	case EArcMenuAction::Colors:
+	case EArcMenuAction::Guide:
+		ChangeComfort(Items[Selected].Action, Direction);
+		break;
 	case EArcMenuAction::LayoutReset:
 		ResetLayout();
 		break;
@@ -749,6 +782,43 @@ void UArcMenu::Activate(int32 Direction)
 		else ToFront();
 		break;
 	}
+}
+
+void UArcMenu::ChangeComfort(EArcMenuAction Action, int32 Direction)
+{
+	// gauche et droite s'arrêtent au bout de la liste ; un clic ou A repart au début
+	const auto Step = [Direction](int32 At, int32 Num) { return Direction == 0 ? (At + 1) % Num : FMath::Clamp(At + Direction, 0, Num - 1); };
+	ArcConfort::FSet& S = ArcConfort::Now();
+	AArcPlayerController* PC = Controller();
+	switch (Action)
+	{
+	case EArcMenuAction::Help: S.Help = Step(S.Help, 3); break;
+	case EArcMenuAction::Toggle:
+		S.bToggle = !S.bToggle;
+		if (AArcHero* H = PC ? PC->GetHero() : nullptr) H->SetAttackHeld(false); // elle ne reste pas enclenchée
+		break;
+	case EArcMenuAction::Keyboard:
+		S.Keys = Step(S.Keys, ArcConfort::NumKeys);
+		if (const UArcCouch* Couch = UArcCouch::Get(PC)) for (AArcPlayerController* P : Couch->Controllers()) P->MapKeyboard();
+		else if (PC) PC->MapKeyboard();
+		break;
+	case EArcMenuAction::Rumble:
+		S.Rumble = Step(S.Rumble, 5);
+		ArcConfort::Buzz(PC, ArcConfort::BuzzHurt); // on la sent tout de suite
+		break;
+	case EArcMenuAction::Shake: S.Shake = Step(S.Shake, 5); break;
+	case EArcMenuAction::Calm: S.bCalm = !S.bCalm; break;
+	case EArcMenuAction::TextSize: S.Text = Step(S.Text, 3); break;
+	case EArcMenuAction::Colors: S.Vision = Step(S.Vision, ArcConfort::NumVisions); break;
+	case EArcMenuAction::Guide:
+		S.bGuide = !S.bGuide;
+		if (S.bGuide) ArcConfort::Lessons() = ArcConfort::FLessons(); // les remettre, c'est vouloir les revoir
+		break;
+	default: return;
+	}
+	S.Settle();
+	ArcConfort::Apply();
+	Rebuild();
 }
 
 void UArcMenu::ChangeGraphics(EArcMenuAction Action, int32 Direction)
@@ -870,6 +940,7 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetInt(MenuSection, TEXT("EffetSoul"), DrunkChoice, GGameUserSettingsIni);
 	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);
+	ArcConfort::Save();
 	SaveLayout();
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

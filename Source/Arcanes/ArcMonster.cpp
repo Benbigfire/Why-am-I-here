@@ -1,4 +1,5 @@
 #include "ArcMonster.h"
+#include "ArcRoster.h"
 #include "ArcCine.h"
 #include "ArcBalanceCore.h"
 #include "ArcBandits.h"
@@ -349,9 +350,8 @@ AArcCharacterBase* AArcMonster::FindTarget(float MaxDist) const
 {
 	AArcCharacterBase* Best = nullptr;
 	float BestD = MaxDist;
-	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+	for (AArcCharacterBase* C : UArcRoster::Characters(GetWorld()))
 	{
-		AArcCharacterBase* C = *It;
 		if (C->IsDead() || C->IsOverboard() || !IsEnemyOf(C) || C->GetTeam() != EArcTeam::Heroes) continue;
 		const float D = FVector::Dist(C->GetActorLocation(), GetActorLocation());
 		if (D < BestD) { BestD = D; Best = C; }

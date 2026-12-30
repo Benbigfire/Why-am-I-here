@@ -27,6 +27,8 @@ struct FArcTintPart
 
 	FLinearColor Base = FLinearColor::White;
 	float BaseGlow = 0.f;
+	FLinearColor SentColor = FLinearColor(-1.f, -1.f, -1.f); // ce que la matière montre déjà
+	float SentGlow = -1.f;
 };
 
 UCLASS(Abstract)
@@ -40,6 +42,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	using ACharacter::SetBase;
 	virtual void SetBase(FMovementBaseInterfaceData* Under, const FName BoneName = NAME_None, bool bNotifyActor = true) override;
 
@@ -73,6 +76,8 @@ public:
 	/** Son corps en pièces ; nullptr s'il n'est pas importé. Il est refait quand son équipement change : ne pas le garder. */
 	UArcModel* GetModel() const { return Model; }
 	bool CanAct() const;
+	/** Son état pour les combos d'éléments (ArcConfort::EOn). */
+	uint32 GetComboState() const;
 	bool IsConductive() const;
 	bool IsEnemyOf(const AArcCharacterBase* Other) const;
 	/** Visée automatique : faux quand frapper ne sert presque à rien (boss sous l'eau ou dans le ciel). */
@@ -257,6 +262,7 @@ private:
 	double NextMantle = 0.0;
 	float DotAccum = 0.f;
 	float TintPhase = 0.f;
+	float TintFull = 0.f;        // avant de tout renvoyer aux matières, même sans changement
 	bool bPunched = false;
 	double NextFlinch = 0.0;
 	double NextFreeze = 0.0;

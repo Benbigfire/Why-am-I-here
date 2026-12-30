@@ -1,5 +1,6 @@
 ﻿#include "ArcWater.h"
 #include "ArcModel.h"
+#include "ArcRoster.h"
 #include "ArcTypes.h"
 #include "ArcDeck.h"
 #include "EngineUtils.h"
@@ -80,6 +81,7 @@ bool AArcWater::BuildClay()
 void AArcWater::BeginPlay()
 {
 	Super::BeginPlay();
+	if (UArcRoster* R = UArcRoster::Get(GetWorld())) R->AllWater.AddUnique(this);
 	const FVector2D C = (Min + Max) * 0.5f;
 	const FVector2D S = (Max - Min);
 	SetActorLocation(FVector(C.X, C.Y, SurfaceZ - 6.f));
@@ -104,6 +106,12 @@ void AArcWater::BeginPlay()
 	Glow->SetWorldLocation(FVector(C.X, C.Y, SurfaceZ + 120.f));
 }
 
+void AArcWater::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UArcRoster* R = UArcRoster::Get(GetWorld())) R->AllWater.RemoveSwap(this);
+	Super::EndPlay(Reason);
+}
+
 bool AArcWater::Contains2D(const FVector& P, float Margin) const
 {
 	return P.X >= Min.X - Margin && P.X <= Max.X + Margin && P.Y >= Min.Y - Margin && P.Y <= Max.Y + Margin;
@@ -117,9 +125,9 @@ FVector AArcWater::RandomPoint() const
 AArcWater* AArcWater::FindAt(const UWorld* W, const FVector& P, float Margin)
 {
 	if (!W) return nullptr;
-	for (TActorIterator<AArcWater> It(W); It; ++It)
+	for (AArcWater* Pool : UArcRoster::Waters(W))
 	{
-		if (It->Contains2D(P, Margin)) return *It;
+		if (Pool->Contains2D(P, Margin)) return Pool;
 	}
 	return nullptr;
 }

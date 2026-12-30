@@ -16,8 +16,8 @@ namespace ArcLisible
 	constexpr float SkyRadius = 0.75f;   // orage et pluie de flèches : plus larges, leur zone se lit par ce qui tombe (Benjamin, 24 décembre)
 	constexpr float MinHitRadius = 22.f; // un petit tir touche quand même facilement
 
-	/** Couleur de tout ce qui vient d'un ennemi. Aucun sort de héros ne l'utilise. */
-	inline const FLinearColor Danger(1.f, 0.02f, 0.3f);
+	/** Couleur de tout ce qui vient d'un ennemi. Aucun sort de héros ne l'utilise. Le joueur peut la changer (Options, Confort) : ne pas la garder en copie. */
+	inline FLinearColor Danger(1.f, 0.02f, 0.3f);
 
 	/** Rayon réduit, sans descendre sous Least ni dépasser la valeur d'origine. */
 	inline float Area(float R, float Least = 0.f, float Part = AreaRadius) { return R <= 0.f ? R : FMath::Min(R, FMath::Max(R * Part, Least)); }

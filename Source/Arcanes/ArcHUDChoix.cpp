@@ -2,6 +2,7 @@
 // amélioration, variante, bonus). À plusieurs, tout est à la couleur du joueur qui choisit.
 // Mêmes outils et mêmes unités que ArcHUDPate.cpp : positions pour un écran de 1080 de haut, multipliées par U.
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcDeblocage.h"
 #include "ArcAbilities.h"
 #include "ArcCouch.h"
@@ -254,7 +255,6 @@ void AArcHUD::DrawTypeTab(EArcCardType Type, float X, float Y, float W)
 void AArcHUD::DrawAbout(const FArcCard& C, float X, float Y, float W, bool bPad)
 {
 	// de quel sort on parle, et sur quelle touche
-	static const TCHAR* const Keys[] = { TEXT("Clic"), TEXT("Q"), TEXT("W"), TEXT("E"), TEXT("D") };
 	static const TCHAR* const Pads[] = { TEXT("RT"), TEXT("X"), TEXT("Y"), TEXT("B"), TEXT("LB") };
 	const float H = 44.f * U, Cy = Y + H * 0.5f;
 	Piece(TEXT("puce"), X, Y, W, H);
@@ -262,8 +262,8 @@ void AArcHUD::DrawAbout(const FArcCard& C, float X, float Y, float W, bool bPad)
 	if (C.Type == EArcCardType::Bonus) Text = TEXT("Pour ton héros");
 	else if (C.Type == EArcCardType::Spell) Text = TEXT("Va sur la touche");
 	else if (C.Type == EArcCardType::Swap) Text = TEXT("Remplace ") + C.About;
-	const bool bKey = C.Slot >= 0 && C.Slot < int32(UE_ARRAY_COUNT(Keys));
-	const FString KeyName = bKey ? (bPad ? ArcPad::Key(MenuController(), Pads[C.Slot]) : FString(Keys[C.Slot])) : FString();
+	const bool bKey = C.Slot >= 0 && C.Slot < int32(UE_ARRAY_COUNT(Pads));
+	const FString KeyName = bKey ? (bPad ? ArcPad::Key(MenuController(), Pads[C.Slot]) : FString(ArcConfort::KeyOf(C.Slot))) : FString();
 	const float Left = C.AboutIcon.IsNone() ? 14.f * U : 50.f * U, Right = bKey ? (KeyName.Len() > 2 ? 72.f : 46.f) * U : 12.f * U;
 	if (!C.AboutIcon.IsNone()) Icon(C.AboutIcon, X + 28 * U, Cy, 42.f * U, C.Color);
 	Say(Text, X + Left + (W - Left - Right) * 0.5f, Cy, 21.f * U, ChoixBone, 0.5f, false, W - Left - Right);

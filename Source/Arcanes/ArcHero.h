@@ -183,6 +183,18 @@ public:
 	/** Tiré par son harpon ; frappe ce qu'il traverse, sauf Skip, déjà touché. S'arrête au bord s'il tomberait. */
 	void Zip(const FArcAbility& A, const FVector& Dir, float Dist, AArcCharacterBase* Skip);
 
+	/** Serveur : un de ses sorts vient de déclencher un combo d'éléments. Ses autres sorts reviennent un peu plus vite (ArcConfortCore.h). */
+	void RewardCombo();
+	/** Chez son joueur, pour l'ATH : dernier combo ou dernière esquive parfaite, et dernier sort demandé mais pas prêt. */
+	double RewardedAt = -10.0;
+	double RefusedAt = -10.0;
+	int32 RefusedSlot = INDEX_NONE;
+	/** Chez son joueur : ce qu'il a déjà fait depuis la dernière lecture (bits d'ArcConfort::ELesson). */
+	uint32 LearnedNow = 0;
+	bool IsAttackHeld() const { return bAttackHeld; }
+	/** L'état de l'ennemi que ses sorts vont viser (ArcConfort::EOn), 0 s'il n'y a personne. Relu quelques fois par seconde. */
+	uint32 GetAimedState();
+
 	/** Intouchable encore quelques secondes. */
 	void Spare(float Seconds);
 
@@ -247,6 +259,8 @@ public:
 protected:
 	virtual void OnDied(AArcCharacterBase* Killer) override;
 	virtual float IncomingDamageMul(const FArcHit& Hit) const override;
+	/** L'aide en combat choisie dans Options, Confort. */
+	virtual float Endure(float Amount) override;
 	// reliques du marchand : ArcRelics.cpp
 	virtual float OutgoingDamageMul(EArcElement El) const override;
 	virtual void OnHurt(AArcCharacterBase* Source) override;
@@ -274,6 +288,10 @@ private:
 	/** Retour de coup, seulement chez le joueur qui a frappé. */
 	UFUNCTION(Client, Unreliable)
 	void ClientHitFeedback(bool bHeavy, bool bKilled);
+
+	/** Combo ou esquive parfaite : ce que le joueur en voit et en sent. */
+	UFUNCTION(Client, Unreliable)
+	void ClientReward(bool bDodge);
 
 	/** Course décidée par le serveur (harpon) : le joueur la fait aussi de son côté. */
 	UFUNCTION(Client, Reliable)
@@ -540,6 +558,11 @@ private:
 	int32 LastAutoSlot = 0;
 	double DodgeReady = 0.0;
 	double InvulnUntil = 0.0;
+	double RollSafe = 0.0;      // serveur : jusque-là, un coup est esquivé par la roulade
+	bool bRollPaid = false;     // cette roulade a déjà été récompensée
+	double NextCombo = 0.0;
+	double NextAimedRead = 0.0;
+	uint32 AimedState = 0;
 
 	// Charge / roulade
 	float DashLeft = 0.f;

@@ -240,6 +240,18 @@ private:
 	float FeedTop(bool bCouch) const;
 	ArcAth::FPlace Shift;
 	void DrawTop(float Dt);
+	// aide discrète et confort : ArcHUDConfort.cpp
+	/** Taille d'un petit texte avec le réglage du joueur, en pixels de l'écran. */
+	float Grown(float Px) const;
+	/** Vie basse : le bord de l'image rougit. */
+	void DrawLowLife(const AArcHero* Me);
+	/** Les trois derniers ennemis, quand ils sont hors de l'image. */
+	void DrawStragglers(const AArcHero* Me);
+	/** Une chose à apprendre à la fois. */
+	void DrawLesson(AArcHero* Me, float Dt);
+	static FString ControlsLine(const class AArcPlayerController* PC);
+	/** L'explication sous les options. */
+	static FString OptionNote(const class UArcMenu& Menu);
 	void PaintBossBar(ArcBossBar::FBar& Paint, bool& bMissing);
 	/** Barre de vie à l'image du boss : ArcHUDBoss.cpp. Faux si elle n'a rien dessiné. */
 	bool DrawBossBar(const class AArcGameState& G, float Dt);
@@ -292,6 +304,7 @@ private:
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UTexture2D>> Textures;
+	TMap<uint32, UTexture2D*> PieceTextures; // les pièces de l'ATH par leur nom : Textures les garde en vie
 
 	// boss
 	ArcBossBar::FBar BossBar;

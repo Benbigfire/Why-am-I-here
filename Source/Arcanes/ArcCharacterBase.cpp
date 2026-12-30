@@ -1,4 +1,7 @@
 #include "ArcCharacterBase.h"
+#include "ArcConfort.h"
+#include "ArcPlayerController.h"
+#include "ArcRoster.h"
 #include "ArcCine.h"
 #include "ArcArena.h"
 #include "ArcBalanceCore.h"
@@ -73,6 +76,7 @@ void AArcCharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 
 void AArcCharacterBase::BeginPlay()
 {
+	if (UArcRoster* R = UArcRoster::Get(GetWorld())) R->Everyone.AddUnique(this);
 	Super::BeginPlay();
 	StatusLight = NewObject<UPointLightComponent>(this);
 	StatusLight->SetupAttachment(GetCapsuleComponent());
@@ -82,6 +86,12 @@ void AArcCharacterBase::BeginPlay()
 	Arc::SoftLight(StatusLight);
 	StatusLight->SetIntensity(0.f);
 	StatusLight->RegisterComponent();
+}
+
+void AArcCharacterBase::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UArcRoster* R = UArcRoster::Get(GetWorld())) R->Everyone.RemoveSwap(this);
+	Super::EndPlay(Reason);
 }
 
 UStaticMeshComponent* AArcCharacterBase::Part(const TCHAR* Shape, const FVector& Loc, const FVector& Scale, const FRotator& Rot, const FLinearColor& Color, float Glow)
@@ -163,6 +173,17 @@ bool AArcCharacterBase::IsEnemyOf(const AArcCharacterBase* Other) const
 	if (!Other || Other == this) return false;
 	if (Team == EArcTeam::Neutral || Other->Team == EArcTeam::Neutral) return true;
 	return Team != Other->Team;
+}
+
+uint32 AArcCharacterBase::GetComboState() const
+{
+	const uint32 S = Status->Mask();
+	const auto Bit = [S](EArcStatus What, uint32 On) { return S >> uint32(What) & 1u ? On : 0u; };
+	uint32 Out = Bit(EArcStatus::Wet, ArcConfort::OnWet) | Bit(EArcStatus::Burning, ArcConfort::OnBurning) | Bit(EArcStatus::Chilled, ArcConfort::OnChilled)
+		| Bit(EArcStatus::Frozen, ArcConfort::OnFrozen) | Bit(EArcStatus::Oiled, ArcConfort::OnOiled);
+	if (bInWater) Out |= ArcConfort::OnWet;
+	if (bControlImmune || bFireCreature || (bBoss && GetWorld()->GetTimeSeconds() < SteadyUntil)) Out |= ArcConfort::OnImmune;
+	return Out;
 }
 
 float AArcCharacterBase::OutgoingDamageMul(EArcElement El) const
@@ -299,6 +320,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		if (HasStatus(EArcStatus::Oiled))
 		{
 			Status->Remove(EArcStatus::Oiled);
+			ArcConfort::Combo(Source);
 			ArcRules::OilBlast(GetWorld(), GetActorLocation(), Source);
 			AddStatus(EArcStatus::Burning, 8.f);
 			return;
@@ -315,8 +337,10 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		}
 		if (HasStatus(EArcStatus::Wet) || HasStatus(EArcStatus::Chilled) || bInWater)
 		{
+			const bool bWas = HasStatus(EArcStatus::Frozen);
 			Status->Remove(EArcStatus::Chilled);
 			AddStatus(EArcStatus::Frozen, 2.5f);
+			if (!bWas && HasStatus(EArcStatus::Frozen)) ArcConfort::Combo(Source); // un boss qui résiste ne rapporte rien
 		}
 		else
 		{
@@ -328,7 +352,9 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		AddStatus(EArcStatus::Shocked, 1.3f);
 		if ((HasStatus(EArcStatus::Wet) || bInWater) && !bStormborn)
 		{
+			const bool bWas = HasStatus(EArcStatus::Stunned);
 			AddStatus(EArcStatus::Stunned, 1.2f);
+			if (!bWas && HasStatus(EArcStatus::Stunned)) ArcConfort::Combo(Source);
 		}
 		break;
 
@@ -348,6 +374,7 @@ void AArcCharacterBase::ApplyElement(EArcElement El, AArcCharacterBase* Source)
 		{
 			Status->Remove(EArcStatus::Burning);
 			Status->Remove(EArcStatus::Oiled);
+			ArcConfort::Combo(Source);
 			ArcRules::OilBlast(GetWorld(), GetActorLocation(), Source);
 			AddStatus(EArcStatus::Burning, 8.f);
 		}
@@ -388,6 +415,7 @@ float AArcCharacterBase::ReceiveHit(const FArcHit& H, AArcCharacterBase* Source)
 		M *= 1.8f;
 		Status->Remove(EArcStatus::Frozen);
 		FloatText(TEXT("Brisé"), Arc::StatusColor(EArcStatus::Frozen), true);
+		if (Source && IsEnemyOf(Source)) ArcConfort::Combo(Source);
 		if (GS) GS->MulticastBurst(GetActorLocation(), 160.f, Arc::StatusColor(EArcStatus::Frozen));
 	}
 	// un poison ou une brûlure ne réveille pas : il faut un vrai coup
@@ -669,6 +697,7 @@ void AArcCharacterBase::OnRep_Hurt()
 {
 	UWorld* W = GetWorld();
 	LastHurtLocal = W ? W->GetTimeSeconds() : 0.0;
+	if (Team == EArcTeam::Heroes && IsLocallyControlled()) ArcConfort::Buzz(Cast<AArcPlayerController>(GetController()), ArcConfort::BuzzHurt);
 	// un éclat par coup, avec un petit temps mort : dix coups à la seconde ne font pas dix étoiles
 	if (W && Team == EArcTeam::Monsters && LastHurtLocal >= NextHitFx && GetNetMode() != NM_DedicatedServer)
 	{
@@ -951,21 +980,30 @@ void AArcCharacterBase::UpdateTint(float Dt)
 	float Glow = 0.f;
 	FLinearColor LightCol = FLinearColor::Black;
 	float LightI = 0.f;
-	const float Flick = 0.85f + 0.15f * FMath::Sin(TintPhase * 8.f); // plus vite et plus fort, un groupe en feu devenait un stroboscope
+	const bool bCalm = ArcConfort::Now().bCalm;
+	const float Flick = bCalm ? 0.9f : 0.85f + 0.15f * FMath::Sin(TintPhase * 8.f); // plus vite et plus fort, un groupe en feu devenait un stroboscope
 
-	if (HasStatus(EArcStatus::Frozen)) { Over = FLinearColor(0.75f, 0.95f, 1.f, 0.85f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
-	else if (HasStatus(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 2.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 35.f * Flick; }
-	else if (HasStatus(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 2.5f * Flick; LightCol = Over; LightI = 35.f * Flick; }
-	else if (HasStatus(EArcStatus::Poisoned)) { Over = FLinearColor(0.4f, 1.f, 0.2f, 0.4f); Glow = 1.f; LightCol = Over; LightI = 8.f; }
-	else if (HasStatus(EArcStatus::Oiled)) { Over = FLinearColor(0.25f, 0.16f, 0.05f, 0.55f); }
-	else if (HasStatus(EArcStatus::Frenzy)) { Over = FLinearColor(1.f, 0.1f, 0.05f, 0.35f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
-	else if (HasStatus(EArcStatus::Shielded)) { Over = FLinearColor(0.5f, 0.85f, 1.f, 0.35f); Glow = 2.f; LightCol = Over; LightI = 20.f; }
+	const uint32 Mask = Status->Mask();
+	const auto Is = [Mask](EArcStatus What) { return (Mask >> uint32(What) & 1u) != 0; };
+	if (Is(EArcStatus::Frozen)) { Over = FLinearColor(0.75f, 0.95f, 1.f, 0.85f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
+	else if (Is(EArcStatus::Burning)) { Over = FLinearColor(1.f, 0.35f, 0.05f, 0.55f * Flick); Glow = 2.f * Flick; LightCol = FLinearColor(1.f, 0.45f, 0.1f); LightI = 35.f * Flick; }
+	else if (Is(EArcStatus::Shocked)) { Over = FLinearColor(1.f, 0.95f, 0.4f, 0.6f * Flick); Glow = 2.5f * Flick; LightCol = Over; LightI = 35.f * Flick; }
+	else if (Is(EArcStatus::Poisoned)) { Over = FLinearColor(0.4f, 1.f, 0.2f, 0.4f); Glow = 1.f; LightCol = Over; LightI = 8.f; }
+	else if (Is(EArcStatus::Oiled)) { Over = FLinearColor(0.25f, 0.16f, 0.05f, 0.55f); }
+	else if (Is(EArcStatus::Frenzy)) { Over = FLinearColor(1.f, 0.1f, 0.05f, 0.35f); Glow = 1.5f; LightCol = Over; LightI = 15.f; }
+	else if (Is(EArcStatus::Shielded)) { Over = FLinearColor(0.5f, 0.85f, 1.f, 0.35f); Glow = 2.f; LightCol = Over; LightI = 20.f; }
 
-	const bool bWet = HasStatus(EArcStatus::Wet);
+	const bool bWet = Is(EArcStatus::Wet);
 	const double Now = GetWorld()->GetTimeSeconds();
 	// Éclat d'un coup reçu : bref, et pas plus de trois par seconde. Sous des coups répétés, un ogre restait blanc, sans relief.
 	if (Now - LastHurtLocal < 0.06 && Now - FlashAt > 0.33) FlashAt = Now;
-	const float HurtK = FMath::Clamp(1.f - float(Now - FlashAt) / 0.12f, 0.f, 1.f);
+	const float HurtK = FMath::Clamp(1.f - float(Now - FlashAt) / 0.12f, 0.f, 1.f) * (bCalm ? 0.4f : 1.f);
+
+	// La plupart du temps rien n'a changé : on ne parle aux matières que de ce qui change. Quatre fois par seconde, on renvoie tout quand même,
+	// car le bonbon magique et les parures écrivent dans les mêmes matières.
+	TintFull -= Dt;
+	const bool bAll = TintFull <= 0.f;
+	if (bAll) TintFull = 0.2f + 0.1f * FMath::FRand();
 
 	for (FArcTintPart& P : Tints)
 	{
@@ -974,11 +1012,20 @@ void AArcCharacterBase::UpdateTint(float Dt)
 		if (bWet) C *= 0.6f;
 		C = FMath::Lerp(C, FLinearColor(Over.R, Over.G, Over.B), Over.A);
 		C = FMath::Lerp(C, FLinearColor::White, HurtK * 0.75f);
-		Arc::SetColor(P.MID, C, P.BaseGlow + Glow + HurtK * 1.2f);
+		const float G = P.BaseGlow + Glow + HurtK * 1.2f;
+		if (!bAll && FMath::IsNearlyEqual(G, P.SentGlow, 0.01f) && C.Equals(P.SentColor, 0.004f)) continue;
+		P.SentColor = C;
+		P.SentGlow = G;
+		Arc::SetColor(P.MID, C, G);
 	}
 	if (StatusLight)
 	{
-		StatusLight->SetLightColor(LightCol);
-		StatusLight->SetIntensity(UArcDeck::IsFast() ? 0.f : LightI); // éclairage allégé : la teinte du corps suffit
+		const float I = UArcDeck::IsFast() ? 0.f : LightI; // éclairage allégé : la teinte du corps suffit
+		StatusLight->SetVisibility(I > 0.f); // éteinte, elle sort vraiment du calcul des lumières
+		if (I > 0.f)
+		{
+			StatusLight->SetLightColor(LightCol);
+			StatusLight->SetIntensity(I);
+		}
 	}
 }

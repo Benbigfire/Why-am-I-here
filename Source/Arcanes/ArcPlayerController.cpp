@@ -1,4 +1,5 @@
 #include "ArcPlayerController.h"
+#include "ArcConfort.h"
 #include "ArcCine.h"
 #include "ArcSkill.h"
 #include "ArcHero.h"
@@ -206,15 +207,11 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* CouchA = MakeAction(TEXT("CouchCoop"));
 	UInputAction* BagA = MakeAction(TEXT("Sac"));
 
-	MapKey(Move, EKeys::RightMouseButton);
+	UInputAction* KeyMove = MakeAction(TEXT("TouchesDeplacer"), true);
+	Keyed = { Move, KeyMove, S1, S2, S3, S5, Guard };
+	MapKeyboard();
 	MapKey(Attack, EKeys::LeftMouseButton);
 	MapKey(PadAttack, EKeys::Gamepad_RightTrigger); MapKey(PadAttack, EKeys::Gamepad_RightShoulder);
-	// Q W E (et A Z pour les claviers AZERTY)
-	MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A); MapKey(S1, EKeys::Gamepad_FaceButton_Left);
-	MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z); MapKey(S2, EKeys::Gamepad_FaceButton_Top);
-	MapKey(S3, EKeys::E); MapKey(S3, EKeys::Gamepad_FaceButton_Right);
-	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder);
-	MapKey(Guard, EKeys::S); MapKey(Guard, EKeys::MiddleMouseButton); MapKey(Guard, EKeys::ThumbMouseButton);
 	MapKey(PadGuard, EKeys::Gamepad_LeftTrigger);
 	MapKey(Dodge, EKeys::SpaceBar); MapKey(Dodge, EKeys::Gamepad_FaceButton_Bottom);
 	MapKey(P1, EKeys::One);
@@ -297,6 +294,8 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(P6, ETriggerEvent::Started, this, &AArcPlayerController::OnPick6);
 	EIC->BindAction(StickMove, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickMove);
 	EIC->BindAction(StickMove, ETriggerEvent::Completed, this, &AArcPlayerController::OnStickMoveStop);
+	EIC->BindAction(KeyMove, ETriggerEvent::Triggered, this, &AArcPlayerController::OnKeyMove);
+	EIC->BindAction(KeyMove, ETriggerEvent::Completed, this, &AArcPlayerController::OnKeyMoveStop);
 	EIC->BindAction(StickAim, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickAim);
 	EIC->BindAction(ZoomA, ETriggerEvent::Triggered, this, &AArcPlayerController::OnZoom);
 	EIC->BindAction(Dbg, ETriggerEvent::Started, this, &AArcPlayerController::ToggleDebug);
@@ -317,6 +316,64 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(TableA, ETriggerEvent::Started, this, &AArcPlayerController::OnTable);
 	EIC->BindAction(SheetA, ETriggerEvent::Started, this, &AArcPlayerController::OnSheet);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
+}
+
+void AArcPlayerController::MapKeyboard()
+{
+	if (!Context || Keyed.Num() < 7) return;
+	for (UInputAction* A : Keyed) Context->UnmapAllKeysFromAction(A);
+	UInputAction *Move = Keyed[0], *KeyMove = Keyed[1], *S1 = Keyed[2], *S2 = Keyed[3], *S3 = Keyed[4], *S5 = Keyed[5], *Guard = Keyed[6];
+	const int32 Keys = ArcConfort::Now().Keys;
+	// les noms affichés à l'écran sont dans ArcConfort::KeyOf : changer les deux ensemble
+	if (Keys == ArcConfort::Mouse)
+	{
+		MapKey(Move, EKeys::RightMouseButton);
+		// Q W E (et A Z pour les claviers AZERTY)
+		MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A);
+		MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z);
+		MapKey(S3, EKeys::E);
+		MapKey(S5, EKeys::D); MapKey(S5, EKeys::F);
+		MapKey(Guard, EKeys::S);
+	}
+	else
+	{
+		const bool bFrench = Keys == ArcConfort::Zqsd;
+		const auto Way = [this, KeyMove](const FKey& K, bool bUp, bool bBack)
+		{
+			FEnhancedActionKeyMapping& M = Context->MapKey(KeyMove, K);
+			if (bUp) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this)); // la touche pousse vers le haut de l'image
+			if (bBack) M.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+		};
+		Way(bFrench ? EKeys::Z : EKeys::W, true, false);
+		Way(EKeys::S, true, true);
+		Way(bFrench ? EKeys::Q : EKeys::A, false, true);
+		Way(EKeys::D, false, false);
+		MapKey(S1, bFrench ? EKeys::A : EKeys::Q);
+		MapKey(S2, EKeys::E);
+		MapKey(S3, EKeys::R);
+		MapKey(S5, EKeys::F);
+		MapKey(Guard, EKeys::RightMouseButton);
+	}
+	MapKey(S1, EKeys::Gamepad_FaceButton_Left);
+	MapKey(S2, EKeys::Gamepad_FaceButton_Top);
+	MapKey(S3, EKeys::Gamepad_FaceButton_Right);
+	MapKey(S5, EKeys::Gamepad_LeftShoulder);
+	MapKey(Guard, EKeys::MiddleMouseButton); MapKey(Guard, EKeys::ThumbMouseButton);
+	if (AArcHero* H = GetHero()) H->SetStickMove(FVector2D::ZeroVector);
+	const ULocalPlayer* LP = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* Sub = LP ? LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr) Sub->RequestRebuildControlMappings();
+}
+
+void AArcPlayerController::OnKeyMove(const FInputActionValue& V)
+{
+	LastMouse = FMath::Max(double(GetWorld()->GetTimeSeconds()), LastPad + 0.001); // c'est le clavier qui sert, même souris immobile
+	if (InIntro() || GetWorld()->IsPaused()) return;
+	if (AArcHero* H = GetHero()) H->SetStickMove(FArcRoomView::StickToWorld(V.Get<FVector2D>().GetClampedToMaxSize(1.f)));
+}
+
+void AArcPlayerController::OnKeyMoveStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->SetStickMove(FVector2D::ZeroVector);
 }
 
 bool AArcPlayerController::CursorGround(FVector& Out) const
@@ -444,18 +501,19 @@ void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
 		if (Card != INDEX_NONE) Pick(Card);
 		return;
 	}
-	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
+	if (AArcHero* H = GetHero()) H->SetAttackHeld(!ArcConfort::Now().bToggle || !H->IsAttackHeld());
 }
 
 void AArcPlayerController::OnAttackStop(const FInputActionValue& V)
 {
+	if (ArcConfort::Now().bToggle) return; // un appui commence, le suivant arrête
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(false);
 }
 
 void AArcPlayerController::OnPadAttackStart(const FInputActionValue& V)
 {
 	if (InIntro() || IsMyMenuOpen()) return; // on attaquait encore quand les cartes sont arrivées : ça ne choisit rien
-	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
+	if (AArcHero* H = GetHero()) H->SetAttackHeld(!ArcConfort::Now().bToggle || !H->IsAttackHeld());
 }
 
 void AArcPlayerController::OnGuardStart(const FInputActionValue& V)

@@ -3,6 +3,7 @@
 // fiche par joueur au-dessus de son panneau, une page par sort ; le jeu reprend quand tout le monde a refermé la sienne.
 // Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcForge.h"
 #include "ArcAbilities.h"
 #include "ArcCouch.h"
@@ -42,7 +43,7 @@ namespace
 	FArcSheetLine FicheSkill(const AArcHero& H, bool bPad)
 	{
 		FArcSheetLine L;
-		L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), TEXT("LT")) : FString(TEXT("S"));
+		L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), TEXT("LT")) : FString(ArcConfort::GuardKey());
 		const FName Class = H.GetClassDef()->Id;
 		if (Class == TEXT("guerrier"))
 		{
@@ -79,9 +80,8 @@ namespace
 
 TArray<FArcSheetLine> AArcHUD::SheetLines(const AArcHero& H, bool bPad)
 {
-	static const TCHAR* const Keys[] = { TEXT("Clic"), TEXT("Q"), TEXT("W"), TEXT("E"), TEXT("D") };
 	static const TCHAR* const Pads[] = { TEXT("RT"), TEXT("X"), TEXT("Y"), TEXT("B"), TEXT("LB") };
-	static_assert(UE_ARRAY_COUNT(Keys) == ArcData::NumSlots, "une touche par emplacement");
+	static_assert(UE_ARRAY_COUNT(Pads) == ArcData::NumSlots, "une touche par emplacement");
 	TArray<FArcSheetLine> Out;
 	const FArcClassDef* Def = H.GetClassDef();
 	if (!Def) return Out;
@@ -93,7 +93,7 @@ TArray<FArcSheetLine> AArcHUD::SheetLines(const AArcHero& H, bool bPad)
 		{
 			FArcSheetLine L;
 			L.Icon = UArcForge::IconOf(A.Id);
-			L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), Pads[i]) : FString(Keys[i]);
+			L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), Pads[i]) : FString(ArcConfort::KeyOf(i));
 			L.Name = A.Name;
 			L.Desc = A.Desc;
 			L.Numbers = ArcData::Numbers(A, H.ShownDamageScale());

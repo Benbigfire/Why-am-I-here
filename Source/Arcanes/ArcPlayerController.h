@@ -1,5 +1,5 @@
 // Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
-// Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
+// Espace roulade ; ou les touches pour bouger (Options, Confort, Clavier). Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
 // le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique, vers la droite ouvre la fiche (C au clavier).
 // Share (le petit bouton à gauche) ou I : le sac à dos, seulement seul ; à plusieurs, Share garde l'écran « Qui joue ? » (J au clavier).
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "ArcConfortCore.h"
 #include "InputActionValue.h"
 #include "ArcPlayerController.generated.h"
 
@@ -40,6 +41,12 @@ public:
 	/** Sorts automatiques à la manette, propres à ce joueur (au départ : le réglage du menu Options). */
 	void SetAutoCast(bool bOn) { bAutoCast = bOn; }
 	bool IsAutoCastOn() const { return bAutoCast; }
+
+	// ----- Confort (ArcConfort.h) -----
+	ArcConfort::FBuzzer Buzzer;
+	FDynamicForceFeedbackHandle BuzzHandle = 0;
+	/** Remet les touches du clavier selon le réglage du joueur. */
+	void MapKeyboard();
 
 	/** Carte en surbrillance quand on choisit à la manette. */
 	int32 GetPadCard() const { return PadCard; }
@@ -90,6 +97,8 @@ private:
 	void OnStickMove(const FInputActionValue& V);
 	void OnStickMoveStop(const FInputActionValue& V);
 	void OnStickAim(const FInputActionValue& V);
+	void OnKeyMove(const FInputActionValue& V);
+	void OnKeyMoveStop(const FInputActionValue& V);
 	void OnZoom(const FInputActionValue& V);
 	void OnDodge(const FInputActionValue& V);
 	void OnDodgeStop(const FInputActionValue& V);
@@ -155,6 +164,10 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UInputAction>> Actions;
+
+	/** Celles qui changent avec le réglage du clavier : bouger à la souris, bouger aux touches, sorts 1 à 3, relique, compétence. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInputAction>> Keyed;
 
 	FVector2D AimStick = FVector2D::ZeroVector;
 	bool bGamepadAim = false;

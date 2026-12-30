@@ -31,6 +31,8 @@ public:
 
 	bool Has(EArcStatus S) const;
 	float Remaining(EArcStatus S) const;
+	/** Tous les statuts en cours, un bit chacun : une seule lecture de l'heure au lieu d'une par question. */
+	uint32 Mask() const;
 	/** Serveur : ajoute ou prolonge (garde la plus longue durée). */
 	void Add(EArcStatus S, float Duration);
 	void Remove(EArcStatus S);

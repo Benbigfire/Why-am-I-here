@@ -154,6 +154,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> CallHook;
+	/** Le tapis qui mène au marchand : il se déroule à l'arrêt, du wagon plat jusqu'au quai. */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Carpet;
+	float Rolled = 0.f;
 
 	UPROPERTY()
 	TObjectPtr<UArcModel> Lever;

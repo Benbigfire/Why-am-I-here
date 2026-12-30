@@ -167,16 +167,10 @@ def plancher(b,L,W,q,cs,sens='x',trou=None):
         for i in range(n):
             x=-L/2+w*(i+.5); planche(b,(x,q.uniform(-.03,.03),SOL-.05+q.uniform(-.01,.015)),(w-.035,W+q.uniform(-.04,.1),.13),q.choice(cs),q); [clou(b,(x+dx,y,SOL+.02),.026,fonte()) for y in(-W/2+.2,W/2-.2) for dx in(-.09,.09)]
 def wagon_plat():
-    """Plateau à ridelles basses, une planche remplacée par une porte de placard"""
+    """Plateau ouvert : c'est par lui qu'on descend sur le quai. Il ne reste des ridelles que deux poteaux, et une planche remplacée par une porte de placard"""
     r=base('plat'); b=r.body; q=random.Random(11); L=7.; chassis(r,L,q,c=BORD2); plancher(b,L,LARGE,q,GRIS,'y')
-    for i in range(6): # ridelle du fond, abîmée
-        x=-L/2+.12+i*(L-.24)/5; box((x,2.42,SOL+.45),(.17,.17,1.0+q.uniform(-.06,.1)),mat(BORD2,.85,scale=3),b,bevel=.04,wob=.02,rot=(0,q.uniform(-3,3),0))
-    for i in range(5):
-        x=-L/2+.12+(i+.5)*(L-.24)/5; l=(L-.24)/5
-        for k,z in enumerate((.24,.56,.84)):
-            if (i,k) in((2,2),(3,2),(3,1)): continue
-            planche(b,(x,2.36,SOL+z),(l+.08,.08,.26),q.choice([BORD,BORD2,'#7a3a30']),q,rot=(0,q.uniform(-1.5,1.5),0))
-    box((-L/2+.12+3.18*(L-.24)/5,2.36,SOL+.6),(.6,.08,.24),mat(BORD,.85,scale=3),b,rot=(0,24,0),bevel=.03) # planche cassée qui pend
+    for s in(-1,1):
+        box((s*3.38,2.42,SOL+.45),(.17,.17,1.0+q.uniform(-.06,.1)),mat(BORD2,.85,scale=3),b,bevel=.04,wob=.02,rot=(0,q.uniform(-3,3),0)); sph((s*3.38,2.42,SOL+1.),(.12,.12,.1),laiton(),b,seg=12)
     return elargir(r)
 def voiture():
     """Voiture ouverte côté caméra. Le toit est un morceau à part (toit) pour pouvoir s'effacer dans le jeu."""
@@ -706,6 +700,21 @@ def quai():
     planche(b,(12.7,P-.6,SOL+.45),(2.4,.5,.09),PLANCHES[2],q); planche(b,(12.7,P-.32,SOL+.85),(2.4,.07,.3),PLANCHES[1],q,rot=(-8,0,0)); [box((12.7+x,P-.6,SOL+.22),(.1,.42,.44),fonte(),b,bevel=.03) for x in(-1,1)]
     m=empty('malle',b,(12.3,P-.6,SOL+.5)); box((0,0,.2),(.62,.36,.4),mat('#7a4a2c',.8,scale=3),m,bevel=.05); [sph((sx*.12,-.2,.27),(.06,.03,.075),mat('#f0e6cc',.5),m,seg=10) for sx in(-1,1)]; [sph((sx*.12+.01,-.225,.27),(.022,.014,.03),void(),m,seg=8) for sx in(-1,1)]; [tube([(sx*.16,-.15,.02),(sx*.16,-.34,.0),(sx*.16,-.36,-.3)],.035,mat('#5a3826',.7),m) for sx in(-1,1)]; lathe([(.2,0),(.13,.03),(.12,.16),(.0005,.17)],mat('#2f2630',.9),m,loc=(0,0,.4),seg=14)
     return r
+def tapis():
+    """Le tapis du marchand : du milieu du wagon plat jusqu'à ses socles. Des chevrons dorés montrent qu'on y va par la gauche et qu'on en revient par la droite. Origine au bord du quai, au plancher ; il court selon y."""
+    r=base('tapis'); b=r.body; q=random.Random(91); Y0,Y1,W=-2.5,3.05,1.54; R_=mat('#7c2a2c',.95,scale=2.5); O=mat('#b58a3e',.8,scale=3); n=9
+    for i in range(n): y=Y0+(Y1-Y0)*(i+.5)/n; box((0,y,.025+q.uniform(0,.012)),(2*W,(Y1-Y0)/n+.02,.05),R_,b,bevel=.02,wob=.012)
+    for s in(-1,1): box((s*(W-.12),(Y0+Y1)/2,.06),(.1,Y1-Y0-.1,.03),O,b,bevel=.012,wob=.01)
+    for s in(-1,1):
+        for k in range(4):
+            y=Y0+.75+k*1.3
+            for t in(-1,1): box((s*.7+t*.2,y,.062),(.56,.15,.03),O,b,rot=(0,0,t*(38 if s>0 else -38)),bevel=.012)
+        for k in range(12): tube([(s*(W-.1)*(k/11),e_,.03) if 0 else ((k-5.5)*.26+s*.03,(Y0 if s<0 else Y1),.03),((k-5.5)*.26+s*.05,(Y0-.17 if s<0 else Y1+.17),.015)],.03,O,b,res=1) # franges
+    for s in(-1,1): # une lanterne de chaque côté du passage
+        x=s*(W+.2); cyl((x,.12,.5),.09,.07,1.,fonte(),b,seg=12); cyl((x,.12,.06),.2,.14,.12,fonte(),b,seg=14); lanterne(b,(x,.12,1.26),1.5,0)
+    # le même escargot qu'au magasin, en petit, dort en rond sur le bord du tapis
+    e=empty('escargot',b,(W-.35,Y1-.4,.05),(0,0,30)); sph((0,0,.12),(.13,.07,.13),mat('#7a3f4c',.6,scale=2),e,seg=16); torus((0,-.06,.13),.07,.018,O,e,rot=(90,0,0)); tube([(-.14,0,.03),(.02,0,.03),(.2,0,.04)],[.04,.05,.045],mat('#8a7450',.6),e)
+    return r
 def gare():
     """La petite gare : un auvent, une porte, un guichet où le guichetier est un crâne qui n'a jamais vu passer un train à l'heure. Origine au sol du quai, au milieu de la façade ; elle regarde vers -y."""
     r=base('gare'); b=r.body; q=random.Random(79); A=mat('#8a6a48',.85,scale=2); T=['#3a565c','#33505a','#44616a','#2e4650']; W=mat(BORD2,.85,scale=3); C=mat(CREME,.8,scale=3); L=9.6; H_=3.3
@@ -805,7 +814,7 @@ OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'trai
  'brique_1x1':(lambda:brique(1,1,'#8f4a35'),500),'brique_2x2':(lambda:brique(2,2,'#9c7240'),900),'brique_4x4':(lambda:brique(4,4,'#5d5a63'),1900),'brique_4x8':(lambda:brique(4,8,'#8c4632'),3400),
  'desert_sol':(desert_sol,5600),'desert_ciel':(ciel,3200),'train_levier':(levier,2600),
  'train_galerie_1':(lambda:galerie(1),12500),'train_galerie_2':(lambda:galerie(2),12500),'train_wagon_betail':(wagon_betail,10500),'train_rampe_6':(lambda:rampe(120/130,85/130,False),1500),
- 'gare_quai':(quai,9000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
+ 'gare_quai':(quai,9000),'gare_tapis':(tapis,5000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
  'desert_corniche_1':(lambda:corniche(0),6000),'desert_corniche_2':(lambda:corniche(1),6000),'desert_corniche_3':(lambda:corniche(2),6000),'desert_avant':(avant,400),'desert_arche':(arche,4200),'desert_eolienne':(eolienne,2600),'desert_carcasse':(carcasse,2600),
  'desert_virevoltant':(virevoltant,1500),'desert_poteau':(poteau,900),'desert_vautour':(vautour,1800),'desert_crane_vache':(crane_vache,900),'train_volute':(volute,900)}
 def tourne(f):

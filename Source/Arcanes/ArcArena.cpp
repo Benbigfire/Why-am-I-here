@@ -254,7 +254,8 @@ void AArcArena::BuildGeometry()
 			return P;
 		};
 		using namespace ArcTrain;
-		for (float Y = -HalfLong; Y < HalfLong; Y += QuayStep) TrainSide.Add(Hidden(FVector(HalfWide + 42.f, Y + QuayStep * 0.5f, 1400.f), FVector(84.f, QuayStep, 3000.f), false));
+		// un quai devant le premier ou le dernier wagon plat dépasse du train : le bord continue, fermé
+		for (int32 i = -5; i < 35; ++i) TrainSide.Add(Hidden(FVector(HalfWide + 42.f, -HalfLong + (i + 0.5f) * QuayPiece, 1400.f), FVector(84.f, QuayPiece, 3000.f), false));
 		const float Mid = HalfWide + QuayDeep * 0.5f;
 		QuayParts.Add(Hidden(FVector(Mid + 20.f, 0, -20.f), FVector(QuayDeep + 40.f, 2.f * QuayHalf, 40.f), true));
 		QuayParts.Add(Hidden(FVector(HalfWide + QuayDeep + 42.f, 0, 1400.f), FVector(84.f, 2.f * QuayHalf + 160.f, 3000.f), false));
@@ -739,7 +740,8 @@ void AArcArena::SetQuay(const UWorld* W, bool bOpen, float Y)
 	{
 		for (UStaticMeshComponent* P : It->TrainSide)
 		{
-			const bool bGap = bOpen && FMath::Abs(P->GetRelativeLocation().Y - Y) < QuayHalf;
+			const float At = float(P->GetRelativeLocation().Y);
+			const bool bGap = bOpen && FMath::Abs(At - Y) + QuayPiece * 0.5f <= QuayHalf && FMath::Abs(At) + QuayPiece * 0.5f <= HalfLong + 1.f;
 			P->SetCollisionEnabled(bGap ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 		}
 		for (int32 i = 0; i < It->QuayParts.Num(); ++i)

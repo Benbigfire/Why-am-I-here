@@ -18,8 +18,8 @@ struct ARCANES_API FArcRoomView
 	/** Heroes : ceux que cette image doit montrer. */
 	void Update(const UWorld* World, const TArray<FVector>& Heroes, float DeltaSeconds);
 
-	/** Le même cadrage, tout de suite. Fight : dans la rue du village, de 0 (promenade) à 1 (combat) ; < 0 : selon la manche. Beside : à bord du train, 1 quand on galope devant lui. */
-	static FArcRoomView Frame(const UWorld* World, const TArray<FVector>& Heroes, float Fight = -1.f, float Beside = 0.f);
+	/** Le même cadrage, tout de suite. Fight : dans la rue du village, de 0 (promenade) à 1 (combat) ; < 0 : selon la manche. Beside : à bord du train, 1 quand on galope devant lui. OnQuay : en gare, 1 : la vue du quai. */
+	static FArcRoomView Frame(const UWorld* World, const TArray<FVector>& Heroes, float Fight = -1.f, float Beside = 0.f, float OnQuay = 0.f);
 	static FRotator Rotation();
 	/** Stick poussé sur l'écran (droite, haut) -> direction au sol, dans le même ordre (monde +Y, monde +X). */
 	static FVector2D StickToWorld(const FVector2D& S);
@@ -44,5 +44,6 @@ private:
 	float Age = 0.f;
 	int32 LastRoom = -1;
 	float Fight = 0.f; // rue du village : passage de la vue de promenade à celle du combat
+	float QuayGo = 0.f, OnQuay = 0.f; // en gare : passage de la vue du train à celle du quai
 	float Beside = 0.f, BesideLeft = 0.f; // à bord du train : l'image descend quand des chevaux galopent devant lui
 };

@@ -1,10 +1,17 @@
 // Donne à voyage.py les mesures d'ArcTrainCore.h, pour ne rien recopier.  g++ -std=c++17 -I../../Source/Arcanes mesures.cpp -o /tmp/mesures ; /tmp/mesures distance(dalles) focus(cm)
 #include "ArcTrainCore.h"
+#include "ArcShopCore.h"
 #include <cstdio>
 #include <cstdlib>
 int main(int C, char** V)
 {
 	using namespace ArcTrain;
+	if (C > 1 && V[1][0] == 'm') // le magasin d'un quai
+	{
+		const ArcMap::FPt M = ArcShop::MerchantAt(); printf("marchand %f %f\n", M.X, M.Y);
+		for (int i = 0; i < ArcShop::Stands; ++i) { const ArcMap::FPt P = ArcShop::StandAt(i); printf("etal %f %f\n", P.X, P.Y); }
+		return 0;
+	}
 	const double N0 = C > 1 ? atof(V[1]) : 0; const float F = C > 2 ? float(atof(V[2])) : 0.f, W = Bend(N0 * Tile);
 	printf("moi %f %f %f %f %f %f %f %f\n", HalfLong, HalfWide, W, Heading(N0 * Tile), TenderY, LocoY, BendFrom, VaultY);
 	printf("levier %f %f %f %f\n", LeverX, LeverY, LeverZ, VaultX);

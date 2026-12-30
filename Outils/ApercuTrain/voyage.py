@@ -77,15 +77,22 @@ for n, gorge, bord, zone in DALLES:
     if h % 4 == 2: st('desert_virevoltant', R(-8, 8), -11 if h % 8 == 2 else 10.9, 0, R(0, 360), 1.1)
 pose('desert_ciel', 0, FOCUS, RAIL - 24 * M, 90 + CAP)
 # --------------------------------------------------------------- le train
+SANS = [int(t) - 1 for t in os.environ.get('SANS', '').split()] # wagons ôtés de l'image
 for i, (n, rear, long_, top, etage, _) in enumerate(WAGONS):
+    if i in SANS: continue
     c = rear + long_ / 2; pose(n, 0, c, RAIL, rigide=c)
     if i:
         a = WAGONS[i - 1]; pose('train_passerelle', 0, rear - 45, min(a[3], top), rigide=c)
         if (etage or top > 300) and (a[4] or a[3] > 300) and (etage or a[4]): pose('train_passerelle', 230, rear - 45, 380, s=.75, rigide=c)
-for n, x, y, z, d, haut in RAMPES: c = min((r + l / 2 for _, r, l, *_ in WAGONS), key=lambda c: abs(c - y)); pose(n, x, y, z, d * 90, rigide=c)
+for n, x, y, z, d, haut in RAMPES: c = min((r + l / 2 for _, r, l, *_ in WAGONS), key=lambda c: abs(c - y)); any(abs(c - WAGONS[k][1] - WAGONS[k][2] / 2) < 1 for k in SANS) or pose(n, x, y, z, d * 90, rigide=c)
 pose('train_tender', 0, TENDER, RAIL, rigide=TENDER); pose('train_locomotive', 0, LOCO, RAIL, rigide=LOCO)
 pose('train_coffre_fort', LEV[3], COFFRE, 0, 152, 1.); pose('train_levier', LEV[0], LEV[1], LEV[2], 180, 1., rigide=HALF - 455); pose('train_dynamite', -400, -HALF + 90, 0, 180, 1.)
-if GARE is not None: pose('gare_quai', 520, GARE, RAIL); pose('western_grande_gare', 520 + 1000 + 10, GARE, 0, 180, 1.); pose('gare_annonce', 520 + 190, GARE + 3600, RAIL, 90, 1.3)
+if GARE is not None: pose('gare_tapis', 520, GARE, 0); pose('gare_quai', 520, GARE, RAIL); pose('western_grande_gare', 520 + 1000 + 10, GARE, 0, 180, 1.); pose('gare_annonce', 520 + 190, GARE + 3600, RAIL, 90, 1.3)
+SX = float(os.environ.get('MARCHAND', 520)) # le magasin : comme ArcShopCore.h, à cette distance du bord
+if GARE is not None:
+    for l in subprocess.run([os.environ.get('MESURES', '/tmp/mesures'), 'magasin'], capture_output=True, text=True).stdout.splitlines(): n_, x_, y_ = l.split(); pose(n_, 520 + SX + float(x_), GARE + float(y_), 0, 180 if n_ == 'marchand' else 90, 1.)
+for t in os.environ.get('HEROS', '').split(';'):
+    if t: n_, x_, y_, z_, a_ = t.split(); pose(n_, float(x_), float(y_), float(z_), float(a_), 1.)
 q = random.Random(5)
 for n, x, dy, k in (('guerrier', 0, 0, 0), ('mage', -220, -190, 0), ('bandit_revolver', -160, 420, 180), ('bandit_fusil', 320, 640, 180), ('bandit_dynamite', -200, -560, 0)):
     y = HY + dy; w = max([w for w in WAGONS if y >= w[1] - 1] or WAGONS[:1], key=lambda w: w[1]); z = w[3] or (380 if w[4] and x > -60 and HZ > 300 else 0)

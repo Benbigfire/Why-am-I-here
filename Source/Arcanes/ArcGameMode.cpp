@@ -147,7 +147,7 @@ namespace
 	constexpr float TrainRenew = 2.2f; // secondes entre deux arrivées (3 dans la tour)
 	constexpr int32 TrainWaves = 6, TrainLegs = 2; // une gare toutes les deux vagues : environ deux minutes de route
 	constexpr int32 CartCrew = 3;          // bandits par chariot, cocher compris
-	constexpr double StationStay = 32.0;   // secondes à quai
+	constexpr double StationStay = 40.0;   // secondes à quai
 }
 
 float AArcGameMode::HealthScale() const
@@ -1369,7 +1369,7 @@ void AArcGameMode::UpdateStation()
 		// quelques caisses à briser, aux deux bouts du quai
 		const struct { float X, Y; EArcCasse Kind; } Goods[] = { { 860.f, -1500.f, EArcCasse::Caisse }, { 830.f, -1360.f, EArcCasse::Tonneau }, { 700.f, -1490.f, EArcCasse::Tonneau }, { 850.f, 1380.f, EArcCasse::Caisse }, { 860.f, 1530.f, EArcCasse::Caisse }, { 720.f, 1500.f, EArcCasse::Tonneau } };
 		for (const auto& C : Goods) AArcCasse::Spawn(W, FVector(ArcTrain::HalfWide + C.X, Y + C.Y, 0.f), 180.f + FMath::FRandRange(-20.f, 20.f), C.Kind, 2);
-		G->MulticastAnnounce(bTrainOver ? TEXT("Terminus") : TEXT("Arrêt en gare"), TEXT("Le marchand est sur le quai"), FLinearColor(1.f, 0.85f, 0.4f));
+		G->MulticastAnnounce(bTrainOver ? TEXT("Terminus") : TEXT("Arrêt en gare"), TEXT("Le marchand est au bout du tapis rouge"), FLinearColor(1.f, 0.85f, 0.4f));
 		for (AArcHero* H : Heroes()) H->Heal(H->GetMaxHealth());
 		bTrainCards = false;
 		return;

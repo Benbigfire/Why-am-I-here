@@ -1,4 +1,4 @@
-// Petits films des capacités de l'arbre, hors d'Unreal : vrais modèles, vrais gestes, scènes écrites à la main (8 scènes de 4 s).
+// Petits films des capacités de l'arbre, hors d'Unreal : vrais modèles, vrais gestes, scènes écrites à la main (30 scènes de 4 s, celles de la fin dans scenes.h).
 //   g++ -O1 -std=c++17 -I../../Source/Arcanes film.cpp ../../Source/Arcanes/ArcMonsterAnimCore.cpp ../../Source/Arcanes/ArcHeroPose.cpp -o film && ./film > f.json   puis rendu.js
 #include "ArcHeroPose.h"
 #include "ArcMonsterAnimCore.h"
@@ -45,6 +45,8 @@ struct FFoe
 	}
 };
 static float Pop(float U) { U = std::clamp(U, 0.f, 1.f); const float C = 1.9f, W = U - 1; return 1 + (C + 1) * W * W * W + C * W * W; } // gonfle, dépasse, revient
+
+#include "scenes.h"
 
 int main()
 {
@@ -123,6 +125,7 @@ int main()
 			printf("]}");
 		}
 	}
+	for (int s = 8; s < 30; ++s) Scene(s, false);
 	printf("],\"heros\":[\"racine\",\"corps\",\"tete\",\"visage\",\"bras_g\",\"bras_d\",\"arme\",\"bouclier\",\"jambe_g\",\"jambe_d\"],\"noms\":[");
 	for (int i = 0; i < M::NbPieces; ++i) printf("%s\"%s\"", i ? "," : "", M::PieceName(M::EPiece(i)));
 	printf("]}\n");

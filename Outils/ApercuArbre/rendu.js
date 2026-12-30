@@ -1,5 +1,6 @@
 // Dessine les petits films de l'arbre (film.cpp) avec les vrais modèles ; les effets sont refaits à la main.
 //   node rendu.js film <dossier de three.js> <dossier de sortie> f.json     une image jpg par pas : 0000.jpg...
+//   node rendu.js planches <dossier de three.js> <dossier de sortie> f.json <scènes...>     seulement les 48 images dont planches.py a besoin
 //   node rendu.js image <dossier de three.js> <préfixe> f.json <numéros...>
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -26,7 +27,7 @@ const a=new T.DirectionalLight('#ffe0b8',2.7); a.position.set(-3,7,3); a.castSha
 const b=new T.DirectionalLight('#5aa0e0',2.2); b.position.set(4,4,-4); S.add(b,new T.HemisphereLight('#7fa6c0','#2a2018',1.1));
 const cam=new T.PerspectiveCamera(28,1,.1,200), basic=(c,o=1)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:o});
 const pc={}; async function piece(n){ if(!pc[n])pc[n]=(await L.loadAsync('/art/effets/'+n+'.glb')).scene; return pc[n]; }
-for(const n of ['nuage_orage','mare','flamme_sol','flamme_1','boule','fumee','onde','impact','eclat','miette'])await piece(n);
+for(const n of ['nuage_orage','mare','flamme_sol','flamme_1','boule','fumee','onde','impact','eclat','miette','boule_feu','croix','etoile','croissant','sillage','goutte','fleche','note','pointe','anneau','onde_fine'])await piece(n);
 const pool=[]; let used=0; const PAL=['#ffb347','#e8344e','#2fc0a8','#ffd23a'].map(c=>new T.Color(c).multiplyScalar(1.25));
 function put(n,x,y,z,s,c,ry=0,rx=0,rz=0){ let q=pool.slice(used).findIndex(o=>o.n===n); if(q<0){const g=pc[n].clone(true),m=new T.MeshStandardMaterial({vertexColors:true,roughness:.7});g.traverse(o=>{if(o.isMesh){o.material=m;o.castShadow=true}});S.add(g);pool.push({n,g,m});q=pool.length-1-used;}
   const k=used+q;[pool[used],pool[k]]=[pool[k],pool[used]];const o=pool[used++];o.g.visible=s>0;o.g.position.set(-y*.01,z*.01,x*.01);o.g.rotation.set(rx,ry,rz,'YXZ');o.g.scale.setScalar(s);o.m.color.set(c||'#ffffff');o.m.emissive.set(c||'#ffffff').multiplyScalar(c?.35:0);return o.g;}
@@ -53,6 +54,7 @@ async function show(d,n){ const f=d.frames[n],i=f.i,s=f.s; for(const k in models
   for(const x of f.a){const k=seen[x.m]=(seen[x.m]??-1)+1,m=await model(x.m,k); m.root.visible=x.k>.02; if(x.k>.02)pose(m,x,x.p.length===d.heros.length?d.heros:d.noms);}
   const h=f.a[0],foes=f.a.slice(1),tip=[h.x+60,h.y+35,165],mid=e=>[e.x,e.y,e.z+75];
   const spark=(e,k)=>{for(let q=0;q<5;q++){const a=q*1.257+i*.4;put('eclat',e.x+Math.cos(a)*62,e.y+Math.sin(a)*62,e.z+70+40*Math.sin(q*2+i),.5*k,'#ffd52a',a,1.2);}};
+  if(f.e){for(const [n,x,y,z,k,c,g,ry,rx] of f.e){put(n,x,y,z,k,c,ry,rx).traverse(o=>{if(o.isMesh)o.castShadow=n!=='nuage_orage'});glow(1,c,g);if(g>=.8&&c.startsWith('#ff')&&!lamp.intensity){lamp.color.set(c);lamp.position.set(-y*.01,2,x*.01);lamp.intensity=9}} for(const l of f.l)bolt(...l); return f;}
   if(s===0)for(const q of [21,77]){const u=i-q;if(u>=0&&u<16){let p=tip;foes.forEach((e,k)=>{if(u>=k*3)bolt(p,mid(e),k*17+(i>>1)*5,.05*(1-u/20));p=mid(e)});} foes.forEach((e,k)=>{const v=u-k*3;if(v>=0&&v<20)spark(e,1-v/20)});}
   if(s===1){ put('mare',420,0,1,3.4*pop((i+4)/14),'#1478d8'); for(const q of [33,87]){const u=i-q;if(u>=0&&u<22){bolt(tip,mid(foes[2]),(i>>1)*5,.06*(1-u/26));if(u>1)foes.forEach((e,k)=>{bolt(mid(e),mid(foes[(k+1)%6]),k*31+(i>>1)*7,.045*(1-u/26));if(k%2)bolt(mid(e),mid(foes[(k+3)%6]),k*37+(i>>1)*7,.03)});foes.forEach(e=>spark(e,1-u/22));}} }
   if(s===2&&i>14){ const g=pop((i-14)/20),cx=h.x+60; for(let q=0;q<9;q++){const a=q*.698+i*.035,R=q?235:0;put('nuage_orage',cx+Math.cos(a)*R*g,Math.sin(a)*R*g*1.05,430+18*Math.sin(q*2+i*.12),(q?1.35:2.1)*g,q%2?'#56689c':'#6f82b8',-a);}
@@ -78,7 +80,7 @@ async function show(d,n){ const f=d.frames[n],i=f.i,s=f.s; for(const k in models
   return f; }
 function draw(x,y,w,h,el,az,dist,z,up=.9){ cam.position.set(Math.sin(az)*Math.cos(el)*dist,up+Math.sin(el)*dist,z+Math.cos(az)*Math.cos(el)*dist); cam.lookAt(0,up,z); cam.aspect=w/h; cam.updateProjectionMatrix(); const H=r.domElement.height; r.setViewport(x,H-y-h,w,h); r.setScissor(x,H-y-h,w,h); r.setScissorTest(true); r.render(S,cam); }
 const CAM=[[.62,13.4,2,.7],[.72,14.6,2.1,.5],[.5,19,1.6,1.7],[.55,18.5,2.4,1.4],[.62,14.5,.6,.9],[.5,20.5,2.4,2.3],[.5,15,0,1],[.62,12.5,1.6,.8]];
-window.film=async i=>{ const f=await show(D[0],i),c=CAM[f.s],q=f.s===4&&f.i>=86&&f.i<95?f.i-86:undefined; draw(0,0,innerWidth,innerHeight,c[0],AZ-.1,c[1],f.s===6?f.a[0].x*.01+1.2:f.s===4?-1.6+.0062*(Math.min(f.b[0],430)+480):c[2],c[3]+(q===undefined?0:.22*Math.sin(q*2.4)*(1-q/9))); return f; };
+window.film=async i=>{ const f=await show(D[0],i),c=f.cam?[f.cam[0],f.cam[1],f.cam[2],f.cam[3]]:CAM[f.s],q=f.s===4&&f.i>=86&&f.i<95?f.i-86:undefined; draw(0,0,innerWidth,innerHeight,c[0],AZ-.1,c[1],f.s===6?f.a[0].x*.01+1.2:f.s===4?-1.6+.0062*(Math.min(f.b[0],430)+480):c[2],c[3]+(q===undefined?0:.22*Math.sin(q*2.4)*(1-q/9))); return f; };
 window.grab=q=>r.domElement.toDataURL('image/jpeg',q); window.ready=1;
 </script></body>`;
 const srv = http.createServer((q, s) => {
@@ -92,6 +94,7 @@ const srv = http.createServer((q, s) => {
   const shot = async () => Buffer.from((await p.evaluate('grab(.92)')).split(',')[1], 'base64');
   await p.evaluate('size(800,450)'); const n = await p.evaluate('count()');
   if (mode === 'image') for (const i of only) { await p.evaluate(i => film(i).then(() => 0), +i); fs.writeFileSync(out + '-' + i + '.jpg', await shot()); }
+  else if (mode === 'planches') for (const s of only) for (let k = 0; k < 48; k++) { const i = s * 120 + Math.floor(k * 2.5); await p.evaluate(i => film(i).then(() => 0), i); fs.writeFileSync(path.join(out, String(i).padStart(4, '0') + '.jpg'), await shot()); }
   else for (let i = +(only[0] || 0); i < Math.min(n, +(only[1] || n)); i++) { await p.evaluate(i => film(i).then(() => 0), i); fs.writeFileSync(path.join(out, String(i).padStart(4, '0') + '.jpg'), await shot()); }
   await b.close(); srv.close();
 });

@@ -11,4 +11,4 @@ Les petits films que montre l'arbre du jeu, faits sans Unreal. L'arbre lui-même
 `film.cpp` place les héros et les ennemis (vrais modèles, vrais gestes). `rendu.js` ajoute les effets, refaits à la main.
 `ecran.py` dessine l'arbre et le panneau autour des petits films. Demande `playwright`, `three`, `ffmpeg` et `Pillow`.
 
-Six capacités ont leur film (chaine, conducteur, oeil, volcan, boule_pate, colosse). Les autres montrent leur grande icône ; pour en ajouter une : une scène dans `film.cpp` et `rendu.js`, son nom dans `planches.py`.
+Les 28 capacités ont leur film, 48 images, 4 secondes. Pour en refaire un : sa scène dans `film.cpp` (0 à 5) ou `scenes.h` (8 à 29, effets compris), `node rendu.js planches <three> <dossier> f.json <scène>`, puis `planches.py`. Le jeu n'en charge qu'un à la fois, 2 Mo.

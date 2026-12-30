@@ -417,6 +417,8 @@ void AArcHUD::DrawMenus(AArcHero* Me)
 		return;
 	}
 	bMenuTree = false;
+	Film = nullptr; // les petits films ne restent pas en mémoire pendant le jeu
+	FilmOf = NAME_None;
 	const TArray<FName>& Offers = Me->GetOffers();
 	const bool bClass = Me->NeedsClassChoice();
 	const bool bOpen = bClass || Offers.Num() > 0;

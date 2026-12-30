@@ -39,6 +39,39 @@ def importer_normale():
     return tex
 
 
+def importer_empreinte():
+    """L'image d'une empreinte de doigt (blanc = encre), pour le style « BD » (importer_bd.py)."""
+    t = unreal.AssetImportTask()
+    t.filename = os.path.join(ART, "bd", "empreinte.png")
+    t.destination_path = "/Game/Arc/BD"
+    t.destination_name = "T_Empreinte"
+    t.automated = True
+    t.replace_existing = True
+    t.save = False
+    OUTILS.import_asset_tasks([t])
+    tex = EAL.load_asset("/Game/Arc/BD/T_Empreinte")
+    tex.set_editor_property("srgb", False)
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+    tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+    tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    EAL.save_loaded_asset(tex)
+    return tex
+
+
+def interrupteur():
+    """S_Style.BD : 1 = style « BD avec empreintes », 0 = ancienne pâte texturée. Le jeu le change avec arc.BD (ArcEncre.cpp)."""
+    chemin = "/Game/Arc/BD/S_Style"
+    if EAL.does_asset_exist(chemin):
+        return EAL.load_asset(chemin)
+    c = OUTILS.create_asset("S_Style", "/Game/Arc/BD", unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    p = unreal.CollectionScalarParameter()
+    p.set_editor_property("parameter_name", "BD")
+    p.set_editor_property("default_value", 1.0)
+    c.set_editor_property("scalar_parameters", [p])
+    EAL.save_loaded_asset(c)
+    return c
+
+
 def creer_materiau(tex, nom="M_Argile"):
     chemin = RACINE + "/" + nom
     if EAL.does_asset_exist(chemin):
@@ -61,9 +94,40 @@ def creer_materiau(tex, nom="M_Argile"):
     teinte = noeud(unreal.MaterialExpressionVectorParameter, -1100, 250)
     teinte.set_editor_property("parameter_name", "Color")
     teinte.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+    unie = noeud(unreal.MaterialExpressionMultiply, -850, 50)
+    lier(vc, "", unie, "A")
+    lier(teinte, "", unie, "B")
+
+    def calcul(code, entrees, x, y):
+        n = noeud(unreal.MaterialExpressionCustom, x, y)
+        n.set_editor_property("code", code)
+        n.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+        liste = []
+        for e in entrees:
+            i = unreal.CustomInput()
+            i.set_editor_property("input_name", e)
+            liste.append(i)
+        n.set_editor_property("inputs", liste)
+        for e, (a, sortie) in entrees.items():
+            lier(a, sortie, n, e)
+        return n
+
+    # Style « BD » : plus de grain ; les empreintes de doigts sont dessinées à l'encre sur les triangles marqués par styliser.py (alpha = 2/255).
+    bd = noeud(unreal.MaterialExpressionCollectionParameter, -1400, 1000)
+    bd.set_editor_property("collection", interrupteur())
+    bd.set_editor_property("parameter_name", "BD")
+    encre = noeud(unreal.MaterialExpressionTextureSample, -1400, -300)
+    encre.set_editor_property("texture", importer_empreinte())
+    encre.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    marque = calcul("return step(0.004, A) * step(A, 0.012) * BD;", {"A": (vc, "A"), "BD": (bd, "")}, -1100, -200)
+    trace = calcul("return 1.0 - 0.68 * T * M;", {"T": (encre, "R"), "M": (marque, "")}, -900, -250)
     base = noeud(unreal.MaterialExpressionMultiply, -650, 50)
-    lier(vc, "", base, "A")
-    lier(teinte, "", base, "B")
+    lier(unie, "", base, "A")
+    lier(trace, "", base, "B")
+    perso = noeud(unreal.MaterialExpressionScalarParameter, -1100, -400)  # 1 sur les personnages : leur contour est plus épais, sans hachures (encre.hlsl)
+    perso.set_editor_property("parameter_name", "Perso")
+    perso.set_editor_property("default_value", 0.0)
+    reflet = calcul("return 0.5 + BD * 0.15 * P + 0.05 * M;", {"P": (perso, ""), "M": (marque, ""), "BD": (bd, "")}, -650, -350)
 
     eclat = noeud(unreal.MaterialExpressionScalarParameter, -1100, 500)
     eclat.set_editor_property("parameter_name", "Glow")
@@ -72,7 +136,7 @@ def creer_materiau(tex, nom="M_Argile"):
     force.set_editor_property("parameter_name", "LueurModele")
     force.set_editor_property("default_value", 12.0)
     lueur = noeud(unreal.MaterialExpressionMultiply, -850, 600)
-    lier(vc, "A", lueur, "A")
+    lier(calcul("return max(A - 0.012, 0.0);", {"A": (vc, "A")}, -1000, 600), "", lueur, "A")
     lier(force, "", lueur, "B")
     somme = noeud(unreal.MaterialExpressionAdd, -650, 550)
     lier(lueur, "", somme, "A")
@@ -84,11 +148,17 @@ def creer_materiau(tex, nom="M_Argile"):
     n = noeud(unreal.MaterialExpressionTextureSample, -650, 800)
     n.set_editor_property("texture", tex)
     n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    plat = noeud(unreal.MaterialExpressionConstant3Vector, -650, 1050)
+    plat.set_editor_property("constant", unreal.LinearColor(0, 0, 1, 1))
+    relief = noeud(unreal.MaterialExpressionLinearInterpolate, -400, 850)
+    lier(n, "", relief, "A")
+    lier(plat, "", relief, "B")
+    lier(bd, "", relief, "Alpha")
     rug = noeud(unreal.MaterialExpressionConstant, -300, 200)
     rug.set_editor_property("r", 0.72)
 
     P = unreal.MaterialProperty
-    for a, prop in ((base, P.MP_BASE_COLOR), (emis, P.MP_EMISSIVE_COLOR), (n, P.MP_NORMAL), (rug, P.MP_ROUGHNESS)):
+    for a, prop in ((base, P.MP_BASE_COLOR), (emis, P.MP_EMISSIVE_COLOR), (relief, P.MP_NORMAL), (rug, P.MP_ROUGHNESS), (reflet, P.MP_SPECULAR)):
         if not MEL.connect_material_property(a, "", prop):
             raise RuntimeError("propriété %s" % prop)
     mat.set_editor_property("used_with_instanced_static_meshes", True)  # décor répété (dalles, murs)
@@ -136,9 +206,9 @@ def creer_materiau_desert(tex):
     return mat
 
 
-def importer_perso(chemin, mat):
+def importer_perso(chemin, mat, racine=RACINE):
     nom = os.path.splitext(os.path.basename(chemin))[0]
-    dossier = "%s/%s" % (RACINE, nom)
+    dossier = "%s/%s" % (racine, nom)
     if EAL.does_directory_exist(dossier):
         EAL.delete_directory(dossier)
     glb = lire_glb(chemin)
@@ -207,8 +277,9 @@ def principal():
     unreal.log("ARC import termine : %d fichiers" % len(fichiers))
 
 
-try:
-    principal()
-except Exception as ex:  # le code de sortie du commandlet doit refléter l'échec
-    unreal.log_error("ARC import echoue : %s" % ex)
-    raise
+if not os.environ.get("ARC_SANS_LANCER"):  # importer_bd.py reprend les fonctions de ce fichier
+    try:
+        principal()
+    except Exception as ex:  # le code de sortie du commandlet doit refléter l'échec
+        unreal.log_error("ARC import echoue : %s" % ex)
+        raise

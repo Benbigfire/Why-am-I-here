@@ -38,7 +38,7 @@ for i in J['toujours']:
 for q in J['quartiers']:
     if HAUT or q['dist'] < 5200:
         for i in q['items']: pose(*i)
-for n, x, y, yaw in J['caisses']: pose(n, x, y, 0, yaw, 1.25, 1.25, 1.25)
+for n, x, y, yaw in J['caisses']: k = 1 if n == 'distillerie_porte' else 1.25; pose(n, x, y, 0, yaw, k, k, k)
 for x, y, *nb in J['camps']:
     k = 0
     for n, c in zip(('bandit_revolver', 'bandit_fusil', 'bandit_dynamite', 'squelette'), nb):

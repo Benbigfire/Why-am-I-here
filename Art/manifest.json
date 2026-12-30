@@ -30431,6 +30431,708 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "decor/western_distillerie.glb",
+   "triangles_affiches": 11000,
+   "hauteur_totale_m": 9.25,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 11000,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_porte.glb",
+   "triangles_affiches": 2080,
+   "hauteur_totale_m": 2.53,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2080,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_nuage.glb",
+   "triangles_affiches": 900,
+   "hauteur_totale_m": 0.56,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 900,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_chaudron.glb",
+   "triangles_affiches": 4196,
+   "hauteur_totale_m": 2.61,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2280,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "flamme_1",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.12
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.12
+     ],
+     "triangles": 84,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "flamme_2",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      -0.12,
+      0.12
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.12,
+      0.12
+     ],
+     "triangles": 84,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "liquide",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      1.37
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.37
+     ],
+     "triangles": 1462,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "louche",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      1.35
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      1.35
+     ],
+     "triangles": 286,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_alambic.glb",
+   "triangles_affiches": 4800,
+   "hauteur_totale_m": 3.06,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 4800,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_table.glb",
+   "triangles_affiches": 5199,
+   "hauteur_totale_m": 1.52,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 5199,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_bocaux.glb",
+   "triangles_affiches": 4200,
+   "hauteur_totale_m": 2.41,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 4200,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_presse.glb",
+   "triangles_affiches": 4598,
+   "hauteur_totale_m": 1.99,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3484,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "roue",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.7,
+      -0.45,
+      0.62
+     ],
+     "pivot_monde_m": [
+      -0.7,
+      -0.45,
+      0.62
+     ],
+     "triangles": 1114,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_caisse.glb",
+   "triangles_affiches": 3599,
+   "hauteur_totale_m": 1.09,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3599,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_sacs.glb",
+   "triangles_affiches": 2270,
+   "hauteur_totale_m": 0.9,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 2270,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_guirlande.glb",
+   "triangles_affiches": 3800,
+   "hauteur_totale_m": 0.06,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3800,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_paillasse.glb",
+   "triangles_affiches": 1799,
+   "hauteur_totale_m": 1.37,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1799,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_robe.glb",
+   "triangles_affiches": 1899,
+   "hauteur_totale_m": 0.11,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1899,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_boulet.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 0.48,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/distillerie_sirop.glb",
+   "triangles_affiches": 700,
+   "hauteur_totale_m": 0.2,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 700,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/bonbon_magique.glb",
+   "triangles_affiches": 1500,
+   "hauteur_totale_m": 1.24,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1500,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "decor/bonbon_miette.glb",
+   "triangles_affiches": 36,
+   "hauteur_totale_m": 0.08,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 36,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
+   "fichier": "personnages/sorcier_bonbon.glb",
+   "triangles_affiches": 7892,
+   "hauteur_totale_m": 1.69,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1408,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "tete",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.0,
+      -0.0113,
+      0.9956
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0113,
+      0.9956
+     ],
+     "triangles": 1219,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_neutre",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0113,
+      0.9956
+     ],
+     "triangles": 1614,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "visage_attaque",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0113,
+      0.9956
+     ],
+     "triangles": 1542,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_touche",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0113,
+      0.9956
+     ],
+     "triangles": 2353,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_mort",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0113,
+      0.9956
+     ],
+     "triangles": 2369,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_content",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0113,
+      0.9956
+     ],
+     "triangles": 2073,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "visage_peur",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      -0.0113,
+      0.9956
+     ],
+     "triangles": 1326,
+     "visible_au_depart": false
+    },
+    {
+     "nom": "chapeau",
+     "parent": "tete",
+     "pivot_parent_m": [
+      0.0,
+      0.085,
+      0.1537
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0737,
+      1.1493
+     ],
+     "triangles": 776,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_g",
+     "parent": "corps",
+     "pivot_parent_m": [
+      0.2432,
+      0.0,
+      0.6392
+     ],
+     "pivot_monde_m": [
+      0.2432,
+      0.0,
+      0.6392
+     ],
+     "triangles": 563,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "bras_d",
+     "parent": "corps",
+     "pivot_parent_m": [
+      -0.2432,
+      0.0,
+      0.6392
+     ],
+     "pivot_monde_m": [
+      -0.2432,
+      0.0,
+      0.6392
+     ],
+     "triangles": 563,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "arme",
+     "parent": "bras_d",
+     "pivot_parent_m": [
+      -0.2093,
+      -0.3394,
+      -0.0962
+     ],
+     "pivot_monde_m": [
+      -0.4526,
+      -0.3394,
+      0.5431
+     ],
+     "triangles": 110,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_g",
+     "parent": null,
+     "pivot_parent_m": [
+      0.1754,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      0.1754,
+      0.0,
+      0.0
+     ],
+     "triangles": 526,
+     "visible_au_depart": true
+    },
+    {
+     "nom": "jambe_d",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.1754,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.1754,
+      0.0,
+      0.0
+     ],
+     "triangles": 358,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

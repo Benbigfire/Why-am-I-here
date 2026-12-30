@@ -10,6 +10,7 @@
 #   .\Outils\essai_ath.ps1 -Classes fiche1,fiche3,fiche4   la fiche du personnage et l'ecran en plein combat
 #   .\Outils\essai_ath.ps1 -Classes sauvegarde       sauvegarder, tomber, reprendre l'etage, fichier abime (ne touche pas a la partie du joueur)
 #   .\Outils\essai_ath.ps1 -Classes ouest            la grande carte : quartiers qui se chargent et partent, caisses, camps, sauvegarde, reprise
+#   .\Outils\essai_ath.ps1 -Classes distillerie      la porte, les bandits, l'otage et le bonbon magique
 #   .\Outils\essai_ath.ps1 -Classes paroles          parler aux habitants de la grande carte, reprise de la partie
 #   -Ensemble 2 : deux parties a la fois
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)

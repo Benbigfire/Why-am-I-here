@@ -104,7 +104,7 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 	case 13:
 		H->bGodMode = true; // un heros neuf
 		Check(AArcArena::IsOuest() && Kept.Heard.Num() == 1 && GM->HasHeard(Kept.Heard[0]), TEXT("la partie reprise s'en souvient"));
-		Go(-2520.f, -6560.f); // chez les bandits
+		Go(-6720.f, -6560.f); // chez les bandits
 		Next(3.0);
 		break;
 	case 14:

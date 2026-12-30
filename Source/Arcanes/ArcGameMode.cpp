@@ -14,6 +14,7 @@
 #include "ArcMapCore.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
+#include "ArcBonbon.h"
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
 #include "ArcVillageCore.h"
@@ -1051,6 +1052,23 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{
 		GoToOuest(Cmd == TEXT("ouest") ? FCString::Atoi(*Arg) : 0);
+	}
+	else if (Cmd == TEXT("distillerie"))
+	{
+		GoToOuest(0);
+		if (H && AArcArena::IsOuest() && AArcArena::Plan().Distils.size() > 0)
+		{
+			// devant la porte, avec un peu d'élan
+			const ArcMap::FDistil& D = AArcArena::Plan().Distils[0];
+			H->TeleportTo(FVector(D.P.X - 520.f, D.P.Y, 150.f), FRotator::ZeroRotator);
+			H->ClientResetMove();
+			if (UArcOuest* O = UArcOuest::Get(W)) O->Settle(H->GetActorLocation());
+			StreamOuest(H->GetActorLocation(), true);
+		}
+	}
+	else if (Cmd == TEXT("bonbon"))
+	{
+		if (H) AArcBonbon::Spawn(W, FVector(H->GetActorLocation().X, H->GetActorLocation().Y, H->GetFeetZ()) + H->GetActorForwardVector() * 180.f);
 	}
 	else if (Cmd == TEXT("train") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("train")))
 	{

@@ -22,14 +22,15 @@ static std::string At(FPt P) { char B[64]; snprintf(B, sizeof B, " (%.0f, %.0f)"
 static double Ms(std::chrono::steady_clock::time_point T) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T).count(); }
 
 /** Comme en jeu : la grille des chemins suit celui qui marche. Rend la longueur du trajet, ou -1. */
+static float Snap(float V) { return std::round(V / Cell) * Cell; } // comme AArcArena::Follow
 static float Walk(FMap& M, FNav& Nav, FPt P, FPt To, float R, int& Moves)
 {
 	float Long = 0;
-	M.MidX = P.X; M.MidY = P.Y; Nav.Build(M);
+	M.MidX = Snap(P.X); M.MidY = Snap(P.Y); Nav.Build(M);
 	for (int k = 0; k < 4000; ++k)
 	{
 		if (std::hypot(P.X - To.X, P.Y - To.Y) < 70) return Long;
-		if (std::max(std::abs(P.X - M.MidX), std::abs(P.Y - M.MidY)) > ArcOuest::NavStep) { M.MidX = P.X; M.MidY = P.Y; Nav.Build(M); ++Moves; }
+		if (std::max(std::abs(P.X - M.MidX), std::abs(P.Y - M.MidY)) > ArcOuest::NavStep) { M.MidX = Snap(P.X); M.MidY = Snap(P.Y); Nav.Build(M); ++Moves; }
 		const FPt A = Nav.Steer(P, To, R);
 		const float A0 = std::atan2(A.Y - P.Y, A.X - P.X);
 		bool bMoved = false;
@@ -219,6 +220,7 @@ int main(int C, char** V)
 	{
 		Check(S.Id > 0 && Crates.insert({ S.Quarter, S.Id }).second, "numero de caisse en double"); ++PerCrate[S.Quarter];
 		const float R = ArcCasse::Of(S.Kind).R;
+		if (S.Kind == ArcCasse::Porte) { Check(M.Free(S.P.X - R, S.P.Y, 60) && M.Free(S.P.X + 2 * R, S.P.Y, 60), "porte bouchee" + At(S.P)); continue; }
 		Check(M.Free(S.P.X, S.P.Y, R), "caisse dans un obstacle" + At(S.P));
 		Check(ArcOuest::Gap(M.Quarters[S.Quarter].Box, S.P.X, S.P.Y) <= 0, "caisse hors de son quartier" + At(S.P));
 		for (const FStash& O : M.Stashes) if (&O != &S) Check(std::hypot(O.P.X - S.P.X, O.P.Y - S.P.Y) > R + ArcCasse::Of(O.Kind).R, "deux caisses l'une dans l'autre" + At(S.P));
@@ -227,8 +229,8 @@ int main(int C, char** V)
 	{
 		Check(K.Id > 0 && Camps.insert({ K.Quarter, K.Id }).second, "numero de camp en double"); ++PerCamp[K.Quarter];
 		Check(M.Free(K.P.X, K.P.Y, 260), "camp encombre" + At(K.P));
-		Check(ArcOuest::Gap(M.Quarters[K.Quarter].Box, K.P.X, K.P.Y) <= 0, "camp hors de son quartier" + At(K.P));
-		for (const FStash& S : M.Stashes) Check(std::hypot(S.P.X - K.P.X, S.P.Y - K.P.Y) > 480, "camp qui casserait une caisse en flanant" + At(K.P));
+		Check(ArcOuest::Gap(M.Quarters[K.Quarter], K.P.X, K.P.Y) <= 0, "camp hors de son quartier" + At(K.P));
+		for (const FStash& S : M.Stashes) if (S.Kind != ArcCasse::Porte) Check(std::hypot(S.P.X - K.P.X, S.P.Y - K.P.Y) > 480, "camp qui casserait une caisse en flanant" + At(K.P));
 		for (const FQuarter& Q : M.Quarters) Check(std::hypot(Q.In.X - K.P.X, Q.In.Y - K.P.Y) > 1500, "camp pres d'une arrivee" + At(K.P));
 	}
 	std::set<std::string> People;

@@ -15,6 +15,7 @@
 // Côté caméra (petits X), rien de plus haut que la taille : on y perdrait le héros.
 #pragma once
 
+#include "ArcDistillerieCore.h"
 #include "ArcMapCore.h"
 
 #include <algorithm>
@@ -183,8 +184,8 @@ namespace ArcOuest
 				}
 			};
 			// au fond : les murs invisibles suivent les façades ; l'ouverture vers le désert est à droite
-			Border(1, { -PassY }, 1e5f, [](FPt, float, float) {});
-			Row({ { "western_hotel", 1000 }, { "western_saloon", 1200 }, { "western_barbier", 620 }, { "western_banque", 900 }, { "western_maison", 700 } }, B.Y0 + 120.f, true);
+			Border(1, { B.Y0 + 600.f, -PassY }, 1e5f, [](FPt, float, float) {}); // la première ouverture est la distillerie, qui la referme avec ses murs
+			Row({ { "western_saloon", 1200 }, { "western_barbier", 620 }, { "western_banque", 900 }, { "western_maison", 700 } }, B.Y0 + 1230.f, true);
 			Fence({ B.X1 + 40.f, -PassY + PassHalf + 330.f }, 180.f, 640.f);
 			Border(2, {}, 1e5f, [](FPt, float, float) {});
 			Row({ { "western_ecurie", 960 }, { "western_maison", 700 }, { "western_magasin", 900 }, { "western_pompes", 820 }, { "western_eglise", 900 }, { "western_sherif", 860 }, { "western_barbier", 620 } }, B.X0 + 380.f, false);
@@ -209,7 +210,7 @@ namespace ArcOuest
 			Crate(1, -5660, -2700, 0); Crate(2, -5660, -2560, 1); Crate(3, -6900, -4580, 0, 160); Crate(4, -2150, -4350, 1);
 			Crate(5, -1560, -6500, 0); Crate(6, -1560, -8000, 1); Crate(7, -4600, -7900, 0, 90); Crate(8, -7950, -7950, 0); Crate(9, -7950, -1500, 1); Crate(10, -3260, -3180, 0);
 			Foes(1, -6700, -7000, 3, 1, 0, 0);
-			Foes(2, -2500, -6900, 2, 2, 0, 0);
+			ArcDistillerie::Lay(*this, B.X1, B.Y0 + 600.f, 50, 3); // les bandits de ce côté sont dedans : le camp 2 n'existe plus, son numéro ne ressert pas
 			Folk("barman", "citoyen_barman", -4500, -3000, 180); Folk("sherif", "sherif", -4150, -4150, 160);
 		}
 

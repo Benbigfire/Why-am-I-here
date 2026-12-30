@@ -20,7 +20,8 @@ enum class EArcCasse : uint8 // le même ordre que ArcCasse::EKind
 	Caisse,
 	Tonneau,
 	Vase,
-	Urne
+	Urne,
+	Porte // plusieurs coups, jamais de pièces : la distillerie (ArcDistillerieCore.h)
 };
 
 UCLASS()
@@ -47,6 +48,7 @@ public:
 	/** Serveur : le brise. Dir : dans quel sens on a frappé. */
 	void Break(const FVector& Dir);
 	bool IsBroken() const { return bBroken; }
+	EArcCasse GetKind() const { return Kind; }
 
 private:
 	UFUNCTION()
@@ -90,6 +92,8 @@ private:
 	TArray<FVector> LastSeen;
 
 	float Since = 0.f;    // depuis qu'il est brisé
+	int32 Struck = 0;     // coups déjà encaissés (Porte)
+	float StruckAge = 9.f;
 	float Wobbling = 9.f; // depuis qu'un voisin s'est brisé
 	float Ghost = 0.f;    // en ligne : le temps que le serveur réponde, on passe déjà à travers
 	float Check = 0.f;

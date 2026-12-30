@@ -78,7 +78,7 @@ void AArcCasse::BeginPlay()
 		return;
 	}
 	if (GetNetMode() == NM_DedicatedServer) return;
-	Body = UArcModel::Build(this, Shake, ANSI_TO_TCHAR(M.Name), ArcCasse::Scale);
+	Body = UArcModel::Build(this, Shake, ANSI_TO_TCHAR(M.Name), M.Size);
 	if (!Body)
 	{
 		// modèles pas encore importés
@@ -155,6 +155,16 @@ AArcCasse* AArcCasse::Nearest(const UWorld* W, const FVector& At, float Range, c
 void AArcCasse::Break(const FVector& Dir)
 {
 	if (!HasAuthority() || bBroken) return;
+	if (Struck + 1 < ModelOf(Kind).Hits)
+	{
+		// une porte tient quelques coups : elle tremble, le bois craque
+		if (StruckAge < ArcCasse::HitGap) return;
+		++Struck;
+		StruckAge = Wobbling = 0.f;
+		if (!ArcSound::Cue(this, TEXT("casse_bois"), GetActorLocation(), 0.6f, 0.75f)) ArcSound::Play(this, EArcSfx::HitHeavy, GetActorLocation(), 0.7f, 0.8f);
+		return;
+	}
+	if (StruckAge < ArcCasse::HitGap) return;
 	Push = Dir.GetSafeNormal2D();
 	bBroken = true;
 	SetLifeSpan(ArcCasse::Life + 0.6f); // les invités ont le temps de tout voir
@@ -268,6 +278,7 @@ void AArcCasse::Tick(float DeltaSeconds)
 
 	const ArcCasse::FModel& M = ModelOf(Kind);
 	const FVector At = GetActorLocation();
+	StruckAge += DeltaSeconds;
 	if (Wobbling < 0.6f)
 	{
 		Wobbling += DeltaSeconds;

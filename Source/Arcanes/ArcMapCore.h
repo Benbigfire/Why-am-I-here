@@ -85,7 +85,9 @@ namespace ArcMap
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
-	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; };
+	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; int Door = 0; }; // Door : le numéro de la porte à briser avant qu'il existe, 0 : aucune
+	/** Une distillerie (ArcDistillerieCore.h). P : le seuil. Door, Camp : ses numéros dans la sauvegarde ; ses bonbons suivent celui de la porte. */
+	struct FDistil { int Door, Camp, Quarter; FPt P; };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
 	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
@@ -132,6 +134,7 @@ namespace ArcMap
 		std::vector<FStash> Stashes;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
+		std::vector<FDistil> Distils;  // murs, meubles, porte et bandits sont déjà dans les listes ci-dessus
 		std::vector<FNear> Near;
 		float MidX = 0, MidY = 0;      // où est centrée la grille des chemins : 0 partout, sauf sur la grande carte où elle suit le héros
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient

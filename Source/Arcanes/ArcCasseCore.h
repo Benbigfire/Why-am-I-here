@@ -11,7 +11,9 @@
 
 namespace ArcCasse
 {
-	enum EKind : int { Caisse, Tonneau, Vase, Urne, Kinds };
+	enum EKind : int { Caisse, Tonneau, Vase, Urne, Porte, Kinds }; // Porte : celle de la distillerie, posée seulement par le plan de la grande carte
+
+	constexpr float Scale = 1.25f; // du modèle : la salle se voit de loin (R et H en tiennent compte)
 
 	struct FModel
 	{
@@ -20,14 +22,17 @@ namespace ArcCasse
 		float H;              // hauteur
 		bool bWood;           // le bois prend feu ; la terre cuite, non
 		float Tint[3];        // couleur des morceaux
+		float Size = Scale;   // échelle du modèle
+		int Hits = 1;         // coups pour le briser
 	};
 	constexpr FModel Models[Kinds] = {
 		{ "casse_caisse", 57.f, 112.f, true, { 1.f, 1.f, 1.f } },
 		{ "casse_tonneau", 55.f, 125.f, true, { 0.9f, 0.88f, 0.86f } },
 		{ "casse_vase", 47.f, 112.f, false, { 0.9f, 0.55f, 0.36f } },
 		{ "casse_urne", 44.f, 112.f, false, { 0.66f, 0.78f, 0.86f } },
+		{ "distillerie_porte", 95.f, 255.f, true, { 0.8f, 0.62f, 0.5f }, 1.f, 3 },
 	};
-	constexpr float Scale = 1.25f; // du modèle : la salle se voit de loin (R et H en tiennent compte)
+	constexpr float HitGap = 0.25f; // deux dégâts plus rapprochés ne font qu'un coup sur ce qui en demande plusieurs
 	inline const FModel& Of(int Kind) { return Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }
 
 	constexpr int DefaultCoins = 2;     // par objet, pour chaque héros

@@ -29,6 +29,10 @@ namespace ArcVillage
 	enum EStep { StepArrive, StepFree, StepTrain, StepBoard }; // embuscade ; bâtiments au choix ; train à quai, dernier guet-apens ; on embarque
 
 	// ----- Mesures -----
+	/** LE NOM DU VILLAGE, le seul endroit où le changer. Affiché en arrivant ; la pancarte de l'entrée le lit aussi (Art/source/village.py, à réexporter : entree). */
+	constexpr const char* TownName = "Chicout Town";
+	constexpr float GateX = -4160.f, GateHalf = 640.f; // le portail de l'entrée : ses deux poteaux
+	constexpr float GateLow = 510.f, GateHigh = 790.f; // sa pancarte, du bas au haut
 	constexpr float Wide = 1100.f;        // demi-largeur de la rue
 	constexpr float South = -4200.f;      // l'entrée du village
 	constexpr float Square = 2300.f;      // la rue s'ouvre sur la place de la gare
@@ -693,6 +697,8 @@ namespace ArcVillage
 			Station();
 			Rails();
 			Land();
+			// le portail lui-même est posé par UArcVillage : il s'aplatit quand il cache un héros
+			for (int s = -1; s <= 1; s += 2) Post(GateX, s * GateHalf, 34, 700);
 			StreetProps();
 			Secret();
 			M.Exit = M.Loot = M.Chest = M.Boss = M.Pool = { BoardX, BoardY };

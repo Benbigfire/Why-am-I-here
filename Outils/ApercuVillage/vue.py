@@ -81,6 +81,7 @@ else:
     except ImportError: pass
     hx, hy = float(A[2]), float(A[3])
     if hx == 0 and 0 < hy < 6: g = J['portes'][S - 1]; hx, hy = g[0] - 60, math.copysign(2150, g[1])
+    if os.environ.get('VUE_PLAN') and S == 0: hx, hy = -3780, 0
     if os.environ.get('VUE_PLAN') and S: hx, hy = J['portes'][S - 1][0] + 50, math.copysign(1300 + 250, J['portes'][S - 1][1])  # à l'arrivée, juste devant la porte
     q = random.Random(3); heros = ['guerrier', 'mage', 'clerc', 'archer']
     for k, n in enumerate(heros): pose(n, hx - 90 * (k // 2), hy + 170 * (k % 2) - 85, 0, 0 if S == 0 else 90 + 60 * k)

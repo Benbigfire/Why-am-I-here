@@ -94,6 +94,23 @@ def saloon():
     for s in(-1,1): e=empty('b',b,(4.35+.13*s,-.45,1.35),(70,0,s*8)); cyl((0,0,0),.09,.1,.55,mat('#4a3040',.85),e,seg=10); box((0,-.05,.62),(.17,.34,.15),leath(),e,bevel=.04)
     for x in(-1.6,1.6): lanterne(b,(x,-.35,2.55),1.1,0)
     return r
+def nom_village():
+    """le nom est écrit une seule fois, dans ArcVillageCore.h (TownName)"""
+    import re,os; s=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../Source/Arcanes/ArcVillageCore.h'),encoding='utf-8').read(); return re.search(r'TownName = "([^"]+)"',s)[1]
+def entree():
+    """le portail au bout de la rue : deux gros poteaux, une poutre, et la pancarte avec le nom du village"""
+    r=base('entree'); b=r.body; c='#7a5238'; L=6.4
+    for s in(-1,1):
+        cyl((s*L,0,0),.25,.2,7.6,mat(teinte(c,.8),.9),b,seg=10); cyl((s*L,0,0),.46,.4,.5,mat('#8d8478',.9),b,seg=10)
+        for z in(1.6,4.9): torus((s*L,0,z),.24,.05,mat('#c9a56b',.9),b)
+        pl(b,(s*(L-.8),0,6.55),(2.,.16,.2),teinte(c,.75),rot=(0,s*42,0))
+    pl(b,(0,0,7.2),(2*L+1.7,.34,.36),c,n=5); pl(b,(0,0,7.5),(2*L+.6,.24,.2),teinte(c,.8),n=5)
+    for x in(-3.3,3.3): cyl((x,-.05,6.7),.04,.04,.5,fonte(),b,seg=8)
+    panneau_nom(b,nom_village().upper(),8.2,5.95,1.7,'#e2cd9c','#4a2230')
+    # le crâne de vache a gardé son chapeau
+    e=empty('crane',b,(0,-.2,7.95)); os_=mat('#efe4cc',.8); sph((0,-.1,0),(.42,.34,.4),os_,e,seg=16); sph((0,-.32,-.36),(.25,.24,.26),os_,e,seg=14)
+    for s in(-1,1): sph((s*.19,-.38,.03),(.1,.07,.12),mat(SOMBRE),e,seg=10); tube([(s*.36,0,.12),(s*.85,0,.2),(s*1.1,0,.62)],.09,mat('#d8c39a',.8),e)
+    lathe([(.0005,.44),(.24,.42),(.29,.12),(.33,.04),(.66,.0),(.66,-.03),(.0005,-.03)],mat('#8a3b34',.9),e,loc=(.05,0,.36),seg=20); return r
 def battant():
     """un battant de saloon : son gond est à x=0, il s'étend vers +X"""
     r=base('battant'); b=r.body; c='#7d5a3a'; W=.8
@@ -526,7 +543,7 @@ def rayon():
             x+=w+q.uniform(.03,.12)
     # tout en haut : le dernier chapeau du chef, bien trop grand
     lathe([(.0005,.38),(.2,.36),(.24,.1),(.27,.03),(.52,.0),(.52,-.02),(.0005,-.02)],mat('#5a4436',.9),b,loc=(1.2,-.3,2.4),seg=20); return r
-OBJ={'saloon':(saloon,9000),'battant':(battant,500),'sherif':(sherif,8000),'pompes':(pompes,8000),'banque':(banque,8500),'magasin':(magasin,8500),'hotel':(hotel,8500),'barbier':(barbier,6500),'maison':(maison,6000),'ecurie':(ecurie,7500),'eglise':(eglise,7500),'gare':(gare,9000),'grande_gare':(grande_gare,9000),'voiture_express':(voiture_express,5000),'marchepied':(marchepied,900),'semaphore':(semaphore,900),
+OBJ={'entree':(entree,3200),'saloon':(saloon,9000),'battant':(battant,500),'sherif':(sherif,8000),'pompes':(pompes,8000),'banque':(banque,8500),'magasin':(magasin,8500),'hotel':(hotel,8500),'barbier':(barbier,6500),'maison':(maison,6000),'ecurie':(ecurie,7500),'eglise':(eglise,7500),'gare':(gare,9000),'grande_gare':(grande_gare,9000),'voiture_express':(voiture_express,5000),'marchepied':(marchepied,900),'semaphore':(semaphore,900),
  'rue':(rue,5500),'place':(place,2000),'desert':(desert,1000),'trottoir':(trottoir,350),'palissade':(palissade,300),'quai':(quai,420),'abreuvoir':(abreuvoir,1500),'attache':(attache,700),'tonneau':(tonneau,900),'caisses':(caisses,900),'foin':(foin,1200),'chariot':(chariot,3500),'bagages':(bagages,1800),'chateau_eau':(chateau_eau,3500),'fanal':(fanal,1200),
  'parquet':(parquet,560),'applique':(applique,700),'comptoir':(comptoir,1100),'etagere':(etagere,3000),'tabouret':(tabouret,600),'table_1':(lambda:table(1),2600),'table_2':(lambda:table(2),2400),'piano':(piano,2600),'ratelier':(ratelier,2200),'lustre':(lustre,1500),
  'bureau':(bureau,2600),'avis':(avis,3200),'poele':(poele,1500),'cercueil':(cercueil,700),'cercueil_ouvert':(lambda:cercueil(True),1100),'treteaux':(treteaux,1100),'couronne':(couronne,2200),'guichet':(guichet,1800),'or':(sacs,1500),'rayon':(rayon,3500)}

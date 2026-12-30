@@ -1619,6 +1619,7 @@
 { TEXT("western_boule"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_bouteille"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_verre"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("western_entree"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("pistolero"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("pistolero"), TEXT("banane"), TEXT("corps"), FVector(49.29, 35.11, 55.36) },
 { TEXT("pistolero"), TEXT("revolver_etui"), TEXT("corps"), FVector(-57.39, 18.91, 43.89) },

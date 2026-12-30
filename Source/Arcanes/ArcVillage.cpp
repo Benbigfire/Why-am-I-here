@@ -2,6 +2,7 @@
 #include "ArcAbilities.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
+#include "ArcCine.h"
 #include "ArcDeck.h"
 #include "ArcFx.h"
 #include "ArcGameState.h"
@@ -10,10 +11,12 @@
 #include "ArcTrainCore.h"
 #include "ArcTypes.h"
 #include "ArcVillageCore.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -40,6 +43,7 @@ UArcVillage* UArcVillage::Build(AActor* Arena, int32 Seed)
 	V->BuildTrain();
 	V->BuildDoor();
 	V->BuildWind(Seed);
+	V->BuildGate();
 	return V;
 }
 
@@ -226,6 +230,40 @@ void UArcVillage::MoveWind(float Dt)
 	Bird->SetRelativeRotation(FRotator(12.f, FMath::RadiansToDegrees(FMath::Atan2(450.f * FMath::Cos(K * 0.9f), 420.f + 180.f * K)), 18.f * FMath::Sin(K * 9.f)));
 }
 
+// ------------------------------------------------------------------------------------------------
+// Le portail de l'entrée
+// ------------------------------------------------------------------------------------------------
+
+void UArcVillage::BuildGate()
+{
+	Entry = Hook(this, FVector(ArcVillage::GateX, 0.f, 0.f), 180.f);
+	if (UArcModel* M = UArcModel::Build(GetOwner(), Entry, TEXT("western_entree"))) Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
+}
+
+void UArcVillage::MoveGate(float Dt)
+{
+	if (!Entry) return;
+	bool bHides = false;
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC && PC->PlayerCameraManager && !AArcCine::IsPlaying(GetWorld()))
+	{
+		const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It && !bHides; ++It)
+		{
+			if (It->IsDead()) continue;
+			const FVector At = It->GetActorLocation();
+			const double K = (ArcVillage::GateX - Eye.X) / FMath::Max(1.0, At.X - Eye.X);
+			if (K <= 0.0 || K >= 1.0) continue; // le portail n'est pas entre lui et la caméra
+			const double Y = FMath::Lerp(Eye.Y, At.Y, K), Z = FMath::Lerp(Eye.Z, At.Z, K);
+			bHides = FMath::Abs(Y) < 480.0 && Z > ArcVillage::GateLow - 90.0 && Z < ArcVillage::GateHigh + 60.0;
+		}
+	}
+	const float Want = bHides ? 1.f : 0.f;
+	if (Flat == Want) return;
+	Flat = FMath::FInterpConstantTo(Flat, Want, Dt, 4.f);
+	Entry->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Lerp(1.f, 0.02f, FMath::SmoothStep(0.f, 1.f, Flat))));
+}
+
 void UArcVillage::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -234,6 +272,7 @@ void UArcVillage::TickComponent(float DeltaTime, ELevelTick TickType, FActorComp
 	if (AArcArena::LockedRoom() > 0) return; // dans un bâtiment, on ne voit pas la rue
 	MoveDoor(DeltaTime);
 	MoveWind(DeltaTime);
+	MoveGate(DeltaTime);
 }
 
 // ------------------------------------------------------------------------------------------------

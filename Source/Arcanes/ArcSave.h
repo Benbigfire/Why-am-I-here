@@ -65,6 +65,8 @@ struct FArcForged
 
 	UPROPERTY() FName Form; // epee, pioche...
 	UPROPERTY() TArray<FArcForgedPiece> Pieces;
+	/** Une vraie arme, trouvée : sa forme suffit, Pieces est vide. */
+	UPROPERTY() bool bFound = false;
 };
 
 USTRUCT()
@@ -98,6 +100,8 @@ struct FArcSavedRun
 	// ----- Ses armes fabriquées (ArcForge.h) -----
 	UPROPERTY() TArray<FArcForged> Forged;
 	UPROPERTY() int32 ForgedInHand = INDEX_NONE;
+	/** Les vraies armes déjà prises dans les bâtiments, par leur forme : elles n'y sont plus. */
+	UPROPERTY() TArray<FName> FoundArms;
 
 	// ----- Son score -----
 	UPROPERTY() float Damage = 0.f;

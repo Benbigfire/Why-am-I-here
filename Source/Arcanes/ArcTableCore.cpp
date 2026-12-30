@@ -309,7 +309,7 @@ namespace ArcTable
 
 	void Hold(FPieces& Ps)
 	{
-		if (Ps.empty()) return;
+		if (Ps.empty() || IsReal(Ps)) return;
 		if (Ps[0].K == Paume)
 		{
 			Ps[0].E = std::min(2.3, 1 + .24 * Cost(Ps));
@@ -361,7 +361,7 @@ namespace ArcTable
 			Lump(Boule, 1, Bleue, -2.1, 3.55, 0), Lump(Boule, 0, Jaune, -.9, 3.4, 0), Beam(1.3, 4.1, 2.4, .42, 0), Lump(Boudin, 2, Orange, 1.3, 5.4, Flat) };
 	}
 
-	double Balls(const FPiece& P) { return IsBase(P) || P.K == Doigt ? 0 : P.K == Trait ? P.Flat * (P.bFull ? P.Thin : 1) / BallArea : Costs[std::min<int>(P.T, 2)]; }
+	double Balls(const FPiece& P) { return P.Found || IsBase(P) || P.K == Doigt ? 0 : P.K == Trait ? P.Flat * (P.bFull ? P.Thin : 1) / BallArea : Costs[std::min<int>(P.T, 2)]; }
 	std::array<int, NumClay> Clay(const FPieces& Ps)
 	{
 		double Sum[NumClay] = {};
@@ -417,6 +417,7 @@ namespace ArcTable
 	std::string NiceName(int F, const FPieces& Raw)
 	{
 		if (F < 0 || F >= NumForms) return "";
+		if (IsReal(Raw)) return RealName(F);
 		const FPieces Ps = Grip(Raw, F);
 		if (IsDrawn(Ps))
 		{
@@ -633,6 +634,7 @@ namespace ArcTable
 	{
 		FGuess G;
 		if (Ps.empty()) return G;
+		if (IsReal(Ps)) { G.Form = Ps[0].Found - 1; G.All = { { G.Form, 0. } }; return G; }
 		if (Ps[0].K == Paume) { G.Form = Poings; G.All = { { Poings, 0. } }; return G; }
 		if (Ps.size() < 2) return G;
 		double Big = 0, Thin = 0;
@@ -691,7 +693,7 @@ namespace ArcTable
 	// Les chiffres
 	// ------------------------------------------------------------------------------------------------
 
-	int Level(const FPieces& Ps) { const int N = Cost(Ps); return N < 4 ? 1 : N < 8 ? 2 : 3; }
+	int Level(const FPieces& Ps) { if (IsReal(Ps)) return 2; const int N = Cost(Ps); return N < 4 ? 1 : N < 8 ? 2 : 3; }
 
 	FStats Stats(const FPieces& Raw, int Form, const std::string& Class)
 	{
@@ -816,6 +818,7 @@ namespace ArcTable
 
 	FMesh Melt(const FPieces& Raw, double Step, double Force)
 	{
+		if (IsReal(Raw)) return RealMesh(Raw[0].Found - 1);
 		FMesh M;
 		const FPieces Ps = Spread(Raw);
 		const size_t N = Ps.size();

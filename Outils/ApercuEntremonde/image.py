@@ -39,7 +39,7 @@ rien = mat('#000000', 1.)
 if TUNNEL:
     def paroi(u, v):
         a = 2 * math.pi * u; d = v ** 1.5 * 95 - 6; q = 6.8 + .8 * math.sin(d * .22 + a); k = min(1, max(0, d / 20))
-        return ici((d * 100, (q * math.cos(a) + 3.2 * math.sin(d * .045) * k) * 100, 1000 + (q * math.sin(a) + 2 * math.sin(d * .06) * k) * 100))
+        return ici((d * 100, (q * math.cos(a) + .9 * math.sin(d * .045) * k) * 100, 1000 + (q * math.sin(a) + .6 * math.sin(d * .06) * k) * 100))
     numero(nappe(paroi, rien, 84, 150), MUR); numero(boule(ici(J['nuit']), 9., rien, seg=64), NUIT)
 if RIVIERE:
     numero(boite((0, 0, -.65), (228, 228, .1), rien, biseau=0), EAU)
@@ -55,7 +55,9 @@ if PAGE:
         g = taille / max(max(o.dimensions) for o in m); r.scale = (g * large, g * large, g * haut); r.rotation_euler = (math.radians(p), math.radians(q), math.radians(turn))
         for o in m: numero(o, BLANC)
 on, X, Y, Z, e, tour_t = J['trou']
-if on: modele('entre_trou', (X, Y, Z), 90 - tour_t, e, doux=0); lampe(ici((X, Y, Z + 900)), ici((0, 0, 0)), 22000, 6., '#fff0d0')
+if on:
+    r = modele('entre_trou', (X, Y, Z), 90 - tour_t, e, doux=0)['racine']; r.rotation_euler = (Vector((0, 0, 1)).rotation_difference(ici((.601, -.214, .770)).normalized()).to_matrix() @ r.rotation_euler.to_matrix()).to_euler()
+    lampe(ici((X, Y, Z + 900)), ici((0, 0, 0)), 22000, 6., '#fff0d0')
 on, X, Y, Z, tour_p = J['pot']
 if on: modele('entre_pot', (X, Y, Z), -tour_p, doux=0)
 for X, Y, Z, rx, rz, *rgb in J['etoiles']: numero(boule(ici((X, Y, Z)), rx / 100, rien, seg=10), ETOILE)
@@ -82,7 +84,7 @@ def peindre(d):
         C[..., :3] = np.where(masque, np.asarray(coul), C[..., :3]); Al[..., :3] = np.where(masque, 0, Al[..., :3])
     ciel = lambda a, b, part, f_: E.executer(dict(P=v(P), Couleur=v(lin(a)), Couleur2=v(lin(b)), Part=part, Force=f_), 'entre_ciel.hlsl')
     if TUNNEL:
-        D = P[..., :1] / 100; k = np.clip(D / 20, 0, 1); a = np.arctan2(P[..., 2:] / 100 - 10 - 2 * np.sin(D * .06) * k, P[..., 1:2] / 100 - 3.2 * np.sin(D * .045) * k)
+        D = P[..., :1] / 100; k = np.clip(D / 20, 0, 1); a = np.arctan2(P[..., 2:] / 100 - 10 - .6 * np.sin(D * .06) * k, P[..., 1:2] / 100 - .9 * np.sin(D * .045) * k)
         U = np.concatenate([(a / 6.2832) % 1, np.clip((D + 6) / 95, 0, 1) ** (1 / 1.5)], -1)
         pose_(n == MUR, E.executer(dict(U=v(U), Temps=J['horloge'], Force=force), 'entre_spirale.hlsl')); pose_(n == NUIT, np.array(lin('#15123c')))
     if RIVIERE: pose_(n == EAU, E.executer(dict(P=v(P), Temps=J['horloge'], Force=force * J['lumiere']), 'entre_nuit.hlsl')); pose_(loin_, ciel('#15123c', '#15123c', 0., force))

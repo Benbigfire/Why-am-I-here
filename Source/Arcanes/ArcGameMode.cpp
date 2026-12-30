@@ -718,7 +718,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	bWestDirty = bWestTell = false;
 	bByTrail = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
-	const bool bBetween = From && From->Place == AArcEntremonde::Place(); // le passage recommence aux vagues, dès la prochaine image (Tick)
+	const bool bBetween = From && From->Place == AArcEntremonde::Place(); // le passage recommence à la spirale, dès la prochaine image (Tick)
 	if (From) TrainReturn = From->Floor;
 	ClearTrain();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();

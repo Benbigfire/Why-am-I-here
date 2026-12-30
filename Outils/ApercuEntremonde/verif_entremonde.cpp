@@ -41,7 +41,7 @@ static void Json(EStep S, float T)
 	const FVec N = NightBall(T), From = S == EStep::Lift ? Spot : FVec();
 	std::printf("{\"moment\":\"%s\",\"t\":%g,\"horloge\":%g,\"oeil\":[%g,%g,%g],\"vise\":[%g,%g,%g],\"roulis\":%g,\"fov\":%g,\"yeux\":%g,\"voile\":[%d,%d,%d,%g],", Name(S), T, C, V.Eye.X, V.Eye.Y, V.Eye.Z, V.Look.X, V.Look.Y, V.Look.Z, V.Roll, V.Fov, Eyes(S, T), W.C.R, W.C.G, W.C.B, W.A);
 	std::printf("\"monde\":%d,\"base\":[%g,%g,%g],\"flotte\":%g,\"leve\":%g,\"nuit\":[%g,%g,%g],\"rayon\":%g,\"ciel\":%g,\"spot\":[%g,%g],", int(In), From.X, From.Y, From.Z, Floating(S, T), Raised(S, T), N.X, N.Y, N.Z, WaveRadius(S, T), SkyWave(S, T), Spot.X, Spot.Y);
-	std::printf("\"heros\":[%g,%g,%g,%g,%g,%g,%g],\"trou\":[%d,%g,%g,%g,%g,%g],\"pot\":[%d,%g,%g,%g,%g],\"lumiere\":%g,\"decor\":[", B.Off.X, B.Off.Y, B.Off.Z, B.Yaw, B.Pitch, B.Roll, B.Lying, int(M.bShown), M.Place.X, M.Place.Y, M.Place.Z, M.Scale, M.Turn, int(P.bShown), P.Place.X, P.Place.Y, P.Place.Z, P.Turn, Light(S, T));
+	std::printf("\"heros\":[%g,%g,%g,%g,%g,%g,%g],\"trou\":[%d,%g,%g,%g,%g,%g],\"pot\":[%d,%g,%g,%g,%g],\"lumiere\":%g,\"decor\":[", B.Off.X, B.Off.Y, B.Off.Z, B.Yaw, B.Pitch, B.Roll, B.Lying, int(M.bShown), M.Place.X, M.Place.Y, M.Place.Z, M.Scale, M.Turn, int(P.bShown), P.Place.X, P.Place.Y, P.Place.Z, P.Turn, Light(S));
 	for (int I = 0; In == EWorld::Page && I < PropCount; ++I)
 	{
 		const FPropPose Q = PropPose(I, S == EStep::Lift ? T : -100, C);
@@ -95,7 +95,7 @@ int main(int N, char** A)
 		const bool Hidden = (Eyes(S, Length(S)) < 0.05f || Veil(S, Length(S)).A > 0.95f) && (Eyes(Z, 0) < 0.05f || Veil(Z, 0).A > 0.95f);
 		Check(Hidden || Len(Less(View(S, Length(S), false).Eye, View(Z, 0, false).Eye)) < 5, "coupure visible apres", Name(S));
 	}
-	for (EStep S : { EStep::Wake, EStep::Sleep, EStep::Rise, EStep::Lift }) Check(Len(Less(View(S, S == EStep::Sleep || S == EStep::Lift ? 0 : Length(S), false).Eye, GameView().Eye)) < 5, "ne rejoint pas la vue de jeu", Name(S));
+	for (EStep S : { EStep::Rise, EStep::Lift }) Check(Len(Less(View(S, S == EStep::Lift ? 0 : Length(S), false).Eye, GameView().Eye)) < 5, "ne rejoint pas la vue de jeu", Name(S));
 	// aspiré : il va vers le milieu, sans jamais grossir à l'écran, dans la tour puis dans le tube
 	for (EStep S : { EStep::Aspire, EStep::Waves })
 	{
@@ -137,7 +137,48 @@ int main(int N, char** A)
 		const FVec P = PickPlace(I); Check(std::hypot(P.X, P.Y) < IslandR - 60, "boule hors du plateau"); Check(std::hypot(P.X - TablePlace.X, P.Y - TablePlace.Y) > 130, "boule sous la table");
 		Check(std::hypot(P.X, P.Y) > 250, "boule sous le heros"); for (int J = 0; J < I; ++J) { const FVec O = PickPlace(J); Check(std::hypot(P.X - O.X, P.Y - O.Y) > 150, "boules trop proches"); }
 	}
-	for (int I = 0; I < Dreams; ++I) { FBall P = Dream(I, 0.41f); for (float T = 0.41f; T < 16.9f; T += 1 / 60.f) { const FBall B = Dream(I, T); Check(Len(Less(B.P, P.P)) < 60, "une boule du reve saute", "", T); Check(B.P.Z > 60, "boule du reve trop basse", "", T); P = B; } }
+	for (int I = 0; I < Dreams; ++I) { FBall P = Dream(I, 1.81f); for (float T = 1.81f; T < 18.3f; T += 1 / 60.f) { const FBall B = Dream(I, T); Check(Len(Less(B.P, P.P)) < 60, "une boule du reve saute", "", T); Check(B.P.Z > 60, "boule du reve trop basse", "", T); P = B; } }
+	// uni : une seule fois couché, puis debout ; rien ne lui reprend la main avant l'arme ; paupières et voiles s'ouvrent et se ferment une seule fois, sans clignement ni éclair
+	{
+		int Beds = 0, Blinks = 0; float Lie = 0, Shut = 0, Slope = 0; bool Dark = false; const char* Where = "";
+		for (int K = 0; K < int(EStep::Done); ++K)
+		{
+			const EStep S = EStep(K); const float L = Length(S) > 0 ? Length(S) : 1;
+			for (float T = 0; T < L; T += 1 / 60.f)
+			{
+				const float Down = Body(S, T).Lying, Hide = std::max(1 - Eyes(S, T), Veil(S, T).A), Step = std::abs(Hide - Shut);
+				if (Down > 0.5f && Lie <= 0.5f) ++Beds;
+				if (Step > Slope) { Slope = Step; Where = Name(S); }
+				if (Hide > 0.95f && !Dark) { Dark = true; ++Blinks; } else if (Hide < 0.05f) Dark = false;
+				Check(!Dark || Hide > 0.02f, "eclair", Name(S), T); Check(!Playable(S) || (Down == 0 && Hide == 0), "le joueur commande couche ou sans voir", Name(S), T);
+				Lie = Down; Shut = Hide;
+			}
+		}
+		std::printf("uni : couche %d fois, image couverte %d fois, au plus %.3f par image (%s)\n", Beds, Blinks, Slope, Where);
+		Check(Beds == 1, "couche plus d'une fois"); Check(Blinks == 5, "une couverture de trop", "", float(Blinks)); Check(Slope < 0.05f, "un voile ou des paupieres brusques", Where, Slope);
+	}
+	// le même déroulement que Tick, avec des images très longues à chaque changement de lieu et un moment passé n'importe quand : jamais d'éclair
+	for (int Try = 0; Try < 400; ++Try)
+	{
+		const int Skip = Try ? int(Rnd(Try) * 9) : -1; const float When = Rnd(Try + 1000) * (Skip >= 0 ? std::max(1.f, Length(EStep(Skip))) : 1);
+		FCover O; int Fresh = 3; float T = 0; bool bSkip = false; int K = 0; O.Move(EStep(0), 0, 0, false);
+		for (int Frame = 0; K < int(EStep::Done) && Frame < 9000; ++Frame)
+		{
+			const EStep S = EStep(K); const FCover P = O; const float Dt = Fresh == 3 && K ? 0.2f + Rnd(Try * 7 + K) : 1 / 60.f; const bool bFresh = Fresh > 0; if (bFresh) --Fresh;
+			if (K == Skip && T > When && !Playable(S)) bSkip = true;
+			const float Shut = 1 - Eyes(S, T);
+			T += bFresh ? std::min(Dt, 1 / 30.f) : Dt * (bSkip && Rushed(S) ? 4 : 1); O.Move(S, T, Dt, bSkip);
+			if (bSkip && !Rushed(S) && O.Full()) T = std::max(T, Length(S) - 0.001f);
+			if (Shut < 0.98f) { Check(std::abs(O.A - P.A) < 0.09f, "le voile saute", Name(S), T); if (P.A > 0.03f) Check(std::abs(O.R - P.R) + std::abs(O.G - P.G) + std::abs(O.B - P.B) < 300, "le voile change de couleur d'un coup", Name(S), T); }
+			if (T < (Length(S) > 0 ? Length(S) : 1)) continue;
+			const bool bCut = !Playable(S) && !Playable(EStep(K + 1)); if (K + 1 == int(EStep::Done)) break;
+			if (bCut) Check(1 - Eyes(S, T) > 0.95f || O.A > 0.95f, "coupure visible", Name(S), T);
+			const FCover Q = O; ++K; T = 0; bSkip = false; Fresh = Playable(EStep(K)) || EStep(K) == EStep::Lift ? 0 : 3; O.Move(EStep(K), 0, 0, false);
+			if (Q.A > 0.03f && Eyes(EStep(K), 0) > 0.02f) Check(std::abs(O.A - Q.A) < 0.09f && std::abs(O.R - Q.R) < 20, "eclair au changement", Name(EStep(K)), O.A - Q.A);
+		}
+		Check(K == int(EStep::Fall), "le passage ne finit pas");
+	}
+	for (const FProp& O : Props) if (O.bBorn) Check(std::hypot(Spot.X + O.Ahead * 100 - TablePlace.X, Spot.Y + O.Side * 100 - TablePlace.Y) > 175 + O.Size * 50, "un decor sortirait du sol sous lui", O.Model);
 	// la musique tombe juste
 	Check(std::abs(MusicAt(EStep::Lift, MusicFirstColor) - MusicFirstColor) < 0.01f && std::abs(MusicAt(EStep::Fall, LandAt) - MusicBoom) < 0.01f, "la musique ne tombe pas juste");
 	std::printf(Bad ? "%d ERREURS\n" : "TOUT EST BON\n", Bad); return Bad ? 1 : 0;

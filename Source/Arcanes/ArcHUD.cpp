@@ -686,11 +686,7 @@ void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 {
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
 	FloorFade = 0.f; // les voiles et les paupières font déjà le passage : pas de noir en plus quand il arrive au désert
-	if (const ArcEntremonde::FVeil V = E.GetVeil(); V.A > 0.f)
-	{
-		FLinearColor C(FColor(V.C.R, V.C.G, V.C.B)); C.A = V.A;
-		DrawRect(C, 0, 0, W, H);
-	}
+	if (const FLinearColor Veil = E.GetVeil(); Veil.A > 0.f) DrawRect(Veil, 0, 0, W, H);
 	const bool bPage = ArcEntremonde::World(E.GetStep()) == ArcEntremonde::EWorld::Page; // sur le blanc, de l'encre
 	const FLinearColor Ink = bPage ? FLinearColor(0.03f, 0.02f, 0.05f) : Parchment;
 

@@ -87,44 +87,39 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 			return;
 		}
 		Shot = 0;
+		Check(UArcSave::Read(Kept) && Kept.Place == AArcEntremonde::Place() && Kept.Floor == 1 && Kept.Awake == 0, TEXT("le passage est sauvegarde"));
 		if (E) E->Skip();
-		Next(3.6);
+		Next(2.2);
 		break;
 	case 5:
-		Check(At(EStep::Wake) && Seen(), TEXT("il se reveille"));
-		Photo(TEXT("3_reveil"));
-		Check(UArcSave::Read(Kept) && Kept.Place == AArcEntremonde::Place() && Kept.Floor == 1 && Kept.Awake == 0, TEXT("le passage est sauvegarde"));
-		Next(3.0); // le réveil dure six secondes
+		// il s'endort en flottant et reve couche : le joueur ne commande pas encore
+		Check(At(EStep::Dream) && AArcEntremonde::IsWatching(W) && Seen(), TEXT("couche sur le galet, le joueur ne commande pas"));
+		Photo(TEXT("4_couche"));
+		Next(2.0);
 		break;
-	case 6:
-		Check(At(EStep::Walk) && !AArcEntremonde::IsWatching(W) && FMath::Abs(H->GetFeetZ()) < 20.f, TEXT("il est debout, le joueur commande"));
-		Photo(TEXT("4_marche"));
-		Next(13.0); // sans bouger, il se rendort quand meme
-		break;
-	case 7:
-		Check(At(EStep::Sleep) || At(EStep::Dream), TEXT("il se rendort"));
-		if (At(EStep::Sleep) && Shot == 0 && E->GetEyes() > 0.6f) { Until = FPlatformTime::Seconds() + 0.02; return; }
-		if (At(EStep::Sleep) && Shot == 0) { Photo(TEXT("4_paupieres")); Shot = 1; Until = FPlatformTime::Seconds() + 0.3; return; }
-		Shot = 0;
-		if (At(EStep::Sleep)) E->Skip();
-		Next(2.6);
-		break;
+	case 6: Next(0.02); break;
+	case 7: Next(0.02); break;
 	case 8:
 		Check(At(EStep::Dream) && Seen(), TEXT("le reve"));
 		Photo(TEXT("5_reve_vase"));
-		Next(8.5);
+		Next(9.0);
 		break;
 	case 9:
 		Photo(TEXT("5_reve_pont"));
-		Next(4.5);
+		Next(4.2);
 		break;
 	case 10:
 		Photo(TEXT("5_reve_arme"));
 		Next(0.5);
 		break;
 	case 11:
-		if (E) E->Skip();
-		Next(4.4);
+		// les paupieres a mi-course, puis il se leve : une seule fois
+		if (At(EStep::Dream) && E->GetEyes() > 0.6f) { Until = FPlatformTime::Seconds() + 0.02; return; }
+		if (Shot == 0) { Photo(TEXT("5_paupieres")); Shot = 1; Until = FPlatformTime::Seconds() + 2.4; return; }
+		if (Shot == 1) { Check(At(EStep::Rise) && AArcEntremonde::IsWatching(W) && Seen(), TEXT("il se leve")); Photo(TEXT("6_lever")); Shot = 2; Until = FPlatformTime::Seconds() + 3.0; return; }
+		Shot = 0;
+		Check(At(EStep::Gather) && !AArcEntremonde::IsWatching(W) && FMath::Abs(H->GetFeetZ()) < 20.f, TEXT("il est debout, le joueur commande"));
+		Next(0.1);
 		break;
 	case 12:
 		Check(At(EStep::Gather), TEXT("la pate est la"));

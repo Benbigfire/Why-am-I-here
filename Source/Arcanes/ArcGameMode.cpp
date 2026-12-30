@@ -1,6 +1,7 @@
 #include "ArcGameMode.h"
 #include "ArcJeuCore.h"
 #include "ArcGameState.h"
+#include "ArcQuetes.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
 #include "ArcNecro.h"
@@ -656,6 +657,7 @@ bool AArcGameMode::StoreRun(bool bTell)
 	if (bWest) Run.Place = FName(ANSI_TO_TCHAR(ArcOuest::Ids[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)]));
 	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() + Q.Clay.Num() > 0) Run.Quarters.Add(Q);
 	Run.Heard = Heard;
+	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->StoreTo(Run);
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
 	const bool bDone = UArcSave::Write(Run);
@@ -681,6 +683,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	ClearOuest();
 	WestKept = From ? From->Quarters : TArray<FArcSavedQuarter>();
 	Heard = From ? From->Heard : TArray<FName>();
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
 	bWestDirty = bWestTell = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
 	if (From) TrainReturn = From->Floor;
@@ -1045,8 +1048,18 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		// pour réentendre les textes qu'on vient d'écrire
 		Heard.Reset();
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(nullptr);
 		bWestDirty |= AArcArena::IsOuest();
-		if (G) G->MulticastFeed(TEXT("Dialogues : tout est à réentendre"), FLinearColor::Yellow);
+		if (G) G->MulticastFeed(TEXT("Dialogues et quêtes : tout est à refaire"), FLinearColor::Yellow);
+	}
+	else if (Cmd == TEXT("signal"))
+	{
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(FName(*Arg));
+	}
+	else if (Cmd == TEXT("fabriquer"))
+	{
+		// comme si la table venait de finir cet objet
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Made(FName(Arg.IsEmpty() ? TEXT("pioche") : *Arg));
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{

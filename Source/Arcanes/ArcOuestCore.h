@@ -90,6 +90,8 @@ namespace ArcOuest
 		void Crate(int Id, float X, float Y, int Kind, float Yaw = 180.f) { M.Stashes.push_back({ Id, Q, { X, Y }, Yaw, Kind }); }
 		void Foes(int Id, float X, float Y, int Revolvers, int Rifles, int Bombers, int Bones) { M.Camps.push_back({ Id, Q, { X, Y }, Revolvers, Rifles, Bombers, Bones }); M.Spawns.push_back({ X, Y }); }
 		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw) { M.Folks.push_back({ Id, Model, Q, { X, Y }, Yaw }); Post(X, Y, 42, 175); }
+		/** Un endroit nommé, pour les quêtes : dégagé sur deux mètres, on y pose un objet, quelqu'un ou des ennemis. Id : jamais changé. */
+		void Lieu(const char* Id, const char* Name, float X, float Y) { M.Lieux.push_back({ Id, Name, Q, { X, Y } }); }
 		void Lamp(float X, float Y, float Yaw) { Solid("western_fanal", X, Y, Yaw, 25, 110); M.Quarters[Q].Lamps.push_back({ X, Y, 230.f }); }
 
 		void Tiles(const FRect& B, float Long)
@@ -211,6 +213,7 @@ namespace ArcOuest
 			Crate(5, -1560, -6500, 0); Crate(6, -1560, -8000, 1); Crate(7, -4600, -7900, 0, 90); Crate(8, -7950, -7950, 0); Crate(9, -7950, -1500, 1); Crate(10, -3260, -3180, 0);
 			Foes(1, -6700, -7000, 3, 1, 0, 0);
 			Foes(2, -2500, -6900, 2, 2, 0, 0);
+			Lieu("grand_place", "La grand-place", -5000, -3700); Lieu("chateau_eau", "Le château d'eau", -4700, -4650); Lieu("enclos", "L'enclos", -6050, -2300); Lieu("ruelle", "Le coin de l'église", -4300, -7200);
 			Folk("barman", "citoyen_barman", -4500, -3000, 180); Folk("sherif", "sherif", -4150, -4150, 160);
 		}
 
@@ -235,6 +238,7 @@ namespace ArcOuest
 			const float Rads[] = { 55, 55, 62, 85, 110 }, Highs[] = { 340, 400, 100, 70, 110 };
 			for (const FBit& T : Bits) Solid(Names[T.Kind], T.X, T.Y, R(0, 360), Rads[T.Kind] * T.Big, T.Kind == 4 && T.Big > 1.45f ? 170.f : Highs[T.Kind] * std::min(T.Big, 1.05f), T.Big);
 
+			Lieu("desert", "Le désert", 2100, 200); Lieu("carcasse", "La grande carcasse", 4600, 950); Lieu("eolienne", "L'éolienne", 6850, -2850); Lieu("rochers", "Les gros rochers", 6900, 1400);
 			Crate(1, 7950, -3200, 0); Crate(2, 7950, 3200, 0); Crate(3, 6950, -2450, 1); Crate(4, 5450, 2950, 0, 160); Crate(5, 5900, -1200, 1);
 			Crate(6, 4350, -3000, 0); Crate(7, 7950, 200, 1); Crate(8, 2900, 3150, 0);
 			Foes(1, 6600, -2050, 0, 0, 0, 5);
@@ -277,6 +281,7 @@ namespace ArcOuest
 			Crate(6, -2450, 6680, 0); Crate(7, -2600, 6700, 1); Crate(8, -4300, 5170, 1); Crate(9, -7050, 5180, 0);
 			Foes(1, -6900, 6500, 3, 1, 0, 0);
 			Foes(2, -2700, 7190, 2, 1, 1, 0);
+			Lieu("campement", "Le campement", -5200, 2500); Lieu("chariots", "Le cercle de chariots", -4900, 4600); Lieu("fond_campement", "Le fond du campement", -7000, 7100); Lieu("foin", "Les bottes de foin", -2000, 7100);
 			Folk("mineur", "citoyen_mineur", -4650, 3050, 190);
 		}
 

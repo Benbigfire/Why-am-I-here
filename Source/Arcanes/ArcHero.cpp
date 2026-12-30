@@ -1344,6 +1344,21 @@ void AArcHero::OffersChanged()
 // Serveur : niveaux, butin, résurrection
 // ------------------------------------------------------------------------------------------------
 
+FString AArcHero::GiveBackSpell()
+{
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!HasAuthority() || !C || Spells.Num() >= ArcData::MaxSpells) return FString();
+	TArray<FName> All = C->Start;
+	All.Append(ArcData::LearnableSpells(ClassId, false));
+	const FName* Next = All.FindByPredicate([this, C](const FName& Id) { return !Spells.Contains(Id) && ArcData::FindSpell(C->Id, Id); });
+	if (!Next) return FString();
+	const FName Id = *Next;
+	ReadyAt[1 + Spells.Add(Id)] = 0.0;
+	RebuildKit();
+	ForceNetUpdate();
+	return ArcData::FindSpell(C->Id, Id)->Name;
+}
+
 void AArcHero::ServerLevelUp()
 {
 	if (!HasAuthority()) return;

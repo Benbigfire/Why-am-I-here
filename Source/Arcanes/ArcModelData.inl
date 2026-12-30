@@ -1506,3 +1506,4 @@
 { TEXT("zombie_tentacule"), TEXT("bout"), TEXT("milieu"), FVector(0.00, 97.30, 268.41) },
 { TEXT("gare_tapis"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("train_vigie"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("quete_pioche"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },

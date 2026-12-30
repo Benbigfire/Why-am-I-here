@@ -21,6 +21,11 @@ namespace ArcJeu
 	inline float RoomHeal = 0.4f;          // part de la vie rendue à la fin d'une salle
 	inline float RespawnTime = 12.f;       // un héros tombé revient après ce temps
 	inline bool bRandomStart = true;       // le deuxième sort de départ est tiré au hasard ; faux : toujours le même, celui de la classe
+	// Le clerc qui a le sort « Vin de messe » (Drunken Master), tant qu'il est soûl
+	inline float DrunkDamage = 1.8f;       // tous ses dégâts sont multipliés par ce nombre
+	inline float DrunkTime = 8.f;          // durée d'un verre (s)
+	inline float DrunkHeal = 0.5f;         // part des soins qui lui reste
+	inline float DrunkScreen = 0.35f;      // mouvement de l'écran, par rapport à un autre héros soûl
 	inline int RoomItems = 1;              // objets par héros à la fin d'une salle
 
 	/** Ennemis de la salle, sans l'ogre qui ferme certaines salles. */

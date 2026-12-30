@@ -28,14 +28,16 @@ namespace ArcMap
 
 	enum class ECell : unsigned char { Vide, Sol, Eau, Pont };
 	enum class ETint : unsigned char { Blanc, Pierre, Mousse, Argile, Metal, Sombre, Brume };
-	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train, Village, Ouest };
+	enum class EKind : unsigned char { Egouts, Crypte, Forge, Galerie, Sommet, Train, Village, Ouest, Entremonde };
 	/** Numéro d'étage de l'attaque du train : hors de la tour, une seule salle, la 0 (ArcTrainCore.h). */
 	constexpr int TrainFloor = 100;
 	/** Le village western d'où part le train : une rue (salle 0) et cinq bâtiments (ArcVillageCore.h). */
 	constexpr int VillageFloor = 101;
 	/** La grande carte de l'Ouest, en quartiers : une seule salle, la 0, bien plus grande que la grille des cases (ArcOuestCore.h). */
 	constexpr int OuestFloor = 102;
-	inline EKind KindOf(int Floor) { return Floor == TrainFloor ? EKind::Train : Floor == VillageFloor ? EKind::Village : Floor == OuestFloor ? EKind::Ouest : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
+	/** Le passage entre la tour et le désert : un petit plateau rond au milieu des vagues (ArcEntremondeCore.h). */
+	constexpr int EntremondeFloor = 103;
+	inline EKind KindOf(int Floor) { return Floor == EntremondeFloor ? EKind::Entremonde : Floor == TrainFloor ? EKind::Train : Floor == VillageFloor ? EKind::Village : Floor == OuestFloor ? EKind::Ouest : EKind(((Floor < 1 ? 1 : Floor) - 1) % Floors); }
 
 	/** Z ne sert qu'au train, où deux étages se superposent : la hauteur des pieds. Partout ailleurs, 0. */
 	struct FPt { float X = 0, Y = 0, Z = 0; };
@@ -50,7 +52,7 @@ namespace ArcMap
 	struct FPost { float X, Y, R, H; };
 
 	/** Mur droit entre deux points, d'épaisseur 2 T et de hauteur H. Bas : on tire par-dessus, on ne le franchit pas. */
-	struct FWall { FPt A, B; float T, H, Z; bool bShared = false; }; // H : au-dessus de Z ; bShared : entre deux salles, chacune y pose ses propres pierres
+	struct FWall { FPt A, B; float T, H, Z; bool bShared = false; short Passage = -1, House = -1; }; // H : au-dessus de Z ; bShared : entre deux salles, chacune y pose ses propres pierres ; Passage : ce mur n'existe plus quand FMap::Passages[Passage] est ouvert ; House : mur de FMap::Houses[House]
 	constexpr float ShotH = 120.f;      // plus haut que cela, un mur ou un pilier arrête les tirs
 
 	/** Morceau du mur d'une salle : Long de large, haut de H au-dessus de Z. bShared : sur une cloison, il ne compte que pour ceux qui sont dans Room. */
@@ -70,8 +72,16 @@ namespace ArcMap
 
 	/** Quelqu'un qui vit là, sans jouer aucun rôle dans les combats (ArcGens). Out : jusqu'où il avance quand l'endroit est libéré ; égal à P, il ne bouge pas.
 	    bLow : derrière un comptoir, debout sur une caisse (GuestStep) ; il se baisse de GuestDuck pendant le combat, au lieu de se tasser. */
-	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; };
+	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; int Cell = -1; }; // Cell : enfermé dans cette cellule du shérif
 	constexpr float GuestStep = 32.f, GuestDuck = 46.f;
+
+	/** Ce que quelqu'un est en train de faire quand on entre (les gestes sont dans ArcTroupeCore.h). */
+	enum class EAct : unsigned char { Cause, Boit, Joue, Soul, Rit, Sac, Vise, Dort, Mine, Guette };
+	/** Quelqu'un d'une mise en scène (ArcTroupe). Foe : l'ennemi qui prend sa place quand le combat commence (0 revolver, 1 fusil, 2 dynamite), ou -1.
+	    Z : la hauteur où il est assis ; 0, il est debout. */
+	struct FActor { const char* Model; FPt P; float Yaw, Z; int Room; EAct Act; int Foe; };
+	/** Une table ronde ou un billard : le centre, l'angle, et la hauteur du dessus. */
+	struct FTable { FPt P; float Yaw = 0, Top = 0; };
 
 	/** Objet à briser, rangé contre un mur. Kind : ArcCasse::EKind (ArcCasseCore.h). */
 	struct FBreak { float X, Y, Z, Yaw; int Kind; };
@@ -81,13 +91,30 @@ namespace ArcMap
 
 	// ----- La grande carte (ArcOuestCore.h) -----
 	/** Un quartier : son terrain, les passages dessinés avec lui, et ce qu'on y voit, qui ne se charge que près du héros. In : où l'on y arrive. */
-	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : les passants visibles autour du héros (ArcPassantCore.h), 8 au plus
+	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : passants autour du héros, 8 au plus
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
-	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; };
+	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; int Door = 0; }; // Door : le numéro de la porte à briser avant qu'il existe, 0 : aucune
+	/** Une distillerie (ArcDistillerieCore.h). P : le seuil, Z : son sol, Yaw : où regarde la façade, House : sa place dans Houses. Door, Camp : ses numéros dans la sauvegarde ; ses bonbons suivent celui de la porte. */
+	struct FDistil { int Door, Camp, Quarter; FPt P; float Yaw, Z; int House; };
+	/** Une cellule de la grande carte : des prisonniers, une grille que le héros ouvre une fois leurs geôliers battus (ArcPrison.h). Id : gardé par la
+	    sauvegarde, comme pour une caisse. Camp : leurs geôliers, dans le même quartier. House : le bâtiment, dans Houses. Gate : le milieu de la grille,
+	    au sol. Out : où va chacun, une fois sorti. */
+	struct FCaptive { const char* Model; FPt P, Out; };
+	struct FJail { int Id, Camp, Quarter, House; FPt Gate; float Yaw, Z; std::vector<FCaptive> Captives; };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
 	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
+	/** Un endroit fermé tant qu'on ne l'a pas ouvert : une porte à briser, ou un ravin où construire un pont. De A à B : la largeur de la porte, ou
+	    la longueur du pont. Half : demi-épaisseur de la porte, ou demi-largeur du pont. Z : le sol, ou le tablier. Id : gardé par la sauvegarde, comme pour
+	    une caisse ; celui d'une porte est aussi celui de sa caisse (FStash). bOpen change en jeu (AArcArena::OpenPassage). */
+	enum class EPassage : unsigned char { Porte, Pont };
+	struct FPassage { int Id, Quarter; EPassage Kind; FPt A, B; float Half, Z; bool bOpen = false; };
+	/** Un bâtiment où l'on entre à pied, sans changer d'endroit. Door : le milieu de la façade, au sol. Yaw : où elle regarde (180 : vers la caméra).
+	    Front : le modèle vu du dehors, caché quand on est dedans, aplati quand il cache le héros. Items : l'intérieur, visible seulement quand on y est. */
+	struct FHouse { const char* Id; int Quarter; FPt Door; float Yaw, Wide, Deep, High, Z; const char* Front; float SX, SY, SZ, DoorU; int Passage = -1; std::vector<FItem> Items; };
+	/** Un endroit qui a un nom : les quêtes y posent un objet, quelqu'un ou des ennemis (ArcQueteCore.h). Id : jamais changé. */
+	struct FLieu { const char* Id; const char* Name; int Quarter; FPt P; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
 	struct FNear { std::vector<short> Posts, Walls; };
 
@@ -117,6 +144,11 @@ namespace ArcMap
 		std::vector<FBreak> Breaks;    // caisses, tonneaux, vases, urnes : dans les salles de combat seulement
 		std::vector<FHang> Hangs;
 		std::vector<FGuest> Guests;     // village : les citoyens et les shérifs
+		std::vector<FActor> Cast;      // village : ceux qu'on surprend en entrant dans un bâtiment
+		std::vector<FTable> Tables;    // les tables rondes du saloon
+		FTable Billard;                // sa longueur suit l'axe X du modèle
+		FPt Bar[2];                    // les deux bouts du comptoir du saloon ; dessus : 110 cm
+		FCanvas Emptied;               // la banque : le coffre-fort déjà vidé, porte ouverte
 		std::vector<FPt> Flies;        // étrons autour desquels tournent des mouches (déjà dans Items)
 		FGate Gates[Rooms - 1];
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
@@ -132,7 +164,17 @@ namespace ArcMap
 		std::vector<FStash> Stashes;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
+		std::vector<FLieu> Lieux;
+		std::vector<FJail> Jails;      // les barreaux sont déjà dans Inner
+		std::vector<FDistil> Distils;  // murs, meubles, porte et bandits sont déjà dans les listes ci-dessus
 		std::vector<FNear> Near;
+		std::vector<FPassage> Passages;
+		std::vector<FHouse> Houses;    // leurs murs sont déjà dans Inner, leurs meubles dans Posts
+		std::vector<float> Relief;     // hauteur du sol, un point tous les ReliefStep, ligne par ligne vers +X ; toujours positive (ArcElements)
+		std::vector<FWall> Gulfs;      // les ravins : personne dedans, sauf sur un pont construit
+		std::vector<unsigned char> Trodden; // au même endroit, 0 : le sable, 255 : une rue
+		int ReliefN = 0;               // points par côté
+		float ReliefStep = 100, ReliefFrom = 0; // écart, et coordonnée du premier point
 		float MidX = 0, MidY = 0;      // où est centrée la grille des chemins : 0 partout, sauf sur la grande carte où elle suit le héros
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient
 
@@ -140,6 +182,8 @@ namespace ArcMap
 		int RoomAt(float X, float Y) const;
 		/** Ce héros est-il arrivé en haut du grand escalier ? */
 		bool AtExit(float X, float Y) const { return X > Exit.X - ExitX && Y > Exit.Y - ExitY && Y < Exit.Y + ExitY; }
+		/** Grande carte : hauteur du terrain, sans les ponts ; la même que les triangles affichés. */
+		float ReliefAt(float X, float Y) const;
 		static float RoomZ(int Room) { return Room * StepH; }
 		/** Hauteur du sol plat ici, sans les marches ni les rampes. */
 		float LevelAt(float X, float Y) const;

@@ -1,4 +1,5 @@
 // Le pistolero : revolver ou tromblon, L2 pour changer, et ses tirs à lui. Présent sur tous les héros, sans effet pour les autres classes.
+// À partir de l'Ouest, une arme fabriquée à la table (ArcForge) prend la place du revolver : L2 passe d'elle au tromblon, qu'il garde toujours.
 // Les chargeurs sont dans ArcPistoleroCore.h, les chiffres des tirs dans ArcAbilities.cpp (« revolver ») et ApplyTo, la dynamite dans ArcPetard.h.
 #pragma once
 
@@ -10,6 +11,7 @@
 
 class AArcHero;
 class AArcCharacterBase;
+class UStaticMeshComponent;
 
 UCLASS()
 class ARCANES_API UArcPistolero : public UActorComponent
@@ -25,8 +27,12 @@ public:
 	bool HasBlunder() const { return bBlunder; }
 	/** Joueur local : change d'arme. */
 	void Switch();
-	/** Met l'attaque de l'arme en main dans le kit tout neuf (son attaque de base est celle du revolver). */
+	/** Le kit a encore l'attaque du revolver : la retient, avant que la table ne la remplace. */
+	void Keep(const FArcKit& Kit);
+	/** Met l'attaque de l'arme en main dans le kit. À appeler après UArcForge::ApplyTo. */
 	void ApplyTo(FArcKit& Kit);
+	/** Le modèle de l'arme fabriquée, déjà dans sa main : caché pendant qu'il tient le tromblon. */
+	void KeepForged(const TArray<UStaticMeshComponent*>& Parts);
 	/** Le même kit avec l'attaque du revolver : les cartes ne parlent que d'elle. */
 	FArcKit Plain(const FArcKit& Kit) const;
 	/** Nom du sort de l'autre arme, pour son icône. */
@@ -72,12 +78,18 @@ private:
 	AArcHero* Hero() const;
 	void SetBlunder(bool bOn);
 	void Write(FArcAbility& A) const;
+	/** L'arme en main a un chargeur : pas celles de la table. */
+	bool Counts() const { return bBlunder || !bForged; }
 	void ShotAt(const FArcAbility& A, const FVector& From, FVector Dir, AArcCharacterBase* Target) const;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Blunder)
 	bool bBlunder = false;
 
 	FArcAbility Revolver; // l'attaque de base du kit, avant de regarder l'arme en main
+	FArcAbility Made;     // celle de l'arme fabriquée
+	bool bForged = false; // il en porte une
+	int32 MadeSerial = 0; // laquelle
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> ForgedParts;
 	ArcPisto::FGuns Guns;
 	int32 FiredWith = 0;
 };

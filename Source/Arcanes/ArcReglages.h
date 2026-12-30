@@ -358,6 +358,22 @@ public:
 	UPROPERTY(EditAnywhere, config, Category = "5. Héros", meta = (DisplayName = "Temps avant de revenir après être tombé", ClampMin = "0", ClampMax = "120", ForceUnits = "s"))
 	float RetourHeros = 12.f;
 
+	/** Le clerc qui a le sort « Vin de messe », tant qu'il est soûl. 100 : rien de plus. 300 : trois fois plus de dégâts. Valeur de départ : 180 %. */
+	UPROPERTY(EditAnywhere, config, Category = "5. Héros, clerc soûl (Drunken Master)", meta = (DisplayName = "Dégâts quand il est soûl", ClampMin = "100", ClampMax = "1000", ForceUnits = "%"))
+	float SoulDegats = 180.f;
+
+	/** Valeur de départ : 8 s. */
+	UPROPERTY(EditAnywhere, config, Category = "5. Héros, clerc soûl (Drunken Master)", meta = (DisplayName = "Durée d'un verre", ClampMin = "1", ClampMax = "60", ForceUnits = "s"))
+	float SoulDuree = 8.f;
+
+	/** 100 : il soigne aussi bien soûl que sobre. Valeur de départ : 50 %. */
+	UPROPERTY(EditAnywhere, config, Category = "5. Héros, clerc soûl (Drunken Master)", meta = (DisplayName = "Soins quand il est soûl", ClampMin = "0", ClampMax = "200", ForceUnits = "%"))
+	float SoulSoins = 50.f;
+
+	/** 100 : l'écran bouge autant que pour un autre héros soûl. 0 : il ne bouge pas. Valeur de départ : 35 %. */
+	UPROPERTY(EditAnywhere, config, Category = "5. Héros, clerc soûl (Drunken Master)", meta = (DisplayName = "Mouvement de l'écran", ClampMin = "0", ClampMax = "200", ForceUnits = "%"))
+	float SoulEcran = 35.f;
+
 	/** Valeur de départ : 1. */
 	UPROPERTY(EditAnywhere, config, Category = "6. Récompenses", meta = (DisplayName = "Objets par héros à la fin d'une salle", ClampMin = "0", ClampMax = "5"))
 	int32 ObjetsParSalle = 1;

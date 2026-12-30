@@ -336,6 +336,7 @@ namespace ArcPerks
 	void OnHit(AArcHero& H, AArcCharacterBase* Victim, bool bKilled)
 	{
 		if (!bKilled || !Victim) return;
+		H.KeepDrinking();
 		if (H.HasStatus(EArcStatus::Frenzy))
 		{
 			for (const FArcAbility& A : H.GetKit().Abilities)

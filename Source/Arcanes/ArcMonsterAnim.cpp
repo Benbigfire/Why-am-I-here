@@ -110,6 +110,7 @@ void UArcMonsterAnim::ReadState(float Dt, float Scale, ArcMAnim::FInput& In)
 	In.FlyY = float(Fly.Y);
 	In.bDancing = M->HasStatus(EArcStatus::Dancing);
 	In.bAsleep = M->HasStatus(EArcStatus::Asleep);
+	In.bDrunk = M->IsDrunk();
 	In.bBurning = M->HasStatus(EArcStatus::Burning) && !M->bBoss;
 	In.bShocked = M->HasStatus(EArcStatus::Shocked);
 	In.HealthPct = M->GetHealthPct();

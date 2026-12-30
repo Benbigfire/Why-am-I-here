@@ -234,6 +234,7 @@ namespace ArcMAnim
 		StunAge = In.bStunned ? StunAge + Dt : 0.f;
 		DanceW += ((In.bDancing ? 1.f : 0.f) - DanceW) * K;
 		SleepW += ((In.bAsleep ? 1.f : 0.f) - SleepW) * Sat(Dt * (In.bAsleep ? 4.f : 14.f)); // il glisse dans le sommeil, il en sort d'un bond
+		DrunkW += ((In.bDrunk && !In.bStunned && !In.bAsleep && !In.bDancing && !In.bFlung ? 1.f : 0.f) - DrunkW) * Sat(Dt * 5.f);
 		DanceAge = In.bDancing || DanceW > 0.01f ? DanceAge + Dt : 0.f;
 
 		if (In.Boss != Boss) { Boss = In.Boss; BossAge = 0.f; }
@@ -397,6 +398,14 @@ namespace ArcMAnim
 				const float A = StunAge * 7.f;
 				L(EPiece::Tete).Rot(14.f * std::sin(A) * StunW, 0.f, 14.f * std::cos(A) * StunW);
 				L(EPiece::Corps).Rot(5.f * std::sin(A - 0.8f) * StunW, 0.f, 6.f * std::cos(A - 0.8f) * StunW);
+			}
+			// Soûl : tout le corps tangue lentement autour des pieds, et la tête suit en retard.
+			if (DrunkW > 0.01f)
+			{
+				const float A = Time * 2.3f + 6.f * SeedA;
+				L(EPiece::Racine).Rot(0.f, 0.f, 7.f * std::sin(A) * DrunkW);
+				L(EPiece::Corps).Rot(5.f * std::sin(A * 0.7f) * DrunkW, 0.f, 6.f * std::sin(A - 0.5f) * DrunkW);
+				L(EPiece::Tete).Rot((8.f + 6.f * std::sin(A * 0.7f - 0.9f)) * DrunkW, 0.f, 15.f * std::sin(A - 1.1f) * DrunkW);
 			}
 			// Danse : il saute en rythme, se déhanche et lève les bras l'un après l'autre.
 			if (DanceW > 0.01f)

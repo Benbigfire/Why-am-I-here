@@ -1,6 +1,7 @@
 // ATH en pâte à modeler : héros, sorts, cartes de choix. Images : Art/ath et Art/icones (Outils/ath.ps1).
 // Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
 #include "ArcHUD.h"
+#include "ArcForge.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
 #include "ArcAbilities.h"
@@ -145,9 +146,9 @@ void AArcHUD::Fill(float X, float Y, float W, float H, float Pct, const FLinearC
 	Tile(T, X - P + Cw + FMath::Max(0.f, Mid), Y - P, Cw, Hh, C, FBox2D(FVector2D(1.f - Uc, 0), FVector2D(1, 1)));
 }
 
-FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align, bool bOutline, float MaxW, bool bLight)
+/** La police d'un texte : celle de Content/Arc/Police quand elle existe. */
+static const FString& FontFile(bool bLight, bool bMenu)
 {
-	if (S.IsEmpty() || !FSlateApplication::IsInitialized()) return FVector2D::ZeroVector;
 	static const FString Heavy = []()
 	{
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Titre.ttf");
@@ -163,13 +164,26 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 		const FString Own = FPaths::ProjectContentDir() / TEXT("Arc/Police/Menu.ttf");
 		return IFileManager::Get().FileExists(*Own) ? Own : Heavy;
 	}();
+	return bLight ? Light : bMenu ? Menu : Heavy;
+}
+
+float AArcHUD::TextWidth(const FString& S, float Px) const
+{
+	if (S.IsEmpty() || !FSlateApplication::IsInitialized()) return 0.f;
+	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	return float(Measure->Measure(S, FSlateFontInfo(FontFile(false, bMenuFont), FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)))).X);
+}
+
+FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align, bool bOutline, float MaxW, bool bLight)
+{
+	if (S.IsEmpty() || !FSlateApplication::IsInitialized()) return FVector2D::ZeroVector;
 	// agrandi ou réduit par le joueur : la police change de corps, le texte reste net
 	X = Shift.X(X);
 	CenterY = Shift.Y(CenterY);
 	Px *= Shift.S;
 	MaxW *= Shift.S;
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	FSlateFontInfo Font(bLight ? Light : bMenuFont ? Menu : Heavy, FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
+	FSlateFontInfo Font(FontFile(bLight, bMenuFont), FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
 	FVector2D Size(Measure->Measure(S, Font));
 	if (MaxW > 0.f && Size.X > MaxW)
 	{
@@ -395,7 +409,7 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 		const float Oy = bBase ? 2.f * U : 0.f;
 		const FLinearColor Back = bBase && A.Element == EArcElement::None ? FLinearColor(0.1f, 0.075f, 0.14f) : UiPlate(A.Color);
 		Piece(bBase ? TEXT("pentagone") : TEXT("losange"), Cx - R, Cy + Oy - R, 2 * R, 2 * R, Back);
-		Icon(FName(*(TEXT("T_Sort_") + A.Id.ToString())), Cx, Cy + Oy + (bBase ? 4.f * S : 0.f), (bBase ? 96.f : 100.f) * S, A.Color, bNoRes ? 0.45f : 1.f);
+		Icon(UArcForge::IconOf(A.Id), Cx, Cy + Oy + (bBase ? 4.f * S : 0.f), (bBase ? 96.f : 100.f) * S, A.Color, bNoRes ? 0.45f : 1.f);
 
 		const TCHAR* Veil = bBase ? TEXT("voile_pentagone") : TEXT("voile");
 		if (Cd > 0.12f && A.Cooldown > 1.f)

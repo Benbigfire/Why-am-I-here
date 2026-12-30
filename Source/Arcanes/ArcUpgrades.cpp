@@ -202,6 +202,13 @@ namespace ArcUpgradeTable
 			[](FArcAbility& A) { A.SelfStatusDur += 3; }));
 		O.Add(Variant(TEXT("arme_benie"), TEXT("arme_orage"), TEXT("Arme d'orage"), TEXT("La foudre remplace la lumière : bien plus forte, sans soigner."),
 			[](FArcAbility& A) { SetElement(A, EArcElement::Lightning); A.Heal = 0; A.Damage += 5; }));
+
+		O.Add(Better(TEXT("vin_messe"), TEXT("pas_titubant"), TEXT("Pas titubant"), TEXT("Soûl, tu tangues si bien qu'un coup sur quatre te rate."),
+			[](FArcAbility& A) { A.Perk.DrunkDodge = 0.25f; }));
+		O.Add(Better(TEXT("vin_messe"), TEXT("encore_un_verre"), TEXT("Encore un verre"), TEXT("Chaque ennemi tué te garde soûl une demi-seconde de plus."),
+			[](FArcAbility& A) { A.Perk.DrunkKill = 0.5f; }));
+		O.Add(Variant(TEXT("vin_messe"), TEXT("cracheur_feu"), TEXT("Cracheur de feu"), TEXT("Tu recraches le vin en flammes, mais l'ivresse te rend moins fort."),
+			[](FArcAbility& A) { SetElement(A, EArcElement::Fire); A.Damage = 60; A.Perk.Drunk = 0.7f; }));
 	}
 
 	void AddArcher(TArray<FArcUpgradeDef>& O)

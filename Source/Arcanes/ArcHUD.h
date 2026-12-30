@@ -54,6 +54,17 @@ public:
 	bool IsSheetOpen(const AArcHero* H) const;
 	static TArray<FArcSheetLine> SheetLines(const AArcHero& H, bool bPad);
 
+	// le sac à dos (journal des quêtes, paroles, fabrication) : ArcHUDSac.cpp
+	/** Ouvre ou ferme. Faux : pas de sac ici (à plusieurs, ou avant le choix du héros), le bouton garde son autre rôle. */
+	bool ToggleBag(AArcHero* H);
+	/** Faux s'il n'était pas ouvert. */
+	bool CloseBag();
+	bool IsBagOpen() const { return Bag.bOpen; }
+	void MoveBag(int32 Tabs, int32 Rows);
+	/** Le bouton de la page : suivre cette quête, ouvrir la table. */
+	void UseBag();
+	void ClickBag();
+
 	/** Écran de choix (héros ou capacité). */
 	bool IsMenuOpen() const { return bMenuOpen; }
 	/** Faux juste après l'ouverture : un clic de combat ne choisit pas une carte par accident. */
@@ -108,9 +119,36 @@ private:
 	void DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch);
 	/** « Parler » à côté d'un habitant, et sa bulle quand il parle. ArcHUDParole.cpp. */
 	void DrawTalk(const AArcHero* H);
+	struct FBag
+	{
+		bool bOpen = false;
+		int32 Tab = 0, Row = 0, First = 0;
+		float Slide = 0.f;
+		TWeakObjectPtr<AArcHero> Owner;
+		TArray<FString> Heard;                          // ceux qui ont déjà raconté quelque chose
+		int32 OverTab = INDEX_NONE, OverRow = INDEX_NONE; // sous la souris
+		bool bOverUse = false, bOverOut = false;
+	};
+	FBag Bag;
+	TArray<FString> BagRows(TArray<FName>& OutIds) const;
+	void DrawBag(AArcHero* H, bool bChoosing);
+	/** Rend ce que fait le bouton. */
+	FString DrawBagQuest(FName Id, float X, float Y, float W, float Bottom);
+	void DrawBagWords(FName Id, float X, float Y, float W, float Bottom);
+	/** Signes au-dessus des gens, flèche, quête suivie. */
+	void DrawQuestGuide(const AArcHero* H);
 	bool bTalkBelow = false; // la bulle est sous les pieds de celui qui parle
+	/** Le sac de pâte, en bas à gauche, et « Construire » au-dessus d'un tas. ArcHUDPateSac.cpp. */
+	void DrawClay(const AArcHero* H);
+	/** La table de fabrication, et la touche au-dessus d'un établi. ArcHUDTable.cpp. */
+	void DrawTable(class UArcTable& Table);
+	void DrawBench(const AArcHero* H);
+	void DrawBuild(const AArcHero* H);
 	/** Dynamite à renvoyer : la touche, et où elle ira. Coups reçus par le coffre-fort. ArcHUDDynamite.cpp. */
 	void DrawDynamites(const TArray<AArcHero*>& Heroes);
+	/** Bagarre du saloon : ce que ferait la touche (ramasser, lancer, tirer) et le chemin. ArcHUDBagarre.cpp. */
+	void DrawBricoles(const TArray<AArcHero*>& Heroes);
+	TMap<TWeakObjectPtr<const AArcHero>, double> HeldSince; // l'étiquette « Lancer » ne reste que le temps de l'apprendre
 	struct FLootTag { TWeakObjectPtr<const AActor> Item; int32 Side = -1; FVector2D Shift = FVector2D::ZeroVector; float Fade = 1.f; }; // Shift : écart avec la place « au-dessus »
 	TMap<TWeakObjectPtr<const AArcHero>, FLootTag> LootTags;
 	void DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt);
@@ -169,6 +207,8 @@ private:
 	void Piece(const TCHAR* Name, float X, float Y, float W, float H, const FLinearColor& C = FLinearColor::White, float V0 = 0.f, float V1 = 1.f);
 	void Fill(float X, float Y, float W, float H, float Pct, const FLinearColor& C);
 	FVector2D Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align = 0.f, bool bOutline = false, float MaxW = 0.f, bool bLight = false);
+	/** Largeur d'un texte de Say, en gras ou dans la police du menu. */
+	float TextWidth(const FString& S, float Px) const;
 	float Paragraph(const FString& S, float CenterX, float Y, float W, float Px, const FLinearColor& C, int32 MaxLines, float Align);
 	void Icon(FName Name, float Cx, float Cy, float Size, const FLinearColor& Fallback, float Alpha = 1.f);
 	void Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FLinearColor& C);
@@ -197,6 +237,12 @@ private:
 	static FString BossStateLine(const class AArcCharacterBase& Boss);
 	void LoadBossImages(ArcBossBar::ETheme Theme);
 	void DrawIntro(class AArcIntro* Intro);
+	/** Cinématiques : ArcHUDCine.cpp. */
+	void DrawCine(const class AArcCine& Cine);
+	void DrawSceneLine(const struct FArcSceneText& T, float Age, float Bottom);
+	void DrawNameCard(const struct FArcSceneText& T, float Age);
+	/** Entre la tour et le désert : paupières, voile, phrases. Rien d'autre à l'écran. */
+	void DrawEntremonde(const class AArcEntremonde& E);
 	void DrawMap(AArcHero* Me);
 	void DashedLine(const FVector2D& A, const FVector2D& B, const FLinearColor& C, float Thick, float Dash, float Gap);
 

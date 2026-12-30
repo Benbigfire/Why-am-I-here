@@ -86,6 +86,11 @@
    "couleur": "#A8A8FF",
    "fichier": "effets/T_Effet_Asleep.png"
   },
+  "Drunk": {
+   "nom": "Soûl",
+   "couleur": "#F2C14A",
+   "fichier": "effets/T_Effet_Drunk.png"
+  },
   "Heal": {
    "nom": "Soin",
    "couleur": "#4FD983",
@@ -314,6 +319,16 @@
     "Heal"
    ],
    "fichier": "sorts/T_Sort_arme_benie.png"
+  },
+  "vin_messe": {
+   "nom": "Vin de messe",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Drunk",
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_vin_messe.png"
   },
   "tir": {
    "nom": "Tir",
@@ -627,6 +642,40 @@
    ],
    "fichier": "sorts/T_Sort_tonnerre.png"
   },
+  "coup_bouteille": {
+   "nom": "Coup de bouteille",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_coup_bouteille.png"
+  },
+  "coup_verre": {
+   "nom": "Coup de chope",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Drunk"
+   ],
+   "fichier": "sorts/T_Sort_coup_verre.png"
+  },
+  "coup_baguette": {
+   "nom": "Coup de baguette",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_coup_baguette.png"
+  },
+  "coup_boule": {
+   "nom": "Coup de boule",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_coup_boule.png"
+  },
   "hasard": {
    "nom": "Un sort au hasard (départ)",
    "classe": "toutes",
@@ -879,6 +928,18 @@
   "arme_orage": {
    "sort": "arme_benie",
    "fichier": "ameliorations/T_Amel_arme_orage.png"
+  },
+  "pas_titubant": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_pas_titubant.png"
+  },
+  "encore_un_verre": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_encore_un_verre.png"
+  },
+  "cracheur_feu": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_cracheur_feu.png"
   },
   "salve_givre": {
    "sort": "givre",

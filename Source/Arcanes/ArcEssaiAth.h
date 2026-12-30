@@ -42,8 +42,17 @@ private:
 	void Saves(AArcPlayerController* PC, AArcHero* H);
 	/** La grande carte (-ArcEssaiAth=ouest), dans ArcEssaiOuest.cpp : quartiers qui arrivent et partent, sauvegarde, reprise. */
 	void West(AArcPlayerController* PC, AArcHero* H);
+	/** La distillerie (-ArcEssaiAth=distillerie), dans ArcEssaiDistillerie.cpp : porte, bandits, otage, bonbons, sauvegarde. */
+	void Sugar(AArcPlayerController* PC, AArcHero* H);
+	/** Entre la tour et le désert (-ArcEssaiAth=entremonde), dans ArcEssaiEntremonde.cpp. */
+	void Between(AArcPlayerController* PC, AArcHero* H);
 	/** Parler aux habitants (-ArcEssaiAth=paroles), dans ArcEssaiParole.cpp : bulles, mémoire, reprise. */
 	void Talks(AArcPlayerController* PC, AArcHero* H);
+	void Clay(AArcPlayerController* PC, AArcHero* H);
+	/** La table de fabrication et les armes (-ArcEssaiAth=table), dans ArcEssaiTable.cpp. */
+	void Craft(AArcPlayerController* PC, AArcHero* H);
+	/** Quêtes et sac (-ArcEssaiAth=quetes), dans ArcEssaiQuetes.cpp : donner, ramasser, vagues, trop tard, journal, reprise. */
+	void Quests(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();

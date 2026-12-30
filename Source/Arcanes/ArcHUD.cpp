@@ -1,4 +1,5 @@
 #include "ArcHUD.h"
+#include "ArcCine.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
 #include "ArcMenu.h"
@@ -11,7 +12,10 @@
 #include "ArcPickup.h"
 #include "ArcStatusComponent.h"
 #include "ArcAbilities.h"
+#include "ArcQuetes.h"
+#include "ArcTable.h"
 #include "ArcPlayerController.h"
+#include "ArcEntremonde.h"
 #include "ArcIntro.h"
 #include "ArcGalerie.h"
 #include "ArcPeintures.h"
@@ -214,6 +218,11 @@ void AArcHUD::DrawHUD()
 		if (bPrimary) DrawMenu(*Menu);
 		return;
 	}
+	if (UArcTable* Table = UArcTable::IsOpen(this) ? UArcTable::Get(this) : nullptr)
+	{
+		if (bPrimary) DrawTable(*Table);
+		return;
+	}
 	if (Couch && Couch->IsLobbyOpen())
 	{
 		if (bPrimary) DrawCouchLobby(*Couch);
@@ -224,6 +233,18 @@ void AArcHUD::DrawHUD()
 	{
 		DrawIntro(Intro);
 		HelpAge = 0.f; // l'aide des commandes attend que l'on puisse jouer
+		return;
+	}
+
+	if (const AArcCine* Scene = AArcCine::Get(GetWorld()))
+	{
+		DrawCine(*Scene);
+		return;
+	}
+	if (const AArcEntremonde* Between = AArcEntremonde::Get(GetWorld()))
+	{
+		DrawEntremonde(*Between);
+		HelpAge = 0.f;
 		return;
 	}
 
@@ -355,10 +376,19 @@ void AArcHUD::DrawHUD()
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
 	if (!bChoosing) DrawDynamites(Shoppers);
-	if (!bChoosing && !bCouch && !bBigMap && !AnySheetOpen()) DrawTalk(Me);
+	if (!bChoosing) DrawBricoles(Shoppers);
+	if (!bChoosing && !bCouch && !bBigMap && !AnySheetOpen())
+	{
+		DrawQuestGuide(Me);
+		DrawTalk(Me);
+		DrawBuild(Me);
+		DrawClay(Me);
+		DrawBench(Me);
+	}
 	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);
 	DrawSheets(Shoppers, bCouch, bChoosing);
+	DrawBag(Me, bChoosing);
 
 	// fil d'événements, sous la barre d'expérience et les effets
 	for (int32 i = Feed.Num() - 1; i >= 0; --i)
@@ -393,7 +423,7 @@ void AArcHUD::DrawHUD()
 	if (bChoiceOver && ShouldShowScores()) DrawScores(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.32f, Canvas->ClipX - 40.f * U);
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
-	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); });
+	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); }) || Bag.bOpen;
 	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
@@ -420,10 +450,10 @@ void AArcHUD::DrawHUD()
 			// des manettes différentes : chacun lit ses boutons dans son panneau
 			if (bCouch && Sony > 0 && Sony < Pads) PadHelp = TEXT("Stick gauche : bouger · Stick droit : viser · Flèche droite : ta fiche");
 			else PadHelp = TEXT("Stick gauche : bouger · ") + W(TEXT("RT")) + TEXT(" : attaque · ") + W(TEXT("X")) + TEXT(" ") + W(TEXT("Y")) + TEXT(" ") + W(TEXT("B"))
-				+ TEXT(" : sorts · ") + W(TEXT("A")) + TEXT(" : roulade · Flèche droite : ta fiche · ") + W(TEXT("Start")) + TEXT(" : pause");
+				+ TEXT(" : sorts · ") + W(TEXT("A")) + TEXT(" : roulade · Flèche droite : ta fiche · ") + (bCouch ? FString() : W(TEXT("Vue")) + TEXT(" : ton sac · ")) + W(TEXT("Start")) + TEXT(" : pause");
 		}
 		Txt(bPadHelp ? PadHelp
-			: FString(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · Échap : pause")),
+			: FString(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · I : ton sac · Échap : pause")),
 			Canvas->ClipX * 0.5f, HelpY, C, SmallPx, 1.f * U, true);
 	}
 
@@ -639,6 +669,41 @@ void AArcHUD::DrawIntro(AArcIntro* Intro)
 	}
 }
 
+void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
+{
+	const float W = Canvas->ClipX, H = Canvas->ClipY;
+	if (const float White = E.GetWhite(); White > 0.f) DrawRect(FLinearColor(1.f, 0.88f, 0.84f, White), 0, 0, W, H);
+
+	// les paupières : deux bords arrondis qui se rejoignent, par bandes verticales
+	if (const float Open = E.GetEyes(); Open < 0.995f)
+	{
+		constexpr int32 Strips = 80;
+		const FLinearColor Lid(0.02f, 0.008f, 0.016f, 1.f);
+		for (int32 i = 0; i < Strips; ++i)
+		{
+			const float X = ((i + 0.5f) / Strips - 0.5f) * 2.f;
+			const float Half = FMath::Clamp(Open * 1.5f * FMath::Sqrt(1.25f - X * X), 0.f, 1.f) * H * 0.5f;
+			const float X0 = FMath::FloorToFloat(W * i / Strips), X1 = FMath::FloorToFloat(W * (i + 1) / Strips);
+			// trois couches décalées : le bord n'est pas coupé net
+			for (int32 k = 0; k < 3; ++k)
+			{
+				FLinearColor C = Lid; C.A = k == 0 ? 1.f : 0.4f;
+				const float In = FMath::Max(0.f, Half - k * 14.f * U);
+				DrawRect(C, X0, 0, X1 - X0, H * 0.5f - In);
+				DrawRect(C, X0, H * 0.5f + In, X1 - X0, H * 0.5f - In);
+			}
+		}
+	}
+
+	const FString Line = E.GetLine();
+	if (!Line.IsEmpty()) Say(Line, W * 0.5f, H - 120.f * U, 40.f * U, Parchment, 0.5f, true, W - 80.f * U);
+	if (AArcEntremonde::IsWatching(GetWorld()) && E.GetTime() > 1.f)
+	{
+		FLinearColor C = Parchment; C.A = 0.6f;
+		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
+	}
+}
+
 // ------------------------------------------------------------------------------------------------
 // Mini-carte façon carte au trésor
 // ------------------------------------------------------------------------------------------------
@@ -816,6 +881,17 @@ void AArcHUD::DrawMap(AArcHero* Me)
 	{
 		const FVector2D P = ToMap(Shop->GetActorLocation());
 		Icon(TEXT("T_Piece"), P.X, P.Y, 19.f * Km, FLinearColor(1.f, 0.75f, 0.2f));
+	}
+
+	// la zone où mène la quête suivie
+	FVector QuestAt;
+	if (const UArcQuetes* Quests = UArcQuetes::Get(this); Me && Quests && Quests->GetAim(QuestAt))
+	{
+		const FVector2D P = ToMap(QuestAt);
+		DashedLine(MeP, P, FLinearColor(0.45f, 0.25f, 0.02f, 0.8f), 1.6f * K, 5.f * K, 4.f * K);
+		const float S = 8.f * Km;
+		DrawRect(MapInk, P.X - S * 0.5f - 1.5f * Km, P.Y - S * 0.5f - 1.5f * Km, S + 3.f * Km, S + 3.f * Km);
+		DrawRect(FLinearColor(1.f, 0.72f, 0.12f), P.X - S * 0.5f, P.Y - S * 0.5f, S, S);
 	}
 
 	// monstres proches, boss

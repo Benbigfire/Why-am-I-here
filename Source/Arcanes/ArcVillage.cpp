@@ -135,8 +135,8 @@ void UArcVillage::BuildDoor()
 	const float S = P.Y > 0.f ? 1.f : -1.f;
 	for (int32 k = -1; k <= 1; k += 2)
 	{
-		// le battant du modèle part de sa charnière vers -X
-		USceneComponent* H = Hook(this, FVector(P.X + k * 84.f, P.Y - S * 4.f, 0.f), k > 0 ? 0.f : 180.f);
+		// le battant du modèle part de sa charnière vers +X : chacun revient vers le milieu de la porte
+		USceneComponent* H = Hook(this, FVector(P.X + k * 84.f, P.Y - S * 4.f, 0.f), k > 0 ? 180.f : 0.f);
 		if (UArcModel* M = UArcModel::Build(GetOwner(), H, TEXT("western_battant")))
 		{
 			Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
@@ -160,8 +160,8 @@ void UArcVillage::MoveDoor(float Dt)
 	SwingV += (-46.f * Swing - 2.2f * SwingV + Push * 900.f * (0.6f + 0.4f * FMath::Sin(Time * 7.f))) * Step;
 	Swing = FMath::Clamp(Swing + SwingV * Step, -70.f, 70.f);
 	const float Side = At.Y > 0.f ? 1.f : -1.f;
-	Leaves[0]->SetRelativeRotation(FRotator(0.f, 180.f + Side * Swing, 0.f));
-	Leaves[1]->SetRelativeRotation(FRotator(0.f, -Side * Swing * 0.85f, 0.f));
+	Leaves[0]->SetRelativeRotation(FRotator(0.f, Side * Swing, 0.f));
+	Leaves[1]->SetRelativeRotation(FRotator(0.f, 180.f - Side * Swing * 0.85f, 0.f));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -275,6 +275,39 @@ void UArcVillage::BareHands(FArcKit& Kit)
 // Textes
 // ------------------------------------------------------------------------------------------------
 
+FVector UArcVillage::CellSpot(int32 Cell)
+{
+	const ArcMap::FPt P = ArcVillage::CellSpot(AArcArena::Plan(), Cell);
+	return FVector(P.X, P.Y, 0.f);
+}
+
+int32 UArcVillage::CellNear(const AArcCharacterBase& C)
+{
+	const UWorld* W = C.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || C.IsDead() || !AArcArena::IsVillage() || G->Room != ArcVillage::Sheriff || G->Phase == EArcPhase::Fight || G->bPassage || (G->VillageDone & (1 << ArcVillage::Sheriff)) == 0) return -1;
+	int32 Best = -1;
+	double Reach = ArcVillage::CellReach;
+	for (int32 k = 0; k < ArcVillage::Cells; ++k)
+	{
+		const double D = FVector::Dist2D(C.GetActorLocation(), CellSpot(k));
+		if ((G->VillageFree & (1 << k)) != 0 || D > Reach) continue;
+		Reach = D;
+		Best = k;
+	}
+	return Best;
+}
+
+bool UArcVillage::AtBar(const AArcCharacterBase& C)
+{
+	const UWorld* W = C.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || C.IsDead() || !AArcArena::IsVillage() || G->Room != ArcVillage::Saloon || G->Phase == EArcPhase::Fight || G->bPassage || G->VillageScene != ArcVillage::SceneStare) return false;
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const FVector A(M.Bar[0].X, M.Bar[0].Y, 0.f), B(M.Bar[1].X, M.Bar[1].Y, 0.f), P(C.GetActorLocation().X, C.GetActorLocation().Y, 0.f);
+	return FMath::PointDistToSegment(P, A, B) < ArcVillage::BarReach;
+}
+
 const TCHAR* UArcVillage::RoomName(int32 Room)
 {
 	switch (Room)
@@ -300,6 +333,8 @@ FString UArcVillage::Status(const AArcGameState& G, int32 Left)
 	}
 	if (G.OnStairs > 0 && G.VillageStep == StepBoard && G.Room == Street && G.OpenGate < 0) return FString::Printf(TEXT("%d / %d à bord"), G.OnStairs, G.NeededOnStairs) + Late;
 	if (G.OnStairs > 0) return FString::Printf(TEXT("%d / %d à la porte"), G.OnStairs, G.NeededOnStairs) + Late;
+	if (G.Room == Saloon && G.VillageScene == SceneStare) return TEXT("Tout le monde vous regarde  ·  le comptoir est au fond");
+	if (G.Room == Sheriff && (G.VillageDone & (1 << Sheriff)) != 0 && G.VillageFree != (1 << Cells) - 1) return TEXT("Ouvrez les cellules pour libérer les prisonniers");
 	if (G.Room != Street) return FString::Printf(TEXT("%s  ·  ressortez par la porte"), RoomName(G.Room));
 	switch (G.VillageStep)
 	{

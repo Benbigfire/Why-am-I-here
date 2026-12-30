@@ -1,6 +1,7 @@
 // ATH du couch coop : un panneau compact par joueur, et l'écran où chacun prend sa manette.
 // Mêmes pièces en pâte à modeler que l'ATH solo (ArcHUDPate.cpp). Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
+#include "ArcForge.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -125,7 +126,7 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 		FLinearColor Back = A.Color * 0.3f;
 		Back.A = 1.f;
 		Piece(i == 0 ? TEXT("pentagone") : TEXT("losange"), Sx - R, Sy - R, 2 * R, 2 * R, Back);
-		Icon(FName(*(TEXT("T_Sort_") + A.Id.ToString())), Sx, Sy, 46.f * U, A.Color, bNoRes ? 0.45f : 1.f);
+		Icon(UArcForge::IconOf(A.Id), Sx, Sy, 46.f * U, A.Color, bNoRes ? 0.45f : 1.f);
 		if (Cd > 0.12f && A.Cooldown > 1.f)
 		{
 			Piece(i == 0 ? TEXT("voile_pentagone") : TEXT("voile"), Sx - R, Sy - R, 2 * R, 2 * R, FLinearColor(0.006f, 0.004f, 0.01f, 0.75f));

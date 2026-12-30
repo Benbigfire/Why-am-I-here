@@ -1,6 +1,7 @@
 // La compétence de classe dans l'interface, un losange et sa touche : le bouclier du guerrier, qui s'éclaire quand il est levé,
 // l'autre mode de la guitare du musicien, ou l'autre arme du pistolero et ses balles.
 #include "ArcHUD.h"
+#include "ArcForge.h"
 #include "ArcGuard.h"
 #include "ArcHero.h"
 #include "ArcMusic.h"
@@ -45,7 +46,7 @@ void AArcHUD::DrawGuard(const AArcHero* H, float Cx, float Cy, float R, bool bPa
 		Back.A = 1.f;
 		const float Big = R * (1.f + 0.1f * Beat);
 		Piece(TEXT("losange"), Cx - Big, Cy - Big, 2 * Big, 2 * Big, Back);
-		Icon(FName(*(TEXT("T_Sort_") + G->OtherId().ToString())), Cx, Cy, Big * 1.35f, Fire, Other > 0 ? 1.f : 0.45f);
+		Icon(UArcForge::IconOf(G->OtherId()), Cx, Cy, Big * 1.35f, Fire, Other > 0 ? 1.f : 0.45f);
 		const float Dot = R * 0.2f, Step = FMath::Min(Dot * 1.35f, 2.6f * R / FMath::Max(1, Mag));
 		for (int32 i = 0; i < Mag; ++i)
 		{

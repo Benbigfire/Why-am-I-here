@@ -7,6 +7,7 @@
 #include "Components/SceneComponent.h"
 #include "ArcVillage.generated.h"
 
+class AArcCharacterBase;
 class AArcGameState;
 class UArcModel;
 class UStaticMeshComponent;
@@ -28,6 +29,13 @@ public:
 	static FString Status(const AArcGameState& G, int32 Left);
 	/** Le nom d'un bâtiment, pour les annonces. */
 	static const TCHAR* RoomName(int32 Room);
+
+	/** La cellule que ce héros peut ouvrir d'où il est, une fois le poste repris ; -1 : aucune. */
+	static int32 CellNear(const AArcCharacterBase& C);
+	/** Au saloon, avant la bagarre : assez près du comptoir pour demander une bière. */
+	static bool AtBar(const AArcCharacterBase& C);
+	/** Le milieu de sa grille, au sol. */
+	static FVector CellSpot(int32 Cell);
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 

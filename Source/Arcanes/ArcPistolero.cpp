@@ -1,4 +1,5 @@
 #include "ArcPistolero.h"
+#include "ArcForge.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcHeroAnim.h"
@@ -37,7 +38,7 @@ bool UArcPistolero::CanUse() const
 {
 	const AArcHero* H = Hero();
 	const FArcClassDef* C = H && !H->NeedsClassChoice() ? H->GetClassDef() : nullptr;
-	return C && C->Id == TEXT("pistolero") && !H->bBare;
+	return C && C->Id == TEXT("pistolero") && !H->bBare && !H->bRaw; // dans l'entremonde, il n'a pas encore retrouvé ses armes
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -73,7 +74,6 @@ void UArcPistolero::SetBlunder(bool bOn)
 	if (H->LocalReady.IsValidIndex(0)) H->LocalReady[0] = Ready;
 	if (H->Kit.Abilities.IsValidIndex(0) && Revolver.IsValid())
 	{
-		H->Kit.Abilities[0] = Revolver;
 		Write(H->Kit.Abilities[0]);
 	}
 	ShowGuns(false);
@@ -81,14 +81,39 @@ void UArcPistolero::SetBlunder(bool bOn)
 	ArcSound::Cue(this, TEXT("bandit_arme"), H->GetActorLocation(), H->IsLocallyControlled() ? 0.8f : 0.4f);
 }
 
-void UArcPistolero::ApplyTo(FArcKit& Kit)
+void UArcPistolero::Keep(const FArcKit& Kit)
 {
 	const FArcClassDef* C = Hero() ? Hero()->GetClassDef() : nullptr;
 	if (!C || C->Id != TEXT("pistolero") || !Kit.Abilities.IsValidIndex(0)) return;
 	Revolver = Kit.Abilities[0];
 	Guns.SetMags(ArcPisto::Bullets + Revolver.Perk.Mag, ArcPisto::Blasts + Revolver.Perk.Blasts);
 	Guns.Now = bBlunder ? 1 : 0;
-	Write(Kit.Abilities[0]);
+}
+
+void UArcPistolero::ApplyTo(FArcKit& Kit)
+{
+	const AArcHero* H = Hero();
+	const FArcClassDef* C = H ? H->GetClassDef() : nullptr;
+	if (!C || C->Id != TEXT("pistolero") || !Kit.Abilities.IsValidIndex(0)) return;
+	bForged = H->GetForge()->IsWorn();
+	if (bForged) Made = Kit.Abilities[0];
+	if (MadeSerial != H->GetForge()->WornSerial() || H->bRaw)
+	{
+		// il vient de choisir une arme à la table : c'est elle qu'il veut voir, pas le tromblon
+		MadeSerial = H->GetForge()->WornSerial();
+		if (bForged || H->bRaw)
+		{
+			bBlunder = false;
+			Guns.Now = 0;
+		}
+	}
+	if (!H->bRaw) Write(Kit.Abilities[0]);
+}
+
+void UArcPistolero::KeepForged(const TArray<UStaticMeshComponent*>& Parts)
+{
+	ForgedParts.Reset();
+	for (UStaticMeshComponent* P : Parts) ForgedParts.Add(P);
 }
 
 FArcKit UArcPistolero::Plain(const FArcKit& Kit) const
@@ -100,7 +125,13 @@ FArcKit UArcPistolero::Plain(const FArcKit& Kit) const
 
 void UArcPistolero::Write(FArcAbility& A) const
 {
+	if (!Counts())
+	{
+		A = Made;
+		return;
+	}
 	// Tout vient du revolver : élément, dégâts gagnés et cadence changés par les cartes et les objets valent pour les deux armes.
+	A = Revolver;
 	if (!bBlunder)
 	{
 		if (A.Perk.bAkimbo) A.Id = TEXT("akimbo");
@@ -125,6 +156,7 @@ void UArcPistolero::Write(FArcAbility& A) const
 FName UArcPistolero::OtherId() const
 {
 	if (!bBlunder) return TEXT("tromblon");
+	if (bForged) return Made.Id;
 	return Revolver.Perk.bAkimbo ? TEXT("akimbo") : TEXT("revolver");
 }
 
@@ -132,7 +164,7 @@ void UArcPistolero::ShowGuns(bool bBare) const
 {
 	const AArcHero* H = Hero();
 	if (!H || !H->Model || H->ClassId != TEXT("pistolero")) return;
-	const bool bTwo = Revolver.Perk.bAkimbo;
+	const bool bTwo = Revolver.Perk.bAkimbo && !bForged, bMade = bForged && ForgedParts.Num() > 0;
 	auto Set = [H](const TCHAR* Name, bool bOn, bool bGun)
 	{
 		UStaticMeshComponent* P = H->Model->Piece(Name);
@@ -140,12 +172,13 @@ void UArcPistolero::ShowGuns(bool bBare) const
 		P->SetVisibility(bOn, true);
 		if (bGun && H->Model->WeaponMID) P->SetMaterial(0, H->Model->WeaponMID); // elles prennent la couleur de l'élément, comme la première
 	};
-	Set(TEXT("arme"), !bBare && !bBlunder, false);
+	Set(TEXT("arme"), !bBare && !bBlunder && !bMade, false);
 	Set(TEXT("revolver_g"), !bBare && !bBlunder && bTwo, true);
 	Set(TEXT("tromblon_dos"), !bBare && !bBlunder, true);
 	Set(TEXT("tromblon_main"), !bBare && bBlunder, true);
-	Set(TEXT("revolver_etui"), !bBare && bBlunder, true);
+	Set(TEXT("revolver_etui"), !bBare && (bBlunder || bMade), true); // il garde son revolver sur lui
 	Set(TEXT("banane"), !bTwo || bBare, false); // le second revolver prend sa place
+	for (const TWeakObjectPtr<UStaticMeshComponent>& P : ForgedParts) if (P.IsValid()) P->SetVisibility(!bBare && !bBlunder, true);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -154,23 +187,30 @@ void UArcPistolero::ShowGuns(bool bBare) const
 
 int32 UArcPistolero::Loaded(bool bOther) const
 {
+	if (bForged && bOther == bBlunder) return 1; // l'arme fabriquée : toujours prête
 	return Guns.Loaded(bOther ? 1 - Guns.Now : Guns.Now, Arc::Now(this));
 }
 
 int32 UArcPistolero::MagSize(bool bOther) const
 {
+	if (bForged && bOther == bBlunder) return 0;
 	return Guns.Gun[bOther ? 1 - Guns.Now : Guns.Now].Mag;
 }
 
 float UArcPistolero::Wait(int32 Slot, float Rest) const
 {
-	return Slot == 0 && CanUse() ? Guns.Wait(Arc::Now(this), Rest) : Rest;
+	return Slot == 0 && CanUse() && Counts() ? Guns.Wait(Arc::Now(this), Rest) : Rest;
 }
 
 void UArcPistolero::Fired(int32 Slot, float Rest)
 {
 	if (Slot != 0 || !CanUse()) return;
-	FiredWith = Guns.Now;
+	FiredWith = Counts() ? Guns.Now : INDEX_NONE;
+	if (FiredWith == INDEX_NONE)
+	{
+		Guns.Held().CoolUntil = Arc::Now(this) + Rest; // changer deux fois d'arme ne saute pas son repos
+		return;
+	}
 	if (!Guns.Fire(Arc::Now(this), Rest) || !GetOwner()->HasAuthority()) return;
 	// vide : s'il garde cette arme en main, on le voit recharger une fois le coup parti
 	FTimerHandle T;
@@ -183,7 +223,9 @@ void UArcPistolero::Fired(int32 Slot, float Rest)
 
 void UArcPistolero::Refund(int32 Slot)
 {
-	if (Slot == 0 && CanUse()) Guns.Refund(FiredWith);
+	if (Slot != 0 || !CanUse()) return;
+	if (FiredWith != INDEX_NONE) Guns.Refund(FiredWith);
+	else Guns.Gun[0].CoolUntil = 0.0;
 }
 
 void UArcPistolero::MulticastGesture_Implementation(FName Id)

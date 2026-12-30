@@ -97,7 +97,7 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	else if (Ab.Id == TEXT("lance_sang")) P->Look = EArcProjLook::Lance;
 	else if (Ab.Id == TEXT("bulles")) P->Look = EArcProjLook::Bubble;
 	else if (Ab.Id == TEXT("coup_de_grace")) P->Look = EArcProjLook::Blade;
-	else if (Ab.Homing > 0.f) P->Look = EArcProjLook::Note;
+	else if (Ab.Homing > 0.f && Ab.Id != TEXT("forge_baton")) P->Look = EArcProjLook::Note;
 	else if (Ab.bArrow) P->Look = EArcProjLook::Arrow;
 	else if (Ab.Element == EArcElement::Fire && Full >= 40.f) P->Look = EArcProjLook::Fireball;
 	else if (Ab.bHeavy && Full >= 35.f) P->Look = EArcProjLook::Hammer;

@@ -3,6 +3,7 @@
 // fiche par joueur au-dessus de son panneau, une page par sort ; le jeu reprend quand tout le monde a refermé la sienne.
 // Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
+#include "ArcForge.h"
 #include "ArcAbilities.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
@@ -66,9 +67,10 @@ namespace
 		}
 		else if (Class == TEXT("pistolero"))
 		{
-			L.Icon = FName(*(TEXT("T_Sort_") + H.GetPistolero()->OtherId().ToString()));
+			L.Icon = UArcForge::IconOf(H.GetPistolero()->OtherId());
 			L.Name = TEXT("Changer d'arme");
-			L.Desc = TEXT("Revolver de loin, tromblon de près. L'arme rangée se recharge pendant que tu tires avec l'autre.");
+			L.Desc = H.GetForge()->IsWorn() ? TEXT("Ton arme fabriquée remplace le revolver. Le tromblon reste dans ton dos et se recharge tout seul.")
+				: TEXT("Revolver de loin, tromblon de près. L'arme rangée se recharge pendant que tu tires avec l'autre.");
 			L.Color = FLinearColor(1.f, 0.5f, 0.1f);
 		}
 		return L;
@@ -90,7 +92,7 @@ TArray<FArcSheetLine> AArcHUD::SheetLines(const AArcHero& H, bool bPad)
 		if (A.IsValid())
 		{
 			FArcSheetLine L;
-			L.Icon = FName(*(TEXT("T_Sort_") + A.Id.ToString()));
+			L.Icon = UArcForge::IconOf(A.Id);
 			L.Key = bPad ? ArcPad::Key(Cast<AArcPlayerController>(H.GetController()), Pads[i]) : FString(Keys[i]);
 			L.Name = A.Name;
 			L.Desc = A.Desc;
@@ -119,6 +121,7 @@ bool AArcHUD::IsSheetOpen(const AArcHero* H) const
 
 bool AArcHUD::AnySheetOpen() const
 {
+	if (Bag.bOpen) return true; // le sac couvre l'écran comme une fiche
 	for (const auto& Each : Sheets) if (Each.Value.Page != INDEX_NONE) return true;
 	return false;
 }

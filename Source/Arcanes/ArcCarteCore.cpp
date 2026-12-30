@@ -504,9 +504,9 @@ namespace ArcCarte
 		for (const FHero& H : P.Heroes) { FPt Q = At({ H.X, H.Y }); OnMap(Q, 20); Taken.push_back({ Q.X - 24, Q.Y - 27, Q.X + 24, Q.Y + 27 }); }
 		const FZone Whole{ Mx + 4, My + 4, Mx + S - 4, My + S - 4 };
 		auto Fits = [&](const FZone& Z) { return Z.X0 > Whole.X0 && Z.Y0 > Whole.Y0 && Z.X1 < Whole.X1 && Z.Y1 < Whole.Y1 && std::none_of(Taken.begin(), Taken.end(), [&](const FZone& O) { return O.Hits(Z); }); };
-		struct FWord { std::string S; float X, Y, Px; };
+		struct FWord { std::string S; float X, Y, Px, W; };
 		std::vector<FWord> Names;
-		std::vector<std::string> Written, Lost; // Lost : pas de place, il ira dans la colonne de droite
+		std::vector<std::string> Written, OnIt; // OnIt : écrit sur la carte ; les autres iront dans la colonne de droite
 		for (size_t k = 0; k < P.Marks.size(); ++k)
 		{
 			const FMark& M = P.Marks[k];
@@ -517,27 +517,27 @@ namespace ArcCarte
 			// de plus en plus loin, puis un peu plus petit
 			for (int Try = 0; Try < 6 && !bDone; ++Try)
 			{
-				const float High = Px * (Try < 3 ? 1.f : 0.86f), W = Letters(M.Name) * High * 0.53f, Off = R + (Try % 3) * 9.f;
+				const float High = Px * (Try < 3 ? 1.f : 0.86f), W = Letters(M.Name) * High * 0.5f + 10.f, Off = R + (Try % 3) * 9.f;
 				const FPt Tries[] = { { 0, Off + High * 0.55f }, { Off + W * 0.5f + 5, 0 }, { -Off - W * 0.5f - 5, 0 }, { 0, -Off - High * 0.55f }, { W * 0.35f, Off + High * 0.55f }, { -W * 0.35f, Off + High * 0.55f }, { W * 0.35f, -Off - High * 0.55f }, { -W * 0.35f, -Off - High * 0.55f } };
 				for (const FPt& T : Tries)
 				{
 					const float Cx = std::min(Whole.X1 - W * 0.5f - 2, std::max(Whole.X0 + W * 0.5f + 2, Q.X + T.X)), Cy = Q.Y + T.Y;
-					const FZone Z{ Cx - W * 0.5f, Cy - High * 0.5f, Cx + W * 0.5f, Cy + High * 0.5f };
+					const FZone Z{ Cx - W * 0.5f, Cy - High * 0.6f, Cx + W * 0.5f, Cy + High * 0.6f };
 					if (!Fits(Z)) continue;
 					Taken.push_back(Z);
-					Names.push_back({ M.Name, Cx, Cy, High });
+					Names.push_back({ M.Name, Cx, Cy, High, W });
+					OnIt.push_back(M.Name);
 					bDone = true;
 					break;
 				}
 			}
-			if (!bDone) Lost.push_back(M.Icon);
 			Written.push_back(M.Name);
 		}
 		// le nom des quartiers, là où il reste de la place ; pas « L'église » deux fois
 		for (const FArea& A : P.Areas)
 		{
 			if (Contains(Written, A.Name)) continue;
-			const float Wp = 21.f * std::max(0.9f, Kz), W = Letters(A.Name) * Wp * 0.56f;
+			const float Wp = 21.f * std::max(0.9f, Kz), W = Letters(A.Name) * Wp * 0.56f + 8.f;
 			FPt Best{};
 			float Far = 1e9f;
 			for (int i = 0; i <= 10; ++i) for (int j = 0; j <= 10; ++j)
@@ -548,7 +548,7 @@ namespace ArcCarte
 			}
 			if (Far > 1e8f) continue;
 			Taken.push_back({ Best.X - W * 0.5f, Best.Y - Wp * 0.6f, Best.X + W * 0.5f, Best.Y + Wp * 0.6f });
-			if (P.Seen && P.Seen->Has(P.View.X0 + (1.f - (Best.Y - My) / S) * P.View.Side, P.View.Y0 + (Best.X - Mx) / S * P.View.Side)) Names.push_back({ A.Name, Best.X, Best.Y, -Wp });
+			if (P.Seen && P.Seen->Has(P.View.X0 + (1.f - (Best.Y - My) / S) * P.View.Side, P.View.Y0 + (Best.X - Mx) / S * P.View.Side)) Names.push_back({ A.Name, Best.X, Best.Y, -Wp, W });
 			else Text(A.Name, Best.X, Best.Y, Wp, Brown, 0.5f, 0);
 		}
 
@@ -577,7 +577,13 @@ namespace ArcCarte
 		for (const FPt& F : P.Foes) { FPt Q = At(F); OnMap(Q, 6); Icon("ennemi", Q.X, Q.Y, 20); }
 		for (const FPt& F : P.Askers) { FPt Q = At(F); OnMap(Q, 20); Icon("demande", Q.X, Q.Y - 14, 38); }
 		if (P.bAim) Icon("quete", Goal.X, Goal.Y - 16, 46);
-		for (const FWord& N : Names) Text(N.S, N.X, N.Y, std::fabs(N.Px), N.Px < 0 ? FColor{ 0xFF, 0xD9, 0x8A } : White, 0.5f, 0, true); // un quartier : en doré
+		// à l'encre sur une étiquette de papier : lisible sur le sol peint comme sur la page encore blanche
+		for (const FWord& N : Names)
+		{
+			const float High = std::fabs(N.Px) * 1.2f;
+			Sheet(N.X - N.W * 0.5f, N.Y - High * 0.5f, N.W, High, Paper, 1.5f);
+			Text(N.S, N.X, N.Y, std::fabs(N.Px), N.Px < 0 ? Brown : Ink, 0.5f, N.W - 6); // un quartier : en brun
+		}
 		for (int Pass = 0; Pass < 2; ++Pass) for (size_t k = 0; k < P.Heroes.size(); ++k)
 		{
 			const FHero& H = P.Heroes[k];
@@ -628,16 +634,13 @@ namespace ArcCarte
 		if (!P.Askers.empty()) Sign("demande", "Quelqu'un a une quête");
 		if (P.bMore) Sign("inconnu", "Pas encore visité");
 		if (!P.Foes.empty()) Sign("ennemi", "Un ennemi tout près");
-		// ce que veulent dire les icônes qu'on voit plusieurs fois, ou dont le nom n'a pas trouvé de place
+		// ce que veulent dire les icônes dont le nom n'est pas écrit sur la carte : jamais le même nom deux fois
 		std::vector<std::string> Told;
 		for (size_t k = 0; k < P.Marks.size() && Y < My + S - 90; ++k)
 		{
 			const FMark& M = P.Marks[k];
-			if (!P.Known[k] || M.Name.empty() || Contains(Told, M.Icon)) continue;
-			int Seen = 0;
-			for (size_t j = 0; j < P.Marks.size(); ++j) Seen += P.Known[j] && P.Marks[j].Icon == M.Icon;
-			if (Seen < 2 && !Contains(Lost, M.Icon)) continue;
-			Told.push_back(M.Icon);
+			if (!P.Known[k] || M.Name.empty() || Contains(OnIt, M.Name) || Contains(Told, M.Name)) continue;
+			Told.push_back(M.Name);
 			Sign(M.Icon.c_str(), M.Name.c_str());
 		}
 		const float Wide = Letters(P.CloseKey) > 2 ? 40.f : 26.f; // Échap : une touche large

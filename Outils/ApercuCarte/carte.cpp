@@ -166,6 +166,11 @@ int main(int Num, char** Args)
 		for (const std::string& W : Want) if (!Have.count(W)) Lost += " " + W + ",";
 		Check(Lost.empty(), C.Name + " : chaque lieu a son nom, sur la carte ou à droite" + Lost);
 		Check(bIn, C.Name + " : rien ne sort de la page");
+		// le même nom ne s'écrit pas deux fois (sauf dans « Tu es ici »)
+		std::string Twice;
+		std::set<std::string> Once;
+		for (const FDraw& D : Draw(P)) if (D.What == FDraw::Text && D.S != P.Here && !Once.insert(D.S).second) Twice += " " + D.S + ",";
+		Check(Twice.empty(), C.Name + " : aucun nom en double" + Twice);
 	}
 
 	// ----- La tour -----

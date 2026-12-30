@@ -20,6 +20,7 @@
 #include "GameFramework/Actor.h"
 #include "ArcEntremonde.generated.h"
 
+class AArcEtabli;
 class AArcHero;
 class ACameraActor;
 class UInstancedStaticMeshComponent;
@@ -74,7 +75,7 @@ private:
 	UStaticMeshComponent* AddModel(const TCHAR* Model, const TCHAR* Fallback, const FVector& At, const FVector& Scale, const FVector& FallbackScale, const FLinearColor& Color);
 	void ShowBall(int32 I, const ArcEntremonde::FBall& B, const FLinearColor& Color);
 
-	// ----- Pâte et table (ArcEntremondeTable.cpp) : provisoire, tant que les vrais sacs et la vraie table ne sont pas là -----
+	// ----- Pâte et table (ArcEntremondeTable.cpp) -----
 	void PlaceClay();
 	/** Boules ramassées jusqu'ici. */
 	int32 TakeClay(float DeltaSeconds);
@@ -104,7 +105,7 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Picks;
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Table;
+	TObjectPtr<AArcEtabli> Bench;
 
 	TArray<TSharedPtr<struct FStreamableHandle>> Models;
 	TArray<FLinearColor> BallColor;
@@ -114,10 +115,10 @@ private:
 	float Clock = 0.f;
 	float Walked = 0.f;
 	float Lit = -1.f;    // dernière lumière donnée aux vagues
-	float Making = 0.f;
 	float StartYaw = 0.f;
 	int32 StartFloor = 0;
 	int32 Picked = 0;
+	int32 Owned = 0;     // armes fabriquées qu'il avait en arrivant à la table
 	bool bArmed = false;
 	bool bSaved = false;
 	bool bOver = false;

@@ -15,6 +15,7 @@ class UCameraComponent;
 class UStaticMeshComponent;
 class UArcRelicBag;
 class UArcNecro;
+class UArcForge;
 struct FArcSavedRun;
 
 /** Un saut hors du train (ArcChuteCore.h). */
@@ -82,6 +83,8 @@ public:
 	/** Assez de ressource, et assez de vie pour les sorts qui en coûtent (jamais mortels). */
 	bool CanPay(const FArcAbility& A) const { return Resource >= A.Cost && (A.LifeCost <= 0.f || Health > A.LifeCost * MaxHealth + 1.f); }
 	class UArcMusic* GetMusic() const { return Music; }
+	/** Les armes qu'il a fabriquées (à partir de l'Ouest). */
+	UArcForge* GetForge() const { return Forge; }
 	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
@@ -126,6 +129,8 @@ public:
 	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
 	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
 	void ServerLevelUp();
+	/** Récompense de quête : un sort de sa classe qu'il n'a pas encore, ceux du départ d'abord. Rend son nom ; vide s'il les a tous. */
+	FString GiveBackSpell();
 	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
 	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
@@ -354,6 +359,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UArcMusic> Music;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcForge> Forge;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcRelicBag> Relics;

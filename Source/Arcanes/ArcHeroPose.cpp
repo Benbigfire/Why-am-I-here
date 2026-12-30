@@ -955,6 +955,54 @@ namespace ArcHeroPose
 					.At(0.36f, Accelere).Pos(Racine, 6, 0, 0).Sq(Corps, -0.16f).Rot(Corps, 6, 0, 0).Pos(JambeD, 0, 0, 0).Rot(JambeD, 0, 0, 0).Pos(BrasD, 10, 0, 30).Rot(BrasD, 30, 0, 0)
 					.Rest(0.56f, Depasse).C
 			};
+			// ----- Les armes fabriquées à la table (ArcForge) : les mêmes gestes pour toutes les classes, l'arme dans la main droite -----
+			{
+				static const FBank Sword = BuildGuerrier(), Mace = BuildClerc();
+				B["forge_epee"] = Sword.at("taille");
+				B["forge_truc"] = Sword.at("taille");
+				B["forge_marteau"] = Mace.at("masse");
+				B["forge_pioche"] = { Mace.at("masse")[0] }; // toujours de haut en bas
+				B["forge_hache"] = { Sword.at("taille")[0], Sword.at("taille")[1] };
+				B["forge_poings"] = B["poings"];
+			}
+			// Lance : toute la longueur part droit devant, puis revient sous le bras.
+			B["forge_lance"] = {
+				FMaker().Legs().At(0.05f, Freine).Face(Attaque).Rot(Corps, -8, 40, 0).Sq(Corps, -0.06f).Pos(BrasD, -46, 4, 26).Rot(BrasD, 88, -36, 0).Pos(BrasG, 22, 8, 20).Rot(Tete, 0, -30, 0)
+					.At(0.11f, Accelere).Hit().Pos(Racine, 24, 0, 0).Rot(Corps, 16, -30, 0).Sq(Corps, -0.12f).Pos(BrasD, 74, -44, 28).Rot(BrasD, 90, 28, 0).Pos(BrasG, -24, -8, 12).Rot(Tete, -10, 24, 0).Pos(JambeD, 30, 0, 0)
+					.At(0.20f, Freine).Pos(BrasD, 66, -40, 28).Sq(Corps, -0.03f)
+					.Rest(0.50f).C };
+			// Bouclier : il se tasse derrière, puis pousse de tout son poids.
+			B["forge_bouclier"] = {
+				FMaker().Legs().At(0.06f, Freine).Face(Attaque).Rot(Corps, -14, 22, 0).Sq(Corps, -0.18f).Pos(BrasD, 4, -20, 6).Rot(Tete, 6, -16, 0)
+					.At(0.13f, Accelere).Hit().Pos(Racine, 30, 0, 0).Rot(Corps, 24, -10, 0).Sq(Corps, 0.10f).Pos(BrasD, 62, -46, 30).Rot(BrasD, -8, 0, 0).Pos(BrasG, -26, -8, 10).Rot(Tete, -16, 6, 0).Pos(JambeD, 34, 0, 0).Pos(JambeG, -16, 0, 0)
+					.At(0.30f, Freine).Pos(BrasD, 54, -44, 28).Sq(Corps, -0.05f)
+					.Rest(0.62f, Depasse).C };
+			// Arc et lance-pierre : l'arme debout devant lui, l'autre main tire puis lâche.
+			for (const char* Bow : { "forge_arc", "forge_lancepierre" })
+				B[Bow] = {
+					FMaker().At(0.02f, Freine).Face(Attaque).Rot(Corps, 0, -40, 0).Rot(Tete, 0, 38, 0).Pos(BrasD, 44, -14, 34).Rot(BrasD, 0, 40, 0).Pos(BrasG, 50, 70, 38)
+						.At(0.07f, Freine).Pos(BrasG, 10, 58, 40).Sq(Corps, 0.08f)
+						.At(0.11f, Accelere).Hit().Pos(BrasG, -20, 20, 48).Sq(Corps, -0.10f).Pos(Racine, -6, 0, 0).Pos(BrasD, 50, -14, 36)
+						.At(0.22f, Freine).Sq(Corps, 0)
+						.Rest(0.52f).C };
+			// Arbalète : couchée vers l'ennemi, elle recule à chaque tir.
+			B["forge_arbalete"] = {
+				FMaker().At(0.05f, Freine).Face(Attaque).Rot(Corps, 6, 10, 0).Pos(BrasD, 34, -34, 34).Rot(BrasD, 88, -10, 0).Pos(BrasG, 52, 44, 28).Rot(Tete, -4, -8, 0)
+					.At(0.11f, Accelere).Hit().Pos(Racine, -14, 0, 0).Rot(Corps, -12, 10, 0).Sq(Corps, -0.12f).Pos(BrasD, 12, -34, 42).Rot(BrasD, 94, -10, 0).Pos(BrasG, 34, 44, 34)
+					.At(0.26f, Freine).Pos(Racine, 0, 0, 0).Rot(Corps, 4, 10, 0).Sq(Corps, 0).Pos(BrasD, 34, -34, 32).Rot(BrasD, 86, -10, 0)
+					.Rest(0.62f).C };
+			// Bâton : un petit cercle, puis la pointe vers l'ennemi.
+			B["forge_baton"] = {
+				FMaker().At(0.05f, Freine).Face(Attaque).Rot(Corps, -12, 26, 0).Pos(BrasD, -22, 6, 40).Rot(BrasD, -24, 0, 0).Pos(BrasG, 18, 0, 22).Rot(Tete, 0, -16, 0)
+					.At(0.11f, Accelere).Hit().Pos(Racine, 6, 0, 0).Rot(Corps, 14, -22, 0).Sq(Corps, -0.09f).Pos(BrasD, 54, -28, 30).Rot(BrasD, 52, -8, 0).Pos(BrasG, -18, -8, 12).Rot(Tete, -12, 16, 0)
+					.At(0.24f, Freine).Sq(Corps, 0).Pos(BrasD, 44, -24, 28).Rot(BrasD, 44, -6, 0)
+					.Rest(0.52f).C };
+			// Guitare : couchée devant le ventre, un grand coup de main et tout le corps saute.
+			B["forge_guitare"] = {
+				FMaker().At(0.06f, Freine).Face(Content).Rot(Corps, -12, 10, 6).Pos(BrasD, 40, -30, 6).Rot(BrasD, 0, 0, -62).Pos(BrasG, 40, 44, 44).Rot(Tete, 10, -8, -8)
+					.At(0.13f, Accelere).Hit().Face(Attaque).Pos(Racine, 0, 0, 12).Rot(Corps, 14, -8, -6).Sq(Corps, -0.16f).Pos(BrasD, 44, -30, 10).Pos(BrasG, 44, 46, -4).Rot(Tete, -14, 8, 10)
+					.At(0.26f, Freine).Pos(Racine, 0, 0, 0).Sq(Corps, 0.06f).Pos(BrasG, 40, 44, 8)
+					.Rest(0.62f, Depasse).C };
 			// Coup d'épaule : il baisse la tête et devient un bélier.
 			B["epaule"] = { FMaker().Legs().At(0.05f, Freine).Face(Attaque).Rot(Corps, -18, -20, 0).Sq(Corps, -0.16f).Pos(BrasD, -16, 6, 10).Pos(BrasG, -10, -6, 10)
 				.At(0.10f, Accelere).Hit().Rot(Corps, 40, 44, 0).Sq(Corps, 0.10f).Pos(BrasD, -34, 10, 14).Rot(BrasD, -50, 0, 0).Pos(BrasG, 8, 10, 20).Rot(Tete, -22, -34, 0).Pos(JambeG, 34, 0, 8).Pos(JambeD, -34, 0, 14)

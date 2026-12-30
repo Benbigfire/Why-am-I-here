@@ -13,6 +13,8 @@
 #include "ArcIntro.h"
 #include "ArcMenu.h"
 #include "ArcParole.h"
+#include "ArcPate.h"
+#include "ArcTable.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
 #include "ArcDemo.h"
@@ -84,7 +86,7 @@ void AArcPlayerController::BeginPlay()
 
 bool AArcPlayerController::InIntro() const
 {
-	return AArcIntro::IsPlaying(GetWorld()) || AArcEntremonde::IsWatching(GetWorld()) || UArcMenu::IsOpen(this);
+	return AArcIntro::IsPlaying(GetWorld()) || AArcEntremonde::IsWatching(GetWorld()) || UArcMenu::IsOpen(this) || UArcTable::IsOpen(this);
 }
 
 void AArcPlayerController::OnSkip()
@@ -113,6 +115,8 @@ void AArcPlayerController::ToggleStopMotion()
 
 void AArcPlayerController::ToggleMap()
 {
+	if (MoveBag(0, WasInputKeyJustPressed(EKeys::Gamepad_DPad_Down) ? 1 : 0)) return;
+	if (GetWorld()->IsPaused()) return; // une fiche ou des cartes sont ouvertes
 	if (AArcHUD* HUD = GetSharedHUD()) HUD->bBigMap = !HUD->bBigMap;
 }
 
@@ -195,6 +199,10 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* SheetA = MakeAction(TEXT("Fiche"));
 	UInputAction* StopM = MakeAction(TEXT("StopMotion"));
 	UInputAction* CouchA = MakeAction(TEXT("CouchCoop"));
+	UInputAction* BagA = MakeAction(TEXT("Sac"));
+	UInputAction* BagU = MakeAction(TEXT("SacHaut"));
+	UInputAction* BagD = MakeAction(TEXT("SacBas"));
+	UInputAction* BagL = MakeAction(TEXT("SacGauche"));
 
 	MapKey(Move, EKeys::RightMouseButton);
 	MapKey(Attack, EKeys::LeftMouseButton);
@@ -236,6 +244,11 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(StopM, EKeys::P);
 	MapKey(CouchA, EKeys::J); MapKey(CouchA, EKeys::Gamepad_Special_Left);
 	CouchA->bTriggerWhenPaused = true; // une manette éteinte pendant son choix de carte bloquerait tout le monde
+	MapKey(BagA, EKeys::I);
+	UInputAction* TableA = MakeAction(TEXT("Table"));
+	MapKey(TableA, EKeys::T); // à la manette : le sac, ou un établi
+	MapKey(BagU, EKeys::Up); MapKey(BagD, EKeys::Down); MapKey(BagL, EKeys::Left); // la flèche droite est celle de la fiche
+	for (UInputAction* A : { BagA, BagU, BagD, BagL, PadU, MapA }) A->bTriggerWhenPaused = true; // le jeu est en pause quand il est ouvert
 	MapKey(Skip, EKeys::Enter);
 	MapKey(PauseA, EKeys::Escape); MapKey(PauseA, EKeys::Gamepad_Special_Right);
 	PauseA->bTriggerWhenPaused = true; // aussi pendant le choix des cartes
@@ -299,6 +312,11 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(PauseA, ETriggerEvent::Started, this, &AArcPlayerController::OnPause);
 	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
 	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
+	EIC->BindAction(BagA, ETriggerEvent::Started, this, &AArcPlayerController::OnBag);
+	EIC->BindAction(TableA, ETriggerEvent::Started, this, &AArcPlayerController::OnTable);
+	EIC->BindAction(BagU, ETriggerEvent::Started, this, &AArcPlayerController::OnBagUp);
+	EIC->BindAction(BagD, ETriggerEvent::Started, this, &AArcPlayerController::OnBagDown);
+	EIC->BindAction(BagL, ETriggerEvent::Started, this, &AArcPlayerController::OnBagLeft);
 	EIC->BindAction(SheetA, ETriggerEvent::Started, this, &AArcPlayerController::OnSheet);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
 }
@@ -411,6 +429,17 @@ void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
 {
 	if (InIntro()) return;
 	AArcHUD* HUD = GetSharedHUD();
+	if (HUD && HUD->IsBagOpen())
+	{
+		if (!bGamepadAim) HUD->ClickBag();
+		else
+		{
+			// la souris reprend la main : ce clic la réveille
+			bGamepadAim = false;
+			LastMouse = FMath::Max(double(GetWorld()->GetTimeSeconds()), LastPad + 0.001);
+		}
+		return;
+	}
 	if (HUD && HUD->IsMenuOpen())
 	{
 		if (bGamepadAim)
@@ -500,8 +529,58 @@ void AArcPlayerController::TurnSheet(int32 Step)
 	if (AArcHUD* HUD = GetSharedHUD()) HUD->TurnSheet(GetHero(), Step);
 }
 
+bool AArcPlayerController::ToggleBag()
+{
+	// comme la fiche, il arrête le jeu : jamais là où il ne serait pas dessiné
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (InIntro() || IsMyMenuOpen() || UArcMenu::IsOpen(this) || AArcPeintreCine::Get(GetWorld()) || (Couch && Couch->IsLobbyOpen())) return false;
+	bStickNav = bStickHeld; // le stick doit d'abord revenir au centre
+	StopTalk();
+	AArcHUD* HUD = GetSharedHUD();
+	return HUD && HUD->ToggleBag(GetHero());
+}
+
+bool AArcPlayerController::MoveBag(int32 Tabs, int32 Rows)
+{
+	AArcHUD* HUD = GetSharedHUD();
+	if (!HUD || !HUD->IsBagOpen()) return false;
+	HUD->MoveBag(Tabs, Rows);
+	return true;
+}
+
+void AArcPlayerController::OnTable()
+{
+	if (InIntro() || IsMyMenuOpen() || !AArcArena::IsOuest()) return;
+	if (UArcTable* Table = UArcTable::Get(this)) Table->Ask(this);
+}
+
+void AArcPlayerController::OnBag()
+{
+	// ouvert au clavier : ses touches sont celles du clavier, et la pause fige ce choix
+	const UArcCouch* Couch = UArcCouch::Get(this);
+	if (!Couch || !Couch->IsPadOnly(GetLocalPlayer()))
+	{
+		bGamepadAim = false;
+		LastMouse = FMath::Max(double(GetWorld()->GetTimeSeconds()), LastPad + 0.001);
+	}
+	ToggleBag();
+}
+
+void AArcPlayerController::OnCouch()
+{
+	if (InIntro()) return;
+	if (WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
+	{
+		NotePad();
+		if (ToggleBag()) return;
+	}
+	else CloseSheet();
+	Arc_Couch();
+}
+
 void AArcPlayerController::OnSheet()
 {
+	if (MoveBag(WasInputKeyJustPressed(EKeys::Right) ? 1 : 0, 0)) return;
 	// ouverte au clavier : ses touches sont celles du clavier, et la pause fige ce choix
 	const UArcCouch* Couch = UArcCouch::Get(this);
 	if (!Couch || !Couch->IsPadOnly(GetLocalPlayer()))
@@ -526,6 +605,7 @@ bool AArcPlayerController::StopTalk()
 
 bool AArcPlayerController::CloseSheet()
 {
+	if (AArcHUD* HUD = GetSharedHUD(); HUD && HUD->CloseBag()) return true; // le sac se ferme de la même façon
 	if (!IsMySheetOpen()) return false;
 	GetSharedHUD()->CloseSheet(GetHero());
 	return true;
@@ -541,6 +621,7 @@ void AArcPlayerController::OnE()
 
 void AArcPlayerController::OnPadUp()
 {
+	if (MoveBag(0, -1) || GetWorld()->IsPaused()) return;
 	if (!InIntro() && !IsMyMenuOpen()) Arc_Auto();
 }
 
@@ -564,6 +645,18 @@ void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 	LastPad = GetWorld()->GetTimeSeconds();
 	bStickHeld = true;
 	if (UArcMenu::IsOpen(this)) return; // le stick choisit dans le menu ; en ligne, le jeu continue derrière
+	if (const AArcHUD* HUD = GetSharedHUD(); HUD && HUD->IsBagOpen())
+	{
+		bGamepadAim = true;
+		if (S.GetAbsMax() < 0.3f) bStickNav = false;
+		else if (S.GetAbsMax() > 0.6f && !bStickNav)
+		{
+			bStickNav = true;
+			if (FMath::Abs(S.X) > FMath::Abs(S.Y)) MoveBag(S.X > 0.f ? 1 : -1, 0);
+			else MoveBag(0, S.Y > 0.f ? -1 : 1);
+		}
+		return;
+	}
 	if (IsMyMenuOpen())
 	{
 		if (FMath::Abs(S.X) < 0.3f) bStickNav = false;
@@ -604,6 +697,11 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		Pick(PadCard);
 		return;
 	}
+	if (AArcHUD* HUD = GetSharedHUD(); HUD && HUD->IsBagOpen())
+	{
+		HUD->UseBag();
+		return;
+	}
 	AArcHero* H = GetHero();
 	if (GetWorld()->IsPaused())
 	{
@@ -613,12 +711,15 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		return;
 	}
 	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
+	if (H && AArcOuvrage::Press(*H)) return; // devant un tas de pâte, maintenu, il construit
+	if (H && AArcEtabli::Press(*H)) return; // devant un établi, il fabrique
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }
 
 void AArcPlayerController::OnDodgeStop(const FInputActionValue& V)
 {
 	if (AArcHero* H = GetHero()) H->GetRelics()->ReleaseBuy();
+	AArcOuvrage::Release(GetWorld());
 }
 
 void AArcPlayerController::CastSlot(int32 Slot)

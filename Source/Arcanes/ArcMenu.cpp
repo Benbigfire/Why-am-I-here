@@ -470,15 +470,16 @@ void UArcMenu::Rebuild()
 		{
 			Items.Add({ A::DebugRun, Label, Value, 0, false, Cmd, Arg });
 		};
-		// huit par colonne (DebugRows) : boss, héros, donjon
+		// neuf par colonne (DebugRows) : boss, héros, donjon
 		Add(TEXT("Matriarche"), TEXT("Étage 1"), TEXT("boss"), TEXT("pieuvre"));
 		Add(TEXT("Micacaël"), TEXT("Étage 2"), TEXT("boss"), TEXT("micacael"));
 		Add(TEXT("Maître de forge"), TEXT("Étage 3"), TEXT("boss"), TEXT("forge"));
 		Add(TEXT("Le Peintre"), TEXT("Étage 4"), TEXT("boss"), TEXT("peintre"));
 		Add(TEXT("Vorgath"), TEXT("Étage 5"), TEXT("boss"), TEXT("dragon"));
 		Items.Add({ A::Bosses, TEXT("Régler les boss") });
-		Add(TEXT("Réentendre les dialogues"), FString(), TEXT("oublier"), TEXT(""));
+		Add(TEXT("Refaire dialogues et quêtes"), FString(), TEXT("oublier"), TEXT(""));
 		Add(TEXT("Tempête de sable"), UArcTempete::DebugNext(PC ? PC->GetWorld() : nullptr), TEXT("tempete"), TEXT(""));
+		Items.Add({ A::Title, FString() }); // place vide
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 20"), TEXT("stuff"), TEXT("20"));
@@ -487,6 +488,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Invincible"), H && H->bGodMode ? TEXT("Oui") : TEXT("Non"), TEXT("dieu"), TEXT("tous"));
 		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 		Add(TEXT("Caméra solo"), FArcRoomView::SoloName(), TEXT("camera"), TEXT("")); // sur la grande carte
+		Add(TEXT("Fabriquer une pioche"), TEXT("Pour les quêtes"), TEXT("fabriquer"), TEXT("pioche"));
 		Items.Add({ A::Title, FString() }); // place vide
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
@@ -496,6 +498,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Attaque du train"), FString(), TEXT("train"), TEXT(""));
 		Add(TEXT("La grande carte"), TEXT("Essai, seul"), TEXT("ouest"), TEXT("0"));
 		Add(TEXT("L'entremonde"), TEXT("Après la tour, seul"), TEXT("entremonde"), TEXT(""));
+		Add(TEXT("Table de fabrication"), TEXT("4 boules de chaque"), TEXT("table"), TEXT(""));
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
 		// une entrée de trop tomberait dans une colonne hors de l'écran : augmenter DebugRows, et combler les places vides avec A::Title
 		ensureMsgf(Items.Num() == 3 * DebugRows, TEXT("Menu debug : %d entrées pour 3 colonnes de %d"), Items.Num(), DebugRows);

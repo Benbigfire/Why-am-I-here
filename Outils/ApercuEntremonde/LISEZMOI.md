@@ -9,7 +9,7 @@ Ces deux outils lisent ce même fichier.
     python3 ../../Art/source/styliser.py neutre entre_vague entre_ile entre_trou nuage
     python3 image.py image.png vagues 6.2 1600 24   # fichier, moment, secondes, largeur, qualité
 
-Moments : aspire, vagues, reveil, marche, endort, reve, lever, recolte, table, emporte, chute.
+Moments : aspire, vagues, reveil, marche, sommeil, reve, lever, recolte, table, emporte, chute.
 
 Dans Unreal, après l'import (`ARC_SEUL=neutre,entre_vague,entre_ile,entre_trou`) : menu Debug, « L'entremonde »,
 ou `Outils/essai_ath.ps1 -Classes entremonde`. `arc.EntremondeCalme 1` réduit le roulis et le flou.

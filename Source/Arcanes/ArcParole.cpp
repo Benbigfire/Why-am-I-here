@@ -5,6 +5,7 @@
 #include "ArcHero.h"
 #include "ArcModel.h"
 #include "ArcPlayerController.h"
+#include "ArcQuetes.h"
 #include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -143,7 +144,8 @@ void UArcParole::Tick(float DeltaTime)
 		if (D < Closest && FMath::Abs(It->GetActorLocation().Z - H->GetFeetZ()) < 150.f) { Closest = D; Best = *It; }
 	}
 	if (Best && Best != Near.Get()) Load();
-	Near = Best && SpeakerOf(*Best) ? Best : nullptr;
+	const UArcQuetes* Quests = UArcQuetes::Get(this);
+	Near = Best && (SpeakerOf(*Best) || (Quests && Quests->HasWords(Best->GetId()))) ? Best : nullptr;
 }
 
 bool UArcParole::Press(AArcHero& H)
@@ -160,19 +162,58 @@ bool UArcParole::Press(AArcHero& H)
 	if (Scene.IsResting(Now)) return true;
 	Load();
 	const AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
+	UArcQuetes* Quests = UArcQuetes::Get(this);
+	if (const ArcQuete::FCue Cue = Quests ? Quests->CueFor(Who->GetId(), true) : ArcQuete::FCue(); Cue.Quest)
+	{
+		H.StopFacing(Who->GetActorLocation());
+		StartCue(*Who, Cue);
+		return true;
+	}
 	const ArcParole::FSpeaker* S = SpeakerOf(*Who);
 	int32& Turn = Turns.FindOrAdd(Who->GetId());
 	const ArcParole::FTalk* T = S && GM ? ArcParole::Pick(*S, [GM](const std::string& Key) { return GM->HasHeard(FName(UTF8_TO_TCHAR(Key.c_str()))); }, Turn) : nullptr;
+	// ce qu'il a de nouveau à raconter passe avant ses quêtes, ses quêtes avant ce qu'il répète
+	if (!T || T->bAlways || GM->HasHeard(FName(UTF8_TO_TCHAR(ArcParole::KeyOf(*S, *T).c_str()))))
+	{
+		if (const ArcQuete::FCue Cue = Quests ? Quests->CueFor(Who->GetId(), false) : ArcQuete::FCue(); Cue.Quest)
+		{
+			H.StopFacing(Who->GetActorLocation());
+			StartCue(*Who, Cue);
+			return true;
+		}
+	}
 	if (!T) return false;
 	if (T->bAlways) ++Turn;
+	CueQuest = NAME_None;
 	H.StopFacing(Who->GetActorLocation());
 	Scene.Start(*S, *T, Now);
 	Remember();
 	return true;
 }
 
+void UArcParole::StartCue(const AArcHabitant& Who, const ArcQuete::FCue& Cue)
+{
+	ArcParole::FSpeaker S;
+	S.Name = TCHAR_TO_UTF8(*GetSpeakerName());
+	ArcParole::FTalk T;
+	T.Lines = Cue.Lines;
+	T.bAlways = true; // rien à retenir ici : c'est la quête qui avance
+	Scene.Start(S, T, GetWorld()->GetTimeSeconds());
+	CueQuest = FName(UTF8_TO_TCHAR(Cue.Quest->Id.c_str()));
+	CueMoment = Cue.Moment;
+	Remember();
+}
+
 void UArcParole::Remember()
 {
+	if (Scene.IsLast() && !CueQuest.IsNone())
+	{
+		const FName Quest = CueQuest;
+		CueQuest = NAME_None;
+		UArcQuetes* Quests = UArcQuetes::Get(this);
+		if (Quests && Near.IsValid()) Quests->Told(Quest, CueMoment, Near->GetId());
+		return;
+	}
 	if (!Scene.IsLast() || Scene.Key.empty()) return;
 	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->Hear(FName(UTF8_TO_TCHAR(Scene.Key.c_str())));
 }
@@ -181,6 +222,7 @@ bool UArcParole::Stop()
 {
 	if (!Scene.IsOn()) return false;
 	Scene.Stop(GetWorld()->GetTimeSeconds());
+	CueQuest = NAME_None;
 	return true;
 }
 
@@ -188,7 +230,9 @@ FString UArcParole::GetSpeakerName() const
 {
 	if (Scene.IsOn()) return TalkText(Scene.Name);
 	const ArcParole::FSpeaker* S = Near.IsValid() ? SpeakerOf(*Near) : nullptr;
-	return S ? TalkText(S->Name) : FString();
+	if (S) return TalkText(S->Name);
+	const UArcQuetes* Quests = Near.IsValid() ? UArcQuetes::Get(this) : nullptr;
+	return Quests ? Quests->NameOf(Near->GetId()) : FString();
 }
 
 FString UArcParole::GetLine() const

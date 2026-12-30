@@ -13,6 +13,8 @@
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
 #include "ArcParole.h"
+#include "ArcQuetes.h"
+#include "ArcTable.h"
 #include "ArcRelics.h"
 #include "ArcTypes.h"
 #include "Engine/StreamableManager.h"
@@ -127,6 +129,7 @@ void AArcGameMode::UpdateOuest(float DeltaSeconds)
 	{
 		if (F.IsValid() && !F->IsDead() && F->Pack.T.Mood == ArcPack::EMood::Chasse && FVector::Dist2D(F->GetActorLocation(), Mid) < ArcOuest::Awake) ++Awake;
 	}
+	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Awake += Quests->CountAwake(Mid);
 	WestCalm = Awake > 0 ? 0.f : WestCalm + DeltaSeconds;
 	const EArcPhase Now = Awake > 0 || (G->Phase == EArcPhase::Fight && WestCalm < 2.f) ? EArcPhase::Fight : EArcPhase::Intermission;
 	if (G->Phase != Now) G->Phase = Now;
@@ -161,6 +164,16 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 			WestCrates.Add(i, AArcCasse::Spawn(W, FVector(S.P.X, S.P.Y, 0.f), S.Yaw, EArcCasse(S.Kind), CrateCoins));
 			--Left;
 		}
+	}
+
+	StreamPate(At, Left);
+
+	// ----- L'établi, sur la grand-place -----
+	const float Bench = Away(ArcOuest::Bench, At);
+	if (WestBench.IsValid() ? Bench > ArcOuest::DropAt : Bench < ArcOuest::LoadAt && Left > 0)
+	{
+		if (WestBench.IsValid()) WestBench->Destroy();
+		else { WestBench = AArcEtabli::Spawn(W, FVector(ArcOuest::Bench.X, ArcOuest::Bench.Y, 0.f), 180.f, false); --Left; }
 	}
 
 	// ----- Les gens à qui parler -----
@@ -273,6 +286,7 @@ void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 		// provisoire : en attendant les quêtes, chaque camp nettoyé rend un des sorts perdus dans l'entremonde
 		if (const FString Back = H->WakeSpell(); !Back.IsEmpty() && GS()) GS()->MulticastAnnounce(Back, TEXT("Un de tes sorts te revient"), WestGold);
 	}
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->CampCleared(FString::Printf(TEXT("%s.%d"), ANSI_TO_TCHAR(AArcArena::Plan().Quarters[Camp.Quarter].Id), Camp.Id));
 	if (AArcGameState* G = GS()) G->MulticastFeed(TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
 }
 
@@ -280,15 +294,44 @@ void AArcGameMode::Hear(FName Talk)
 {
 	if (Heard.Contains(Talk)) return;
 	Heard.Add(Talk);
+	KeepWest();
+}
+
+void AArcGameMode::KeepWest()
+{
 	if (!AArcArena::IsOuest()) return; // ailleurs, ce sera écrit au prochain étage
 	bWestDirty = true;
 	WestSaveAt = 0.0;
+}
+
+bool AArcGameMode::IsCampCleared(const FString& Id) const
+{
+	FString Quarter, Number;
+	if (!Id.Split(TEXT("."), &Quarter, &Number)) return false;
+	const FArcSavedQuarter* Q = WestKept.FindByPredicate([&Quarter](const FArcSavedQuarter& E) { return E.Id == FName(*Quarter); });
+	return Q && Q->Cleared.Contains(FCString::Atoi(*Number));
+}
+
+void AArcGameMode::ReopenCamp(const FString& Id)
+{
+	FString Quarter, Number;
+	if (!Id.Split(TEXT("."), &Quarter, &Number)) return;
+	if (FArcSavedQuarter* Q = WestKept.FindByPredicate([&Quarter](const FArcSavedQuarter& E) { return E.Id == FName(*Quarter); })) Q->Cleared.Remove(FCString::Atoi(*Number));
+	KeepWest(); // il réapparaît de lui-même (StreamOuest)
+}
+
+AArcMonster* AArcGameMode::SpawnQuestFoe(EArcMonsterKind Kind, const FVector& At, bool bHunts)
+{
+	FVector Spot = AArcArena::Safe(At, AArcMonster::Def(Kind).Radius);
+	if (AArcMonster::Def(Kind).bHover) Spot.Z += 200.f;
+	return AArcMonster::SpawnMonster(GetWorld(), Kind, Spot, HealthScale(), DamageScale(), bHunts ? ArcPack::EMood::Chasse : ArcPack::EMood::Distrait);
 }
 
 void AArcGameMode::ForgetCamps()
 {
 	for (const FArcWestCamp& C : WestCamps) for (const TWeakObjectPtr<AArcMonster>& F : C.Foes) if (F.IsValid() && !F->IsDead()) F->Destroy();
 	WestCamps.Reset();
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->ForgetFoes();
 }
 
 void AArcGameMode::ClearOuest()
@@ -297,9 +340,12 @@ void AArcGameMode::ClearOuest()
 	NoteCrates(); // la dernière brisée aussi
 	for (const TPair<int32, TWeakObjectPtr<AArcCasse>>& C : WestCrates) if (C.Value.IsValid()) C.Value->Destroy();
 	WestCrates.Reset();
+	ClearPate();
+	if (WestBench.IsValid()) WestBench->Destroy();
 	for (const TPair<int32, TWeakObjectPtr<AArcHabitant>>& F : WestFolks) if (F.Value.IsValid()) F.Value->Destroy();
 	WestFolks.Reset();
 	ForgetCamps();
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Leave();
 	WestModels.Reset();
 	WestQuarter = INDEX_NONE;
 }

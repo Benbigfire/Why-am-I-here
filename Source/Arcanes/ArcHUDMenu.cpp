@@ -135,8 +135,8 @@ int32 AArcHUD::DrawDebugPage(const UArcMenu& Menu, float Mx, float My)
 {
 	const TCHAR* Titles[] = { TEXT("Aller au boss"), TEXT("Héros"), TEXT("Donjon") };
 	constexpr int32 Cols = 3;
-	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 68.f * U;
-	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 290.f * U; // huit lignes tiennent au-dessus de la note
+	const float Gap = 24.f * U, W = FMath::Min(430.f * U, (Canvas->ClipX - 80.f * U - (Cols - 1) * Gap) / Cols), H = 60.f * U;
+	const float Left = (Canvas->ClipX - Cols * W - (Cols - 1) * Gap) * 0.5f, Top = 290.f * U; // neuf lignes tiennent au-dessus de la note
 	const TArray<FArcMenuItem>& Items = Menu.GetItems();
 	int32 Over = INDEX_NONE;
 	for (int32 c = 0; c < Cols; ++c) Say(Titles[c], Left + c * (W + Gap) + W * 0.5f, Top - 38 * U, 38.f * U, MenuGold, 0.5f, true, W);

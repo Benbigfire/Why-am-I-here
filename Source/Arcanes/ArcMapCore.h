@@ -90,6 +90,8 @@ namespace ArcMap
 	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
 	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
+	/** Un endroit qui a un nom : les quêtes y posent un objet, quelqu'un ou des ennemis (ArcQueteCore.h). Id : jamais changé. */
+	struct FLieu { const char* Id; const char* Name; int Quarter; FPt P; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
 	struct FNear { std::vector<short> Posts, Walls; };
 
@@ -134,6 +136,7 @@ namespace ArcMap
 		std::vector<FStash> Stashes;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
+		std::vector<FLieu> Lieux;
 		std::vector<FNear> Near;
 		float MidX = 0, MidY = 0;      // où est centrée la grille des chemins : 0 partout, sauf sur la grande carte où elle suit le héros
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient

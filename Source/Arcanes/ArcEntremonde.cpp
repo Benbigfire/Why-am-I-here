@@ -7,6 +7,7 @@
 #include "ArcMapCore.h"
 #include "ArcModel.h"
 #include "ArcSound.h"
+#include "ArcTable.h"
 #include "ArcTypes.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -438,6 +439,6 @@ FString AArcEntremonde::GetLine() const
 	using namespace ArcEntreLook;
 	const ELine L = Line(Step, Time);
 	if (L == ELine::Pick) return FString::Printf(TEXT("%s  %d / %d"), Words(L), Picked, PickCount);
-	if (L == ELine::GoTable && (bArmed || Making > 0.f)) return bArmed ? FString(TEXT("Ta première arme")) : FString();
+	if (L == ELine::GoTable && bArmed) return TEXT("Ta première arme");
 	return Words(L);
 }

@@ -4,6 +4,7 @@
 #include "ArcAbilities.h"
 #include "ArcArena.h"
 #include "ArcEntremonde.h"
+#include "ArcForge.h"
 #include "ArcGameMode.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
@@ -11,6 +12,7 @@
 #include "ArcOuestCore.h"
 #include "ArcPlayerController.h"
 #include "ArcSave.h"
+#include "ArcTable.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
@@ -111,12 +113,56 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 14:
 		Put(ArcEntremonde::FVec{ ArcEntremonde::TablePlace.X - 150.f, 0.f, 0.f });
-		Next(2.6);
+		Next(1.0);
 		break;
 	case 15:
-		Check(E && H->bRaw && !H->bBare, TEXT("il a sa premiere arme"));
+	{
+		// trois passages : il compose, il presse, on regarde sa main
+		UArcTable* Table = UArcTable::Get(this);
+		if (Shot == 0)
+		{
+			Check(UArcTable::IsOpen(W) && W->IsPaused(), TEXT("la table s'ouvre d'elle-meme, le jeu attend"));
+			// une lame et une garde, comme avec la souris
+			const auto Stick = [Table](int32 Kind, int32 Size, int32 Color, double Y)
+			{
+				using ArcTable::EAct;
+				ArcTable::FTable& T = Table->Edit();
+				T.Do(EAct::Take, Kind);
+				T.Do(EAct::Size, Size);
+				T.Do(EAct::Color, Color);
+				T.Nudge(-20.0, -20.0); // au coin, puis à la place voulue
+				T.Nudge(4.0, 2.2 + Y);
+				T.PadA();
+				T.PadB();
+			};
+			Stick(ArcTable::Plaque, 1, ArcTable::Orange, 1.7);
+			Stick(ArcTable::Boudin, 0, ArcTable::Jaune, 0.75);
+			Check(Table->Edit().Form() == ArcTable::Epee, TEXT("la table reconnait une epee"));
+			Shot = 1;
+			Until = FPlatformTime::Seconds() + 0.8;
+			return;
+		}
+		if (Shot == 1)
+		{
+			Photo(TEXT("8_table_ouverte"));
+			Shot = 2;
+			Until = FPlatformTime::Seconds() + 0.5;
+			return;
+		}
+		if (Shot == 2)
+		{
+			Table->Answer(Table->Edit().Do(ArcTable::EAct::Press));
+			Check(!UArcTable::IsOpen(W) && !W->IsPaused(), TEXT("pressee : le jeu reprend"));
+			Shot = 3;
+			Until = FPlatformTime::Seconds() + 0.7;
+			return;
+		}
+		Shot = 0;
+		Check(E && H->bRaw && !H->bBare && H->GetForge()->IsWorn(), TEXT("il a sa premiere arme"));
 		Photo(TEXT("8_arme"));
-		Next(4.2);
+		Next(4.4);
+		break;
+	}
 		break;
 	case 16:
 		Check(At(EStep::Lift) && Seen(), TEXT("emporte vers le ciel"));
@@ -125,7 +171,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 17:
 		Check(!E && AArcArena::IsOuest() && ArcOuest::Gap(AArcArena::Plan().Quarters[ArcOuest::Desert].Box, float(H->GetActorLocation().X), float(H->GetActorLocation().Y)) <= 0.f, TEXT("il est dans le desert"));
-		Check(FMath::Abs(H->GetFeetZ()) < 20.f && !H->bRaw && !H->bBare && Spells() == 0, TEXT("debout, arme, sans aucun sort"));
+		Check(FMath::Abs(H->GetFeetZ()) < 20.f && !H->bRaw && !H->bBare && H->GetForge()->IsWorn() && Spells() == 0, TEXT("debout, arme, sans aucun sort"));
 		Photo(TEXT("10_desert"));
 		Next(1.0);
 		break;

@@ -1,4 +1,4 @@
-// La grande carte de l'Ouest (ArcOuestCore.h), pour l'instant un terrain d'essai : on s'y promène librement, seul et hors ligne.
+// La grande carte de l'Ouest (ArcOuestCore.h), pour l'instant un essai : on s'y promène librement, seul et hors ligne.
 // Les caisses et les ennemis n'existent que près du héros. Les ennemis vivent là : ils n'attaquent que s'ils le voient, et un camp
 // nettoyé ne revient plus. Tomber ne fait rien perdre : on se relève à l'entrée du quartier.
 // Ce qui a changé (caisses brisées, camps nettoyés) est dans WestKept, que la sauvegarde garde aussi quand on est dans la tour.
@@ -28,6 +28,7 @@ namespace
 	constexpr int32 PerTick = 3;          // caisses qui apparaissent à la fois : loin des yeux, rien ne presse
 	constexpr double SaveEvery = 20.0;    // une caisse brisée n'écrit pas tout de suite sur le disque
 
+	FVector WestGround(const ArcMap::FPt& P) { return FVector(P.X, P.Y, AArcArena::Plan().FloorAt(P.X, P.Y)); }
 	float Away(const ArcMap::FPt& P, const FVector& From) { return float(FVector::Dist2D(FVector(P.X, P.Y, 0.f), From)); }
 }
 
@@ -43,7 +44,8 @@ FArcSavedQuarter& AArcGameMode::WestMemory(int32 Quarter)
 FVector AArcGameMode::WestHome(int32 Slot) const
 {
 	const ArcMap::FPt P = AArcArena::Plan().Quarters[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)].In;
-	return FVector(P.X + (Slot / 2 ? 100.f : -100.f), P.Y + (Slot % 2 ? 100.f : -100.f), 150.f);
+	const float X = P.X + (Slot / 2 ? 100.f : -100.f), Y = P.Y + (Slot % 2 ? 100.f : -100.f);
+	return FVector(X, Y, AArcArena::Plan().FloorAt(X, Y) + 150.f);
 }
 
 void AArcGameMode::GoToOuest(int32 Quarter)
@@ -70,6 +72,13 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	G->PhaseEnd = 0.0;
 	WestQuarter = FMath::Clamp(Quarter, 0, int32(ArcOuest::Quarters) - 1);
 	WestCalm = 0.f;
+	// ce qui a déjà été ouvert l'est encore ; le reste est refermé, car la carte garde l'état de la partie d'avant
+	for (int32 i = 0; i < int32(AArcArena::Plan().Passages.size()); ++i)
+	{
+		const ArcMap::FPassage P = AArcArena::Plan().Passages[i];
+		const FArcSavedQuarter& Q = WestMemory(P.Quarter);
+		AArcArena::OpenPassage(GetWorld(), i, (P.Kind == ArcMap::EPassage::Porte ? Q.Broken : Q.Opened).Contains(P.Id));
+	}
 	for (AArcHero* H : Heroes())
 	{
 		H->TeleportTo(WestHome(H->PlayerSlot), FRotator::ZeroRotator);
@@ -160,7 +169,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (D < ArcOuest::LoadAt && Left > 0 && !WestMemory(S.Quarter).Broken.Contains(S.Id))
 		{
-			WestCrates.Add(i, AArcCasse::Spawn(W, FVector(S.P.X, S.P.Y, 0.f), S.Yaw, EArcCasse(S.Kind), CrateCoins));
+			WestCrates.Add(i, AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), EArcCasse(S.Kind) == EArcCasse::Porte ? 0 : CrateCoins));
 			--Left;
 		}
 	}
@@ -180,7 +189,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (!Have && D < ArcOuest::LoadAt && Left > 0)
 		{
-			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), FVector(F.P.X, F.P.Y, 0.f), F.Yaw));
+			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), WestGround(F.P), F.Yaw));
 			--Left;
 		}
 	}
@@ -243,7 +252,8 @@ void AArcGameMode::AddFoe(FArcWestCamp& C)
 	const ArcMap::FCamp& P = AArcArena::Plan().Camps[C.Camp];
 	const EArcMonsterKind Kind = C.ToCome.Pop();
 	const FVector Round = FRotator(0.f, C.ToCome.Num() * 360.f / FMath::Max(1, C.Size), 0.f).Vector() * 190.f;
-	const FVector Spot = AArcArena::Safe(FVector(P.P.X, P.P.Y, 0.f) + Round, AArcMonster::Def(Kind).Radius);
+	FVector Spot = AArcArena::Safe(FVector(P.P.X, P.P.Y, 0.f) + Round, AArcMonster::Def(Kind).Radius);
+	Spot.Z = AArcArena::FloorHeight(Spot);
 	if (AArcMonster* F = AArcMonster::SpawnMonster(GetWorld(), Kind, Spot, HealthScale(), DamageScale(), ArcPack::EMood::Distrait)) C.Foes.Add(F);
 	else C.bLost = true; // pas nettoyé pour autant
 }
@@ -263,6 +273,15 @@ void AArcGameMode::NoteCrates()
 		}
 		It.RemoveCurrent();
 	}
+}
+
+void AArcGameMode::OpenWestPassage(int32 Index)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	if (!AArcArena::IsOuest() || Index < 0 || Index >= int32(M.Passages.size())) return;
+	AArcArena::OpenPassage(GetWorld(), Index);
+	if (M.Passages[Index].Kind == ArcMap::EPassage::Pont) WestMemory(M.Passages[Index].Quarter).Opened.AddUnique(M.Passages[Index].Id);
+	KeepWest();
 }
 
 void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)

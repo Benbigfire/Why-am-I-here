@@ -31,10 +31,11 @@ def pose(n, x, y, z=0, yaw=90., sx=1, sy=1, sz=1):
     v, f, col = d; a = math.radians(yaw - 90); P = v * 100 * np.array((sx, sy, sz)); ca, sa = math.cos(a), math.sin(a)
     P = np.stack([P[:, 0] * ca - P[:, 1] * sa + x, P[:, 0] * sa + P[:, 1] * ca + y, P[:, 2] + z], 1)
     FV.append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FF.append(f); FC.append(col)
+RELIEF = os.environ['ARC_RELIEF'] = '/tmp/relief_%d.bin' % os.getpid()
 hx, hy = (0, 0) if HAUT else (float(A[1]), float(A[2]))
 J = json.loads(subprocess.run(['/tmp/verif_ouest', 'json', str(hx), str(hy)] + ([] if HAUT else [A[3] if len(A) > 3 else 'calme'] + reste[2:3]), capture_output=True, text=True).stdout)
 # ----- Le relief : le même que FMap::ReliefAt, triangles compris -----
-_b = open('/tmp/relief.bin', 'rb').read(); GN = int(np.frombuffer(_b, 'i4', 1)[0]); RE = np.frombuffer(_b, 'f4', GN * GN, 4).reshape(GN, GN); RU = np.frombuffer(_b, 'u1', GN * GN, 4 + 4 * GN * GN).reshape(GN, GN) / 255.
+_b = open(RELIEF, 'rb').read(); os.remove(RELIEF); GN = int(np.frombuffer(_b, 'i4', 1)[0]); RE = np.frombuffer(_b, 'f4', GN * GN, 4).reshape(GN, GN); RU = np.frombuffer(_b, 'u1', GN * GN, 4 + 4 * GN * GN).reshape(GN, GN) / 255.
 G0 = -(GN - 1) * 50.
 def sol(x, y):
     u, v = (x - G0) / 100, (y - G0) / 100; i, j = int(u), int(v); a, b = u - i, v - j; h = RE[i:i + 2, j:j + 2]

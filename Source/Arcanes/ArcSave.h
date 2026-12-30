@@ -22,6 +22,7 @@ struct FArcSavedQuarter
 	UPROPERTY() FName Id;
 	UPROPERTY() TArray<int32> Broken;  // caisses brisées
 	UPROPERTY() TArray<int32> Cleared; // camps nettoyés
+	UPROPERTY() TArray<int32> Opened;  // ponts construits ; une porte brisée est dans Broken
 	UPROPERTY() TArray<int32> Clay;    // restes de pâte brisés (ArcPateCore.h)
 };
 

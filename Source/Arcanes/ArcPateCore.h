@@ -152,18 +152,18 @@ namespace ArcPate
 	/** Quarter : le nom du quartier (ArcOuestCore.h). Num : combien de boules, 3 au plus. */
 	struct FResteSpot { const char* Quarter; int Id; float X, Y; bool bBig; int Num; int Balls[3]; };
 	constexpr FResteSpot Restes[] = {
-		{ "grand_place", 1, -4700.f, -3350.f, false, 2, { Grise, Orange, 0 } },
-		{ "grand_place", 2, -5350.f, -3950.f, true, 3, { Orange, Jaune, Grise } },
-		{ "grand_place", 3, -2900.f, -2650.f, false, 1, { Bleue, 0, 0 } },
-		{ "grand_place", 4, -3900.f, -5650.f, false, 2, { Bleue, Grise, 0 } },
-		{ "grand_place", 5, -6300.f, -3500.f, false, 1, { Grise, 0, 0 } },
-		{ "desert", 1, 2500.f, 500.f, false, 1, { Grise, 0, 0 } },
-		{ "desert", 2, 2850.f, -300.f, false, 2, { Orange, Grise, 0 } },
-		{ "desert", 3, 3700.f, 500.f, true, 3, { Orange, Orange, Jaune } },
-		{ "desert", 4, 4300.f, 1700.f, false, 1, { Bleue, 0, 0 } },
-		{ "desert", 5, 5300.f, -2000.f, false, 2, { Jaune, Grise, 0 } },
-		{ "campement", 1, -5400.f, 2700.f, false, 1, { Grise, 0, 0 } },
-		{ "campement", 2, -5000.f, 3500.f, true, 3, { Jaune, Bleue, Grise } },
-		{ "campement", 3, -3700.f, 2900.f, false, 2, { Orange, Grise, 0 } },
+		{ "grand_place", 1, 990.f, -70.f, false, 2, { Grise, Orange, 0 } },
+		{ "grand_place", 2, -2280.f, 250.f, true, 3, { Orange, Jaune, Grise } },
+		{ "grand_place", 3, 60.f, -640.f, false, 1, { Bleue, 0, 0 } },
+		{ "grand_place", 4, 1210.f, 1820.f, false, 2, { Bleue, Grise, 0 } },
+		{ "grand_place", 5, 2280.f, 210.f, false, 1, { Grise, 0, 0 } },
+		{ "desert", 1, 8170.f, 1370.f, false, 1, { Grise, 0, 0 } },
+		{ "desert", 2, 6880.f, -180.f, false, 2, { Orange, Grise, 0 } },
+		{ "desert", 3, 7250.f, 1380.f, true, 3, { Orange, Orange, Jaune } },
+		{ "desert", 4, 4160.f, 2280.f, false, 1, { Bleue, 0, 0 } },
+		{ "desert", 5, 4050.f, -380.f, false, 2, { Jaune, Grise, 0 } },
+		{ "campement", 1, 4780.f, -9260.f, false, 1, { Grise, 0, 0 } },
+		{ "campement", 2, 6580.f, -5110.f, true, 3, { Jaune, Bleue, Grise } },
+		{ "campement", 3, 7840.f, -10000.f, false, 2, { Orange, Grise, 0 } },
 	};
 }

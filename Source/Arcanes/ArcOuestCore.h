@@ -138,6 +138,8 @@ namespace ArcOuest
 		void Crate(int Id, float X, float Y, int Kind, float Yaw = 180.f) { M.Stashes.push_back({ Id, Q, { X + Ox, Y + Oy }, Yaw, Kind }); }
 		void Foes(int Id, float X, float Y, int Revolvers, int Rifles, int Bombers, int Bones) { M.Camps.push_back({ Id, Q, { X + Ox, Y + Oy }, Revolvers, Rifles, Bombers, Bones }); M.Spawns.push_back({ X + Ox, Y + Oy }); }
 		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw) { M.Folks.push_back({ Id, Model, Q, { X + Ox, Y + Oy }, Yaw }); Post(X, Y, 42, 175); }
+		/** Un endroit nommé, pour les quêtes : dégagé sur deux mètres, on y pose un objet, quelqu'un ou des ennemis. Id : jamais changé. */
+		void Lieu(const char* Id, const char* Name, float X, float Y) { M.Lieux.push_back({ Id, Name, Q, { X + Ox, Y + Oy } }); }
 		void Lamp(float X, float Y, float Yaw) { Solid("western_fanal", X, Y, Yaw, 25, 110); M.Quarters[Q].Lamps.push_back({ X + Ox, Y + Oy, 230.f }); }
 		/** Une palissade d'un point à l'autre, avec son mur invisible. */
 		void Fence(FPt A, FPt B, bool bWall = true)
@@ -177,6 +179,7 @@ namespace ArcOuest
 			const int K = int(Line.size());
 			auto Way = [&](int k) { const FPt A = Line[k], B = Line[k + 1]; const float L = std::hypot(B.X - A.X, B.Y - A.Y); return FPt{ (B.X - A.X) / L, (B.Y - A.Y) / L }; };
 			for (int k = 0; k + 1 < K; ++k) Rifts.push_back({ { Line[k].X + Ox, Line[k].Y + Oy }, { Line[k + 1].X + Ox, Line[k + 1].Y + Oy }, Half, Deep });
+			for (int k = 0; k + 1 < K; ++k) M.Gulfs.push_back({ Rifts[Rifts.size() - K + 1 + k].A, Rifts[Rifts.size() - K + 1 + k].B, Half + 52.f, 0.f, 0.f });
 			// un mur invisible le long de chaque rive, interrompu là où sera le pont ; ses deux côtés aussi sont fermés, au-dessus du vide
 			const float Out = Half + Thick + 10.f, Lane = 190.f;
 			const FPt D = Way(Where), Mid{ (Line[Where].X + Line[Where + 1].X) / 2, (Line[Where].Y + Line[Where + 1].Y) / 2 };
@@ -229,7 +232,9 @@ namespace ArcOuest
 					Sum += P.Z * W * W; All += W * W; Most = std::max(Most, W);
 				}
 				if (All > 0) H += (Sum / All - H) * Most;
-				for (const FRift& P : Rifts) if (SegDist({ X, Y }, P.A, P.B) < P.Half) { H -= P.Deep; break; }
+				float Drop = 0;
+				for (const FRift& P : Rifts) { const float In = P.Half - SegDist({ X, Y }, P.A, P.B); if (In > 0) { Drop = std::max(Drop, P.Deep * std::min(1.f, In / 160.f)); } } // pas à pic : le bord reste droit malgré la grille d'un mètre
+				H -= Drop;
 				const size_t K = size_t(i) * M.ReliefN + j;
 				M.Relief[K] = H;
 				M.Trodden[K] = (unsigned char)(255.f * std::min(1.f, std::max(0.f, (60.f - StreetGap(X, Y)) / 160.f)));
@@ -251,11 +256,12 @@ namespace ArcOuest
 			if (Gap(M.Quarters[Q].Box, X, Y) > 0 || std::max(std::fabs(X), std::fabs(Y)) > Far - Rad - 60.f) return false;
 			for (const ArcMap::FPost& P : M.Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + Rad + Rest) return false;
 			for (const ArcMap::FWall& W : M.Inner) if (SegDist({ X, Y }, W.A, W.B) < W.T + Rad + Rest) return false;
-			for (const FHouse& H : M.Houses) { if (Gap(H, X, Y) < Rad + Rest) return false; const FPt P = At(H, H.DoorU, -260); if (std::hypot(P.X - X, P.Y - Y) < Rad + 300) return false; }
+			for (const FHouse& H : M.Houses) { if (Gap(H, X, Y) < Rad + Rest) return false; float U, D; Local(H, X, Y, U, D); if (D < 0 && D > -210 - Rad && std::fabs(U) < H.Wide / 2 + Rad) return false; const FPt P = At(H, H.DoorU, -260); if (std::hypot(P.X - X, P.Y - Y) < Rad + 300) return false; }
 			for (const FRift& P : Rifts) if (SegDist({ X, Y }, P.A, P.B) < P.Half + Rad + 60) return false;
 			for (const ArcMap::FStash& P : M.Stashes) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 220) return false;
 			for (const ArcMap::FCamp& P : M.Camps) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 330) return false;
 			for (const ArcMap::FFolk& P : M.Folks) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 230) return false;
+			for (const ArcMap::FLieu& P : M.Lieux) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 260) return false;
 			for (const ArcMap::FQuarter& K : M.Quarters) if (std::hypot(K.In.X - X, K.In.Y - Y) < Rad + 260) return false;
 			return true;
 		}

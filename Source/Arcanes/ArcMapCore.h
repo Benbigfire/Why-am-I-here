@@ -147,6 +147,7 @@ namespace ArcMap
 		std::vector<FPassage> Passages;
 		std::vector<FHouse> Houses;    // leurs murs sont déjà dans Inner, leurs meubles dans Posts
 		std::vector<float> Relief;     // hauteur du sol, un point tous les ReliefStep, ligne par ligne vers +X ; toujours positive (ArcElements)
+		std::vector<FWall> Gulfs;      // les ravins : personne dedans, sauf sur un pont construit
 		std::vector<unsigned char> Trodden; // au même endroit, 0 : le sable, 255 : une rue
 		int ReliefN = 0;               // points par côté
 		float ReliefStep = 100, ReliefFrom = 0; // écart, et coordonnée du premier point

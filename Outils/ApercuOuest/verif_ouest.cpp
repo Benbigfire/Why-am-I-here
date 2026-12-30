@@ -198,7 +198,7 @@ static void Solo(const FMap& M, float& Seen)
 static void Json(const FMap& M, FPt H, float Fight, int Lens)
 {
 	const ArcCouchFrame::FPoint Me{ H.X, H.Y, M.FloorAt(H.X, H.Y) };
-	if (FILE* O = fopen("/tmp/relief.bin", "wb")) { fwrite(&M.ReliefN, 4, 1, O); fwrite(M.Relief.data(), 4, M.Relief.size(), O); fwrite(M.Trodden.data(), 1, M.Trodden.size(), O); fclose(O); }
+	if (FILE* O = fopen((std::getenv("ARC_RELIEF") ? std::getenv("ARC_RELIEF") : "/tmp/relief.bin"), "wb")) { fwrite(&M.ReliefN, 4, 1, O); fwrite(M.Relief.data(), 4, M.Relief.size(), O); fwrite(M.Trodden.data(), 1, M.Trodden.size(), O); fclose(O); }
 	ArcCouchFrame::FFrame F = ArcOuest::Frame(&Me, 1, 16.f / 9, Fight); float Pitch = ArcCouchFrame::PitchDeg;
 	if (Lens >= 0)
 	{
@@ -303,7 +303,7 @@ int main(int C, char** V)
 		const float X = Dice.R(-M.Hx, M.Hx), Y = Dice.R(-M.Hx, M.Hx), R = Dice.R(20, 300);
 		bool bFree = M.OuterGap(X, Y) >= R && M.At(X, Y) != ECell::Vide;
 		for (const FPost& P : M.Posts) bFree &= std::hypot(P.X - X, P.Y - Y) >= P.R + R;
-		bFree &= M.FloorAt(X, Y) >= 30;
+		for (const FWall& G : M.Gulfs) bFree &= ArcOuest::SegDist({ X, Y }, G.A, G.B) >= G.T || M.FloorAt(X, Y) != M.ReliefAt(X, Y);
 		for (const FWall& W : M.Inner)
 		{
 			if (W.Passage >= 0) continue; // tous ouverts

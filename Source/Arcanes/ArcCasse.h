@@ -21,6 +21,7 @@ enum class EArcCasse : uint8 // le même ordre que ArcCasse::EKind
 	Tonneau,
 	Vase,
 	Urne,
+	Porte, // une porte barrée de la grande carte : la briser ouvre son passage
 	Reste = 5, // un reste de pâte, posé par SpawnClay
 	Gros = 6
 };
@@ -41,6 +42,7 @@ public:
 	static AArcCasse* Spawn(UWorld* W, const FVector& Ground, float Yaw, EArcCasse Kind, int32 Coins = 2);
 	/** Un reste de pâte : un coup le brise et rend ces boules (ArcPate::EColor, une par boule), dont on voit les couleurs. Seul et hors ligne. */
 	static AArcCasse* SpawnClay(UWorld* W, const FVector& Ground, const TArray<int32>& Balls, bool bBig = false);
+	bool IsDoor() const { return Kind == EArcCasse::Porte; }
 	bool IsClay() const { return Clay.Num() > 0; }
 	/** Serveur : une attaque a touché ce rond, ou seulement la part de ce rond tournée vers Dir. Rend le nombre d'objets brisés. */
 	static int32 Smash(const UWorld* W, const FVector& At, float Radius, const FVector& Dir = FVector::ZeroVector, float CosHalf = -1.f);

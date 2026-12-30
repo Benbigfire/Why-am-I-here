@@ -113,6 +113,11 @@ public:
 	static bool IsOuest();
 	/** Grande carte : la grille des chemins suit le héros. À appeler souvent, elle ne se refait que tous les huit mètres. */
 	static void Follow(const FVector& P);
+	/** Grande carte : ouvre pour de bon une porte à briser ou un pont (Index : sa place dans FMap::Passages) ; les murs qui le fermaient et les chemins
+	    des ennemis suivent. bOpen faux : le referme, quand une partie commence. La sauvegarde, elle, est faite par AArcGameMode. */
+	static void OpenPassage(const UWorld* W, int32 Index, bool bOpen = true);
+	/** Le passage de ce genre le plus proche, à moins de trois mètres ; INDEX_NONE : aucun. */
+	static int32 PassageAt(const FVector& P);
 	/** Au saloon, on se bat à mains nues : les armes restent à l'entrée. */
 	static bool IsBrawl();
 	/** Tas de crânes (la cinématique d'ouverture filme les trois premiers). */
@@ -183,6 +188,11 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> QuayParts;
+
+	/** Grande carte : les murs invisibles d'un passage encore fermé, retirés quand il s'ouvre. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> PassageWalls;
+	TArray<int32> PassageOf; // pour chacun, sa place dans FMap::Passages
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> DecorISM;

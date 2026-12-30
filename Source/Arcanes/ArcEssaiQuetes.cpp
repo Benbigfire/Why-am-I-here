@@ -47,7 +47,7 @@ void AArcEssaiAth::Quests(AArcPlayerController* PC, AArcHero* H)
 	UArcQuetes* Quests = UArcQuetes::Get(W);
 	AArcHUD* HUD = Cast<AArcHUD>(PC->GetHUD());
 	if (!GM || !Talk || !Quests || !HUD) { Check(false, TEXT("pas de quetes")); Finish(); return; }
-	const auto Go = [H](const FVector& P) { H->TeleportTo(P + FVector(0.f, 0.f, 150.f), FRotator::ZeroRotator); H->ClientResetMove(); };
+	const auto Go = [H](const FVector& To) { FVector P = AArcArena::Safe(FVector(To.X, To.Y, 0.f), 45.f); P.Z = AArcArena::FloorHeight(P) + 150.f; H->TeleportTo(P, FRotator::ZeroRotator); H->ClientResetMove(); };
 	const auto Place = [](const char* Id) { const ArcMap::FLieu* L = ArcQuete::PlaceOf(AArcArena::Plan(), Id); return L ? FVector(L->P.X, L->P.Y, AArcArena::Plan().FloorAt(L->P.X, L->P.Y)) : FVector::ZeroVector; };
 	const auto Lili = [W]() -> AArcHabitant*
 	{

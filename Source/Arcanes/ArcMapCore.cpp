@@ -1264,7 +1264,7 @@ namespace ArcMap
 		if ((Kind == EKind::Village || Kind == EKind::Ouest) && At(X, Y) == ECell::Vide) return false; // entre les bâtiments, il n'y a rien où marcher
 		if (Kind == EKind::Ouest)
 		{
-			if (FloorAt(X, Y, 0.f) < 30.f) return false; // au fond du ravin
+			for (const FWall& G : Gulfs) if (SegDist({ X, Y }, G.A, G.B) < G.T && FloorAt(X, Y, 0.f) == ReliefAt(X, Y)) return false; // au-dessus du vide, sans pont
 			for (short K : Near[ArcOuest::Bucket(X, Y)].Posts) if (std::hypot(Posts[K].X - X, Posts[K].Y - Y) < Posts[K].R + R) return false;
 			return WallGap(X, Y) >= R;
 		}

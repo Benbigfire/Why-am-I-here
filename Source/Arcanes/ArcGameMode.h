@@ -142,6 +142,10 @@ private:
 	void NotePate();
 	void ClearPate();
 	void CampCleared(const ArcMap::FCamp& Camp);
+public:
+	/** Grande carte : ce pont vient d'être construit (sa place dans FMap::Passages). On y passe, et la sauvegarde le retient. */
+	void OpenWestPassage(int32 Index);
+private:
 	struct FArcWestCamp;
 	/** Le suivant de ce camp apparaît. */
 	void AddFoe(FArcWestCamp& Camp);

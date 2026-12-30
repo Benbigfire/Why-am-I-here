@@ -69,9 +69,16 @@ namespace ArcVille
 		P.Solid("western_abreuvoir", -330, -380, 130, 115, 70); P.Solid("western_chariot", 550, 760, 60, 175, 112); P.Solid("western_chariot", -900, -650, 25, 175, 112);
 		P.Solid("western_foin", 700, -820, 40, 95, 100); P.Solid("western_bagages", 690, 1010, 150, 85, 95); P.Solid("western_caisses", 330, 930, 200, 75, 95);
 		P.Solid("western_tonneau", -1060, -470, 0, 48, 95); P.Solid("western_tonneau", 640, -960, 90, 48, 95); P.Solid("western_attache", 1000, -1050, 200, 105, 90); P.Solid("western_attache", 1150, 720, 160, 105, 90);
+		// le marché : trois étals, leurs caisses, de quoi s'asseoir
+		for (const FPt& A : { FPt{ -450, 1150 }, FPt{ -1250, 1000 }, FPt{ 250, -1250 } })
+		{
+			P.Solid("western_treteaux", A.X, A.Y, 180 + P.R(-14, 14), 115, 85); P.Put("western_caisses", A.X + 175, A.Y + 30, 200, 0.9f); P.Post(A.X + 175, A.Y + 30, 70, 90); P.Solid("western_tonneau", A.X + 30, A.Y + 190, 0, 48, 95);
+		}
+		P.Solid("western_panneau", -750, -420, 190, 30, 160); P.Solid("western_table_1", 960, -640, 30, 112, 80);
 		P.Lamp(950, -330, 180); P.Lamp(880, 480, 180); P.Lamp(-1100, 330, 180); P.Lamp(-600, -1300, 180);
 		P.Crate(11, -1120, -330, 1); P.Crate(12, 420, 1090, 0); P.Crate(13, -1900, 2650, 0); P.Crate(14, -3100, -2100, 1); P.Crate(15, 3150, -900, 0); P.Crate(16, 3000, 2500, 1); P.Crate(17, -1850, -2900, 0);
 		P.Folk("sherif", "sherif", 420, 330, 215);
+		P.Lieu("grand_place", "La grand-place", -1450, 250);
 	}
 	inline void Barns(FPlanner& P)
 	{
@@ -87,6 +94,7 @@ namespace ArcVille
 		P.Solid("western_chateau_eau", 2500, 350, 200, 150, 400); P.Solid("western_abreuvoir", 2250, 80, 180, 115, 70); P.Solid("western_foin", -1250, -2900, 20, 95, 100);
 		P.Solid("western_foin", 550, 2700, 60, 95, 100); P.Solid("western_foin", 760, 2850, 130, 95, 100); P.Solid("western_attache", 560, 600, 180, 105, 90); P.Solid("western_chariot", -900, 500, 15, 175, 112);
 		P.Lamp(-250, 2650, 180); P.Lamp(-150, -800, 180);
+		P.Lieu("chateau_eau", "Le château d'eau", 2250, -450); P.Lieu("enclos", "L'enclos", -900, -2350);
 		P.Crate(1, -1420, -2900, 0); P.Crate(2, 2300, 700, 1); P.Crate(3, 3000, -1500, 0); P.Crate(4, -3000, 2600, 1); P.Crate(5, 700, 3150, 1);
 	}
 	inline void Hallows(FPlanner& P)
@@ -103,6 +111,7 @@ namespace ArcVille
 		for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) if (i + j != 4) P.Solid("tombe", 1000 + 470.f * i + P.R(-40, 40), 1750 + 480.f * j + P.R(-50, 50), 180 + P.R(-18, 18), 88, 90, 0.85f);
 		P.Solid("arbre_mort", 2050, 2950, 40, 40, 300);
 		P.Lamp(250, 900, 180); P.Lamp(-100, -900, 180);
+		P.Lieu("ruelle", "Le coin de l'église", 1700, -750); P.Lieu("cimetiere", "Le cimetière", 1480, 2450);
 		P.Crate(1, 2120, 1700, 2); P.Crate(2, 2900, 700, 0); P.Crate(3, -2900, -1700, 1); P.Crate(4, -2700, 1500, 0); P.Crate(6, 900, 2950, 3);
 	}
 	inline void Homes(FPlanner& P)
@@ -120,6 +129,7 @@ namespace ArcVille
 		for (const FPt& A : { FPt{ 1150, 300 }, FPt{ -300, -1100 }, FPt{ -2200, 1150 } }) { P.Put("western_potager", A.X, A.Y, 180 + P.R(-15, 15)); P.Fence({ A.X + 200, A.Y - 280 }, { A.X + 200, A.Y + 280 }); }
 		P.Solid("western_abreuvoir", 100, 2600, 100, 115, 70); P.Solid("western_chariot", -2550, 700, 70, 175, 112); P.Solid("western_foin", -2450, -2300, 0, 95, 100);
 		P.Lamp(250, -600, 180); P.Lamp(450, 2300, 180);
+		P.Lieu("faubourg", "Le faubourg", 2500, 300);
 		P.Crate(1, 3000, -900, 0); P.Crate(2, -3000, 3000, 1); P.Crate(3, 2450, 3050, 0); P.Crate(4, -3000, -2900, 1);
 	}
 	inline void Low(FPlanner& P)
@@ -135,6 +145,7 @@ namespace ArcVille
 		P.Solid("western_chariot", -650, 1150, 30, 175, 112); P.Solid("western_bagages", -560, 1420, 150, 85, 95); P.Solid("western_attache", 560, -650, 190, 105, 90); P.Solid("western_abreuvoir", 520, 750, 180, 115, 70);
 		P.Solid("western_caisses", -3000, 750, 200, 75, 95); P.Solid("western_tonneau", -3100, -350, 0, 48, 95);
 		P.Lamp(480, -1650, 180); P.Lamp(400, 1000, 180); P.Lamp(-2700, 550, 180);
+		P.Lieu("rue_basse", "La rue basse", -750, -900);
 		P.Crate(1, -3000, 3000, 0); P.Crate(2, 2850, -1700, 1); P.Crate(3, 2950, 2900, 0); P.Crate(4, -3000, -2700, 1); P.Crate(5, 2300, 100, 0);
 	}
 	inline void Sheds(FPlanner& P)
@@ -150,6 +161,7 @@ namespace ArcVille
 		P.Solid("western_foin", 700, 2750, 60, 95, 100); P.Solid("western_foin", 500, 2900, 130, 95, 100); P.Solid("western_chariot", -400, -300, 80, 175, 112); P.Solid("western_bagages", -700, -550, 150, 85, 95);
 		P.Solid("western_chateau_eau", 2700, 2700, 170, 150, 400);
 		P.Lamp(500, 500, 180); P.Lamp(-500, -1900, 180);
+		P.Lieu("entrepots", "Les entrepôts", 2600, -450);
 		P.Crate(1, 2500, 3050, 0); P.Crate(2, -3000, -2800, 1); P.Crate(3, -3000, 1400, 0); P.Crate(4, 3000, -1300, 1); P.Crate(5, 640, 3130, 0);
 	}
 
@@ -169,6 +181,7 @@ namespace ArcVille
 		const float Rads[] = { 55, 55, 62, 85, 110 }, Highs[] = { 340, 400, 100, 70, 110 };
 		for (const FBit& T : Bits) P.Solid(Names[T.Kind], T.X, T.Y, P.R(0, 360), Rads[T.Kind] * T.Big, T.Kind == 4 && T.Big > 1.45f ? 170.f : Highs[T.Kind] * std::min(T.Big, 1.05f), T.Big);
 
+		P.Lieu("desert", "Le désert", 2100, 200); P.Lieu("carcasse", "La grande carcasse", 4600, 950); P.Lieu("eolienne", "L'éolienne", 6850, -2850); P.Lieu("rochers", "Les gros rochers", 6900, 1400);
 		P.Crate(1, 7950, -3200, 0); P.Crate(2, 7950, 3200, 0); P.Crate(3, 6950, -2450, 1); P.Crate(4, 5450, 2950, 0, 160); P.Crate(5, 5900, -1200, 1);
 		P.Crate(6, 4350, -3000, 0); P.Crate(7, 7950, 200, 1); P.Crate(8, 2900, 3150, 0);
 		P.Foes(1, 6600, -2050, 0, 0, 0, 5);
@@ -197,6 +210,7 @@ namespace ArcVille
 		P.Foes(1, -6900, 6500, 3, 1, 0, 0);
 		P.Foes(2, -2700, 7190, 2, 1, 1, 0);
 		P.Folk("mineur", "citoyen_mineur", -4650, 3050, 190);
+		P.Lieu("campement", "Le campement", -5200, 2500); P.Lieu("chariots", "Le cercle de chariots", -4900, 4600); P.Lieu("fond_campement", "Le fond du campement", -7000, 7100); P.Lieu("foin", "Les bottes de foin", -2000, 7100);
 		P.Solid("western_tente", -5800, 5500, 200, 170, 200); P.Solid("western_tente", -3000, 5900, 160, 170, 200); P.Solid("western_tente", -5600, 6700, 230, 170, 200);
 	}
 	inline void Canyon(FPlanner& P)
@@ -209,6 +223,7 @@ namespace ArcVille
 		P.Solid("arbre_mort", 300, 900, 100, 40, 300);
 		P.Crate(1, 2500, 2300, 0); P.Crate(2, 2700, 2450, 1); P.Crate(3, 2350, 2650, 0); P.Crate(4, 3050, 1900, 1);
 		P.Crate(5, -3000, -2900, 0); P.Crate(6, 2900, -2900, 1); P.Crate(7, -2900, 3000, 0);
+		P.Lieu("ravin", "Le bord du ravin", 200, 200); P.Lieu("reserve", "De l'autre côté du ravin", 2350, 1750);
 		P.Foes(1, 1700, -1900, 0, 0, 0, 5); P.Foes(2, -1000, 2400, 2, 1, 0, 0);
 	}
 
@@ -263,25 +278,28 @@ namespace ArcVille
 			P.Begin(EQuarter(q));
 			auto Kept = [&](float X, float Y) { return q == Ravine && std::hypot(X - 950, Y - 900) < 520; }; // la place du tas et l'entrée du pont
 			// de vrais obstacles
-			for (int k = 0, Left = bTown ? 34 : 26; k < 900 && Left > 0; ++k)
+			for (int k = 0, Left = bTown ? 46 : 32; k < 1400 && Left > 0; ++k)
 			{
 				const float X = P.R(-3400, 3400), Y = P.R(-3400, 3400);
 				const FBit& B = bTown && P.I(0, 9) < 7 ? Town[P.I(0, 9)] : Wildness[P.I(0, 6)];
-				if (P.StreetGap(X + P.Ox, Y + P.Oy) < B.Rad + 30 || Kept(X, Y) || !P.Clear(X, Y, B.Rad, Walk)) continue;
+				const float In = q == Place && std::hypot(X, Y) > 900 && std::hypot(X, Y) < 1900 ? -420.f : B.Rad + 30; // le tour de la place est encombré
+				if (P.StreetGap(X + P.Ox, Y + P.Oy) < (B.High > 250 ? 420.f : In) || Kept(X, Y) || !P.Clear(X, Y, B.Rad, Walk)) continue;
 				P.Solid(B.Name, X, Y, P.R(0, 360), B.Rad, B.High, P.R(0.9f, 1.05f));
 				--Left;
 			}
 			// et ce qu'on enjambe : des touffes d'herbe sèche par petits groupes, des cailloux, un virevoltant
-			for (int k = 0, Left = bTown ? 46 : 60; k < 700 && Left > 0; ++k)
+			for (int k = 0, Left = bTown ? 95 : 85; k < 1500 && Left > 0; ++k)
 			{
 				const float X = P.R(-3400, 3400), Y = P.R(-3400, 3400);
-				if (P.StreetGap(X + P.Ox, Y + P.Oy) < 10 || !P.Clear(X, Y, 20, 0)) continue;
-				const int Many = P.I(1, 4), Kind = P.I(0, 5);
+				const int Many = P.I(1, 4), Kind = P.I(0, 11) / 2 - (P.I(0, 2) ? 0 : 1);
+				// dans la rue, seulement des cailloux ; l'herbe reste sur ses bords
+				if ((Kind < 4 && P.StreetGap(X + P.Ox, Y + P.Oy) < -40) || !P.Clear(X, Y, 20, 0)) continue;
 				for (int i = 0; i < Many; ++i)
 				{
 					const float Px = X + (i ? P.R(-160, 160) : 0), Py = Y + (i ? P.R(-160, 160) : 0);
 					if (i && !P.Clear(Px, Py, 10, 0)) continue;
-					P.Put(Kind < 4 ? "western_herbe" : Kind < 5 ? "desert_rocher_1" : i ? "desert_rocher_1" : "desert_virevoltant", Px, Py, P.R(0, 360), P.R(0.7f, 1.3f), Kind == 5 && !i ? 45.f : 0.f);
+					const bool bBall = Kind == 5 && !i && !P.I(0, 2);
+					P.Put(Kind < 4 ? "western_herbe" : bBall ? "desert_virevoltant" : "desert_rocher_1", Px, Py, P.R(0, 360), P.R(0.7f, 1.3f), bBall ? 45.f : 0.f);
 				}
 				--Left;
 			}

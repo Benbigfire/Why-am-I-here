@@ -1,4 +1,5 @@
 #include "ArcCasse.h"
+#include "ArcArena.h"
 #include "ArcCasseCore.h"
 #include "ArcClay.h"
 #include "ArcElements.h"
@@ -98,7 +99,8 @@ void AArcCasse::BeginPlay()
 {
 	Super::BeginPlay();
 	const ArcCasse::FModel& M = ModelOf(Kind);
-	Block->SetBoxExtent(FVector(M.R * 0.92f, M.R * 0.92f, BlockTall * 0.5f));
+	const bool bDoor = Kind == EArcCasse::Porte;
+	Block->SetBoxExtent(FVector(bDoor ? 24.f : M.R * 0.92f, M.R * (bDoor ? 1.4f : 0.92f), BlockTall * 0.5f));
 	Block->SetRelativeLocation(FVector(0, 0, BlockTall * 0.5f));
 	Check = FMath::FRand() * 0.1f; // pas tous à la même image
 	if (bBroken && !HasAuthority() && Since <= 0.f)
@@ -191,6 +193,7 @@ void AArcCasse::Break(const FVector& Dir)
 	if (!HasAuthority() || bBroken) return;
 	Push = Dir.GetSafeNormal2D();
 	bBroken = true;
+	if (Kind == EArcCasse::Porte) AArcArena::OpenPassage(GetWorld(), AArcArena::PassageAt(GetActorLocation()));
 	SetLifeSpan(ArcCasse::Life + 0.6f); // les invités ont le temps de tout voir
 	ForceNetUpdate();
 	OnRep_Broken();
@@ -338,6 +341,7 @@ void AArcCasse::Tick(float DeltaSeconds)
 
 	if (!HasAuthority() || (Check -= DeltaSeconds) > 0.f) return;
 	Check = 0.1f;
+	if (Kind == EArcCasse::Porte) return; // une porte barrée ne cède qu'à un vrai coup
 	// un ennemi qui s'y cogne le brise : personne ne reste coincé derrière
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{

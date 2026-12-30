@@ -213,7 +213,7 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	int32 Over = bDebug ? DrawDebugPage(Menu, Mx, My) : INDEX_NONE;
 	int32 Small = 0;
 	const bool bDense = Menu.GetPage() == EArcMenuPage::Graphics || Menu.GetPage() == EArcMenuPage::Options; // neuf lignes : plus basses, avec des réglages en toutes lettres
-	const float RowH = Menu.GetPage() == EArcMenuPage::Options ? 47.f : 60.f; // dix lignes, et la place d'une explication sous les options
+	const float RowH = Menu.GetPage() == EArcMenuPage::Options ? 42.4f : 60.f; // onze lignes, et la place d'une explication sous les options
 	for (int32 i = 0; i < Items.Num() && !bDebug; ++i)
 	{
 		const FArcMenuItem& It = Items[i];

@@ -120,6 +120,7 @@ void UArcMenu::Initialize(FSubsystemCollectionBase& Collection)
 		GConfig->GetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 		int32 Buttons = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("Boutons"), Buttons, GGameUserSettingsIni)) ArcPad::SetChoice(Buttons);
+		GConfig->GetBool(MenuSection, TEXT("FlashTelephone"), bPhoneFlash, GGameUserSettingsIni);
 		if (GConfig->GetInt(MenuSection, TEXT("EffetSoul"), DrunkChoice, GGameUserSettingsIni)) DrunkChoice = FMath::Clamp(DrunkChoice, 0, 2);
 		int32 Stop = 0;
 		if (GConfig->GetInt(MenuSection, TEXT("ImageParImage"), Stop, GGameUserSettingsIni))
@@ -421,6 +422,7 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::PadButtons, TEXT("Boutons de manette"), ArcPad::ChoiceName(ArcPad::GetChoice()) });
 		Items.Add({ A::StopMotion, TEXT("Image par image"), Stop && Stop->GetInt() != 0 ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Drunk, TEXT("Effet soûl"), DrunkChoice == 2 ? TEXT("Coupé") : DrunkChoice == 1 ? TEXT("Léger") : TEXT("Normal") });
+		Items.Add({ A::PhoneFlash, TEXT("Flash du téléphone"), bPhoneFlash ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Graphics, TEXT("Graphismes") });
 		Items.Add({ A::Interface, TEXT("Interface") });
 		Items.Add({ A::Back, TEXT("Retour"), FString(), 0, true });
@@ -484,8 +486,8 @@ void UArcMenu::Rebuild()
 		Items.Add({ A::Bosses, TEXT("Régler les boss") });
 		Add(TEXT("Refaire dialogues et quêtes"), FString(), TEXT("oublier"), TEXT(""));
 		Add(TEXT("Tempête de sable"), UArcTempete::DebugNext(PC ? PC->GetWorld() : nullptr), TEXT("tempete"), TEXT(""));
-		Items.Add({ A::Title, FString() }); // place vide
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("Téléphone du sage"), TEXT("Hors combat, seul"), TEXT("telephone"), TEXT(""));
+		Add(TEXT("Téléphone du sage"), TEXT("Le carré noir, sans attendre"), TEXT("telephone"), TEXT("noir"));
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 20"), TEXT("stuff"), TEXT("20"));
@@ -700,6 +702,10 @@ void UArcMenu::Activate(int32 Direction)
 		if (IConsoleVariable* V = StopMotionVar()) V->Set(V->GetInt() == 0 ? 1 : 0, ECVF_SetByConsole);
 		Rebuild();
 		break;
+	case EArcMenuAction::PhoneFlash:
+		bPhoneFlash = !bPhoneFlash;
+		Rebuild();
+		break;
 	case EArcMenuAction::Drunk:
 		DrunkChoice = (DrunkChoice + (Direction < 0 ? 2 : 1)) % 3;
 		Rebuild();
@@ -867,6 +873,7 @@ void UArcMenu::SaveOptions() const
 	GConfig->SetInt(MenuSection, TEXT("Pas"), ArcSound::GetStepStyle(), GGameUserSettingsIni);
 	GConfig->SetBool(MenuSection, TEXT("SortsAutomatiques"), bAutoCast, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("Boutons"), ArcPad::GetChoice(), GGameUserSettingsIni);
+	GConfig->SetBool(MenuSection, TEXT("FlashTelephone"), bPhoneFlash, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("EffetSoul"), DrunkChoice, GGameUserSettingsIni);
 	GConfig->SetBool(TEXT("Arc.Graphismes"), TEXT("Compteur"), Graphics.bShowFps, GGameUserSettingsIni);
 	GConfig->SetInt(MenuSection, TEXT("ImageParImage"), Stop ? Stop->GetInt() : 0, GGameUserSettingsIni);

@@ -45,6 +45,7 @@ enum class EArcMenuAction : uint8
 	Steps,
 	StopMotion,
 	Drunk, // force du tangage de l'image quand on est soûl
+	PhoneFlash, // le petit flash du téléphone du sage
 	AutoCast,
 	PadButtons, // Xbox ou PlayStation à l'écran
 	Fullscreen,
@@ -133,6 +134,7 @@ public:
 	FString GetSavedNote() const;
 	bool IsTyping() const;
 	/** Réglage de départ des sorts automatiques à la manette ; chacun peut le changer en jeu (croix vers le haut). */
+	bool WantsPhoneFlash() const { return bPhoneFlash; }
 	bool WantsAutoCast() const { return bAutoCast; }
 
 	/** Tangage de l'image quand le héros est soûl : 1 normal, moins s'il est réduit, 0 s'il est coupé. */
@@ -236,4 +238,5 @@ private:
 	bool bConfirm = false;
 	int32 DrunkChoice = 0; // ArcSoul::ScreenChoice
 	bool bAutoCast = false;
+	bool bPhoneFlash = true; // le petit flash du carré noir
 };

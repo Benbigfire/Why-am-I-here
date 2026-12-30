@@ -309,7 +309,7 @@ namespace ArcVoix
 			{ TEXT("bond"), TEXT("charge") }, { TEXT("harpon"), TEXT("lance_lourd") }, { TEXT("represailles"), TEXT("cri_guerre") }, { TEXT("coup_de_grace"), TEXT("epee") },
 			{ TEXT("trait"), TEXT("trait") }, { TEXT("chaine"), nullptr }, { TEXT("orage"), TEXT("orage") }, { TEXT("boule_feu"), TEXT("feu_lance") }, { TEXT("pas_foudre"), TEXT("eclair") },
 			{ TEXT("masse"), TEXT("masse") }, { TEXT("vague"), TEXT("vague") }, { TEXT("priere"), TEXT("soin") }, { TEXT("marteau_sacre"), TEXT("sacre") }, { TEXT("sanctuaire"), TEXT("soin") },
-			{ TEXT("surf"), TEXT("vague") }, { TEXT("bulles"), TEXT("vague") }, { TEXT("ange"), TEXT("sacre") }, { TEXT("arme_benie"), TEXT("sacre") },
+			{ TEXT("surf"), TEXT("vague") }, { TEXT("bulles"), TEXT("vague") }, { TEXT("ange"), TEXT("sacre") }, { TEXT("arme_benie"), TEXT("sacre") }, { TEXT("vin_messe"), TEXT("huile") },
 			{ TEXT("tir"), TEXT("arc") }, { TEXT("givre"), TEXT("givre") }, { TEXT("explosive"), TEXT("arc") }, { TEXT("huile"), TEXT("huile") }, { TEXT("pluie"), TEXT("pluie_fleches") },
 			{ TEXT("drain"), TEXT("drain") }, { TEXT("relever"), TEXT("relever") }, { TEXT("lance_sang"), TEXT("sang") }, { TEXT("mare_sang"), TEXT("sang") }, { TEXT("sacrifice"), TEXT("sacrifice") },
 			{ TEXT("morsure"), TEXT("morsure") }, { TEXT("vol_livre"), TEXT("livre_vol") }, { TEXT("festin"), TEXT("festin") },

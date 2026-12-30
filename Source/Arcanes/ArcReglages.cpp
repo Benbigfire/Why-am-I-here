@@ -298,6 +298,10 @@ void UArcReglagesJeu::Appliquer() const
 	ArcBalance::Game.LevelLife = VieParNiveau;
 	ArcJeu::RoomHeal = SoinFinSalle / 100.f;
 	ArcJeu::RespawnTime = RetourHeros;
+	ArcJeu::DrunkDamage = SoulDegats / 100.f;
+	ArcJeu::DrunkTime = SoulDuree;
+	ArcJeu::DrunkHeal = SoulSoins / 100.f;
+	ArcJeu::DrunkScreen = SoulEcran / 100.f;
 
 	// Récompenses
 	ArcJeu::RoomItems = ObjetsParSalle;

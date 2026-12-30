@@ -473,6 +473,17 @@ namespace ArcHeroPose
 					.At(0.62f).Pos(BrasD, 4, 4, 84)
 					.Rest(0.92f).C
 			};
+			// Vin de messe : cul sec, la tête renversée, un hoquet, et le voilà d'attaque.
+			B["vin_messe"] = {
+				FMaker().At(0.12f, Freine).Face(Content).Rot(Corps, 6, -8, 0).Pos(BrasG, 40, 30, 30).Rot(Tete, 10, 8, 0).Pos(BrasD, -10, 8, 6)
+					.At(0.24f, Freine).Face(Neutre).Sq(Corps, 0.14f).Rot(Corps, -16, 0, 0).Rot(Tete, -30, 0, 0).Pos(BrasG, 44, 50, 84).Rot(BrasG, -108, 0, 0)
+					.At(0.34f).Hit().Sq(Corps, 0.02f).Sq(Tete, 0.08f).Rot(Tete, -36, 0, 0).Pos(BrasG, 44, 50, 90).Rot(BrasG, -120, 0, 0)
+					.At(0.42f).Sq(Corps, 0.16f).Sq(Tete, 0).Rot(Tete, -32, 0, 0)
+					.At(0.52f, Accelere).Face(Content).Sq(Corps, -0.16f).Rot(Corps, 14, 0, 8).Rot(Tete, 8, 0, 10).Pos(BrasG, 20, -20, 14).Rot(BrasG, 0, 0, 0)
+					.At(0.66f, Freine).Face(Touche).Pos(Racine, 0, 0, 16).Sq(Corps, 0.14f).Rot(Corps, -8, 0, -10).Rot(Tete, -12, 0, -12)
+					.At(0.78f, Accelere).Face(Attaque).Pos(Racine, 0, 0, 0).Sq(Corps, -0.1f).Rot(Corps, 6, 0, 6)
+					.Rest(1.05f).C
+			};
 			// Attente : il s'endort debout, puis fait comme si de rien n'était.
 			B["attente"] = {
 				FMaker().Face(Neutre).At(0.80f).Rot(Tete, 14, 0, 4).Rot(Corps, 4, 0, 2)

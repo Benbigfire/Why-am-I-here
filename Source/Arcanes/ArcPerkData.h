@@ -62,6 +62,11 @@ struct FArcPerk
 	float Lure = 0.f;          // les ennemis à cette distance s'en prennent d'abord au lanceur (cm)
 	bool bBless = false;       // chaque attaque de base éclate en lumière et soigne autour
 
+	// Clerc soûl (Drunken Master) : le vin de messe. Force, durée, soins et écran : ArcJeuCore.h
+	float Drunk = 0.f;         // part du bonus de dégâts reçue quand il est soûl (1 = tout) ; 0 = ce sort n'est pas à boire
+	float DrunkDodge = 0.f;    // soûl : chance qu'un coup le rate
+	float DrunkKill = 0.f;     // soûl : secondes gagnées par ennemi tué, sans dépasser la durée d'un verre plein
+
 	// Compagnon (forme Spirit)
 	float SpiritEvery = 1.2f;  // secondes entre deux gestes
 

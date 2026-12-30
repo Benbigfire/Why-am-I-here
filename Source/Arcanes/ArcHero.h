@@ -152,6 +152,15 @@ public:
 	void SetReady(int32 Slot, double At);
 	float GetDamageScale() const { return DamageScale(); }
 	FArcPerkState PerkState;
+
+	// ----- Drunken Master : le clerc qui a le vin de messe. L'état soûl lui-même est dans AArcCharacterBase -----
+	/** Il a le sort, même quand ses armes sont restées à l'entrée du saloon : là aussi, l'alcool le rend fort. */
+	bool IsDrunkMaster() const { return Spells.Contains(FName(TEXT("vin_messe"))); }
+	/** Serveur : un ennemi tué, il reste soûl un peu plus longtemps (Encore un verre). */
+	void KeepDrinking();
+	virtual float DrunkScreen() const override { return IsDrunkMaster() ? ArcJeu::DrunkScreen : 1.f; }
+	/** Lui ne rate pas ses coups. */
+	virtual float DrunkClumsy() const override { return IsDrunkMaster() ? 0.f : 1.f; }
 	/** Distance à laquelle les ennemis s'en prennent d'abord à lui (0 : comme à tout le monde). */
 	float GetLure() const { return PerkState.Stance.Perk.Lure; }
 	/** Tiré par son harpon ; frappe ce qu'il traverse, sauf Skip, déjà touché. S'arrête au bord s'il tomberait. */
@@ -327,6 +336,14 @@ private:
 	void CancelCast();
 	void TickCast(float Dt);
 	void ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget = nullptr);
+	/** Boit le vin de messe, et le recrache en flammes avec Cracheur de feu. */
+	void Drink(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget);
+	/** Sur chaque machine : la bouteille dans sa main gauche, à la place de son livre, le temps de boire. */
+	void TickFlask(float Dt);
+	/** Le vin de messe tel qu'il l'a en main ; nul au saloon, où les sorts sont remplacés par les poings. */
+	const FArcAbility* Wine() const { return Kit.Abilities.FindByPredicate([](const FArcAbility& A) { return A.Perk.Drunk > 0.f; }); }
+	/** Ce que l'ivresse ajoute à ses coups (1 : rien). */
+	float DrunkMul() const;
 	void MeleeStrike(const FArcAbility& A, const FVector& Dir, AArcCharacterBase* AimTarget);
 	/** Vrai si quelqu'un a été touché. */
 	bool MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, float AngleDeg);
@@ -374,6 +391,14 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> WeaponPivot;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Flask;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> FlaskHand;
+
+	float SipLeft = 0.f; // la bouteille reste visible ce temps-là
 
 	UPROPERTY(ReplicatedUsing = OnRep_Kit)
 	FName ClassId = TEXT("mage");

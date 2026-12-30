@@ -639,7 +639,7 @@ float AArcHero::AutoReach(const FArcAbility& A) const
 	case EArcForm::Melee: return A.Range + 160.f; // le petit pas vers la cible compte dans l'allonge
 	case EArcForm::Projectile: return FMath::Min(OnScreen, A.Speed * A.Life);
 	case EArcForm::Nova: return A.Radius;
-	case EArcForm::Stance: return A.Perk.bBless && Kit.Abilities.IsValidIndex(0) ? Kit.Abilities[0].Range + 160.f : A.Radius;
+	case EArcForm::Stance: return (A.Perk.bBless || A.Perk.Drunk > 0.f) && Kit.Abilities.IsValidIndex(0) ? Kit.Abilities[0].Range + 160.f : A.Radius;
 	case EArcForm::Raise: case EArcForm::Sacrifice: return 1100.f;
 	case EArcForm::Fly: return 500.f;
 	case EArcForm::BackLeap: return 500.f;
@@ -1258,6 +1258,15 @@ float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 {
 	FArcHit H = Hit;
 	if (HasAuthority() && !IsDead() && Guard->Stop(H, Source)) return 0.f; // paré
+	if (HasAuthority() && !IsDead() && !H.bDot && Source && Source->IsEnemyOf(this) && IsDrunk())
+	{
+		const FArcAbility* W = Wine();
+		if (W && FMath::FRand() < W->Perk.DrunkDodge)
+		{
+			FloatText(TEXT("Raté !"), W->Color, true);
+			return 0.f;
+		}
+	}
 	const float Taken = Super::ReceiveHit(H, Source);
 	ArcPerks::Absorb(*this, Taken);
 	return Taken;
@@ -1579,6 +1588,7 @@ void AArcHero::BeginCast(int32 Slot, const FVector& Aim, AArcCharacterBase* AimT
 		}
 	}
 	CastLeft = CastWindup;
+	SipLeft = CastAbility.Perk.Drunk > 0.f ? CastWindup + 0.2f : 0.f;
 	if (bBotAim) ReleaseCast(); // le banc d'essai compte les coups dès l'appui
 }
 
@@ -1616,6 +1626,7 @@ void AArcHero::CancelCast()
 {
 	if (!IsCasting()) return;
 	CastLeft = 0.f;
+	SipLeft = 0.f;
 	if (LocalReady.IsValidIndex(PreparedSlot)) LocalReady[PreparedSlot] = 0.0;
 	if (HasAuthority())
 	{
@@ -1699,8 +1710,90 @@ bool AArcHero::MeleeHit(const FArcAbility& A, const FVector& Dir, float Reach, f
 	return bAny;
 }
 
-void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget)
+float AArcHero::DrunkMul() const
 {
+	if (!IsDrunk() || !IsDrunkMaster()) return 1.f;
+	const FArcAbility* W = Wine();
+	return ArcData::DrunkPower(W ? W->Perk.Drunk : 1.f);
+}
+
+void AArcHero::Drink(const FArcAbility& A, const FVector& Aim, AArcCharacterBase* AimTarget)
+{
+	SetDrunk(ArcJeu::DrunkTime);
+	if (AArcGameState* GS = ArcRules::GS(this))
+	{
+		GS->MulticastBurst(GetActorLocation() + FVector(0, 0, 40.f), 110.f, A.Color);
+		GS->MulticastText(GetActorLocation() + FVector(0, 0, GetVisualHeight()), TEXT("Santé !"), A.Color, true);
+	}
+	if (A.Damage <= 0.f) return;
+	FArcAbility Fire = A;
+	Fire.Form = EArcForm::Cone;
+	Fire.Perk = FArcPerk();
+	ExecuteAbility(Fire, Aim, AimTarget);
+}
+
+void AArcHero::TickFlask(float Dt)
+{
+	SipLeft = FMath::Max(0.f, SipLeft - Dt);
+	UStaticMeshComponent* Arm = Model ? Model->Piece(TEXT("bras_g")) : nullptr;
+	const bool bShow = SipLeft > 0.f && !IsDead() && Arm;
+	const bool bUp = IsValid(Flask) && Arm && Flask->GetAttachParent() == Arm; // BuildBody a pu refaire le corps entre-temps
+	if (bShow == bUp && (bShow || !Flask)) return;
+
+	for (TObjectPtr<UStaticMeshComponent>* C : { &Flask, &FlaskHand })
+	{
+		if (IsValid(*C)) (*C)->DestroyComponent();
+		*C = nullptr;
+	}
+	if (Arm) Arm->SetVisibility(true);
+	if (!bShow) return;
+
+	// son bras gauche tient le livre d'un seul morceau : une main nue, celle de droite, le remplace un instant
+	auto Hold = [this, Arm](const TCHAR* Of, const TCHAR* Piece, const FVector& At) -> UStaticMeshComponent*
+	{
+		UStaticMesh* SM = UArcModel::Mesh(Of, Piece);
+		if (!SM) return nullptr;
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(SM);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCastShadow(false);
+		C->SetupAttachment(Arm);
+		C->SetRelativeLocation(At);
+		if (UMaterialInterface* M = UArcModel::Clay()) C->SetMaterial(0, M);
+		C->RegisterComponent();
+		return C;
+	};
+	Flask = Hold(TEXT("western_bouteille"), TEXT("corps"), FVector(0, 0, -20.f));
+	if (!Flask)
+	{
+		SipLeft = 0.f; // bouteille pas encore importée : il garde son livre
+		return;
+	}
+	FlaskHand = Hold(TEXT("clerc"), TEXT("bras_d"), FVector::ZeroVector);
+	if (FlaskHand) Arm->SetVisibility(false);
+}
+
+void AArcHero::KeepDrinking()
+{
+	const FArcAbility* W = Wine();
+	const float Left = Status->Remaining(EArcStatus::Drunk);
+	if (!W || W->Perk.DrunkKill <= 0.f || Left <= 0.f || Left >= ArcJeu::DrunkTime) return;
+	SetDrunk(FMath::Min(W->Perk.DrunkKill, ArcJeu::DrunkTime - Left)); // s'ajoute à ce qu'il reste
+}
+
+void AArcHero::ExecuteAbility(const FArcAbility& Asked, const FVector& Aim, AArcCharacterBase* AimTarget)
+{
+	FArcAbility Tipsy;
+	const bool bTipsy = IsDrunk() && IsDrunkMaster();
+	if (bTipsy) // soûl, il soigne moins bien : le prix de sa force
+	{
+		Tipsy = Asked;
+		Tipsy.Heal *= ArcJeu::DrunkHeal;
+		Tipsy.SelfHeal *= ArcJeu::DrunkHeal;
+	}
+	const FArcAbility& A = bTipsy ? Tipsy : Asked;
 	UWorld* W = GetWorld();
 	AArcGameState* GS = ArcRules::GS(this);
 	FVector Dir = Aim - GetActorLocation();
@@ -1945,7 +2038,10 @@ void AArcHero::ExecuteAbility(const FArcAbility& A, const FVector& Aim, AArcChar
 		break;
 	}
 	case EArcForm::Hook: ArcPerks::Hook(*this, A, Dir, AimTarget); break;
-	case EArcForm::Stance: ArcPerks::StartStance(*this, A); break;
+	case EArcForm::Stance:
+		if (A.Perk.Drunk > 0.f) Drink(A, Aim, AimTarget); // pas une posture : l'arme bénie continue
+		else ArcPerks::StartStance(*this, A);
+		break;
 	case EArcForm::Spirit: AArcAnge::Call(*this, A); break;
 	case EArcForm::Drain: Necro->Drain(A, Dir, AimTarget); break;
 	case EArcForm::Raise: Necro->Raise(A, Dir); break;
@@ -1975,6 +2071,7 @@ void AArcHero::OnRep_Cast()
 void AArcHero::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	TickFlask(DeltaSeconds);
 	if (IsDead())
 	{
 		CastLeft = 0.f;

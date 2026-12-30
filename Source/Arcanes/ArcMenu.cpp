@@ -444,7 +444,6 @@ void UArcMenu::Rebuild()
 		{
 			Items.Add({ A::DebugRun, Label, Value, 0, false, Cmd, Arg });
 		};
-		auto Hole = [this]() { Items.Add({ A::Title }); };
 		// six par colonne (DebugRows) : boss, héros, donjon
 		Add(TEXT("Matriarche"), TEXT("Étage 1"), TEXT("boss"), TEXT("pieuvre"));
 		Add(TEXT("Micacaël"), TEXT("Étage 2"), TEXT("boss"), TEXT("micacael"));
@@ -458,15 +457,16 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Un niveau de plus"), H ? FString::Printf(TEXT("Niveau %d"), H->GetLevel()) : FString(), TEXT("niveau"), TEXT("tous"));
 		Add(TEXT("Héros"), C ? C->Name : FString(TEXT("À choisir")), TEXT("classe"), TEXT(""));
 		Add(TEXT("Invincible"), H && H->bGodMode ? TEXT("Oui") : TEXT("Non"), TEXT("dieu"), TEXT("tous"));
-		Hole();
+		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));
-		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 		Add(TEXT("Tuer les ennemis"), FString(), TEXT("tuer"), TEXT(""));
 		Add(TEXT("Village western"), TEXT("Puis le train"), TEXT("village"), TEXT(""));
 		Add(TEXT("Attaque du train"), FString(), TEXT("train"), TEXT(""));
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
+		// une entrée de trop tomberait dans une colonne hors de l'écran : augmenter DebugRows, et combler les places vides avec A::Title
+		ensureMsgf(Items.Num() == 3 * DebugRows, TEXT("Menu debug : %d entrées pour 3 colonnes de %d"), Items.Num(), DebugRows);
 		break;
 	}
 	case EArcMenuPage::Bosses:

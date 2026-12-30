@@ -68,7 +68,8 @@ public:
 
 	// ----- Lecture par l'ATH -----
 	float GetEyes() const { return ArcEntremonde::Eyes(Step, Time); }
-	ArcEntremonde::FVeil GetVeil() const { return ArcEntremonde::Veil(Step, Time); }
+	/** Le voile de couleur entre deux lieux ; A : son épaisseur. */
+	FLinearColor GetVeil() const { FLinearColor C(FColor(uint8(Cover.R + 0.5f), uint8(Cover.G + 0.5f), uint8(Cover.B + 0.5f))); C.A = Cover.A; return C; }
 	FString GetLine() const;
 
 private:
@@ -147,7 +148,6 @@ private:
 	EStep Step = EStep::Aspire;
 	float Time = 0.f;
 	float Clock = 0.f;   // ne revient jamais à zéro : le flottement ne saute pas d'un moment à l'autre
-	float Walked = 0.f;
 	float StartYaw = 0.f;
 	int32 StartFloor = 0;
 	int32 Picked = 0;
@@ -157,8 +157,9 @@ private:
 	bool bOver = false;
 	FVector Base = FVector::ZeroVector;  // point du sol d'où partent les scènes
 	FVector Focus = FVector::ZeroVector; // ce que suit la caméra
-	FVector Last = FVector::ZeroVector;
-	FVector LiftFrom = FVector::ZeroVector; // d'où il part quand les couleurs arrivent
+	ArcEntremonde::FCover Cover; // le voile à l'écran
+	int32 Fresh = 0;     // images qui suivent un changement de lieu
+	bool bSkipping = false;
 
 	static TWeakObjectPtr<AArcEntremonde> Active;
 };

@@ -418,6 +418,18 @@ public:
 	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Le feu fait au chariot autant de fois plus de dégâts", ClampMin = "0", ClampMax = "10"))
 	float FeuChariot = 2.f;
 
+	/** Village et grande carte ; s'ajoute à la force de tous les ennemis. Le train n'en dépend pas. Valeur de départ : 135 %. */
+	UPROPERTY(EditAnywhere, config, Category = "8. Bandits de l'Ouest (village et grande carte)", meta = (DisplayName = "Vie", ClampMin = "10", ClampMax = "1000", ForceUnits = "%"))
+	float VieOuest = 135.f;
+
+	/** Valeur de départ : 85 %. */
+	UPROPERTY(EditAnywhere, config, Category = "8. Bandits de l'Ouest (village et grande carte)", meta = (DisplayName = "Dégâts", ClampMin = "0", ClampMax = "1000", ForceUnits = "%"))
+	float DegatsOuest = 85.f;
+
+	/** 0 : ils tirent presque là où l'on est. 100 : là où l'on sera si l'on court tout droit. Changer de direction ou rouler fait toujours rater. Valeur de départ : 50 %. */
+	UPROPERTY(EditAnywhere, config, Category = "8. Bandits de l'Ouest (village et grande carte)", meta = (DisplayName = "Précision des tirs", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
+	float PrecisionOuest = 50.f;
+
 	/** Les autres tombent avec lui. Valeur de départ : 50 %. */
 	UPROPERTY(EditAnywhere, config, Category = "7. Train", meta = (DisplayName = "Chariot détruit : chance de chaque passager de sauter à bord", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
 	float SautChariot = 50.f;

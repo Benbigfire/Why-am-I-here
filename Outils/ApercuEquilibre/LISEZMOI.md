@@ -18,3 +18,8 @@ Les valeurs des ennemis et la table des apparitions sont recopiées du jeu en ha
 
 Le 24 décembre, Benjamin a demandé beaucoup moins d'ennemis : `RoomShare` est passé de 0,75 à 0,45 à la main, 40 % en dessous de ce que
 vise `Judge`. Ne pas reprendre le résultat de `grimper` sans abaisser d'abord ses cibles d'ennemis.
+
+## Les bandits de l'Ouest
+
+`ouest.cpp` compare un même combat (banque ou rue du village) avant et après les réglages « 8. Bandits de l'Ouest » : durée, balles qui
+touchent, vie perdue. Commande en haut du fichier. Le 30 décembre, vie 135 %, dégâts 85 %, précision 50 % : de 30 à 40 s à la banque.

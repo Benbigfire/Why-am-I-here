@@ -6,6 +6,7 @@
 #include "ArcDynamite.h"
 #include "ArcDynamiteCore.h"
 #include "ArcGameState.h"
+#include "ArcJeuCore.h"
 #include "ArcLisible.h"
 #include "ArcModel.h"
 #include "ArcMonsterAnim.h"
@@ -261,10 +262,17 @@ void AArcBandit::ClearLanes(UWorld* W)
 	for (TActorIterator<AArcBandit> It(W); It; ++It) It->RideTime = 0.f;
 }
 
+bool AArcBandit::InWest() { return AArcArena::IsVillage() || AArcArena::IsOuest(); }
+
 void AArcBandit::BeginPlay()
 {
 	bShownOn = Ride.bOn;
 	if (HasAuthority()) bBare = AArcArena::IsBrawl() && !Ride.bOn && Kind != EArcMonsterKind::BanditDynamite; // avant Super : ses chiffres et son corps en dépendent
+	if (HasAuthority() && InWest())
+	{
+		HealthMul *= ArcJeu::WestLife;
+		DamageMul *= ArcJeu::WestDamage;
+	}
 	Super::BeginPlay();
 	if (Ride.bOn) PassThrough(true);
 	bHovering = Ride.bOn;
@@ -610,7 +618,7 @@ void AArcBandit::Shoot(float SpreadDeg)
 	A.Life = Kind == EArcMonsterKind::BanditFusil ? 0.5f : 1.6f;
 	A.Color = ArcLisible::Danger;
 	const FVector Me = GetActorLocation() + FVector(0, 0, 15.f);
-	FVector Dir = T->GetActorLocation() + T->GetVelocity() * 0.12f - Me;
+	FVector Dir = T->GetActorLocation() + T->GetVelocity() * ArcJeu::Lead(float(FVector::Dist2D(T->GetActorLocation(), Me)), D.ProjSpeed, InWest() ? ArcJeu::WestAim : 0.f) - Me;
 	if (FMath::Abs(Dir.Z) < 110.f) Dir.Z = 0.f; // il ne vise en hauteur que pour un héros sur le toit
 	Dir = Dir.GetSafeNormal().RotateAngleAxis(SpreadDeg, FVector::UpVector);
 	AArcProjectile::Launch(GetWorld(), A, Me + Dir * (D.Radius + 45.f), Dir, this, 1.f);

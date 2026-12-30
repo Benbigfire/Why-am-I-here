@@ -59,6 +59,8 @@ public:
 	static int32 RoomAt(const FVector& P);
 	/** Salle en cours : Safe n'en sort plus. -1 : aucune (cinématique d'ouverture). */
 	static void LockRoom(int32 Room);
+	/** La grande porte de la banque du village est ouverte : la chambre forte devient une place comme une autre. */
+	static void OpenVault();
 	/** Salle en cours, -1 pendant la cinématique d'ouverture. */
 	static int32 LockedRoom();
 	static bool Holds(int32 Room, const FVector& P, float Radius);

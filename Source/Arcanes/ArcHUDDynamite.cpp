@@ -82,9 +82,9 @@ void AArcHUD::DrawDynamites(const TArray<AArcHero*>& Heroes)
 	for (TActorIterator<AArcCoffreFort> It(GetWorld()); It; ++It)
 	{
 		// les coups ne s'affichent que si on peut s'en servir, ou s'il est déjà entamé
-		if (It->IsOpen() || (!bAny && It->GetHits() == 0)) continue;
+		if (It->IsOpen() || !It->IsTarget() || (!bAny && It->GetHits() == 0)) continue;
 		FVector S;
 		const float D = 22.f * U;
-		if (ToView(It->GetActorLocation() + FVector(0, 0, 250.f), S, 60.f * U)) Balls(float(S.X) - D * 1.15f * It->GetNeeded() * 0.5f, float(S.Y), D, It->GetHits(), It->GetNeeded(), FLinearColor(1.f, 0.58f, 0.07f));
+		if (ToView(It->GetActorLocation() + FVector(0, 0, It->SignHigh()), S, 60.f * U)) Balls(float(S.X) - D * 1.15f * It->GetNeeded() * 0.5f, float(S.Y), D, It->GetHits(), It->GetNeeded(), FLinearColor(1.f, 0.58f, 0.07f));
 	}
 }

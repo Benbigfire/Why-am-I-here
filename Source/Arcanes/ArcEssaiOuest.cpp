@@ -203,7 +203,8 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Check(O && AArcArena::CellarAt(H->GetActorLocation()) < 0 && O->IsInside(Saloon) && FVector::Dist2D(H->GetActorLocation(), FVector(M.Cellars[0].Trap.X, M.Cellars[0].Trap.Y, 0.f)) < 220.f, TEXT("de retour dans le saloon, a cote de la trappe"));
 		UArcSave::Read(Kept);
 		Check(Saved(ArcOuest::Place) && Saved(ArcOuest::Place)->Opened.Contains(M.Cellars[0].Id), TEXT("la trappe trouvee est sauvegardee"));
-		Photo(TEXT("6_retour_saloon"));
+		static bool bShot = false; // la photo se prend a la fin de l'image : on attend avant de repartir
+		if (!bShot) { bShot = true; Photo(TEXT("6_retour_saloon")); Until = FPlatformTime::Seconds() + 0.5; return; }
 		const ArcMap::FPt Back = ArcOuest::At(M.Houses[Saloon], 0.f, M.Houses[Saloon].Deep + 170.f);
 		if (Seen()) UE_LOG(LogTemp, Display, TEXT("ESSAI MESURE heros a l'image"));
 		Go(Back.X, Back.Y); // derriere le saloon : il s'aplatit

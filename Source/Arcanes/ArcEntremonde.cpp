@@ -618,9 +618,10 @@ void AArcEntremonde::Draw(float)
 		if (Mouth->IsVisible() != M.bShown) { Mouth->SetVisibility(M.bShown); Clouds->SetVisibility(M.bShown); }
 		if (M.bShown)
 		{
-			Mouth->SetWorldLocationAndRotation(Base + Vec(M.Place), FRotator(0.f, M.Turn, 0.f));
+			const FQuat Facing = FQuat::FindBetweenNormals(FVector::UpVector, Vec(MouthAxis).GetSafeNormal());
+			Mouth->SetWorldLocationAndRotation(Base + Vec(M.Place), Facing * FRotator(0.f, M.Turn, 0.f).Quaternion());
 			Mouth->SetWorldScale3D(FVector(M.Scale));
-			Clouds->SetWorldLocation(Base + Vec(M.Place));
+			Clouds->SetWorldLocationAndRotation(Base + Vec(M.Place), Facing);
 			if (Time < 0.7f) Arc::SetColor(Cast<UMaterialInstanceDynamic>(Clouds->GetMaterial(0)), FLinearColor(0.42f, 0.4f, 0.6f), 0.6f);
 		}
 	}
@@ -632,7 +633,7 @@ void AArcEntremonde::Draw(float)
 	{
 		FBall B;
 		FLinearColor C = FLinearColor::White;
-		if (Step == EStep::Aspire && i < Spiral) { B = Sucked(i, Time, 2600.f, Eye); C = Tone(WaveColor(B.Color)); C.A = 0.f; }
+		if (Step == EStep::Aspire && i < Spiral) { B = Sucked(i, Time, Eye); C = Tone(WaveColor(B.Color)); C.A = 0.f; }
 		else if (Step == EStep::Waves && i < Lumps) { B = Lump(i, Clock); C = Tone(WaveColor(B.Color)); C.A = 0.6f; }
 		else if (Step == EStep::Dream && i < Dreams) { B = Dream(i, Time); C = Tone(ClayColor(B.Color)); C.A = 0.3f; }
 		else if (Step == EStep::Lift && i < Drops) { B = Drop(i, Time); C = Tone(i == 0 ? ClayColor(1) : WaveColor(B.Color)); C.A = 0.6f; }

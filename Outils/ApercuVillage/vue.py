@@ -56,10 +56,11 @@ def gens(n, x, y, z, yaw, parts, visage=0, tient=None, libre=False):
         at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v)
     for o in set(D.objects) - a: D.objects.remove(o)
     v = np.concatenate(V); cle = f'{n}#{len(CACHE)}'; CACHE[cle] = (np.stack([v[:, 0], -v[:, 1], v[:, 2]], 1), np.concatenate(F), np.concatenate(C)); pose(cle, x, y, z, yaw)
-def pose(n, x, y, z=0, yaw=90., s=(1, 1, 1), roll=0.):
+def pose(n, x, y, z=0, yaw=90., s=(1, 1, 1), roll=0., penche=0.):
     d = charge(n)
     if not d: return
     v, f, col = d; a = math.radians(yaw - 90); P = v * 100 * np.array(s if hasattr(s, '__len__') else (s,) * 3); ca, sa = math.cos(a), math.sin(a)
+    if penche: b = math.radians(penche); P = np.stack([P[:, 0], P[:, 1] * math.cos(b) + P[:, 2] * math.sin(b), P[:, 2] * math.cos(b) - P[:, 1] * math.sin(b)], 1)
     P = np.stack([P[:, 0] * ca - P[:, 1] * sa + x, P[:, 0] * sa + P[:, 1] * ca + y, P[:, 2] + z], 1)
     FAT['v'].append(np.stack([P[:, 1], P[:, 0], P[:, 2]], 1) / 100); FAT['f'].append((f, col))
 if MOD:
@@ -73,6 +74,8 @@ else:
     J = json.loads(subprocess.run(['/tmp/verif_village', 'json', A[1], A[2], A[3], A[4] if len(A) > 4 else 'calme'], capture_output=True, text=True).stdout); S = J['salle']
     for n, X, Y, Z, yaw, sx, sy, sz, room in J['items']:
         if room in (S, -2): pose(n, X, Y, Z, yaw, (sx, sy, sz))
+    if S == 1:
+        for n, X, Y, Z, yaw, penche, teinte in J['bricoles']: pose(n, X, Y, Z, yaw, 1.15, penche=penche)  # ce qu'on attrape (ArcBagarreCore)
     sys.path.insert(0, ICI)
     try: import horizon; horizon.pose_tout(pose, S, J, D)
     except ImportError: pass

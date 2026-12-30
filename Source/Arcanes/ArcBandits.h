@@ -134,6 +134,8 @@ private:
 	void OnRep_Ride();
 
 	void Shoot(float SpreadDeg);
+	/** Au saloon : soûl, il attrape une bouteille et la lance. Vrai tant qu'il est occupé à ça. */
+	bool HurlBottle(float Dt);
 	void RideAlong(float Dt);
 	void WaitAtWindow(float Dt);
 	void LeaveCabin();
@@ -169,6 +171,9 @@ private:
 	float RideTime = 8.f;
 	bool bOverboard = false;              // tombé du mauvais côté
 	int32 ShotsLeft = 0;
+	TWeakObjectPtr<class AArcBricole> Bottle; // celle qu'il va lancer
+	FVector BottleAt = FVector::ZeroVector;
+	float BottleLeft = 0.f, BottleCd = -1.f;
 	float NextShot = 0.f;
 
 	// chez chaque joueur

@@ -563,6 +563,40 @@
    ],
    "fichier": "sorts/T_Sort_tonnerre.png"
   },
+  "coup_bouteille": {
+   "nom": "Coup de bouteille",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Stunned"
+   ],
+   "fichier": "sorts/T_Sort_coup_bouteille.png"
+  },
+  "coup_verre": {
+   "nom": "Coup de chope",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Drunk"
+   ],
+   "fichier": "sorts/T_Sort_coup_verre.png"
+  },
+  "coup_baguette": {
+   "nom": "Coup de baguette",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [
+    "Push"
+   ],
+   "fichier": "sorts/T_Sort_coup_baguette.png"
+  },
+  "coup_boule": {
+   "nom": "Coup de boule",
+   "classe": "bagarre",
+   "emplacement": 0,
+   "effets": [],
+   "fichier": "sorts/T_Sort_coup_boule.png"
+  },
   "hasard": {
    "nom": "Un sort au hasard (départ)",
    "classe": "toutes",

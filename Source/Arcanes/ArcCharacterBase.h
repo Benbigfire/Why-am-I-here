@@ -70,6 +70,8 @@ public:
 
 	bool HasStatus(EArcStatus S) const;
 	bool IsDead() const { return bDead; }
+	/** Son corps en pièces ; nullptr s'il n'est pas importé. Il est refait quand son équipement change : ne pas le garder. */
+	UArcModel* GetModel() const { return Model; }
 	bool CanAct() const;
 	bool IsConductive() const;
 	bool IsEnemyOf(const AArcCharacterBase* Other) const;

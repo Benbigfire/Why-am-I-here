@@ -4,6 +4,7 @@
 //   /tmp/verif_village json 7 X Y [Z] calme|combat   écrit celui de graine 7, avec la caméra du jeu pour un héros en X, Y
 #include "ArcMapCore.h"
 #include "ArcVillageCore.h"
+#include "ArcBagarreCore.h"
 #include "ArcVillageView.h"
 #include "ArcTroupeCore.h"
 #include "ArcCouchFrame.h"
@@ -55,6 +56,8 @@ static void Json(const FMap& M, FPt H, bool bCalm)
 		int k = 0; for (const ArcTroupe::FPart* P : { &S.Body, &S.Head, &S.Left, &S.Right, &S.Hat, &S.FootL, &S.FootR }) printf("%s\"%s\":[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f]", k++ ? "," : "", P->Name, P->Pitch, P->Yaw, P->Roll, P->F, P->S, P->U);
 		printf("}]");
 	}
+	printf("],\n\"bricoles\":[");
+	{ int k = 0; for (const ArcBagarre::FSpot& B : ArcBagarre::Gather(M.Items, ArcVillage::Saloon)) printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.1f,%d]", k++ ? "," : "", ArcBagarre::Of(B.Kind).Model, B.P.X, B.P.Y, B.Z, B.Yaw, B.Lean, B.Tint); }
 	printf("],\n\"vide\":[%.0f,%.0f,%.0f],\n\"plans\":[", M.Emptied.X, M.Emptied.Y, M.Emptied.Yaw);
 	{ int k = 0; if (M.RoomAt(H.X, H.Y) > 0) for (const ArcVillage::FShot& S : ArcVillage::Shots(M, M.RoomAt(H.X, H.Y))) { printf("%s[%.2f", k++ ? "," : "", S.Time); for (const float* P : { S.From, S.To, S.LookFrom, S.LookTo }) printf(",%.0f,%.0f,%.0f", P[0], P[1], P[2]); printf(",%.0f,%.0f]", S.Fov0, S.Fov1); } }
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);

@@ -362,6 +362,7 @@ void AArcHUD::DrawHUD()
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
 	if (!bChoosing) DrawDynamites(Shoppers);
+	if (!bChoosing) DrawBricoles(Shoppers);
 	if (!bChoosing && !bCouch && !bBigMap && !AnySheetOpen()) DrawTalk(Me);
 	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);

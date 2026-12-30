@@ -111,6 +111,9 @@ private:
 	bool bTalkBelow = false; // la bulle est sous les pieds de celui qui parle
 	/** Dynamite à renvoyer : la touche, et où elle ira. Coups reçus par le coffre-fort. ArcHUDDynamite.cpp. */
 	void DrawDynamites(const TArray<AArcHero*>& Heroes);
+	/** Bagarre du saloon : ce que ferait la touche (ramasser, lancer, tirer) et le chemin. ArcHUDBagarre.cpp. */
+	void DrawBricoles(const TArray<AArcHero*>& Heroes);
+	TMap<TWeakObjectPtr<const AArcHero>, double> HeldSince; // l'étiquette « Lancer » ne reste que le temps de l'apprendre
 	struct FLootTag { TWeakObjectPtr<const AActor> Item; int32 Side = -1; FVector2D Shift = FVector2D::ZeroVector; float Fade = 1.f; }; // Shift : écart avec la place « au-dessus »
 	TMap<TWeakObjectPtr<const AArcHero>, FLootTag> LootTags;
 	void DrawPurse(AArcHero* H, float Cx, bool bCouch, float Dt);

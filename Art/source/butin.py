@@ -210,8 +210,17 @@ def quete_pioche():
     tube([(-.56,0,.68),(-.4,0,.84),(-.18,0,.93),(0,0,.95),(.18,0,.93),(.4,0,.84),(.56,0,.68)],[.012,.066,.1,.118,.1,.066,.012],F,b,res=6)
     torus((0,0,.8),.075,.032,C,b); torus((0,0,.86),.078,.032,C,b)
     return r
+def quete_croix():
+    """le X des quêtes du téléphone : deux planches rouges mal clouées, à plat sur un peu de terre remuée"""
+    r=base('o'); b=r.body; R=mat('#c8382c',.8,wear=0); T=mat('#a8623a',.9,wear=0); F=mat('#7f8ea3',.5,wear=0)
+    for x,y,s in((-.34,.1,.17),(.3,-.16,.19),(.06,.34,.15),(-.1,-.3,.16),(0,0,.24)): sph((x,y,0),(s,s*.9,.05),T,b)
+    for a,z in((43,.075),(-50,.115)):
+        c,s=math.cos(math.radians(a)),math.sin(math.radians(a))
+        tube([(u*c,u*s,(z+.012*math.sin(9*u))/.4) for u in(-.6,-.55,-.2,.2,.55,.6)],[.06,.1,.092,.096,.1,.06],R,b,res=4,scale=(1,1,.4))
+    sph((0,0,.16),(.035,.035,.02),F,b)
+    return r
 BUT={'butin_'+n:(globals()[n],2600) for n in ARMES+ARMURES+RELIQUES}
-BUT.update(butin_ecailles=(ecailles,3600),butin_vie=(butin_vie,600),butin_essence=(butin_essence,420),butin_socle=(butin_socle,900),coffre=(coffre,8000),relais=(relais,2800),champignons=(DE.champignons,1500),bouche=(DE.bouche,1700),fontaine=(DE.fontaine,3800),quete_pioche=(quete_pioche,1500),ecume=(ecume,200),eau=(eau,0))
+BUT.update(butin_ecailles=(ecailles,3600),butin_vie=(butin_vie,600),butin_essence=(butin_essence,420),butin_socle=(butin_socle,900),coffre=(coffre,8000),relais=(relais,2800),champignons=(DE.champignons,1500),bouche=(DE.bouche,1700),fontaine=(DE.fontaine,3800),quete_pioche=(quete_pioche,1500),quete_croix=(quete_croix,1200),ecume=(ecume,200),eau=(eau,0))
 def exporte(n):
     import export_ue as X
     f,b=BUT[n]

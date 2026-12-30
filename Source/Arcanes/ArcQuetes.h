@@ -24,7 +24,7 @@ class UArcModel;
 struct FArcSavedRun;
 struct FStreamableHandle;
 
-/** Un objet à retrouver : il flotte un peu et tourne, on passe dessus pour le prendre. */
+/** Un objet à retrouver : il flotte un peu et tourne, on passe dessus pour le prendre. Enterré : un X au sol, où il faut d'abord creuser. */
 UCLASS()
 class ARCANES_API AArcQueteObjet : public AActor
 {
@@ -32,7 +32,13 @@ class ARCANES_API AArcQueteObjet : public AActor
 
 public:
 	AArcQueteObjet();
-	static AArcQueteObjet* Spawn(UWorld* W, const ArcQuete::FThing& What, const FVector& Ground);
+	static AArcQueteObjet* Spawn(UWorld* W, const ArcQuete::FThing& What, const FVector& Ground, bool bBuried = false);
+	/** Le X où ce héros peut creuser d'où il est ; nullptr : aucun. */
+	static AArcQueteObjet* Near(const AArcHero& H);
+	/** Le bouton. Faux s'il n'y a rien à creuser ici. */
+	static bool Press(AArcHero& H);
+	/** Sorti de terre, et on a eu le temps de le voir. */
+	bool IsOut() const { return Dig < 0.f && Age > 0.7f; }
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -45,7 +51,15 @@ private:
 	UPROPERTY()
 	TObjectPtr<UArcModel> Base;
 
+	UPROPERTY()
+	TObjectPtr<UArcModel> Cross;
+
+	void Surface(bool bOut);
+
 	float Age = 0.f;
+	float Dig = -1.f; // enterré : ce qu'il reste à creuser (s) ; négatif : sorti
+	float NextThump = 0.f;
+	bool bDigging = false;
 };
 
 /** Ce que la table de fabrication sait faire pour les quêtes et le sac. Form : le nom d'une forme (epee, pioche...). */
@@ -88,6 +102,11 @@ public:
 	FString NameOf(FName Who) const;
 	void Told(FName Quest, ArcQuete::EMoment Moment, FName Who);
 
+	// ----- Pour le téléphone du sage (ArcTelephone) : une publication mène à une quête « donnée par : téléphone » -----
+	/** Elle attend qu'on suive sa piste. */
+	bool CanStart(FName Quest) const;
+	/** On suit la piste : la quête commence, et la flèche y mène. */
+	void Start(FName Quest);
 	// ----- Pour l'écran -----
 	const ArcQuete::FBook& GetBook() const { return Book; }
 	const ArcQuete::FBoard& GetBoard() const { return Board; }
@@ -96,6 +115,8 @@ public:
 	void Follow(FName Quest);
 	/** Où elle mène, au sol. Faux : nulle part en particulier. */
 	bool GetAim(FVector& Out) const;
+	/** Les X de la carte : où mènent les quêtes en cours venues du téléphone. */
+	TArray<FVector> GetCrosses() const;
 	/** Lit le fichier s'il a changé : le journal s'ouvre aussi dans la tour. */
 	void Load();
 	enum class EMark : uint8 { None, Offers, Waits };

@@ -239,7 +239,7 @@ FString AArcHUD::DrawBagQuest(FName Id, float X, float Y, float W, float Bottom)
 	const bool bDone = Quests->GetBoard().IsDone(Q->Id);
 	Say(SacText(Q->Title), X, Y + 20.f * U, 34.f * U, SacInk, 0.f, false, W);
 	const FString Giver = Quests->NameOf(FName(*SacText(Q->Giver)));
-	Say((Giver.IsEmpty() ? FString() : TEXT("Demandé par : ") + Giver), X, Y + 56.f * U, 21.f * U, SacBrown, 0.f, false, W, true);
+	Say(Q->ByPhone() ? FString(TEXT("Vu sur Pousse-Pouce")) : (Giver.IsEmpty() ? FString() : TEXT("Demandé par : ") + Giver), X, Y + 56.f * U, 21.f * U, SacBrown, 0.f, false, W, true);
 	Y += 100.f * U;
 
 	if (bDone)

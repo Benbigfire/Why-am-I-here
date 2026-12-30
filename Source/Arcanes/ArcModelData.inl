@@ -1674,3 +1674,4 @@
 { TEXT("western_magasin_tour"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_maison_rondins"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_maison_terre"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("quete_croix"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },

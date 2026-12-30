@@ -9,6 +9,8 @@
 #                            ou une image : lave, ville, caisses, etoiles (fichiers fond_<nom>.jpg). Sans cette ligne : jaune.
 #   j'aime : 1204            le nombre de départ.
 #   pub                      une publicité : elle porte l'étiquette PUB et passe seulement de temps en temps (une après 5 à 8 publications).
+#   piste : selfie_bob       elle mène à une quête de quetes.txt « donnée par : téléphone » : un bouton « Suivre la piste », puis un X sur la carte.
+#                            Elle ne passe que tant que cette quête n'est pas commencée.
 #   Une phrase.              la légende. Plusieurs lignes se suivent.
 #   > heros_du_93 : Une phrase.     un commentaire.
 #
@@ -386,3 +388,31 @@ j'aime : 73
 pub
 Apprenez à lire en dix leçons. Si vous lisez ceci, 20 % de rabais.
 > heros_du_93 : quelqu'un peut me dire ce que ça dit
+
+# LES PISTES : chacune fait commencer une quête (quetes.txt).
+
+[piste_eolienne] bob_lave
+photo : piste_eolienne
+piste : selfie_bob
+j'aime : 212
+J'ai rien enterré ici.
+> os_court : c'est où ça
+> caisse_no_4 : personne a demandé
+> bob_lave : ARRÊTEZ DE CREUSER
+
+[piste_job] prof_violet
+photo : piste_job
+piste : job_pancarte
+j'aime : 9
+Caisse à livrer. Elle bouge un peu, c'est normal.
+> heros_du_93 : c'est quoi dedans ?
+> prof_violet : Tu lis pas les pancartes, toi.
+
+[piste_carcasse] ginette_lasso
+photo : piste_carcasse
+piste : bagages_ginette
+j'aime : 1480
+Enfin en congé ! Rien ne peut gâcher ma journée.
+> josee_quete : GINETTE
+> josee_quete : DERRIÈRE TOI
+> ginette_lasso : merci, oui, belle vue

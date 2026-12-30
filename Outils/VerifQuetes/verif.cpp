@@ -119,6 +119,20 @@ int main(int C, char** V)
 		Check(D.CueFor(B, "x", W, true).Moment == EMoment::Fini, "fichier raccourci : elle se rend");
 	}
 	{
+		// venue du téléphone : personne ne la propose ; à la fin, celui à qui on la rend en parle
+		const FBook B = Read("[a] A\ndonn\xC3\xA9""e par : t\xC3\xA9l\xC3\xA9phone\npersonnage : g, vachere, grand_place, G\n\xC3\xA9tape : un\n- creuser : petit_coffre, eolienne\nrendre \xC3\xA0 : g\n> rappel\nr\n> fini\nf\n> ensuite\ne\n[b] B\ndonn\xC3\xA9""e par : telephone\n\xC3\xA9tape : un\n- creuser : petit_coffre, eolienne");
+		Check(B.Notes.empty() && B.Quests.size() == 2 && B.Quests[0].ByPhone() && B.Quests[1].Back.empty() && Verify(B, M, {}).empty(), "quetes du telephone");
+		FTry W; FBoard D;
+		const FQuest& Q = B.Quests[0];
+		Check(D.IsReady(Q, W) && !D.CueFor(B, "g", W, false).Quest && !D.CueFor(B, "", W, false).Quest, "personne ne la propose");
+		Check(D.Told(Q, EMoment::Proposer, "", W) == EC::Started && Aim(Q, D.Find("a")) == "eolienne" && !D.IsReady(Q, W), "le telephone la commence");
+		Check(D.CueFor(B, "g", W, false).Moment == EMoment::Rappel && D.Did(Q, EWay::Ramasser, "petit_coffre", W) == EC::None, "ramasser n'est pas creuser");
+		Check(D.Did(Q, EWay::Creuser, "petit_coffre", W) == EC::Advanced && D.CueFor(B, "g", W, true).Lines[0] == "f" && D.Told(Q, EMoment::Fini, "g", W) == EC::Finished, "creusee, puis rendue");
+		Check(D.CueFor(B, "g", W, false).Moment == EMoment::Ensuite, "elle en reparle");
+		D.Told(B.Quests[1], EMoment::Proposer, "", W);
+		Check(D.Did(B.Quests[1], EWay::Creuser, "petit_coffre", W) == EC::Finished, "personne a revoir : finie en creusant");
+	}
+	{
 		// chaque erreur est notée à sa ligne, le reste marche
 		const FBook B = Read("perdu\n[Pas bon] x\nrien\n[a] A\ndonn\xC3\xA9""e par : x\n- aller : puits\nbla\n\xC3\xA9tape : un\n- voler : puits\n- ramasser : pioche\n- groupe : puits, 3 licorne\n- aller : puits\nr\xC3\xA9""compense : beaucoup\npersonnage : z\nvie : 3\n> dire\nx\n> proposer\nb\n> fini\nc\n[a] encore\n[vide] V");
 		for (const char* R : { "ligne 1 ", "ligne 2 ", "ligne 6 ", "ligne 7 ", "ligne 9 ", "ligne 10 ", "ligne 11 ", "ligne 13 ", "ligne 14 ", "ligne 15 ", "ligne 16 ", "ligne 22 ", "ligne 23 " })

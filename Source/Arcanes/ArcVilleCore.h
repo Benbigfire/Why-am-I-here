@@ -116,7 +116,7 @@ namespace ArcVille
 		P.Lamp(950, -330, 180); P.Lamp(880, 480, 180); P.Lamp(-1100, 330, 180); P.Lamp(-600, -1300, 180);
 		P.Crate(11, -1120, -330, 1); P.Crate(12, 420, 1090, 0); P.Crate(13, -1900, 2650, 0); P.Crate(14, -3100, -2100, 1); P.Crate(15, 2750, -2350, 0); P.Crate(16, 3000, 2500, 1); P.Crate(17, -1850, -2900, 0);
 		P.Folk("sherif", "sherif", 420, 330, 215);
-		P.Lieu("grand_place", "La grand-place", -1450, 250);
+		P.Lieu("grand_place", "La grand-place", -1450, 250); P.Lieu("porte_saloon", "La porte du saloon", 1360, -1030);
 	}
 	inline void Barns(FPlanner& P)
 	{

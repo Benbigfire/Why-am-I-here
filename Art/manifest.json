@@ -35866,6 +35866,29 @@
      "visible_au_depart": true
     }
    ]
+  },
+  {
+   "fichier": "butin/quete_croix.glb",
+   "triangles_affiches": 1200,
+   "hauteur_totale_m": 0.18,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 1200,
+     "visible_au_depart": true
+    }
+   ]
   }
  ]
 }

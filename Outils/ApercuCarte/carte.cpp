@@ -78,6 +78,7 @@ static FPage West(const ArcMap::FMap& M, const FView& V, const FSeen& Seen, cons
 	P.CloseKey = "M";
 	P.Quest = "La pioche du mineur"; P.Task = "Trouver une pioche pour le mineur"; P.bAim = true;
 	for (const ArcMap::FLieu& L : M.Lieux) if (!std::strcmp(L.Id, "eolienne")) P.Aim = L.P;
+	for (const ArcMap::FLieu& L : M.Lieux) if (!std::strcmp(L.Id, "eolienne") || !std::strcmp(L.Id, "porte_saloon")) P.Crosses.push_back(L.P); // des quêtes du téléphone
 	return P;
 }
 

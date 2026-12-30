@@ -16,6 +16,7 @@ namespace ArcQuete
 {
 	// ----- Réglages -----
 	constexpr float PickAt = 120.f;      // on ramasse un objet en passant dessus (cm)
+	constexpr float DigAt = 170.f;       // on creuse d'aussi près du X
 	constexpr float ReachAt = 600.f;     // « aller » quelque part : assez près
 	constexpr float AmbushAt = 1300.f;   // les vagues arrivent quand le héros est à cette distance du lieu
 	constexpr float NearZone = 900.f;    // plus près, la flèche s'efface : à lui de chercher
@@ -41,7 +42,8 @@ namespace ArcQuete
 		{ "pioche", "quete_pioche", "La pioche", 1.f }, { "bagages", "western_bagages", "Les bagages", 0.6f }, { "sac_or", "train_sacs_or", "Le sac d'or", 0.6f },
 		{ "crane_vache", "desert_crane_vache", "Le crâne de vache", 0.8f }, { "fanal", "western_fanal", "Le fanal", 0.7f }, { "tonneau", "western_tonneau", "Le tonneau", 0.7f },
 		{ "dynamite", "train_dynamite", "La dynamite", 1.f }, { "champignons", "champignons", "Les champignons", 0.8f }, { "trophee", "trophee", "Le trophée", 0.6f },
-		{ "medaillon", "medaillon", "Le médaillon", 0.6f }, { "cloche", "cloche", "La cloche", 0.5f }, { "couronne", "western_couronne", "La couronne de fleurs", 0.7f } };
+		{ "medaillon", "medaillon", "Le médaillon", 0.6f }, { "cloche", "cloche", "La cloche", 0.5f }, { "couronne", "western_couronne", "La couronne de fleurs", 0.7f },
+		{ "caisse", "caisse", "La caisse", 0.6f }, { "petit_coffre", "western_petit_coffre", "Le petit coffre", 0.8f } };
 	/** Ce qu'on peut fabriquer : les formes de la table (UArcForge, Form), sans modèle ici. */
 	constexpr FThing Forms[] = {
 		{ "pioche", "", "Une pioche", 1.f }, { "epee", "", "Une épée", 1.f }, { "marteau", "", "Un marteau", 1.f }, { "lance", "", "Une lance", 1.f }, { "hache", "", "Une hache", 1.f },
@@ -54,7 +56,7 @@ namespace ArcQuete
 	}
 
 	// ----- Une quête, telle qu'elle est écrite -----
-	enum class EWay { Ramasser, Fabriquer, Parler, Aller, Camp, Groupe, Vagues, Signal };
+	enum class EWay { Ramasser, Creuser, Fabriquer, Parler, Aller, Camp, Groupe, Vagues, Signal };
 	struct FPack { std::string Kind; int Num = 1; };
 	struct FWay
 	{
@@ -77,6 +79,10 @@ namespace ArcQuete
 		EEarly Early = EEarly::Perdue;
 		int Gold = 0, Levels = 0, Spells = 0, Row = 0; // Spells : sorts de sa classe rendus au héros
 
+		/** Donnée par une publication du téléphone du sage : personne ne la propose, et rien d'elle n'est sur la carte avant. */
+		bool ByPhone() const { return Giver == "telephone"; }
+		/** Celui qui en parle pendant et après. */
+		const std::string& Voice() const { return ByPhone() ? Back : Giver; }
 		const ArcParole::FTalk* Talk(const std::string& Name) const
 		{
 			for (const ArcParole::FTalk& T : Talks) if (T.Id == Name && !T.Lines.empty()) return &T;
@@ -238,6 +244,7 @@ namespace ArcQuete
 				for (size_t k = 0; k < Parts.size(); ++k) if (k < 2) Parts[k] = Lower(Parts[k]);
 				bool bOk = true;
 				if (Key == "ramasser") { W.Do = EWay::Ramasser; W.What = Parts[0]; bOk = Parts.size() == 2; if (bOk) W.Where = Parts[1]; }
+				else if (Key == "creuser") { W.Do = EWay::Creuser; W.What = Parts[0]; bOk = Parts.size() == 2; if (bOk) W.Where = Parts[1]; }
 				else if (Key == "fabriquer") { W.Do = EWay::Fabriquer; W.What = Parts[0]; bOk = Parts.size() == 1; }
 				else if (Key == "parler") { W.Do = EWay::Parler; W.What = W.Where = Parts[0]; bOk = Parts.size() == 1; }
 				else if (Key == "aller") { W.Do = EWay::Aller; W.Where = Parts[0]; bOk = Parts.size() == 1; }
@@ -268,11 +275,11 @@ namespace ArcQuete
 					if (int(W.Waves.size()) > MostWaves) { Note(Row, "plus de " + std::to_string(MostWaves) + " vagues : les autres sont ignorées"); W.Waves.resize(size_t(MostWaves)); }
 					if (bOk && W.Waves.empty()) { Note(Row, "personne à battre : cette solution est ignorée"); continue; }
 				}
-				else { Note(Row, "solution inconnue \"" + Key + "\" ; il faut ramasser, fabriquer, parler, aller, camp, groupe, vagues ou signal"); continue; }
+				else { Note(Row, "solution inconnue \"" + Key + "\" ; il faut ramasser, creuser, fabriquer, parler, aller, camp, groupe, vagues ou signal"); continue; }
 				if (!bOk || (W.What.empty() && W.Where.empty())) { Note(Row, "il manque quelque chose, ou il y a un mot de trop, après \"" + Key + "\""); continue; }
 				Q.Steps.back().Ways.push_back(W);
 			}
-			else if (Key == "donnee par") Q.Giver = Lower(Value);
+			else if (Key == "donnee par") Q.Giver = Plain(Value) == "telephone" ? std::string("telephone") : Lower(Value);
 			else if (Key == "rendre a") Q.Back = Plain(Value) == "personne" ? std::string() : Lower(Value);
 			else if (Key == "apres") for (const std::string& P : Parts) Q.After.push_back(Lower(P));
 			else if (Key == "etape") Q.Steps.push_back({ Typeset(Value), {}, Row });
@@ -314,7 +321,7 @@ namespace ArcQuete
 		for (size_t q = 0; q < B.Quests.size();)
 		{
 			FQuest& Q = B.Quests[q];
-			if (Q.Back == "?") Q.Back = Q.Giver;
+			if (Q.Back == "?") Q.Back = Q.ByPhone() ? std::string() : Q.Giver;
 			for (size_t s = 0; s < Q.Steps.size();)
 			{
 				if (!Q.Steps[s].Ways.empty()) { ++s; continue; }
@@ -327,7 +334,7 @@ namespace ArcQuete
 				B.Quests.erase(B.Quests.begin() + std::ptrdiff_t(q));
 				continue;
 			}
-			if (!Q.Talk("proposer")) Note(Q.Row, "[" + Q.Id + "] : il manque « > proposer », ce qu'il dit pour donner la quête");
+			if (!Q.ByPhone() && !Q.Talk("proposer")) Note(Q.Row, "[" + Q.Id + "] : il manque « > proposer », ce qu'il dit pour donner la quête");
 			if (!Q.Back.empty() && !Q.Talk("fini")) Note(Q.Row, "[" + Q.Id + "] : il manque « > fini », ce qu'il dit à la fin");
 			for (const FTalk& T : Q.Talks) if (T.Lines.empty()) Note(T.Row, "\"" + T.Id + "\" est vide");
 			++q;
@@ -345,7 +352,7 @@ namespace ArcQuete
 			ArcMap::FPt P;
 			auto IsSomeone = [&](const std::string& Id) { bool bYes = B.Person(Id) != nullptr; for (const ArcMap::FFolk& F : M.Folks) bYes |= Id == F.Id; return bYes; };
 			auto Someone = [&](const std::string& Id) { if (!IsSomeone(Id)) Note("personne ne s'appelle \"" + Id + "\" sur la carte"); };
-			Someone(Q.Giver);
+			if (!Q.ByPhone()) Someone(Q.Giver);
 			if (!Q.Back.empty() && Q.Back != Q.Giver) Someone(Q.Back);
 			for (const FPerson& C : Q.Cast)
 			{
@@ -362,7 +369,7 @@ namespace ArcQuete
 			{
 				if (W.Do == EWay::Parler) Someone(W.What);
 				else if (W.Do == EWay::Camp ? !Locate(M, B, W.What, P) || W.What.find('.') == std::string::npos : !W.Where.empty() && !PlaceOf(M, W.Where)) Note("lieu inconnu, " + W.Where);
-				if (W.Do == EWay::Ramasser && !Known(Things, W.What)) Note("objet inconnu, " + W.What + " : des bagages prennent sa place");
+				if ((W.Do == EWay::Ramasser || W.Do == EWay::Creuser) && !Known(Things, W.What)) Note("objet inconnu, " + W.What + " : des bagages prennent sa place");
 				if (W.Do == EWay::Fabriquer && !Known(Forms, W.What)) Note("la table ne sait pas faire " + W.What);
 			}
 		}
@@ -481,8 +488,8 @@ namespace ArcQuete
 				const FState* S = Find(Q.Id);
 				if (Q.Giver == Who && Q.Talk("trop tard") && IsReady(Q, W) && IsLost(Q, W) && !(S && S->bTold)) return Cue(Q, EMoment::TropTard, "trop tard", "");
 			}
-			for (const FQuest& Q : B.Quests) if (Q.Giver == Who && Q.Talk("rappel") && IsActive(Q)) return Cue(Q, EMoment::Rappel, "rappel", "");
-			for (size_t q = B.Quests.size(); q-- > 0;) if (B.Quests[q].Giver == Who && B.Quests[q].Talk("ensuite") && IsDone(B.Quests[q].Id)) return Cue(B.Quests[q], EMoment::Ensuite, "ensuite", "");
+			for (const FQuest& Q : B.Quests) if (Q.Voice() == Who && Q.Talk("rappel") && IsActive(Q)) return Cue(Q, EMoment::Rappel, "rappel", "");
+			for (size_t q = B.Quests.size(); q-- > 0;) if (B.Quests[q].Voice() == Who && B.Quests[q].Talk("ensuite") && IsDone(B.Quests[q].Id)) return Cue(B.Quests[q], EMoment::Ensuite, "ensuite", "");
 			return {};
 		}
 
@@ -584,6 +591,7 @@ namespace ArcQuete
 		switch (W.Do)
 		{
 		case EWay::Ramasser: return "Retrouver " + Thing + At;
+		case EWay::Creuser: return "Creuser au X" + At;
 		case EWay::Fabriquer: return "Fabriquer " + Thing;
 		case EWay::Parler: return "Parler : " + Someone();
 		case EWay::Aller: return "Aller voir" + At;

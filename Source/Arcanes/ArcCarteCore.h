@@ -98,6 +98,7 @@ namespace ArcCarte
 		std::vector<FPt> Foes, Askers; // ennemis proches ; ceux qui ont une quête à donner
 		bool bAim = false;            // la quête suivie mène là
 		FPt Aim;
+		std::vector<FPt> Crosses;     // les quêtes venues du téléphone : une zone et un X
 		bool bWay = false;            // pointillés du héros jusqu'ici : la porte ouverte, l'escalier
 		FPt Way;
 		std::string Title, Here, Quest, Task, CloseKey;

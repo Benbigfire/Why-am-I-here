@@ -12,9 +12,11 @@
 #include "ArcPlayerController.h"
 #include "ArcRelics.h"
 #include "ArcSave.h"
+#include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -23,6 +25,8 @@ namespace
 {
 	const FLinearColor QuestGold(1.f, 0.82f, 0.4f);
 	const TCHAR* const QuestStandIn = TEXT("western_bagages");
+	const TCHAR* const QuestCross = TEXT("quete_croix");
+	constexpr float QuestDig = 1.1f; // le temps de creuser (s)
 
 	FString QuestText(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 	std::string QuestStd(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
@@ -62,7 +66,7 @@ AArcQueteObjet::AArcQueteObjet()
 	Turning->SetupAttachment(RootComponent);
 }
 
-AArcQueteObjet* AArcQueteObjet::Spawn(UWorld* W, const ArcQuete::FThing& What, const FVector& Ground)
+AArcQueteObjet* AArcQueteObjet::Spawn(UWorld* W, const ArcQuete::FThing& What, const FVector& Ground, bool bBuried)
 {
 	if (!W) return nullptr;
 	FActorSpawnParameters P;
@@ -76,12 +80,62 @@ AArcQueteObjet* AArcQueteObjet::Spawn(UWorld* W, const ArcQuete::FThing& What, c
 		UE_LOG(LogArcanes, Display, TEXT("Quetes : modele %s pas importe, des bagages prennent sa place"), UTF8_TO_TCHAR(What.Model));
 		A->Body = UArcModel::Build(A, A->Turning, QuestStandIn, 0.6f);
 	}
+	if (bBuried)
+	{
+		A->Cross = UArcModel::Build(A, A->RootComponent, QuestCross);
+		if (!A->Cross) UE_LOG(LogArcanes, Display, TEXT("Quetes : modele %s pas importe, le X ne se voit pas"), QuestCross);
+		A->Dig = QuestDig;
+		A->Surface(false);
+	}
 	return A;
+}
+
+void AArcQueteObjet::Surface(bool bOut)
+{
+	Turning->SetVisibility(bOut, true);
+	if (Base) Base->SetVisibility(bOut, true);
+	if (Cross) Cross->SetVisibility(!bOut, true);
+}
+
+AArcQueteObjet* AArcQueteObjet::Near(const AArcHero& H)
+{
+	const UWorld* W = H.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	if (!G || H.IsDead() || !AArcArena::IsOuest() || G->Phase == EArcPhase::Fight || AArcArena::CellarAt(H.GetActorLocation()) >= 0) return nullptr;
+	for (TActorIterator<AArcQueteObjet> It(W); It; ++It)
+	{
+		if (It->Dig >= 0.f && !It->bDigging && FVector::Dist2D(It->GetActorLocation(), H.GetActorLocation()) < ArcQuete::DigAt) return *It;
+	}
+	return nullptr;
+}
+
+bool AArcQueteObjet::Press(AArcHero& H)
+{
+	AArcQueteObjet* X = Near(H);
+	if (!X) return false;
+	X->bDigging = true;
+	X->NextThump = 0.f;
+	H.ClientResetMove();
+	return true;
 }
 
 void AArcQueteObjet::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Dig >= 0.f)
+	{
+		if (!bDigging) return;
+		Dig -= DeltaSeconds;
+		if ((NextThump -= DeltaSeconds) <= 0.f)
+		{
+			NextThump = 0.34f;
+			AArcFx::Burst(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 15.f), 70.f, FLinearColor(0.85f, 0.78f, 0.62f), 0.4f);
+			ArcSound::Play(this, EArcSfx::Thump, GetActorLocation(), 0.4f, 1.2f);
+		}
+		if (Dig >= 0.f) return;
+		Surface(true);
+		ArcSound::Play(this, EArcSfx::ChestOpen, GetActorLocation(), 0.6f);
+	}
 	Age += DeltaSeconds;
 	Turning->SetRelativeLocation(FVector(0.f, 0.f, 28.f + 8.f * FMath::Sin(Age * 2.2f)));
 	Turning->SetRelativeRotation(FRotator(0.f, Age * 50.f, 0.f));
@@ -200,18 +254,20 @@ void UArcQuetes::Pose(const FVector& At)
 			for (const ArcQuete::FPerson& P : Q.Cast) if (const ArcQuete::FBankPerson* B = ArcQuete::Known(ArcQuete::Bank, P.Bank)) Names.Add(FString(UTF8_TO_TCHAR(B->Model)));
 			for (const ArcQuete::FStep& S : Q.Steps) for (const ArcQuete::FWay& Y : S.Ways)
 			{
-				if (const ArcQuete::FThing* T = Y.Do == ArcQuete::EWay::Ramasser ? ArcQuete::Known(ArcQuete::Things, Y.What) : nullptr) Names.Add(FString(UTF8_TO_TCHAR(T->Model)));
+				if (const ArcQuete::FThing* T = Y.Do == ArcQuete::EWay::Ramasser || Y.Do == ArcQuete::EWay::Creuser ? ArcQuete::Known(ArcQuete::Things, Y.What) : nullptr) Names.Add(FString(UTF8_TO_TCHAR(T->Model)));
+				if (Y.Do == ArcQuete::EWay::Creuser) Names.Add(QuestCross);
 				for (const std::vector<ArcQuete::FPack>& Wave : Y.Waves) for (const ArcQuete::FPack& P : Wave) Names.Add(FString(UTF8_TO_TCHAR(ArcQuete::Known(ArcQuete::Foes, P.Kind)->Model)));
 			}
 		}
 		for (const FString& N : Names) Models.Add(UArcModel::Preload(*N));
 	}
 
-	// ----- Les gens des quêtes, toujours là -----
+	// ----- Les gens des quêtes, toujours là ; ceux du téléphone, à partir du moment où l'on suit la piste -----
 	TMap<FString, int32> Crowd; // plusieurs au même endroit : en rond
 	for (const ArcQuete::FQuest& Q : Book.Quests) for (const ArcQuete::FPerson& P : Q.Cast)
 	{
 		FVector Mid;
+		if (Q.ByPhone() && !Board.IsActive(Q) && !Board.IsDone(Q.Id)) continue;
 		if (!Locate(P.Where, Mid)) continue;
 		const int32 Rank = Crowd.FindOrAdd(QuestText(P.Where))++;
 		const FString Key = QuestText(P.Id);
@@ -241,7 +297,8 @@ void UArcQuetes::Pose(const FVector& At)
 		{
 			const ArcQuete::FWay& Y = S->Ways[w];
 			FVector Mid;
-			if (Y.Do != ArcQuete::EWay::Ramasser || !Locate(Y.Where, Mid) || FVector::Dist2D(Mid, At) > ArcOuest::LoadAt) continue;
+			const bool bBuried = Y.Do == ArcQuete::EWay::Creuser;
+			if ((Y.Do != ArcQuete::EWay::Ramasser && !bBuried) || !Locate(Y.Where, Mid) || FVector::Dist2D(Mid, At) > ArcOuest::LoadAt) continue;
 			const FString Key = QuestText(Q.Id) + TEXT("|") + QuestText(Y.What) + TEXT("|") + QuestText(Y.Where);
 			Wanted.Add(Key);
 			if (Items.Contains(Key)) continue;
@@ -249,7 +306,7 @@ void UArcQuetes::Pose(const FVector& At)
 			static constexpr ArcQuete::FThing Bags{ "bagages", "western_bagages", "Les bagages", 0.6f };
 			FVector Spot = AArcArena::Safe(Mid, 60.f);
 			Spot.Z = AArcArena::FloorHeight(Spot);
-			Items.Add(Key, AArcQueteObjet::Spawn(W, T ? *T : Bags, Spot));
+			Items.Add(Key, AArcQueteObjet::Spawn(W, T ? *T : Bags, Spot, bBuried));
 		}
 	}
 	for (auto It = Items.CreateIterator(); It; ++It)
@@ -345,6 +402,7 @@ void UArcQuetes::PoseFoes(const FVector& At)
 	{
 		const ArcQuete::FState* S = Board.Find(Q.Id);
 		if (S && S->Stage == ArcQuete::Done) continue;
+		if (Q.ByPhone() && !Board.IsActive(Q)) continue; // tant qu'on n'a pas vu la publication, il n'y a personne
 		for (size_t s = 0; s < Q.Steps.size(); ++s) for (size_t w = 0; w < Q.Steps[s].Ways.size(); ++w)
 		{
 			const ArcQuete::FWay& Y = Q.Steps[s].Ways[w];
@@ -384,10 +442,10 @@ void UArcQuetes::Watch(const FVector& At)
 			FVector Mid;
 			bool bDone = false;
 			if (Y.Do == ArcQuete::EWay::Aller) bDone = Locate(Y.Where, Mid) && FVector::Dist2D(Mid, At) < ArcQuete::ReachAt;
-			else if (Y.Do == ArcQuete::EWay::Ramasser)
+			else if (Y.Do == ArcQuete::EWay::Ramasser || Y.Do == ArcQuete::EWay::Creuser)
 			{
 				const TWeakObjectPtr<AArcQueteObjet>* Have = Items.Find(QuestText(Q.Id) + TEXT("|") + QuestText(Y.What) + TEXT("|") + QuestText(Y.Where));
-				bDone = Have && Have->IsValid() && FVector::Dist2D((*Have)->GetActorLocation(), At) < ArcQuete::PickAt;
+				bDone = Have && Have->IsValid() && (Y.Do == ArcQuete::EWay::Ramasser || (*Have)->IsOut()) && FVector::Dist2D((*Have)->GetActorLocation(), At) < ArcQuete::PickAt;
 				if (bDone) AArcFx::Ring(GetWorld(), (*Have)->GetActorLocation() + FVector(0, 0, 6), 160.f, QuestGold, 0.5f);
 			}
 			else bDone = World.Already(Y); // fabriqué, ou signalé
@@ -432,6 +490,18 @@ void UArcQuetes::Told(FName Quest, ArcQuete::EMoment Moment, FName Who)
 	const ArcQuete::FBoard::EChange What = Board.Told(*Q, Moment, QuestId(Who), World);
 	Changed(*Q, What);
 	if (Moment == ArcQuete::EMoment::TropTard) GM->KeepWest();
+}
+
+bool UArcQuetes::CanStart(FName Quest) const
+{
+	AArcGameMode* GM = Mode();
+	const ArcQuete::FQuest* Q = Book.Find(QuestId(Quest));
+	return GM && AArcArena::IsOuest() && Q && Q->ByPhone() && Board.IsReady(*Q, FQuestWorld(*GM, Signals));
+}
+
+void UArcQuetes::Start(FName Quest)
+{
+	if (CanStart(Quest)) Told(Quest, ArcQuete::EMoment::Proposer, NAME_None);
 }
 
 void UArcQuetes::Changed(const ArcQuete::FQuest& Q, ArcQuete::FBoard::EChange What)
@@ -594,6 +664,17 @@ bool UArcQuetes::GetAim(FVector& Out) const
 {
 	const ArcQuete::FQuest* Q = GetFollowed();
 	return Q && Locate(ArcQuete::Aim(*Q, Board.Find(Q->Id)), Out);
+}
+
+TArray<FVector> UArcQuetes::GetCrosses() const
+{
+	TArray<FVector> Out;
+	for (const ArcQuete::FQuest& Q : Book.Quests)
+	{
+		FVector At;
+		if (Q.ByPhone() && Board.IsActive(Q) && Locate(ArcQuete::Aim(Q, Board.Find(Q.Id)), At)) Out.Add(At);
+	}
+	return Out;
 }
 
 FString UArcQuetes::TaskOf(const ArcQuete::FQuest& Q) const

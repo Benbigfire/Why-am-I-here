@@ -21,6 +21,8 @@ namespace ArcTel
 	// ----- Gestes -----
 	constexpr float StickSpeed = 1900.f, Glide = 3.2f, Snap = 13.f, WheelStep = 190.f;
 	constexpr int AdMin = 5, AdMax = 8; // une pub après tant de publications, au hasard entre les deux
+	constexpr int TrailFirst = 5, TrailMin = 9, TrailMax = 14; // une piste de quête : la première tôt, les autres de loin en loin
+	constexpr float TrailW = 236.f, TrailH = 48.f; // son bouton
 	// Le carré noir, qui revient quand on défile trop longtemps. Secondes passées à défiler :
 	constexpr float DarkFirst = 150.f, DarkRest = 170.f, DarkRestMin = 45.f, DarkDeeper = 75.f; // la première fois ; puis le répit, de plus en plus court ; il faut rester au moins DarkDeeper par degré
 	constexpr float HoldTime = 0.8f; // tout près, on reste pris sur lui : ce silence d'abord, puis le cri. Impossible de le passer
@@ -33,6 +35,7 @@ namespace ArcTel
 	{
 		std::string Id, Who, Photo, Text; // Photo vide : un message
 		std::string Back; // le fond d'un message : une couleur (BackOf), ou une image, fond_<nom>.jpg
+		std::string Trail; // une ligne « piste : » : la quête de quetes.txt où elle mène ; elle ne passe que si on peut la commencer
 		std::vector<FCom> Coms;
 		int Likes = 0, Row = 0;
 		int Dark = -1; // le carré noir : le numéro de son image, noir_<n>.jpg ; ajouté par FFeed, jamais lu dans le fichier
@@ -114,6 +117,12 @@ namespace ArcTel
 				else P.Photo = Right;
 				continue;
 			}
+			if (Colon != std::string::npos && Key == "piste")
+			{
+				if (!ArcParole::IsId(ArcParole::Lower(Right))) Note(Row, "piste illisible ; il faut le nom de code d'une quête de quetes.txt");
+				else P.Trail = ArcParole::Lower(Right);
+				continue;
+			}
 			if (Colon != std::string::npos && Key == "fond")
 			{
 				if (!ArcParole::IsId(ArcParole::Lower(Right))) Note(Row, "fond illisible ; il faut par exemple fond : bleu");
@@ -130,6 +139,7 @@ namespace ArcTel
 		}
 		for (const FPost& P : B.Posts)
 		{
+			if (P.bAd && !P.Trail.empty()) Note(P.Row, "[" + P.Id + "] : une pub ne mène pas à une quête");
 			if (P.Text.empty() && P.Photo.empty()) Note(P.Row, "[" + P.Id + "] est vide");
 			if (ArcParole::Letters(P.Text) > LongText) Note(P.Row, "[" + P.Id + "] : légende longue (" + std::to_string(ArcParole::Letters(P.Text)) + " lettres)");
 			for (const std::string& Who : [&P]() { std::vector<std::string> All{ P.Who }; for (const FCom& C : P.Coms) All.push_back(C.Who); return All; }())
@@ -205,9 +215,10 @@ namespace ArcTel
 		std::set<std::string> Liked;
 		bool bFlash = true; // réglage du joueur
 
-		/** InSeen : combien de fois le noir est déjà venu, dans toute la partie. */
-		void Open(const FBook& InBook, const std::set<std::string>& InLiked, unsigned InSeed, int InSeen = 0)
+		/** InSeen : combien de fois le noir est déjà venu, dans toute la partie. InTrails : les quêtes qu'une publication peut faire commencer maintenant. */
+		void Open(const FBook& InBook, const std::set<std::string>& InLiked, unsigned InSeed, int InSeen = 0, const std::set<std::string>& InTrails = {})
 		{
+			Trails = InTrails; Leads.clear(); Far = TrailFirst;
 			Book = InBook;
 			Real = int(Book.Posts.size());
 			for (int i = 0; Real > 0 && i < DarkPictures; ++i) { FPost P; P.Id = "noir"; P.Photo = "noir_" + std::to_string(i); P.Dark = i; Book.Posts.push_back(P); }
@@ -266,6 +277,29 @@ namespace ArcTel
 			if (Liked.erase(Id)) return false;
 			Liked.insert(Id);
 			return true;
+		}
+		/** Elle mène à une quête : on peut suivre sa piste, ou on la suit déjà. */
+		bool IsTrail(int Item) const { return Item >= 0 && Item < int(Order.size()) && !Book.Posts[size_t(Order[size_t(Item)])].Trail.empty(); }
+		bool IsTrailOpen(int Item) const { return IsTrail(Item) && Trails.count(Book.Posts[size_t(Order[size_t(Item)])].Trail) > 0; }
+		/** Suivre la piste. Le nom de code de la quête à commencer ; vide : rien à suivre ici. */
+		std::string Follow(int Item)
+		{
+			if (!IsTrailOpen(Item) || IsHeld()) return std::string();
+			const std::string Id = Book.Posts[size_t(Order[size_t(Item)])].Trail;
+			Trails.erase(Id);
+			return Id;
+		}
+		/** Le bouton « Suivre la piste » sous la souris ; -1 : aucun. */
+		int TrailAt(float X, float Y, float Wide) const
+		{
+			const float Bx = Left(Wide) + ScreenX + ScreenW - Edge - TrailW, Sy = Top() + ScreenY + HeadH;
+			if (X < Bx || X > Bx + TrailW || Y < Sy || Y > Sy + FeedH) return -1;
+			for (size_t i = 0; i < Order.size(); ++i)
+			{
+				const float By = Sy + float(Tops[i] - At) + Laid[size_t(Order[i])].Heart + 4.f;
+				if (IsTrailOpen(int(i)) && Y >= By && Y <= By + TrailH) return int(i);
+			}
+			return -1;
 		}
 		/** Le coeur sous la souris, dans l'écran de 1080 ; -1 : aucun. */
 		int HeartAt(float X, float Y, float Wide) const
@@ -370,6 +404,15 @@ namespace ArcTel
 				Put(H, Oy);
 				FDraw T; T.What = FDraw::Text; T.S = Count(P.Likes + (bLiked ? 1 : 0)); T.X = 68.f; T.Y = L.Heart + 28.f; T.H = TextPx; T.C = Ink;
 				Put(T, Oy);
+				if (P.Trail.empty()) continue;
+				const bool bOpen = Trails.count(P.Trail) > 0;
+				const float Bx = ScreenW - Edge - TrailW, By = L.Heart + 4.f;
+				FDraw B; B.X = Bx; B.Y = By; B.W = TrailW; B.H = TrailH; B.C = Ink;
+				Put(B, Oy);
+				B.X += 4.f; B.Y += 4.f; B.W -= 8.f; B.H -= 8.f; B.C = bOpen ? Sun : Green;
+				Put(B, Oy);
+				FDraw S; S.What = FDraw::Text; S.S = bOpen ? "Suivre la piste" : "Sur ta carte"; S.X = Bx + TrailW / 2; S.Y = By + TrailH / 2; S.H = ComPx; S.W = TrailW - 12.f; S.Align = 0.5f; S.C = bOpen ? Ink : White; S.bInk = !bOpen;
+				Put(S, Oy);
 			}
 			const auto Say = [&D](const std::string& S, float Tx, float Ty, float Px, const FColor& C, float Align, bool bInk) { FDraw& T = D.emplace_back(); T.What = FDraw::Text; T.S = S; T.X = Tx; T.Y = Ty; T.H = Px; T.C = C; T.Align = Align; T.bInk = bInk; };
 			if (IsEmpty()) Say("Rien de neuf.", Sx + ScreenW / 2, Sy + ScreenH / 2, TextPx, Soft, 0.5f, false);
@@ -379,10 +422,10 @@ namespace ArcTel
 			FDraw& F = D.emplace_back(); F.What = FDraw::Image; F.S = "cadre.png"; F.X = X; F.Y = Y; F.W = PhoneW; F.H = PhoneH;
 			// les touches, à côté : jamais sur le fil
 			const float Kx = X + PhoneW + 70.f;
-			const char* const Keys[3][3] = { { "Stick", "Molette", "Défiler" }, { "A", "Espace", "J'aime" }, { "B", "Échap", "Ranger" } };
-			for (int i = 0; i < 3 && Gloom < 0.9f; ++i)
+			const char* const Keys[4][3] = { { "X", "E", "Suivre la piste" }, { "Stick", "Molette", "Défiler" }, { "A", "Espace", "J'aime" }, { "B", "Échap", "Ranger" } };
+			for (int i = IsTrailOpen(Look) ? 0 : 1; i < 4 && Gloom < 0.9f; ++i)
 			{
-				const float Ky = Y + PhoneH - 210.f + 58.f * float(i);
+				const float Ky = Y + PhoneH - 268.f + 58.f * float(i);
 				FDraw& K = D.emplace_back(); K.What = FDraw::Key; K.S = Keys[i][bPad ? 0 : 1]; K.X = Kx; K.Y = Ky; K.H = 1.f;
 				FColor Tint = Paper;
 				Tint.A = 1.f - Gloom;
@@ -516,16 +559,28 @@ namespace ArcTel
 				if (Ads.empty()) Ads = Shuffled(true); // toutes les pubs passent avant de revenir
 				if (!Ads.empty()) { const int A = Ads.back(); Ads.pop_back(); return A; }
 			}
+			else if (Far <= 0 && !Trails.empty())
+			{
+				Far = TrailMin + int(Random() % size_t(TrailMax - TrailMin + 1));
+				if (Leads.empty()) Leads = Mix([this](const FPost& O) { return Trails.count(O.Trail) > 0; });
+				while (!Leads.empty())
+				{
+					const int T = Leads.back();
+					Leads.pop_back();
+					if (Trails.count(Book.Posts[size_t(T)].Trail)) return T; // pas encore suivie
+				}
+			}
 			if (Pack.empty())
 			{
 				Pack = Shuffled(false);
 				if (Pack.empty()) Pack = Shuffled(true); // rien que des pubs
+				if (Pack.empty()) Pack = Mix([](const FPost&) { return true; }); // ni que des pistes
 				// jamais deux fois la même de suite
 				if (!Order.empty() && Pack.size() > 1 && Pack.back() == Order.back()) std::swap(Pack.back(), Pack[Random() % (Pack.size() - 1)]);
 			}
 			const int P = Pack.back();
 			Pack.pop_back();
-			if (!Book.Posts[size_t(P)].bAd) --Gap;
+			if (!Book.Posts[size_t(P)].bAd) { --Gap; --Far; }
 			return P;
 		}
 
@@ -608,10 +663,12 @@ namespace ArcTel
 			}
 			if (First < Order.size()) Restack(First);
 		}
-		std::vector<int> Shuffled(bool bAds)
+		/** Les pubs, ou tout le reste. Les pistes de quête viennent à part. */
+		std::vector<int> Shuffled(bool bAds) { return Mix([bAds](const FPost& O) { return O.bAd == bAds && O.Trail.empty(); }); }
+		std::vector<int> Mix(const std::function<bool(const FPost&)>& Takes)
 		{
 			std::vector<int> Mixed;
-			for (size_t i = 0; i < size_t(Real); ++i) if (Book.Posts[i].bAd == bAds) Mixed.push_back(int(i));
+			for (size_t i = 0; i < size_t(Real); ++i) if (Takes(Book.Posts[i])) Mixed.push_back(int(i));
 			for (size_t i = Mixed.size(); i > 1; --i) std::swap(Mixed[i - 1], Mixed[Random() % i]);
 			return Mixed;
 		}
@@ -620,6 +677,9 @@ namespace ArcTel
 		FBook Book;
 		std::vector<int> Order;
 		std::vector<float> Fold; // une par passage, voir Tall
+		std::set<std::string> Trails; // les quêtes encore à commencer
+		std::vector<int> Leads; // leurs publications
+		int Far = TrailFirst;   // dans combien de publications
 		std::vector<int> Pack, Run; // la suite du paquet ; ce que le noir a encore à montrer
 		int Real = 0, Seen = 0, Current = 0, Eyed = -1, Grab = -1;
 		float Spent = 0.f, Idle = 0.f, Next = DarkFirst, Gloom = 0.f, Held = 0.f, Cry = -1.f, Flash = -1.f;

@@ -2,6 +2,7 @@
 //   g++ -O2 -std=c++20 -Wall -Wextra -Wshadow -I../../Source/Arcanes verif.cpp -o /tmp/verif_tel
 //   /tmp/verif_tel ../../Content/Arc/Textes/telephone.txt ../../Content/Arc/Telephone     dit aussi ce qui ne va pas dans ces fichiers
 //   /tmp/verif_tel dessin telephone.txt manette 1500                                      ce qu'il faut dessiner, pour apercu.py
+#include "ArcQueteCore.h"
 #include "ArcTelephoneCore.h"
 #include <cstdio>
 #include <filesystem>
@@ -18,11 +19,15 @@ int main(int C, char** V)
 	if (C >= 5 && std::string(V[1]) == "dessin")
 	{
 		FFeed F;
-		F.Open(Read(Load(V[2])), { "lave" }, 11);
+		const FBook B = Read(Load(V[2]));
+		std::set<std::string> Trails;
+		if (std::getenv("ARC_PISTE")) for (const FPost& P : B.Posts) if (P.Id == std::getenv("ARC_PISTE")) Trails.insert(P.Trail); // une publication qui mène à une quête : apercu.py la montre
+		F.Open(B, { "lave" }, 11, 0, Trails);
 		for (int i = 0; i < 90; ++i) F.Tick(1 / 60.f, Wide, 1);
 		if (C > 5) F.Haunt(std::atoi(V[5])); // en plus : le degré du noir
 		F.Wheel(float(std::atof(V[4])) / WheelStep);
 		for (int i = 0; i < 240; ++i) F.Tick(1 / 60.f, Wide, 1);
+		for (int k = 0; k < 40 && !Trails.empty() && !F.IsTrail(F.Looked()); ++k) { F.Step(1); for (int i = 0; i < 90; ++i) F.Tick(1 / 60.f, Wide, 1); }
 		for (const FDraw& D : F.Draws(1728.f, std::string(V[3]) == "manette")) printf("%d\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%d\t%s\n", D.What, D.X, D.Y, D.W, D.H, D.C.R, D.C.G, D.C.B, D.C.A, D.V0, D.V1, D.Align, D.bInk, D.S.c_str());
 		return 0;
 	}
@@ -206,9 +211,50 @@ int main(int C, char** V)
 			Check(F.GetSeen() == 0, "oublié sur une table, le noir ne vient pas");
 		}
 	}
+	{
+		// les pistes de quête
+		FBook B = Read("@x : os\n[a] x\nUn\n[b] x\nDeux\n[c] x\nTrois\n[d] x\npub\nQuatre\n[p] x\npiste : Quete_P\nCinq\n[q] x\npiste : quete_q\nSix\n");
+		Check(B.Notes.empty() && B.Posts[4].Trail == "quete_p", "une ligne piste");
+		Check(!Read("@x : os\n[a] x\npiste : pas bon\nUn").Notes.empty() && !Read("@x : os\n[a] x\npub\npiste : a\nUn").Notes.empty(), "piste illisible, ou dans une pub");
+		for (unsigned Try = 1; Try < 30; ++Try) for (const std::set<std::string>& Can : { std::set<std::string>{}, { "quete_p" }, { "quete_p", "quete_q" } })
+		{
+			FFeed F;
+			F.Open(B, {}, Try, 0, Can);
+			std::set<std::string> Followed;
+			int First = -1, Late = 0;
+			for (int i = 0; i < 60; ++i)
+			{
+				for (int k = 0; k < 30; ++k) F.Tick(1 / 30.f, Wide, 1);
+				const int L = F.Looked();
+				if (F.IsTrailOpen(L))
+				{
+					if (First < 0) First = L;
+					float X = -1, Y = -1; // le bouton, là où il est dessiné
+					for (const FDraw& D : F.Draws(1728, true)) if (D.What == FDraw::Text && D.S == "Suivre la piste" && D.Align == 0.5f) { X = D.X; Y = D.Y; }
+					Check(X > 0 && F.TrailAt(X, Y, 1728) == L && F.HeartAt(X, Y, 1728) == -1 && F.TrailAt(X - 200, Y, 1728) == -1, "le bouton est sous la souris, pas sur le coeur");
+					const std::string Id = F.Follow(L);
+					Check(Can.count(Id) && Followed.insert(Id).second, "suivie une seule fois");
+					Check(F.Follow(L).empty() && F.IsTrail(L) && !F.IsTrailOpen(L), "le bouton dit : sur ta carte");
+				}
+				else if (F.IsTrail(L)) ++Late;
+				F.Step(1);
+			}
+			Check(Followed == Can && Late == 0, "chaque piste passe, et plus après qu'on l'a suivie");
+			Check(Can.empty() || (First >= TrailFirst && First <= TrailFirst + 3), "la première arrive tôt");
+		}
+		FBook Only; for (int i = 0; i < 2; ++i) { FPost P; P.Id = "p" + std::to_string(i); P.Who = "x"; P.Text = "Un"; P.Trail = "q"; Only.Posts.push_back(P); }
+		FFeed F; F.Open(Only, {}, 3); F.Tick(0.1f, Wide, 1); F.Step(1); F.Tick(0.1f, Wide, 1);
+		Check(F.NumShown() > 2 && F.Follow(0).empty(), "rien que des pistes fermées : il défile quand même");
+	}
 	if (C > 1)
 	{
 		const FBook B = Read(Load(V[1]));
+		{
+			// chaque piste mène à une quête « donnée par : téléphone », et chacune de ces quêtes a sa publication
+			const ArcQuete::FBook Q = ArcQuete::Read(Load((std::filesystem::path(V[1]).parent_path() / "quetes.txt").string().c_str()));
+			for (const FPost& P : B.Posts) if (!P.Trail.empty()) { const ArcQuete::FQuest* T = Q.Find(P.Trail); Check(T && T->ByPhone(), ("[" + P.Id + "] : pas de quête du téléphone " + P.Trail).c_str()); }
+			for (const ArcQuete::FQuest& T : Q.Quests) if (T.ByPhone()) Check(std::any_of(B.Posts.begin(), B.Posts.end(), [&T](const FPost& P) { return P.Trail == T.Id; }), ("aucune publication ne mène à " + T.Id).c_str());
+		}
 		for (const std::string& N : B.Notes) printf("%s, %s\n", V[1], N.c_str());
 		Check(!B.Posts.empty(), "le fichier a des publications");
 		if (C > 2)

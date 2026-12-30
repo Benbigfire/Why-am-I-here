@@ -5,10 +5,13 @@
 #
 #   [pioche] La pioche du mineur      une quête : son nom de code entre crochets, puis son titre.
 #   donnée par : mineur               qui la donne : quelqu'un de la carte, ou un « personnage » de la quête.
+#                                     « téléphone » : une publication de telephone.txt y mène (ligne « piste : »). Pas de « > proposer ».
+#                                     Un X sur la carte montre où aller ; ses gens et ses ennemis n'arrivent qu'à ce moment-là.
 #   après : mineur.bonjour            (au choix) quand on a entendu cette conversation, ou fini cette quête.
 #   personnage : lili, poule, enclos, Lili     (au choix) quelqu'un de plus : nom de code, modèle de la banque, lieu, nom affiché.
 #   étape : Retrouver la pioche       ce que le journal dit de faire. Il peut y avoir plusieurs étapes.
 #   - ramasser : pioche, eolienne     une façon de réussir l'étape. S'il y en a plusieurs, une seule suffit.
+#   - creuser : petit_coffre, eolienne    un X au sol, à cet endroit : on creuse, et l'objet sort de terre
 #   - fabriquer : pioche              une arme ou un outil fait à la table de fabrication
 #   - parler : barman
 #   - aller : carcasse
@@ -52,7 +55,7 @@ Ce n'est pas la mienne... Ah ben regarde, ça fonctionne aussi !
 Avec une bonne pioche, tout va mieux.
 
 
-# ESSAI : trouver de la pâte. Pour l'enlever, effacer tout ce qui suit, jusqu'à la fin du fichier.
+# ESSAI : trouver de la pâte. Pour l'enlever, effacer jusqu'à la ligne « LES QUÊTES DU TÉLÉPHONE ».
 [pate_fifi] Le trésor de Fifi
 donnée par : fifi
 personnage : fifi, gamin, rue_basse, Fifi
@@ -70,3 +73,50 @@ Au cimetière ! À l'est ! Dépêche !
 Il était encore là ? Je le savais ! Tiens, mes économies.
 > ensuite
 La prochaine fois, je la cache dans mon lit.
+
+
+# LES QUÊTES DU TÉLÉPHONE : une publication (telephone.txt) les fait commencer.
+[selfie_bob] Rien d'enterré ici
+donnée par : téléphone
+étape : Trouver l'endroit du selfie, puis creuser au X
+- creuser : petit_coffre, eolienne
+récompense : 25 pièces
+
+[job_pancarte] Pas de questions
+donnée par : téléphone
+personnage : gars_pancarte, dandy, porte_saloon, Le gars à la pancarte
+personnage : client_caisse, croquemort, cimetiere, Le client
+étape : Rejoindre le gars à la pancarte, près du saloon
+- parler : gars_pancarte
+étape : Prendre la caisse
+- ramasser : caisse, porte_saloon
+étape : Livrer la caisse au cimetière
+- parler : client_caisse
+récompense : 20 pièces
+
+> parler gars_pancarte
+C'est toi, pour l'annonce ?
+La caisse va au cimetière. Tiens-la bien droite.
+Et si elle éternue, tu dis « à tes souhaits ».
+> parler client_caisse
+Ah, la livraison ! Pose-la doucement.
+Bonjour, maman.
+Tiens, voilà pour toi.
+
+[bagages_ginette] Les bagages de Ginette
+donnée par : téléphone
+personnage : ginette, vachere, grand_place, Ginette
+étape : Rattraper les deux bandits près de la grande carcasse
+- groupe : carcasse, 2 bandit
+étape : Reprendre les bagages
+- ramasser : bagages, carcasse
+rendre à : ginette
+récompense : 20 pièces
+
+> rappel
+Mes bagages étaient juste derrière moi. Sur la photo, on les voit très bien.
+> fini
+Mes bagages ! Et mon chapeau de rechange !
+Attends, bouge pas. On prend une photo.
+> ensuite
+La photo est floue. On la garde pareil.

@@ -282,6 +282,7 @@ FVector2D AArcHUD::DrawChart(AArcHero* Me, float X, float Y, float W, float H, b
 				P.Aim = CartePoint(Aim);
 			}
 		}
+		for (const FVector& C : Quests->GetCrosses()) if (!Hidden(C)) P.Crosses.push_back(CartePoint(C));
 		for (const ArcMap::FFolk& F : Plan.Folks)
 		{
 			if (!Seen.Has(F.P.X, F.P.Y) || ArcCarte::Hides(Plan, Found, F.P.X, F.P.Y)) continue;

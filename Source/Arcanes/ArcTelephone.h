@@ -3,6 +3,8 @@
 // Les images : Content/Arc/Telephone, de simples fichiers, rien à importer. Seules celles autour de l'écran sont en mémoire.
 //
 //   UArcTelephone::Get(this)->Give();        le sage le donne (sauvegardé avec la partie ; sans effet la deuxième fois)
+// Une publication avec une ligne « piste : » fait commencer une quête de quetes.txt « donnée par : téléphone » (UArcQuetes::Start) : X ou E.
+//
 //   UArcTelephone::Get(this)->Open(PC);      le sortir : O, ou clic du stick droit
 #pragma once
 
@@ -48,6 +50,8 @@ public:
 	/** Nul : pas encore arrivée. */
 	UTexture2D* Picture(const std::string& File) const;
 	bool IsPad() const { return bPad; }
+	/** Suivre la piste d'une publication : sa quête commence. */
+	void Trail(int32 Item);
 	/** Essais automatiques. */
 	ArcTel::FFeed& Edit() { return Feed; }
 	int32 NumPictures() const { return Pictures.Num(); }

@@ -555,28 +555,49 @@ namespace ArcCarte
 		// ----- Le chemin à suivre -----
 		const FHero* Me = nullptr;
 		for (const FHero& H : P.Heroes) if (H.bMe) Me = &H;
-		auto Dashes = [&](FPt To, FColor C)
+		auto Dashes = [&](FPt To, FColor C, float Stop)
 		{
 			if (!Me) return;
 			const FPt A = At({ Me->X, Me->Y });
 			const float L = std::hypot(To.X - A.X, To.Y - A.Y);
-			for (float T = 26; T < L - 18; T += 20)
+			for (float T = 26; T < L - Stop; T += 20)
 			{
-				const float E = std::min(L - 18, T + 11);
+				const float E = std::min(L - Stop, T + 11);
 				const FPt F{ A.X + (To.X - A.X) * T / L, A.Y + (To.Y - A.Y) * T / L }, G{ A.X + (To.X - A.X) * E / L, A.Y + (To.Y - A.Y) * E / L };
 				Line(F, G, 8, White); Line(F, G, 4.5f, C);
 			}
 		};
 		FPt Goal = At(P.Aim);
 		OnMap(Goal, 20);
-		if (P.bWay) Dashes(At(P.Way), { 0x2E, 0x62, 0x9C });
-		if (P.bAim) Dashes(Goal, Red);
+		if (P.bWay) Dashes(At(P.Way), { 0x2E, 0x62, 0x9C }, 18.f);
+		const bool bCross = std::any_of(P.Crosses.begin(), P.Crosses.end(), [&P](const FPt& C) { return std::hypot(C.X - P.Aim.X, C.Y - P.Aim.Y) < 1.f; });
+		if (P.bAim) Dashes(Goal, Red, bCross ? 44.f : 18.f);
 
 		// ----- Les icônes, puis les noms par-dessus -----
 		for (size_t k = 0; k < Pins.size(); ++k) Icon(P.Known[k] ? P.Marks[k].Icon : "inconnu", Pins[k].Q.X, Pins[k].Q.Y, Pins[k].W);
 		for (const FPt& F : P.Foes) { FPt Q = At(F); OnMap(Q, 6); Icon("ennemi", Q.X, Q.Y, 20); }
 		for (const FPt& F : P.Askers) { FPt Q = At(F); OnMap(Q, 20); Icon("demande", Q.X, Q.Y - 14, 38); }
-		if (P.bAim) Icon("quete", Goal.X, Goal.Y - 16, 46);
+		if (P.bAim && !bCross) Icon("quete", Goal.X, Goal.Y - 16, 46);
+		// une zone en pointillés, et un X au crayon rouge
+		for (const FPt& C : P.Crosses)
+		{
+			FPt Q = At(C);
+			OnMap(Q, 34);
+			constexpr int Parts = 14;
+			constexpr float Turn = 6.2831853f / Parts, Zone = 34.f, Arm = 12.f;
+			for (int Pass = 0; Pass < 2; ++Pass)
+			{
+				const float Thick = Pass ? 4.5f : 8.5f;
+				const FColor K = Pass ? Red : White;
+				for (int i = 0; i < Parts; ++i)
+				{
+					const float A = Turn * float(i), B = A + Turn * 0.6f;
+					Line({ Q.X + Zone * std::cos(A), Q.Y + Zone * std::sin(A) }, { Q.X + Zone * std::cos(B), Q.Y + Zone * std::sin(B) }, Thick, K);
+				}
+				Line({ Q.X - Arm, Q.Y - Arm }, { Q.X + Arm, Q.Y + Arm }, Thick + 2.f, K);
+				Line({ Q.X + Arm, Q.Y - Arm }, { Q.X - Arm, Q.Y + Arm }, Thick + 2.f, K);
+			}
+		}
 		// à l'encre sur une étiquette de papier : lisible sur le sol peint comme sur la page encore blanche
 		for (const FWord& N : Names)
 		{

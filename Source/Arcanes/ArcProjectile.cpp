@@ -61,6 +61,7 @@ void AArcProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AArcProjectile, bOrbit);
 	DOREPLIFETIME(AArcProjectile, bPastDecor);
 	DOREPLIFETIME(AArcProjectile, bHostile);
+	DOREPLIFETIME(AArcProjectile, bWhiteLine);
 }
 
 AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const FVector& From, const FVector& Dir, AArcCharacterBase* Src, float InDamageScale, bool bInIgnite, AArcCharacterBase* AimTarget, float BendDegPerSec,
@@ -89,7 +90,9 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	P->Speed = Ab.Speed;
 	P->Element = Ab.Element;
 	const float Full = P->bHostile ? Ab.Size : Ab.Size / ArcLisible::SpellSize;
-	if (Ab.Id == TEXT("balle")) P->Look = EArcProjLook::Bullet;
+	static const FName Guns[] = { TEXT("revolver"), TEXT("akimbo"), TEXT("tromblon"), TEXT("barillet"), TEXT("ricochet"), TEXT("midi_pile") }; // le pistolero
+	for (const FName& Gun : Guns) P->bWhiteLine |= Ab.Id == Gun;
+	if (Ab.Id == TEXT("balle") || P->bWhiteLine) P->Look = EArcProjLook::Bullet;
 	else if (Ab.Id == TEXT("morsure")) P->Look = EArcProjLook::Book;
 	else if (Ab.Id == TEXT("lance_sang")) P->Look = EArcProjLook::Lance;
 	else if (Ab.Id == TEXT("bulles")) P->Look = EArcProjLook::Bubble;
@@ -488,20 +491,22 @@ void AArcProjectile::BuildDanger()
 void AArcProjectile::BuildBullet()
 {
 	const float K = Size * 0.045f / LookScale;
-	AddPiece(TEXT("balle"), FVector::ZeroVector, FQuat::Identity, FVector(K), FLinearColor::White, 0.15f);
+	const bool bOurs = bWhiteLine && !bHostile;
+	AddPiece(TEXT("balle"), FVector::ZeroVector, FQuat::Identity, FVector(K), bOurs ? Color : FLinearColor::White, bOurs ? 0.6f : 0.15f);
 	UMaterialInterface* Ink = ArcClay::Ink();
 	if (!Ink) return; // pas encore importé : la balle seule
-	const FLinearColor Line = bHostile ? FLinearColor::White : FLinearColor(1.f, 0.62f, 0.12f);
-	auto Draw = [Ink, &Line](const FArcProjPart& P)
+	const FLinearColor Line = bHostile || bOurs ? FLinearColor::White : FLinearColor(1.f, 0.62f, 0.12f);
+	const FLinearColor Trail = bOurs ? Color : Line; // les nôtres laissent un filet de couleur : on ne les prend pas pour celles des bandits
+	auto Draw = [Ink](const FArcProjPart& P, const FLinearColor& Tone)
 	{
 		P.Comp->SetMaterial(0, UMaterialInstanceDynamic::Create(Ink, P.Comp));
-		ArcClay::Tint(P.Comp, Line, 1.f);
+		ArcClay::Tint(P.Comp, Tone, 1.f);
 	};
-	Draw(AddPiece(TEXT("balle_contour"), FVector::ZeroVector, FQuat::Identity, FVector(K), Line, 0.f));
+	Draw(AddPiece(TEXT("balle_contour"), FVector::ZeroVector, FQuat::Identity, FVector(K), Line, 0.f), Line);
 	// un filet de vitesse, fin : il dit d'où elle vient
-	FArcProjPart& Wake = AddPiece(TEXT("sillage"), FVector(-60.f * K, 0, 0), FQuat::Identity, FVector(K * 2.4f, K * 0.32f, K * 0.32f), Line, 0.f, false);
+	FArcProjPart& Wake = AddPiece(TEXT("sillage"), FVector(-60.f * K, 0, 0), FQuat::Identity, FVector(K * 2.4f, K * 0.32f, K * 0.32f), Trail, 0.f, false);
 	Wake.bTail = true;
-	Draw(Wake);
+	Draw(Wake, Trail);
 }
 
 void AArcProjectile::OnRep_Hostile()

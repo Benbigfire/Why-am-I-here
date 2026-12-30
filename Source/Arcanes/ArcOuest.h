@@ -11,6 +11,7 @@
 #include "ArcOuest.generated.h"
 
 class AArcGameState;
+class AArcHero;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -47,6 +48,8 @@ public:
 	static const TCHAR* QuarterName(int32 Quarter);
 	/** Ce nom gardé par la sauvegarde ; INDEX_NONE : inconnu. */
 	static int32 QuarterOf(FName Id);
+	/** Ce héros est-il au départ de la route du village, sans personne à ses trousses ? */
+	static bool AtTrail(const AArcHero& H);
 	/** Ce que dit le bandeau en haut de l'écran. */
 	static FString Status(const AArcGameState& G, const FVector& Me);
 

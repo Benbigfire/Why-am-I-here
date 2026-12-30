@@ -13,7 +13,7 @@ static double Ms() { return std::chrono::duration<double, std::milli>(std::chron
 static FPiece Put(int K, int T, double X, double Y, double R = 0, int C = 0) { FPiece P; P.K = uint8_t(K); P.T = uint8_t(T); P.X = X; P.Y = Y; P.R = R; P.C = uint8_t(C); return P; }
 static const double Q = std::acos(0.);
 static const std::array<int, NumClay> Free{ -1, -1, -1, -1 };
-static const char* Classes[] = { "guerrier", "mage", "clerc", "archer", "necromancien", "musicien" };
+static const char* Classes[] = { "guerrier", "mage", "clerc", "archer", "necromancien", "musicien", "pistolero" };
 
 static void Save(FTable& T, const char* Dir, const char* Name, double Wide, bool bPad)
 {

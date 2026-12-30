@@ -17,6 +17,9 @@
 #include "ArcMenu.h"
 #include "ArcSoulCore.h"
 #include "ArcMusic.h"
+#include "ArcDeblocage.h"
+#include "ArcPetard.h"
+#include "ArcPistolero.h"
 #include "ArcPinata.h"
 #include "ArcStatusComponent.h"
 #include "ArcParures.h"
@@ -28,6 +31,7 @@
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcGameMode.h"
+#include "ArcOuest.h"
 #include "ArcForge.h"
 #include "ArcSound.h"
 #include "ArcVoix.h"
@@ -82,6 +86,7 @@ AArcHero::AArcHero()
 	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
 	Necro = CreateDefaultSubobject<UArcNecro>(TEXT("Necro"));
 	Music = CreateDefaultSubobject<UArcMusic>(TEXT("Music"));
+	Pistolero = CreateDefaultSubobject<UArcPistolero>(TEXT("Pistolero"));
 	Sucre = CreateDefaultSubobject<UArcSucre>(TEXT("Sucre"));
 	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
 	Forge = CreateDefaultSubobject<UArcForge>(TEXT("Forge"));
@@ -134,7 +139,7 @@ void AArcHero::BeginPlay()
 
 FArcCard AArcHero::DescribeOffer(int32 Index) const
 {
-	return Offers.IsValidIndex(Index) ? ArcData::DescribeOffer(ClassId, Kit, Offers[Index], ShownDamageScale()) : FArcCard();
+	return Offers.IsValidIndex(Index) ? ArcData::DescribeOffer(ClassId, Pistolero->Plain(Kit), Offers[Index], ShownDamageScale()) : FArcCard();
 }
 
 FString AArcHero::GetDisplayName() const
@@ -191,11 +196,13 @@ void AArcHero::RebuildKit()
 	Kit = ArcData::BuildKit(ClassId, Spells.Num() > 0 ? Spells : C->Start, Upgrades, Equipped, BaseElement);
 	Relics->ApplyTo(Kit);
 	Music->ApplyTo(Kit);
+	Pistolero->Keep(Kit);
 	Necro->Prepare();
 	Forge->ApplyTo(Kit); // à partir de l'Ouest, l'arme fabriquée remplace l'attaque de base
 	// l'entremonde : les sorts reviennent un par un ; les autres emplacements restent vides
 	if (SpellsAwake >= 0) for (int32 i = 1 + SpellsAwake; i <= ArcData::MaxSpells; ++i) Kit.Abilities[i] = FArcAbility();
 	bRaw = AArcEntremonde::IsRaw(GetWorld());
+	Pistolero->ApplyTo(Kit); // après la table : son arme fabriquée prend la place du revolver, il garde le tromblon
 	bBare = IsBareNow();
 	if (bBare) UArcVillage::BareHands(Kit);
 	if (bBare && Held.IsValid()) Held->Arm(Kit);
@@ -281,13 +288,16 @@ void AArcHero::BuildBody()
 		const EArcElement El = Kit.Abilities.Num() > 0 ? Kit.Abilities[0].Element : EArcElement::None;
 		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
 		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
-		if (bBare) for (const TCHAR* Left : { TEXT("arme"), TEXT("bouclier") }) if (UStaticMeshComponent* Gear = Model->Piece(Left)) Gear->SetVisibility(false, true);
+		if (bBare && ClassId != TEXT("pistolero")) for (const TCHAR* Left : { TEXT("arme"), TEXT("bouclier") }) if (UStaticMeshComponent* Gear = Model->Piece(Left)) Gear->SetVisibility(false, true);
 		if (!bBare)
 		{
 			UMaterialInstanceDynamic* Forged = nullptr;
-			for (UStaticMeshComponent* Extra : Forge->Dress(*Model, Forged)) BodyParts.Add(Extra);
+			const TArray<UStaticMeshComponent*> Mine = Forge->Dress(*Model, Forged);
+			for (UStaticMeshComponent* Extra : Mine) BodyParts.Add(Extra);
 			if (Forged) RegisterTint(Forged, FLinearColor::White, 0.f);
+			Pistolero->KeepForged(Mine);
 		}
+		Pistolero->ShowGuns(bBare); // son « bouclier » est son chapeau : il le garde, même sans arme
 		return;
 	}
 
@@ -408,7 +418,7 @@ void AArcHero::DebugWear(const FString& List)
 		if (U && !U->For.IsNone())
 		{
 			Upgrades.AddUnique(U->Id);
-			if (Hands.Num() < ArcData::MaxSpells) Hands.AddUnique(U->For);
+			if (ArcData::FindSpell(ClassId, U->For) && Hands.Num() < ArcData::MaxSpells) Hands.AddUnique(U->For);
 		}
 		else if (Arc::ParseElement(Id) != EArcElement::None) BaseElement = Arc::ParseElement(Id);
 	}
@@ -554,7 +564,9 @@ bool AArcHero::TryCast(int32 Slot)
 	const FArcAbility& A = Kit.Abilities[Slot];
 	if (GetCooldownLeft(Slot) > 0.f) return false;
 	if (!CanPay(A)) return false;
-	LocalReady[Slot] = Arc::Now(this) + A.Cooldown * UArcMusic::Pace(*this, Slot);
+	const float Rest = A.Cooldown * UArcMusic::Pace(*this, Slot);
+	LocalReady[Slot] = Arc::Now(this) + Pistolero->Wait(Slot, Rest); // dernière balle : le temps de recharger en plus
+	if (!HasAuthority()) Pistolero->Fired(Slot, Rest);
 	if (bAutoAim) AutoAimFor(A);
 	FVector Aim = AimPoint;
 	AArcCharacterBase* AimTarget = AssistAim(A, Aim);
@@ -614,6 +626,7 @@ void AArcHero::ServerHop_Implementation(FVector Dir, float Dist)
 
 void AArcHero::RequestCast(int32 Slot)
 {
+	if (Pistolero->Detonate(Slot)) return;
 	TryHop(Slot);
 	if (TryCast(Slot))
 	{
@@ -795,6 +808,7 @@ AArcCharacterBase* AArcHero::AutoAimFor(const FArcAbility& A)
 	// une charge vers l'arrière est une fuite : on suit le stick
 	if (A.Form == EArcForm::Dash && bPushed && FVector::DotProduct(Dir, (L - Loc).GetSafeNormal2D()) < 0.f) return nullptr;
 	AimPoint = FVector(L.X, L.Y, C->GetFeetZ());
+	if (A.Form == EArcForm::Bomb) AimPoint += C->GetVelocity().GetClampedToMaxSize2D(400.f) * (A.GetWindup() + 0.4f);
 	if (A.Form == EArcForm::Zone) AimPoint += C->GetVelocity().GetClampedToMaxSize2D(400.f) * (A.GetWindup() + 0.2f); // là où il sera
 	return C;
 }
@@ -878,6 +892,9 @@ bool AArcHero::WantsCast(const FArcAbility& A)
 		return FindAutoTarget(A) || (A.Heal > 0.f && FindHurtAlly(A.Range));
 	case EArcForm::BackLeap:
 		return AutoAimFor(A) && IsSafeMove(Loc - (AimPoint - Loc).GetSafeNormal2D() * 700.f);
+	case EArcForm::Cone:
+		// le grand coup de tromblon l'envoie en arrière : ni dans l'eau ni dans le vide
+		return AutoAimFor(A) && (A.Perk.Recoil <= 0.f || IsSafeMove(Loc - (AimPoint - Loc).GetSafeNormal2D() * 700.f));
 	default:
 		return FindAutoTarget(A) != nullptr;
 	}
@@ -889,6 +906,7 @@ void AArcHero::TickAutoCast()
 	const double T = GetWorld()->GetTimeSeconds();
 	if (T < NextAutoThink) return;
 	NextAutoThink = T + 0.1;
+	if (Pistolero->AutoDetonate()) return;
 	if (T >= NextAutoSpell)
 	{
 		// chacun son tour : on repart du sort qui suit le dernier lancé
@@ -1022,7 +1040,7 @@ const AArcHero* AArcHero::ClassTakenBy(const UWorld* W, FName Class, const AArcH
 		Taken.Add(It->ClassId);
 		if (It->ClassId == Class) Holder = *It;
 	}
-	return Taken.Num() < ArcData::Classes().Num() ? Holder : nullptr;
+	return Taken.Num() < ArcDeblocage::NumOpen(W) ? Holder : nullptr;
 }
 
 int32 AArcHero::FreeClass(const UWorld* W, int32 From, const AArcHero* For)
@@ -1031,9 +1049,9 @@ int32 AArcHero::FreeClass(const UWorld* W, int32 From, const AArcHero* For)
 	for (int32 i = 0; i < C.Num(); ++i)
 	{
 		const int32 At = (From + i) % C.Num();
-		if (!ClassTakenBy(W, C[At].Id, For)) return At;
+		if (ArcDeblocage::IsOpen(W, C[At].Id) && !ClassTakenBy(W, C[At].Id, For)) return At;
 	}
-	return From % C.Num();
+	return 0;
 }
 
 bool AArcHero::CanReleaseClass() const
@@ -1059,7 +1077,7 @@ void AArcHero::ServerReleaseClass_Implementation()
 void AArcHero::ServerChooseClass_Implementation(FName NewClass)
 {
 	// deux joueurs au même instant : l'hôte sert le premier arrivé, l'autre voit la carte se verrouiller et choisit encore
-	if (ClassTakenBy(GetWorld(), NewClass, this)) return;
+	if (ClassTakenBy(GetWorld(), NewClass, this) || !ArcDeblocage::IsOpen(GetWorld(), NewClass)) return;
 	SetClass(NewClass);
 	if (AArcGameState* GS = ArcRules::GS(this))
 	{
@@ -1130,6 +1148,11 @@ bool AArcHero::TryVillageAct()
 {
 	if (!CanAct() || IsChoosing()) return false;
 	if (AArcPrison::Press(*this)) return true; // la même chose, sur la grande carte
+	if (UArcOuest::AtTrail(*this)) // seul et hors ligne, comme toute la grande carte
+	{
+		if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->TakeTrail();
+		return true;
+	}
 	if (UArcVillage::CellNear(*this) < 0 && !UArcVillage::AtBar(*this)) return false;
 	ServerVillageAct();
 	return true;
@@ -1638,7 +1661,9 @@ void AArcHero::ServerCast_Implementation(int32 Slot, FVector Aim, AArcCharacterB
 		Health = FMath::Max(1.f, Health - Price);
 		FloatText(FString::Printf(TEXT("-%d"), int32(Price)), FLinearColor(0.75f, 0.05f, 0.08f));
 	}
-	ReadyAt[Slot] = T + A.Cooldown * UArcMusic::Pace(*this, Slot);
+	const float Rest = A.Cooldown * UArcMusic::Pace(*this, Slot);
+	ReadyAt[Slot] = T + Pistolero->Wait(Slot, Rest);
+	Pistolero->Fired(Slot, Rest);
 	if (A.Form != EArcForm::Chord) FaceTowards(Aim);
 	CastSlot = uint8(Slot);
 	++CastCounter;
@@ -1711,6 +1736,7 @@ void AArcHero::CancelCast()
 {
 	if (!IsCasting()) return;
 	CastLeft = 0.f;
+	if (HasAuthority() || IsLocallyControlled()) Pistolero->Refund(PreparedSlot);
 	SipLeft = 0.f;
 	if (LocalReady.IsValidIndex(PreparedSlot)) LocalReady[PreparedSlot] = 0.0;
 	if (HasAuthority())
@@ -1911,6 +1937,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& Asked, const FVector& Aim, AArc
 			++OilShots;
 			bIgnite = (OilShots % A.IgniteEvery) == 0;
 		}
+		if (Pistolero->Shoot(A, Origin, Dir, AimTarget)) break; // tromblon, akimbo, vide-barillet
 		if (A.Id == TEXT("bulles"))
 		{
 			// une bulle par ennemi, celui qu'on vise d'abord ; celles en trop partent en éventail et cherchent seules
@@ -1961,6 +1988,7 @@ void AArcHero::ExecuteAbility(const FArcAbility& Asked, const FVector& Aim, AArc
 			ArcRules::SpawnZone(W, GetActorLocation() + Dir * A.Range * 0.9f, Z, this);
 		}
 		ArcRules::ElementAt(W, Mid, A.Range * 0.45f, A.Element, this, A.Damage);
+		if (A.Perk.Recoil > 0.f || A.Perk.bReload) Pistolero->Kickback(A, Dir);
 		break;
 	}
 	case EArcForm::Nova:
@@ -2122,6 +2150,8 @@ void AArcHero::ExecuteAbility(const FArcAbility& Asked, const FVector& Aim, AArc
 		LaunchCharacter(-Dir * 900.f + FVector(0, 0, 450.f), true, true);
 		break;
 	}
+	case EArcForm::Bomb: AArcPetard::Throw(*this, A, Origin + FVector(0, 0, 30.f), ClampToRange(Aim, A.Range)); break;
+	case EArcForm::Noon: Pistolero->HighNoon(A); break;
 	case EArcForm::Hook: ArcPerks::Hook(*this, A, Dir, AimTarget); break;
 	case EArcForm::Stance:
 		if (A.Perk.Drunk > 0.f) Drink(A, Aim, AimTarget); // pas une posture : l'arme bénie continue

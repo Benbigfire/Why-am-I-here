@@ -9,6 +9,7 @@
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcMusic.h"
+#include "ArcPistolero.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcRelics.h"
@@ -64,6 +65,14 @@ namespace
 			L.Desc = TEXT("Ta guitare passe de l'attaque au soutien, et retour.");
 			L.Color = FLinearColor(0.05f, 0.62f, 0.5f);
 		}
+		else if (Class == TEXT("pistolero"))
+		{
+			L.Icon = UArcForge::IconOf(H.GetPistolero()->OtherId());
+			L.Name = TEXT("Changer d'arme");
+			L.Desc = H.GetForge()->IsWorn() ? TEXT("Ton arme fabriquée remplace le revolver. Le tromblon reste dans ton dos et se recharge tout seul.")
+				: TEXT("Revolver de loin, tromblon de près. L'arme rangée se recharge pendant que tu tires avec l'autre.");
+			L.Color = FLinearColor(1.f, 0.5f, 0.1f);
+		}
 		return L;
 	}
 }
@@ -95,7 +104,7 @@ TArray<FArcSheetLine> AArcHUD::SheetLines(const AArcHero& H, bool bPad)
 			for (const FName& Id : H.GetUpgrades())
 			{
 				const FArcUpgradeDef* D = ArcData::FindUpgrade(Def->Id, Id);
-				if (D && D->For == A.Id) L.Upgrades.Add(D);
+				if (D && (D->For == A.Id || (i == 0 && D->For == Def->Abilities[0].Id))) L.Upgrades.Add(D); // l'attaque change de nom avec l'arme
 			}
 			Out.Add(L);
 		}

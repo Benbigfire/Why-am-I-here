@@ -93,7 +93,7 @@ namespace ArcMap
 	/** Un quartier : son terrain, les passages dessinés avec lui, et ce qu'on y voit, qui ne se charge que près du héros. In : où l'on y arrive. */
 	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : passants autour du héros, 8 au plus
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
-	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
+	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; float Wide = 1.f; }; // Wide : une porte plus large que d'habitude
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
 	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; int Door = 0; }; // Door : le numéro de la porte à briser avant qu'il existe, 0 : aucune
 	/** Une distillerie (ArcDistillerieCore.h). P : le seuil, Z : son sol, Yaw : où regarde la façade, House : sa place dans Houses. Door, Camp : ses numéros dans la sauvegarde ; ses bonbons suivent celui de la porte. */

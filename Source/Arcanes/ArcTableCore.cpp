@@ -336,6 +336,7 @@ namespace ArcTable
 		if (Class == "guerrier") return F == Epee || F == Marteau || F == Lance || F == Hache || F == Bouclier || F == Pioche;
 		if (Class == "archer") return F == Arc || F == Arbalete || F == Lancepierre;
 		if (Class == "clerc") return F == Marteau || F == Poings || F == Pioche;
+		if (Class == "pistolero") return F == Arbalete || F == Lancepierre; // ce qui se pointe et se tire, comme ses deux armes
 		if (Class == "musicien") return F == Guitare;
 		if (Class == "mage") return F == Baton;
 		if (Class == "necromancien") return F == Baton || F == Hache;

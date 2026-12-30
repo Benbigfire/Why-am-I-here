@@ -77,6 +77,7 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	G->PhaseEnd = 0.0;
 	WestQuarter = FMath::Clamp(Quarter, 0, int32(ArcOuest::Quarters) - 1);
 	WestCalm = 0.f;
+	bByTrail = bTrainOver = false;
 	// ce qui a déjà été ouvert l'est encore ; le reste est refermé, car la carte garde l'état de la partie d'avant
 	for (int32 i = 0; i < int32(AArcArena::Plan().Passages.size()); ++i)
 	{
@@ -96,7 +97,7 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	if (AArcArena::Plan().Distils.size() > 0) for (const TCHAR* Name : AArcDistillerie::Models()) WestModels.Add(UArcModel::Preload(Name));
 	for (const FString& Name : AArcPrison::Models()) WestModels.Add(UArcModel::Preload(*Name));
 	StreamOuest(WestHome(0), true);
-	G->MulticastAnnounce(UArcOuest::QuarterName(WestQuarter), TEXT("Terrain d'essai de la grande carte : allez où vous voulez"), AArcArena::Theme(G->Floor).Flame);
+	G->MulticastAnnounce(UArcOuest::QuarterName(WestQuarter), TEXT("Au bout de la rue de l'église, une route mène au village"), AArcArena::Theme(G->Floor).Flame);
 	bWestDirty = bWestTell = true;
 	WestSaveAt = 0.0;
 }
@@ -176,7 +177,9 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (D < ArcOuest::LoadAt && Left > 0 && !WestMemory(S.Quarter).Broken.Contains(S.Id))
 		{
-			WestCrates.Add(i, AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), ArcCasse::IsDoor(S.Kind) ? 0 : CrateCoins));
+			AArcCasse* C = AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), ArcCasse::IsDoor(S.Kind) ? 0 : CrateCoins);
+			if (C && S.Wide != 1.f) C->SetActorScale3D(FVector(1.f, S.Wide, ArcOuest::TallOf(S.Wide)));
+			WestCrates.Add(i, C);
 			--Left;
 		}
 	}
@@ -334,6 +337,16 @@ void AArcGameMode::OpenJail(int32 Index)
 		G->MulticastCue(TEXT("coffre_fort_ouvre"), FVector(J.Gate.X, J.Gate.Y, J.Z + 120.f), 0.8f);
 		G->MulticastAnnounce(TEXT("Les prisonniers sont libres"), TEXT(""), WestGold);
 	}
+}
+
+void AArcGameMode::TakeTrail()
+{
+	AArcGameState* G = GS();
+	if (!G || !AArcArena::IsOuest() || G->bPassage) return;
+	NoteCrates();
+	StoreRun(false); // le village et le train ne se sauvegardent pas : « Continuer » reprend ici, à l'église
+	bByTrail = true;
+	StartPassage();
 }
 
 void AArcGameMode::StreamDistils(const FVector& At, bool bLeave)

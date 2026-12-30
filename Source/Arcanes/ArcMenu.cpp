@@ -1,4 +1,5 @@
 #include "ArcMenu.h"
+#include "ArcDeblocage.h"
 #include "ArcCine.h"
 #include "ArcCouch.h"
 #include "ArcDeck.h"
@@ -284,7 +285,7 @@ void UArcMenu::RunDebug(const FArcMenuItem& It)
 		Arg = All[AArcHero::FreeClass(PC->GetWorld(), At + 1, H)].Id.ToString();
 	}
 	// les réglages du héros gardent le menu ouvert, pour enchaîner avec un boss ; le reste se passe dans la salle
-	const bool bStay = Cmd == TEXT("stuff") || Cmd == TEXT("classe") || Cmd == TEXT("dieu");
+	const bool bStay = Cmd == TEXT("stuff") || Cmd == TEXT("classe") || Cmd == TEXT("dieu") || Cmd == TEXT("pistolero");
 	if (!bStay) Close();
 	GM->HandleDebug(PC, Cmd, Arg, H ? H->GetAimPoint() : FVector::ZeroVector);
 	if (!bStay) return;
@@ -495,7 +496,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Caméra solo"), FArcRoomView::SoloName(), TEXT("camera"), TEXT("")); // sur la grande carte
 		Add(TEXT("Fabriquer une pioche"), TEXT("Pour les quêtes"), TEXT("fabriquer"), TEXT("pioche"));
 		Add(TEXT("Bonbon magique"), TEXT("Devant le héros"), TEXT("bonbon"), TEXT(""));
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("Pistolero"), ArcDeblocage::IsOpen(PC ? PC->GetWorld() : nullptr, TEXT("pistolero")) ? TEXT("Débloqué") : TEXT("Verrouillé"), TEXT("pistolero"), TEXT(""));
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));

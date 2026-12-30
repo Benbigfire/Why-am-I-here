@@ -114,6 +114,19 @@ void AddJumps(FBank& B, EHero Hero)
 			.At(0.34f, Freine).Shake(0).Rot(Racine, 6, 0, 0).Tome(26, -4, 24, 50, 0, 10).Book(0.1f).Pos(JambeG, 0, 0, 6).Rot(JambeG, 0, 0, 0).Pos(JambeD, -6, 0, 4).Rot(JambeD, 10, 0, 0)
 			.Free().Rest(0.72f, Depasse).C };
 		break;
+	case Pistolero:
+		// Une main sur le chapeau, l'autre qui vise encore ; les pans du manteau font le reste.
+		B["saut"] = { FMaker().Legs().Face(Content).At(0.07f, Freine).Sq(Corps, 0.2f).Rot(Corps, -8, -14, 0).Pos(BrasG, 14, 24, 90).Pos(BrasD, 24, 4, 40).Pos(JambeG, 26, -4, 22).Rot(JambeG, -40, 0, 0).Pos(JambeD, -22, 4, 14).Rot(JambeD, 50, 0, 0)
+			.At(0.34f).Rot(Corps, 6, -10, 0).Rot(Bouclier, -10, 0, 0).Pos(JambeG, 20, -6, 16).Pos(JambeD, -16, 6, 20)
+			.At(0.50f).Rot(Corps, 12, 0, 0).Sq(Corps, 0.1f).Rot(Bouclier, 0, 0, 0).Pos(JambeG, 10, -6, 0).Rot(JambeG, 0, 0, 0).Pos(JambeD, -4, 6, 0).Rot(JambeD, 0, 0, 0)
+			.Free().Rest(0.72f, Depasse).C };
+		// Il plonge sur le côté, comme au cinéma, et tire à l'horizontale.
+		B["saut_attaque"] = { FMaker().Legs().Face(Attaque).At(0.10f, Freine).Rot(Racine, 10, 0, 56).Pos(Racine, 0, -16, 16).Sq(Corps, 0.14f).Rot(Corps, 0, -16, 0).Rot(Tete, 0, 12, -30).Pos(BrasD, 26, -10, 30).Pos(BrasG, 30, 12, 30).Pos(JambeG, -22, 0, 14).Rot(JambeG, 40, 0, 0).Pos(JambeD, -10, 0, 22).Rot(JambeD, 20, 0, 0)
+			.At(0.16f, Accelere).Hit().Rot(Racine, -6, 0, 64).Rot(Corps, -14, -10, 0).Pos(BrasD, 8, -10, 46).Rot(BrasD, -34, 0, 0).Pos(BrasG, 12, 12, 44).Pos(Bouclier, 0, 0, 12).Shake(2.4f)
+			.At(0.34f, Freine).Shake(0).Rot(Racine, 10, 0, 20).Pos(Racine, 0, -6, 4).Rot(BrasD, 0, 0, 0).Pos(Bouclier, 0, 0, 0).Pos(JambeG, 0, 0, 4).Rot(JambeG, 0, 0, 0).Pos(JambeD, 0, 0, 4).Rot(JambeD, 0, 0, 0)
+			.At(0.44f).Rot(Racine, 0, 0, 0).Pos(Racine, 0, 0, 0).Sq(Corps, -0.2f)
+			.Free().Rest(0.72f, Depasse).C };
+		break;
 	default:
 		// Saut de vedette, jambes écartées, main sur le chapeau.
 		B["saut"] = { FMaker().Legs().Face(Content).At(0.08f, Freine).Sq(Corps, 0.22f).Rot(Corps, -14, 0, 8).Pos(BrasG, 6, 0, 10).Rot(Arme, 0, 0, 16).Pos(BrasD, 0, 20, 60).Pos(JambeG, 10, -22, 14).Rot(JambeG, 0, 0, -40).Pos(JambeD, 10, 22, 14).Rot(JambeD, 0, 0, 40)

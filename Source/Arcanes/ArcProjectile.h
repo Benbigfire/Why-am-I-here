@@ -93,6 +93,10 @@ public:
 	EArcElement Element = EArcElement::None;
 
 	/** Tiré par un ennemi : même forme et même couleur pour tous, qu'on ne confond pas avec nos sorts. */
+	/** Couleur du trait des balles : blanc pour le pistolero, or pour une balle renvoyée par un bouclier. */
+	UPROPERTY(Replicated)
+	bool bWhiteLine = false;
+
 	UPROPERTY(ReplicatedUsing = OnRep_Hostile)
 	bool bHostile = false;
 

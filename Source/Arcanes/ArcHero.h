@@ -45,6 +45,7 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
 	friend class UArcMusic;   // la guitare change l'attaque de base
+	friend class UArcPistolero; // ses deux armes changent l'attaque de base et sa recharge
 	friend class UArcSucre;   // le bonbon magique : vitesse
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
@@ -84,6 +85,7 @@ public:
 	/** Assez de ressource, et assez de vie pour les sorts qui en coûtent (jamais mortels). */
 	bool CanPay(const FArcAbility& A) const { return Resource >= A.Cost && (A.LifeCost <= 0.f || Health > A.LifeCost * MaxHealth + 1.f); }
 	class UArcMusic* GetMusic() const { return Music; }
+	class UArcPistolero* GetPistolero() const { return Pistolero; }
 	/** Les armes qu'il a fabriquées (à partir de l'Ouest). */
 	UArcForge* GetForge() const { return Forge; }
 	class UArcSucre* GetSucre() const { return Sucre; }
@@ -397,6 +399,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UArcMusic> Music;
+
+	UPROPERTY()
+	TObjectPtr<class UArcPistolero> Pistolero;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcForge> Forge;

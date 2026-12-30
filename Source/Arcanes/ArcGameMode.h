@@ -170,6 +170,8 @@ public:
 	void OpenWestPassage(int32 Index);
 	/** Grande carte : le héros vient d'ouvrir cette cellule (sa place dans FMap::Jails). */
 	void OpenJail(int32 Index);
+	/** Grande carte : le héros prend la route du village. Le village mène au train, et le train ramène ici. */
+	void TakeTrail();
 private:
 	struct FArcWestCamp;
 	/** Le suivant de ce camp apparaît. */
@@ -257,6 +259,7 @@ private:
 	TMap<int32, TWeakObjectPtr<class AArcPrison>> WestJails; // par leur place dans FMap::Jails
 	TMap<int32, TWeakObjectPtr<class AArcDistillerie>> WestDistils; // par leur place dans FMap::Distils
 	TArray<FName> Heard; // aussi quand on est dans la tour
+	bool bByTrail = false;             // parti de la grande carte par la route : après le train, on y revient
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte
 	float WestCalm = 0.f;              // depuis quand plus personne ne poursuit le héros
 	bool bWestDirty = false;           // quelque chose à sauvegarder

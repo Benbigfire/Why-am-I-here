@@ -30,22 +30,33 @@ namespace ArcInterieurs
 	inline void SheriffIn(FInside& I)
 	{
 		// le bureau sur son tapis, l'armoire aux fusils et les clés à côté de la cellule, le chien qui dort près du poêle
-		I.Put("western_tapis_vert", 285, 250, 90, 0.8f);
-		I.Put("western_bureau", 300, 250, 65); I.Post(300, 250, 88, 80);
-		I.Against(WallBack, 330, "western_armoire_fusils", 210, 60, 255);
-		I.Against(WallRight, 480, "western_cles", 0, 0, 0, 130); I.Against(WallRight, 250, "western_carte", 0, 0, 0, 130);
-		I.Against(WallLeft, 270, "western_avis", 0, 0, 0, 110, 0.9f);
-		I.Solid("western_poele", -390, 90, 0, 45, 95); I.Put("western_chien", -285, 95, 20, 0.9f); I.Post(-285, 95, 42, 45);
-		I.Solid("western_tonneau", 410, 85, 20, 45, 95);
+		const float W = I.W, D = I.Deep;
+		I.Put("western_tapis_vert", W - 185, D * 0.38f, 90, 0.9f);
+		I.Put("western_bureau", W - 170, D * 0.38f, 65); I.Post(W - 170, D * 0.38f, 88, 80);
+		I.Against(WallBack, W - 140, "western_armoire_fusils", 210, 60, 255);
+		I.Against(WallRight, D * 0.7f, "western_cles", 0, 0, 0, 130); I.Against(WallRight, D * 0.38f, "western_carte", 0, 0, 0, 130);
+		I.Against(WallLeft, D * 0.39f, "western_avis", 0, 0, 0, 110, 0.9f);
+		I.Solid("western_poele", 80 - W, 90, 0, 45, 95); I.Put("western_chien", 185 - W, 95, 20, 0.9f); I.Post(185 - W, 95, 42, 45);
+		I.Solid("western_tonneau", W - 60, 85, 20, 45, 95);
+		if (W < 555) return;
+		// la grande salle : un banc pour attendre, du café, une étoile au mur
+		I.Against(WallLeft, D * 0.62f, "western_banc", 190, 55, 90); I.Against(WallBack, W - 330, "western_cafetiere", 110, 60, 126);
+		I.Against(WallBack, W - 430, "western_classeur", 80, 50, 130); I.Against(WallBack, W - 500, "western_classeur", 80, 50, 130);
+		I.Solid("western_portemanteau", I.H().DoorU + 230, 75, 180, 40, 125); I.Against(WallRight, D * 0.85f, "western_applique", 0, 0, 0, 210);
 	}
 	inline void BankIn(FInside& I)
 	{
 		// le guichet coupe la salle, ouvert à droite ; derrière, le coffre et les sacs
-		for (int k = 0; k < 2; ++k) I.Put("western_guichet", -335.f + 314.f * k, 400);
-		I.Bar(-470, 400, 130, 400, 40, 200);
-		I.Solid("train_coffre_fort", -300, I.Deep - 110, 0, 95, 118); I.Put("western_or", -160, I.Deep - 80, 20); I.Put("western_or", -60, I.Deep - 90, -30, 0.8f);
-		I.Against(WallBack, 130, "western_etagere", 320, 40, 260); I.Against(WallLeft, 200, "western_avis", 0, 0, 0, 120, 0.8f);
-		I.Against(WallRight, 180, "train_banquette", 120, 70, 90); I.Against(WallRight, 420, "western_applique", 0, 0, 0, 210);
+		const float W = I.W, D = I.Deep, At = D - 320;
+		const int N = int((W * 2 - 340) / 314);
+		for (int k = 0; k < N; ++k) I.Put("western_guichet", 158.f - W + 314.f * k, At);
+		I.Bar(24 - W, At, 314.f * N - W - 40, At, 40, 200);
+		I.Solid("train_coffre_fort", 195 - W, D - 110, 0, 95, 118); I.Put("western_or", 335 - W, D - 80, 20); I.Put("western_or", 435 - W, D - 90, -30, 0.8f);
+		I.Against(WallBack, W - 360, "western_etagere", 320, 40, 260); I.Against(WallLeft, 200, "western_avis", 0, 0, 0, 120, 0.8f);
+		I.Against(WallRight, 180, "train_banquette", 120, 70, 90); I.Against(WallRight, At + 20, "western_applique", 0, 0, 0, 210);
+		if (W < 555) return;
+		// la grande salle : un tapis, un pupitre où remplir ses papiers
+		I.Put("western_tapis_rouge", 40, D * 0.33f, 0); I.Solid("western_pupitre", 118 - W, D * 0.36f, -90, 78, 120);
 	}
 	inline void ShopIn(FInside& I)
 	{
@@ -64,9 +75,12 @@ namespace ArcInterieurs
 	}
 	inline void HomeIn(FInside& I)
 	{
-		I.Solid("western_table_2", -150, 440, 30, 108, 80); I.Solid("western_poele", 300, I.Deep - 90, 0, 45, 95);
-		I.Against(WallBack, -170, "western_etagere", 320, 40, 260); I.Against(WallLeft, 160, "western_bagages", 170, 80, 95);
-		I.Put("tapis", 60, 330, 0, 0.8f); I.Against(WallRight, 420, "western_applique", 0, 0, 0, 210); I.Solid("western_tonneau", 310, 480, 0, 45, 95);
+		const float W = I.W, D = I.Deep;
+		I.Solid("western_table_2", 231 - W, D * 0.59f, 30, 108, 80); I.Solid("western_poele", W - 81, D - 90, 0, 45, 95);
+		I.Against(WallBack, 211 - W, "western_etagere", 320, 40, 260); I.Against(WallLeft, 160, "western_bagages", 170, 80, 95);
+		I.Put("tapis", 60, D * 0.44f, 0, 0.8f); I.Against(WallRight, D * 0.56f, "western_applique", 0, 0, 0, 210); I.Solid("western_tonneau", W - 71, D * 0.64f, 0, 45, 95);
+		if (W < 450) return;
+		I.Put("western_tapis_rond", 231 - W, D * 0.59f, 0); I.Against(WallBack, 20, "western_trophee", 0, 0, 0, 170); I.Against(WallRight, D * 0.28f, "western_banc", 190, 55, 90);
 	}
 	inline void BarberIn(FInside& I)
 	{
@@ -83,9 +97,15 @@ namespace ArcInterieurs
 	}
 	inline void CoffinsIn(FInside& I)
 	{
-		for (int k = 0; k < 4; ++k) I.Against(WallBack, -330.f + 220.f * k, k == 2 ? "western_cercueil_ouvert" : "western_cercueil", 90, 58, 200);
-		I.Put("western_treteaux", -190, 350, 90); for (int s = -1; s <= 1; s += 2) I.Post(-190, 350 + s * 55.f, 52, 85);
-		I.Against(WallRight, 330, "western_couronne", 0, 0, 0, 130); I.Against(WallLeft, 150, "western_applique", 0, 0, 0, 210); I.Solid("bougies", 340, 520, 0, 40, 60);
+		const float W = I.W, D = I.Deep;
+		const int N = int((W * 2 - 80) / 200);
+		for (int k = 0; k < N; ++k) I.Against(WallBack, (k - (N - 1) / 2.f) * 220.f * std::min(1.f, (W * 2 - 100) / (220.f * N)), k == 2 ? "western_cercueil_ouvert" : "western_cercueil", 90, 58, 200);
+		I.Put("western_treteaux", 258 - W, D * 0.5f, 90); for (int s = -1; s <= 1; s += 2) I.Post(258 - W, D * 0.5f + s * 55.f, 52, 85);
+		I.Against(WallRight, D * 0.48f, "western_couronne", 0, 0, 0, 130); I.Against(WallLeft, 150, "western_applique", 0, 0, 0, 210); I.Solid("bougies", W - 108, D - 170, 0, 40, 60);
+		if (W < 555) return;
+		I.Put("western_tapis_violet", 60, D * 0.42f, 0);
+		for (int s = -1; s <= 1; s += 2) I.Solid("western_candelabre", 258 - W, D * 0.5f + s * 175.f, 0, 34, 150);
+		I.Against(WallRight, 170, "western_banc", 190, 55, 90);
 	}
 	inline void ChapelIn(FInside& I)
 	{

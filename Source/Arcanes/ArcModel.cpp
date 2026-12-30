@@ -48,7 +48,7 @@ namespace
 
 UStaticMesh* UArcModel::Mesh(const FString& Model, const FString& Piece)
 {
-	if (ArcEncre::On())
+	if (ArcEncre::On() && Piece != TEXT("photo")) // la toile d'une photo garde son modèle d'avant : la version BD perd la place de l'image
 	{
 		// un modèle pas encore passé dans le style « BD » garde sa version d'avant
 		const FString Drawn = FString::Printf(TEXT("/Game/Arc/BD/%s/SM_%s"), *Model, *Piece);
@@ -76,7 +76,7 @@ TSharedPtr<FStreamableHandle> UArcModel::Preload(const TCHAR* Model)
 	auto Want = [&](const TCHAR* Piece)
 	{
 		FString Package = FString::Printf(TEXT("/Game/Arc/BD/%s/SM_%s"), Model, Piece);
-		if (!ArcEncre::On() || !FPackageName::DoesPackageExist(Package)) Package = FString::Printf(TEXT("/Game/Arc/Modeles/%s/SM_%s"), Model, Piece);
+		if (!ArcEncre::On() || FCString::Strcmp(Piece, TEXT("photo")) == 0 || !FPackageName::DoesPackageExist(Package)) Package = FString::Printf(TEXT("/Game/Arc/Modeles/%s/SM_%s"), Model, Piece);
 		if (FPackageName::DoesPackageExist(Package)) Paths.Add(FSoftObjectPath(FString::Printf(TEXT("%s.SM_%s"), *Package, Piece)));
 	};
 	for (const FArcPieceDef& D : PieceDefs)

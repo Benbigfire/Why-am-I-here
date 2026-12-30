@@ -17,7 +17,7 @@ async function model(n,k=0){ const key=n+k; if(models[key])return models[key]; c
   for(const c of [...g.children])walk(c,null); for(const e of P){root.add(e.o);e.o.matrixAutoUpdate=false} S.add(root); return models[key]={root,P}; }
 const delta=a=>({t:new T.Vector3(-a[1],a[2],a[0]).multiplyScalar(.01),q:new T.Quaternion(a[4],-a[5],-a[3],a[6]),s:new T.Vector3(a[8],a[9],a[7])});
 const I={t:new T.Vector3(),q:new T.Quaternion(),s:new T.Vector3(1,1,1)};
-function pose(m,f,names){ const R=delta(f.p[0]); m.root.rotation.set(f.r||0,-f.w*Math.PI/180,0,'YXZ'); m.root.scale.set(f.k,f.v,f.k); const up=f.r?.7:0,ce=new T.Vector3(0,up*f.k,0).applyEuler(m.root.rotation); m.root.position.set(-f.y*.01-ce.x,f.z*.01+up*f.k-ce.y,f.x*.01-ce.z);
+function pose(m,f,names){ const R=delta(f.p[0]); m.root.rotation.set(f.r||0,-f.w*Math.PI/180,0,'YXZ'); m.root.scale.set(f.k,f.v,f.k); const up=f.r?.7:0,ce=new T.Vector3(0,up*f.k,0).applyEuler(m.root.rotation); m.root.position.set(-f.y*.01-ce.x,f.z*.01+up*f.k-ce.y,f.x*.01-ce.z); if(f.q){m.root.quaternion.set(...f.q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-f.w*Math.PI/180));m.root.position.set(...f.c).sub(new T.Vector3(0,.72*f.v,0).applyQuaternion(m.root.quaternion));}
   for(const e of m.P){ let i=names.indexOf(e.name); if(i<0&&e.name.startsWith('visage_'))i=names.indexOf('visage'); const d=i>=0?delta(f.p[i]):I,p=e.par||R;
     e.s.copy(p.s).multiply(d.s); e.q.copy(p.q).multiply(d.q); e.t.copy(e.rest).add(d.t).multiply(p.s).applyQuaternion(p.q).add(p.t);
     if(e.name.startsWith('visage_'))e.o.visible=e.name===(f.f.startsWith('visage_')?f.f:'visage_'+f.f); e.o.matrix.compose(e.t,e.q,e.s); } }
@@ -38,11 +38,12 @@ const lamp=new T.PointLight('#ffe27a',0,16,1.4); S.add(lamp);
 function bolt(p,q,seed,w=.05){const A=new T.Vector3(-p[1],p[2],p[0]).multiplyScalar(.01),B=new T.Vector3(-q[1],q[2],q[0]).multiplyScalar(.01),n=7,pts=[];for(let i=0;i<=n;i++){const v=A.clone().lerp(B,i/n);if(i&&i<n)v.add(new T.Vector3(rnd(seed+i)-.5,rnd(seed+i+40)-.5,rnd(seed+i+80)-.5).multiplyScalar(.13*A.distanceTo(B)));pts.push(v);}
   const c=new T.CurvePath();for(let i=0;i<n;i++)c.add(new T.LineCurve3(pts[i],pts[i+1]));for(const [m,k] of [[boltM,1],[haloM,2.6]]){const g=new T.Mesh(new T.TubeGeometry(c,n*2,w*k,6),m);S.add(g);bolts.push(g);} lamp.position.copy(B).setY(B.y+1);lamp.intensity=26;}
 const cone=new T.Mesh(new T.CylinderGeometry(.55,2.1,2.1,22,6,true),new T.MeshStandardMaterial({color:'#5a3526',roughness:.85,normalMap:nm,side:T.DoubleSide})); {const p=cone.geometry.attributes.position;for(let i=0;i<p.count;i++){const k=1+.16*Math.sin(5*Math.atan2(p.getX(i),p.getZ(i))+p.getY(i)*2);p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k);}cone.geometry.computeVertexNormals();} cone.castShadow=cone.receiveShadow=true; S.add(cone);
+const ball=new T.Mesh(new T.IcosahedronGeometry(1,24),new T.MeshStandardMaterial({color:'#a81e18',roughness:.7,normalMap:nm,normalScale:new T.Vector2(1.2,1.2)}));{const p=ball.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=.94+.05*Math.sin(5*x+3*y)*Math.sin(4*z-2*x)+.03*Math.sin(9*y+5*z);p.setXYZ(i,x*k,y*k,z*k);}ball.geometry.computeVertexNormals();}ball.castShadow=ball.receiveShadow=true;S.add(ball);
 const LAVA=['#e02400','#f04a00','#ff8a00'], pop=u=>{u=cl(u);const w=u-1;return 1+2.9*w*w*w+1.9*w*w;};
 const glow=(o,c,k)=>{o&&pool[used-1].m.emissive.set(c).multiplyScalar(k)};
 window.size=(w,h)=>r.setSize(w,h); window.count=()=>D[0].frames.length; let shots=[];
 async function show(d,n){ const f=d.frames[n],i=f.i,s=f.s; for(const k in models)models[k].root.visible=false; for(const o of pool)o.g.visible=false; used=0; const seen={};
-  for(const g of bolts){S.remove(g);g.geometry.dispose()} bolts=[]; lamp.intensity=0; lamp.color.set(s===3?'#ff7a20':'#ffe27a'); cone.visible=false;
+  for(const g of bolts){S.remove(g);g.geometry.dispose()} bolts=[]; lamp.intensity=0; lamp.color.set(s===3?'#ff7a20':'#ffe27a'); cone.visible=ball.visible=false;
   for(const x of f.a){const k=seen[x.m]=(seen[x.m]??-1)+1,m=await model(x.m,k); m.root.visible=x.k>.02; if(x.k>.02)pose(m,x,x.p.length===d.heros.length?d.heros:d.noms);}
   const h=f.a[0],foes=f.a.slice(1),tip=[h.x+60,h.y+35,165],mid=e=>[e.x,e.y,e.z+75];
   const spark=(e,k)=>{for(let q=0;q<5;q++){const a=q*1.257+i*.4;put('eclat',e.x+Math.cos(a)*62,e.y+Math.sin(a)*62,e.z+70+40*Math.sin(q*2+i),.5*k,'#ffd52a',a,1.2);}};
@@ -56,14 +57,15 @@ async function show(d,n){ const f=d.frames[n],i=f.i,s=f.s; for(const k in models
     for(let q=0;q<46;q++){const T1=34,u=((i-24+q*T1/46*3)%T1)/T1,b=i-24-u*T1;if(b<0)continue;const a=q*2.4,v=100+250*rnd(q+3),z=210+640*u*1.6-820*u*u*1.55;if(z>0){put('boule',250+Math.cos(a)*v*u*1.5,Math.sin(a)*v*u*1.5,z,(.16+.2*rnd(q))*(1-.3*u),LAVA[q%3]);glow(1,LAVA[q%3],.7);}}
     for(let q=0;q<4;q++){const u=(i*.02+q/4)%1;put('fumee',250+40*Math.sin(q*3+i*.05),30*Math.cos(q*2),330+330*u,(.5+1.1*u)*cl((1-u)*3),'#4a3a38');}
     const run=cl((i-40)/44); for(let q=0;q<16;q++){const w=q/15;if(w>run)break;const x=390+430*w,y=95*Math.sin(w*5+.4),k=(.75+.75*w)*cl((run-w)*9+.25);put('mare',x,y,1+q*.25,k,LAVA[q%2]);glow(1,LAVA[0],.6+.2*Math.sin(i*.4+q));if(q%2)put('flamme_sol',x+20*Math.sin(q),y+50*Math.cos(q*2),4,(.7+.22*Math.sin(i*.8+q*2))*k,LAVA[2]);} }
-  if(s===4){ if(i>=14&&i<32)for(let q=0;q<14;q++){const a=q*.449,u=(i-14)/18;put('boule',Math.cos(a)*340*(1-u),Math.sin(a)*340*(1-u),40+200*Math.sin(u*3.1),.26*(1-u*.6),['#e8344e','#ffb347','#f3e8cf'][q%3]);}
-    for(const q of [64,102]){const u=i-q;if(u>=0&&u<15){const w=1-(1-u/15)**2;put('onde',0,0,4,.8+5.2*w,'#f3d9a8');for(let k=0;k<14;k++){const a=k*.449;put('fumee',Math.cos(a)*(120+430*w),Math.sin(a)*(120+430*w),30+40*w,.75*(1-u/15),'#e8b888');}}} }
+  if(s===4){ const [bx,by]=f.b; if(f.r>0){ball.visible=true;ball.scale.setScalar(f.r*.01*pop((i-10)/8));ball.position.set(-by*.01,f.r*.01,bx*.01);ball.quaternion.set(...f.a[0].q);
+      for(let q=1;q<7;q++){const F=d.frames[Math.max(n-q*2,n-i)];if(F.r>0)put('fumee',F.b[0]-30,F.b[1]+(q%2?18:-18),20+4*q,.42*(1-q/7),'#e8b888');}}
+    const u=i-86;if(u>=0&&u<16){const w=1-(1-u/16)**2;put('onde',bx,by,4,.6+3.6*w,'#f3d9a8');for(let k=0;k<16;k++){const a=k*.393;put('fumee',bx+Math.cos(a)*(60+320*w),by+Math.sin(a)*(60+320*w),30+50*w,.7*(1-u/16),'#e8b888');put('boule',bx+Math.cos(a+.2)*(60+430*w),by+Math.sin(a+.2)*(60+430*w),60+330*w-380*w*w,.22*(1-u/18),'#a81e18');}} }
   if(s===5){ if(i>=10&&i<46)for(let q=0;q<18;q++){const u=((i*.05)+q/18)%1,a=q*.7+i*.12,R=240*(1-u);put('boule',130+Math.cos(a)*R,Math.sin(a)*R,20+260*u,.15,'#5dff9a');glow(1,'#2bff7a',1);}
     for(const q of [71,107]){const u=i-q;if(u>=0&&u<14){const w=1-(1-u/14)**2;put('onde',560,q===71?-120:160,4,.6+3.6*w,'#7dffb0');for(let k=0;k<10;k++){const a=k*.628;put('fumee',560+Math.cos(a)*330*w,(q===71?-120:160)+Math.sin(a)*330*w,30,.7*(1-u/14),'#e8b888');}}} }
   return f; }
 function draw(x,y,w,h,el,az,dist,z,up=.9){ cam.position.set(Math.sin(az)*Math.cos(el)*dist,up+Math.sin(el)*dist,z+Math.cos(az)*Math.cos(el)*dist); cam.lookAt(0,up,z); cam.aspect=w/h; cam.updateProjectionMatrix(); const H=r.domElement.height; r.setViewport(x,H-y-h,w,h); r.setScissor(x,H-y-h,w,h); r.setScissorTest(true); r.render(S,cam); }
-const CAM=[[.62,13.4,2,.7],[.72,14.6,2.1,.5],[.5,19,1.6,1.7],[.55,18.5,2.4,1.4],[.5,21,0,2.5],[.5,20.5,2.4,2.3]];
-window.film=async i=>{ const f=await show(D[0],i),c=CAM[f.s],q=f.s===4?[64,102].map(v=>i%120-v).find(v=>v>=0&&v<9):undefined; draw(0,0,innerWidth,innerHeight,c[0],AZ-.1,c[1],c[2],c[3]+(q===undefined?0:.22*Math.sin(q*2.4)*(1-q/9))); return f; };
+const CAM=[[.62,13.4,2,.7],[.72,14.6,2.1,.5],[.5,19,1.6,1.7],[.55,18.5,2.4,1.4],[.62,14.5,.6,.9],[.5,20.5,2.4,2.3]];
+window.film=async i=>{ const f=await show(D[0],i),c=CAM[f.s],q=f.s===4&&f.i>=86&&f.i<95?f.i-86:undefined; draw(0,0,innerWidth,innerHeight,c[0],AZ-.1,c[1],f.s===4?-1.6+.0062*(Math.min(f.b[0],430)+480):c[2],c[3]+(q===undefined?0:.22*Math.sin(q*2.4)*(1-q/9))); return f; };
 window.grab=q=>r.domElement.toDataURL('image/jpeg',q); window.ready=1;
 </script></body>`;
 const srv = http.createServer((q, s) => {

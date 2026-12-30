@@ -1,20 +1,20 @@
-"""L'arbre avec son panneau d'aperçu, en film (maquette). python3 ecran.py <Roboto-Bold.ttf> <dossier des captures> <images de rendu.js> <sortie.mp4>"""
+"""L'arbre avec son panneau d'aperçu, en film (maquette). python3 ecran.py <Roboto-Bold.ttf> <dossier des captures> <images de rendu.js> <sortie.mp4> [une seule vue, 0 à 5, jouée trois fois]"""
 import sys, os, subprocess, textwrap
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
-ROB, CAP, CLIPS, OUT = sys.argv[1:5]
+ROB, CAP, CLIPS, OUT = sys.argv[1:5]; SEULE = int(sys.argv[5]) if len(sys.argv) > 5 else None
 sys.argv = [sys.argv[0], ROB, CAP, '.']; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../VerifConfort')); sys.dont_write_bytecode = True
 import images as I
 # s : sort, p : passif, 2 : au choix, f : grand pouvoir ; de bas en haut
 V = [("L'orage", (.12, .3, .75), [('s', 'chaine', 'Éclair en chaîne'), ('p', 'surcharge', 'Conducteur'), ('s', 'orage', "Nuage d'orage"), ('2', ('arc_fourchu', 'deluge'), 'Fourchu ou Déluge'), ('p', 'nuage_chasseur', 'Après la pluie'), ('f', 'nuage_fidele', "L'œil de la tempête")]),
      ('Le brasier', (.8, .2, .03), [('s', 'boule_feu', 'Boule de feu'), ('p', 'detonateur', 'Traînée de poudre'), ('s', 'huile', "Flèche d'huile"), ('2', ('eclats_feu', 'sol_ardent'), 'Éclats ou Sol ardent'), ('p', 'cracheur_feu', 'Retour de flamme'), ('f', 'meteore', 'Le volcan')]),
-     ('La mêlée', (.55, .06, .05), [('s', 'charge', 'Charge'), ('p', 'elan', 'Sur ma lancée'), ('s', 'tourbillon', 'Tourbillon'), ('2', ('belier', 'tempete_lames'), 'Onde ou Tempête'), ('p', 'bastion', 'Dur à cuire'), ('f', 'seisme', "Géant d'argile")]),
+     ('La mêlée', (.55, .06, .05), [('s', 'charge', 'Charge'), ('p', 'elan', 'Sur ma lancée'), ('s', 'tourbillon', 'Tourbillon'), ('2', ('belier', 'tempete_lames'), 'Onde ou Tempête'), ('p', 'bastion', 'Dur à cuire'), ('f', 'seisme', 'La boule de pâte')]),
      ('La troupe', (.05, .42, .2), [('s', 'relever', 'Levée des morts'), ('p', 'ralliement', 'La meute'), ('s', 'danse_macabre', 'Danse macabre'), ('2', ('legion', 'archers_os'), "Légion ou Archers"), ('p', 'eclats_os', 'Rien ne se perd'), ('f', 'heros_dechu', 'Le colosse')])]
 VUES = [(0, 0, 'Sort', "Un éclair saute d'un ennemi à l'autre, trois fois.", 'Bien plus fort sur un ennemi mouillé.'),
         (0, 1, 'Passif, toujours actif', "Ta foudre passe à tous les ennemis qui ont les pieds dans l'eau.", "Va avec le Nuage d'orage, qui laisse des flaques."),
         (0, 5, 'Grand pouvoir', 'Tu deviens la tempête. Le nuage te suit et la foudre tombe sur tout ce qui approche.', 'Se charge avec tes combos eau et foudre.'),
         (1, 5, 'Grand pouvoir', 'Un volcan sort de terre et sa lave court vers les ennemis.', 'Se charge avec tes combos huile et feu.'),
-        (2, 5, 'Grand pouvoir', "Tu avales de la pâte et tu deviens géant. Chaque saut aplatit ce qu'il y a dessous.", 'Se charge avec tes coups de près.'),
+        (2, 5, 'Grand pouvoir', "Tu roules en boule de pâte. Les ennemis se collent à toi, puis tout explose.", 'Se charge avec tes coups de près.'),
         (3, 5, 'Grand pouvoir', "Tes morts se collent ensemble en un seul géant qui se bat pour toi.", 'Plus tu as de serviteurs, plus il est gros.')]
 W, X0, GAP, STEP = 226, 40, 12, 137
 CX, CY, CW, CH = 1030, 168, 832, 468
@@ -63,6 +63,7 @@ def image(n):
     im = S[n // 120].copy(); im.paste(Image.open(f'{CLIPS}/{n:04}.jpg').resize((CW, CH), Image.LANCZOS), (CX, CY)); return im.tobytes()
 ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080', '-r', '30', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '19', '-movflags', '+faststart', OUT], stdin=subprocess.PIPE)
 with ThreadPoolExecutor(4) as ex:
-    for a in range(0, 720, 60):
-        for b in ex.map(image, range(a, a + 60)): ff.stdin.write(b)
+    L = list(range(720)) if SEULE is None else [SEULE * 120 + n for n in range(120)] * 3
+    for a in range(0, len(L), 60):
+        for b in ex.map(image, L[a:a + 60]): ff.stdin.write(b)
 ff.stdin.close(); ff.wait()

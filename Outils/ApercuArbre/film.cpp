@@ -10,28 +10,36 @@ namespace H = ArcHeroPose;
 namespace M = ArcMAnim;
 static const char* HeroFaces[] = { "neutre", "attaque", "touche", "mort", "content", "peur" };
 constexpr int Len = 120;
+// la boule de pâte : son orientation, dans le repère de three.js (x = -Y, y = Z, z = X)
+struct FQ { float X = 0, Y = 0, Z = 0, W = 1; FQ operator*(const FQ& B) const { return { W * B.X + X * B.W + Y * B.Z - Z * B.Y, W * B.Y - X * B.Z + Y * B.W + Z * B.X, W * B.Z + X * B.Y - Y * B.X + Z * B.W, W * B.W - X * B.X - Y * B.Y - Z * B.Z }; } FQ Inv() const { return { -X, -Y, -Z, W }; } };
+struct FBall { float X = -480, Y = 0, R = 0; FQ Q; } Ball;
+static void Turned(const FQ& Q, float Cx, float Cy, float Cz) { printf("\"q\":[%.4f,%.4f,%.4f,%.4f],\"c\":[%.3f,%.3f,%.3f],", Q.X, Q.Y, Q.Z, Q.W, -Cy * .01f, Cz * .01f, Cx * .01f); }
 static void Part(int i, float X, float Y, float Z, float A, float B, float C, float W, float Sx, float Sy, float Sz) { printf("%s[%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f]", i ? "," : "", X, Y, Z, A, B, C, W, Sx, Sy, Sz); }
-static void PutHero(const char* Model, const H::FResult& R, float X, float Y, float Z, float Yaw, float K)
+static void PutHero(const char* Model, const H::FResult& R, float X, float Y, float Z, float Yaw, float K, bool bIn = false)
 {
-	printf("{\"m\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"w\":%.1f,\"k\":%.3f,\"v\":%.3f,\"r\":0,\"f\":\"visage_%s\",\"p\":[", Model, X, Y, Z, Yaw, K, K, HeroFaces[R.Face]);
+	printf("{"); if (bIn) Turned(Ball.Q, Ball.X, Ball.Y, Ball.R);
+	printf("\"m\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"w\":%.1f,\"k\":%.3f,\"v\":%.3f,\"r\":0,\"f\":\"visage_%s\",\"p\":[", Model, X, Y, Z, Yaw, K, K, HeroFaces[R.Face]);
 	for (int i = 0; i < H::NumJoints; ++i) { const H::FPart& P = R.Parts[i]; Part(i, P.Loc.X, P.Loc.Y, P.Loc.Z, P.Rot.X, P.Rot.Y, P.Rot.Z, P.Rot.W, P.Scale.X, P.Scale.Y, P.Scale.Z); }
 	printf("]}");
 }
 struct FFoe
 {
-	M::FAnimator A; M::FInput In; float X, Y, Yaw; const char* Model; float Z = 0, K = 1, V = 1, Roll = 0, Vx = 0, Vy = 0, Vz = 0; bool bFly = false, bFlat = false; int Shock = 0;
+	M::FAnimator A; M::FInput In; float X, Y, Yaw; const char* Model; float Z = 0, K = 1, V = 1, Roll = 0, Vx = 0, Vy = 0, Vz = 0; bool bFly = false, bFlat = false, bStuck = false; int Shock = 0; FQ At, Dir;
 	FFoe(int Seed, float Px, float Py, float W, const char* Name = nullptr, M::EKind Kind = M::EKind::BanditRevolver) : X(Px), Y(Py), Yaw(W), Model(Name ? Name : Seed % 3 == 1 ? "bandit_fusil" : "bandit_revolver")
 	{
 		if (!Name && Seed % 3 == 1) Kind = M::EKind::BanditFusil;
 		 A.Init(Kind, Seed); In.Dt = 1 / 30.f; for (int i = 0; i < 40 + 7 * Seed; ++i) A.Update(In); }
+	void Stick() { bStuck = true; K = V = .84f; At = Ball.Q; const float Dx = -(Y - Ball.Y), Dz = X - Ball.X, L = std::max(1.f, std::hypot(Dx, Dz)); Dir = { Dx / L, .12f, Dz / L, 0 }; A.Hurt(1); }
 	void Fling(float Fx, float Fy, float Up = 900) { if (bFlat) return; const float Dx = X - Fx, Dy = Y - Fy, L = std::max(1.f, std::hypot(Dx, Dy)); Vx = Dx / L * 430; Vy = Dy / L * 430; Vz = Up; bFly = true; A.Hurt(1); }
 	void Put()
 	{
 		if (bFly) { X += Vx / 30; Y += Vy / 30; Z += Vz / 30; Vz -= 2100 / 30.f; Roll += 13 / 30.f; if (Z < 0) { Z = 0; bFly = false; bFlat = true; Roll = 0; } }
 		if (bFlat) V += (.16f - V) * .5f, K += (1.35f - K) * .5f;
+		FQ Q; if (bStuck) { Q = Ball.Q * At.Inv(); const FQ D = Q * Dir * Q.Inv(); X = Ball.X + D.Z * Ball.R; Y = Ball.Y - D.X * Ball.R; Z = Ball.R + D.Y * Ball.R; }
 		In.bShocked = Shock-- > 0; if (!bFlat) A.Update(In);
 		const M::FPose& P = A.GetPose();
-		printf(",{\"m\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"w\":%.1f,\"k\":%.3f,\"v\":%.3f,\"r\":%.3f,\"f\":\"%s\",\"p\":[", Model, X, Y, Z, Yaw, K, V * (bFlat ? 1 : K), Roll, bFly || bFlat ? "touche" : M::FaceName(P.Face));
+		printf(",{"); if (bStuck) Turned(Q, X, Y, Z);
+		printf("\"m\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"w\":%.1f,\"k\":%.3f,\"v\":%.3f,\"r\":%.3f,\"f\":\"%s\",\"p\":[", Model, X, Y, Z, Yaw, K, V * (bFlat ? 1 : K), Roll, bFly || bFlat || bStuck ? "touche" : M::FaceName(P.Face));
 		for (int i = 0; i < M::NbPieces; ++i) { const M::FPieceDelta& D = P.Pieces[i]; Part(i, D.X, D.Y, D.Z, D.QX, D.QY, D.QZ, D.QW, D.SX, D.SY, D.SZ); }
 		printf("]}");
 	}
@@ -46,12 +54,12 @@ int main()
 	for (int s = 0; s < 6; ++s)
 	{
 		H::FAnimator A; A.Reset(Who[s]); H::FInput In; In.MaxSpeed = 590; for (int i = 0; i < 40; ++i) A.Update(1 / 30.f, In);
-		std::vector<FFoe> F, Bones; float Hx = s < 2 ? -260.f : s == 4 ? 0.f : -380.f, Hz = 0, K = 1;
+		std::vector<FFoe> F, Bones; float Hx = s < 2 ? -260.f : s == 4 ? -480.f : -380.f, Hy = 0, Hz = 0, K = 1;
 		if (s == 0) { F.emplace_back(1, 240, -130, 180); F.emplace_back(2, 430, 110, 190); F.emplace_back(3, 620, -110, 175); }
 		if (s == 1) for (int i = 0; i < 6; ++i) F.emplace_back(i, 420 + 195 * std::cos(i * 1.047f), 215 * std::sin(i * 1.047f), 180);
 		if (s == 2) for (int i = 0; i < 8; ++i) F.emplace_back(i, -80 + 105 * i, (i % 2 ? 1 : -1) * (170 + 35 * (i % 3)), 180 + (i % 2 ? 50 : -50));
 		if (s == 3) for (int i = 0; i < 9; ++i) F.emplace_back(i, i < 5 ? 250 + 170 * std::cos(i * 1.257f) : 620 + 70 * (i % 2), i < 5 ? 190 * std::sin(i * 1.257f) : -210 + 140 * (i - 5), 180);
-		if (s == 4) for (int i = 0; i < 9; ++i) { const float W = i * .698f, D = i % 2 ? 330.f : 440.f; F.emplace_back(i, D * std::cos(W), D * std::sin(W), W * 57.3f + 180); }
+		if (s == 4) for (int i = 0; i < 7; ++i) { const float X = -230.f + 112 * i; F.emplace_back(i, X, 130 * std::sin((X + 480) * .0085f) + (i % 2 ? 62 : -62), 180); }
 		if (s == 5) { for (int i = 0; i < 6; ++i) F.emplace_back(i, 610 + 90 * (i % 2), -300 + 120 * i, 180); for (int i = 0; i < 5; ++i) Bones.emplace_back(i, 100 + 190 * std::cos(i * 1.257f), 230 * std::sin(i * 1.257f), 0, "squelette", M::EKind::Squelette); }
 		FFoe Giant(9, 130, 0, 0, "squelette", M::EKind::Squelette);
 		for (int f = 0; f < Len; ++f)
@@ -64,11 +72,18 @@ int main()
 			if (s == 3) { if (f == 8) A.Play("orage", .5f); for (int i = 0; i < 9; ++i) if (f == (i < 5 ? 25 : 70 + 5 * (i - 5))) F[i].Fling(250, 0, i < 5 ? 1050 : 760); }
 			if (s == 4)
 			{
-				if (f == 6) A.Play("cri", .3f);
-				K = 1 + 2.3f * Pop((f - 16) / 14.f) * (f >= 16);
-				Hz = 0; for (int q : { 46, 84 }) if (f >= q && f < q + 18) { const float U = (f - q) / 18.f; Hz = 4 * 260 * U * (1 - U); }
-				if (f == 46 || f == 84) A.Play("bond", .55f);
-				for (int i = 0; i < 9; ++i) if (f == (i % 2 ? 64 : 102)) { if (i % 3) F[i].Fling(0, 0, 1100); else F[i].bFlat = true; }
+				if (f == 4) A.Play("charge", .3f);
+				if (f == 12) Ball.R = 74;
+				if (f >= 12 && f < 86)
+				{
+					const float Ox = Ball.X, Oy = Ball.Y, Go = std::min(1.f, (f - 12) / 12.f) * 13.f;
+					Ball.X += Go; Ball.Y = 130 * std::sin((Ball.X + 480) * .0085f);
+					const float Dx = -(Ball.Y - Oy), Dz = Ball.X - Ox, L = std::max(.01f, std::hypot(Dx, Dz)), H2 = L / Ball.R * .5f;
+					Ball.Q = FQ{ Dz / L * std::sin(H2), 0, -Dx / L * std::sin(H2), std::cos(H2) } * Ball.Q;
+					for (FFoe& E : F) if (!E.bStuck && std::hypot(E.X - Ball.X, E.Y - Ball.Y) < Ball.R + 40) { E.Stick(); Ball.R += 7; }
+				}
+				if (f == 86) { for (FFoe& E : F) if (E.bStuck) { E.bStuck = false; E.Fling(Ball.X - 1, Ball.Y, 560 + 9 * E.Z); E.Vx *= .95f; E.Vy *= .95f; E.K = E.V = 1; } Ball.R = 0; Hx = Ball.X; Hy = Ball.Y; A.Play("cri", .1f); }
+				K = f < 12 ? 1 : f < 86 ? .95f : Pop((f - 84) / 8.f);
 			}
 			if (s == 5)
 			{
@@ -79,8 +94,9 @@ int main()
 				if (f > 58) Giant.X += 2.2f;
 				for (int i = 0; i < 6; ++i) if (f == (i < 3 ? 71 : 107)) F[i].Fling(Giant.X, 0, 1050);
 			}
-			printf("%s{\"s\":%d,\"i\":%d,\"a\":[", s || f ? "," : "", s, f);
-			PutHero(Name[s], A.Update(1 / 30.f, In), Hx, 0, Hz, 0, K);
+			const bool bIn = s == 4 && Ball.R > 0;
+			printf("%s{\"s\":%d,\"i\":%d,\"r\":%.1f,\"b\":[%.1f,%.1f],\"a\":[", s || f ? "," : "", s, f, Ball.R, Ball.X, Ball.Y);
+			PutHero(Name[s], A.Update(1 / 30.f, In), Hx, Hy, Hz, 0, K, bIn);
 			for (FFoe& E : F) E.Put();
 			if (s == 5) { if (f < 40) for (FFoe& B : Bones) B.Put(); if (f >= 34) Giant.Put(); }
 			printf("]}");

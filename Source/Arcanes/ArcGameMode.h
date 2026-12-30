@@ -230,6 +230,9 @@ private:
 	int32 VillageTo = 0;         // où mène le passage en cours
 	int32 VillageDoor = 0;       // bâtiment dont on vient de sortir, ou où l'on vient d'entrer
 	bool bVillageLeft = true;    // on s'est éloigné de cette porte : elle sert de nouveau
+	/** L'arrivée au village : les habitants se sauvent, la caméra passe sur eux. */
+	void StartVillageArrival();
+	double ArriveAt = 0.0; // quand cette scène commence ; 0 : déjà jouée
 	double SceneSeenAt = 0.0, SceneEnd = 0.0; // mise en scène d'un bâtiment : quand ils nous remarquent, quand on reprend la main
 	uint8 ScenesShown = 0;       // un bit par salle : la cinématique n'est montrée qu'une fois
 	double BeerAt = 0.0;         // la bière commandée se renverse à cette heure ; 0 : aucune

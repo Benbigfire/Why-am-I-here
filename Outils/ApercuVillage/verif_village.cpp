@@ -7,6 +7,7 @@
 #include "ArcBagarreCore.h"
 #include "ArcVillageView.h"
 #include "ArcTroupeCore.h"
+#include "ArcFuiteCore.h"
 #include "ArcCouchFrame.h"
 #include "ArcShopCore.h"
 #include <cstdio>
@@ -16,6 +17,7 @@
 #include <string>
 using namespace ArcMap;
 static int Bad = 0;
+static float FuiteMax = 0, FuiteFrom = 0;
 static void Check(bool bOk, int Seed, const char* What) { if (!bOk && ++Bad < 40) printf("FAUTE graine %d : %s\n", Seed, What); }
 
 static float Walk(const FMap& M, FNav& Nav, FPt P, FPt To, float R)
@@ -56,10 +58,23 @@ static void Json(const FMap& M, FPt H, bool bCalm)
 		int k = 0; for (const ArcTroupe::FPart* P : { &S.Body, &S.Head, &S.Left, &S.Right, &S.Hat, &S.FootL, &S.FootR }) printf("%s\"%s\":[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f]", k++ ? "," : "", P->Name, P->Pitch, P->Yaw, P->Roll, P->F, P->S, P->U);
 		printf("}]");
 	}
+	// la fuite des habitants : TEMPS, en secondes depuis le début de la scène d'arrivée
+	if (M.RoomAt(H.X, H.Y) == 0 && std::getenv("FUITE"))
+	{
+		const auto Runners = ArcFuite::Plan(M); const float T = Now; bool bFirst = M.Cast.empty();
+		for (const auto& R : Runners)
+		{
+			const ArcFuite::FWhere W = ArcFuite::Where(R, T); if (!W.bShown) continue;
+			const ArcTroupe::FShow S = ArcFuite::Show(R, W, T);
+			printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,0,0,%d,-1,{", bFirst ? "" : ",\n", R.Model, W.P.X, W.P.Y, S.Up, W.Yaw + S.Turn, S.Face); bFirst = false;
+			int k = 0; for (const ArcTroupe::FPart* P : { &S.Body, &S.Head, &S.Left, &S.Right, &S.Hat, &S.FootL, &S.FootR }) printf("%s\"%s\":[%.1f,%.1f,%.1f,%.1f,%.1f,%.1f]", k++ ? "," : "", P->Name, P->Pitch, P->Yaw, P->Roll, P->F, P->S, P->U);
+			printf("}]");
+		}
+	}
 	printf("],\n\"bricoles\":[");
 	{ int k = 0; for (const ArcBagarre::FSpot& B : ArcBagarre::Gather(M.Items, ArcVillage::Saloon)) printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.1f,%d]", k++ ? "," : "", ArcBagarre::Of(B.Kind).Model, B.P.X, B.P.Y, B.Z, B.Yaw, B.Lean, B.Tint); }
 	printf("],\n\"vide\":[%.0f,%.0f,%.0f],\n\"plans\":[", M.Emptied.X, M.Emptied.Y, M.Emptied.Yaw);
-	{ int k = 0; if (M.RoomAt(H.X, H.Y) > 0) for (const ArcVillage::FShot& S : ArcVillage::Shots(M, M.RoomAt(H.X, H.Y))) { printf("%s[%.2f", k++ ? "," : "", S.Time); for (const float* P : { S.From, S.To, S.LookFrom, S.LookTo }) printf(",%.0f,%.0f,%.0f", P[0], P[1], P[2]); printf(",%.0f,%.0f]", S.Fov0, S.Fov1); } }
+	{ int k = 0; for (const ArcVillage::FShot& S : M.RoomAt(H.X, H.Y) > 0 ? ArcVillage::Shots(M, M.RoomAt(H.X, H.Y)) : ArcFuite::Shots(M)) { printf("%s[%.2f", k++ ? "," : "", S.Time); for (const float* P : { S.From, S.To, S.LookFrom, S.LookTo }) printf(",%.0f,%.0f,%.0f", P[0], P[1], P[2]); printf(",%.0f,%.0f]", S.Fov0, S.Fov1); } }
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
 	printf("],\n\"spawns\":["); for (size_t i = 0; i < M.Spawns.size(); ++i) printf("%s[%.0f,%.0f]", i ? "," : "", M.Spawns[i].X, M.Spawns[i].Y);
@@ -120,6 +135,28 @@ int main(int C, char** V)
 		const FPt Shop = ArcShop::FindPlace(M);
 		Check(M.RoomAt(Shop.X, Shop.Y) == ArcVillage::Store && ArcShop::Fits(M, Shop), s, "pas de place pour le marchand");
 		if (s % 4) continue;
+		{	// la fuite : tout le monde trouve son chemin, personne ne traverse les héros, et la rue est vide à temps
+			const auto Runners = ArcFuite::Plan(M); float From = 0; int Cries = 0; float Last = 0;
+			Check(Runners.size() == 9, s, "fuite : un habitant ne trouve pas son chemin"); if (Runners.size() < 9) for (const auto& R : Runners) printf("   %s\n", R.Model);
+			for (const auto& R : Runners)
+			{
+				Cries += R.bCries; Last = std::max(Last, R.End()); From = std::min(From, R.Wait); if (R.Pace > 760) Check(false, s, "fuite : il court trop vite");
+				if (!R.bCries) for (float T = R.Wait; T < R.End(); T += 0.05f) { const auto W = ArcFuite::Where(R, T); if (std::hypot(W.P.X - M.Hero.X, W.P.Y - M.Hero.Y) < 190) { Check(false, s, "fuite : il passe à travers les héros"); break; } }
+			}
+			float Start = 0; bool bHit = false; // personne ne passe dans la caméra
+			for (const auto& Sh : ArcFuite::Shots(M))
+			{
+				for (float K = 0; K < 1; K += 0.02f) for (const auto& R : Runners)
+				{
+					const auto W = ArcFuite::Where(R, Start + K * Sh.Time);
+					bHit |= W.bShown && Sh.To[2] < 260 && std::hypot(W.P.X - Sh.From[0] - (Sh.To[0] - Sh.From[0]) * K, W.P.Y - Sh.From[1] - (Sh.To[1] - Sh.From[1]) * K) < 125;
+				}
+				Start += Sh.Time;
+			}
+			Check(!bHit, s, "fuite : quelqu'un traverse la camera");
+			Check(Cries == 1, s, "fuite : personne ne crie"); Check(Last < 19, s, "fuite : trop longue");
+			FuiteMax = std::max(FuiteMax, Last); FuiteFrom = std::min(FuiteFrom, From);
+		}
 		FNav Nav; Nav.Build(M); ArcVillage::FRng R(s + 1);
 		for (int k = 0; k < 24; ++k)
 		{

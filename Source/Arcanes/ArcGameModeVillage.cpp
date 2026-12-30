@@ -9,6 +9,7 @@
 #include "ArcCoffreFort.h"
 #include "ArcDynamite.h"
 #include "ArcElements.h"
+#include "ArcFuiteCore.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcJeuCore.h"
@@ -58,6 +59,29 @@ namespace
 		const ArcMap::FPt P = bInside ? ArcVillage::Threshold(M, Building) : M.Gates[Building - 1].Front;
 		return FVector(P.X, P.Y, 0.f);
 	}
+
+#if ARC_VILLAGE_CINE
+	/** Des plans du village à une scène de l'outil commun. */
+	FArcScene ToScene(const FString& Id, const std::vector<ArcVillage::FShot>& Views)
+	{
+		FArcScene Scene;
+		Scene.Id = FName(*Id);
+		const auto V = [](const float* P) { return FVector(P[0], P[1], P[2]); };
+		for (const ArcVillage::FShot& S : Views)
+		{
+			FArcShot& O = Scene.Shots.AddDefaulted_GetRef();
+			O.Time = S.Time;
+			O.From = V(S.From);
+			O.To = V(S.To);
+			O.LookFrom = V(S.LookFrom);
+			O.LookTo = V(S.LookTo);
+			O.FovFrom = S.Fov0;
+			O.FovTo = S.Fov1;
+			O.Glide = S.Glide;
+		}
+		return Scene;
+	}
+#endif
 }
 
 void AArcGameMode::GoToVillage()
@@ -87,7 +111,37 @@ void AArcGameMode::GoToVillage()
 	const ArcMap::FMap& M = AArcArena::Plan();
 	Vault = AArcCoffreFort::Spawn(W, FVector(M.Vault.P.X, M.Vault.P.Y, 0.f), M.Vault.Yaw);
 	FillVillage();
-	G->MulticastAnnounce(AArcArena::FloorName(G->Floor), TEXT("Le train part de la gare, au bout de la rue"), AArcArena::Theme(G->Floor).Flame);
+	ArriveAt = Arc::Now(this) + 0.7; // le temps que l'image arrive
+	G->VillageFlee = ArriveAt;
+}
+
+void AArcGameMode::StartVillageArrival()
+{
+	ArriveAt = 0.0;
+	TWeakObjectPtr<AArcGameMode> Me(this);
+	const auto Ready = [Me](bool bSkipped)
+	{
+		AArcGameState* State = Me.IsValid() ? Me->GS() : nullptr;
+		if (!State || !AArcArena::IsVillage() || State->VillageStep != ArcVillage::StepArrive) return;
+		Me->NextPhase = Arc::Now(Me.Get()) + 4.0; // un instant de calme, seuls dans la rue, avant l'embuscade
+		State->PhaseEnd = Me->NextPhase;
+		State->MulticastAnnounce(AArcArena::FloorName(State->Floor), TEXT("Le train part de la gare, au bout de la rue"), AArcArena::Theme(State->Floor).Flame);
+	};
+#if ARC_VILLAGE_CINE
+	const std::vector<ArcVillage::FShot> Views = ArcFuite::Shots(AArcArena::Plan());
+	FArcScene Scene = ToScene(TEXT("village_arrivee"), Views);
+	FArcSceneText& Line = Scene.Texts.AddDefaulted_GetRef();
+	Line.At = ArcFuite::CryAt + ArcFuite::CrySay;
+	Line.Time = 2.3f;
+	Line.Big = UTF8_TO_TCHAR(ArcFuite::Cry);
+	float Long = 0.f;
+	for (const ArcVillage::FShot& S : Views) Long += S.Time;
+	NextPhase = Arc::Now(this) + Long + 6.0; // ne sert que si la fin de la scène se perd
+	if (AArcGameState* G = GS()) G->PhaseEnd = 0.0;
+	AArcCine::Play(GetWorld(), Scene, Ready);
+#else
+	Ready(false);
+#endif
 }
 
 void AArcGameMode::FillVillage()
@@ -129,6 +183,11 @@ void AArcGameMode::UpdateVillage(float DeltaSeconds)
 	if (UpdateVillageScene()) return;
 	if (G->VillageStep == StepArrive)
 	{
+		if (ArriveAt > 0.0)
+		{
+			if (T >= ArriveAt) StartVillageArrival();
+			return;
+		}
 		if (T >= NextPhase) StartVillageFight();
 		return;
 	}
@@ -406,22 +465,7 @@ bool AArcGameMode::StartVillageScene()
 	SceneEnd = T + (bAgain ? 0.6 : double(Long));
 #if ARC_VILLAGE_CINE
 	if (bAgain || UArcMenu::IsTestRun()) return true;
-	FArcScene Scene;
-	Scene.Id = FName(*FString::Printf(TEXT("village_%d"), G->Room));
-	Scene.bFoesAct = false;
-	const auto V = [](const float* P) { return FVector(P[0], P[1], P[2]); };
-	for (const FShot& S : Views)
-	{
-		FArcShot& O = Scene.Shots.AddDefaulted_GetRef();
-		O.Time = S.Time;
-		O.From = V(S.From);
-		O.To = V(S.To);
-		O.LookFrom = V(S.LookFrom);
-		O.LookTo = V(S.LookTo);
-		O.FovFrom = S.Fov0;
-		O.FovTo = S.Fov1;
-		O.Glide = S.Glide;
-	}
+	const FArcScene Scene = ToScene(FString::Printf(TEXT("village_%d"), G->Room), Views);
 	TWeakObjectPtr<AArcGameMode> Me(this);
 	SceneEnd = T + Long + 4.0; // la fin vient de la cinématique ; ceci ne sert que si elle se perd
 	AArcCine::Play(GetWorld(), Scene, [Me](bool bSkipped) { if (Me.IsValid()) Me->SceneEnd = 0.0; }); // passée ou finie : on reprend la main tout de suite

@@ -388,6 +388,7 @@
 { TEXT("western_enseigne_pompes"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_enseigne_saloon"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_enseigne_sherif"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("western_entree"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_etabli"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_etagere"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
 { TEXT("western_etoile"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },

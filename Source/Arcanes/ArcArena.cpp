@@ -10,6 +10,7 @@
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
 #include "ArcTroupe.h"
+#include "ArcFuite.h"
 #include "ArcVillage.h"
 #include "ArcVillageCore.h"
 #include "ArcOuest.h"
@@ -639,6 +640,7 @@ void AArcArena::BeginPlay()
 	if (Th.Kind == 6) UArcVillage::Build(this, Seed); // posé en salle 0 : ShowRoom le cache avec la rue
 	if (Th.Kind == 6) UArcGens::Village(this);
 	if (Th.Kind == 6) UArcTroupe::Build(this);
+	if (Th.Kind == 6) UArcFuite::Build(this);
 	if (Th.Kind == 7)
 	{
 		UArcOuest::Build(this);
@@ -926,7 +928,7 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 	if (R.Kind == 6)
 	{
 		// Le village, juste avant : le même soir, un peu plus clair et plus doré
-		R.Name = TEXT("Le Village");
+		R.Name = UTF8_TO_TCHAR(ArcVillage::TownName);
 		R.Stone = FLinearColor(0.34f, 0.23f, 0.14f); R.Wall = FLinearColor(0.12f, 0.07f, 0.05f);
 		R.Moss = FLinearColor(0.3f, 0.2f, 0.12f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
 		R.Bone = FLinearColor(0.85f, 0.75f, 0.6f);

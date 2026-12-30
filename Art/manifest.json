@@ -8094,6 +8094,29 @@
    ]
   },
   {
+   "fichier": "decor/western_entree.glb",
+   "triangles_affiches": 3199,
+   "hauteur_totale_m": 8.75,
+   "objets": [
+    {
+     "nom": "corps",
+     "parent": null,
+     "pivot_parent_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "pivot_monde_m": [
+      -0.0,
+      0.0,
+      0.0
+     ],
+     "triangles": 3199,
+     "visible_au_depart": true
+    }
+   ]
+  },
+  {
    "fichier": "decor/western_etabli.glb",
    "triangles_affiches": 1500,
    "hauteur_totale_m": 2.2,

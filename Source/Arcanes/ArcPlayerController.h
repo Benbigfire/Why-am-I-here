@@ -107,15 +107,10 @@ private:
 	void MovePadCard(int32 Step);
 	/** Le sac à dos. Faux : pas de sac ici. */
 	bool ToggleBag();
-	/** Déplace la sélection du sac. Faux : il n'est pas ouvert. */
-	bool MoveBag(int32 Tabs, int32 Rows);
 	void OnBag();
 	void OnTable();
-	void OnBagUp() { MoveBag(0, -1); }
-	void OnBagDown() { MoveBag(0, 1); }
-	void OnBagLeft() { MoveBag(-1, 0); }
-	void OnPadLeft() { if (MoveBag(-1, 0)) return; IsMyMenuOpen() ? MovePadCard(-1) : TurnPadSheet(-1); }
-	void OnPadRight() { if (MoveBag(1, 0)) return; IsMyMenuOpen() ? MovePadCard(1) : TurnPadSheet(1); }
+	void OnPadLeft() { IsMyMenuOpen() ? MovePadCard(-1) : TurnPadSheet(-1); }
+	void OnPadRight() { IsMyMenuOpen() ? MovePadCard(1) : TurnPadSheet(1); }
 	void TurnPadSheet(int32 Step) { NotePad(); TurnSheet(Step); } // en pause, les touches affichées ne changeraient pas toutes seules
 	/** Fiche du personnage : ouvrir, tourner la page, fermer. */
 	void TurnSheet(int32 Step);

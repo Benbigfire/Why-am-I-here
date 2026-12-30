@@ -56,6 +56,8 @@ if PAGE:
         for o in m: numero(o, BLANC)
 on, X, Y, Z, e, tour_t = J['trou']
 if on: modele('entre_trou', (X, Y, Z), 90 - tour_t, e, doux=0); lampe(ici((X, Y, Z + 900)), ici((0, 0, 0)), 22000, 6., '#fff0d0')
+on, X, Y, Z, tour_p = J['pot']
+if on: modele('entre_pot', (X, Y, Z), -tour_p, doux=0)
 for X, Y, Z, rx, rz, *rgb in J['etoiles']: numero(boule(ici((X, Y, Z)), rx / 100, rien, seg=10), ETOILE)
 for X, Y, Z, rx, rz, *rgb in J['nuages']: boule(ici((X, Y, Z)), (rx / 100, rx / 100, rz / 100), mat(hexa(rgb), .95, .3), seg=28)
 for X, Y, Z, rx, rz, *rgb in J['boules']: boule(ici((X, Y, Z)), rx / 100, mat(hexa(rgb), .7, 1.2 if RIVIERE and moment != 'reve' else .25), seg=28)

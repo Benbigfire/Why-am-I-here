@@ -14,7 +14,7 @@ WAGONS = [(l[1], *map(float, l[2:])) for l in MES if l[0] == 'wagon']; RAMPES = 
 reset()
 m = D.materials.new('a'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; c = N.new('ShaderNodeVertexColor'); c.layer_name = 'Color'; b.inputs['Roughness'].default_value = .75
 L.new(c.outputs[0], b.inputs['Base Color']); L.new(c.outputs[0], b.inputs['Emission Color']); mu = N.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = 5; L.new(c.outputs[1], mu.inputs[0]); L.new(mu.outputs[0], b.inputs['Emission Strength'])
-CACHE = {}; PORTE = float(os.environ.get('PORTE', 0)); PORTE_SENS = 1
+CACHE = {}; PALE = {}; PORTE = float(os.environ.get('PORTE', 0)); PORTE_SENS = 1
 def charge(n):
     """un modèle en un seul maillage : sommets (loin, le long, haut), en mètres de modèle, posé comme sur la voie"""
     if n in CACHE: return CACHE[n]
@@ -26,10 +26,10 @@ def charge(n):
         if n == 'train_wagon_prison' and 'porte' in o.name and PORTE: # PORTE=1 : la petite porte ouverte
             q, t_ = math.radians(PORTE_SENS * 98 * PORTE), w[:3, 3]; v = (v - t_) @ np.array([[math.cos(q), math.sin(q), 0], [-math.sin(q), math.cos(q), 0], [0, 0, 1]]) + t_
         t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('vertices', t); lo = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', lo)
-        at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v)
+        at = me.color_attributes[0]; col = np.empty(len(at.data) * 4, 'f'); at.data.foreach_get('color', col); col = col.reshape(-1, 4); F.append(t + k); C.append(col[lo] if at.domain == 'CORNER' else col[t]); V.append(v); k += len(v); PALE.setdefault(n, []).append(np.full(len(C[-1]), o.name.startswith(('tete', 'visage', 'foulard')) or 'arme' in o.name))
     for o in set(D.objects) - a: D.objects.remove(o)
     v = np.concatenate(V); CACHE[n] = (np.stack([v[:, 0], -v[:, 1], v[:, 2]], 1), np.concatenate(F), np.concatenate(C)); return CACHE[n]
-FAT = {}
+FAT = {}; BANDIT = [float(x) for x in os.environ.get('BANDIT', '').split()] # BANDIT="revolver fusil dynamite lueur" : les nombres de AArcBandit::Readable
 def courbe(P):
     d = P[:, 1] - FOCUS; u = np.maximum(0, np.abs(d) - PLAT); lag = WAY / 16000 * np.clip(P[:, 0], -1500, 6000); return np.stack([P[:, 0] + .5 * WAY / 5200 * u * u, P[:, 1] - d * lag, P[:, 2]], 1)
 def le_long(y): # ArcTrain::AlongCurve
@@ -39,7 +39,9 @@ def le_long(y): # ArcTrain::AlongCurve
     return FOCUS + math.copysign(PLAT + u, v)
 def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, teint=None):
     """x, y, z en cm du jeu ; yaw comme dans le jeu (90 : comme sur la voie)"""
-    v, f, col = charge(n); col = col if teint is None else col * np.array([*teint, 1.]); a = math.radians(yaw - 90); p, r = map(math.radians, tilt); P = v * 100 * s
+    v, f, col = charge(n); col = col if teint is None else col * np.array([*teint, 1.])
+    if n.startswith('bandit') and BANDIT: k_ = BANDIT[('revolver', 'fusil', 'dynamite').index(n.split('_')[1])]; col = np.where(np.concatenate(PALE[n])[:, None], col, col * (k_, k_, k_, 1) + (0, 0, 0, BANDIT[3] / 5))
+    FAT.setdefault('n', []).append(n in ('guerrier', 'mage', 'clerc') or n.startswith('bandit')); a = math.radians(yaw - 90); p, r = map(math.radians, tilt); P = v * 100 * s
     ca, sa = math.cos(p), math.sin(p); P = np.stack([P[:, 0], P[:, 1] * ca - P[:, 2] * sa, P[:, 1] * sa + P[:, 2] * ca], 1); ca, sa = math.cos(r), math.sin(r); P = np.stack([P[:, 0] * ca + P[:, 2] * sa, P[:, 1], -P[:, 0] * sa + P[:, 2] * ca], 1)
     ca, sa = math.cos(a), math.sin(a); P = np.stack([P[:, 0] * ca - P[:, 1] * sa, P[:, 0] * sa + P[:, 1] * ca, P[:, 2]], 1)
     if rigide is not False:
@@ -134,4 +136,16 @@ for k_, l_ in enumerate(mc.loops): uv.data[k_].uv = (l_.vertex_index % 61 / 60, 
 mt = D.materials.new('ciel'); mt.use_nodes = True; nn, ll = mt.node_tree.nodes, mt.node_tree.links; nn.clear(); im = nn.new('ShaderNodeTexImage'); im.image = im_; em = nn.new('ShaderNodeEmission'); so = nn.new('ShaderNodeOutputMaterial'); ll.new(im.outputs[0], em.inputs[0]); ll.new(em.outputs[0], so.inputs[0]); mc.materials.append(mt); of = D.objects.new('ciel', mc); bpy.context.collection.objects.link(of)
 of.visible_shadow = of.visible_diffuse = of.visible_glossy = False
 brume = bpy.context.scene.world
-render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#7a74b8', ambs=.68)
+if 'BD' not in os.environ: render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#7a74b8', ambs=.68); sys.exit()
+# BD=exposition : l'image passe par le dessin du jeu (Art/source/encre.hlsl)
+at_ = D.objects['monde'].data.polygons; mi = np.concatenate([np.full(len(f) // 3 if f.ndim == 1 else len(f), g) for g, (f, _) in zip(FAT['n'], FAT['f'])]).astype('i')
+m2 = m.copy(); m2.pass_index = 1; D.objects['monde'].data.materials.append(m2); at_.foreach_set('material_index', mi); D.objects['monde'].data.update()
+sc = bpy.context.scene; vl = bpy.context.view_layer; vl.use_pass_z = vl.use_pass_normal = vl.use_pass_material_index = vl.use_pass_diffuse_color = True
+exr = sortie[:-4] + '.exr'
+def _exr():
+    st = sc.render.image_settings
+    if hasattr(st, 'media_type'): st.media_type = 'MULTI_LAYER_IMAGE'
+    st.file_format = 'OPEN_EXR_MULTILAYER'; st.color_depth = '32'; sc.render.filepath = exr
+W2 = W * 3 // 2
+render(sortie + '.brouillon.png', 32, 18, 1, amb='#7a74b8', ambs=.68, glare=False); os.remove(sortie + '.brouillon.png'); _exr(); sc.cycles.samples = SPP; sc.render.resolution_x, sc.render.resolution_y = W2, W2 * 9 // 16; bpy.ops.render.render(write_still=True)
+sys.path.insert(0, os.path.join(ICI, '..', 'ApercuBD')); import encre; encre.principal(exr, sortie, PITCH, float(os.environ['BD'])); os.remove(exr)

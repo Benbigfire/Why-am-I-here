@@ -1,6 +1,6 @@
-// Le sac à dos : Share à la manette (le petit bouton à gauche), I au clavier. Trois onglets : le journal des quêtes, ce que les gens ont dit,
-// et la fabrication. Seul et hors ligne ; le jeu est en pause tant qu'il est ouvert. Et, pendant le jeu, ce qui guide : le signe au-dessus de ceux qui
-// ont une quête, la flèche aux pieds du héros et la ligne sous la mini-carte. La flèche mène à la zone, puis s'efface.
+// Le carnet, ouvert par-dessus le tapis (ArcTable.h) : le journal des quêtes, et ce que les gens ont dit. Share à la manette (le petit bouton à gauche)
+// ou I au clavier ouvrent le tapis. Et, pendant le jeu, ce qui guide : le signe au-dessus de ceux qui ont une quête, la flèche aux pieds du héros et la
+// ligne sous la mini-carte. La flèche mène à la zone, puis s'efface.
 // Les quêtes sont dans ArcQuetes.h. Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
 #include "ArcArena.h"
@@ -12,6 +12,7 @@
 #include "ArcParole.h"
 #include "ArcPlayerController.h"
 #include "ArcQuetes.h"
+#include "ArcTable.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -20,11 +21,16 @@
 namespace
 {
 	const FLinearColor SacBone = FLinearColor::FromSRGBColor(FColor(0xF3, 0xE8, 0xCF));
-	const FLinearColor SacSoft = FLinearColor::FromSRGBColor(FColor(0xC9, 0xBC, 0xA6));
+	// le carnet : du papier, de l'encre
+	const FLinearColor SacPaper = FLinearColor::FromSRGBColor(FColor(0xF6, 0xEC, 0xD2));
+	const FLinearColor SacShade = FLinearColor::FromSRGBColor(FColor(0xE3, 0xD0, 0xA4));
+	const FLinearColor SacCover = FLinearColor::FromSRGBColor(FColor(0xB5, 0x4A, 0x36));
+	const FLinearColor SacBrown = FLinearColor::FromSRGBColor(FColor(0x6B, 0x52, 0x3C));
+	const FLinearColor SacRed = FLinearColor::FromSRGBColor(FColor(0xA8, 0x32, 0x20));
+	const FLinearColor SacGreen = FLinearColor::FromSRGBColor(FColor(0x3F, 0x73, 0x1E));
 	const FLinearColor SacGold = FLinearColor::FromSRGBColor(FColor(0xFF, 0xC9, 0x4A));
-	const FLinearColor SacLime = FLinearColor::FromSRGBColor(FColor(0xC3, 0xD6, 0x2F));
 	const FLinearColor SacInk(0.02f, 0.015f, 0.03f);
-	constexpr int32 SacTabs = 3;
+	constexpr int32 SacTabs = 2;
 	constexpr int32 SacRows = 9; // lignes visibles dans la liste
 
 	FString SacText(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
@@ -36,31 +42,34 @@ namespace
 
 bool AArcHUD::ToggleBag(AArcHero* H)
 {
-	if (Satchel.bOpen) { CloseBag(); return true; }
 	const AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
 	const UArcCouch* Couch = UArcCouch::Get(this);
 	if (!H || H->NeedsClassChoice() || !GM || !GM->IsSolo() || (Couch && Couch->IsActive())) return false;
 	if (H->IsDead() || H->IsChoosing() || bBigMap || ShouldShowScores()) return true; // pas maintenant, mais ce bouton reste celui du sac
 	CloseSheet(H);
+	if (UArcTable* Table = UArcTable::Get(this)) Table->Open(Cast<AArcPlayerController>(H->GetController()));
+	return true;
+}
+
+void AArcHUD::OpenBook(AArcHero* H)
+{
+	const AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
+	if (!H || !GM || Satchel.bOpen) return;
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Load();
 	Satchel.bOpen = true;
 	Satchel.Slide = 0.f;
 	Satchel.Row = Satchel.First = 0;
-	Satchel.Owner = H;
 	Satchel.Heard.Reset();
 	if (UArcParole* Talk = UArcParole::Get(this)) for (const ArcParole::FSpeaker& S : Talk->GetBook().Speakers)
 	{
 		for (const ArcParole::FTalk& T : S.Talks) if (!T.bAlways && GM->HasHeard(FName(*SacText(ArcParole::KeyOf(S, T))))) { Satchel.Heard.Add(SacText(S.Id)); break; }
 	}
-	H->ServerSetReading(true);
-	return true;
 }
 
 bool AArcHUD::CloseBag()
 {
 	if (!Satchel.bOpen) return false;
 	Satchel.bOpen = false;
-	if (AArcHero* H = Satchel.Owner.Get()) H->ServerSetReading(false);
 	return true;
 }
 
@@ -87,12 +96,6 @@ TArray<FString> AArcHUD::BagRows(TArray<FName>& OutIds) const
 			OutIds.Add(FName(*Id));
 		}
 	}
-	else if (Satchel.Tab == 2 && UArcQuetes::Craft().List)
-	{
-		int32 Held = INDEX_NONE;
-		Out = UArcQuetes::Craft().List(this, Held);
-		for (int32 i = 0; i < Out.Num(); ++i) OutIds.Add(i == Held ? FName(TEXT("en_main")) : FName(NAME_None));
-	}
 	return Out;
 }
 
@@ -112,14 +115,6 @@ void AArcHUD::MoveBag(int32 Tabs, int32 Rows)
 void AArcHUD::UseBag()
 {
 	if (!Satchel.bOpen) return;
-	if (Satchel.Tab == 2)
-	{
-		AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
-		if (!UArcQuetes::Craft().Open || !PC) return;
-		CloseBag();
-		UArcQuetes::Craft().Open(PC);
-		return;
-	}
 	TArray<FName> Ids;
 	BagRows(Ids);
 	UArcQuetes* Quests = UArcQuetes::Get(this);
@@ -137,37 +132,42 @@ void AArcHUD::ClickBag()
 }
 
 // ------------------------------------------------------------------------------------------------
-// Le sac ouvert
+// Le carnet ouvert
 // ------------------------------------------------------------------------------------------------
 
-void AArcHUD::DrawBag(AArcHero* H, bool bChoosing)
+void AArcHUD::DrawBag(bool bPad)
 {
 	if (!Satchel.bOpen) return;
-	if (!H || Satchel.Owner.Get() != H || H->IsDead() || bChoosing || bBigMap || ShouldShowScores()) { CloseBag(); return; } // un sac qu'on ne voit pas ne retient pas le jeu
 	Satchel.Slide = FMath::FInterpTo(Satchel.Slide, 1.f, float(FApp::GetDeltaTime()), 16.f); // au temps réel : le jeu est en pause
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
-	const bool bPad = PC && PC->IsUsingGamepad();
 	float Mx = -1.f, My = -1.f;
 	if (PlayerOwner && !bPad) PlayerOwner->GetMousePosition(Mx, My);
 	const auto Over = [&](float X, float Y, float W, float Ht) { return Mx >= X && Mx <= X + W && My >= Y && My <= Y + Ht; };
 	Satchel.OverTab = Satchel.OverRow = INDEX_NONE;
 	Satchel.bOverUse = Satchel.bOverOut = false;
+	// à plat, avec un trait noir autour, comme le tapis
+	const auto Sheet = [&](float X, float Y, float W, float Ht, const FLinearColor& C, float Line)
+	{
+		DrawRect(SacInk, X - Line * U, Y - Line * U, W + 2.f * Line * U, Ht + 2.f * Line * U);
+		DrawRect(C, X, Y, W, Ht);
+	};
 
 	const float W = FMath::Min(1180.f * U, Canvas->ClipX - 40.f * U), Ht = 760.f * U;
 	const float X = (Canvas->ClipX - W) * 0.5f, Y = (Canvas->ClipY - Ht) * 0.5f + (1.f - Satchel.Slide) * 60.f * U;
-	Piece(TEXT("choix_bord"), X - 6.f * U, Y - 6.f * U, W + 12.f * U, Ht + 12.f * U, H->GetPlayerColor());
-	Piece(TEXT("texte"), X, Y, W, Ht);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * Satchel.Slide), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY); // le tapis reste derrière
+	Sheet(X - 14.f * U, Y - 14.f * U, W + 28.f * U, Ht + 28.f * U, SacCover, 5.f);
+	Sheet(X, Y, W, Ht, SacPaper, 3.f);
 
 	// ----- Les onglets -----
-	static const TCHAR* const Names[SacTabs] = { TEXT("Journal"), TEXT("Paroles"), TEXT("Fabrication") };
-	const float Tw = 240.f * U, Th = 54.f * U, Ty = Y + 22.f * U, Tx = X + (W - SacTabs * Tw - (SacTabs - 1) * 12.f * U) * 0.5f;
+	static const TCHAR* const Names[SacTabs] = { TEXT("Journal"), TEXT("Paroles") };
+	const float Tw = 240.f * U, Th = 54.f * U, Ty = Y + 22.f * U, Tx = X + (W - SacTabs * Tw - (SacTabs - 1) * 16.f * U) * 0.5f;
 	for (int32 i = 0; i < SacTabs; ++i)
 	{
-		const float At = Tx + i * (Tw + 12.f * U);
+		const float At = Tx + i * (Tw + 16.f * U);
 		const bool bOn = i == Satchel.Tab, bHover = Over(At, Ty, Tw, Th);
 		if (bHover) Satchel.OverTab = i;
-		Piece(TEXT("plaque"), At, Ty, Tw, Th, bOn ? SacGold : bHover ? FLinearColor(0.8f, 0.8f, 0.8f) : FLinearColor(0.45f, 0.45f, 0.45f));
-		Say(Names[i], At + Tw * 0.5f, Ty + Th * 0.5f, 27.f * U, bOn ? SacBone : SacSoft, 0.5f, true, Tw - 24.f * U);
+		Sheet(At, Ty, Tw, Th, bOn ? SacGold : bHover ? SacShade : SacPaper, 3.f);
+		Say(Names[i], At + Tw * 0.5f, Ty + Th * 0.5f, 28.f * U, SacInk, 0.5f, false, Tw - 24.f * U);
 	}
 
 	// ----- La liste -----
@@ -182,31 +182,24 @@ void AArcHUD::DrawBag(AArcHero* H, bool bChoosing)
 		const float Ry = Top + (i - Satchel.First) * Step;
 		const bool bOn = i == Satchel.Row, bHover = Over(Lx, Ry, Lw, Step - 8.f * U);
 		if (bHover) Satchel.OverRow = i;
-		if (bOn || bHover) Piece(TEXT("plaque"), Lx, Ry, Lw, Step - 8.f * U, bOn ? FLinearColor::White : FLinearColor(0.5f, 0.5f, 0.5f));
+		if (bOn) Sheet(Lx, Ry, Lw, Step - 8.f * U, SacShade, 3.f);
+		else if (bHover) DrawRect(SacShade, Lx, Ry, Lw, Step - 8.f * U);
 		const std::string Id(TCHAR_TO_UTF8(*Ids[i].ToString().ToLower()));
 		const bool bDone = Satchel.Tab == 0 && Quests && Quests->GetBoard().IsDone(Id);
 		const ArcQuete::FQuest* Followed = Satchel.Tab == 0 && Quests ? Quests->GetFollowed() : nullptr;
-		const bool bLit = (Followed && Followed->Id == Id) || Ids[i] == TEXT("en_main");
+		const bool bLit = Followed && Followed->Id == Id;
 		const float Dot = 18.f * U;
-		if (Satchel.Tab != 1) Piece(TEXT("bille"), Lx + 16.f * U, Ry + (Step - 8.f * U - Dot) * 0.5f, Dot, Dot, bLit ? SacGold : bDone ? SacLime : FLinearColor(0.25f, 0.22f, 0.3f));
-		Say(Rows[i], Lx + (Satchel.Tab != 1 ? 46.f : 20.f) * U, Ry + (Step - 8.f * U) * 0.5f, 25.f * U, bDone && !bOn ? SacSoft : SacBone, 0.f, false, Lw - 64.f * U);
+		if (Satchel.Tab != 1) Piece(TEXT("bille"), Lx + 16.f * U, Ry + (Step - 8.f * U - Dot) * 0.5f, Dot, Dot, bLit ? SacRed : bDone ? SacGreen : SacBrown);
+		Say(Rows[i], Lx + (Satchel.Tab != 1 ? 46.f : 20.f) * U, Ry + (Step - 8.f * U) * 0.5f, 25.f * U, bDone && !bOn ? SacBrown : SacInk, 0.f, false, Lw - 64.f * U);
 	}
-	if (Rows.Num() > SacRows) Say(FString::Printf(TEXT("%d / %d"), Satchel.Row + 1, Rows.Num()), Lx + Lw * 0.5f, Bottom + 2.f * U, 18.f * U, SacSoft, 0.5f, false, 0.f, true);
+	if (Rows.Num() > SacRows) Say(FString::Printf(TEXT("%d / %d"), Satchel.Row + 1, Rows.Num()), Lx + Lw * 0.5f, Bottom + 2.f * U, 18.f * U, SacBrown, 0.5f, false, 0.f, true);
 
 	// ----- Le détail -----
 	const float Dx = Lx + Lw + 34.f * U, Dw = X + W - 34.f * U - Dx;
-	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.12f), Dx - 18.f * U, Top, 2.f * U, Bottom - Top);
+	DrawRect(FLinearColor(SacInk.R, SacInk.G, SacInk.B, 0.35f), Dx - 18.f * U, Top, 2.f * U, Bottom - Top);
 	FString Action;
 	if (Satchel.Tab == 0) Action = DrawBagQuest(Ids.IsValidIndex(Satchel.Row) ? Ids[Satchel.Row] : FName(NAME_None), Dx, Top, Dw, Bottom);
 	else if (Satchel.Tab == 1) DrawBagWords(Ids.IsValidIndex(Satchel.Row) ? Ids[Satchel.Row] : FName(NAME_None), Dx, Top, Dw, Bottom);
-	else
-	{
-		const bool bTable = bool(UArcQuetes::Craft().Open);
-		Say(TEXT("Table de fabrication"), Dx, Top + 20.f * U, 32.f * U, SacBone, 0.f, true, Dw);
-		Paragraph(bTable ? TEXT("Façonne ton arme dans la pâte. Le jeu reconnaît sa forme : plus elle ressemble à une épée, plus elle se bat comme une épée.")
-			: TEXT("Il n'y a rien ici pour le moment. Tes armes et tes outils en pâte se fabriqueront à cette page."), Dx, Top + 62.f * U, Dw, 24.f * U, SacSoft, 6, 0.f);
-		if (bTable) Action = TEXT("Ouvrir la table");
-	}
 
 	// ----- Les boutons -----
 	const float By = Y + Ht - 36.f * U;
@@ -214,15 +207,15 @@ void AArcHUD::DrawBag(AArcHero* H, bool bChoosing)
 	if (!Action.IsEmpty())
 	{
 		Key(bPad ? ArcPad::Key(PC, TEXT("A")) : FString(TEXT("Espace")), Bx + (bPad ? 20.f : 34.f) * U, By, 0.85f);
-		const float Aw = Say(Action, Bx + (bPad ? 50.f : 78.f) * U, By, 24.f * U, SacGold, 0.f, false, Dw * 0.6f).X + 78.f * U;
+		const float Aw = Say(Action, Bx + (bPad ? 50.f : 78.f) * U, By, 24.f * U, SacRed, 0.f, false, Dw * 0.6f).X + 78.f * U;
 		Satchel.bOverUse = Over(Bx, By - 24.f * U, Aw, 48.f * U);
 		Bx += Aw;
 	}
 	const float Ox = X + W - 34.f * U;
-	const float Ow = Say(TEXT("Fermer"), Ox, By, 24.f * U, SacSoft, 1.f).X;
+	const float Ow = Say(TEXT("Fermer"), Ox, By, 24.f * U, SacBrown, 1.f).X;
 	Key(bPad ? ArcPad::Key(PC, TEXT("B")) : FString(TEXT("Échap")), Ox - Ow - (bPad ? 30.f : 44.f) * U, By, 0.85f);
 	Satchel.bOverOut = Over(Ox - Ow - 90.f * U, By - 24.f * U, Ow + 90.f * U, 48.f * U);
-	Say(bPad ? TEXT("Gauche et droite : changer de page") : TEXT("Flèches ou souris"), Lx, By, 19.f * U, SacSoft, 0.f, false, Lw, true);
+	Say(bPad ? TEXT("Gauche et droite : changer de page") : TEXT("Flèches ou souris"), Lx, By, 19.f * U, SacBrown, 0.f, false, Lw, true);
 }
 
 FString AArcHUD::DrawBagQuest(FName Id, float X, float Y, float W, float Bottom)
@@ -231,49 +224,49 @@ FString AArcHUD::DrawBagQuest(FName Id, float X, float Y, float W, float Bottom)
 	const ArcQuete::FQuest* Q = Quests && !Id.IsNone() ? Quests->GetBook().Find(std::string(TCHAR_TO_UTF8(*Id.ToString().ToLower()))) : nullptr;
 	if (!Q)
 	{
-		Say(TEXT("Aucune quête pour le moment"), X, Y + 20.f * U, 32.f * U, SacBone, 0.f, true, W);
-		Paragraph(TEXT("Parle aux gens que tu croises. Un point d'exclamation au-dessus de quelqu'un veut dire qu'il a quelque chose à te demander."), X, Y + 62.f * U, W, 24.f * U, SacSoft, 5, 0.f);
+		Say(TEXT("Aucune quête pour le moment"), X, Y + 20.f * U, 32.f * U, SacInk, 0.f, false, W);
+		Paragraph(TEXT("Parle aux gens que tu croises. Un point d'exclamation au-dessus de quelqu'un veut dire qu'il a quelque chose à te demander."), X, Y + 62.f * U, W, 24.f * U, SacBrown, 5, 0.f);
 		return FString();
 	}
 	const bool bDone = Quests->GetBoard().IsDone(Q->Id);
-	Say(SacText(Q->Title), X, Y + 20.f * U, 34.f * U, SacBone, 0.f, true, W);
+	Say(SacText(Q->Title), X, Y + 20.f * U, 34.f * U, SacInk, 0.f, false, W);
 	const FString Giver = Quests->NameOf(FName(*SacText(Q->Giver)));
-	Say((Giver.IsEmpty() ? FString() : TEXT("Demandé par : ") + Giver), X, Y + 56.f * U, 21.f * U, SacSoft, 0.f, false, W, true);
+	Say((Giver.IsEmpty() ? FString() : TEXT("Demandé par : ") + Giver), X, Y + 56.f * U, 21.f * U, SacBrown, 0.f, false, W, true);
 	Y += 100.f * U;
 
 	if (bDone)
 	{
-		Say(TEXT("Terminée"), X, Y, 27.f * U, SacLime, 0.f, false, W);
+		Say(TEXT("Terminée"), X, Y, 27.f * U, SacGreen, 0.f, false, W);
 		Y += 40.f * U;
 	}
 	else
 	{
-		Y = Paragraph(Quests->TaskOf(*Q), X, Y, W, 28.f * U, SacGold, 3, 0.f) + 6.f * U;
+		Y = Paragraph(Quests->TaskOf(*Q), X, Y, W, 28.f * U, SacRed, 3, 0.f) + 6.f * U;
 		const TArray<FString> Ways = Quests->WaysOf(*Q);
 		for (int32 i = 0; i < Ways.Num(); ++i)
 		{
 			// une seule façon : elle répète souvent la phrase de l'étape, mais donne le lieu
-			Piece(TEXT("bille"), X + 4.f * U, Y - 7.f * U, 14.f * U, 14.f * U, SacSoft);
-			Y = Paragraph(i > 0 ? TEXT("Ou bien : ") + Ways[i] : Ways[i], X + 30.f * U, Y, W - 30.f * U, 23.f * U, SacBone, 2, 0.f) + 4.f * U;
+			Piece(TEXT("bille"), X + 4.f * U, Y - 7.f * U, 14.f * U, 14.f * U, SacBrown);
+			Y = Paragraph(i > 0 ? TEXT("Ou bien : ") + Ways[i] : Ways[i], X + 30.f * U, Y, W - 30.f * U, 23.f * U, SacInk, 2, 0.f) + 4.f * U;
 		}
 		Y += 10.f * U;
 	}
 	const FString Gift = Quests->RewardOf(*Q);
 	if (!Gift.IsEmpty())
 	{
-		Say((bDone ? TEXT("Reçu : ") : TEXT("Récompense : ")) + Gift, X, Y, 22.f * U, SacSoft, 0.f, false, W, true);
+		Say((bDone ? TEXT("Reçu : ") : TEXT("Récompense : ")) + Gift, X, Y, 22.f * U, SacBrown, 0.f, false, W, true);
 		Y += 44.f * U;
 	}
 
 	// ce qui a été dit, pour se le rappeler
 	if (const ArcParole::FTalk* T = Q->Talk("proposer"))
 	{
-		if (!Giver.IsEmpty()) Say(Giver + TEXT(" :"), X, Y, 23.f * U, SacGold, 0.f, false, W);
+		if (!Giver.IsEmpty()) Say(Giver + TEXT(" :"), X, Y, 23.f * U, SacRed, 0.f, false, W);
 		Y += 34.f * U;
 		for (const std::string& L : T->Lines)
 		{
 			if (Y > Bottom - 60.f * U) break;
-			Y = Paragraph(TEXT("« ") + SacText(L) + TEXT(" »"), X, Y, W, 23.f * U, SacBone, 3, 0.f) + 6.f * U;
+			Y = Paragraph(TEXT("« ") + SacText(L) + TEXT(" »"), X, Y, W, 23.f * U, SacInk, 3, 0.f) + 6.f * U;
 		}
 	}
 	if (bDone) return FString();
@@ -287,11 +280,11 @@ void AArcHUD::DrawBagWords(FName Id, float X, float Y, float W, float Bottom)
 	const ArcParole::FSpeaker* S = Talk && !Id.IsNone() ? Talk->GetBook().Find(std::string(TCHAR_TO_UTF8(*Id.ToString().ToLower()))) : nullptr;
 	if (!S || !GM)
 	{
-		Say(TEXT("Personne ne t'a encore rien dit"), X, Y + 20.f * U, 32.f * U, SacBone, 0.f, true, W);
-		Paragraph(TEXT("Ce que les gens te racontent est gardé ici."), X, Y + 62.f * U, W, 24.f * U, SacSoft, 3, 0.f);
+		Say(TEXT("Personne ne t'a encore rien dit"), X, Y + 20.f * U, 32.f * U, SacInk, 0.f, false, W);
+		Paragraph(TEXT("Ce que les gens te racontent est gardé ici."), X, Y + 62.f * U, W, 24.f * U, SacBrown, 3, 0.f);
 		return;
 	}
-	Say(SacText(S->Name), X, Y + 20.f * U, 34.f * U, SacBone, 0.f, true, W);
+	Say(SacText(S->Name), X, Y + 20.f * U, 34.f * U, SacInk, 0.f, false, W);
 	Y += 72.f * U;
 	for (size_t t = S->Talks.size(); t-- > 0;) // la dernière d'abord
 	{
@@ -300,7 +293,7 @@ void AArcHUD::DrawBagWords(FName Id, float X, float Y, float W, float Bottom)
 		for (const std::string& L : T.Lines)
 		{
 			if (Y > Bottom - 60.f * U) return;
-			Y = Paragraph(TEXT("« ") + SacText(L) + TEXT(" »"), X, Y, W, 24.f * U, SacBone, 3, 0.f) + 6.f * U;
+			Y = Paragraph(TEXT("« ") + SacText(L) + TEXT(" »"), X, Y, W, 24.f * U, SacInk, 3, 0.f) + 6.f * U;
 		}
 		Y += 18.f * U;
 	}

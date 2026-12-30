@@ -27,3 +27,4 @@ Cinq images qui se répètent (`Art/fond/T_Fond_*.png`), superposées, chacune �
     PORTE=1 python3 voyage.py …                                       # la petite porte du wagon-prison ouverte
 Dans Unreal : `Art/importer_fonds.py` (matières `M_Fond` et `M_Ciel`, et les cinq images), puis les dalles `desert_*` à réimporter. `arc.TrainFlou 0` enlève le flou de vitesse.
 Le ciel et son gros soleil se calculent d'après la direction du regard : couleurs dans `Art/source/ciel.py`, place du soleil dans `ArcTrain::SunSide`, `SunUp`, `SunSize`. voyage.py s'en sert aussi.
+Avec le trait et les tons du jeu : `BD=.35` (exposition, à peu près celle du jeu ; demande OpenEXR). `BANDIT="2.4 2.9 1.5 .4"` : manteaux éclaircis comme `AArcBandit::Lighten` (revolver, fusil, dynamite, lueur).

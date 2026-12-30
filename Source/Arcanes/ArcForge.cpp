@@ -16,6 +16,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
+#include <algorithm>
 
 static TAutoConsoleVariable<int32> CVarArcForgeCouleurs(TEXT("arc.ForgeCouleurs"), 1,
 	TEXT("Armes fabriquées : 1 = compense la conversion sRGB faite en construisant le maillage, 0 = non. À changer si leurs couleurs sont trop pâles ou trop sombres, puis refaire l'arme."));
@@ -41,11 +42,12 @@ namespace
 	bool ForgeClean(ArcTable::FWeapon& W)
 	{
 		using namespace ArcTable;
-		if (W.Form < 0 || W.Form >= NumForms || W.Ps.empty() || W.Ps.size() > 13 || (W.Ps[0].K != Manche && W.Ps[0].K != Paume)) return false;
+		if (W.Form < 0 || W.Form >= NumForms || W.Ps.empty() || W.Ps.size() > MostPieces || (W.Ps[0].K != Manche && W.Ps[0].K != Paume)) return false;
 		for (size_t i = 0; i < W.Ps.size(); ++i)
 		{
 			FPiece& P = W.Ps[i];
-			if (i > 0 && (P.K < Boudin || P.K > Croissant)) return false;
+			if (i > 0 && P.K == Trait) { if (!Rebuild(P)) return false; }
+			else if (i > 0 && (P.K < Boudin || P.K > Croissant)) return false;
 			if (!FMath::IsFinite(P.X) || !FMath::IsFinite(P.Y) || !FMath::IsFinite(P.R)) return false;
 			P.T = FMath::Min<uint8>(P.T, 2);
 			P.C = FMath::Min<uint8>(P.C, NumClay - 1);
@@ -123,6 +125,17 @@ int32 UArcForge::Put(int32 Index, const ArcTable::FWeapon& W)
 	return Index;
 }
 
+void UArcForge::Refill(const std::vector<ArcTable::FTable::FKept>& All, int32 Hand)
+{
+	const bool bSame = Hand == Held && int32(All.size()) == Made.Num() && std::none_of(All.begin(), All.end(), [](const ArcTable::FTable::FKept& K) { return K.bNew; });
+	if (bSame) return;
+	Made.Reset();
+	for (const ArcTable::FTable::FKept& K : All) if (Made.Num() < Most) Made.Add(K.W);
+	Held = Made.IsValidIndex(Hand) ? Hand : INDEX_NONE;
+	Changed();
+	for (const ArcTable::FTable::FKept& K : All) if (K.bNew) OnMade.Broadcast(FName(ANSI_TO_TCHAR(ArcTable::FormId(K.W.Form))));
+}
+
 bool UArcForge::PutExample(FName Form)
 {
 	ArcTable::FWeapon W;
@@ -145,6 +158,8 @@ void UArcForge::StoreTo(FArcSavedRun& Run) const
 			FArcForgedPiece& S = F.Pieces.AddDefaulted_GetRef();
 			S.Kind = P.K; S.Size = P.T; S.Color = P.C;
 			S.X = float(P.X); S.Y = float(P.Y); S.R = float(P.R);
+			S.bFull = P.bFull;
+			for (const std::array<double, 2>& V : P.Pts) S.Points.Add(FVector2f(float(V[0]), float(V[1])));
 		}
 	}
 	Run.ForgedInHand = Held;
@@ -164,6 +179,8 @@ void UArcForge::RestoreFrom(const FArcSavedRun& Run)
 			ArcTable::FPiece P;
 			P.K = S.Kind; P.T = S.Size; P.C = S.Color;
 			P.X = S.X; P.Y = S.Y; P.R = S.R;
+			P.bFull = S.bFull;
+			for (const FVector2f& V : S.Points) P.Pts.push_back({ double(V.X), double(V.Y) });
 			W.Ps.push_back(P);
 		}
 		if (!ForgeClean(W)) continue;
@@ -330,7 +347,11 @@ UStaticMesh* UArcForge::BuildMesh(UObject* Outer, const ArcTable::FMesh& M, bool
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer, NAME_None, RF_Transient);
 	Mesh->NeverStream = true;
-	Mesh->GetStaticMaterials().Add(FStaticMaterial(UArcModel::Clay(), TEXT("Argile"), TEXT("Argile")));
+	FStaticMaterial Slot(UArcModel::Clay(), TEXT("Argile"));
+#if WITH_EDITORONLY_DATA
+	Slot.ImportedMaterialSlotName = TEXT("Argile"); // n'existe pas dans le jeu empaquete
+#endif
+	Mesh->GetStaticMaterials().Add(Slot);
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bFastBuild = true;
 	Params.bBuildSimpleCollision = false;
@@ -354,7 +375,7 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 	const bool bFists = W.Form == ArcTable::Poings;
 	if (SkinOf != Serial || !Skin)
 	{
-		const ArcTable::FMesh Mesh = ArcTable::Melt(W.Ps, 0.085);
+		const ArcTable::FMesh Mesh = ArcTable::Finish(W, 0.085);
 		Skin = BuildMesh(this, Mesh);
 		SkinLeft = bFists ? BuildMesh(this, Mesh, true) : nullptr;
 		SkinScale = float(ArcTable::Fit(Mesh, W.Form));
@@ -375,10 +396,12 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 	if (W.Form == ArcTable::Marteau || W.Form == ArcTable::Pioche || W.Form == ArcTable::Arc)
 	{
 		double Lean = 0;
-		for (size_t i = 1; i < W.Ps.size(); ++i) Lean += W.Ps[i].X * (0.5 + ArcTable::Cost(W.Ps[i]));
+		const ArcTable::FPieces Ps = ArcTable::Grip(W.Ps, W.Form);
+		for (size_t i = 1; i < Ps.size(); ++i) Lean += Ps[i].X * (0.5 + ArcTable::Balls(Ps[i]));
 		Turn = Lean < -0.05 ? -90.f : 90.f;
 	}
-	const auto Add = [&](const TCHAR* Arm, UStaticMesh* Mesh)
+	// Les gros poings, eux, se couchent vers l'avant, un peu écartés : debout, ils cachaient son visage. Sa droite est du côté de -X.
+	const auto Add = [&](const TCHAR* Arm, UStaticMesh* Mesh, float Side)
 	{
 		UStaticMeshComponent* Under = Mesh ? Model.Piece(Arm) : nullptr;
 		if (!Under) return;
@@ -389,13 +412,13 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 		P->SetCanEverAffectNavigation(false);
 		P->SetReceivesDecals(false);
 		P->SetupAttachment(Under);
-		P->SetRelativeRotation(FRotator(0.f, Turn, 0.f));
+		P->SetRelativeRotation(bFists ? FRotator(0.f, 22.f * Side, 82.f) : FRotator(0.f, Turn, 0.f));
 		P->SetRelativeScale3D(FVector(SkinScale));
 		P->SetMaterial(0, OutMID);
 		P->RegisterComponent();
 		Out.Add(P);
 	};
-	Add(TEXT("bras_d"), Skin); // l'articulation du bras est au milieu de la main
-	if (bFists) Add(TEXT("bras_g"), SkinLeft);
+	Add(TEXT("bras_d"), Skin, 1.f); // l'articulation du bras est au milieu de la main
+	if (bFists) Add(TEXT("bras_g"), SkinLeft, -1.f);
 	return Out;
 }

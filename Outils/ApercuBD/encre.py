@@ -39,8 +39,8 @@ def principal(entree, sortie, pente, expo=1., **regl):
         for k, c in p.channels.items(): d[k.split('ViewLayer.')[-1]] = c.pixels.astype('f4')
     if retouche: retouche(d)   # d'autres matières du jeu, peintes sur l'image de Blender (ApercuEntremonde/image.py)
     un = lambda a: a[..., :1] if a.ndim == 3 else a[..., None]
-    tr = np.clip(un(d.get('trace.X', d.get('trace'))), 0, 1); C = d['Combined'][..., :3] * expo * (1 - dose * tr); A = d['Diffuse Color'][..., :3] * (1 - dose * tr); D = np.minimum(un(d['Depth.Z']) * 100, 1e7); N = np.stack([d['Normal.' + q] for q in 'XYZ'], -1)
-    H, W = D.shape[:2]; S = .5 + .15 * (un(d['Object Index.X']) > .5) + .05 * (tr > .02)
+    tr = d.get('trace.X', d.get('trace')); tr = 0. * un(d['Depth.Z']) if tr is None else np.clip(un(tr), 0, 1); C = d['Combined'][..., :3] * expo * (1 - dose * tr); A = d['Diffuse Color'][..., :3] * (1 - dose * tr); D = np.minimum(un(d['Depth.Z']) * 100, 1e7); N = np.stack([d['Normal.' + q] for q in 'XYZ'], -1)
+    H, W = D.shape[:2]; S = .5 + .15 * (un(d['Object Index.X'] if 'Object Index.X' in d else d['Material Index.X']) > .5) + .05 * (tr > .02)
     y, x = np.mgrid[:H, :W]; f = 1 / np.tan(np.radians(27.5)); X = (x / W * 2 - 1) / f; Y = (1 - y / H * 2) / f * H / W; p = np.radians(pente); P = np.stack([X, np.cos(p) + Y * np.sin(p), Y * np.cos(p) - np.sin(p)], -1) * D
     def vois(a, dx, dy, r): r = max(1, round(r * H / 1080)); return v(np.roll(a, (-dy * r, -dx * r), (0, 1)))
     e = dict(C=v(C), A=v(A), N=v(N), S=v(S), D=v(D), P=v(P), T=v([W, H]))

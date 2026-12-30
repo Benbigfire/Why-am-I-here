@@ -384,21 +384,59 @@ namespace ArcTable
 	}
 
 	/** Allonge le trait jusqu'à la main, tant qu'il reste de la pâte. */
+	/** Longueur de trait que sa pâte permet. */
+	double FTable::Reach() const
+	{
+		const double E = StrokeWide[Size];
+		return (Room(Color) * BallArea / (bMirror ? 2 : 1) - .785 * E * E) / E;
+	}
+
 	void FTable::Extend()
 	{
 		const std::array<double, 2> P = Here(), A = Line.back();
 		const double D = std::hypot(P[0] - A[0], P[1] - A[1]);
 		if (D < .1) return;
-		const double E = StrokeWide[Size], Most = (Room(Color) * BallArea / (bMirror ? 2 : 1) - .785 * E * E) / E - PathLength(Line);
-		if (Most <= .05)
+		const double L = PathLength(Line);
+		// sans assez de pâte, le tour continue, mince : refermé, il se remplira quand même
+		if (!bDry && L + D > Reach())
 		{
-			if (!bDry) Say(Total[size_t(Color)] >= 0 && Left(Color) < Budget() - Cost(Arme) ? std::string("Plus de pâte ") + ClayNames[Color] + "." : bFirst ? "Plus de pâte : c'est tout ce que tu as." : "Douze boules au maximum sur une arme.");
+			const std::string Why = Total[size_t(Color)] >= 0 && Left(Color) < Budget() - Cost(Arme) ? std::string("Plus de pâte ") + ClayNames[Color] : bFirst ? "C'est toute ta pâte" : "Douze boules au maximum";
+			Say(Why + " : referme ton trait, elle s'étalera.", 4);
 			bDry = true;
-			return;
 		}
-		const double K = std::min(1., Most / D);
-		const int N = std::max(1, int(std::ceil(D * K / .3)));
-		for (int I = 1; I <= N; ++I) Line.push_back({ A[0] + (P[0] - A[0]) * K * I / N, A[1] + (P[1] - A[1]) * K * I / N });
+		if (L + D > 40) return;
+		const int N = std::max(1, int(std::ceil(D / .3)));
+		for (int I = 1; I <= N; ++I) Line.push_back({ A[0] + (P[0] - A[0]) * I / N, A[1] + (P[1] - A[1]) * I / N });
+	}
+
+	/** Trop grand pour sa pâte : la forme s'étale, plus mince. Trop grand encore : elle rapetisse, sans quitter ce qu'elle touche. */
+	bool FTable::Spread(std::vector<FPiece>& Out, const FPoints& Q) const
+	{
+		const double Has = Room(Color);
+		if (Has < .12 || Q.empty()) return false;
+		std::array<double, 2> Hold1 = Q[0];
+		double Best = 1e9;
+		for (const auto& V : Q) for (const FPiece& P : Arme) if (const double D = Sd(P, V[0], V[1]); D < Best) { Best = D; Hold1 = V; }
+		const std::vector<FPiece> Big = Out;
+		for (double S = 1; S > .3; S *= .95)
+		{
+			double Need = 0;
+			for (size_t I = 0; I < Out.size(); ++I)
+			{
+				FPiece& P = Out[I];
+				P = Big[I];
+				const double Hx1 = Out.size() > 1 && I == 1 ? -Hold1[0] : Hold1[0]; // l'autre côté du miroir
+				P.X = Hx1 + (P.X - Hx1) * S;
+				P.Y = Hold1[1] + (P.Y - Hold1[1]) * S;
+				for (auto& V : P.Pts) { V[0] *= S; V[1] *= S; }
+				Rebuild(P);
+				Need += Balls(P);
+			}
+			if (Need * ThinMost > Has) continue;
+			for (FPiece& P : Out) P.Thin = std::min(1., Has / Need * .9999);
+			return true;
+		}
+		return false;
 	}
 
 	/** Pose ces traits sur l'arme, si la pâte suffit. */
@@ -408,7 +446,7 @@ namespace ArcTable
 		for (const FPiece& P : Fresh1) { if (P.Pts.size() < 2) return false; Try.push_back(P); }
 		double Need = 0;
 		for (const FPiece& P : Fresh1) Need += Balls(P);
-		if (Need > Room(Color) + .04) return false;
+		if (Need > Room(Color) + 1e-6) return false;
 		Remember();
 		Arme = Try;
 		Change();
@@ -452,14 +490,35 @@ namespace ArcTable
 			}
 		}
 		const size_t Before = Arme.size();
-		if (!Lay(Out))
+		const bool bShort = bDry;
+		bDry = false;
+		if (Lay(Out)) { if (bShort) NoteLeft = 0; } // refermée, elle tient dans sa pâte : plus rien à dire
+		else
 		{
-			const bool bWasFull = Out[0].bFull;
-			const bool bTwo = Out.size() > 1 || bHalf;
-			Out = { MakeStroke(Q, Size, Color, 0) };
-			if (bTwo) Out.push_back(ArcTable::Mirror(Out[0]));
-			if (bWasFull && Lay(Out)) Say("Pas assez de pâte pour remplir la forme.");
-			else Say(std::string("Pas assez de pâte ") + ClayNames[Color] + ".");
+			if (Out[0].bFull && Spread(Out, Q) && Lay(Out)) Say("Peu de pâte : elle s'étale, ton arme est plus légère.");
+			else
+			{
+				// un trait ouvert s'arrête où sa pâte s'arrête ; lissé, il peut être un peu plus long que prévu
+				const bool bTwo = Out.size() > 1 || bHalf;
+				bool bLaid = false;
+				for (const double Part : { 1., .96, .9 })
+				{
+					double Rest1 = Reach() * Part;
+					FPoints Cut{ Q[0] };
+					for (size_t I = 1; I < Q.size() && Rest1 > 0; ++I)
+					{
+						const double D = std::hypot(Q[I][0] - Q[I - 1][0], Q[I][1] - Q[I - 1][1]), K = D > Rest1 ? Rest1 / D : 1;
+						Cut.push_back({ Q[I - 1][0] + (Q[I][0] - Q[I - 1][0]) * K, Q[I - 1][1] + (Q[I][1] - Q[I - 1][1]) * K });
+						Rest1 -= D;
+					}
+					if (Cut.size() < 2 || PathLength(Cut) < .1) break;
+					Out = { MakeStroke(Cut, Size, Color, 0) };
+					if (bTwo) Out.push_back(ArcTable::Mirror(Out[0]));
+					bLaid = Lay(Out);
+					if (bLaid) break;
+				}
+				if (!bLaid) Say(std::string("Pas assez de pâte ") + ClayNames[Color] + ".");
+			}
 		}
 		if (Arme.size() > Before) Tap = 1;
 		if (Room(Color) < .12) DropClay();
@@ -509,6 +568,12 @@ namespace ArcTable
 		FPieces One = I > 0 ? FPieces{ Arme[size_t(I)] } : Arme;
 		Lifted = Front(Melt(One, Fine), .05);
 		bSkinOld = true;
+	}
+
+	void FTable::Loose()
+	{
+		if (bInk) Finish();
+		else if (Moving >= 0) { Moving = -1; bSkinOld = true; }
 	}
 
 	void FTable::Up()
@@ -750,6 +815,10 @@ namespace ArcTable
 			const int N = Clip(Left(C), 0, 12);
 			const auto Rgb = ClayColor(C);
 			for (int I = 0; I < N; ++I) B.Ball(PileX[C] + (N < 3 ? Lay1[I][0] * .8 : Lay1[I][0]), PileY[C] + (N < 3 ? Lay1[I][1] - .3 : Lay1[I][1]), .33, Rgb);
+			if (Total[size_t(C)] < 0) continue;
+			// son nombre, clair sur une pastille foncée ; rouge quand il n'y en a plus
+			B.Disc(PileX[C] + .98, PileY[C] - .86, .46, Ink(), 28);
+			B.Disc(PileX[C] + .98, PileY[C] - .86, .40, N > 0 ? Hex(0x4A2E22) : Hex(0xB3261E), 28);
 		}
 		bHeapsOld = false;
 	}
@@ -767,6 +836,11 @@ namespace ArcTable
 			if (S < 0 && !bMirror) continue;
 			FPoints P;
 			for (const auto& V : Line) P.push_back({ V[0] * S, V[1] + HandY });
+			// ce que sa pâte couvre, puis le reste du tour, mince
+			size_t N = P.size();
+			if (bDry) { double L = Reach(); for (N = 1; N < P.size() && L > 0; ++N) L -= std::hypot(P[N][0] - P[N - 1][0], P[N][1] - P[N - 1][1]); }
+			if (N < P.size()) B.Way(FPoints(P.begin() + std::ptrdiff_t(N) - 1, P.end()), bUnder ? .1 : .05, bUnder ? Ink() : FTint(ClayColor(Color)));
+			P.resize(N);
 			B.Way(P, bUnder ? R + .06 : R, bUnder ? Ink() : FTint(ClayColor(Color)));
 		}
 		if (Line.size() > 8) { const bool bLoop = Closes(Line); B.Ring(Line[0][0], Line[0][1] + HandY, bLoop ? .42 : .26, .035, bLoop ? Hex(0x2F9E4F) : Ink()); }
@@ -866,7 +940,7 @@ namespace ArcTable
 		const auto Text = [this](const std::string& S, double X, double Y, double Size0, std::array<float, 4> C, double Align = 0, double MaxW = 0) { FDraw D; D.What = FDraw::Text; D.S = S; D.X = X; D.Y = Y; D.H = Size0; D.W = MaxW; D.C = C; D.Align = Align; D.bInk = true; Drawn.push_back(D); };
 		const auto Key = [this](const std::string& S, double X, double Y, double Size0 = 1) { FDraw D; D.What = FDraw::Key; D.S = S; D.X = X; D.Y = Y; D.H = Size0; D.bPadKey = bPad; Drawn.push_back(D); };
 		const auto Letters = [](const std::string& S) { return double(std::count_if(S.begin(), S.end(), [](char C) { return (C & 0xC0) != 0x80; })); };
-		const std::array<float, 4> Cream = Solid(0xFFF8E6), Warn = Solid(0xF9A08A);
+		const std::array<float, 4> Cream = Solid(0xFFF8E6);
 
 		FDraw Ground;
 		Ground.W = Wide; Ground.H = 1080; Ground.C = Solid(0xE2A55E);
@@ -877,7 +951,7 @@ namespace ArcTable
 		for (int C = 0; C < NumClay; ++C) if (Total[size_t(C)] >= 0)
 		{
 			const int N = Left(C);
-			Text(std::to_string(N), Sx(PileX[C] + .98), Sy(PileY[C] - .86), 52, N > 0 ? Cream : Warn, .5);
+			Text(std::to_string(N), Sx(PileX[C] + .98), Sy(PileY[C] - .86), 44, Cream, .5);
 		}
 		Mesh(Skin, 0, HandY, 1);
 		Mesh(Strings, 0, HandY, 1);
@@ -911,7 +985,14 @@ namespace ArcTable
 		if (NoteLeft <= 0) Sub = F != Rien ? (Likes(Class, F) ? Gesture(F) : "Pas une arme de ta classe : elle frappera moins fort.")
 			: !Closed.empty() ? "" : bFirst && !bClay ? "Prends de la pâte. Tu en as cinq boules." : bClay ? "Dessine sur le bois. Un trait qui se referme se remplit." : "Prends de la pâte.";
 		if (F != Rien) Text(NiceName(F, Arme), Ox, 46, 58, Cream, .5, 700);
-		if (!Sub.empty()) Text(Sub, Ox, F != Rien ? 97 : 72, F != Rien ? 31 : 38, NoteLeft <= 0 && F != Rien && !Likes(Class, F) ? Warn : Cream, .5, Wide - 80);
+		if (!Sub.empty())
+		{
+			// ce qui prévient se lit sur une plaque foncée
+			const bool bWarn = NoteLeft > 0 || (F != Rien && !Likes(Class, F));
+			const double Y = F != Rien ? (bWarn ? 104 : 97) : 72, H = F != Rien ? 31 : 38, W = Letters(Sub) * H * .5 + 60;
+			if (bWarn) Box("plaque", Ox - W / 2, Y - H * .5 - 9, W, H + 18);
+			Text(Sub, Ox, Y, H, Cream, .5, bWarn ? W - 40 : Wide - 80);
+		}
 		const std::vector<int> N = Names();
 		if (F != Rien && N.size() > 1 && Closed.empty() && !bInk)
 		{
@@ -936,13 +1017,22 @@ namespace ArcTable
 			if (bPad) { Hints.push_back({ "LB", "" }); Hints.push_back({ "RB", "Couleur" }); }
 			if (bPad ? bClay || bInk || !Undos.empty() : !Undos.empty()) Hints.push_back({ bPad ? "B" : "Z", bClay && bPad ? "Ranger" : "Annuler" });
 		}
-		double X = 34;
-		for (const FHint& H : Hints)
+		// deux rangées quand une seule irait jusque sur le héros
+		const auto HintWide = [&](const FHint& H) { return (Letters(H.K) > 2 ? 78 : 44) + 10 + (*H.S ? Letters(H.S) * 15 + 26 : 0); };
+		double X = 34, Y = 1036, Long = X;
+		for (const FHint& H : Hints) Long += HintWide(H);
+		const double Edge = Ox - 190;
+		if (Long > Edge) Y = 978;
+		for (size_t I = 0; I < Hints.size(); ++I)
 		{
+			const FHint& H = Hints[I];
+			// deux touches pour un seul mot restent ensemble
+			const double Need = HintWide(H) + (!*H.S && I + 1 < Hints.size() ? HintWide(Hints[I + 1]) : 0);
+			if (Y < 1000 && X > 34 && X + Need > Edge) { X = 34; Y = 1036; }
 			const double Kw = Letters(H.K) > 2 ? 78 : 44;
-			Key(H.K, X + Kw / 2, 1036);
-			X += Kw + 10;
-			if (*H.S) { Text(H.S, X, 1036, 29, Cream); X += Letters(H.S) * 15 + 26; }
+			Key(H.K, X + Kw / 2, Y);
+			if (*H.S) Text(H.S, X + Kw + 10, Y, 29, Cream);
+			X += HintWide(H);
 		}
 		// à droite : partir
 		{

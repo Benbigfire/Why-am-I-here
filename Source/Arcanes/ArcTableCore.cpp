@@ -361,7 +361,7 @@ namespace ArcTable
 			Lump(Boule, 1, Bleue, -2.1, 3.55, 0), Lump(Boule, 0, Jaune, -.9, 3.4, 0), Beam(1.3, 4.1, 2.4, .42, 0), Lump(Boudin, 2, Orange, 1.3, 5.4, Flat) };
 	}
 
-	double Balls(const FPiece& P) { return IsBase(P) || P.K == Doigt ? 0 : P.K == Trait ? P.Flat / BallArea : Costs[std::min<int>(P.T, 2)]; }
+	double Balls(const FPiece& P) { return IsBase(P) || P.K == Doigt ? 0 : P.K == Trait ? P.Flat * (P.bFull ? P.Thin : 1) / BallArea : Costs[std::min<int>(P.T, 2)]; }
 	std::array<int, NumClay> Clay(const FPieces& Ps)
 	{
 		double Sum[NumClay] = {};

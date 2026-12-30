@@ -34,6 +34,7 @@ namespace ArcTable
 		// un trait : ses points autour de (X, Y), et s'il est rempli ; le reste se calcule (MakeStroke)
 		std::vector<std::array<double, 2>> Pts, Edge;
 		bool bFull = false;
+		double Thin = 1;     // forme remplie avec moins de pâte qu'il n'en faudrait : même forme, étalée plus mince (ThinMost à 1)
 		double B = 0, Flat = 0, Round = 0, Hx = 0, Hy = 0; // demi-épaisseur, surface, rondeur, demi-boîte
 	};
 	using FPieces = std::vector<FPiece>;
@@ -60,6 +61,7 @@ namespace ArcTable
 	using FPoints = std::vector<std::array<double, 2>>;
 	constexpr double BallArea = 1.3;                      // surface de pâte d'une boule
 	constexpr double StrokeWide[3] = { .24, .42, .7 };    // épaisseur du pinceau : fin, moyen, gros
+	constexpr double ThinMost = .35;                      // une forme s'étale jusqu'à ce tiers de sa pâte ; en dessous, elle rapetisse
 	constexpr size_t MostPieces = 25, MostPoints = 160;   // une arme gardée ne dépasse pas ça
 	/** Le trait d'une main, dans le repère de l'arme. Full : -1 il se remplit s'il se referme, 0 jamais, 1 toujours. */
 	FPiece MakeStroke(const FPoints& Q, int Size, int Color, int Full = -1);
@@ -185,6 +187,8 @@ namespace ArcTable
 		/** Clic gauche ou A, enfoncé puis relâché : prendre, dessiner, déplacer. */
 		EAsk Down();
 		void Up();
+		/** La fenêtre n'est plus devant : le trait en cours se pose, le morceau tenu revient à sa place. */
+		void Loose();
 		/** Clic droit : enlève ce qu'il vise, ou range la pâte. */
 		void RightClick();
 		/** B : range, annule, puis quitte. */
@@ -230,7 +234,9 @@ namespace ArcTable
 		void TakeClay(int C);
 		void DropClay();
 		void Extend();
+		double Reach() const;
 		void Finish();
+		bool Spread(std::vector<FPiece>& Out, const FPoints& Q) const;
 		bool Lay(const std::vector<FPiece>& New);
 		void Lift(int I);
 		void SetHandle(int T);

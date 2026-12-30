@@ -35824,7 +35824,7 @@
   {
    "fichier": "decor/western_maison_rondins.glb",
    "triangles_affiches": 6500,
-   "hauteur_totale_m": 6.31,
+   "hauteur_totale_m": 4.87,
    "objets": [
     {
      "nom": "corps",
@@ -35847,7 +35847,7 @@
   {
    "fichier": "decor/western_maison_terre.glb",
    "triangles_affiches": 6000,
-   "hauteur_totale_m": 5.41,
+   "hauteur_totale_m": 4.41,
    "objets": [
     {
      "nom": "corps",

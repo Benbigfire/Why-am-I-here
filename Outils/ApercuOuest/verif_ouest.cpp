@@ -253,11 +253,38 @@ static void Json(const FMap& M, FPt H, float Fight, int Lens)
 	printf("],\n\"angle\":%.1f,\"oeil\":[%.1f,%.1f,%.1f]}\n", Pitch, F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist);
 }
 
+/** Pour toits.py : l'œil de la caméra solo par rapport au héros, les bâtiments, et les places libres du dehors (dernier nombre : 1 sur un chemin). */
+static void Roofs(const FMap& M)
+{
+	const ArcCouchFrame::FPoint Me{ 0, 0, 0 };
+	printf("{\"yeux\":[");
+	for (const ArcSolo::FLens& Lens : { ArcSolo::Close, ArcSolo::Wide })
+	{
+		ArcSolo::FView View; ArcCouchFrame::FFrame F{}; float Pitch = 0;
+		for (int k = 0; k < 600; ++k) F = View.Step(Me, 0, 0, nullptr, 0, false, 1.6f, Lens, 1 / 60.f, Pitch);
+		const ArcCouchFrame::FPoint E = EyeOf(F, Pitch);
+		printf("%s[%.1f,%.1f,%.1f,%.2f]", Lens.Calm == ArcSolo::Close.Calm ? "" : ",", E.X, E.Y, E.Z, Pitch);
+	}
+	printf("],\n\"maisons\":["); bool bFirst = true;
+	for (const FHouse& B : M.Houses) if (!IsCellar(B)) { printf("%s[\"%s\",\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,\"%s\"]", bFirst ? "" : ",\n", B.Id, B.Front, B.Door.X, B.Door.Y, B.Z, B.Yaw, B.SX, B.SY, B.SZ, ArcOuest::Ids[B.Quarter]); bFirst = false; }
+	printf("],\n\"places\":["); bFirst = true;
+	for (float X = -M.Hx; X < M.Hx; X += 100) for (float Y = -M.Hx; Y < M.Hx; Y += 100)
+	{
+		if (M.CellarAt(X, Y) >= 0 || !M.Free(X, Y, 45)) continue;
+		float Near = 1e9f; for (const FHouse& B : M.Houses) if (!IsCellar(B)) Near = std::min(Near, ArcOuest::Gap(B, X, Y));
+		if (Near <= 0 || Near > 2200) continue;
+		const int I = int((X - M.ReliefFrom) / M.ReliefStep + 0.5f), J = int((Y - M.ReliefFrom) / M.ReliefStep + 0.5f);
+		printf("%s[%.0f,%.0f,%.0f,%d]", bFirst ? "" : ",", X, Y, M.FloorAt(X, Y), M.Trodden[size_t(I) * M.ReliefN + J] >= 110); bFirst = false;
+	}
+	printf("]}\n");
+}
+
 int main(int C, char** V)
 {
 	const auto T0 = std::chrono::steady_clock::now();
 	FMap M; Generate(M, 1, OuestFloor);
 	const double Planned = Ms(T0);
+	if (C > 1 && !strcmp(V[1], "toits")) { Roofs(M); return 0; }
 	if (C > 3 && !strcmp(V[1], "json")) { for (FPassage& P : M.Passages) P.bOpen = P.Kind == EPassage::Porte && std::hypot((P.A.X + P.B.X) / 2 - atof(V[2]), (P.A.Y + P.B.Y) / 2 - atof(V[3])) < 900; Json(M, { float(atof(V[2])), float(atof(V[3])) }, C > 4 && !strcmp(V[4], "combat") ? 1.f : 0.f, C > 5 ? atoi(V[5]) : -1); return 0; }
 	{
 		FMap Other; Generate(Other, 987, OuestFloor);

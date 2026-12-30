@@ -70,31 +70,45 @@ def filon():
 def maison_terre():
     """adobe : des murs ronds couleur de sable, des poutres qui dépassent, une échelle vers le toit plat"""
     r=base('maison'); b=r.body; m=mat('#c08a5c',.95,scale=1.1,bump=.5); m2=mat('#ad7448',.95,scale=1.1,bump=.5)
-    box((0,2.5,1.7),(6.8,5.,3.5),m,b,bevel=.34,wob=.05,taper=.97,smooth=True); box((-1.25,2.9,4.25),(3.9,3.7,2.),m2,b,bevel=.3,wob=.05,taper=.96,smooth=True)
-    for x0,x1,y,z in((-3.3,3.3,-.05,3.42),(-3.1,.6,1.,5.2)): tube([(x0,y+.12,z),((x0+x1)/2,y+.08,z+.05),(x1,y+.12,z-.02)],.17,m2,b,res=3)
-    [cyl((-2.7+.9*i,.35,2.95),.11,.1,.8,wood(),b,rot=(90,0,0),seg=10) for i in range(7)]; [cyl((-2.6+.9*i,1.35,4.85),.1,.09,.6,wood(),b,rot=(90,0,0),seg=10) for i in range(4)]
-    porte(b,x=.8,c='#3f6a68',cadre='#7a4e34',vitre=False,h=2.15); fenetre(b,-1.6,1.55,1.,1.,cadre='#7a4e34'); fenetre(b,-1.2,4.25,.8,.8,y=1.02,cadre='#7a4e34')
-    for s in(0,.55): tube([(2.25+s,-.75,0),(2.25+s,.1,4.1)],.055,wood(),b,res=1)
+    box((0,2.5,1.7),(6.8,5.,3.5),m,b,bevel=.34,wob=.05,taper=.97,smooth=True); box((-1.25,2.9,3.72),(3.9,3.7,1.1),m2,b,bevel=.3,wob=.05,taper=.96,smooth=True)
+    for x0,x1,y,z in((-3.3,3.3,-.05,3.42),(-3.1,.6,1.,4.2)): tube([(x0,y+.12,z),((x0+x1)/2,y+.08,z+.05),(x1,y+.12,z-.02)],.17,m2,b,res=3)
+    [cyl((-2.7+.9*i,.35,2.95),.11,.1,.8,wood(),b,rot=(90,0,0),seg=10) for i in range(7)]; [cyl((-2.6+.9*i,1.35,3.95),.1,.09,.6,wood(),b,rot=(90,0,0),seg=10) for i in range(4)]
+    porte(b,x=.8,c='#3f6a68',cadre='#7a4e34',vitre=False,h=2.15); fenetre(b,-1.6,1.55,1.,1.,cadre='#7a4e34'); 
+    for s in(0,.55): tube([(2.25+s,-.75,0),(2.25+s,.1,3.95)],.055,wood(),b,res=1)
     [tube([(2.2,-.69+.17*i,.35+.8*i),(2.85,-.69+.17*i,.36+.8*i)],.045,wood(),b,res=1) for i in range(5)]
     # des piments à sécher, et un chapeau de paille oublié sur le toit
     for x in(-.35,2.0): [sph((x+.05*(i%2),-.17,2.5-.12*i),(.06,.06,.11),mat('#9c3a28',.6),b,seg=8) for i in range(6)]
     lathe([(.0005,.24),(.16,.22),(.2,.02),(.44,0),(.42,-.04),(.0005,-.02)],mat(V.PAILLE if hasattr(V,'PAILLE') else '#c9a35a',.95),b,loc=(2.3,1.2,3.5),rot=(0,8,0),seg=20); return r
 def maison_rondins():
-    """rondins : des troncs couchés, une cheminée de pierre, un toit d'herbe où pousse une fleur"""
-    r=base('maison'); b=r.body; W=6.8; g=random.Random(2); cs=['#7c5a40','#6d4d37','#8a6648']
-    for i in range(9):
+    """rondins : des troncs couchés, une cheminée de pierre, un toit bas de bardeaux dépareillés où pousse une fleur.
+    Il est bas exprès (faîte à 4,1 m) : derrière lui, la caméra solo passe au-dessus. Voir Outils/ApercuOuest/toits.py."""
+    r=base('maison'); b=r.body; W=6.8; g=random.Random(2); cs=['#7c5a40','#6d4d37','#8a6648']; A=15.; ta=math.tan(rad(A)); F=4.02
+    for i in range(8):
         z=.18+.36*i; xs=[(-W/2-.25,.05),(1.55,W/2+.25)] if i<6 else [(-W/2-.25,W/2+.25)]
         for u,w in xs: cyl(((u+w)/2-(w-u)/2,.05,z),.2,.19,w-u,mat(g.choice(cs),.9,scale=2.5),b,rot=(0,90,0),seg=10)
         [cyl((s*W/2,5.1,z+.02),.2,.19,5.4,mat(g.choice(cs),.9,scale=2.5),b,rot=(90,0,0),seg=10) for s in(-1,1)]
-    box((0,2.7,1.6),(W-.2,4.6,3.2),mat('#4a382c',.95),b,bevel=0); porte(b,x=.8,c='#6b4a30',cadre='#a07a52',vitre=False); fenetre(b,-1.75,1.65,1.1,1.05,y=-.12,cadre='#a07a52',volet='#4f6a5a')
-    poly([(-W/2-.1,3.25),(W/2+.1,3.25),(0,5.3)],.16,mat('#6d4d37',.9,scale=2),b,bevel=.02)
-    for s in(-1,1): box((s*1.95,2.35,4.42),(4.6,6.3,.34),mat('#7d7a42',.98,scale=1.2,bump=.6),b,rot=(0,s*30,0),bevel=.12,wob=.05,smooth=True); [tube([(s*3.72,-.75,3.32),(s*.1,-.78,5.42)],.09,wood(),b,res=1)]
-    [cone_herbe(b,(g.uniform(-3,3),g.uniform(-.5,4.8)),g) for _ in range(26)]
-    for i in range(20): z=.25+.31*i; a=.62-.018*i; [caillou(b,(2.75+dx*a,.35+g.uniform(-.1,.1)+2.2,z+2.6*0),.24,g,g.choice(['#8d857c','#79726b','#9b9287'])) for dx in(-.5,.5)] if z>4 else None
-    tube([(2.75,2.5,3.4),(2.75,2.5,6.)],[.48,.4],mat('#857d75',.95,scale=1.,bump=.6),b,res=3); torus((2.75,2.5,6.),.4,.12,mat('#6d665f',.95),b)
-    f=(-1.3,-.4,4.75); tube([f,(f[0],f[1]-.02,f[2]+.42)],.02,mat('#5d7a40',.9),b,res=1); [sph((f[0]+.09*cos(k*1.257),f[1]-.05,f[2]+.44+.09*sin(k*1.257)),(.06,.03,.06),mat('#d9a0a8',.8),b,seg=8) for k in range(5)]; sph((f[0],f[1]-.08,f[2]+.44),(.045,.03,.045),mat('#e2b84a',.8),b,seg=8); return r
-def cone_herbe(b,at,g):
-    x,y=at; z=5.42-abs(x)*.577+.05; tube([(x,y,z),(x+g.uniform(-.08,.08),y,z+g.uniform(.16,.34))],[.05,.01],mat(g.choice(['#8f8a4a','#6f7a3e','#a3954f']),.95),b,res=1)
+    box((0,2.7,1.45),(W-.2,4.6,2.9),mat('#4a382c',.95),b,bevel=0); porte(b,x=.8,c='#6b4a30',cadre='#a07a52',vitre=False); fenetre(b,-1.75,1.6,1.1,1.,y=-.12,cadre='#a07a52',volet='#4f6a5a')
+    poly([(-W/2-.1,2.95),(W/2+.1,2.95),(0,F-.12)],.16,mat('#6d4d37',.9,scale=2),b,bevel=.02)
+    # les bardeaux : quatre rangs par pente, chacun par-dessus celui d'en dessous, jamais deux voisins de la même teinte
+    T=['#8a5f3f','#6b4a36','#9c7350','#7a5844','#5d463c','#a98258']; der=None
+    for s in(-1,1):
+        box((s*1.95,2.35,F-.16-1.95*ta),(4.06,6.2,.12),mat('#4a382c',.95),b,rot=(0,s*A,0),bevel=0)
+        for k in range(4):
+            y=-.78; 
+            while y<5.4:
+                l=min(g.uniform(.75,1.35),5.48-y); l=l if 5.48-y-l>.4 else 5.48-y; c=g.choice([t for t in T if t!=der]); der=c; x=.5+k*1.
+                box((s*x,y+l/2,F-.02-x*ta+g.uniform(0,.03)),(1.14,l-.05,.09),mat(c,.93,scale=2.2,bump=.4),b,rot=(g.uniform(-1.5,1.5),s*(A-3.),g.uniform(-2,2)),bevel=.02,wob=.015); y+=l
+        tube([(s*3.95,-.82,F-.02-3.95*ta),(s*.05,-.84,F+.06)],.09,wood(),b,res=1)
+    tube([(0,-.85,F+.06),(.03,2.3,F+.09),(0,5.45,F+.05)],.12,wood(),b,res=2)
+    # une pièce de tôle clouée, de la mousse par plaques, une roue oubliée
+    box((-2.2,1.5,F+.09-2.2*ta),(1.25,1.0,.05),mat('#6f8a88',.6,.3),b,rot=(0,-A+3,9),bevel=.02,wob=.02)
+    for x,y,k in((-.8,4.1,.62),(-1.5,4.6,.42),(1.2,.3,.5),(1.75,.8,.34),(-3.1,.1,.4)): sph((x,y,F+.05-abs(x)*ta),(k,k*.8,.1),mat(g.choice(['#7d7f45','#8f8a4a','#6a7440']),.98,scale=1.2,bump=.6),b,seg=10); [cone_herbe(b,(x+g.uniform(-.25,.25),y+g.uniform(-.25,.25)),g,F+.08-abs(x)*ta) for _ in range(3)]
+    torus((1.9,4.,F+.14-1.9*ta),.5,.07,wood(),b,rot=(0,A,0)); [tube([(1.9-.48*cos(a),4.-.48*sin(a),F+.14-(1.9-.48*cos(a))*ta),(1.9+.48*cos(a),4.+.48*sin(a),F+.14-(1.9+.48*cos(a))*ta)],.035,wood(),b,res=1) for a in(0,1.05,2.1)]
+    tube([(2.75,2.5,2.9),(2.75,2.5,4.75)],[.46,.4],mat('#857d75',.95,scale=1.,bump=.6),b,res=3); torus((2.75,2.5,4.75),.4,.12,mat('#6d665f',.95),b)
+    [caillou(b,(2.75+.42*cos(a),2.5+.42*sin(a),z),.13,g,g.choice(['#8d857c','#79726b','#9b9287'])) for z in(3.7,4.25) for a in(0.4,1.9,3.5,5.1)]
+    f=(-1.3,-.6,F-.3); tube([f,(f[0],f[1]-.02,f[2]+.42)],.02,mat('#5d7a40',.9),b,res=1); [sph((f[0]+.09*cos(k*1.257),f[1]-.05,f[2]+.44+.09*sin(k*1.257)),(.06,.03,.06),mat('#d9a0a8',.8),b,seg=8) for k in range(5)]; sph((f[0],f[1]-.08,f[2]+.44),(.045,.03,.045),mat('#e2b84a',.8),b,seg=8); return r
+def cone_herbe(b,at,g,z):
+    x,y=at; tube([(x,y,z),(x+g.uniform(-.08,.08),y,z+g.uniform(.14,.28))],[.05,.01],mat(g.choice(['#8f8a4a','#6f7a3e','#a3954f']),.95),b,res=1)
 def magasin_tour():
     """une échoppe à tourelle ronde, au coin, avec son store rayé : elle se croit en ville"""
     r=base('magasin'); b=r.body; W=8.8; c='#5f6f62'

@@ -5,6 +5,8 @@
 #include "ArcCasse.h"
 #include "ArcGameMode.h"
 #include "ArcHero.h"
+#include "ArcMapCore.h"
+#include "ArcOuest.h"
 #include "ArcPate.h"
 #include "ArcPlayerController.h"
 #include "ArcSac.h"
@@ -29,6 +31,9 @@ void AArcEssaiAth::Clay(AArcPlayerController* PC, AArcHero* H)
 	};
 	const auto Work = [W]() { AArcOuvrage* O = nullptr; for (TActorIterator<AArcOuvrage> It(W); It; ++It) if (!It->IsActorBeingDestroyed()) O = *It; return O; };
 	const ArcPate::FResteSpot& First = ArcPate::Restes[0];
+	const ArcPate::FWorkSpot& Spot = ArcPate::Works[0];
+	const ArcMap::FPassage* Bridge = nullptr;
+	for (const ArcMap::FPassage& P : AArcArena::Plan().Passages) if (P.Kind == ArcMap::EPassage::Pont && P.Id == Spot.Id && P.Quarter == UArcOuest::QuarterOf(FName(ANSI_TO_TCHAR(Spot.Quarter)))) Bridge = &P;
 	const auto Mem = []() { return double(FPlatformMemory::GetStats().UsedPhysical) / 1048576.0; };
 
 	switch (Step)
@@ -87,21 +92,14 @@ void AArcEssaiAth::Clay(AArcPlayerController* PC, AArcHero* H)
 		Next(2.0);
 		break;
 	case 9:
-	{
 		Check(AArcPate::Loose(W) == 0 && Sac->Room() == 6 - First.Num, TEXT("de la place : elles y vont"));
-		// un ouvrage d'essai, devant lui
-		const FVector At = H->GetActorLocation();
-		const float Z = AArcArena::FloorHeight(At);
-		ArcPate::FWork P;
-		P.A = { float(At.X) + 250.f, float(At.Y), Z + 6.f };
-		P.B = { float(At.X) + 750.f, float(At.Y), Z + 6.f };
-		P.Pile = { float(At.X) + 90.f, float(At.Y) - 170.f, Z };
-		UE_LOG(LogTemp, Display, TEXT("ESSAI MESURE avant : %.2f ms par image, %.0f Mo"), W->GetDeltaSeconds() * 1000.f, Mem());
-		Check(AArcOuvrage::Spawn(W, P, false) != nullptr && AArcOuvrage::Near(*H) != nullptr, TEXT("un tas est la, on peut construire"));
-		Next(0.8);
+		Go(Spot.X - 60.f, Spot.Y - 190.f); // devant le tas du ravin
+		Next(4.0);
 		break;
-	}
 	case 10:
+		Check(Work() && !Work()->IsBuilt() && AArcOuvrage::Near(*H), TEXT("le tas du ravin est la, on peut construire"));
+		Check(Bridge && !Bridge->bOpen, TEXT("sans pont, on ne passe pas"));
+		UE_LOG(LogTemp, Display, TEXT("ESSAI MESURE avant : %.2f ms par image, %.0f Mo"), W->GetDeltaSeconds() * 1000.f, Mem());
 		Photo(TEXT("4_tas"));
 		Next(0.5);
 		break;
@@ -116,20 +114,21 @@ void AArcEssaiAth::Clay(AArcPlayerController* PC, AArcHero* H)
 	case 13:
 		Check(Work() && !Work()->IsBuilt() && Work()->GetPart() <= 0.f, TEXT("relache trop tot : le tas se refait"));
 		AArcOuvrage::Press(*H);
-		Next(1.2);
+		Next(1.5);
 		break;
 	case 14:
 		Photo(TEXT("5_construction"));
-		Next(2.0);
+		Next(3.0);
 		break;
 	case 15:
 		Check(Work() && Work()->IsBuilt() && !AArcOuvrage::Near(*H) && Sac->Room() == 6 - First.Num, TEXT("c'est construit, le sac n'a pas bouge"));
 		UE_LOG(LogTemp, Display, TEXT("ESSAI MESURE apres : %.2f ms par image, %.0f Mo"), W->GetDeltaSeconds() * 1000.f, Mem());
-		H->TeleportTo(H->GetActorLocation() + FVector(500.f, 0, 120.f), FRotator::ZeroRotator);
+		Check(Bridge && Bridge->bOpen, TEXT("le passage est ouvert"));
+		if (Bridge) Go((Bridge->A.X + Bridge->B.X) * 0.5f, (Bridge->A.Y + Bridge->B.Y) * 0.5f);
 		Next(1.5);
 		break;
 	case 16:
-		Check(H->GetFeetZ() > AArcArena::FloorHeight(H->GetActorLocation()) + 2.f, TEXT("on tient debout dessus"));
+		Check(FMath::Abs(H->GetFeetZ() - AArcArena::FloorHeight(H->GetActorLocation())) < 25.f && !H->IsDead(), TEXT("on tient debout dessus"));
 		Photo(TEXT("6_pont"));
 		Next(0.5);
 		break;
@@ -156,11 +155,20 @@ void AArcEssaiAth::Clay(AArcPlayerController* PC, AArcHero* H)
 		bool bBack = false;
 		for (TActorIterator<AArcCasse> It(W); It; ++It) bBack |= It->IsClay() && FVector::Dist2D(It->GetActorLocation(), FVector(First.X, First.Y, 0.f)) < 50.f;
 		Check(!bBack && Lumps() > 0, TEXT("le reste brise ne revient pas, les autres sont la"));
+		Go(Spot.X, Spot.Y - 200.f);
+		Next(4.0);
+		break;
+	}
+	case 21:
+		Check(Work() && Work()->IsBuilt() && Bridge && Bridge->bOpen, TEXT("le pont est toujours construit"));
+		Photo(TEXT("7_retour_au_pont"));
+		Next(0.5);
+		break;
+	case 22:
 		IFileManager::Get().Delete(*UArcSave::File());
 		IFileManager::Get().Delete(*UArcSave::Backup());
 		Finish();
 		break;
-	}
 	default: break;
 	}
 }

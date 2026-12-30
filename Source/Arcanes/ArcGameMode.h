@@ -211,6 +211,7 @@ private:
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
 	TWeakObjectPtr<class AArcEtabli> WestBench; // l'établi de la grand-place (ArcTable.h)
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestClay; // restes de pâte, par leur place dans ArcPate::Restes (ArcGameModePate.cpp)
+	TMap<int32, TWeakObjectPtr<class AArcOuvrage>> WestWorks; // tas et ponts, par leur place dans ArcPate::Works
 	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks

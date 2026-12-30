@@ -31,6 +31,7 @@
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcGameMode.h"
+#include "ArcOuest.h"
 #include "ArcForge.h"
 #include "ArcSound.h"
 #include "ArcVoix.h"
@@ -1147,6 +1148,11 @@ bool AArcHero::TryVillageAct()
 {
 	if (!CanAct() || IsChoosing()) return false;
 	if (AArcPrison::Press(*this)) return true; // la même chose, sur la grande carte
+	if (UArcOuest::AtTrail(*this)) // seul et hors ligne, comme toute la grande carte
+	{
+		if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>()) GM->TakeTrail();
+		return true;
+	}
 	if (UArcVillage::CellNear(*this) < 0 && !UArcVillage::AtBar(*this)) return false;
 	ServerVillageAct();
 	return true;

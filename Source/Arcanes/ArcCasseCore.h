@@ -28,8 +28,11 @@ namespace ArcCasse
 		{ "casse_urne", 44.f, 112.f, false, { 0.66f, 0.78f, 0.86f } },
 		{ "western_porte_barree", 88.f, 250.f, true, { 1.f, 1.f, 1.f } },
 	};
+	/** Un reste de pâte (ArcPateCore.h), petit ou gros : il rend ses boules, pas de pièces. 4 est pris par les portes. */
+	enum { Reste = 5, Gros = 6 };
+	constexpr FModel Clays[2] = { { "", 44.f, 62.f, false, { 1.f, 1.f, 1.f } }, { "", 62.f, 84.f, false, { 1.f, 1.f, 1.f } } };
 	constexpr float Scale = 1.25f; // du modèle : la salle se voit de loin (R et H en tiennent compte)
-	inline const FModel& Of(int Kind) { return Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }
+	inline const FModel& Of(int Kind) { return Kind == Reste || Kind == Gros ? Clays[Kind - Reste] : Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }
 
 	constexpr int DefaultCoins = 2;     // par objet, pour chaque héros
 	constexpr int Chunks = 9;           // morceaux qui volent

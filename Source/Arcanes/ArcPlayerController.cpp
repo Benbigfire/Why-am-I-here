@@ -12,6 +12,7 @@
 #include "ArcIntro.h"
 #include "ArcMenu.h"
 #include "ArcParole.h"
+#include "ArcPate.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
 #include "ArcDemo.h"
@@ -611,12 +612,14 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		return;
 	}
 	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
+	if (H && AArcOuvrage::Press(*H)) return; // devant un tas de pâte, maintenu, il construit
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }
 
 void AArcPlayerController::OnDodgeStop(const FInputActionValue& V)
 {
 	if (AArcHero* H = GetHero()) H->GetRelics()->ReleaseBuy();
+	AArcOuvrage::Release(GetWorld());
 }
 
 void AArcPlayerController::CastSlot(int32 Slot)

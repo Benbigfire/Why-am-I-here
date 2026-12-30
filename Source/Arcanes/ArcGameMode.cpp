@@ -654,7 +654,7 @@ bool AArcGameMode::StoreRun(bool bTell)
 	Run.Floor = bWest ? FMath::Max(1, TrainReturn) : G->Floor;
 	Run.Seed = G->MapSeed;
 	if (bWest) Run.Place = FName(ANSI_TO_TCHAR(ArcOuest::Ids[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)]));
-	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() > 0) Run.Quarters.Add(Q);
+	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() + Q.Clay.Num() > 0) Run.Quarters.Add(Q);
 	Run.Heard = Heard;
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);

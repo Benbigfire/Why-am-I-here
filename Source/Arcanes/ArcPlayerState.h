@@ -7,6 +7,7 @@
 #include "ArcPlayerState.generated.h"
 
 class AArcCharacterBase;
+class UArcSac;
 struct FArcSavedRun;
 
 UCLASS()
@@ -20,6 +21,7 @@ public:
 	static constexpr int32 KillPoints = 20;
 	static constexpr int32 FallPoints = 100;
 
+	AArcPlayerState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Score du joueur qui tient ce personnage. Nul pour un monstre, un piège ou un héros sans joueur. */
@@ -36,6 +38,9 @@ public:
 	/** Sauvegarde (ArcSave.h). */
 	void StoreTo(FArcSavedRun& Run) const;
 	void RestoreFrom(const FArcSavedRun& Run);
+
+	/** Son sac de pâte (ArcSac.h). */
+	UArcSac* GetSac() const { return Sac; }
 
 	int32 GetDamage() const { return FMath::RoundToInt32(Damage); }
 	int32 GetHealing() const { return FMath::RoundToInt32(Healing); }
@@ -55,4 +60,7 @@ private:
 
 	UPROPERTY(Replicated)
 	int32 Falls = 0;
+
+	UPROPERTY()
+	TObjectPtr<UArcSac> Sac;
 };

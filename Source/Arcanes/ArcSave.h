@@ -22,6 +22,7 @@ struct FArcSavedQuarter
 	UPROPERTY() FName Id;
 	UPROPERTY() TArray<int32> Broken;  // caisses brisées
 	UPROPERTY() TArray<int32> Cleared; // camps nettoyés
+	UPROPERTY() TArray<int32> Clay;    // restes de pâte brisés (ArcPateCore.h)
 };
 
 USTRUCT()
@@ -47,6 +48,10 @@ struct FArcSavedRun
 	UPROPERTY() int32 Gold = 0;
 	UPROPERTY() int32 Earned = 0;
 	UPROPERTY() float Change = 0.f;
+
+	// ----- Son sac de pâte (ArcSac.h) -----
+	UPROPERTY() TArray<int32> Clay; // boules par couleur, dans l'ordre d'ArcPate::EColor
+	UPROPERTY() int32 ClayMax = 0;  // 0 : partie d'avant le sac
 
 	// ----- Son score -----
 	UPROPERTY() float Damage = 0.f;

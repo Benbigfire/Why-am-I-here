@@ -30,7 +30,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 	const auto CountCrates = [W, In, Near](int32 Quarter)
 	{
 		int32 Num = 0;
-		for (TActorIterator<AArcCasse> It(W); It; ++It) if (!It->IsActorBeingDestroyed() && !It->IsBroken() && Near(It->GetActorLocation()) && In(It->GetActorLocation(), Quarter)) ++Num;
+		for (TActorIterator<AArcCasse> It(W); It; ++It) if (!It->IsActorBeingDestroyed() && !It->IsClay() && !It->IsBroken() && Near(It->GetActorLocation()) && In(It->GetActorLocation(), Quarter)) ++Num;
 		return Num;
 	};
 	const auto CountFoes = [W, In](int32 Quarter)
@@ -81,7 +81,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Check(CountCrates(ArcOuest::Place) == Planned(ArcOuest::Place) && CountFoes(ArcOuest::Place) > 0, TEXT("ses caisses et ses camps aussi"));
 		Check(UArcSave::Read(Kept) && Kept.Floor == 1 && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Place, TEXT("quartier sauvegarde, etage de la tour garde"));
 		Photo(TEXT("1_place"));
-		for (TActorIterator<AArcCasse> It(W); It; ++It) if (In(It->GetActorLocation(), ArcOuest::Place)) { It->Break(FVector::ForwardVector); break; }
+		for (TActorIterator<AArcCasse> It(W); It; ++It) if (!It->IsClay() && In(It->GetActorLocation(), ArcOuest::Place)) { It->Break(FVector::ForwardVector); break; }
 		Check(Seen() && High() < 950.f, TEXT("camera solo proche"));
 		Next(0.5);
 		break;

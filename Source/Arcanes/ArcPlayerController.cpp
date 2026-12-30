@@ -16,6 +16,7 @@
 #include "ArcParole.h"
 #include "ArcPate.h"
 #include "ArcTable.h"
+#include "ArcTelephone.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
 #include "ArcDemo.h"
@@ -87,7 +88,7 @@ void AArcPlayerController::BeginPlay()
 
 bool AArcPlayerController::InIntro() const
 {
-	return AArcIntro::IsPlaying(GetWorld()) || AArcCine::IsPlaying(GetWorld()) || AArcEntremonde::IsWatching(GetWorld()) || UArcMenu::IsOpen(this) || UArcTable::IsOpen(this);
+	return AArcIntro::IsPlaying(GetWorld()) || AArcCine::IsPlaying(GetWorld()) || AArcEntremonde::IsWatching(GetWorld()) || UArcMenu::IsOpen(this) || UArcTable::IsOpen(this) || UArcTelephone::IsOpen(this);
 }
 
 void AArcPlayerController::OnSkip()
@@ -250,6 +251,8 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(BagA, EKeys::I);
 	UInputAction* TableA = MakeAction(TEXT("Table"));
 	MapKey(TableA, EKeys::T); // à la manette : le sac, ou un établi
+	UInputAction* PhoneA = MakeAction(TEXT("Telephone"));
+	MapKey(PhoneA, EKeys::O); MapKey(PhoneA, EKeys::Gamepad_RightThumbstick);
 	for (UInputAction* A : { BagA, PadU, MapA }) A->bTriggerWhenPaused = true; // le jeu est en pause quand il est ouvert
 	MapKey(Skip, EKeys::Enter);
 	MapKey(PauseA, EKeys::Escape); MapKey(PauseA, EKeys::Gamepad_Special_Right);
@@ -316,6 +319,7 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
 	EIC->BindAction(BagA, ETriggerEvent::Started, this, &AArcPlayerController::OnBag);
 	EIC->BindAction(TableA, ETriggerEvent::Started, this, &AArcPlayerController::OnTable);
+	EIC->BindAction(PhoneA, ETriggerEvent::Started, this, &AArcPlayerController::OnPhone);
 	EIC->BindAction(SheetA, ETriggerEvent::Started, this, &AArcPlayerController::OnSheet);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
 }
@@ -531,6 +535,14 @@ void AArcPlayerController::OnTable()
 {
 	if (InIntro() || IsMyMenuOpen() || !AArcArena::IsOuest()) return;
 	if (UArcTable* Table = UArcTable::Get(this)) Table->Open(this);
+}
+
+void AArcPlayerController::OnPhone()
+{
+	if (InIntro() || IsMyMenuOpen() || IsMySheetOpen()) return;
+	if (WasInputKeyJustPressed(EKeys::Gamepad_RightThumbstick)) NotePad();
+	StopTalk();
+	if (UArcTelephone* Phone = UArcTelephone::Get(this)) Phone->Open(this);
 }
 
 void AArcPlayerController::OnBag()

@@ -123,6 +123,11 @@ struct FArcSavedRun
 	UPROPERTY() FName Followed;
 	/** Ce que le jeu a signalé aux quêtes (UArcQuetes::Signal), même avant qu'on les ait. */
 	UPROPERTY() TArray<FName> Signals;
+
+	// ----- Le téléphone du sage (ArcTelephone.h) -----
+	UPROPERTY() bool bPhone = false;
+	/** Publications aimées, par leur nom dans Content/Arc/Textes/telephone.txt. */
+	UPROPERTY() TArray<FName> PhoneLiked;
 };
 
 UCLASS()

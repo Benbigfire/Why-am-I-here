@@ -53,6 +53,8 @@ private:
 	void Craft(AArcPlayerController* PC, AArcHero* H);
 	/** Quêtes et sac (-ArcEssaiAth=quetes), dans ArcEssaiQuetes.cpp : donner, ramasser, vagues, trop tard, journal, reprise. */
 	void Quests(AArcPlayerController* PC, AArcHero* H);
+	/** Le téléphone du sage (-ArcEssaiAth=telephone), dans ArcEssaiTelephone.cpp. */
+	void Phone(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();

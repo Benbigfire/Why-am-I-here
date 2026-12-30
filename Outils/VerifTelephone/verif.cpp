@@ -1,0 +1,100 @@
+// Vérifie le téléphone du sage sans Unreal : la lecture du fichier, le fil sans fin, les gestes, ce qui est dessiné.
+//   g++ -O2 -std=c++20 -Wall -Wextra -Wshadow -I../../Source/Arcanes verif.cpp -o /tmp/verif_tel
+//   /tmp/verif_tel ../../Content/Arc/Textes/telephone.txt ../../Content/Arc/Telephone     dit aussi ce qui ne va pas dans ces fichiers
+//   /tmp/verif_tel dessin telephone.txt manette 1500                                      ce qu'il faut dessiner, pour apercu.py
+#include "ArcTelephoneCore.h"
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+using namespace ArcTel;
+static int Bad = 0;
+static void Check(bool bOk, const char* What) { if (!bOk) { ++Bad; printf("FAUTE : %s\n", What); } }
+static std::string Load(const char* F) { std::ifstream I(F, std::ios::binary); return { std::istreambuf_iterator<char>(I), {} }; }
+static float Wide(const std::string& S, float Px) { return float(ArcParole::Letters(S)) * Px * 0.53f; } // à peu près Roboto Bold
+
+int main(int C, char** V)
+{
+	if (C >= 5 && std::string(V[1]) == "dessin")
+	{
+		FFeed F;
+		F.Open(Read(Load(V[2])), { "lave" }, 11);
+		for (int i = 0; i < 90; ++i) F.Tick(1 / 60.f, Wide, 1);
+		F.Wheel(float(std::atof(V[4])) / WheelStep);
+		for (int i = 0; i < 240; ++i) F.Tick(1 / 60.f, Wide, 1);
+		for (const FDraw& D : F.Draws(1728.f, std::string(V[3]) == "manette")) printf("%d\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%f\t%d\t%s\n", D.What, D.X, D.Y, D.W, D.H, D.C.R, D.C.G, D.C.B, D.C.A, D.V0, D.V1, D.Align, D.bInk, D.S.c_str());
+		return 0;
+	}
+	{
+		const FBook B = Read("\xEF\xBB\xBF@bob : Ancien\r\n@os : os\r\n[Lave] bob\r\nphoto : lave\r\nj'aime : 1204\r\nDeux : trois.\r\nFin !\r\n> os : Salut : toi\r\n[mot] os\nBonjour\n");
+		Check(B.Notes.empty() && B.Posts.size() == 2 && B.Faces.at("bob") == "ancien", "lecture simple");
+		Check(B.Posts[0].Id == "lave" && B.Posts[0].Photo == "lave" && B.Posts[0].Likes == 1204 && B.Posts[0].Text == "Deux\xC2\xA0: trois.\nFin\xC2\xA0!" , "photo, nombre, légende avec deux-points");
+		Check(B.Posts[0].Coms.size() == 1 && B.Posts[0].Coms[0].Who == "os" && B.Posts[1].Photo.empty(), "commentaire, message sans photo");
+		const FBook E = Read("perdu\n[A b] x\nsauté\n[un] x\nphoto : Été.jpg\nj'aime : beaucoup\n> sans\n[un] x\n@a b\n[vide] x\n");
+		const auto Has = [&E](const char* L) { return std::any_of(E.Notes.begin(), E.Notes.end(), [L](const std::string& N) { return N.rfind(L, 0) == 0; }); };
+		for (const char* L : { "ligne 1 ", "ligne 2 ", "ligne 5 ", "ligne 6 ", "ligne 7 ", "ligne 8 ", "ligne 9 ", "ligne 10 " }) Check(Has(L), L);
+		Check(!Has("ligne 3 "), "une seule remarque par erreur");
+		Check(Read("").Posts.empty() && Count(1204051) == "1\xC2\xA0" "204\xC2\xA0" "051" && Count(12) == "12", "fichier vide, nombres");
+	}
+	for (int Num = 0; Num <= 7; ++Num)
+	{
+		FBook B;
+		for (int i = 0; i < Num; ++i) { FPost P; P.Id = "p" + std::to_string(i); P.Who = "x"; P.Text = "Un message assez long pour prendre plusieurs lignes."; if (i % 2) P.Photo = "f" + std::to_string(i); if (i % 3) P.Coms.push_back({ "un_compte_long", "Une réponse un peu plus longue que la place qui reste." }); B.Posts.push_back(P); }
+		FFeed F;
+		F.Open(B, {}, 1234u + unsigned(Num));
+		Check(F.Looked() == -1 && F.HeartAt(0, 0, 1728) == -1, "ouvert, rien n'est encore rangé");
+		F.Step(1); F.Like(0); // avant la première image
+		F.Tick(0.016f, Wide, 1);
+		if (!Num) { Check(!F.Draws(1728, true).empty(), "vide : un mot quand même"); F.Stick(1); F.Tick(1, Wide, 1); continue; }
+		for (int i = 0; i < 120; ++i) F.Tick(1 / 60.f, Wide, 1);
+		F.Step(-1);
+		for (int i = 0; i < 120; ++i) F.Tick(1 / 60.f, Wide, 1);
+		Check(F.GetAt() == 0.0, "rien avant la première");
+		F.Step(1);
+		for (int i = 0; i < 120; ++i) F.Tick(1 / 60.f, Wide, 1);
+		const double One = F.GetAt();
+		Check(One > 100 && F.Looked() == 1, "croix du bas : la suivante, calée");
+		F.Step(-1);
+		for (int i = 0; i < 120; ++i) F.Tick(1 / 60.f, Wide, 1);
+		Check(F.GetAt() == 0.0, "croix du haut : la précédente");
+		// dix minutes de défilement, à 30 images par seconde
+		F.Stick(1.f);
+		size_t Most = 0;
+		for (int i = 0; i < 18000; ++i)
+		{
+			F.Tick(1 / 30.f, Wide, i < 9000 ? 1.f : 2.f);
+			if (i % 40) continue;
+			Most = std::max(Most, F.Wanted().size());
+			for (const FDraw& D : F.Draws(1728, true)) if (D.What == FDraw::Image && D.S != "cadre.png") Check(D.Y >= 20 + ScreenY + HeadH - 0.1f && D.Y + D.H <= 20 + ScreenY + ScreenH + 0.1f && D.V0 >= -1e-4 && D.V1 <= 1.0001 && D.V1 > D.V0, "les images restent dans l'écran du téléphone");
+		}
+		Check(F.GetAt() > 600000, "ça ne finit jamais");
+		Check(Most <= 3 + 14, "peu d'images à la fois");
+		F.Stick(0.f);
+		const double Let = F.GetAt();
+		for (int i = 0; i < 300; ++i) F.Tick(1 / 60.f, Wide, 2);
+		const double Done = F.GetAt();
+		F.Tick(1 / 60.f, Wide, 2);
+		Check(Done > Let + 100 && F.GetAt() == Done, "lâché, il glisse puis s'arrête");
+		const int Look = F.Looked();
+		const size_t Before = F.Liked.size();
+		Check(F.Like(Look) != (Before == 1 && F.Liked.empty()) , "aimer");
+		F.Like(Look);
+		Check(F.Liked.size() == Before, "aimer deux fois : plus rien");
+	}
+	if (C > 1)
+	{
+		const FBook B = Read(Load(V[1]));
+		for (const std::string& N : B.Notes) printf("%s, %s\n", V[1], N.c_str());
+		Check(!B.Posts.empty(), "le fichier a des publications");
+		if (C > 2)
+		{
+			std::set<std::string> Need{ "cadre.png", "coeur.png", "coeur_plein.png" };
+			for (const auto& [Who, Face] : B.Faces) Need.insert("visage_" + Face + ".png");
+			for (const FPost& P : B.Posts) if (!P.Photo.empty()) Need.insert(P.Photo + ".jpg");
+			for (const std::string& N : Need) if (!std::filesystem::exists(std::filesystem::path(V[2]) / N)) { ++Bad; printf("FAUTE : image absente, %s\n", N.c_str()); }
+		}
+		printf("%zu publications, %zu comptes, %zu remarques\n", B.Posts.size(), B.Faces.size(), B.Notes.size());
+	}
+	printf(Bad ? "%d FAUTES\n" : "tout est bon\n", Bad);
+	return Bad != 0;
+}

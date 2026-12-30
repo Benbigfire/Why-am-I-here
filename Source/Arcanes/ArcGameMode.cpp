@@ -9,6 +9,7 @@
 #include "ArcForge.h"
 #include "ArcSac.h"
 #include "ArcTable.h"
+#include "ArcTelephone.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
 #include "ArcNecro.h"
@@ -677,6 +678,7 @@ bool AArcGameMode::StoreRun(bool bTell)
 	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() + Q.Clay.Num() + Q.Opened.Num() > 0) Run.Quarters.Add(Q);
 	Run.Heard = Heard;
 	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->StoreTo(Run);
+	if (const UArcTelephone* Phone = UArcTelephone::Get(this)) Phone->StoreTo(Run);
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
 	const bool bDone = UArcSave::Write(Run);
@@ -704,6 +706,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	WestKept = From ? From->Quarters : TArray<FArcSavedQuarter>();
 	Heard = From ? From->Heard : TArray<FName>();
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
+	if (UArcTelephone* Phone = UArcTelephone::Get(this)) Phone->Restore(From);
 	bWestDirty = bWestTell = false;
 	bByTrail = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
@@ -1103,6 +1106,11 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 			for (int32 c = 0; c < ArcPate::Colors; ++c) Sac->Add(c, 4);
 		}
 		if (UArcTable* Table = UArcTable::Get(this)) Table->Open(PC);
+	}
+	else if (Cmd == TEXT("telephone"))
+	{
+		// comme si le sage venait de le donner
+		if (UArcTelephone* Phone = UArcTelephone::Get(this)) { Phone->Give(); Phone->Open(PC); }
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{

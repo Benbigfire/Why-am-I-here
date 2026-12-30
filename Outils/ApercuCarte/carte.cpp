@@ -125,6 +125,7 @@ int main(int Num, char** Args)
 		Check(Secret == 2 && Marks(S).size() == All.size() + 2, "le bâtiment et le lieu secrets sont signalés comme tels");
 		Check(FindNear(S, {}, 2600, 3000).empty() && FindNear(S, {}, 2600, 1500) == std::vector<std::string>{ "socle_essai" }, "on ne le trouve que de tout près");
 		Check(FindNear(S, { "socle_essai" }, 2600, 1500).empty(), "une seule fois");
+		Check(FindNear(S, { "Socle_ESSAI" }, 2600, 1500).empty() && !Hides(S, { "SOCLE_essai" }, 2600, 1300), "un nom relu avec d'autres majuscules est le même");
 		Check(Hides(S, {}, 2600, 1300) && !Hides(S, { "socle_essai" }, 2600, 1300) && !Hides(S, {}, 0, 0), "ce qui est chez lui est caché aussi");
 	}
 

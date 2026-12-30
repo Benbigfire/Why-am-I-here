@@ -15,4 +15,4 @@ Depuis la racine du dépôt :
 - Un bâtiment (`P.House`) ou un décor connu (puits, château d'eau, éolienne...) arrive seul, avec l'icône de son genre (`HouseKinds`, `ItemKinds`).
 - `P.Icone("id", "campement")` : donne une icône à un `P.Lieu`, ou change celle d'un `P.House`.
 - `P.Secret("id")` : absent de la carte jusqu'à ce que le héros soit à moins de 4,5 m.
-- Une icône neuve : une ligne dans `Art/source/carte_icones.js`, puis `node Art/source/carte_icones.js`, puis `Outils/ath.ps1 -Importer` sur le PC.
+- Une icône neuve : une ligne dans `Art/icones/source/carte.py`, puis `python3 Art/icones/source/carte.py <nom>` (bpy et pillow), puis `Outils/ath.ps1 -Importer` sur le PC.

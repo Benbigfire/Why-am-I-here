@@ -9,6 +9,7 @@
 #include "ArcForge.h"
 #include "ArcSac.h"
 #include "ArcTable.h"
+#include "ArcSage.h"
 #include "ArcTelephone.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
@@ -681,6 +682,7 @@ bool AArcGameMode::StoreRun(bool bTell)
 	Run.Heard = Heard;
 	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->StoreTo(Run);
 	if (const UArcTelephone* Phone = UArcTelephone::Get(this)) Phone->StoreTo(Run);
+	if (const UArcSage* Sage = UArcSage::Get(this)) Sage->StoreTo(Run);
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
 	const bool bDone = UArcSave::Write(Run);
@@ -712,6 +714,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	Heard = From ? From->Heard : TArray<FName>();
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
 	if (UArcTelephone* Phone = UArcTelephone::Get(this)) Phone->Restore(From);
+	if (UArcSage* Sage = UArcSage::Get(this)) Sage->Restore(From);
 	bWestDirty = bWestTell = false;
 	bByTrail = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
@@ -1088,6 +1091,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		// pour réentendre les textes qu'on vient d'écrire
 		Heard.Reset();
 		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(nullptr);
+		if (UArcSage* Sage = UArcSage::Get(this)) Sage->Restore(nullptr);
 		bWestDirty |= AArcArena::IsOuest();
 		if (G) G->MulticastFeed(TEXT("Dialogues et quêtes : tout est à refaire"), FLinearColor::Yellow);
 	}

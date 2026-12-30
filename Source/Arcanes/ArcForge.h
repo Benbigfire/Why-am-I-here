@@ -19,6 +19,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 struct FArcAbility;
 struct FArcKit;
+struct FArcForged;
 struct FArcSavedRun;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FArcMade, FName);
@@ -67,6 +68,9 @@ public:
 	FArcMade OnMade;
 
 	void StoreTo(FArcSavedRun& Run) const;
+	/** Une arme, telle que la sauvegarde la garde. Unpack : faux si elle ne vaut rien. */
+	static FArcForged Pack(const ArcTable::FWeapon& W);
+	static bool Unpack(const FArcForged& F, ArcTable::FWeapon& W);
 	void RestoreFrom(const FArcSavedRun& Run);
 
 	// ----- Pour AArcHero -----

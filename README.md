@@ -205,6 +205,7 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcSave` | La partie sauvegardée : ce qui est gardé, le fichier, son numéro de version et sa copie de secours. |
 | `ArcCouch` / `ArcCouchFrame` / `ArcHUDCouch` | Couch coop : qui joue avec quelle manette, caméra de groupe et écran coupé, panneaux des joueurs. Cadrage vérifié sans Unreal : `Outils/VerifCouch`. |
 | `ArcPad` / `ArcPadCore` | Boutons à l'écran selon la manette (Xbox ou PlayStation), lue auprès de Windows et de Steam. Lecture vérifiée sans Unreal : `Outils/VerifManette`. Essai : `arc.Boutons 2` (PlayStation) ou `3` (une place sur deux). |
+| `ArcSage` / `ArcSageQueteCore` | La quête du sage caché : moitiés à trouver, à assembler sur le tapis, trois socles, la tête de pierre qui s'ouvre, l'antre. Phrases : `[sage]` dans `quetes.txt` et `dialogues.txt`. Vérifiée sans Unreal : `Outils/VerifSage`. Essai : `essai_ath.ps1 -Classes sage`. |
 | `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface (dont la carte au trésor). |
 
 **Ajouter une capacité** : dans `ArcAbilities.cpp`, crée un `FArcAbility` avec une forme existante

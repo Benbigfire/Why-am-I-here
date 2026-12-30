@@ -15,6 +15,7 @@
 #include "ArcModel.h"
 #include "ArcPlayerController.h"
 #include "ArcQuetes.h"
+#include "ArcSageCorps.h"
 #include "ArcTypes.h"
 #include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -74,6 +75,11 @@ AArcHabitant* AArcHabitant::Spawn(UWorld* W, FName InId, const FString& Model, c
 		A->Body = UArcModel::Build(A, A->Turning, TalkStandIn);
 		if (UStaticMeshComponent* Gun = A->Body ? A->Body->Piece(TEXT("arme")) : nullptr) Gun->SetVisibility(false);
 	}
+	if (Model == TEXT("sage_plant"))
+	{
+		A->Sage = UArcSageCorps::Wear(A->Body);
+		A->Tall = 1.3f; // sa grande feuille monte à 2,5 m, et il décolle
+	}
 	return A;
 }
 
@@ -126,6 +132,7 @@ void AArcHabitant::Tick(float DeltaSeconds)
 	if (Habit == ArcMap::EHabit::Piano) PlayPiano(DeltaSeconds, !bSpeaks);
 
 	if (!Body || IsHidden()) return;
+	if (Sage) { Sage->Play(DeltaSeconds, bSpeaks); return; }
 	FArcPose Pose;
 	Pose.Face = bSpeaks ? EArcFace::Content : EArcFace::Neutre;
 	// un petit élan au début de chaque bulle

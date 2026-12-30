@@ -81,6 +81,8 @@ struct FArcSavedRun
 
 	// ----- Le héros -----
 	UPROPERTY() FName ClassId;
+	/** Ce que le joueur a posé sur le dernier socle du sage (ArcSage.h) ; vide : rien. */
+	UPROPERTY() FArcForged SageGift;
 	UPROPERTY() int32 Level = 0;
 	UPROPERTY() TArray<FName> Spells;
 	UPROPERTY() EArcElement Element = EArcElement::None;

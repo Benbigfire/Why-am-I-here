@@ -255,7 +255,7 @@ FString AArcHUD::DrawBagQuest(FName Id, float X, float Y, float W, float Bottom)
 		{
 			// une seule façon : elle répète souvent la phrase de l'étape, mais donne le lieu
 			Piece(TEXT("bille"), X + 4.f * U, Y - 7.f * U, 14.f * U, 14.f * U, SacBrown);
-			Y = Paragraph(i > 0 ? TEXT("Ou bien : ") + Ways[i] : Ways[i], X + 30.f * U, Y, W - 30.f * U, 23.f * U, SacInk, 2, 0.f) + 4.f * U;
+			Y = Paragraph(i > 0 && !Q->bSecret ? TEXT("Ou bien : ") + Ways[i] : Ways[i], X + 30.f * U, Y, W - 30.f * U, 23.f * U, SacInk, 2, 0.f) + 4.f * U;
 		}
 		Y += 10.f * U;
 	}

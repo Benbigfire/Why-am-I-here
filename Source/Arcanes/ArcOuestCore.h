@@ -19,6 +19,7 @@
 #pragma once
 
 #include "ArcDistillerieCore.h"
+#include "ArcSageQueteCore.h"
 #include "ArcMapCore.h"
 #include "ArcPateCore.h"
 
@@ -119,7 +120,7 @@ namespace ArcOuest
 		return T0 < T1;
 	}
 
-	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Candy, Cave, Cellar, Buildings };
+	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Candy, Cave, Skull, Cellar, Buildings };
 	/** Wide, Deep, High : le modèle, avant agrandissement. DoorU : où est sa porte. */
 	struct FBuilding { const char* Front; float Wide, Deep, High, DoorU; };
 	constexpr FBuilding Of[Buildings] = {
@@ -127,13 +128,14 @@ namespace ArcOuest
 		{ "western_ecurie", 940, 600, 700, 0 }, { "western_magasin", 880, 480, 560, 0 }, { "western_pompes", 800, 460, 660, 0 }, { "western_eglise", 700, 600, 700, 0 }, { "western_sherif", 840, 460, 560, 0 },
 		{ "western_distillerie", ArcDistillerie::Half * 2, 574, 925, 0 }, // la distillerie est déjà à la bonne taille
 		{ "mine_entree", 900, 560, 620, 0 }, // une grotte est un bâtiment comme un autre : sa façade est un tas de roche
+		{ "sage_visage", ArcSageQuete::HeadWide, ArcSageQuete::HeadDeep, ArcSageQuete::HeadHigh, 0 }, // la tête de pierre du sage : à la bonne taille, murs ronds, porte sans numéro
 		{ "", 0, 0, 0, 0 } }; // une cave : on n'y va que par une trappe (FPlanner::Under), et elle prend la taille du bâtiment d'en haut
 	/** D'autres façades, pour que deux maisons ne se ressemblent pas : même encombrement et même porte que le modèle de leur genre. À passer à Row ou House. */
 	constexpr const char *Adobe = "western_maison_terre", *Logs = "western_maison_rondins", *Tower = "western_magasin_tour";
 	inline float HighOf(const char* Front, float Usual) { return !std::strcmp(Front, Adobe) ? 445.f : !std::strcmp(Front, Logs) ? 490.f : !std::strcmp(Front, Tower) ? 850.f : Usual; }
 	/** Leurs murs, vus de dedans : les papiers et les planches du village. */
-	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif", "mine_mur", "mine_mur" };
-	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre", "mine_mur_or", "mine_mur" };
+	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif", "mine_mur", "", "mine_mur" };
+	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre", "mine_mur_or", "", "mine_mur" };
 	constexpr float BigWide = 1.12f, BigDeep = 1.5f; // agrandis, et surtout plus profonds : on entre vraiment dedans
 	/** Un bâtiment agrandi gagne moins en hauteur qu'en largeur. */
 	constexpr float TallOf(float Grow) { return 1.f + (Grow - 1.f) * 0.5f; }
@@ -172,6 +174,8 @@ namespace ArcOuest
 		void Crate(int Id, float X, float Y, int Kind, float Yaw = 180.f) { M.Stashes.push_back({ Id, Q, { X + Ox, Y + Oy }, Yaw, Kind }); }
 		void Foes(int Id, float X, float Y, int Revolvers, int Rifles, int Bombers, int Bones) { M.Camps.push_back({ Id, Q, { X + Ox, Y + Oy }, Revolvers, Rifles, Bombers, Bones }); M.Spawns.push_back({ X + Ox, Y + Oy }); }
 		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw, ArcMap::EHabit Habit = ArcMap::EHabit::Rien) { M.Folks.push_back({ Id, Model, Q, { X + Ox, Y + Oy }, Yaw, Habit }); Post(X, Y, 42, 175); }
+		/** Quelqu'un que le jeu pose lui-même à certains moments (FErrant). */
+		void Errant(const char* Id, float X, float Y) { M.Errants.push_back({ Id, { X + Ox, Y + Oy } }); Post(X, Y, 42, 175); }
 		/** Un endroit nommé, pour les quêtes : dégagé sur deux mètres, on y pose un objet, quelqu'un ou des ennemis. Id : jamais changé. */
 		void Lieu(const char* Id, const char* Name, float X, float Y) { M.Lieux.push_back({ Id, Name, Q, { X + Ox, Y + Oy } }); }
 		/** Sur la carte (ArcCarteCore.h) : l'icône de ce lieu ou de ce bâtiment (image T_Carte_<icône>). Sans cela, un bâtiment a celle de son genre, et un lieu n'en a pas. */
@@ -355,6 +359,7 @@ namespace ArcOuest
 			for (const ArcMap::FStash& P : M.Stashes) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 220) return false;
 			for (const ArcMap::FCamp& P : M.Camps) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 330) return false;
 			for (const ArcMap::FFolk& P : M.Folks) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 230) return false;
+			for (const ArcMap::FErrant& P : M.Errants) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 230) return false;
 			for (const ArcMap::FLieu& P : M.Lieux) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 260) return false;
 			for (const ArcMap::FQuarter& K : M.Quarters) if (std::hypot(K.In.X - X, K.In.Y - Y) < Rad + 260) return false;
 			return true;
@@ -461,8 +466,9 @@ namespace ArcOuest
 		const int Index = int(M.Houses.size());
 		FHouse N{};
 		N.Id = Id; N.Quarter = Q; N.Door = { X + Ox, Y + Oy }; N.Yaw = Yaw;
-		const float Big = Kind == Candy ? 1.f : BigWide * Grow, Long = Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep * Grow, Gate = 130.f * Grow;
-		N.Wide = B.Wide * Big; N.Deep = B.Deep * Long; N.High = B.High * (Kind == Candy ? 1.f : BigWide * TallOf(Grow)); N.DoorU = B.DoorU * Big;
+		const bool bReady = Kind == Candy || Kind == Skull; // déjà à la bonne taille
+		const float Big = bReady ? 1.f : BigWide * Grow, Long = Kind == Skull ? 1.f : Kind == Candy ? ArcDistillerie::Deep / B.Deep : BigDeep * Grow, Gate = 130.f * Grow;
+		N.Wide = B.Wide * Big; N.Deep = B.Deep * Long; N.High = B.High * (bReady ? 1.f : BigWide * TallOf(Grow)); N.DoorU = B.DoorU * Big;
 		N.Front = Front ? Front : B.Front; N.SX = Big; N.SZ = N.High / B.High; N.SY = Long; N.High = N.SZ * HighOf(N.Front, B.High);
 		{ const FPt C = At(N, 0, N.Deep / 2); N.Z = Raw(C.X, C.Y) + 6.f; }
 		{
@@ -474,7 +480,7 @@ namespace ArcOuest
 			const FPt A = At(N, N.DoorU - Gate, 0), C = At(N, N.DoorU + Gate, 0), O = At(N, N.DoorU, Kind == Candy ? ArcDistillerie::DoorU : -12.f);
 			M.Passages.push_back({ DoorId, Q, ArcMap::EPassage::Porte, A, C, WallT, N.Z });
 			M.Inner.push_back({ A, C, WallT, 260.f, 0.f, false, short(N.Passage), short(Index) });
-			M.Stashes.push_back({ DoorId, Q, O, Yaw, Kind == Candy ? 7 : 4, Grow }); // ArcCasse::Savonnerie, ArcCasse::Porte
+			if (Kind != Skull) M.Stashes.push_back({ DoorId, Q, O, Yaw, Kind == Candy ? 7 : 4, Grow }); // ArcCasse::Savonnerie, ArcCasse::Porte
 		}
 		N.SZ *= Low; N.High *= Low; Nudge(0, 0);
 		M.Houses.push_back(N);
@@ -489,7 +495,7 @@ namespace ArcOuest
 		// ----- Devant : le trottoir de planches, une lampe -----
 		const float W = N.Wide / 2;
 		const int K = std::max(2, int(N.Wide / 300.f + 0.5f));
-		if (Kind != Cave) for (int k = 0; k < K; ++k) { const FPt A = At(N, -W + N.Wide / K * (k + 0.5f), -100); M.Quarters[Q].Items.push_back({ "western_trottoir", A.X, A.Y, 0, Yaw, N.Wide / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
+		if (Kind != Cave && Kind != Skull) for (int k = 0; k < K; ++k) { const FPt A = At(N, -W + N.Wide / K * (k + 0.5f), -100); M.Quarters[Q].Items.push_back({ "western_trottoir", A.X, A.Y, 0, Yaw, N.Wide / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
 
 		(Fill ? Fill : ArcInterieurs::Usual(Kind))(In);
 		return Index;
@@ -499,12 +505,13 @@ namespace ArcOuest
 	{
 		const int Index = In.Index;
 		const FHouse N = M.Houses[Index];
-		const float Yaw = N.Yaw, Free = bDoor ? DoorFree * (Kind == Candy ? 1.f : N.SX / BigWide) : 0.f;
+		const float Yaw = N.Yaw, Free = Kind == Skull ? ArcSageQuete::MouthFree : bDoor ? DoorFree * (Kind == Candy ? 1.f : N.SX / BigWide) : 0.f;
 		// ----- Les murs : pleins sur les côtés et au fond, au ras du sol du côté de la caméra -----
 		const float W = N.Wide / 2, D = N.Deep, T = WallT;
 		In.Bar(-W, T, -W, D - T, T, 260); In.Bar(W, T, W, D - T, T, 260); In.Bar(-W, D - T, W, D - T, T, 260);
 		if (bDoor) { In.Bar(-W, T, N.DoorU - Free / 2 - T, T, T, 260); In.Bar(N.DoorU + Free / 2 + T, T, W, T, T, 260); }
 		else In.Bar(-W, T, W, T, T, 260);
+		if (Kind == Skull) { In.Put("sage_antre", 0, 0); return; } // d'un seul morceau, sol compris
 		auto Piece = [&](const char* Name, float U, float V, float Turn, float Part, float High) { const FPt A = At(N, U, V); M.Houses[Index].Items.push_back({ Name, A.X, A.Y, 0, Yaw + Turn, Part / 300.f, 1, High, ETint::Blanc, 0 }); };
 		auto Run = [&](EWall On, float A, float C)
 		{

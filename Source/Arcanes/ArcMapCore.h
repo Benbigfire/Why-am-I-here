@@ -113,6 +113,11 @@ namespace ArcMap
 	struct FRiver { std::vector<FPt> Line; float Half, Z; };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
 	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; EHabit Habit = EHabit::Rien; };
+	/** Quelqu'un que le jeu pose lui-même, seulement à certains moments (ArcSage.h) : les quêtes le connaissent, sa place reste libre. */
+	struct FErrant { const char* Id; FPt P; };
+	/** La quête du sage caché (ArcSageQueteCore.h). Meet : où on le croise ; House : la tête de pierre, dans Houses ; Stands, Halves : les socles et les
+	    moitiés, dans l'ordre des morceaux. */
+	struct FSage { FPt Meet, Home; int House = -1; FPt Stands[3], Halves[3][2]; };
 	/** Une place où un passant vient faire quelque chose (ArcPassantCore.h) : prier sur un banc, fleurir une tombe. P, Yaw : où il se tient ; Rise : hauteur
 	    du siège, 0 debout. From : d'où il s'y glisse, un endroit où l'on marche. House : dans Houses, ou -1 dehors. */
 	enum class EPlace : unsigned char { Priere, Tombe };
@@ -186,6 +191,8 @@ namespace ArcMap
 		std::vector<FRelic> Relics;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
+		std::vector<FErrant> Errants;  // leur place est déjà dans Posts
+		std::vector<FSage> Sages;      // une au plus ; les socles et les murs sont déjà dans Posts et Inner
 		std::vector<FPlace> Places;    // les bancs de l'église, les tombes
 		std::vector<FLieu> Lieux;
 		std::vector<FNote> Notes;      // ce que la carte dit, ou tait, de ces lieux et des bâtiments

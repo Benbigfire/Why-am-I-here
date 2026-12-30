@@ -55,6 +55,8 @@ private:
 	void Quests(AArcPlayerController* PC, AArcHero* H);
 	/** Le téléphone du sage (-ArcEssaiAth=telephone), dans ArcEssaiTelephone.cpp. */
 	void Phone(AArcPlayerController* PC, AArcHero* H);
+	/** La quête du sage caché (-ArcEssaiAth=sage), dans ArcEssaiSage.cpp : du désert au dernier socle. */
+	void Sage(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();
@@ -69,6 +71,7 @@ private:
 	int32 Failures = 0;
 	int32 Players = 1;
 	int32 Shot = 0;
+	int32 Lap = 0; // une étape qui se répète
 	bool bApart = false;
 	int32 Trio = 0; // prochaine amélioration à montrer
 	bool bSawElement = false;

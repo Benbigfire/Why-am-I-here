@@ -166,23 +166,45 @@ bool UArcForge::PutExample(FName Form)
 	return ForgeClean(W) && Put(Made.Num() < Most ? INDEX_NONE : Made.Num() - 1, W) != INDEX_NONE;
 }
 
+FArcForged UArcForge::Pack(const ArcTable::FWeapon& W)
+{
+	FArcForged F;
+	F.Form = FName(ANSI_TO_TCHAR(ArcTable::FormId(W.Form)));
+	F.bFound = ArcTable::IsReal(W.Ps);
+	if (!F.bFound) for (const ArcTable::FPiece& P : W.Ps)
+	{
+		FArcForgedPiece& S = F.Pieces.AddDefaulted_GetRef();
+		S.Kind = P.K; S.Size = P.T; S.Color = P.C;
+		S.X = float(P.X); S.Y = float(P.Y); S.R = float(P.R);
+		S.bFull = P.bFull; S.Thin = float(P.Thin);
+		for (const std::array<double, 2>& V : P.Pts) S.Points.Add(FVector2f(float(V[0]), float(V[1])));
+	}
+	return F;
+}
+
+bool UArcForge::Unpack(const FArcForged& F, ArcTable::FWeapon& W)
+{
+	W = ArcTable::FWeapon();
+	W.Form = ArcTable::FindForm(std::string(TCHAR_TO_UTF8(*F.Form.ToString().ToLower())));
+	for (const FArcForgedPiece& S : F.Pieces)
+	{
+		ArcTable::FPiece P;
+		P.K = S.Kind; P.T = S.Size; P.C = S.Color;
+		P.X = S.X; P.Y = S.Y; P.R = S.R;
+		P.bFull = S.bFull; P.Thin = S.Thin;
+		for (const FVector2f& V : S.Points) P.Pts.push_back({ double(V.X), double(V.Y) });
+		W.Ps.push_back(P);
+	}
+	if (F.bFound) W.Ps = ArcTable::Real(W.Form);
+	if (!ForgeClean(W)) return false;
+	if (!F.bFound) W.Ps[0] = W.Ps[0].K == ArcTable::Paume ? ArcTable::Hand() : ArcTable::Handle(W.Ps[0].T);
+	return true;
+}
+
 void UArcForge::StoreTo(FArcSavedRun& Run) const
 {
 	Run.Forged.Reset();
-	for (const ArcTable::FWeapon& W : Made)
-	{
-		FArcForged& F = Run.Forged.AddDefaulted_GetRef();
-		F.Form = FName(ANSI_TO_TCHAR(ArcTable::FormId(W.Form)));
-		F.bFound = ArcTable::IsReal(W.Ps);
-		if (!F.bFound) for (const ArcTable::FPiece& P : W.Ps)
-		{
-			FArcForgedPiece& S = F.Pieces.AddDefaulted_GetRef();
-			S.Kind = P.K; S.Size = P.T; S.Color = P.C;
-			S.X = float(P.X); S.Y = float(P.Y); S.R = float(P.R);
-			S.bFull = P.bFull; S.Thin = float(P.Thin);
-			for (const std::array<double, 2>& V : P.Pts) S.Points.Add(FVector2f(float(V[0]), float(V[1])));
-		}
-	}
+	for (const ArcTable::FWeapon& W : Made) Run.Forged.Add(Pack(W));
 	Run.ForgedInHand = Held;
 	Run.FoundArms = Picked;
 }
@@ -194,21 +216,8 @@ void UArcForge::RestoreFrom(const FArcSavedRun& Run)
 	Picked = Run.FoundArms;
 	for (int32 i = 0; i < Run.Forged.Num() && Made.Num() < Most; ++i)
 	{
-		const FArcForged& F = Run.Forged[i];
 		ArcTable::FWeapon W;
-		W.Form = ArcTable::FindForm(std::string(TCHAR_TO_UTF8(*F.Form.ToString().ToLower())));
-		for (const FArcForgedPiece& S : F.Pieces)
-		{
-			ArcTable::FPiece P;
-			P.K = S.Kind; P.T = S.Size; P.C = S.Color;
-			P.X = S.X; P.Y = S.Y; P.R = S.R;
-			P.bFull = S.bFull; P.Thin = S.Thin;
-			for (const FVector2f& V : S.Points) P.Pts.push_back({ double(V.X), double(V.Y) });
-			W.Ps.push_back(P);
-		}
-		if (F.bFound) W.Ps = ArcTable::Real(W.Form);
-		if (!ForgeClean(W)) continue;
-		if (!F.bFound) W.Ps[0] = W.Ps[0].K == ArcTable::Paume ? ArcTable::Hand() : ArcTable::Handle(W.Ps[0].T);
+		if (!Unpack(Run.Forged[i], W)) continue;
 		if (i == Run.ForgedInHand) Held = Made.Num();
 		Made.Add(W);
 	}

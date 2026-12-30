@@ -6,6 +6,8 @@
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcModel.h"
+#include "ArcOuest.h"
+#include "ArcParole.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
@@ -19,6 +21,8 @@ namespace
 {
 	constexpr float PasserWaist = 70.f, PasserLying = 36.f; // hauteur de son milieu, debout et couché : il culbute autour
 	constexpr int32 PasserDeckMost = 5;               // éclairage allégé : moins de monde à la fois
+
+	constexpr int32 PasserLaid = 6;                   // bouquets au sol, au plus
 
 	/** Ce point est-il à l'image, ou juste à côté ? */
 	bool PasserOnScreen(const APlayerController* PC, const FVector& At)
@@ -43,6 +47,10 @@ UArcPassants* UArcPassants::Build(AActor* Arena)
 	P->All.SetNum(ArcPassant::Strollers);
 	P->Hooks.SetNum(ArcPassant::Strollers);
 	P->Models.SetNum(ArcPassant::Strollers);
+	P->Flowers.SetNum(ArcPassant::Strollers);
+	P->Tears.SetNum(ArcPassant::Strollers * 2);
+	P->Laid.SetNum(PasserLaid);
+	P->Voices.SetNum(ArcPassant::Strollers);
 	for (int32 i = 0; i < ArcPassant::Strollers; ++i)
 	{
 		P->All[i].Me.Rng = ArcPassant::FRng(uint32(FMath::Rand()) + i * 7919u);
@@ -69,8 +77,16 @@ int32 UArcPassants::Num() const
 	return N;
 }
 
+int32 UArcPassants::CountAt(ArcPassant::EErrand What) const
+{
+	int32 N = 0;
+	for (const FOne& O : All) N += O.bHere && O.Me.AtPlace() && O.Me.Errand == What ? 1 : 0;
+	return N;
+}
+
 const ArcPassant::FWalker* UArcPassants::Any() const
 {
+	for (const FOne& O : All) if (O.bHere && O.Me.OnFeet()) return &O.Me; // de préférence quelqu'un qui marche
 	for (const FOne& O : All) if (O.bHere) return &O.Me;
 	return nullptr;
 }
@@ -121,7 +137,7 @@ int32 UArcPassants::StrikeLine(const UWorld* W, const FVector& From, const FVect
 void UArcPassants::Hurl(int32 i, const FVector& Dir)
 {
 	ArcPassant::FWalker& Me = All[i].Me;
-	if (!Me.Fling(float(Dir.X), float(Dir.Y))) return;
+	if (!Me.Fling(Town, float(Dir.X), float(Dir.Y))) return;
 	const FVector At(Me.X, Me.Y, Me.Z + PasserWaist);
 	ArcSound::Play(this, EArcSfx::Hit, At, 0.8f, 1.25f);
 	AArcFx::Burst(GetWorld(), At, 55.f, FLinearColor(1.f, 0.95f, 0.8f), 0.25f);
@@ -134,7 +150,51 @@ void UArcPassants::Hurl(int32 i, const FVector& Dir)
 void UArcPassants::Show(int32 i, bool bShow)
 {
 	All[i].bHere = bShow;
-	if (Hooks[i]) Hooks[i]->SetVisibility(bShow, true);
+	if (!bShow) All[i].Me.Drop(&Town); // sa place à l'église est libre pour un autre
+	Track(i);
+}
+
+void UArcPassants::Track(int32 i)
+{
+	FOne& O = All[i];
+	const ArcPassant::FWalker& Me = O.Me;
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const int32 House = O.bHere ? ArcChemin::HouseAt(M, Me.X, Me.Y) : INDEX_NONE;
+	const UArcOuest* West = UArcOuest::Get(GetWorld());
+	O.bVeiled = House >= 0 && West && !West->IsInside(House);
+	// caché, et non « invisible » : ses visages gardent chacun leur propre réglage
+	if (Hooks[i] && Hooks[i]->bHiddenInGame == (O.bHere && !O.bVeiled)) Hooks[i]->SetHiddenInGame(!O.bHere || O.bVeiled, true);
+	if (!Voices[i].IsValid() && O.bHere) Voices[i] = AArcHabitant::Voice(GetWorld(), FName(ANSI_TO_TCHAR(ArcPassant::Bank[i].Id)));
+	if (AArcHabitant* V = Voices[i].Get())
+	{
+		const bool bGrave = Me.AtPlace() && Me.Errand == ArcPassant::EErrand::Tombe;
+		const ArcParole::EPlace Where = bGrave ? ArcParole::EPlace::Tombe : House < 0 ? ArcParole::EPlace::Rue
+			: FCStringAnsi::Strcmp(M.Houses[size_t(House)].Front, "western_eglise") == 0 ? ArcParole::EPlace::Eglise : ArcParole::EPlace::Maison;
+		const bool bTalks = Me.Mood == ArcPassant::EMood::Stroll || Me.Mood == ArcPassant::EMood::Rest || Me.Mood == ArcPassant::EMood::Busy;
+		V->Follow(FVector(Me.X, Me.Y, Me.Z), ArcPassant::Bank[i].Size, Where, O.bHere && !O.bVeiled && bTalks);
+	}
+}
+
+void UArcPassants::EndPlay(const EEndPlayReason::Type Reason)
+{
+	for (const TWeakObjectPtr<AArcHabitant>& V : Voices) if (V.IsValid()) V->Destroy();
+	Super::EndPlay(Reason);
+}
+
+void UArcPassants::LayFlowers(int32 i)
+{
+	TObjectPtr<UArcModel>& B = Laid[NextLaid];
+	if (!B)
+	{
+		B = UArcModel::Build(GetOwner(), GetOwner()->GetRootComponent(), TEXT("western_bouquet"));
+		if (!B) return; // pas encore importé
+		Arc::SetColor(B->BodyMID, FLinearColor::White, 0.f);
+	}
+	NextLaid = (NextLaid + 1) % PasserLaid;
+	const ArcPassant::FWalker& Me = All[i].Me;
+	const FRotator Way(0.f, Me.Yaw, 0.f);
+	const FVector At = FVector(Me.X, Me.Y, 0.f) + Way.RotateVector(FVector(62.f, Rng.R(-26.f, 26.f), 0.f));
+	B->SetWorldLocationAndRotation(FVector(At.X, At.Y, AArcArena::Plan().FloorAt(float(At.X), float(At.Y)) + 13.f), FRotator(-78.f, Me.Yaw + Rng.R(-35.f, 35.f), 0.f));
 }
 
 void UArcPassants::Dress(int32 i)
@@ -167,6 +227,18 @@ void UArcPassants::Dress(int32 i)
 	}
 	Hooks[i] = H;
 	Models[i] = M;
+	const auto Give = [this, M](const TCHAR* Part, const TCHAR* What, const FVector& At) -> UArcModel*
+	{
+		USceneComponent* Under = M->Piece(Part);
+		UArcModel* T = Under ? UArcModel::Build(GetOwner(), Under, What) : nullptr;
+		if (!T) return nullptr;
+		Arc::SetColor(T->BodyMID, FLinearColor::White, 0.f);
+		T->SetRelativeLocationAndRotation(At, FRotator::ZeroRotator);
+		T->SetVisibility(false, true);
+		return T;
+	};
+	Flowers[i] = Give(TEXT("bras_g"), TEXT("western_bouquet"), FVector(25.f, 18.f, -20.f));
+	for (int32 k = 0; k < 2; ++k) Tears[i * 2 + k] = Give(TEXT("tete"), TEXT("western_larme"), FVector::ZeroVector);
 	Show(i, false);
 }
 
@@ -174,12 +246,27 @@ bool UArcPassants::Bring(int32 i, const FVector& Hero, bool bFresh)
 {
 	const ArcMap::FMap& M = AArcArena::Plan();
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	// il manque quelqu'un à l'église ou au cimetière ? Il y est déjà, si l'on n'a pas pu le voir arriver
+	if (const int Seat = ArcPassant::Vacant(Town, Rng, float(Hero.X), float(Hero.Y)); Seat >= 0)
+	{
+		const ArcMap::FPlace& P = M.Places[size_t(Seat)];
+		const FVector At(P.P.X, P.P.Y, M.FloorAt(P.P.X, P.P.Y) + P.Rise);
+		const UArcOuest* West = UArcOuest::Get(GetWorld());
+		const bool bBehindWalls = P.House >= 0 && West && !West->IsInside(P.House);
+		if (bFresh || bBehindWalls || !PC || (!PasserOnScreen(PC, At) && !PasserOnScreen(PC, At + FVector(0.f, 0.f, 190.f))))
+		{
+			All[i].Me.Seat(Town, Seat);
+			Show(i, true);
+			return true;
+		}
+	}
+	const bool bWild = ArcPassant::CrowdAt(M, float(Hero.X), float(Hero.Y)) <= 2; // au campement, il n'y a pas de rue
 	for (int32 k = 0; k < 6; ++k)
 	{
 		ArcMap::FPt P;
-		if (!ArcPassant::Somewhere(M, Rng, float(Hero.X), float(Hero.Y), bFresh ? 450.f : ArcPassant::NewNear, bFresh ? 2800.f : ArcPassant::NewFar, P)) continue;
+		if (!ArcPassant::Somewhere(Town, Rng, float(Hero.X), float(Hero.Y), bFresh ? 450.f : ArcPassant::NewNear, bFresh ? 2800.f : ArcPassant::NewFar, P, bWild)) continue;
 		if (!bFresh && PC && (PasserOnScreen(PC, FVector(P.X, P.Y, M.FloorAt(P.X, P.Y))) || PasserOnScreen(PC, FVector(P.X, P.Y, M.FloorAt(P.X, P.Y) + 190.f)))) continue;
-		All[i].Me.Place(M, P.X, P.Y);
+		All[i].Me.Place(Town, P.X, P.Y);
 		Show(i, true);
 		return true;
 	}
@@ -194,7 +281,11 @@ void UArcPassants::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 	const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>();
 	if (!AArcArena::IsOuest() || !Pawn || !G) return;
 	const ArcMap::FMap& M = AArcArena::Plan();
-	const FVector Hero = Pawn->GetActorLocation();
+	Town.Update(M); // refaite seulement quand un passage s'ouvre
+	Town.Budget = 1;
+	const UArcParole* Talk = UArcParole::Get(this);
+	const bool bBelow = AArcArena::CellarAt(Pawn->GetActorLocation()) >= 0; // les rues restent peuplées au-dessus d'une cave
+	const FVector Hero = AArcArena::Surface(Pawn->GetActorLocation());
 	const AArcHero* H = Cast<AArcHero>(Pawn);
 	const float Dt = FMath::Min(DeltaTime, 0.1f);
 	Time += Dt;
@@ -204,7 +295,7 @@ void UArcPassants::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 
 	const int32 Want = FMath::Min(ArcPassant::CrowdAt(M, float(Hero.X), float(Hero.Y)), UArcDeck::IsFast() ? PasserDeckMost : ArcPassant::Strollers);
 	const bool bDanger = G->Phase == EArcPhase::Fight;
-	const bool bCharges = H && !H->IsDead() && H->IsDashing();
+	const bool bCharges = H && !bBelow && !H->IsDead() && H->IsDashing();
 	int32 Here = Num();
 	bool bBusy = false; // un seul corps construit par image
 	for (int32 i = 0; i < All.Num(); ++i)
@@ -229,7 +320,11 @@ void UArcPassants::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		}
 		if (bCharges && Away < ArcPassant::Body + H->GetSimpleCollisionRadius() + 12.f && FMath::Abs(H->GetFeetZ() - O.Me.Z) < 160.f) Hurl(i, H->GetVelocity());
 		const ArcPassant::EMood Was = O.Me.Mood;
-		O.Me.Step(M, Dt, float(Hero.X), float(Hero.Y), bDanger);
+		const bool bFlowers = O.Me.HasFlowers();
+		O.Me.bListen = Talk && Talk->IsTalking() && Voices[i].IsValid() && Talk->GetNear() == Voices[i].Get();
+		O.Me.Step(Town, Dt, float(Hero.X), float(Hero.Y), bDanger);
+		if (bFlowers && O.Me.Mood == ArcPassant::EMood::Busy && !O.Me.HasFlowers()) LayFlowers(i);
+		Track(i);
 		if (Was == ArcPassant::EMood::Fly && O.Me.Mood == ArcPassant::EMood::Down)
 		{
 			const FVector At(O.Me.X, O.Me.Y, O.Me.Z + 12.f);
@@ -252,6 +347,13 @@ void UArcPassants::Pose(int32 i, float Dt)
 	Hooks[i]->SetWorldLocationAndRotation(Mid - Rot.RotateVector(FVector(0.f, 0.f, PasserWaist * Size)), Rot);
 
 	UArcModel* Body = Models[i];
+	if (Flowers[i] && Flowers[i]->GetVisibleFlag() != Me.HasFlowers()) Flowers[i]->SetVisibility(Me.HasFlowers(), true);
+	// on ne prie pas, et on ne fleurit pas une tombe, un outil à la main
+	const bool bTool = !Me.AtPlace() && Me.Errand != ArcPassant::EErrand::Tombe;
+	if (UStaticMeshComponent* Tool = Body->Piece(TEXT("arme")); Tool && Tool->GetVisibleFlag() != bTool) Tool->SetVisibility(bTool);
+	const bool bCries = Me.Mood == ArcPassant::EMood::Busy && Me.Errand == ArcPassant::EErrand::Tombe && Me.T > ArcPassant::LayTime + 0.6f && !Me.bListen;
+	for (int32 k = 0; k < 2; ++k) if (UArcModel* Tear = Tears[i * 2 + k]; Tear && Tear->GetVisibleFlag() != bCries) Tear->SetVisibility(bCries, true);
+	if (All[i].bVeiled) return;
 	const UStaticMeshComponent* Trunk = Body->Piece(TEXT("corps"));
 	if (Trunk && !Trunk->WasRecentlyRendered(0.4f)) return; // personne ne le voit
 
@@ -259,9 +361,10 @@ void UArcPassants::Pose(int32 i, float Dt)
 	const bool bWaves = Me.Wave < ArcPassant::WaveTime;
 	FArcPose P;
 	P.Speed = Me.OnFeet() ? Me.Speed : 0.f;
-	P.Face = Me.Mood == ArcPassant::EMood::Fly || Me.Mood == ArcPassant::EMood::Down ? EArcFace::Touche : bScared ? EArcFace::Peur : bWaves || Me.Chat > 0.f ? EArcFace::Content : EArcFace::Neutre;
+	P.Face = Me.Mood == ArcPassant::EMood::Fly || Me.Mood == ArcPassant::EMood::Down ? EArcFace::Touche : bScared ? EArcFace::Peur : bCries ? EArcFace::Peur : bWaves || Me.bListen || Me.Chat > 0.f ? EArcFace::Content : EArcFace::Neutre;
 	Body->Animate(Dt, P);
-	if (Me.Limp > 0.f)
+	if (Me.AtPlace()) PoseAtPlace(i);
+	else if (Me.Limp > 0.f)
 	{
 		// une poupée de chiffon : chaque membre bat à son rythme
 		const float L = Me.Limp, A = Time * 19.f + i * 1.7f;
@@ -289,5 +392,48 @@ void UArcPassants::Pose(int32 i, float Dt)
 		const float K = FMath::Max(0.f, FMath::Sin(Time * 1.6f + i * 2.4f));
 		Body->Pose(TEXT("bras_g"), FRotator(K * (42.f + 16.f * FMath::Sin(Time * 8.f)), 0.f, -14.f * K));
 		Body->Pose(TEXT("tete"), FRotator(10.f + 5.f * K * FMath::Sin(Time * 8.f), 0.f, 4.f * FMath::Sin(Time * 1.3f + i)));
+	}
+}
+
+void UArcPassants::PoseAtPlace(int32 i)
+{
+	const ArcPassant::FWalker& Me = All[i].Me;
+	UArcModel* Body = Models[i];
+	const bool bBusy = Me.Mood == ArcPassant::EMood::Busy;
+	const float In = Me.Mood == ArcPassant::EMood::Leave ? 1.f - Me.Glide : bBusy ? 1.f : Me.Glide; // assis, ou penché, de plus en plus
+	if (Me.Errand == ArcPassant::EErrand::Priere)
+	{
+		// assis, les mains jointes, la tête basse ; de temps en temps, il regarde l'étoile
+		const float Up = bBusy ? FMath::Max(0.f, FMath::Sin(Time * 0.45f + i * 1.9f) - 0.75f) * 4.f : 0.f, Nod = 2.f * FMath::Sin(Time * 1.7f + i);
+		for (const TCHAR* Leg : { TEXT("jambe_g"), TEXT("jambe_d") }) Body->Pose(Leg, FRotator(38.f * In, 0.f, 0.f), FVector(21.f, 0.f, 4.f) * In);
+		if (Me.bListen) return;
+		Body->Pose(TEXT("bras_g"), FRotator(30.f * In + Nod, 34.f * In, 0.f));
+		Body->Pose(TEXT("bras_d"), FRotator(30.f * In + Nod, -34.f * In, 0.f));
+		Body->Pose(TEXT("tete"), FRotator((-16.f + 30.f * Up) * In + Nod, 0.f, 0.f));
+		return;
+	}
+	if (Me.bListen || !bBusy) return;
+	if (Me.T < ArcPassant::LayTime)
+	{
+		// il se penche et tend le bouquet vers la tombe
+		const float K = FMath::Sin(FMath::Clamp(Me.T / ArcPassant::LayTime, 0.f, 1.f) * PI * 0.5f);
+		Hooks[i]->SetWorldRotation(FRotator(-20.f * K, Me.Yaw, 0.f));
+		Body->Pose(TEXT("bras_g"), FRotator(FMath::Lerp(20.f, 42.f, K), 14.f * K, 0.f));
+		Body->Pose(TEXT("tete"), FRotator(-14.f * K, 0.f, 0.f));
+		return;
+	}
+	// il pleure : une main aux yeux, puis l'autre, et les épaules secouées
+	const float C = Me.T - ArcPassant::LayTime, K = FMath::SmoothStep(0.f, 0.7f, C), Sob = FMath::Abs(FMath::Sin(C * 7.f)) * FMath::Max(0.f, FMath::Sin(C * 1.3f));
+	const bool bLeft = FMath::Fmod(C, 6.f) < 3.f;
+	Hooks[i]->SetWorldLocationAndRotation(FVector(Me.X, Me.Y, Me.Z + 2.5f * Sob), FRotator(FMath::Lerp(-20.f, -5.f, K) - 2.f * Sob, Me.Yaw, 0.f));
+	Body->Pose(bLeft ? TEXT("bras_g") : TEXT("bras_d"), FRotator(K * (112.f + 7.f * Sob), K * (bLeft ? 38.f : -38.f), 0.f));
+	Body->Pose(TEXT("tete"), FRotator(K * (-15.f - 5.f * Sob), 0.f, 4.f * FMath::Sin(C * 0.8f)));
+	for (int32 k = 0; k < 2; ++k)
+	{
+		UArcModel* Tear = Tears[i * 2 + k];
+		if (!Tear) continue;
+		const float F = FMath::Frac(C * 0.9f + 0.5f * k), Side = k ? 1.f : -1.f; // de la joue jusque devant ses pieds
+		Tear->SetRelativeLocation(FVector(40.f + 9.f * F, Side * (15.f + 10.f * F), 1.f + 16.f * F - 95.f * F * F));
+		Tear->SetRelativeScale3D(FVector(FMath::Min(1.f, F * 6.f) * 1.3f));
 	}
 }

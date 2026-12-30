@@ -366,6 +366,8 @@ namespace ArcVillage
 			// les cellules : deux grilles à ouvrir une fois les bandits partis (AArcGameMode::OpenCell), leurs portes sont posées par UArcVillage
 			for (int k = 0; k < Cells; ++k) In("western_cellule", CellU + 250.f, CellD(k), 180.f);
 			InWall(CellU + 125, 1065, CellU + 125, Deep, 290, 125);
+			// un mur a les bouts ronds : sans les barreaux eux-mêmes, on entrait dans le coin
+			InWall(CellU, CellD(0) - 310, CellU + 250, CellD(0) - 310, 290, 9); InWall(CellU, CellD(0) - 310, CellU, Deep, 290, 9);
 			// le shérif est enfermé dans son propre poste, l'adjoint et un client de passage à côté
 			Who("sherif", CellU + 115, CellD(0) - 40, 0, false, 290, 0);
 			Who("sherif_adjoint", CellU + 115, CellD(1) - 75, 0, false, 260, 1); Who("citoyen_mineur", CellU + 135, CellD(1) + 110, 0, false, 330, 1);

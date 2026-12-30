@@ -59,6 +59,10 @@ public:
 	void Refill(const std::vector<ArcTable::FTable::FKept>& All, int32 Hand);
 	/** Menu Debug et essais : une arme de cette forme, comme si la table venait de la finir. */
 	bool PutExample(FName Form);
+	/** Il ramasse la vraie arme de cette forme et la prend en main. Faux : il a déjà toutes ses armes, ou elle n'existe pas. */
+	bool PickUp(FName Form);
+	/** Elle n'est plus à sa place dans l'Ouest. */
+	bool HasPicked(FName Form) const { return Picked.Contains(Form); }
 	/** Une arme vient d'être fabriquée ou refaite. */
 	FArcMade OnMade;
 
@@ -90,6 +94,7 @@ private:
 	void Changed();
 
 	TArray<ArcTable::FWeapon> Made;
+	TArray<FName> Picked; // les vraies armes prises, même si une quête les a gardées depuis
 	int32 Held = INDEX_NONE;
 	int32 Serial = 1;
 	int32 Applied = 0;

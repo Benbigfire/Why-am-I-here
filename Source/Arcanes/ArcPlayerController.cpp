@@ -122,8 +122,7 @@ void AArcPlayerController::ToggleStopMotion()
 
 void AArcPlayerController::ToggleMap()
 {
-	if (GetWorld()->IsPaused()) return; // une fiche ou des cartes sont ouvertes
-	if (AArcHUD* HUD = GetSharedHUD()) HUD->bBigMap = !HUD->bBigMap;
+	if (AArcHUD* HUD = GetSharedHUD(); HUD && !InIntro()) HUD->ToggleMap(GetHero());
 }
 
 AArcHUD* AArcPlayerController::GetSharedHUD() const
@@ -583,6 +582,7 @@ bool AArcPlayerController::StopTalk()
 
 bool AArcPlayerController::CloseSheet()
 {
+	if (AArcHUD* HUD = GetSharedHUD(); HUD && HUD->CloseMap(GetHero())) return true;
 	if (!IsMySheetOpen()) return false;
 	GetSharedHUD()->CloseSheet(GetHero());
 	return true;

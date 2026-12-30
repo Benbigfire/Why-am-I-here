@@ -19,12 +19,13 @@ v = lambda a: np.asarray(a, 'f4').view(V)
 def lisse(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 FONCTIONS = dict(vec=lambda *a: np.concatenate([np.broadcast_to(v(x)[..., None] if np.ndim(x) == 0 else x, np.broadcast_shapes(*[np.shape(y)[:-1] for y in a if np.ndim(y)], ()) + (1,)) for x in a], -1).view(V),
                  dot=lambda a, b: (a * b).sum(-1, keepdims=True).view(V), step=lambda e, x: v(x >= e), smoothstep=lisse, lerp=lambda a, b, t: a + (b - a) * t, frac=lambda x: x - np.floor(x), saturate=lambda x: np.clip(x, 0, 1),
-                 clamp=np.clip, max=np.maximum, min=np.minimum, abs=np.abs, floor=np.floor, sqrt=lambda x: np.sqrt(np.maximum(x, 0)), log=np.log, log2=np.log2, exp2=np.exp2)
+                 clamp=np.clip, max=np.maximum, min=np.minimum, abs=np.abs, floor=np.floor, sqrt=lambda x: np.sqrt(np.maximum(x, 0)), log=np.log, log2=np.log2, exp2=np.exp2, sin=np.sin, cos=np.cos, exp=np.exp, pow=lambda a, b: np.maximum(a, 0) ** b,
+                 DDX=lambda a: v(np.diff(a, axis=1, append=a[:, -1:])), DDY=lambda a: v(np.diff(a, axis=0, append=a[-1:])))
 
 
-def executer(entrees):
+def executer(entrees, fichier='encre.hlsl'):
     e = dict(FONCTIONS, **entrees)
-    for l in open(os.path.join(ART, 'source', 'encre.hlsl'), encoding='utf-8'):
+    for l in open(os.path.join(ART, 'source', fichier), encoding='utf-8'):
         l = l.split('//')[0].strip()
         if not l: continue
         assert l.endswith(';') and l.count('(') == l.count(')'), l
@@ -33,9 +34,10 @@ def executer(entrees):
 
 
 def principal(entree, sortie, pente, expo=1., **regl):
-    d = {}; dose = regl.pop('Empreinte', float(re.search(r'^EMPREINTE = ([\d.]+)', open(os.path.join(ART, 'importer_unreal.py'), encoding='utf-8').read(), re.M)[1]))
+    d = {}; plein = regl.pop('Plein', 0); retouche = regl.pop('retouche', None); dose = regl.pop('Empreinte', float(re.search(r'^EMPREINTE = ([\d.]+)', open(os.path.join(ART, 'importer_unreal.py'), encoding='utf-8').read(), re.M)[1]))
     for p in OpenEXR.File(entree).parts:
         for k, c in p.channels.items(): d[k.split('ViewLayer.')[-1]] = c.pixels.astype('f4')
+    if retouche: retouche(d)   # d'autres matières du jeu, peintes sur l'image de Blender (ApercuEntremonde/image.py)
     un = lambda a: a[..., :1] if a.ndim == 3 else a[..., None]
     tr = d.get('trace.X', d.get('trace')); tr = 0. * un(d['Depth.Z']) if tr is None else np.clip(un(tr), 0, 1); C = d['Combined'][..., :3] * expo * (1 - dose * tr); A = d['Diffuse Color'][..., :3] * (1 - dose * tr); D = np.minimum(un(d['Depth.Z']) * 100, 1e7); N = np.stack([d['Normal.' + q] for q in 'XYZ'], -1)
     H, W = D.shape[:2]; S = .5 + .15 * (un(d['Object Index.X'] if 'Object Index.X' in d else d['Material Index.X']) > .5) + .05 * (tr > .02)
@@ -47,7 +49,7 @@ def principal(entree, sortie, pente, expo=1., **regl):
     for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)), 1): e['W%d' % i] = vois(S, dx, dy, 1.9)
     t = open(os.path.join(ART, 'importer_bd.py'), encoding='utf-8').read(); e.update({n: float(a) for n, a in re.findall(r'\("(\w+)", (-?[\d.]+)\)', re.search(r'^REGLAGES = (.*)$', t, re.M)[1])}); e.update(regl)
     c = np.asarray(executer(e)); assert np.isfinite(c).all() and c.shape == (H, W, 3); c = np.clip(c, 0, 1); c = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
-    Image.fromarray((c * 255 + .5).astype('u1')).resize((W * 2 // 3, H * 2 // 3), Image.LANCZOS).save(sortie)
+    Image.fromarray((c * 255 + .5).astype('u1')).resize((W, H) if plein else (W * 2 // 3, H * 2 // 3), Image.LANCZOS).save(sortie)
 
 
 if __name__ == '__main__':

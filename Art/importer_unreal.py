@@ -42,8 +42,9 @@ def importer_normale():
 EMPREINTE = 0.2  # force des empreintes de doigts du style « BD » : 0 = invisibles, 1 = noires
 
 
-def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE):
-    """La pâte. Sans bd : grain partout (tex = relief). Avec bd, l'image d'une empreinte : style « BD », sans grain (importer_bd.py)."""
+def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE, habiller=None):
+    """habiller(noeud, lier, calcul, couleur) : change la couleur avant tout le reste (page blanche de l'entremonde, importer_bd.py).
+    La pâte. Sans bd : grain partout (tex = relief). Avec bd, l'image d'une empreinte : style « BD », sans grain (importer_bd.py)."""
     chemin = racine + "/" + nom
     if EAL.does_asset_exist(chemin):
         mat = EAL.load_asset(chemin)
@@ -83,6 +84,8 @@ def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE):
             lier(a, sortie, n, e)
         return n
 
+    if habiller:
+        base = habiller(noeud, lier, calcul, base)
     alpha, sortie_alpha, reflet = vc, "A", None
     if bd:
         # Les empreintes sont dessinées sur les triangles marqués par styliser.py (alpha = 2/255), à peine plus foncées que le morceau.
@@ -234,17 +237,23 @@ def importer_perso(chemin, mat, racine=RACINE):
 
 
 def principal():
-    normale = importer_normale()
-    mat = creer_materiau(normale)
-    creer_materiau_desert(normale)
+    seul = os.environ.get("ARC_SEUL")  # pour réimporter quelques modèles : "gobelin,ogre"
+    # Avec ARC_SEUL, rien d'autre ne bouge : une matière refaite pour rien peut s'abîmer.
+    garder = bool(seul) and all(EAL.does_asset_exist(RACINE + "/" + n) for n in ("M_Argile", "M_Desert"))
+    if garder:
+        mat = EAL.load_asset(RACINE + "/M_Argile")
+    else:
+        normale = importer_normale()
+        mat = creer_materiau(normale)
+        creer_materiau_desert(normale)
     with open(os.path.join(ART, "manifest.json"), encoding="utf-8") as f:
         fichiers = json.load(f)["fichiers"]
-    seul = os.environ.get("ARC_SEUL")  # pour réimporter quelques modèles : "gobelin,ogre"
     if seul:
         fichiers = [e for e in fichiers if os.path.splitext(os.path.basename(e["fichier"]))[0] in seul.split(",")]
     for e in fichiers:
         importer_perso(os.path.join(ART, *e["fichier"].split("/")), mat)
-    EAL.save_directory(RACINE, only_if_is_dirty=False, recursive=True)
+    for d in [RACINE + "/" + os.path.splitext(os.path.basename(e["fichier"]))[0] for e in fichiers] if garder else [RACINE]:
+        EAL.save_directory(d, only_if_is_dirty=False, recursive=True)
     unreal.log("ARC import termine : %d fichiers" % len(fichiers))
 
 

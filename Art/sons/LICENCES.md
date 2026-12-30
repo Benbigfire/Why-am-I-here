@@ -13,6 +13,8 @@ Les fichiers `SON_*.ogg` sont des mélanges faits par `source/sons.py` à partir
 | Le reste (souffles, feu, notes graves, vent des tempêtes, entremonde) | Calculé par `source/outils.py`, `source/tempete.py` et `source/entremonde.py` | À nous |
 
 Musiques des étages (`Art/musique/MUS_etage*.ogg`) : écrites pour le jeu, `Art/musique/source/etages.py`. Instruments : FluidR3 GM, de Frank Wen, licence MIT.
+Air du pianiste (`Art/musique/MUS_piano_saloon.ogg`) : écrit pour le jeu, `Art/musique/source/piano.py`, mêmes instruments.
+Musique de l'Ouest (`Art/musique/MUS_ouest.ogg`) : écrite pour le jeu, `Art/musique/source/ouest.py`, calculée, sauf les guitares et l'harmonica (FluidR3 GM). Musique bonus (`MUS_bonus_ouest.ogg`), pas encore jouée : `bonus_ouest.py`, calculée, avec la voix de Benjamin.
 Musique de l'entremonde (`Art/musique/MUS_entre_*.ogg`) : écrite et calculée pour le jeu, sans échantillon, `Art/musique/source/entremonde.py`.
 
 ## À faire avant une sortie publique

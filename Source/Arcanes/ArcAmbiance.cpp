@@ -93,7 +93,9 @@ void AArcAmbience::UpdateMusic()
 	else if (Volume > 0.f && bColors && IsValid(Track) && GS && GS->Phase != EArcPhase::Boss && GS->Floor >= ArcMap::VillageFloor) Want = Playing; // dans le désert, on la laisse finir
 	else if (GS && Volume > 0.f && !AArcIntro::IsPlaying(GetWorld()))
 	{
-		Want = FString::Printf(TEXT("etage%d%s"), ArcAmbiance::FloorIndex(*GS) + 1, GS->Phase == EArcPhase::Boss ? TEXT("_boss") : TEXT(""));
+		// l'Ouest a sa musique (Art/musique/source/ouest.py) ; ses boss gardent celle du dernier étage de la tour
+		if ((GS->Floor == ArcMap::VillageFloor || GS->Floor == ArcMap::OuestFloor) && GS->Phase != EArcPhase::Boss) Want = TEXT("ouest");
+		else Want = FString::Printf(TEXT("etage%d%s"), ArcAmbiance::FloorIndex(*GS) + 1, GS->Phase == EArcPhase::Boss ? TEXT("_boss") : TEXT(""));
 	}
 
 	// il a passé l'envol : le morceau saute à la chute, pour que le boum reste à sa place

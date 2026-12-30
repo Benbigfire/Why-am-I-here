@@ -37,6 +37,7 @@
 #include "ArcVoix.h"
 #include "ArcEntremonde.h"
 #include "ArcPrison.h"
+#include "ArcTrappe.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
 #include "ArcAim.h"
@@ -254,6 +255,7 @@ void AArcHero::BuildBody()
 	// Anneau de joueur au sol : on se repère immédiatement en vue de haut.
 	UStaticMeshComponent* Ring = Arc::AddPart(this, Visual, TEXT("Cylinder"), FVector(0, 0, 4), FVector(1.1f, 1.1f, 0.02f), FRotator::ZeroRotator, GetPlayerColor(), 3.f);
 	Ring->SetCastShadow(false);
+	Ring->SetVisibility(!bRaw); // seul, et souvent en l'air : l'anneau n'aide personne
 	BodyParts.Add(Ring);
 
 	if (bRaw && UArcModel::Mesh(TEXT("neutre"), TEXT("corps")) && BuildModel(TEXT("neutre")))
@@ -1147,6 +1149,7 @@ void AArcHero::SetHeld(AArcBricole* New, const AArcBricole* Was)
 bool AArcHero::TryVillageAct()
 {
 	if (!CanAct() || IsChoosing()) return false;
+	if (AArcTrappe::Press(*this)) return true; // une trappe, ou l'échelle d'une cave
 	if (AArcPrison::Press(*this)) return true; // la même chose, sur la grande carte
 	if (UArcOuest::AtTrail(*this)) // seul et hors ligne, comme toute la grande carte
 	{

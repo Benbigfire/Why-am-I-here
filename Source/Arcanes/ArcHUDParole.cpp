@@ -40,8 +40,36 @@ namespace
 	}
 }
 
+/** Les murmures : une petite bulle de pensée au-dessus de la tête, avec ses deux billes. */
+void AArcHUD::DrawMurmurs(const AArcHero* H)
+{
+	const UArcParole* Talk = UArcParole::Get(this);
+	if (!Talk || !H) return;
+	for (const UArcParole::FBubble& B : Talk->GetBubbles())
+	{
+		FVector Top;
+		if (!B.Who.IsValid() || !ToView(B.Who->GetTop(), Top)) continue;
+		const float Age = float(GetWorld()->GetTimeSeconds() - B.Since);
+		const float K = FMath::Min(FMath::Clamp(Age / 0.18f, 0.f, 1.f), FMath::Clamp((B.Life - Age) / 0.25f, 0.f, 1.f)); // elle gonfle, puis se dégonfle
+		if (K <= 0.f) continue;
+		float Wide = 0.f;
+		const float Px = 21.f * U, Step = Px * 1.2f, Pad = 14.f * U;
+		const TArray<FString> Lines = TalkLines(B.Line, 230.f * U, Px, Wide);
+		const float W = (Wide + 2.f * Pad) * K, Ht = (Lines.Num() * Step + 2.f * Pad) * K;
+		const bool bLabel = Talk->GetNear() == B.Who.Get(); // la touche « Parler » est déjà là : la bulle se met au-dessus
+		const float Foot = float(Top.Y) - (bLabel ? 74.f : 6.f) * U;
+		const float X = FMath::Clamp(float(Top.X) + 14.f * U, 12.f * U, FMath::Max(12.f * U, Canvas->ClipX - W - 12.f * U)), Y = FMath::Max(80.f * U, Foot - 26.f * U - Ht);
+		const float R0 = 5.f * U * K, R1 = 8.f * U * K;
+		Piece(TEXT("bille"), Top.X - R0, Foot - 2.f * R0, 2.f * R0, 2.f * R0, TalkBone);
+		Piece(TEXT("bille"), Top.X + 10.f * U - R1, Foot - 12.f * U - 2.f * R1, 2.f * R1, 2.f * R1, TalkBone);
+		Piece(TEXT("fiche_bord"), X, Y, W, Ht);
+		if (K >= 1.f) for (int32 i = 0; i < Lines.Num(); ++i) Say(Lines[i], X + W * 0.5f, Y + Pad + (i + 0.5f) * Step, Px, TalkNight, 0.5f, false, 0.f, true);
+	}
+}
+
 void AArcHUD::DrawTalk(const AArcHero* H)
 {
+	DrawMurmurs(H);
 	const UArcParole* Talk = UArcParole::Get(this);
 	const AArcHabitant* Who = Talk && H ? Talk->GetNear() : nullptr;
 	FVector Top;
@@ -90,4 +118,10 @@ void AArcHUD::DrawTalk(const AArcHero* H)
 	Piece(TEXT("plaque"), X + 18.f * U, Y - 20.f * U, Nw, 40.f * U);
 	Say(Name, X + 18.f * U + Nw * 0.5f, Y, 23.f * U, TalkBone, 0.5f, false, Nw - 24.f * U);
 	Key(Button, X + W - (bPad ? 26.f : 44.f) * U, Y + Ht - 2.f * U, 0.85f);
+	if (const int32 Price = Talk->GetPrice(); Price > 0) // le prochain appui coûte quelque chose : c'est écrit à côté de la touche
+	{
+		const float Kw = (bPad ? 52.f : 84.f) * U, Pw = 152.f * U;
+		Piece(TEXT("plaque"), X + W - Kw - Pw, Y + Ht - 21.f * U, Pw, 38.f * U);
+		Say(FString::Printf(TEXT("Donner %d $"), Price), X + W - Kw - Pw * 0.5f, Y + Ht - 2.f * U, 22.f * U, TalkBone, 0.5f, false, Pw - 20.f * U);
+	}
 }

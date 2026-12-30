@@ -25,7 +25,7 @@ def lire(t, s, uv, niveau):
 
 
 FONCTIONS = dict(vec=vec, dot=lambda a, b: (a * b).sum(-1, keepdims=True).view(V), length=lambda a: np.sqrt((a * a).sum(-1, keepdims=True)).view(V), smoothstep=lisse, lerp=lambda a, b, t: a + (b - a) * t,
-                 max=np.maximum, min=np.minimum, Texture2DSampleLevel=lire, Nuages=None, NuagesSampler=None)
+                 max=np.maximum, min=np.minimum, abs=np.abs, cos=np.cos, sin=np.sin, step=lambda a, x: (np.asarray(x) >= np.asarray(a)).astype('f4').view(V), Texture2DSampleLevel=lire, Nuages=None, NuagesSampler=None)
 TEXTE = []
 for l in open(os.path.join(ART, 'source', 'tempete.hlsl'), encoding='utf-8'):
     l = l.split('//')[0].strip()
@@ -46,7 +46,7 @@ def lit(exr):
 
 
 def tempete(C, P, oeil, **r):
-    e = dict(FONCTIONS, C=v(C), P=v(P), Oeil=v(oeil), Vent=v(r.pop('Vent')), Glisse=v(r.pop('Glisse')), Sable=v(r.pop('Sable')), **r)
+    e = dict(FONCTIONS, C=v(C), P=v(P), Oeil=v(oeil), Vent=v(r.pop('Vent')), Glisse=v(r.pop('Glisse')), Sable=v(r.pop('Sable')), Piece=v(r.pop('Piece', (0, 0, 0))), Demi=v(r.pop('Demi', (0, 0, 0))), **r)
     for l in TEXTE: exec(l, e)
     return np.asarray(e['RESULTAT'])
 

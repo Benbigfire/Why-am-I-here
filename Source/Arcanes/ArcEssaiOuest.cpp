@@ -14,6 +14,7 @@
 #include "ArcPassants.h"
 #include "ArcPlayerController.h"
 #include "ArcSave.h"
+#include "ArcTrappe.h"
 #include "Camera/PlayerCameraManager.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -160,16 +161,61 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		UArcSave::Read(Kept);
 		const FArcSavedQuarter* Q = Saved(ArcOuest::Place);
 		Check(Q && Q->Broken.Contains(21) && Q->Cleared.Contains(3) && Q->Opened.Contains(M.Jails[0].Id), TEXT("la porte, le camp et la cellule sont dans la sauvegarde"));
+		Check(!M.Cellars.empty(), TEXT("la ville a des caves"));
+		if (M.Cellars.empty()) { Finish(); return; }
+		Go(M.Cellars[0].Up.X, M.Cellars[0].Up.Y); // dans le saloon, a cote de la trappe
+		Step = 39;
+		Next(2.0);
+		break;
+	}
+	// ----- La cave du saloon, puis retour a l'etape 12 -----
+	case 40:
+	{
+		const AArcTrappe* T = AArcTrappe::Near(*H);
+		Check(O && O->IsInside(Saloon) && T && !T->IsKnown(), TEXT("pres de la trappe cachee, on peut l'ouvrir"));
+		Photo(TEXT("6_trappe_cachee"));
+		Next(0.5);
+		break;
+	}
+	case 41:
+		Check(H->TryVillageAct() && AArcTrappe::Near(*H) == nullptr, TEXT("le bouton l'ouvre"));
+		Next(2.5);
+		break;
+	case 42:
+	{
+		const AArcTrappe* T = AArcTrappe::Near(*H);
+		Check(O && AArcArena::CellarAt(H->GetActorLocation()) == 0 && O->IsInside(M.Cellars[0].House) && !O->IsInside(Saloon) && Seen(), TEXT("en bas, dans la cave, et a l'image"));
+		Check(FMath::Abs(H->GetFeetZ() - M.Houses[M.Cellars[0].House].Z) < 25.f, TEXT("debout sur le sol de la cave"));
+		Check(O && O->IsUp(ArcOuest::Place) && T && T->IsKnown(), TEXT("la place reste chargee, et l'echelle est la"));
+		int32 Finds = 0;
+		for (TActorIterator<AArcCasse> It(W); It; ++It) if (AArcArena::CellarAt(It->GetActorLocation()) == 0 && !It->IsHidden()) ++Finds;
+		Check(Finds == 3, TEXT("deux caisses et un tas de pate visibles en bas"));
+		Photo(TEXT("6_cave"));
+		Next(0.5);
+		break;
+	}
+	case 43:
+		Check(H->TryVillageAct(), TEXT("on remonte par l'echelle"));
+		Next(2.5);
+		break;
+	case 44:
+	{
+		Check(O && AArcArena::CellarAt(H->GetActorLocation()) < 0 && O->IsInside(Saloon) && FVector::Dist2D(H->GetActorLocation(), FVector(M.Cellars[0].Trap.X, M.Cellars[0].Trap.Y, 0.f)) < 220.f, TEXT("de retour dans le saloon, a cote de la trappe"));
+		UArcSave::Read(Kept);
+		Check(Saved(ArcOuest::Place) && Saved(ArcOuest::Place)->Opened.Contains(M.Cellars[0].Id), TEXT("la trappe trouvee est sauvegardee"));
+		static bool bShot = false; // la photo se prend a la fin de l'image : on attend avant de repartir
+		if (!bShot) { bShot = true; Photo(TEXT("6_retour_saloon")); Until = FPlatformTime::Seconds() + 0.5; return; }
 		const ArcMap::FPt Back = ArcOuest::At(M.Houses[Saloon], 0.f, M.Houses[Saloon].Deep + 170.f);
 		if (Seen()) UE_LOG(LogTemp, Display, TEXT("ESSAI MESURE heros a l'image"));
 		Go(Back.X, Back.Y); // derriere le saloon : il s'aplatit
 		FTimerHandle Wait;
 		W->GetTimerManager().SetTimer(Wait, FTimerDelegate::CreateWeakLambda(this, [this]() { Photo(TEXT("1_saloon_aplati")); }), 1.6f, false); // avant de repartir : la photo se prend a la fin de l'image
+		Step = 11;
 		Next(2.0);
 		break;
 	}
 	case 12:
-		Check(O->IsFlat(Saloon) && !O->IsInside(Jail), TEXT("derriere le saloon, il s'aplatit"));
+		Check(O->IsCovering(Saloon) && !O->IsInside(Jail), TEXT("derriere le saloon, un rond s'ouvre"));
 		Go(M.Passages[Bridge].A.X - 120.f, M.Passages[Bridge].A.Y);
 		Next(3.0);
 		break;

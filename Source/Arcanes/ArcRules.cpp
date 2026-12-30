@@ -163,7 +163,7 @@ namespace ArcRules
 			G->MulticastRing(Loc, 480.f, FLinearColor(1.f, 0.3f, 0.05f));
 			G->MulticastText(Loc + FVector(0, 0, 200), TEXT("Explosion !"), FLinearColor(1.f, 0.55f, 0.15f), true);
 		}
-		AArcCasse::Smash(W, Loc, 400.f);
+		AArcCasse::Blast(W, Loc, 400.f);
 		for (AArcCharacterBase* C : CharactersIn(W, Loc, 400.f))
 		{
 			FArcHit H;
@@ -306,7 +306,7 @@ namespace ArcRules
 			}
 			else G->MulticastBurst(Loc + FVector(0, 0, 40), FMath::Clamp(Radius * 0.6f, 60.f, 160.f), Arc::ElementColor(El)); // le reste se lit sur ceux qui sont touchés
 		}
-		AArcCasse::Smash(W, Loc, Radius);
+		AArcCasse::Blast(W, Loc, Radius);
 		for (AArcCharacterBase* C : CharactersIn(W, Loc, Radius))
 		{
 			if (!IsHostile(Src, C)) continue;

@@ -36,6 +36,7 @@ namespace ArcTable
 		bool bFull = false;
 		double Thin = 1;     // forme remplie avec moins de pâte qu'il n'en faudrait : même forme, étalée plus mince (ThinMost à 1)
 		double B = 0, Flat = 0, Round = 0, Hx = 0, Hy = 0; // demi-épaisseur, surface, rondeur, demi-boîte
+		uint8_t Found = 0;   // d'une vraie arme trouvée : sa forme + 1. Ni pâte à payer, ni trait à ajouter (ArcTableVraie.cpp)
 	};
 	using FPieces = std::vector<FPiece>;
 
@@ -99,6 +100,14 @@ namespace ArcTable
 		bool bDoubt = false; // une autre est presque aussi proche
 	};
 	FGuess Recognize(const FPieces& Ps, const std::string& Class);
+	// ----- Les vraies armes, trouvées et pas en pâte (ArcTableVraie.cpp) -----
+
+	bool IsReal(const FPieces& Ps);
+	/** Epee, Marteau, Lance, Hache, Arc, Pioche ou Guitare ; vide : il n'y en a pas de cette forme. */
+	FPieces Real(int Form);
+	const char* RealName(int Form);
+	struct FMesh RealMesh(int Form);
+
 	/** L'établi posé dans le monde : une table en bois, deux boules et un marteau debout. Son origine est au sol. */
 	FPieces Bench();
 	/** Exemple tiré au hasard d'une forme, pour les contrôles. */
@@ -240,6 +249,8 @@ namespace ArcTable
 		bool Lay(const std::vector<FPiece>& New);
 		void Lift(int I);
 		void SetHandle(int T);
+		/** Une vraie arme au milieu : elle retourne à sa place, le bois est nu. */
+		void Aside();
 		std::vector<int> Names() const;
 		int Under() const;
 		int Over() const; // l'objet visé, -1 : aucun

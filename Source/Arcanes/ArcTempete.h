@@ -77,6 +77,8 @@ private:
 	void Close();
 	void MoveFog(const AArcGameState& G, float Dt);
 	void MoveGrains(float Dt);
+	/** Ce point est-il dans la pièce du héros, ou devant elle pour la caméra ? */
+	bool InRoom(const FVector& P) const;
 	bool Throw(FGrain& G);
 	void MoveSound(float Dt);
 	UInstancedStaticMeshComponent* Swarm(const TCHAR* Piece, int32 Num, const FLinearColor& Color, float& OutUnit);
@@ -114,7 +116,11 @@ private:
 	double Slide[3] = {};
 	float Fight = 0.f, Gust = 1.f, Focus = 2500.f, Feet = 0.f, Muffle = 0.f;
 	float NextHit = 0.f, NextSquall = 0.f, SoundWait = 0.f;
-	bool bInside = false, bEmpty = true;
+	bool bInside = false, bEmpty = true;   // bInside : sous un vrai toit, ou sous terre : plus de sable du tout, seulement le son
+	/** Grande carte : le bâtiment où est le héros (sa place dans FMap::Houses), ou -1. On y voit la pièce sans son toit : le sable souffle autour, pas dedans. */
+	int32 Cabin = INDEX_NONE;
+	bool bMask = false;                    // la matière sait-elle laisser une pièce tranquille ?
+	FVector CabinEye = FVector::ZeroVector;
 
 	double NextAt = -1.0;                  // serveur : heure de la prochaine ; < 0 : à tirer
 	int32 LastKind = 0, SeenFloor = -1, SeenSeed = 0;

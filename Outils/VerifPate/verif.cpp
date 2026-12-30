@@ -57,26 +57,27 @@ int main(int argc, char** argv)
 	ArcOuest::Plan(M);
 	std::set<std::string> Seen;
 	int Sum[Colors] = {}, All = 0;
-	for (const FResteSpot& S : Restes)
+	for (const ArcMap::FClay& S : M.Clays)
 	{
-		const std::string N = std::string(S.Quarter) + " " + std::to_string(S.Id);
+		const std::string N = std::string(ArcOuest::Ids[S.Quarter]) + " " + std::to_string(S.Id);
 		if (!Seen.insert(N).second) Check(false, "numero en double : " + N);
-		int Q = -1;
-		for (int k = 0; k < int(M.Quarters.size()); ++k) if (!std::strcmp(M.Quarters[k].Id, S.Quarter)) Q = k;
+		const int Q = S.Quarter;
+		bool bIn = false; for (const auto& H : M.Houses) bIn |= ArcOuest::Gap(H, S.P.X, S.P.Y) <= 0; // dedans, il peut toucher un meuble : on le brise
 		const float R = S.bBig ? 62.f : 44.f;
-		bool Ok = Q >= 0 && ArcOuest::Gap(M.Quarters[Q].Box, S.X, S.Y) <= 0 && S.Num >= 1 && S.Num <= 3;
+		const ArcMap::FPt On = M.Surface(S.P.X, S.P.Y); // une cave compte pour le quartier du dessus
+		bool Ok = Q >= 0 && ArcOuest::Gap(M.Quarters[Q].Box, On.X, On.Y) <= 0 && S.Num >= 1 && S.Num <= 3;
 		float Near = 1e9f;
-		for (const auto& P : M.Posts) Near = std::min(Near, std::hypot(P.X - S.X, P.Y - S.Y) - P.R - R);
-		for (const auto& P : M.Stashes) Near = std::min(Near, std::hypot(P.P.X - S.X, P.P.Y - S.Y) - 57 - R);
-		for (const auto& W : M.Inner) { const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, T = std::clamp(((S.X - W.A.X) * Dx + (S.Y - W.A.Y) * Dy) / std::max(1.f, Dx * Dx + Dy * Dy), 0.f, 1.f); Near = std::min(Near, std::hypot(W.A.X + Dx * T - S.X, W.A.Y + Dy * T - S.Y) - W.T - R); }
-		if (!Ok || Near < 90) Check(false, "reste mal pose : " + N + ", passage de " + std::to_string(int(Near)) + " cm");
+		for (const auto& P : M.Posts) Near = std::min(Near, std::hypot(P.X - S.P.X, P.Y - S.P.Y) - P.R - R);
+		for (const auto& P : M.Stashes) Near = std::min(Near, std::hypot(P.P.X - S.P.X, P.P.Y - S.P.Y) - 57 - R);
+		for (const auto& W : M.Inner) { const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, T = std::clamp(((S.P.X - W.A.X) * Dx + (S.P.Y - W.A.Y) * Dy) / std::max(1.f, Dx * Dx + Dy * Dy), 0.f, 1.f); Near = std::min(Near, std::hypot(W.A.X + Dx * T - S.P.X, W.A.Y + Dy * T - S.P.Y) - W.T - R); }
+		if (!Ok || Near < (bIn ? 0 : 90)) Check(false, "reste mal pose : " + N + ", passage de " + std::to_string(int(Near)) + " cm");
 		for (int b = 0; b < S.Num; ++b) { ++Sum[S.Balls[b]]; ++All; }
 	}
 	Check(true, std::to_string(Seen.size()) + " restes, " + std::to_string(All) + " boules : " + std::to_string(Sum[0]) + " grises, " + std::to_string(Sum[1]) + " orange, " + std::to_string(Sum[2]) + " bleues, " + std::to_string(Sum[3]) + " jaunes");
 
 	// tout ce qu'un reste rendra se voit
 	bool bShown = true;
-	for (const FResteSpot& S : Restes) for (int b = 0; b < S.Num; ++b) { bool f = false; for (int i = 0; i < LumpsOf(S.bBig); ++i) f |= Reste(i, S.Id, S.bBig, S.Balls, S.Num).Color == S.Balls[b]; bShown &= f; }
+	for (const ArcMap::FClay& S : M.Clays) for (int b = 0; b < S.Num; ++b) { bool f = false; for (int i = 0; i < LumpsOf(S.bBig); ++i) f |= Reste(i, S.Id, S.bBig, S.Balls, S.Num).Color == S.Balls[b]; bShown &= f; }
 	Check(bShown, "chaque couleur rendue se voit sur le reste");
 
 	// les boules : à 20, 60 et 240 images par seconde

@@ -2,7 +2,7 @@
 // Le plan est dans ArcOuestCore.h, le déroulement (caisses, ennemis, sauvegarde) dans ArcGameModeOuest.cpp.
 // L'arène garde les murs et les obstacles de toute la carte. Ici : le relief (on marche dessus), et tout ce qui se voit.
 // Un bâtiment se voit de dehors tant que le héros n'y est pas ; dedans, ses murs et son toit laissent la place à l'intérieur. S'il cache
-// le héros ou un ennemi qui l'attaque, il s'aplatit au sol.
+// le héros ou un ennemi qui l'attaque, un rond s'ouvre autour d'eux (sans la matière M_ArgileFenetre, il s'aplatit au sol).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -41,9 +41,10 @@ public:
 	/** Ce quartier est-il entièrement posé ? */
 	bool IsUp(int32 Quarter) const { return Views.IsValidIndex(Quarter) && Views[Quarter].bDone; }
 
-	/** Le héros est-il dans ce bâtiment (sa place dans FMap::Houses) ? Est-il aplati parce qu'il cachait quelqu'un ? */
+	/** Le héros est-il dans ce bâtiment (sa place dans FMap::Houses) ? Cache-t-il quelqu'un ? Est-il aplati pour cela ? */
 	bool IsInside(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].bInside; }
-	bool IsFlat(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].Goal > 0.f; }
+	bool IsCovering(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].Goal > 0.f; }
+	bool IsFlat(int32 House) const { return !Window && IsCovering(House); }
 
 	static const TCHAR* QuarterName(int32 Quarter);
 	/** Ce nom gardé par la sauvegarde ; INDEX_NONE : inconnu. */
@@ -56,7 +57,7 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
-	void Stream(const FVector& At, bool bNow);
+	void Stream(const FVector& Hero, bool bNow);
 	void Ask(int32 Quarter);
 	void Drop(int32 Quarter);
 	/** Pose le lot suivant : toutes les copies d'un même modèle, ou les lampes. */
@@ -64,8 +65,15 @@ private:
 
 	/** Le relief, en morceaux : on marche dessus, et on n'en dessine que ce qui est à l'image. */
 	void BuildLand();
+	void BuildRivers();
 	void BuildFronts();
+	/** Les caves : un sol noir tout autour, deux lampes dans chacune. */
+	void BuildCellars();
+	/** Le héros vient de descendre dans cette cave, ou de remonter (-1). */
+	void Descend(int32 Cellar);
 	void MoveHouses(const FVector& At, float DeltaSeconds, bool bNow);
+	/** Les bandits et les caisses d'un bâtiment ne se voient qu'une fois dedans. Les habitants et les prisonniers s'en chargent eux-mêmes. */
+	void Veil();
 	/** Pose l'intérieur de ce bâtiment, ou le retire. */
 	void Furnish(int32 House, bool bFinish);
 	void Empty(int32 House);
@@ -100,13 +108,27 @@ private:
 		bool bInside = false;
 	};
 	TArray<FHome> Homes;
+	float VeilWait = 0.f;
+
+	/** Les ronds ouverts dans les bâtiments : le héros d'abord, puis trois ennemis au plus. */
+	struct FHole { TWeakObjectPtr<AActor> Who; FVector At = FVector::ZeroVector; float Open = 0.f; bool bWanted = false; };
+	FHole Holes[4];
+	void Pierce(float DeltaSeconds, bool bNow);
 
 	/** Le relief ; les façades, une par bâtiment, toujours là ; et ce qui est posé dedans. */
 	UPROPERTY()
 	TArray<TObjectPtr<class UProceduralMeshComponent>> Lands;
 
 	UPROPERTY()
+	TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Rivers;
+
+	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Fronts;
+
+	/** Par cave : son sol noir, puis ses lampes. */
+	UPROPERTY()
+	TArray<FArcQuarterLook> Depths;
+	int32 Below = INDEX_NONE;
 
 	UPROPERTY()
 	TArray<FArcQuarterLook> Rooms;
@@ -116,4 +138,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> Paint;
+
+	/** La même, avec les ronds ; vide si la matière n'est pas importée. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> Window;
 };

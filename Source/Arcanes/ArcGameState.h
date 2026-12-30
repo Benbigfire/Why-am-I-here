@@ -96,6 +96,10 @@ public:
 	UPROPERTY(Replicated)
 	uint8 VillageStep = 0;
 
+	/** Quand les habitants ont commencé à se sauver, à l'heure du serveur (ArcFuite) ; 0 : pas encore. */
+	UPROPERTY(Replicated)
+	double VillageFlee = 0.0;
+
 	/** La mise en scène du bâtiment où l'on entre (ArcVillage::EScene). */
 	UPROPERTY(Replicated)
 	uint8 VillageScene = 0;

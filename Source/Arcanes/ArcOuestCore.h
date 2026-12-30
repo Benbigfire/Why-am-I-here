@@ -44,8 +44,10 @@ namespace ArcOuest
 	constexpr float Chunk = 2900.f;       // côté d'un morceau de terrain affiché
 
 	// ----- Ce qui existe autour du héros -----
-	constexpr float LoadAt = 5200.f;      // un quartier à cette distance commence à se construire, un peu à chaque image
-	constexpr float DropAt = 6000.f;      // et disparaît à celle-ci : entre les deux, rien ne clignote
+	constexpr float LoadAt = 5200.f;      // à cette distance, les caisses, les gens et les ennemis apparaissent
+	constexpr float AskAt = 6300.f;       // le décor d'un quartier se demande dès cette distance : même en chargeant à toute allure, il est posé avant MustAt
+	constexpr float LeaveAt = 7000.f;     // et il repart à celle-ci
+	constexpr float DropAt = 6000.f;      // et disparaissent à celle-ci : entre les deux, rien ne clignote
 	constexpr FPt Bench{ -250.f, -850.f }; // l'établi de la grand-place
 	constexpr FPt Trail{ 110.f, 10080.f }; // au bout de la rue de l'église : la route du village (AArcGameMode::TakeTrail)
 	constexpr float TrailReach = 300.f;    // d'où l'on peut la prendre

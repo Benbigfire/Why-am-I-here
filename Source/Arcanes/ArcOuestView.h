@@ -1,6 +1,6 @@
 // Cadrage de la grande carte, sans dépendance à Unreal : la vue suit le héros, plongeante comme dans la tour, et recule un peu au combat.
 // C'est la caméra « Ancienne » du menu Debug ; celle du jeu en solo est dans ArcSoloCore.h. Une vue plus basse montrerait l'horizon : il faudrait alors charger
-// les quartiers de plus loin (ArcOuestCore.h, LoadAt et MustAt).
+// les quartiers de plus loin (ArcOuestCore.h, AskAt et MustAt).
 #pragma once
 
 #include "ArcCouchFrame.h"

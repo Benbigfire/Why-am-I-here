@@ -92,7 +92,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Check(AArcArena::IsOuest() && O != nullptr, TEXT("on est sur la grande carte"));
 		if (!O) { Finish(); return; }
 		Check(In(H->GetActorLocation(), ArcOuest::Place) && FMath::Abs(H->GetFeetZ() - AArcArena::FloorHeight(H->GetActorLocation())) < 25.f, TEXT("le heros est debout sur la grand-place"));
-		Check(O->IsUp(ArcOuest::Place) && !O->IsUp(ArcOuest::Camp), TEXT("la grand-place est la, le fond du desert pas encore"));
+		Check(O->IsUp(ArcOuest::Place) && O->IsUp(ArcOuest::Desert), TEXT("la grand-place et le quartier voisin sont la"));
 		Check(CountCrates(ArcOuest::Place) == Planned(ArcOuest::Place) && CountFoes(ArcOuest::Place) > 0, TEXT("ses caisses et ses camps aussi"));
 		Check(UArcSave::Read(Kept) && Kept.Floor == 1 && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Place, TEXT("quartier sauvegarde, etage de la tour garde"));
 		Photo(TEXT("1_place"));

@@ -69,7 +69,8 @@ private:
 	/** Pose l'intérieur de ce bâtiment, ou le retire. */
 	void Furnish(int32 House, bool bFinish);
 	void Empty(int32 House);
-	class UInstancedStaticMeshComponent* AddLot(const FString& Model, const TArray<FTransform>& Spots);
+	/** Une forme instanciée par pièce du modèle, ajoutée à Parts. */
+	void AddLot(const FString& Model, const TArray<FTransform>& Spots, TArray<TObjectPtr<USceneComponent>>& Parts, bool bShown = true);
 
 	struct FLot
 	{
@@ -85,6 +86,7 @@ private:
 		bool bDone = false;
 	};
 	TArray<FView> Views;
+	FVector LastAt = FVector::ZeroVector; // le héros à l'image d'avant : un grand saut est une téléportation, pas un retard
 	/** Range ces objets par modèle, et demande les modèles. */
 	static void Sort(FView& V, const std::vector<ArcMap::FItem>& Items);
 

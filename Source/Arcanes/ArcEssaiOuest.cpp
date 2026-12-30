@@ -61,7 +61,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		return PC->ProjectWorldLocationToScreen(H->GetActorLocation(), S) && S.X > 0 && S.Y > 0 && S.X < Wide && S.Y < Tall;
 	};
 	const UArcOuest* O = UArcOuest::Get(W);
-	if (Step > 2 && Step < 19 && !O) { Check(false, TEXT("plus de grande carte")); Finish(); return; }
+	if (Step > 2 && Step < 21 && !O) { Check(false, TEXT("plus de grande carte")); Finish(); return; }
 	const ArcMap::FMap& M = AArcArena::Plan();
 	const auto HouseOf = [&M](const char* Id) { for (int32 i = 0; i < int32(M.Houses.size()); ++i) if (FCStringAnsi::Strcmp(M.Houses[i].Id, Id) == 0) return i; return 0; };
 	const int32 Jail = HouseOf("sherif"), Saloon = HouseOf("saloon"), Bank = HouseOf("banque");
@@ -218,10 +218,25 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 	}
 	case 18:
 		Check(!H->IsDead() && G->Phase != EArcPhase::Defeat && In(H->GetActorLocation(), ArcOuest::Place), TEXT("tombe, on se releve dans le quartier"));
+		Go(ArcOuest::Trail.X, ArcOuest::Trail.Y);
+		Next(4.0);
+		break;
+	case 19:
+		Check(UArcOuest::AtTrail(*H), TEXT("au bout de la rue de l'eglise, la route du village"));
+		Photo(TEXT("5_route_du_village"));
+		Next(0.5);
+		break;
+	case 20:
+		Check(H->TryVillageAct() && G->bPassage, TEXT("on prend la route"));
+		Next(3.0);
+		break;
+	case 21:
+		Check(AArcArena::IsVillage() && !G->bPassage && !H->IsDead() && !H->NeedsClassChoice(), TEXT("arrive dans la rue du village, avec le meme heros"));
+		Check(UArcSave::Read(Kept) && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Church, TEXT("Continuer reprendrait a l'eglise"));
 		GM->HandleDebug(PC, TEXT("etage"), FString(), FVector::ZeroVector);
 		Next(2.0);
 		break;
-	case 19:
+	case 22:
 		Check(!AArcArena::IsOuest() && G->Floor == 1 && G->Round == 0, TEXT("retour a la tour, au meme etage"));
 		Check(UArcSave::Read(Kept) && Kept.Place.IsNone() && Kept.Floor == 1 && Saved(ArcOuest::Place), TEXT("la tour est sauvegardee, l'Ouest n'est pas oublie"));
 		IFileManager::Get().Delete(*UArcSave::File());

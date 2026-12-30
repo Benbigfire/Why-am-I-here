@@ -3,6 +3,7 @@
 #include "ArcArena.h"
 #include "ArcDeck.h"
 #include "ArcGameState.h"
+#include "ArcHero.h"
 #include "ArcMapCore.h"
 #include "ArcModel.h"
 #include "ArcMonster.h"
@@ -388,6 +389,14 @@ int32 UArcOuest::QuarterOf(FName Id)
 {
 	for (int32 k = 0; k < ArcOuest::Quarters; ++k) if (Id == FName(ANSI_TO_TCHAR(ArcOuest::Ids[k]))) return k;
 	return INDEX_NONE;
+}
+
+bool UArcOuest::AtTrail(const AArcHero& H)
+{
+	const UWorld* W = H.GetWorld();
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	return G && !H.IsDead() && AArcArena::IsOuest() && G->Phase != EArcPhase::Fight && !G->bPassage
+		&& FVector::Dist2D(H.GetActorLocation(), FVector(ArcOuest::Trail.X, ArcOuest::Trail.Y, 0.f)) < ArcOuest::TrailReach;
 }
 
 FString UArcOuest::Status(const AArcGameState& G, const FVector& Me)

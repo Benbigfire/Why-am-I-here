@@ -260,7 +260,8 @@ void AArcGameMode::StartRound(int32 N)
 	}
 	if (AArcArena::IsTrain())
 	{
-		if (bTrainOver) LeaveTrain();
+		if (bTrainOver && bByTrail) GoToOuest(ArcOuest::Church); // pas encore de zone 3 : on revient là d'où l'on est parti
+		else if (bTrainOver) LeaveTrain();
 		else StartTrainWave();
 		return;
 	}
@@ -575,6 +576,11 @@ void AArcGameMode::UpdatePassage()
 		UpdateVillagePassage();
 		return;
 	}
+	if (AArcArena::IsOuest())
+	{
+		if (Arc::Now(this) >= PassageAt) GoToVillage(); // l'image est noire
+		return;
+	}
 	const double T = Arc::Now(this);
 	if (!bCrossed)
 	{
@@ -699,6 +705,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	Heard = From ? From->Heard : TArray<FName>();
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
 	bWestDirty = bWestTell = false;
+	bByTrail = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
 	const bool bBetween = From && From->Place == AArcEntremonde::Place(); // le passage recommence aux vagues, dès la prochaine image (Tick)
 	if (From) TrainReturn = From->Floor;
@@ -1353,6 +1360,7 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 	RefreshOil();
 	SpawnTreasure();
 	bSavePending = true;
+	if (NewFloor < ArcMap::TrainFloor) bByTrail = false;
 	if (NewFloor < ArcMap::TrainFloor) for (AArcHero* H : Heroes()) H->SetSpellsAwake(-1); // dans la tour, il a tous ses sorts
 	if (AArcArena::IsTrain() || AArcArena::IsVillage() || AArcArena::IsOuest() || AArcArena::IsEntremonde()) return; // GoToTrain, GoToVillage et GoToOuest annoncent la suite
 	G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);

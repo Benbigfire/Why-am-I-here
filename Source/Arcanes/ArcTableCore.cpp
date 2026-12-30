@@ -687,6 +687,15 @@ namespace ArcTable
 		return { T.R, T.G, T.B };
 	}
 
+	double Fit(const FMesh& M, int Form)
+	{
+		if (M.Pos.empty()) return 1;
+		std::array<float, 3> A = M.Pos[0], B = A;
+		for (const auto& P : M.Pos) for (size_t I = 0; I < 3; ++I) { A[I] = std::min(A[I], P[I]); B[I] = std::max(B[I], P[I]); }
+		const double Long = std::max(B[0] - A[0], B[1] - A[1]) * UnitCm;
+		return std::min(1., HeroCm * (Form == Poings ? MaxFist : MaxWeapon) / std::max(Long, 1.));
+	}
+
 	FMesh Melt(const FPieces& Raw, double Step, double Force)
 	{
 		FMesh M;

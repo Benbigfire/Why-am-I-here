@@ -1,18 +1,19 @@
-// La grande carte de l'Ouest, à ciel ouvert, faite de quartiers : le plan, sans aucune dépendance à Unreal (Outils/ApercuOuest le vérifie
-// et le dessine). Pour l'instant, trois quartiers d'essai de 70 m en boucle, reliés par des passages de 25 m, avec les modèles du village.
+// La grande carte de l'Ouest, à ciel ouvert, faite de quartiers : les mesures et les outils pour la dessiner, sans aucune dépendance à Unreal
+// (Outils/ApercuOuest la vérifie et la dessine). Ce qui est posé où : ArcVilleCore.h. Ce qu'il y a dans les bâtiments : ArcInterieursCore.h.
 //
 //          fond de l'image (+X)
-//               Le désert
-//              /         .
-//     La grand-place --- Le campement        (+Y : à droite)
+//     campement      désert        ravin
+//     écuries      grand-place     église          (+Y : à droite)
+//     faubourg      rue basse      entrepôts
 //
-// Tout le plan (sol, murs, obstacles) est toujours là : personne ne tombe dans le vide, les chemins marchent partout, et c'est léger.
+// Neuf quartiers de 70 m, collés : on passe de l'un à l'autre sans s'en rendre compte.
+// Tout le plan (relief, murs, obstacles) est toujours là : personne ne tombe dans le vide, les chemins marchent partout, et c'est léger.
 // Ce qui pèse, les décors, les caisses et les ennemis, n'existe que près du héros : UArcOuest et ArcGameModeOuest.cpp.
 //
 // La carte est dessinée à la main, la même à chaque partie. RÈGLES, car la sauvegarde s'en sert :
-// - le nom (Id) d'un quartier et le numéro d'une caisse ou d'un camp ne changent jamais, et un numéro retiré ne ressert pas ;
+// - le nom (Id) d'un quartier et le numéro d'une caisse, d'un camp ou d'une porte ne changent jamais, et un numéro retiré ne ressert pas ;
 // - pour en ajouter : un nouveau numéro, dans n'importe quel ordre.
-// Côté caméra (petits X), rien de plus haut que la taille : on y perdrait le héros.
+// LE SOL N'EST PAS PLAT, et le terrain plat est à la hauteur Base, pas à 0 : partout dans le jeu, FMap::FloorAt (ou AArcArena::FloorHeight).
 #pragma once
 
 #include "ArcMapCore.h"
@@ -25,21 +26,21 @@ namespace ArcOuest
 	using ArcMap::FPt;
 	using ArcMap::FRect;
 	using ArcMap::FMap;
+	using ArcMap::FHouse;
 	using ArcMap::ETint;
 
-	enum EQuarter { Place, Desert, Camp, Quarters };
+	enum EQuarter { Place, Desert, Camp, Stables, Church, Suburb, LowStreet, Stores, Ravine, Quarters };
 	/** Leurs noms dans la sauvegarde. */
-	constexpr const char* Ids[Quarters] = { "grand_place", "desert", "campement" };
+	constexpr const char* Ids[Quarters] = { "grand_place", "desert", "campement", "ecuries", "eglise", "faubourg", "rue_basse", "entrepots", "ravin" };
 
 	// ----- Mesures -----
 	constexpr float Side = 7000.f;        // côté d'un quartier
-	constexpr float Pass = 2500.f;        // longueur d'un passage
-	constexpr float PassHalf = 450.f;     // sa demi-largeur
-	constexpr float Far = Side + Pass / 2; // du milieu de la carte à son bord
+	constexpr float Far = 1.5f * Side;    // du milieu de la carte à son bord
 	constexpr float Extent = Far + 150.f; // demi-côté de la mini-carte
-	constexpr float Mid = (Side + Pass) / 2;
-	constexpr float PassY = 2375.f;       // les deux passages vers le désert
 	constexpr float Thick = 42.f;         // demi-épaisseur des murs invisibles
+	constexpr float Base = 160.f;         // hauteur du terrain plat : les trous restent au-dessus de 0
+	constexpr float Edge = 14500.f;       // le terrain dépasse de 40 m : on ne voit jamais son bout
+	constexpr float Chunk = 2900.f;       // côté d'un morceau de terrain affiché
 
 	// ----- Ce qui existe autour du héros -----
 	constexpr float LoadAt = 5200.f;      // un quartier à cette distance commence à se construire, un peu à chaque image
@@ -47,6 +48,7 @@ namespace ArcOuest
 	constexpr float MustAt = 4500.f;      // plus près, il pourrait être à l'image : on le finit tout de suite (Outils/ApercuOuest le vérifie)
 	constexpr float NavStep = 800.f;      // la grille des chemins, 84 m, se recentre quand le héros s'est éloigné d'autant
 	constexpr float Awake = 2600.f;       // un ennemi réveillé compte pour le combat jusque-là
+	constexpr float InsideAt = 2600.f;    // l'intérieur d'un bâtiment existe à cette distance de sa porte
 
 	constexpr float Grid = 400.f;         // côté d'une case de FMap::Near
 	constexpr float Reach = 420.f;        // tout ce qui est à moins de cela d'un point est rangé dans sa case
@@ -58,239 +60,204 @@ namespace ArcOuest
 	}
 
 	inline float Gap(const FRect& R, float X, float Y) { return std::hypot(std::max({ R.X0 - X, 0.f, X - R.X1 }), std::max({ R.Y0 - Y, 0.f, Y - R.Y1 })); }
-	/** Distance à ce quartier, passages qu'il dessine compris. */
-	inline float Gap(const ArcMap::FQuarter& Q, float X, float Y)
-	{
-		float Best = Gap(Q.Box, X, Y);
-		for (const FRect& R : Q.Paths) Best = std::min(Best, Gap(R, X, Y));
-		return Best;
-	}
-	/** Le quartier où l'on est, ou le plus proche dans un passage. */
+	inline float Gap(const ArcMap::FQuarter& Q, float X, float Y) { return Gap(Q.Box, X, Y); }
+	/** Le quartier où l'on est. */
 	inline int QuarterAt(const FMap& M, float X, float Y)
 	{
 		int Best = 0;
 		for (int k = 1; k < int(M.Quarters.size()); ++k) if (Gap(M.Quarters[k].Box, X, Y) < Gap(M.Quarters[Best].Box, X, Y)) Best = k;
 		return Best;
 	}
+	inline float SegDist(FPt P, FPt A, FPt B)
+	{
+		const float Dx = B.X - A.X, Dy = B.Y - A.Y, T = std::min(1.f, std::max(0.f, ((P.X - A.X) * Dx + (P.Y - A.Y) * Dy) / std::max(1.f, Dx * Dx + Dy * Dy)));
+		return std::hypot(A.X + Dx * T - P.X, A.Y + Dy * T - P.Y);
+	}
+
+	// ----- Les bâtiments : repère d'un intérieur. U : à droite quand on entre ; D : de la façade (0) vers le mur du fond (Deep) -----
+	inline FPt Into(float Yaw) { const float A = Yaw * 0.0174533f; return { -std::cos(A), -std::sin(A) }; }
+	inline FPt At(const FHouse& H, float U, float D) { const FPt I = Into(H.Yaw); return { H.Door.X + I.X * D - I.Y * U, H.Door.Y + I.Y * D + I.X * U }; }
+	inline void Local(const FHouse& H, float X, float Y, float& U, float& D) { const FPt I = Into(H.Yaw); X -= H.Door.X; Y -= H.Door.Y; D = X * I.X + Y * I.Y; U = Y * I.X - X * I.Y; }
+	/** Distance au bâtiment vu de haut, 0 dedans. */
+	inline float Gap(const FHouse& H, float X, float Y) { float U, D; Local(H, X, Y, U, D); return std::hypot(std::max(0.f, std::fabs(U) - H.Wide / 2), std::max({ 0.f, -D, D - H.Deep })); }
+	/** Est-on dedans, ou sur le seuil ? Keep : marge pour ne pas clignoter quand on y était déjà. */
+	inline bool Inside(const FMap& M, const FHouse& H, float X, float Y, bool bWas)
+	{
+		if (H.Passage >= 0 && !M.Passages[H.Passage].bOpen) return false;
+		float U, D; Local(H, X, Y, U, D);
+		const float K = bWas ? 60.f : 0.f;
+		if (D > 0.f) return D < H.Deep && std::fabs(U) < H.Wide / 2;
+		return D > -150.f - K && std::fabs(U - H.DoorU) < 130.f + K;
+	}
+	/** Ce bâtiment, haut de Tall, est-il entre l'œil et ce point ? Hauteurs dans le monde. */
+	inline bool Covers(const FHouse& H, const ArcMap::FSpot& P, const ArcMap::FSpot& Eye, float Tall, float More)
+	{
+		float U0, D0, U1, D1; Local(H, P.X, P.Y, U0, D0); Local(H, Eye.X, Eye.Y, U1, D1);
+		float T0 = 0.f, T1 = 1.f;
+		auto Cut = [&](float A, float B, float Lo, float Hi)
+		{
+			const float V = B - A;
+			if (std::fabs(V) < 1e-3f) { if (A < Lo || A > Hi) T1 = -1.f; return; }
+			const float X = (Lo - A) / V, Y = (Hi - A) / V;
+			T0 = std::max(T0, std::min(X, Y)); T1 = std::min(T1, std::max(X, Y));
+		};
+		Cut(U0, U1, -H.Wide / 2 - More, H.Wide / 2 + More); Cut(D0, D1, -110.f - More, H.Deep + More); Cut(P.Z, Eye.Z, H.Z, H.Z + Tall);
+		return T0 < T1;
+	}
+
+	enum EBuilding { Hotel, Saloon, Barber, Bank, Home, Barn, Shop, Coffins, Chapel, Sheriff, Buildings };
+	/** Wide, Deep, High : le modèle, avant agrandissement. DoorU : où est sa porte. */
+	struct FBuilding { const char* Front; float Wide, Deep, High, DoorU; };
+	constexpr FBuilding Of[Buildings] = {
+		{ "western_hotel", 980, 540, 850, 0 }, { "western_saloon", 1180, 520, 800, 0 }, { "western_barbier", 600, 440, 480, -140 }, { "western_banque", 880, 480, 640, 0 }, { "western_maison", 680, 500, 560, 80 },
+		{ "western_ecurie", 940, 600, 700, 0 }, { "western_magasin", 880, 480, 560, 0 }, { "western_pompes", 800, 460, 660, 0 }, { "western_eglise", 700, 600, 700, 0 }, { "western_sherif", 840, 460, 560, 0 } };
+	constexpr float BigWide = 1.12f, BigDeep = 1.5f; // agrandis, et surtout plus profonds : on entre vraiment dedans
+	constexpr float WallT = 22.f, WallHigh = 330.f, DoorFree = 240.f; // DoorFree : largeur où passer
+
+	struct FPlanner;
+	struct FInside;
+	using FFill = void (*)(FInside&);
 
 	struct FPlanner
 	{
 		FMap& M;
-		int Q = 0;          // quartier en cours
-		unsigned S = 20301; // toujours le même tirage : la carte est fixe
+		explicit FPlanner(FMap& Map) : M(Map) {}
+		int Q = 0;            // quartier en cours
+		unsigned S = 20301;   // toujours le même tirage : la carte est fixe
+		float Ox = 0, Oy = 0; // ajouté à toutes les positions
 
 		float F() { S ^= S << 13; S ^= S >> 17; S ^= S << 5; return (S >> 8) / 16777216.f; }
 		float R(float A, float B) { return A + (B - A) * F(); }
 		int I(int A, int B) { return A + int(F() * float(B - A + 1)); }
 
-		void Put(const char* Name, float X, float Y, float Yaw, float Scale = 1.f, float Z = 0.f) { M.Quarters[Q].Items.push_back({ Name, X, Y, Z, Yaw, Scale, Scale, Scale, ETint::Blanc, 0 }); }
-		void Post(float X, float Y, float Rad, float High) { M.Posts.push_back({ X, Y, Rad, High }); }
+		// ----- Poser des choses. Z : au-dessus du sol, qui est ajouté à la fin (Bake) -----
+		void Put(const char* Name, float X, float Y, float Yaw, float Scale = 1.f, float Z = 0.f) { M.Quarters[Q].Items.push_back({ Name, X + Ox, Y + Oy, Z, Yaw, Scale, Scale, Scale, ETint::Blanc, 0 }); }
+		void Post(float X, float Y, float Rad, float High) { M.Posts.push_back({ X + Ox, Y + Oy, Rad, High }); }
 		void Solid(const char* Name, float X, float Y, float Yaw, float Rad, float High, float Scale = 1.f) { Put(Name, X, Y, Yaw, Scale); Post(X, Y, Rad, High); }
-		void Wall(FPt A, FPt B, float High) { M.Inner.push_back({ A, B, Thick, High, 0.f }); }
-		void Crate(int Id, float X, float Y, int Kind, float Yaw = 180.f) { M.Stashes.push_back({ Id, Q, { X, Y }, Yaw, Kind }); }
-		void Foes(int Id, float X, float Y, int Revolvers, int Rifles, int Bombers, int Bones) { M.Camps.push_back({ Id, Q, { X, Y }, Revolvers, Rifles, Bombers, Bones }); M.Spawns.push_back({ X, Y }); }
-		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw) { M.Folks.push_back({ Id, Model, Q, { X, Y }, Yaw }); Post(X, Y, 42, 175); }
-		void Lamp(float X, float Y, float Yaw) { Solid("western_fanal", X, Y, Yaw, 25, 110); M.Quarters[Q].Lamps.push_back({ X, Y, 230.f }); }
-
-		void Tiles(const FRect& B, float Long)
+		void Wall(FPt A, FPt B, float High) { M.Inner.push_back({ { A.X + Ox, A.Y + Oy }, { B.X + Ox, B.Y + Oy }, Thick, High, 0.f }); }
+		void Crate(int Id, float X, float Y, int Kind, float Yaw = 180.f) { M.Stashes.push_back({ Id, Q, { X + Ox, Y + Oy }, Yaw, Kind }); }
+		void Foes(int Id, float X, float Y, int Revolvers, int Rifles, int Bombers, int Bones) { M.Camps.push_back({ Id, Q, { X + Ox, Y + Oy }, Revolvers, Rifles, Bombers, Bones }); M.Spawns.push_back({ X + Ox, Y + Oy }); }
+		void Folk(const char* Id, const char* Model, float X, float Y, float Yaw) { M.Folks.push_back({ Id, Model, Q, { X + Ox, Y + Oy }, Yaw }); Post(X, Y, 42, 175); }
+		void Lamp(float X, float Y, float Yaw) { Solid("western_fanal", X, Y, Yaw, 25, 110); M.Quarters[Q].Lamps.push_back({ X + Ox, Y + Oy, 230.f }); }
+		/** Une palissade d'un point à l'autre, avec son mur invisible. */
+		void Fence(FPt A, FPt B, bool bWall = true)
 		{
-			const int A = int((B.X1 - B.X0) / Long + 0.5f), C = std::max(1, int((B.Y1 - B.Y0) / Long + 0.5f));
-			for (int i = 0; i < A; ++i) for (int j = 0; j < C; ++j) Put("western_place", B.X0 + (B.X1 - B.X0) / A * (i + 0.5f), B.Y0 + (B.Y1 - B.Y0) / C * (j + 0.5f), 90.f * I(0, 3), Long / 1090.f);
+			const float Long = std::hypot(B.X - A.X, B.Y - A.Y);
+			const int K = std::max(1, int(Long / 300.f + 0.5f));
+			for (int k = 0; k < K; ++k) { const float T = (k + 0.5f) / K; M.Quarters[Q].Items.push_back({ "western_palissade", A.X + (B.X - A.X) * T + Ox, A.Y + (B.Y - A.Y) * T + Oy, -8.f, std::atan2(B.Y - A.Y, B.X - A.X) * 57.29578f + 90.f, Long / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
+			if (bWall) Wall(A, B, 200.f);
 		}
 
-		void Quarter(EQuarter Which, float CX, float CY, FPt In)
+		void Quarter(EQuarter Which, int Row, int Col, FPt In, int Crowd)
 		{
-			Q = int(M.Quarters.size());
-			M.Quarters.push_back({});
-			ArcMap::FQuarter& N = M.Quarters.back();
-			N.Id = Ids[Which]; N.In = In;
-			N.Box = { CX - Side / 2, CX + Side / 2, CY - Side / 2, CY + Side / 2, 0 };
+			ArcMap::FQuarter& N = M.Quarters[Which];
+			N.Id = Ids[Which]; N.In = In; N.Crowd = Crowd;
+			N.Box = { (Row - 0.5f) * Side, (Row + 0.5f) * Side, (Col - 0.5f) * Side, (Col + 0.5f) * Side, Base };
 			M.Ground.push_back(N.Box);
-			Tiles(N.Box, Side / 6);
 		}
+		/** Tout ce qui suit est à ce quartier, en coordonnées mesurées depuis son milieu. */
+		void Begin(EQuarter Which) { Q = Which; const FRect& B = M.Quarters[Q].Box; Ox = (B.X0 + B.X1) / 2; Oy = (B.Y0 + B.Y1) / 2; }
 
-		/** Un passage, dessiné avec le quartier en cours. bAcross : il court en travers de l'image (vers +Y). */
-		void Path(const FRect& B, bool bAcross)
+		// ----- Le relief -----
+		struct FBump { float X, Y, R, H; };
+		struct FStreet { std::vector<FPt> P; float Half; };
+		struct FRift { FPt A, B; float Half, Deep; };
+		std::vector<FBump> Bumps;
+		std::vector<FStreet> Streets;
+		std::vector<FRift> Rifts;
+		std::vector<FHouse> Pads; // terrains aplanis : un rectangle dans le repère d'un bâtiment
+		/** Une bosse (High > 0) ou un creux. Pente au plus fort : une fois et demie High / Rad. */
+		void Bump(float X, float Y, float Rad, float High) { Bumps.push_back({ X + Ox, Y + Oy, Rad, High }); }
+		/** Un trou rond, avec la terre rejetée autour. */
+		void Hole(float X, float Y, float Rad, float Deep) { Bump(X, Y, Rad * 1.9f, Deep * 0.4f); Bump(X, Y, Rad, -Deep * 1.4f); }
+		/** Un ravin aux bords à pic, le long de Line : personne n'y entre. Un seul pont possible, au milieu du morceau Where : le passage BridgeId, fermé
+		    tant qu'il n'est pas construit. */
+		void Rift(const std::vector<FPt>& Line, float Half, float Deep, int BridgeId, int Where)
 		{
-			M.Quarters[Q].Paths.push_back(B);
-			M.Ground.push_back(B);
-			const float X = (B.X0 + B.X1) / 2, Y = (B.Y0 + B.Y1) / 2;
-			for (int k = -1; k <= 1; k += 2) Put("western_place", X + (bAcross ? 0.f : k * Pass / 4), Y + (bAcross ? k * Pass / 4 : 0.f), 90.f * I(0, 3), Pass / 2 / 1090.f);
-			// deux talus de rochers, plus bas du côté de la caméra
+			const int K = int(Line.size());
+			auto Way = [&](int k) { const FPt A = Line[k], B = Line[k + 1]; const float L = std::hypot(B.X - A.X, B.Y - A.Y); return FPt{ (B.X - A.X) / L, (B.Y - A.Y) / L }; };
+			for (int k = 0; k + 1 < K; ++k) Rifts.push_back({ { Line[k].X + Ox, Line[k].Y + Oy }, { Line[k + 1].X + Ox, Line[k + 1].Y + Oy }, Half, Deep });
+			// un mur invisible le long de chaque rive, interrompu là où sera le pont ; ses deux côtés aussi sont fermés, au-dessus du vide
+			const float Out = Half + Thick + 10.f, Lane = 190.f;
+			const FPt D = Way(Where), Mid{ (Line[Where].X + Line[Where + 1].X) / 2, (Line[Where].Y + Line[Where + 1].Y) / 2 };
+			const short Index = short(M.Passages.size());
 			for (int s = -1; s <= 1; s += 2)
 			{
-				const bool bLow = bAcross && s < 0;
-				const FPt A = bAcross ? FPt{ s < 0 ? B.X0 - Thick : B.X1 + Thick, B.Y0 } : FPt{ B.X0, s < 0 ? B.Y0 - Thick : B.Y1 + Thick };
-				const FPt C = bAcross ? FPt{ A.X, B.Y1 } : FPt{ B.X1, A.Y };
-				Wall(A, C, bLow ? 40.f : 200.f);
-				for (int k = 0; k < 9; ++k)
+				auto Bank = [&](int k)
 				{
-					const float T = (k + 0.5f) / 9, Out = R(20.f, 110.f), Big = bLow ? R(0.7f, 0.95f) : R(1.5f, 2.1f);
-					Put(bLow ? "desert_rocher_2" : "desert_rocher_3", A.X + (C.X - A.X) * T + (bAcross ? s * Out : 0.f), A.Y + (C.Y - A.Y) * T + (bAcross ? 0.f : s * Out), R(0, 360), Big, -25.f);
-				}
-			}
-		}
-
-		/** Un bord du quartier, avec ses ouvertures : le mur invisible, puis Dress(position, vers l'intérieur, longueur) pour chaque morceau d'à peu près Step. Edge : 0 côté caméra, 1 fond, 2 gauche, 3 droite. */
-		template <class FDress> void Border(int Edge, std::initializer_list<float> Gates, float Step, FDress Dress)
-		{
-			const FRect B = M.Quarters[Q].Box;
-			const bool bAlongY = Edge < 2;
-			const float At = Edge == 0 ? B.X0 - Thick : Edge == 1 ? B.X1 + Thick : Edge == 2 ? B.Y0 - Thick : B.Y1 + Thick;
-			const float Yaw = Edge == 0 ? 0.f : Edge == 1 ? 180.f : Edge == 2 ? 90.f : -90.f;
-			const float End = bAlongY ? B.Y1 : B.X1;
-			float From = bAlongY ? B.Y0 : B.X0;
-			auto Run = [&](float To)
-			{
-				const float A = From == (bAlongY ? B.Y0 : B.X0) ? From - 2 * Thick : From, C = To == End ? To + 2 * Thick : To;
-				Wall(bAlongY ? FPt{ At, A } : FPt{ A, At }, bAlongY ? FPt{ At, C } : FPt{ C, At }, Edge == 0 ? 40.f : 260.f);
-				const int K = std::max(1, int((To - From) / Step + 0.5f));
-				for (int i = 0; i < K; ++i)
+					const FPt A = Way(std::max(0, k - 1)), B = Way(std::min(K - 2, k)), N{ -(A.Y + B.Y), A.X + B.X };
+					const float L = std::hypot(N.X, N.Y), Cos = (N.X * -B.Y + N.Y * B.X) / L;
+					return FPt{ Line[k].X + s * N.X / L * Out / Cos, Line[k].Y + s * N.Y / L * Out / Cos };
+				};
+				for (int k = 0; k + 1 < K; ++k)
 				{
-					const float T = From + (To - From) / K * (i + 0.5f);
-					Dress(bAlongY ? FPt{ At, T } : FPt{ T, At }, Yaw, (To - From) / K);
+					if (k != Where) { Wall(Bank(k), Bank(k + 1), 40.f); continue; }
+					const FPt O{ Mid.X - s * D.Y * Out, Mid.Y + s * D.X * Out }, E0{ O.X - D.X * Lane, O.Y - D.Y * Lane }, E1{ O.X + D.X * Lane, O.Y + D.Y * Lane };
+					Wall(Bank(k), E0, 40.f); Wall(E1, Bank(k + 1), 40.f);
+					Wall(E0, E1, 40.f); M.Inner.back().Passage = Index;
 				}
-			};
-			for (float G : Gates) { Run(G - PassHalf); From = G + PassHalf; }
-			Run(End);
+				Wall({ Mid.X + s * D.X * Lane - D.Y * Out, Mid.Y + s * D.Y * Lane + D.X * Out }, { Mid.X + s * D.X * Lane + D.Y * Out, Mid.Y + s * D.Y * Lane - D.X * Out }, 40.f);
+			}
+			const float Long = Half + 110.f;
+			M.Passages.push_back({ BridgeId, Q, ArcMap::EPassage::Pont, { Mid.X + D.Y * Long + Ox, Mid.Y - D.X * Long + Oy }, { Mid.X - D.Y * Long + Ox, Mid.Y + D.X * Long + Oy }, Lane, 0.f });
 		}
-		void Fence(FPt P, float Yaw, float Long) { M.Quarters[Q].Items.push_back({ "western_palissade", P.X, P.Y, 0, Yaw, Long / 300.f, 1, 1, ETint::Blanc, 0 }); }
-		/** Le bord côté caméra : des choses basses, on voit par-dessus. */
-		void LowEdge(std::initializer_list<const char*> Names)
+		void Flat(float X, float Y, float Yaw, float Wide, float Deep) { FHouse P{}; P.Yaw = Yaw; P.Wide = Wide; P.Deep = Deep; const FPt I = Into(Yaw); P.Door = { X + Ox - I.X * Deep / 2, Y + Oy - I.Y * Deep / 2 }; P.Z = Raw(X + Ox, Y + Oy); Pads.push_back(P); }
+		void Street(std::vector<FPt> P, float Half) { Streets.push_back({ P, Half }); }
+		float StreetGap(float X, float Y) const { float Best = 1e9f; for (const FStreet& T : Streets) for (size_t k = 1; k < T.P.size(); ++k) Best = std::min(Best, SegDist({ X, Y }, T.P[k - 1], T.P[k]) - T.Half); return Best; }
+		float Raw(float X, float Y) const
 		{
-			Border(0, {}, 520.f, [&](FPt P, float, float) { Put(*(Names.begin() + I(0, int(Names.size()) - 1)), P.X - R(20.f, 160.f), P.Y + R(-90.f, 90.f), R(0, 360), 0.9f); });
+			float H = Base + 22.f * std::sin(X * 0.0021f + 1.3f) * std::cos(Y * 0.0017f) + 14.f * std::sin(X * 0.0047f + Y * 0.0039f) + 7.f * std::sin(X * 0.011f - Y * 0.009f);
+			for (const FBump& B : Bumps) { const float T = std::hypot(X - B.X, Y - B.Y) / B.R; if (T < 1.f) H += B.H * (1 - T * T) * (1 - T * T); }
+			const float Out = std::max(std::fabs(X), std::fabs(Y)) - Far;
+			if (Out > 0.f) H += Out < 1800.f ? 130.f * (Out / 1800.f) : 130.f - 700.f * std::min(1.f, (Out - 1800.f) / 2000.f); // une dune tout autour, puis le terrain plonge sous le désert
+			return H;
 		}
-
-		// ----- La grand-place : des façades au fond et à gauche, un marché au milieu -----
-		void Town()
+		/** À la toute fin : le terrain, et la hauteur de tout ce qui est posé dessus. */
+		void Bake()
 		{
-			LowEdge({ "western_foin", "western_tonneau", "western_abreuvoir", "desert_rocher_2", "desert_cactus_3" });
-			struct FFront { const char* Name; float Long; };
-			const FRect B = M.Quarters[Q].Box;
-			auto Row = [&](std::initializer_list<FFront> L, float From, bool bBack)
+			M.ReliefStep = 100.f; M.ReliefFrom = -Edge; M.ReliefN = int(2 * Edge / M.ReliefStep) + 1;
+			M.Relief.resize(size_t(M.ReliefN) * M.ReliefN); M.Trodden.resize(M.Relief.size());
+			for (int i = 0; i < M.ReliefN; ++i) for (int j = 0; j < M.ReliefN; ++j)
 			{
-				for (const FFront& E : L)
+				const float X = M.ReliefFrom + i * M.ReliefStep, Y = M.ReliefFrom + j * M.ReliefStep;
+				float H = Raw(X, Y), Sum = 0, All = 0, Most = 0;
+				for (const FHouse& P : Pads)
 				{
-					const float T = From + E.Long / 2;
-					if (bBack) Put(E.Name, B.X1, T, 180.f); else Put(E.Name, T, B.Y0, 90.f);
-					const int K = std::max(2, int(E.Long / 300.f + 0.5f));
-					for (int k = 0; k < K; ++k)
-					{
-						const float U = From + E.Long / K * (k + 0.5f);
-						M.Quarters[Q].Items.push_back({ "western_trottoir", bBack ? B.X1 - 100.f : U, bBack ? U : B.Y0 + 100.f, 0, bBack ? 180.f : 90.f, E.Long / K / 300.f, 1, 1, ETint::Blanc, 0 });
-					}
-					From += E.Long + 130.f;
+					const float D = Gap(P, X, Y);
+					if (D > 420.f) continue;
+					const float T = std::min(1.f, std::max(0.f, (420.f - D) / 280.f)), W = T * T * (3 - 2 * T);
+					Sum += P.Z * W * W; All += W * W; Most = std::max(Most, W);
 				}
-			};
-			// au fond : les murs invisibles suivent les façades ; l'ouverture vers le désert est à droite
-			Border(1, { -PassY }, 1e5f, [](FPt, float, float) {});
-			Row({ { "western_hotel", 1000 }, { "western_saloon", 1200 }, { "western_barbier", 620 }, { "western_banque", 900 }, { "western_maison", 700 } }, B.Y0 + 120.f, true);
-			Fence({ B.X1 + 40.f, -PassY + PassHalf + 330.f }, 180.f, 640.f);
-			Border(2, {}, 1e5f, [](FPt, float, float) {});
-			Row({ { "western_ecurie", 960 }, { "western_maison", 700 }, { "western_magasin", 900 }, { "western_pompes", 820 }, { "western_eglise", 900 }, { "western_sherif", 860 }, { "western_barbier", 620 } }, B.X0 + 380.f, false);
-			Border(3, { -Mid }, 300.f, [&](FPt P, float Yaw, float Long) { Fence(P, Yaw, Long); });
-			Lamp(B.X1 - 260.f, -PassY - PassHalf - 60.f, 180); Lamp(B.X1 - 260.f, -PassY + PassHalf + 60.f, 180);
-			Lamp(-Mid - PassHalf - 80.f, B.Y1 - 220.f, 180); Lamp(-Mid + PassHalf + 80.f, B.Y1 - 220.f, 180);
-
-			// le puits du marché : le château d'eau, visible de toute la place
-			Solid("western_chateau_eau", -4300, -5000, 200, 150, 400);
-			Solid("western_abreuvoir", -4650, -5180, 180, 115, 70); Solid("western_abreuvoir", -4180, -4600, 90, 115, 70);
-			Solid("western_chariot", -5700, -4300, 25, 175, 112); Solid("western_chariot", -3300, -5900, 200, 175, 112); Solid("western_chariot", -6600, -5600, 110, 175, 112);
-			Solid("western_foin", -5540, -4500, 40, 95, 100); Solid("western_foin", -6500, -5840, 200, 95, 100); Solid("western_foin", -7350, -2300, 90, 95, 100); Solid("western_foin", -7250, -2060, 150, 95, 100);
-			Solid("western_attache", -1900, -7150, 180, 105, 90); Solid("western_attache", -1900, -5700, 180, 105, 90); Solid("western_attache", -5200, -7650, 90, 105, 90); Solid("western_attache", -3400, -7650, 90, 105, 90);
-			Solid("western_bagages", -3150, -3400, 150, 85, 95); Solid("western_caisses", -3310, -3500, 200, 75, 95); Solid("western_caisses", -7000, -4700, 170, 75, 95);
-			Solid("western_tonneau", -5820, -5950, 0, 48, 95); Solid("western_tonneau", -5700, -6010, 90, 48, 95); Solid("western_tonneau", -2300, -4350, 90, 48, 95);
-			// un enclos : la palissade cache trois mètres derrière elle, jamais plus
-			for (int k = 0; k < 4; ++k) Fence({ -6500.f + 300.f * k, -2900 }, -90.f, 300.f);
-			Wall({ -6650, -2900 }, { -5450, -2900 }, 200.f);
-			for (int k = 0; k < 4; ++k) Fence({ -5450, -2750.f + 300.f * k }, 180.f, 300.f);
-			Wall({ -5450, -2900 }, { -5450, -1700 }, 200.f);
-
-			Crate(1, -5660, -2700, 0); Crate(2, -5660, -2560, 1); Crate(3, -6900, -4580, 0, 160); Crate(4, -2150, -4350, 1);
-			Crate(5, -1560, -6500, 0); Crate(6, -1560, -8000, 1); Crate(7, -4600, -7900, 0, 90); Crate(8, -7950, -7950, 0); Crate(9, -7950, -1500, 1); Crate(10, -3260, -3180, 0);
-			Foes(1, -6700, -7000, 3, 1, 0, 0);
-			Foes(2, -2500, -6900, 2, 2, 0, 0);
-			Folk("barman", "citoyen_barman", -4500, -3000, 180); Folk("sherif", "sherif", -4150, -4150, 160);
-		}
-
-		// ----- Le désert : des buttes au fond, une carcasse au milieu -----
-		void Wild()
-		{
-			LowEdgeGates();
-			const FRect B = M.Quarters[Q].Box;
-			Border(1, {}, 1100.f, [&](FPt P, float, float) { const float Big = R(0.6f, 0.85f); Put(I(0, 1) ? "desert_butte_1" : "desert_butte_3", P.X + 900.f * Big + 60.f, P.Y, R(0, 360), Big, -60.f); });
-			for (int k = 0; k < 7; ++k) Put("desert_rocher_3", B.X1 + R(60, 160), B.Y0 + 1000.f * (k + 0.5f) + R(-250, 250), R(0, 360), R(1.6f, 2.4f), -30.f);
-			for (int e = 2; e <= 3; ++e) Border(e, {}, 430.f, [&](FPt P, float, float) { Put(I(0, 2) ? "desert_rocher_3" : "desert_cactus_2", P.X, P.Y + (e == 2 ? -1.f : 1.f) * R(60, 200), R(0, 360), R(1.3f, 2.2f), -30.f); });
-
-			// la carcasse, longue de 13 m : on tourne autour
-			Put("desert_carcasse", 5000, 250, 60, 1.f);
-			for (int k = -2; k <= 2; ++k) Post(5000 + k * 235.f * 0.866f, 250 - k * 235.f * 0.5f, 190, 300);
-			Solid("desert_eolienne", 7250, -2300, 180, 170, 400);
-			Solid("desert_crane_vache", 2700, 800, 200, 60, 70); Solid("desert_crane_vache", 6300, 2300, 160, 60, 70);
-			struct FBit { float X, Y; int Kind; float Big; };
-			const FBit Bits[] = { { 2300, -900, 0, 1.2f }, { 3300, -1900, 4, 1.3f }, { 3480, -1830, 2, 1.1f }, { 4100, -700, 1, 1.f }, { 5900, -900, 4, 1.7f }, { 6150, -1150, 1, 1.1f }, { 7300, -700, 0, 1.2f },
-				{ 3000, 2900, 4, 1.5f }, { 3500, 1350, 0, 1.1f }, { 4350, 2500, 1, 1.f }, { 5300, 2750, 4, 1.6f }, { 7400, 1000, 4, 1.8f }, { 7100, 2900, 0, 1.3f }, { 4500, -2800, 4, 1.4f }, { 4690, -2880, 2, 1.f }, { 6700, 500, 2, 1.2f }, { 1900, 1500, 3, 1.2f }, { 2050, -3050, 3, 1.f } };
-			static const char* const Names[] = { "desert_cactus_1", "desert_cactus_2", "desert_cactus_3", "desert_rocher_2", "desert_rocher_3" };
-			const float Rads[] = { 55, 55, 62, 85, 110 }, Highs[] = { 340, 400, 100, 70, 110 };
-			for (const FBit& T : Bits) Solid(Names[T.Kind], T.X, T.Y, R(0, 360), Rads[T.Kind] * T.Big, T.Kind == 4 && T.Big > 1.45f ? 170.f : Highs[T.Kind] * std::min(T.Big, 1.05f), T.Big);
-
-			Crate(1, 7950, -3200, 0); Crate(2, 7950, 3200, 0); Crate(3, 6950, -2450, 1); Crate(4, 5450, 2950, 0, 160); Crate(5, 5900, -1200, 1);
-			Crate(6, 4350, -3000, 0); Crate(7, 7950, 200, 1); Crate(8, 2900, 3150, 0);
-			Foes(1, 6600, -2050, 0, 0, 0, 5);
-			Foes(2, 6500, 1700, 3, 1, 1, 0);
-		}
-		void LowEdgeGates()
-		{
-			Border(0, { -PassY, PassY }, 480.f, [&](FPt P, float, float) { Put(I(0, 2) ? "desert_rocher_2" : "desert_cactus_3", P.X - R(30, 130), P.Y + R(-70, 70), R(0, 360), R(0.8f, 1.1f), -12.f); });
-		}
-
-		// ----- Le campement : des palissades, un cercle de chariots, une écurie -----
-		void Wagons()
-		{
-			LowEdge({ "western_foin", "western_caisses", "western_tonneau", "western_bagages", "desert_cactus_3" });
-			const FRect B = M.Quarters[Q].Box;
-			auto Fenced = [&](FPt P, float Yaw, float Long) { Fence(P, Yaw, Long); };
-			Border(1, { PassY }, 300.f, Fenced);
-			Border(2, { -Mid }, 300.f, Fenced);
-			Border(3, {}, 300.f, Fenced);
-			Put("western_ecurie", B.X1 + 90.f, 5600, 180.f); Put("western_maison", B.X1 + 90.f, 7200, 180.f);
-			Lamp(B.X1 - 220.f, PassY - PassHalf - 60.f, 180); Lamp(B.X1 - 220.f, PassY + PassHalf + 60.f, 180);
-			Lamp(-Mid - PassHalf - 80.f, B.Y0 + 220.f, 180); Lamp(-Mid + PassHalf + 80.f, B.Y0 + 220.f, 180);
-
-			// le cercle de chariots, ouvert vers la caméra, autour du feu de camp éteint
-			for (int k = 0; k < 6; ++k)
-			{
-				const float A = (-125.f + 50.f * k) * 0.0174533f;
-				Solid("western_chariot", -4500 + 1050 * std::cos(A), 5000 + 1050 * std::sin(A), A * 57.29578f + 90.f, 175, 112);
+				if (All > 0) H += (Sum / All - H) * Most;
+				for (const FRift& P : Rifts) if (SegDist({ X, Y }, P.A, P.B) < P.Half) { H -= P.Deep; break; }
+				const size_t K = size_t(i) * M.ReliefN + j;
+				M.Relief[K] = H;
+				M.Trodden[K] = (unsigned char)(255.f * std::min(1.f, std::max(0.f, (60.f - StreetGap(X, Y)) / 160.f)));
 			}
-			Solid("western_foin", -4450, 5000, 20, 95, 100); Solid("western_table_1", -4850, 5300, 60, 112, 80); Solid("western_tonneau", -4180, 4700, 0, 48, 95);
-			Solid("western_chateau_eau", -1900, 3900, 200, 150, 400); Solid("western_abreuvoir", -2200, 3650, 180, 115, 70);
-			Solid("western_bagages", -6300, 3300, 160, 85, 95); Solid("western_bagages", -6450, 3500, 220, 85, 95); Solid("western_caisses", -6250, 3560, 170, 75, 95);
-			Solid("western_treteaux", -7200, 5000, 90, 115, 85); Solid("western_foin", -2300, 7650, 60, 95, 100); Solid("western_foin", -2550, 7750, 140, 95, 100); Solid("western_foin", -6000, 7800, 30, 95, 100);
-			Solid("western_caisses", -7600, 7600, 180, 75, 95); Solid("western_tonneau", -7500, 7680, 0, 48, 95); Solid("western_attache", -1750, 5600, 180, 105, 90); Solid("western_attache", -1750, 6100, 180, 105, 90);
-			Solid("desert_cactus_1", -6900, 2100, 80, 60, 340, 1.1f); Solid("desert_cactus_2", -2900, 2000, 10, 60, 400);
-			for (int k = 0; k < 3; ++k) Fence({ -3000.f + 300.f * k, 6500 }, -90.f, 300.f);
-			Wall({ -3150, 6500 }, { -2250, 6500 }, 200.f);
-
-			Crate(1, -1560, 1600, 0); Crate(2, -1560, 7950, 1); Crate(3, -7950, 7950, 0); Crate(4, -7950, 1560, 1); Crate(5, -6120, 3380, 0, 150);
-			Crate(6, -2450, 6680, 0); Crate(7, -2600, 6700, 1); Crate(8, -4300, 5170, 1); Crate(9, -7050, 5180, 0);
-			Foes(1, -6900, 6500, 3, 1, 0, 0);
-			Foes(2, -2700, 7190, 2, 1, 1, 0);
-			Folk("mineur", "citoyen_mineur", -4650, 3050, 190);
+			for (ArcMap::FQuarter& K : M.Quarters) { for (ArcMap::FItem& T : K.Items) T.Z += M.ReliefAt(T.X, T.Y); for (FPt& L : K.Lamps) L.Z += M.ReliefAt(L.X, L.Y); }
+			for (FHouse& H : M.Houses) for (ArcMap::FItem& T : H.Items) T.Z += H.Z;
+			for (ArcMap::FWall& W : M.Inner) W.Z = W.House >= 0 ? M.Houses[W.House].Z : std::min(M.ReliefAt(W.A.X, W.A.Y), M.ReliefAt(W.B.X, W.B.Y));
 		}
 
-		/** Le désert autour, le ciel et les buttes au loin : toujours là, comme au village. */
-		void Land()
+		/** Un bâtiment où l'on entre. X, Y : le milieu de sa façade ; Yaw : où elle regarde, 180 vers la caméra (rester entre 90 et 270 : une porte de
+		    dos ne se voit pas). DoorId : 0, la porte est ouverte ; sinon elle est barrée, et c'est son numéro dans la sauvegarde, pris parmi ceux des
+		    caisses du quartier. Fill : ce qu'il y a dedans ; rien : l'intérieur habituel de ce genre de bâtiment. Voir ArcInterieursCore.h. */
+		int House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId = 0, FFill Fill = nullptr, const char* Front = nullptr);
+
+		/** Assez de place ici pour un obstacle de ce rayon ? Le reste : distance gardée avec tout ce qui est déjà posé. */
+		bool Clear(float X, float Y, float Rad, float Rest) const
 		{
-			auto Always = [&](const char* Name, float X, float Y, float Z, float Yaw, float Big, float High) { M.Items.push_back({ Name, X, Y, Z, Yaw, Big, Big, High, ETint::Blanc, ArcMap::Always }); };
-			Always("western_desert", 0, 0, -20, 90, 1.f, 0.3f); // aplati : ses bosses passeraient au-dessus du sol des quartiers
-			Always("desert_ciel", 0, 0, -2500, 90, 1.3f, 1.3f);
-			static const char* const Buttes[] = { "desert_butte_1", "desert_butte_2", "desert_butte_3" };
-			for (int k = 0; k < 7; ++k)
-			{
-				const float A = (k - 3) * 0.36f + R(-0.09f, 0.09f), D = R(14500, 18500), Big = R(1.3f, 2.3f);
-				Always(Buttes[I(0, 2)], std::cos(A) * D, std::sin(A) * D, -120, R(0, 360), Big, Big);
-			}
+			X += Ox; Y += Oy;
+			if (Gap(M.Quarters[Q].Box, X, Y) > 0 || std::max(std::fabs(X), std::fabs(Y)) > Far - Rad - 60.f) return false;
+			for (const ArcMap::FPost& P : M.Posts) if (std::hypot(P.X - X, P.Y - Y) < P.R + Rad + Rest) return false;
+			for (const ArcMap::FWall& W : M.Inner) if (SegDist({ X, Y }, W.A, W.B) < W.T + Rad + Rest) return false;
+			for (const FHouse& H : M.Houses) { if (Gap(H, X, Y) < Rad + Rest) return false; const FPt P = At(H, H.DoorU, -260); if (std::hypot(P.X - X, P.Y - Y) < Rad + 300) return false; }
+			for (const FRift& P : Rifts) if (SegDist({ X, Y }, P.A, P.B) < P.Half + Rad + 60) return false;
+			for (const ArcMap::FStash& P : M.Stashes) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 220) return false;
+			for (const ArcMap::FCamp& P : M.Camps) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 330) return false;
+			for (const ArcMap::FFolk& P : M.Folks) if (std::hypot(P.P.X - X, P.P.Y - Y) < Rad + 230) return false;
+			for (const ArcMap::FQuarter& K : M.Quarters) if (std::hypot(K.In.X - X, K.In.Y - Y) < Rad + 260) return false;
+			return true;
 		}
 
 		void Sort()
@@ -310,31 +277,121 @@ namespace ArcOuest
 				}
 			}
 		}
-
-		void Plan()
-		{
-			using namespace ArcMap;
-			M.Kind = EKind::Ouest;
-			M.Hx = M.Hy = Far + 1.f; M.Cut = 0;
-			for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) M.Cells[i][j] = ECell::Vide; // At se sert de Ground : la carte dépasse cette grille
-			Quarter(Place, -Mid, -Mid, { -5000, -3700 });
-			Path({ -Mid - PassHalf, -Mid + PassHalf, -Pass / 2, Pass / 2, 0 }, true); // vers le campement
-			Path({ -Pass / 2, Pass / 2, -PassY - PassHalf, -PassY + PassHalf, 0 }, false); // vers le désert
-			Town();
-			Quarter(Desert, Mid, 0, { 2100, 200 });
-			Wild();
-			Quarter(Camp, -Mid, Mid, { -5200, 2500 });
-			Path({ -Pass / 2, Pass / 2, PassY - PassHalf, PassY + PassHalf, 0 }, false);
-			Wagons();
-			Land();
-			for (FRect& B : M.Box) B = { -Far, Far, -Far, Far, 0 };
-			const FPt In = M.Quarters[Place].In;
-			for (FPt& P : M.Enter) P = In;
-			for (FPt& P : M.Prize) P = In;
-			for (FGate& G : M.Gates) { G.P = G.Front = In; G.Yaw = 180; G.Z = 0; }
-			M.Hero = M.Loot = M.Chest = M.Stairs = M.Exit = M.Boss = M.Pool = In;
-			Sort();
-		}
 	};
-	inline void Plan(FMap& M) { FPlanner P{ M }; P.Plan(); }
+
+	enum EWall { WallDoor, WallBack, WallLeft, WallRight };
+
+	/** Pour meubler un intérieur, sans se soucier d'où il est posé. U : à droite quand on entre, de -W à W ; D : du seuil (0) au mur du fond (Deep).
+	    Turn : 0, l'objet regarde la porte ; 180, le fond ; -90, la droite ; 90, la gauche. */
+	struct FInside
+	{
+		FPlanner& P;
+		int Index;
+		float W, Deep; // demi-largeur, profondeur
+		FHouse& H() { return P.M.Houses[Index]; }
+		FPt To(float U, float D) { const FPt A = At(H(), U, D); return { A.X - P.Ox, A.Y - P.Oy }; }
+		void Put(const char* Name, float U, float D, float Turn = 0, float Scale = 1, float Z = 0) { const FPt A = At(H(), U, D); H().Items.push_back({ Name, A.X, A.Y, Z, H().Yaw + Turn, Scale, Scale, Scale, ETint::Blanc, 0 }); }
+		void Post(float U, float D, float Rad, float High) { const FPt A = To(U, D); P.Post(A.X, A.Y, Rad, High); }
+		/** Un meuble rond, ou presque. */
+		void Solid(const char* Name, float U, float D, float Turn, float Rad, float High, float Scale = 1) { Put(Name, U, D, Turn, Scale); Post(U, D, Rad, High); }
+		/** Un obstacle en longueur, d'un point à l'autre. */
+		void Bar(float U0, float D0, float U1, float D1, float Half, float High) { P.M.Inner.push_back({ At(H(), U0, D0), At(H(), U1, D1), Half, High, 0.f, false, -1, short(Index) }); }
+		/** Ce mur est-il du côté de la caméra ? Il est alors tout bas, et rien de haut ne doit s'y appuyer. */
+		bool Low(EWall On)
+		{
+			const FPt I = Into(H().Yaw);
+			return (On == WallDoor ? -I.X : On == WallBack ? I.X : On == WallLeft ? I.Y : -I.Y) < -0.35f;
+		}
+		/** Contre un mur, tourné vers la pièce. T : le long de ce mur, U pour la porte et le fond, D pour les côtés. Out : profondeur du meuble, Long : sa largeur.
+		    Rend faux si le mur est du côté de la caméra et que le meuble est haut : rien n'est alors posé. */
+		bool Against(EWall On, float T, const char* Name, float Long, float Out, float High, float Z = 0, float Scale = 1)
+		{
+			if (High + Z > 130.f && Low(On)) return false;
+			const float U = On == WallLeft ? -W + 26 : On == WallRight ? W - 26 : T, D = On == WallDoor ? 26 : On == WallBack ? Deep - 26 : T;
+			Put(Name, U, D, On == WallDoor ? 180.f : On == WallBack ? 0.f : On == WallLeft ? -90.f : 90.f, Scale, Z);
+			if (Out > 0.f && Z < 100.f)
+			{
+				const float L = std::max(0.f, Long / 2 - Out / 2), H2 = Out / 2;
+				if (On == WallBack || On == WallDoor) { const float K = On == WallBack ? D - H2 : D + H2; Bar(T - L, K, T + L + 1, K, H2, High); }
+				else { const float K = On == WallLeft ? U + H2 : U - H2; Bar(K, T - L, K, T + L + 1, H2, High); }
+			}
+			return true;
+		}
+		/** Quelqu'un à qui parler (ArcParole). */
+		void Folk(const char* Id, const char* Model, float U, float D, float Turn = 0) { const FPt A = To(U, D); P.Folk(Id, Model, A.X, A.Y, H().Yaw + Turn); }
+		/** Une caisse à briser, un groupe d'ennemis : numéros du quartier, gardés par la sauvegarde. */
+		void Crate(int Id, float U, float D, int Kind) { const FPt A = To(U, D); P.Crate(Id, A.X, A.Y, Kind, H().Yaw); }
+		void Foes(int Id, float U, float D, int Revolvers, int Rifles, int Bombers, int Bones) { const FPt A = To(U, D); P.Foes(Id, A.X, A.Y, Revolvers, Rifles, Bombers, Bones); }
+	};
+}
+
+#include "ArcInterieursCore.h"
+
+namespace ArcOuest
+{
+	inline int FPlanner::House(const char* Id, EBuilding Kind, float X, float Y, float Yaw, int DoorId, FFill Fill, const char* Front)
+	{
+		const FBuilding& B = Of[Kind];
+		const int Index = int(M.Houses.size());
+		FHouse N{};
+		N.Id = Id; N.Quarter = Q; N.Door = { X + Ox, Y + Oy }; N.Yaw = Yaw;
+		N.Wide = B.Wide * BigWide; N.Deep = B.Deep * BigDeep; N.High = B.High * BigWide; N.DoorU = B.DoorU * BigWide;
+		N.Front = Front ? Front : B.Front; N.SX = N.SZ = BigWide; N.SY = BigDeep;
+		{ const FPt C = At(N, 0, N.Deep / 2); N.Z = Raw(C.X, C.Y) + 6.f; }
+		{
+			FHouse Pad = N; Pad.Door = At(N, 0, -230); Pad.Deep += 230; Pads.push_back(Pad); // le trottoir aussi est plat
+		}
+		if (DoorId > 0)
+		{
+			N.Passage = int(M.Passages.size());
+			const FPt A = At(N, N.DoorU - 130, 0), C = At(N, N.DoorU + 130, 0), O = At(N, N.DoorU, -12);
+			M.Passages.push_back({ DoorId, Q, ArcMap::EPassage::Porte, A, C, WallT, N.Z });
+			M.Inner.push_back({ A, C, WallT, 260.f, 0.f, false, short(N.Passage), short(Index) });
+			M.Stashes.push_back({ DoorId, Q, O, Yaw, 4 }); // 4 : ArcCasse::Porte
+		}
+		M.Houses.push_back(N);
+		FInside In{ *this, Index, N.Wide / 2, N.Deep };
+
+		// ----- Les murs : pleins sur les côtés et au fond, au ras du sol du côté de la caméra -----
+		const float W = N.Wide / 2, D = N.Deep, T = WallT;
+		In.Bar(-W, T, -W, D - T, T, 260); In.Bar(W, T, W, D - T, T, 260); In.Bar(-W, D - T, W, D - T, T, 260);
+		In.Bar(-W, T, N.DoorU - DoorFree / 2 - T, T, T, 260); In.Bar(N.DoorU + DoorFree / 2 + T, T, W, T, T, 260);
+		auto Piece = [&](const char* Name, float U, float V, float Turn, float Long, float High) { const FPt A = At(N, U, V); M.Houses[Index].Items.push_back({ Name, A.X, A.Y, 0, Yaw + Turn, Long / 300.f, 1, High, ETint::Blanc, 0 }); };
+		auto Run = [&](EWall On, float A, float C)
+		{
+			const int K = std::max(1, int((C - A) / 300.f + 0.5f));
+			const bool bLow = In.Low(On);
+			for (int k = 0; k < K; ++k)
+			{
+				const float P = A + (C - A) * (k + 0.5f) / K, Long = (C - A) / K;
+				const char* Name = !bLow && k % 3 == 1 ? "western_mur_fenetre" : "western_mur";
+				if (On == WallBack || On == WallDoor) Piece(Name, P, On == WallBack ? D : 0, On == WallBack ? 0.f : 180.f, Long, bLow ? 0.13f : 1.f);
+				else Piece(Name, On == WallLeft ? -W : W, P, On == WallLeft ? -90.f : 90.f, Long, bLow ? 0.13f : 1.f);
+			}
+		};
+		Run(WallBack, -W, W); Run(WallLeft, 0, D); Run(WallRight, 0, D);
+		if (N.DoorU - 120 + W > 60) Run(WallDoor, -W, N.DoorU - 120);
+		if (W - N.DoorU - 120 > 60) Run(WallDoor, N.DoorU + 120, W);
+		{
+			const int A = std::max(1, int(2 * W / 390 + 0.5f)), C = std::max(1, int(D / 380 + 0.5f));
+			for (int i = 0; i < A; ++i) for (int j = 0; j < C; ++j)
+			{
+				const FPt O = At(N, -W + 2 * W * (i + 0.5f) / A, D * (j + 0.5f) / C);
+				M.Houses[Index].Items.push_back({ "western_parquet", O.X, O.Y, 3.f, Yaw, 2 * W / A / 398.f, D / C / 380.f, 1, ETint::Blanc, 0 });
+			}
+		}
+		// ----- Devant : le trottoir de planches, une lampe -----
+		const int K = std::max(2, int(N.Wide / 300.f + 0.5f));
+		for (int k = 0; k < K; ++k) { const FPt A = At(N, -W + N.Wide / K * (k + 0.5f), -100); M.Quarters[Q].Items.push_back({ "western_trottoir", A.X, A.Y, 0, Yaw, N.Wide / K / 300.f, 1, 1, ETint::Blanc, 0 }); }
+
+		(Fill ? Fill : ArcInterieurs::Usual(Kind))(In);
+		return Index;
+	}
+}
+
+#include "ArcVilleCore.h"
+
+namespace ArcOuest
+{
+	inline void Plan(FMap& M) { FPlanner P{ M }; ArcVille::Plan(P); }
 }

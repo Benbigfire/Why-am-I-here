@@ -11,7 +11,7 @@
 
 namespace ArcCasse
 {
-	enum EKind : int { Caisse, Tonneau, Vase, Urne, Kinds };
+	enum EKind : int { Caisse, Tonneau, Vase, Urne, Porte, Kinds }; // Porte : barrée par des planches, plate et tournée vers Yaw ; elle ouvre un passage de la grande carte
 
 	struct FModel
 	{
@@ -26,6 +26,7 @@ namespace ArcCasse
 		{ "casse_tonneau", 55.f, 125.f, true, { 0.9f, 0.88f, 0.86f } },
 		{ "casse_vase", 47.f, 112.f, false, { 0.9f, 0.55f, 0.36f } },
 		{ "casse_urne", 44.f, 112.f, false, { 0.66f, 0.78f, 0.86f } },
+		{ "western_porte_barree", 88.f, 250.f, true, { 1.f, 1.f, 1.f } },
 	};
 	constexpr float Scale = 1.25f; // du modèle : la salle se voit de loin (R et H en tiennent compte)
 	inline const FModel& Of(int Kind) { return Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }

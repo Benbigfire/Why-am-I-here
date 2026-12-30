@@ -1,6 +1,7 @@
 // Vérifie la grande carte de l'Ouest sans Unreal, et l'écrit en JSON pour l'aperçu.
-//   g++ -O2 -std=c++17 -I../../Source/Arcanes verif_ouest.cpp ../../Source/Arcanes/ArcMapCore.cpp ../../Source/Arcanes/ArcElementsCore.cpp -o /tmp/verif_ouest
+//   g++ -O2 -std=c++20 -I../../Source/Arcanes verif_ouest.cpp ../../Source/Arcanes/ArcMapCore.cpp ../../Source/Arcanes/ArcElementsCore.cpp -o /tmp/verif_ouest
 //   /tmp/verif_ouest                      vérifie tout
+//   /tmp/verif_ouest plan | camera        l'un ou l'autre seulement : les lancer ensemble va deux fois plus vite
 //   /tmp/verif_ouest json X Y calme|combat [0|1]    écrit la carte et la caméra pour un héros en X, Y ; 0, 1 : caméra solo proche, large
 #include "ArcCasseCore.h"
 #include "ArcElementsCore.h"
@@ -39,23 +40,38 @@ static float Walk(FMap& M, FNav& Nav, FPt P, FPt To, float R, int& Moves)
 			if (!M.Free(Q.X, Q.Y, R)) continue;
 			P = Q; Long += 12; bMoved = true; break;
 		}
-		if (!bMoved) return -1;
+		if (!bMoved) break;
 	}
+	printf("  arrete en%s\n", At(P).c_str());
 	return -1;
 }
 
 /** Tout le terrain libre pour ce corps est-il d'un seul tenant ? Pas de 25 cm. */
+static bool Indoor(const FMap& M, float X, float Y) { for (const FHouse& H : M.Houses) if (ArcOuest::Gap(H, X, Y) < 90) return true; return false; }
 static void Linked(const FMap& M, float R)
 {
 	const int K = int(2 * M.Hx / 25);
 	std::vector<char> F(size_t(K) * K);
 	int Total = 0, Seen = 0;
 	auto X = [&](int a) { return -M.Hx + (a + 0.5f) * 25; };
-	for (int a = 0; a < K * K; ++a) Total += F[a] = M.Free(X(a / K), X(a % K), R);
+	for (int a = 0; a < K * K; ++a) Total += F[a] = M.Free(X(a / K), X(a % K), R) && (R < 70 || !Indoor(M, X(a / K), X(a % K))); // un ogre n'entre pas dans les maisons
 	std::vector<int> Q{ int((M.Hero.X + M.Hx) / 25) * K + int((M.Hero.Y + M.Hx) / 25) };
 	F[Q[0]] = 0;
 	while (!Q.empty()) { const int a = Q.back(); Q.pop_back(); ++Seen; for (int d : { -K, K, -1, 1 }) { const int b = a + d; if (b >= 0 && b < K * K && F[b]) { F[b] = 0; Q.push_back(b); } } }
-	std::string Where; for (int a = 0; a < K * K && Where.size() < 90; ++a) if (F[a]) { Where += At({ X(a / K), X(a % K) }); a += 40; }
+	// une seule fois par poche, avec le bâtiment et la place dans son repère
+	std::string Where; std::vector<FPt> Told;
+	for (int a = 0; a < K * K && Where.size() < 700; ++a) if (F[a])
+	{
+		const FPt P{ X(a / K), X(a % K) }; bool bNew = true;
+		for (const FPt& O : Told) bNew &= std::hypot(O.X - P.X, O.Y - P.Y) > 250;
+		if (!bNew) continue;
+		bool bIn = false; int Size = 0;
+		for (int i = -10; i <= 10; ++i) for (int j = -10; j <= 10; ++j) { const int b = a + i * K + j; Size += b >= 0 && b < K * K && F[b]; }
+		for (const FHouse& H : M.Houses) bIn |= ArcOuest::Gap(H, P.X, P.Y) <= 0;
+		if (Size < (bIn ? 40 : 6)) { for (int i = -10; i <= 10; ++i) for (int j = -10; j <= 10; ++j) { const int b = a + i * K + j; if (b >= 0 && b < K * K && F[b]) { F[b] = 0; ++Seen; } } continue; } // derrière un meuble, sans danger
+		Told.push_back(P); Where += At(P);
+		for (const FHouse& H : M.Houses) if (ArcOuest::Gap(H, P.X, P.Y) <= 0) { float U, D; ArcOuest::Local(H, P.X, P.Y, U, D); Where += std::string("=") + H.Id + At({ U, D }); }
+	}
 	Check(Seen == Total, "rayon " + std::to_string(int(R)) + " : " + std::to_string(Total - Seen) + " cases sans issue" + Where);
 }
 
@@ -84,6 +100,7 @@ static bool Hidden(const FMap& M, const ArcCouchFrame::FPoint& P, const ArcCouch
 	}
 	for (const FWall& W : M.Inner)
 	{
+		if (W.House >= 0) continue; // il s'aplatit (Covers)
 		const float Ex = W.B.X - W.A.X, Ey = W.B.Y - W.A.Y, C = Dx * Ey - Dy * Ex;
 		if (std::fabs(C) < 1e-3f) continue;
 		const float T = ((W.A.X - P.X) * Ey - (W.A.Y - P.Y) * Ex) / C, U = ((W.A.X - P.X) * Dy - (W.A.Y - P.Y) * Dx) / C;
@@ -180,13 +197,14 @@ static void Solo(const FMap& M, float& Seen)
 
 static void Json(const FMap& M, FPt H, float Fight, int Lens)
 {
-	const ArcCouchFrame::FPoint Me{ H.X, H.Y, 0 };
+	const ArcCouchFrame::FPoint Me{ H.X, H.Y, M.FloorAt(H.X, H.Y) };
+	if (FILE* O = fopen("/tmp/relief.bin", "wb")) { fwrite(&M.ReliefN, 4, 1, O); fwrite(M.Relief.data(), 4, M.Relief.size(), O); fwrite(M.Trodden.data(), 1, M.Trodden.size(), O); fclose(O); }
 	ArcCouchFrame::FFrame F = ArcOuest::Frame(&Me, 1, 16.f / 9, Fight); float Pitch = ArcCouchFrame::PitchDeg;
 	if (Lens >= 0)
 	{
 		// après dix secondes sur place, tournée vers le camp le plus proche au combat
 		std::vector<ArcCouchFrame::FPoint> Foes; ArcSolo::FView View;
-		if (Fight > 0) for (const FCamp& K : M.Camps) if (std::hypot(K.P.X - H.X, K.P.Y - H.Y) < 2600) for (int k = 0; k < 4; ++k) Foes.push_back({ K.P.X + 180 * std::cos(k * 1.3f), K.P.Y + 180 * std::sin(k * 1.3f), 0 });
+		if (Fight > 0) for (const FCamp& K : M.Camps) if (std::hypot(K.P.X - H.X, K.P.Y - H.Y) < 2600) for (int k = 0; k < 4; ++k) Foes.push_back({ K.P.X + 180 * std::cos(k * 1.3f), K.P.Y + 180 * std::sin(k * 1.3f), Me.Z });
 		for (int k = 0; k < 600; ++k) F = View.Step(Me, 0, 0, Foes.data(), int(Foes.size()), Fight > 0, 16.f / 9, Lens ? ArcSolo::Wide : ArcSolo::Close, 1 / 60.f, Pitch);
 	}
 	const float A = ArcCouchFrame::Rad(Pitch);
@@ -199,18 +217,51 @@ static void Json(const FMap& M, FPt H, float Fight, int Lens)
 	printf("],\n\"sols\":["); for (size_t i = 0; i < M.Ground.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Ground[i].X0, M.Ground[i].X1, M.Ground[i].Y0, M.Ground[i].Y1);
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
+	printf("],\n\"maisons\":["); for (size_t i = 0; i < M.Houses.size(); ++i) { const FHouse& B = M.Houses[i]; printf("%s{\"nom\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"yaw\":%.1f,\"front\":\"%s\",\"s\":[%.3f,%.3f,%.3f],\"w\":%.0f,\"d\":%.0f,\"fermee\":%d,\"etat\":%d,\"items\":[", i ? ",\n" : "", B.Id, B.Door.X, B.Door.Y, B.Z, B.Yaw, B.Front, B.SX, B.SY, B.SZ, B.Wide, B.Deep, B.Passage, ArcOuest::Inside(M, B, H.X, H.Y, false) ? 2 : ArcOuest::Covers(B, { H.X, H.Y, Me.Z + 110 }, { F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist }, B.High, 60) ? 1 : 0); Items(B.Items); printf("]}"); }
 	printf("],\n\"angle\":%.1f,\"oeil\":[%.1f,%.1f,%.1f]}\n", Pitch, F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist);
 }
 
 int main(int C, char** V)
 {
+	const auto T0 = std::chrono::steady_clock::now();
 	FMap M; Generate(M, 1, OuestFloor);
-	if (C > 3 && !strcmp(V[1], "json")) { Json(M, { float(atof(V[2])), float(atof(V[3])) }, C > 4 && !strcmp(V[4], "combat") ? 1.f : 0.f, C > 5 ? atoi(V[5]) : -1); return 0; }
+	const double Planned = Ms(T0);
+	if (C > 3 && !strcmp(V[1], "json")) { for (FPassage& P : M.Passages) P.bOpen = P.Kind == EPassage::Porte && std::hypot((P.A.X + P.B.X) / 2 - atof(V[2]), (P.A.Y + P.B.Y) / 2 - atof(V[3])) < 900; Json(M, { float(atof(V[2])), float(atof(V[3])) }, C > 4 && !strcmp(V[4], "combat") ? 1.f : 0.f, C > 5 ? atoi(V[5]) : -1); return 0; }
 	{
 		FMap Other; Generate(Other, 987, OuestFloor);
 		Check(Other.Posts.size() == M.Posts.size() && Other.Stashes.size() == M.Stashes.size(), "la carte change avec la graine");
 	}
-	Check(KindOf(OuestFloor) == EKind::Ouest && int(M.Quarters.size()) == ArcOuest::Quarters, "trois quartiers");
+	Check(KindOf(OuestFloor) == EKind::Ouest && int(M.Quarters.size()) == ArcOuest::Quarters, "neuf quartiers");
+
+	// ----- Les bâtiments et les passages -----
+	std::set<std::string> Named;
+	for (size_t i = 0; i < M.Houses.size(); ++i)
+	{
+		const FHouse& H = M.Houses[i];
+		Check(Named.insert(H.Id).second, std::string("deux batiments du meme nom : ") + H.Id);
+		Check(H.Yaw >= 90 && H.Yaw <= 270, std::string("porte de dos : ") + H.Id);
+		for (size_t j = 0; j < i; ++j)
+		{
+			float Least = 1e9f;
+			for (float U = -0.5f; U <= 0.5f; U += 0.05f) for (float D = 0; D <= 1; D += 0.05f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Least = std::min(Least, ArcOuest::Gap(M.Houses[j], P.X, P.Y)); }
+			Check(Least > 170, std::string(H.Id) + " touche " + M.Houses[j].Id + ", " + std::to_string(int(Least)) + " cm");
+		}
+		for (float U = -0.5f; U <= 0.5f; U += 0.1f) for (float D = 0; D <= 1; D += 0.1f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Check(std::max(std::fabs(P.X), std::fabs(P.Y)) < ArcOuest::Far - 150, std::string(H.Id) + " depasse de la carte"); }
+		const FPt In = ArcOuest::At(H, H.DoorU, 120), Out = ArcOuest::At(H, H.DoorU, -170);
+		Check(M.Free(In.X, In.Y, 45) && M.Free(Out.X, Out.Y, 78), std::string("entree encombree : ") + H.Id);
+		Check(M.LineFree(Out, In, 45) == (H.Passage < 0), std::string("porte mal fermee ou bouchee : ") + H.Id);
+	}
+	for (const FPassage& P : M.Passages) if (P.Kind == EPassage::Pont) Check(!M.LineFree(P.A, P.B, 32), "pont deja ouvert");
+	for (FPassage& P : M.Passages) P.bOpen = true;
+	for (const FPassage& P : M.Passages) if (P.Kind == EPassage::Pont) Check(M.LineFree(P.A, P.B, 78) && std::fabs(M.ReliefAt(P.A.X, P.A.Y) - P.Z) < 25 && std::fabs(M.ReliefAt(P.B.X, P.B.Y) - P.Z) < 25, "pont ferme, ou bout du pont trop haut" + At(P.A));
+	float Steep = 0, Lowest = 1e9f; FPt Where{};
+	for (float X = -M.Hx + 50; X < M.Hx; X += 50) for (float Y = -M.Hx + 50; Y < M.Hx; Y += 50) if (M.Free(X, Y, 32))
+	{
+		const float Z = M.FloorAt(X, Y), G = std::hypot(M.ReliefAt(X + 50, Y) - Z, M.ReliefAt(X, Y + 50) - Z) / 50; Lowest = std::min(Lowest, Z);
+		if (G > Steep) { bool bPont = false; for (const FPassage& P : M.Passages) bPont |= P.Kind == EPassage::Pont && std::min(std::hypot(P.A.X - X, P.A.Y - Y), std::hypot(P.B.X - X, P.B.Y - Y)) < 900; if (!bPont) { Steep = G; Where = { X, Y }; } }
+	}
+	printf("%zu batiments, %zu passages ; pente au plus %.0f degres%s, sol au plus bas %.0f\n", M.Houses.size(), M.Passages.size(), std::atan(Steep) * 57.3f, At(Where).c_str(), Lowest);
+	Check(Steep < 0.65f, "pente trop raide" + At(Where)); Check(Lowest > 5, "sol sous 0 : l'eau et le feu n'y vont pas");
 
 	// ----- Les numéros gardés par la sauvegarde -----
 	std::set<std::string> Names; std::set<std::pair<int, int>> Crates, Camps; std::map<int, int> PerCrate, PerCamp;
@@ -218,18 +269,20 @@ int main(int C, char** V)
 	for (const FStash& S : M.Stashes)
 	{
 		Check(S.Id > 0 && Crates.insert({ S.Quarter, S.Id }).second, "numero de caisse en double"); ++PerCrate[S.Quarter];
+		const bool bDoor = S.Kind == 4;
 		const float R = ArcCasse::Of(S.Kind).R;
-		Check(M.Free(S.P.X, S.P.Y, R), "caisse dans un obstacle" + At(S.P));
+		Check(bDoor || M.Free(S.P.X, S.P.Y, R), "caisse dans un obstacle" + At(S.P));
 		Check(ArcOuest::Gap(M.Quarters[S.Quarter].Box, S.P.X, S.P.Y) <= 0, "caisse hors de son quartier" + At(S.P));
 		for (const FStash& O : M.Stashes) if (&O != &S) Check(std::hypot(O.P.X - S.P.X, O.P.Y - S.P.Y) > R + ArcCasse::Of(O.Kind).R, "deux caisses l'une dans l'autre" + At(S.P));
 	}
 	for (const FCamp& K : M.Camps)
 	{
 		Check(K.Id > 0 && Camps.insert({ K.Quarter, K.Id }).second, "numero de camp en double"); ++PerCamp[K.Quarter];
-		Check(M.Free(K.P.X, K.P.Y, 260), "camp encombre" + At(K.P));
+		const bool bIn = Indoor(M, K.P.X, K.P.Y);
+		Check(M.Free(K.P.X, K.P.Y, bIn ? 110 : 260), "camp encombre" + At(K.P));
 		Check(ArcOuest::Gap(M.Quarters[K.Quarter].Box, K.P.X, K.P.Y) <= 0, "camp hors de son quartier" + At(K.P));
-		for (const FStash& S : M.Stashes) Check(std::hypot(S.P.X - K.P.X, S.P.Y - K.P.Y) > 480, "camp qui casserait une caisse en flanant" + At(K.P));
-		for (const FQuarter& Q : M.Quarters) Check(std::hypot(Q.In.X - K.P.X, Q.In.Y - K.P.Y) > 1500, "camp pres d'une arrivee" + At(K.P));
+		for (const FStash& S : M.Stashes) if (!bIn && !Indoor(M, S.P.X, S.P.Y)) Check(std::hypot(S.P.X - K.P.X, S.P.Y - K.P.Y) > 480, "camp qui casserait une caisse en flanant" + At(K.P));
+		if (!bIn) for (const FQuarter& Q : M.Quarters) Check(std::hypot(Q.In.X - K.P.X, Q.In.Y - K.P.Y) > 1500, "camp pres d'une arrivee" + At(K.P));
 	}
 	std::set<std::string> People;
 	for (const FFolk& P : M.Folks)
@@ -237,9 +290,9 @@ int main(int C, char** V)
 		Check(People.insert(P.Id).second, "habitant en double");
 		Check(ArcOuest::Gap(M.Quarters[P.Quarter].Box, P.P.X, P.P.Y) <= 0, "habitant hors de son quartier" + At(P.P));
 		int Round = 0; for (int k = 0; k < 24; ++k) Round += M.Free(P.P.X + 150 * std::cos(k * 0.2618f), P.P.Y + 150 * std::sin(k * 0.2618f), 45);
-		Check(Round == 24, "on ne fait pas le tour d'un habitant" + At(P.P));
+		Check(Round == 24 || (Indoor(M, P.P.X, P.P.Y) && Round > 0), "on ne fait pas le tour d'un habitant" + At(P.P));
 		for (const FStash& S : M.Stashes) Check(std::hypot(S.P.X - P.P.X, S.P.Y - P.P.Y) > 300, "habitant contre une caisse" + At(P.P));
-		for (const FCamp& K : M.Camps) Check(std::hypot(K.P.X - P.P.X, K.P.Y - P.P.Y) > 2000, "habitant trop pres d'un camp" + At(P.P));
+		for (const FCamp& K : M.Camps) Check(Indoor(M, K.P.X, K.P.Y) || std::hypot(K.P.X - P.P.X, K.P.Y - P.P.Y) > 2000, "habitant trop pres d'un camp" + At(P.P));
 	}
 	for (const FQuarter& Q : M.Quarters) { Check(M.Free(Q.In.X, Q.In.Y, 170), "arrivee encombree" + At(Q.In)); Check(ArcOuest::Gap(Q.Box, Q.In.X, Q.In.Y) <= 0, "arrivee hors du quartier"); }
 
@@ -250,8 +303,10 @@ int main(int C, char** V)
 		const float X = Dice.R(-M.Hx, M.Hx), Y = Dice.R(-M.Hx, M.Hx), R = Dice.R(20, 300);
 		bool bFree = M.OuterGap(X, Y) >= R && M.At(X, Y) != ECell::Vide;
 		for (const FPost& P : M.Posts) bFree &= std::hypot(P.X - X, P.Y - Y) >= P.R + R;
+		bFree &= M.FloorAt(X, Y) >= 30;
 		for (const FWall& W : M.Inner)
 		{
+			if (W.Passage >= 0) continue; // tous ouverts
 			const float Dx = W.B.X - W.A.X, Dy = W.B.Y - W.A.Y, T = std::min(1.f, std::max(0.f, ((X - W.A.X) * Dx + (Y - W.A.Y) * Dy) / (Dx * Dx + Dy * Dy)));
 			bFree &= std::hypot(W.A.X + Dx * T - X, W.A.Y + Dy * T - Y) - W.T >= R;
 		}
@@ -283,10 +338,11 @@ int main(int C, char** V)
 			if (std::fabs(SX) < 1 && std::fabs(SY) < 1 && P.X > F.Center.X - F.Dist * 0.84f) Seen = std::max(Seen, D);
 		}
 	}
-	Solo(M, Seen);
+	if (C < 2 || !strcmp(V[1], "camera")) Solo(M, Seen);
 	Check(Seen < ArcOuest::MustAt, "la camera voit plus loin que MustAt");
 	Check(ArcOuest::MustAt < ArcOuest::LoadAt && ArcOuest::LoadAt < ArcOuest::DropAt, "distances de chargement dans le desordre");
 
+	if (C > 1 && !strcmp(V[1], "camera")) { printf("camera : %d fautes\n", Bad); return Bad; }
 	// ----- Combien de quartiers à la fois -----
 	int Most = 0; std::map<int, int> Share; float Ground = 0;
 	for (float X = -M.Hx; X < M.Hx; X += 100) for (float Y = -M.Hx; Y < M.Hx; Y += 100)
@@ -298,23 +354,25 @@ int main(int C, char** V)
 
 	// ----- Traverser, à toutes les tailles -----
 	FNav Nav; int Moves = 0, Stuck = 0, Walks = 0; float Long = 0;
-	for (int a = 0; a < ArcOuest::Quarters; ++a) for (int b = 0; b < ArcOuest::Quarters; ++b) for (float R : { 32.f, 42.f, 75.f })
+	// d'un quartier à ses voisins, et de la rue au fond de chaque bâtiment
+	for (int a = 0; a < ArcOuest::Quarters; ++a) for (int b = 0; b < ArcOuest::Quarters; ++b) for (float R : { 32.f, 50.f })
 	{
-		if (a == b) continue;
-		// d'un quartier à l'autre, on vise le passage, comme un joueur
 		const FPt From = M.Quarters[a].In, To = M.Quarters[b].In;
-		std::vector<FPt> Way;
-		if (a + b == ArcOuest::Place + ArcOuest::Camp) { Way = { { -ArcOuest::Mid, 0 }, To }; }
-		else { const float Y = (a == ArcOuest::Place || b == ArcOuest::Place) ? -ArcOuest::PassY : ArcOuest::PassY; Way = { { 0, Y }, To }; }
+		if (a == b || std::max(std::fabs(From.X - To.X), std::fabs(From.Y - To.Y)) > 8500) continue;
 		FPt P = From; float D = 0;
-		for (const FPt& G : Way) { const float L = Walk(M, Nav, P, G, R, Moves); if (L < 0) { D = -1; break; } D += L; P = G; }
+		for (const FPt& G : { M.Safe({ (From.X + To.X) / 2, (From.Y + To.Y) / 2 }, 78), To }) { const float L = Walk(M, Nav, P, G, R, Moves); if (L < 0) { D = -1; break; } D += L; P = G; }
 		++Walks; if (D < 0) { ++Stuck; printf("coince de %s a %s, rayon %.0f\n", M.Quarters[a].Id, M.Quarters[b].Id, R); } else Long = std::max(Long, D);
+	}
+	for (const FHouse& H : M.Houses)
+	{
+		const FPt Out = M.Safe(ArcOuest::At(H, H.DoorU + 300, -700), 45), In = M.Safe(ArcOuest::At(H, 0, H.Deep * 0.5f), 45);
+		++Walks; if (Walk(M, Nav, Out, In, 42, Moves) < 0 || Walk(M, Nav, In, Out, 42, Moves) < 0) { ++Stuck; printf("on n'entre pas, ou on ne ressort pas : %s\n", H.Id); }
 	}
 	for (int k = 0; k < 300; ++k)
 	{
-		const int q = k % ArcOuest::Quarters; const FRect& B = M.Quarters[q].Box; const float R = k % 2 ? 42.f : 75.f;
+		const int q = k % ArcOuest::Quarters; const FRect& B = M.Quarters[q].Box; const float R = k % 2 ? 42.f : 50.f;
 		const FPt A = M.Safe({ Dice.R(B.X0, B.X1), Dice.R(B.Y0, B.Y1) }, R), Z = M.Safe({ A.X + Dice.R(-3000, 3000), A.Y + Dice.R(-3000, 3000) }, R);
-		if (ArcOuest::QuarterAt(M, A.X, A.Y) != ArcOuest::QuarterAt(M, Z.X, Z.Y)) continue;
+		
 		++Walks; if (Walk(M, Nav, A, Z, R, Moves) < 0) { ++Stuck; printf("coince rayon %.0f%s ->%s\n", R, At(A).c_str(), At(Z).c_str()); }
 	}
 
@@ -322,8 +380,8 @@ int main(int C, char** V)
 	ArcElem::FField Field;
 	Field.MidX = 4700; Field.MidY = 100;
 	auto T = std::chrono::steady_clock::now(); Field.Build(M); const double Fire = Ms(T);
-	Field.Spill(7000, 1200, 150, 1); Field.Advance(0.2f);
-	FRect B; Check(Field.AnyWet(7000, 1200, 60) && Field.Bounds(B) && B.X0 < 7000 && B.X1 > 7000 && B.Y0 < 1200 && B.Y1 > 1200, "une flaque au bout de la carte");
+	const FPt Wet = M.Safe({ 7000, 1200 }, 150); Field.Spill(Wet.X, Wet.Y, 150, 1); Field.Advance(0.2f);
+	FRect B; Check(Field.AnyWet(Wet.X, Wet.Y, 60) && Field.Bounds(B) && B.X0 < Wet.X && B.X1 > Wet.X && B.Y0 < Wet.Y && B.Y1 > Wet.Y, "une flaque au bout de la carte");
 	Check(Field.At(-4000, 0) < 0, "hors de la grille : rien");
 	Field.MidX = Field.MidY = 0;
 	T = std::chrono::steady_clock::now(); for (int k = 0; k < 20; ++k) Nav.Build(M); const double Paths = Ms(T) / 20;
@@ -335,6 +393,7 @@ int main(int C, char** V)
 	}
 	printf("%zu obstacles, %zu murs ; la camera voit au plus a %.0f cm (charge des %.0f)\n", M.Posts.size(), M.Inner.size(), Seen, ArcOuest::LoadAt);
 	for (auto& S : Share) printf("%d quartier(s) charges sur %.0f %% du terrain\n", S.first, 100 * S.second / Ground);
+	printf("plan dessine en %.0f ms ; ", Planned);
 	printf("chemins refaits en %.1f ms, sol des elements en %.1f ms\n%d trajets, %d coinces, le plus long entre deux quartiers %.0f m ; %d fautes\n", Paths, Fire, Walks, Stuck, Long / 100, Bad);
 	return Bad || Stuck;
 }

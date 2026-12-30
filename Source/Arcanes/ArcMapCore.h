@@ -50,7 +50,7 @@ namespace ArcMap
 	struct FPost { float X, Y, R, H; };
 
 	/** Mur droit entre deux points, d'épaisseur 2 T et de hauteur H. Bas : on tire par-dessus, on ne le franchit pas. */
-	struct FWall { FPt A, B; float T, H, Z; bool bShared = false; }; // H : au-dessus de Z ; bShared : entre deux salles, chacune y pose ses propres pierres
+	struct FWall { FPt A, B; float T, H, Z; bool bShared = false; short Passage = -1, House = -1; }; // H : au-dessus de Z ; bShared : entre deux salles, chacune y pose ses propres pierres ; Passage : ce mur n'existe plus quand FMap::Passages[Passage] est ouvert ; House : mur de FMap::Houses[House]
 	constexpr float ShotH = 120.f;      // plus haut que cela, un mur ou un pilier arrête les tirs
 
 	/** Morceau du mur d'une salle : Long de large, haut de H au-dessus de Z. bShared : sur une cloison, il ne compte que pour ceux qui sont dans Room. */
@@ -81,13 +81,21 @@ namespace ArcMap
 
 	// ----- La grande carte (ArcOuestCore.h) -----
 	/** Un quartier : son terrain, les passages dessinés avec lui, et ce qu'on y voit, qui ne se charge que près du héros. In : où l'on y arrive. */
-	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; };
+	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : passants autour du héros, 8 au plus
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
 	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
 	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
+	/** Un endroit fermé tant qu'on ne l'a pas ouvert : une porte à briser, ou un ravin où construire un pont. De A à B : la largeur de la porte, ou
+	    la longueur du pont. Half : demi-épaisseur de la porte, ou demi-largeur du pont. Z : le sol, ou le tablier. Id : gardé par la sauvegarde, comme pour
+	    une caisse ; celui d'une porte est aussi celui de sa caisse (FStash). bOpen change en jeu (AArcArena::OpenPassage). */
+	enum class EPassage : unsigned char { Porte, Pont };
+	struct FPassage { int Id, Quarter; EPassage Kind; FPt A, B; float Half, Z; bool bOpen = false; };
+	/** Un bâtiment où l'on entre à pied, sans changer d'endroit. Door : le milieu de la façade, au sol. Yaw : où elle regarde (180 : vers la caméra).
+	    Front : le modèle vu du dehors, caché quand on est dedans, aplati quand il cache le héros. Items : l'intérieur, visible seulement quand on y est. */
+	struct FHouse { const char* Id; int Quarter; FPt Door; float Yaw, Wide, Deep, High, Z; const char* Front; float SX, SY, SZ, DoorU; int Passage = -1; std::vector<FItem> Items; };
 	/** Les obstacles et les murs proches d'une case de quatre mètres. */
 	struct FNear { std::vector<short> Posts, Walls; };
 
@@ -133,6 +141,12 @@ namespace ArcMap
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
 		std::vector<FNear> Near;
+		std::vector<FPassage> Passages;
+		std::vector<FHouse> Houses;    // leurs murs sont déjà dans Inner, leurs meubles dans Posts
+		std::vector<float> Relief;     // hauteur du sol, un point tous les ReliefStep, ligne par ligne vers +X ; toujours positive (ArcElements)
+		std::vector<unsigned char> Trodden; // au même endroit, 0 : le sable, 255 : une rue
+		int ReliefN = 0;               // points par côté
+		float ReliefStep = 100, ReliefFrom = 0; // écart, et coordonnée du premier point
 		float MidX = 0, MidY = 0;      // où est centrée la grille des chemins : 0 partout, sauf sur la grande carte où elle suit le héros
 		float ExitX = 0, ExitY = 0;    // demi-côtés du palier autour de Exit : tout le groupe y tient
 
@@ -140,6 +154,8 @@ namespace ArcMap
 		int RoomAt(float X, float Y) const;
 		/** Ce héros est-il arrivé en haut du grand escalier ? */
 		bool AtExit(float X, float Y) const { return X > Exit.X - ExitX && Y > Exit.Y - ExitY && Y < Exit.Y + ExitY; }
+		/** Grande carte : hauteur du terrain, sans les ponts ; la même que les triangles affichés. */
+		float ReliefAt(float X, float Y) const;
 		static float RoomZ(int Room) { return Room * StepH; }
 		/** Hauteur du sol plat ici, sans les marches ni les rampes. */
 		float LevelAt(float X, float Y) const;

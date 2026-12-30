@@ -36,9 +36,14 @@ namespace ArcVillage
 	constexpr float RailZ = -20.f;        // la voie est au niveau du quai : on voit les roues, et on monte dans la voiture par un escalier
 	constexpr float LotLong = 2100.f;     // un terrain le long de la rue
 	constexpr int Lots = 3;               // par côté
-	constexpr float WallY = 1300.f, DeepY = 4100.f; // l'intérieur d'un bâtiment : du mur de la porte au mur du fond
+	constexpr float WallY = 1300.f, DeepY = 3500.f; // l'intérieur d'un bâtiment : du mur de la porte au mur du fond
 	constexpr float InHalf = 950.f;       // demi-largeur d'un intérieur, le long de la rue
+	constexpr float Deep = DeepY - WallY;      // assez petit pour être plein, assez grand pour s'y battre
 	constexpr float WallHigh = 330.f;
+	constexpr int Cells = 2;              // les cellules du shérif
+	constexpr float CellU = 690.f;        // leurs grilles, depuis le milieu de la salle
+	constexpr float CellReach = 190.f;    // d'où l'on peut les ouvrir
+	inline float CellD(int K) { return 1255.f + 630.f * K; }
 	constexpr float DoorReach = 185.f;    // un groupe de quatre tient devant une porte
 	constexpr float DoorHold = 0.6f;      // s'arrêter à la porte, pas seulement passer devant
 	constexpr float BoardX = 3390.f, BoardY = -1130.f; // où l'on monte : devant la voiture, à gauche ; la locomotive s'arrête au bout de la rue
@@ -87,7 +92,10 @@ namespace ArcVillage
 	inline FPt Threshold(const FMap& M, int Room) { return { M.Gates[Room - 1].P.X, SideOf(M, Room) * (WallY + 130.f) }; }
 
 	/** D'où sort le mort numéro K des pompes funèbres : devant les cercueils debout. */
-	inline FPt CoffinSpot(const FMap& M, int K) { return { M.Box[Coffins].X0 + InHalf + 700.f, SideOf(M, Coffins) * (WallY + 520.f + 370.f * (K % 6)) }; }
+	inline FPt CoffinSpot(const FMap& M, int K) { return { M.Box[Coffins].X0 + InHalf + 700.f, SideOf(M, Coffins) * (WallY + 330.f + 310.f * (K % 6)) }; }
+
+	/** Le milieu de la grille de la cellule K, au pied des barreaux. */
+	inline FPt CellSpot(const FMap& M, int K) { return { M.Box[Sheriff].X0 + InHalf + CellU, SideOf(M, Sheriff) * (WallY + CellD(K)) }; }
 
 	struct FPlanner
 	{
@@ -111,17 +119,17 @@ namespace ArcVillage
 			}
 		}
 
-		// ----- Intérieurs : U le long de la rue, de -950 (vers la caméra) à 950 ; D depuis le mur de la porte, de 0 à 2800 -----
+		// ----- Intérieurs : U le long de la rue, de -950 (vers la caméra) à 950 ; D depuis le mur de la porte, de 0 à Deep -----
 		FPt At(float U, float D) const { return { Lot + U, Side * (WallY + D) }; }
 		/** Yaw d'un objet qui regarde l'axe D (vers le fond du bâtiment) quand Turn = 0, la caméra quand Turn = 90. */
 		float Facing(float Turn) const { return Side > 0 ? 90.f + Turn : -90.f - Turn; }
 		void In(const char* Name, float U, float D, float Yaw, float S = 1.f, float Z = 0.f) { const FPt P = At(U, D); Put(Name, P.X, P.Y, Yaw, S, Z); }
 		void InPost(float U, float D, float Rad, float High) { const FPt P = At(U, D); Post(P.X, P.Y, Rad, High); }
 		/** Quelqu'un debout, tourné vers la caméra. Rad : la place qu'il prend, 0 s'il est derrière un mur. */
-		void Who(const char* Model, float U, float D, float Rad, bool bLow = false, float Forward = 0.f)
+		void Who(const char* Model, float U, float D, float Rad, bool bLow = false, float Forward = 0.f, int Cell = -1)
 		{
 			if (Rad > 0.f) InPost(U, D, Rad, 100);
-			M.Guests.push_back({ Model, At(U, D), At(U - Forward, D), 180.f, Room, bLow });
+			M.Guests.push_back({ Model, At(U, D), At(U - Forward, D), 180.f, Room, bLow, Cell });
 		}
 		void InWall(float U0, float D0, float U1, float D1, float High, float T) { Wall(At(U0, D0), At(U1, D1), High, T); }
 
@@ -130,16 +138,21 @@ namespace ArcVillage
 			const float Y0 = std::min(Side * WallY, Side * DeepY), Y1 = std::max(Side * WallY, Side * DeepY);
 			M.Box[Room] = { Lot - InHalf, Lot + InHalf, Y0, Y1, 0 };
 			Floor(Lot - InHalf, Lot + InHalf, Y0, Y1);
-			for (int i = 0; i < 5; ++i) for (int j = 0; j < 7; ++j) Put("western_parquet", Lot - InHalf + 380.f * (i + 0.5f), Y0 + 400.f * (j + 0.5f), R.Chance(0.5f) ? 0.f : 180.f);
-			auto Piece = [&](const char* Name, float X, float Y, float Yaw, float Long) { M.Items.push_back({ Name, X, Y, 0, Yaw, Long / 300.f, 1.f, 1.f, ETint::Blanc, Room }); };
-			// le mur du fond de l'image, et ses fenêtres ; rien devant la caméra
-			for (int j = 0; j < 9; ++j) Piece(j % 3 == 1 ? "western_mur_fenetre" : "western_mur", Lot + InHalf, Y0 + 2800.f / 9 * (j + 0.5f), 180.f, 2800.f / 9);
+			// chaque bâtiment a ses murs ; la banque est carrelée
+			static const char* const Plain[] = { "", "western_mur_saloon", "western_mur_sherif", "western_mur_pompes", "western_mur_banque", "western_mur_magasin" };
+			static const char* const Window[] = { "", "western_mur_saloon_fenetre", "western_mur_sherif_fenetre", "western_mur_pompes_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre" };
+			static const char* const Way[] = { "", "western_mur_saloon_porte", "western_mur_sherif_porte", "western_mur_pompes_porte", "western_mur_banque_porte", "western_mur_magasin_porte" };
+			auto Piece = [&](const char* Name, float X, float Y, float Yaw, float SX, float SY = 1.f) { M.Items.push_back({ Name, X, Y, 0, Yaw, SX, SY, 1.f, ETint::Blanc, Room }); };
+			constexpr int Tiles = 6;
+			for (int i = 0; i < 5; ++i) for (int j = 0; j < Tiles; ++j) Piece(Room == Bank ? "western_carrelage" : "western_parquet", Lot - InHalf + 380.f * (i + 0.5f), Y0 + Deep / Tiles * (j + 0.5f), Room != Bank && R.Chance(0.5f) ? 0.f : 180.f, Deep / Tiles / 400.f);
+			// le mur du fond de l'image ; rien devant la caméra
+			for (int j = 0; j < 7; ++j) Piece(j % 3 == 1 && Room != Bank && Room != Store ? Window[Room] : Plain[Room], Lot + InHalf, Y0 + Deep / 7 * (j + 0.5f), 180.f, Deep / 7 / 300.f);
 			const float Seg = 2 * InHalf / 6;
 			for (int i = 0; i < 6; ++i)
 			{
 				const float X = Lot - InHalf + Seg * (i + 0.5f);
-				Piece(i == DoorSlot ? "western_mur_porte" : "western_mur", X, Side * WallY, Side * 90.f, Seg);
-				Piece(i % 3 == 1 ? "western_mur_fenetre" : "western_mur", X, Side * DeepY, Side * -90.f, Seg);
+				Piece(i == DoorSlot ? Way[Room] : Plain[Room], X, Side * WallY, Side * 90.f, Seg / 300.f);
+				Piece(i == 0 || i == 5 ? Window[Room] : Plain[Room], X, Side * DeepY, Side * -90.f, Seg / 300.f);
 			}
 			const float T = 42.f, X0 = Lot - InHalf, X1 = Lot + InHalf;
 			Wall({ X1 + T, Y0 - T }, { X1 + T, Y1 + T }, WallHigh);
@@ -166,11 +179,11 @@ namespace ArcVillage
 				Put("western_place", X, Y, 90.f * R.I(0, 3), 1.f, Low);
 			}
 			// une galerie de planches au pied du bâtiment, côté caméra
-			for (int k = 0; k < 10; ++k) Put("western_trottoir", X0 - 105.f, Y0 + 280.f * (k + 0.5f), 0.f, 0.95f, Low);
+			for (int k = 0; k < 8; ++k) Put("western_trottoir", X0 - 105.f, Y0 + Deep / 8 * (k + 0.5f), 0.f, 0.95f, Low);
 			// rien de haut entre la caméra et la salle : ce qui traîne reste sous le genou, le reste est sur les côtés
 			static const char* const Heap[] = { "western_foin", "western_caisses", "western_tonneau", "western_bagages", "western_abreuvoir" };
 			static const char* const Wild[] = { "desert_cactus_1", "desert_cactus_2", "desert_cactus_3", "desert_rocher_1", "desert_rocher_2", "desert_rocher_3" };
-			for (int k = 0; k < 6; ++k) Put(Heap[R.I(0, 4)], X0 - R.R(330.f, 620.f), Y0 + 2800.f / 6 * (k + R.R(0.2f, 0.8f)), R.R(0, 360), 0.9f, Low);
+			for (int k = 0; k < 6; ++k) Put(Heap[R.I(0, 4)], X0 - R.R(330.f, 620.f), Y0 + Deep / 6 * (k + R.R(0.2f, 0.8f)), R.R(0, 360), 0.9f, Low);
 			for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 6; ++k)
 			{
 				const float X = X0 + 1900.f / 6 * (k + R.R(0.2f, 0.8f)), Y = s < 0 ? Y0 : Y1;
@@ -198,104 +211,194 @@ namespace ArcVillage
 			return false;
 		}
 
+		// Un meuble mural se colle au mur ou à son voisin ; un meuble au milieu laisse deux mètres autour de lui : jamais un recoin où rester coincé.
+		void OnFar(const char* Name, float U, float Z = 0.f, float S = 1.f) { In(Name, U, Deep, Side * -90.f, S, Z); }
+		/** Meuble contre le mur du fond du bâtiment, de U0 à U1. */
+		void FarBlock(float U0, float U1, float High, float T = 45.f) { InWall(U0 + T, Deep - T, U1 - T, Deep - T, High, T); }
+		/** Meuble contre le mur du fond de l'image, de D0 à D1. */
+		void BackBlock(float D0, float D1, float High, float T = 45.f) { InWall(InHalf - T, D0 + T, InHalf - T, D1 - T, High, T); }
+
+		static constexpr float Glow = 660.f; // un lustre pend près du mur du fond : plus en avant, il passerait devant les héros
+		/** Le mur de la porte, au-dessus des têtes : un cadre par pan libre. */
+		void Frames(const char* A, const char* B, float ZA, float ZB, float S = 1.f)
+		{
+			int k = 0;
+			for (const float U : { -790.f, -475.f, -158.f, 158.f, 475.f }) if (std::fabs(U - DoorU()) > 250.f) { const bool bA = k++ % 2 == 0; In(bA ? A : B, U, 2, Facing(0), S, bA ? ZA : ZB); }
+		}
+		/** Au pied de la caméra : ce qui traîne, bas, contre le bord. */
+		void Clutter(const char* A, const char* B, float D0, float D1)
+		{
+			for (float D = D0; D < D1; D += R.R(210, 330))
+			{
+				const bool bA = R.Chance(0.5f);
+				const FPt P = At(-885, D);
+				if (!M.Free(P.X, P.Y, 40.f)) continue;
+				InPost(-885, D, 55, 70); In(bA ? A : B, -885, D, R.R(150, 210), 0.9f);
+			}
+		}
+
 		void SaloonIn()
 		{
-			// le comptoir et ses bouteilles au fond, le piano contre le mur, des tables à renverser au milieu
-			InWall(520, 1000, 520, 2300, 105, 45);
-			for (int k = 0; k < 5; ++k) In("western_comptoir", 520, 1130.f + 260.f * k, 180.f);
-			for (int k = 0; k < 4; ++k) In("western_etagere", 900, 1160.f + 330.f * k, 180.f);
-			for (int k = 0; k < 4; ++k) In("western_tabouret", 385, 1100.f + 340.f * k + R.R(-40, 40), R.R(0, 360));
-			const float Piano = R.R(-450, 50);
-			InWall(Piano - 75, 2745, Piano + 75, 2745, 118, 45);
-			In("western_piano", Piano, 2740, Side * -90.f);
+			// le comptoir, ses bouteilles et ses tonneaux au fond de l'image
+			In("western_tapis_rond", -170, 1130, R.R(0, 360), 1.25f);
+			InWall(520, 695, 520, 1905, 105, 45);
+			for (int k = 0; k < 5; ++k) In("western_comptoir", 520, 780.f + 260.f * k, 180.f);
+			for (int k = 0; k < 4; ++k) In("western_etagere", 940, 815.f + 330.f * k, 180.f);
+			BackBlock(660, 1965, 230, 22);
+			for (int k = 0; k < 4; ++k) In("western_tabouret", 385, 780.f + 350.f * k + R.R(-40, 40), R.R(0, 360));
+			In("western_trophee", 940, 470, 180.f, 1.2f, 170.f);
+			FarBlock(690, 910, 200, 48); In("western_tonneaux_bar", 800, Deep - 5, Side * -90.f);
+			// la scène, son rideau et son piano : quelqu'un y chante
+			const float Stage = -330.f;
+			InWall(Stage - 150, Deep - 100, Stage + 150, Deep - 100, 60, 100);
+			OnFar("western_scene", Stage);
+			In("western_piano", Stage + 95, Deep - 45, Side * -90.f, 0.95f, 32.f);
+			Who("citoyenne_poule", Stage - 90, Deep - 125, 0, true);
+			// la roulette et les tables : de quoi se cacher et de quoi casser
+			float U, D;
+			if (Spot(140, 165, -650, 150, 800, 1700, U, D)) { InWall(U, D - 60, U, D + 60, 85, 65); In("western_roulette", U, D, 180.f); }
 			for (int k = 0; k < 5; ++k)
 			{
-				float U, D;
-				if (!Spot(112, 165, -780, 250, 380, 2450, U, D)) continue;
+				if (!Spot(112, 165, -780, 270, 380, 1850, U, D)) continue;
 				InPost(U, D, 112, 80);
 				In(k % 2 ? "western_table_2" : "western_table_1", U, D, R.R(0, 360));
 			}
+			In("western_tapis_rouge", DoorU(), 330, 90.f, 0.9f);
+			{ const float X = DoorU() < 100 ? DoorU() + 560.f : DoorU() - 560.f; In("western_banc", X, 5, Facing(0)); InWall(X - 75, 27, X + 75, 27, 60, 27); In("western_portemanteau", X + (DoorU() < 100 ? 150.f : -150.f), 5, Facing(0)); }
+			In("western_crachoir", 440, 650, 0); In("western_crachoir", 60, Deep - 50, 0);
 			// les armes se laissent à l'entrée : le râtelier est la première chose qu'on voit
 			In("western_ratelier", DoorU() + (DoorU() < 100 ? 330.f : -330.f), 40, Facing(0));
-			In("western_lustre", -100, 1500, 0, 1.f, 335.f);
-			Lantern(900, 500, 90.f); Lantern(900, 2560, 90.f);
-			// ceux qui étaient venus boire tranquillement : deux derrière le comptoir, deux au fond de la salle
-			Who("citoyen_barman", 640, 1400, 34, true); Who("citoyen_mineur", 640, 1960, 34, true);
-			Who("citoyenne_poule", 840, 2560, 34); Who("citoyen_dandy", 840, 740, 34);
+			In("western_lustre", Glow, 700, 0, 1.f, 335.f); In("western_lustre", Glow, 1500, 0, 1.f, 335.f);
+			Lantern(925, 560, 90.f); Lantern(925, 2080, 90.f);
+			Frames("western_trophee", "western_carte", 170.f, 140.f); Clutter("western_tonneau", "western_caisses", 350, 1700);
+			// ceux qui étaient venus boire tranquillement, derrière le comptoir et au bout du bar
+			Who("citoyen_barman", 640, 1000, 34, true); Who("citoyen_mineur", 640, 1600, 34, true); Who("citoyen_dandy", 840, 330, 34);
 		}
 
 		void SheriffIn()
 		{
-			// trois cellules au fond, dont une grande ouverte ; le bureau, les avis de recherche
-			const int Open = R.I(0, 2);
-			for (int k = 0; k < 3; ++k)
-			{
-				const float D = 900.f + 640.f * k;
-				In(k == Open ? "western_cellule_ouverte" : "western_cellule", 780, D, 180.f);
-				// le shérif est enfermé dans son propre poste : sa grille est ouverte, il n'ose sortir qu'une fois les bandits partis
-				if (k == Open) Who("sherif", 715, D, 0, false, 185);
-				else if (k == (Open ? 0 : 1)) Who("sherif_adjoint", 700, D + 40.f, 0);
-			}
-			InWall(790, 720, 790, 2340, 300, 165); // les cellules ne sont qu'un décor : on n'y entre pas
+			// les cellules : deux grilles à ouvrir une fois les bandits partis (AArcGameMode::OpenCell), leurs portes sont posées par UArcVillage
+			for (int k = 0; k < Cells; ++k) In("western_cellule", CellU + 250.f, CellD(k), 180.f);
+			InWall(CellU + 125, 1065, CellU + 125, Deep, 290, 125);
+			// le shérif est enfermé dans son propre poste, l'adjoint et un client de passage à côté
+			Who("sherif", CellU + 115, CellD(0) - 40, 0, false, 290, 0);
+			Who("sherif_adjoint", CellU + 115, CellD(1) - 75, 0, false, 260, 1); Who("citoyen_mineur", CellU + 135, CellD(1) + 110, 0, false, 330, 1);
+			// à côté des cellules : les fusils, les clés, les avis de recherche
+			In("western_armoire_fusils", 945, 290, 180.f); BackBlock(195, 385, 230, 26);
+			In("western_avis", 938, 600, 180.f, 1.f, 95.f); In("western_cles", 938, 830, 180.f, 1.25f, 130.f);
+			In("western_chien", 595, 905, 180.f, 1.05f); InPost(600, 905, 42, 45);
+			// le bureau, sur son tapis, sous la carte du comté
+			In("western_tapis_vert", 40, 1230, 90.f);
+			InWall(60, 1185, 60, 1275, 80, 52); In("western_bureau", 60, 1230, 180.f);
+			OnFar("western_carte", 60, 120.f); OnFar("western_etoile", -170, 150.f);
+			OnFar("western_classeur", 430); OnFar("western_classeur", 350); OnFar("western_classeur", 270); FarBlock(232, 690, 140, 30);
+			OnFar("western_cafetiere", 580);
+			OnFar("western_banc", -480); FarBlock(-580, -380, 60, 27); OnFar("western_portemanteau", -660); In("western_cactus_pot", -860, Deep - 80, R.R(0, 360)); InPost(-860, Deep - 80, 45, 120);
+			// une balustrade sépare l'entrée du bureau de l'adjoint
+			InWall(-930, 830, -560, 830, 95, 12); for (int k = 0; k < 2; ++k) In("western_balustrade", -845.f + 195.f * k, 830, 90.f + 90.f);
+			InWall(-600, 1400, -600, 1490, 80, 52); In("western_bureau", -600, 1445, 180.f);
+			In("western_poele", -200, Deep - 95, 180.f); InPost(-200, Deep - 95, 60, 95);
+			// les bandits ont fait comme chez eux : une partie de cartes, le butin, des papiers partout
 			float U, D;
-			const float Desk = R.R(1300, 1900);
-			InWall(60, Desk - 95, 60, Desk + 95, 80, 60);
-			In("western_bureau", 60, Desk, 180.f);
-			In("western_avis", R.R(-300, 200), 2775, Side * -90.f, 1.f, 110.f);
-			In("western_avis", 925, 2650, 180.f, 0.85f, 120.f);
-			In("western_ratelier", 920, 300, 180.f);
-			for (int k = 0; k < 3; ++k) if (Spot(62, 165, -780, 380, 500, 2550, U, D)) { InPost(U, D, 62, 95); In(k ? "western_tonneau" : "western_poele", U, D, R.R(150, 210)); }
-			Lantern(925, 420, 90.f); Lantern(-300, 2770, 180.f);
+			if (Spot(112, 165, -700, 300, 450, 700, U, D)) { InPost(U, D, 112, 80); In("western_table_1", U, D, R.R(0, 360)); In("western_or", U + 30, D + 145, 170, 0.7f); }
+			for (int k = 0; k < 4; ++k) In("western_papiers", R.R(-450, 480), R.R(500, 1900), R.R(0, 360));
+			Frames("western_etoile", "western_avis", 160.f, 110.f, 0.9f); Clutter("western_caisses", "western_tonneau", 300, 760);
+			In("western_tapis_rouge", -560, 1445, 90.f); In("western_tapis_rouge", DoorU(), 330, 90.f, 0.8f);
+			const float Seat = DoorU() > -200 ? -700.f : 330.f;
+			In("western_banc", Seat, 5, Facing(0)); InWall(Seat - 75, 27, Seat + 75, 27, 60, 27);
+			In("western_lustre", Glow, 640, 0, 1.f, 335.f);
+			Lantern(925, 455, 90.f); Lantern(945 - 280, 1010, 90.f);
 		}
 
 		void CoffinsIn()
 		{
-			// des cercueils debout au fond (ils s'ouvriront), d'autres sur des tréteaux
-			for (int k = 0; k < 6; ++k) { const float D = 520.f + 370.f * k + R.R(-30, 30); In(k % 3 == 1 ? "western_cercueil_ouvert" : "western_cercueil", 880, D, 180.f); }
-			InWall(890, 380, 890, 2520, 230, 50);
-			for (int k = 0; k < 4; ++k)
+			// des cercueils debout au fond (ils s'ouvriront)
+			for (int k = 0; k < 6; ++k) In(k % 3 == 1 ? "western_cercueil_ouvert" : "western_cercueil", 930, 330.f + 310.f * k + R.R(-20, 20), 180.f);
+			BackBlock(255, 1960, 230, 50);
+			// la chapelle : l'orgue, le défunt du jour et ses bougies, trois rangs de bancs de chaque côté de l'allée
+			const float Aisle = -150.f;
+			In("western_tapis_violet", Aisle, 640, 0, 1.15f); In("western_tapis_violet", Aisle, 1134, 0, 1.15f);
+			In("western_tapis_rouge", DoorU(), 300, 90.f, 0.8f);
+			OnFar("western_orgue", Aisle); FarBlock(Aisle - 150, Aisle + 150, 200, 48);
+			OnFar("western_couronne", Aisle - 330, 130.f, 1.2f); OnFar("western_couronne", Aisle + 330, 130.f, 1.2f);
+			InWall(Aisle - 80, 1700, Aisle + 80, 1700, 110, 62); In("western_catafalque", Aisle, 1700, 90.f);
+			for (int s = -1; s <= 1; s += 2)
 			{
-				float U, D;
-				if (!Spot(135, 165, -720, 450, 480, 2500, U, D)) continue;
-				const float Turn = R.Chance(0.5f) ? 90.f : 0.f;
-				// un cercueil est long : deux ronds plutôt qu'un gros
-				const FPt P = At(U, D);
-				for (int s = -1; s <= 1; s += 2) Post(P.X + (Turn > 0 ? 0.f : s * 62.f), P.Y + (Turn > 0 ? s * 62.f : 0.f), 60, 85);
-				Put("western_treteaux", P.X, P.Y, Turn + 90.f);
+				In("western_candelabre", Aisle + s * 185, 1700, 90.f, 1.1f); InPost(Aisle + s * 178, 1700, 30, 150);
+				for (int k = 0; k < 3; ++k) { const float D = 800.f + 290.f * k; In("western_banc", Aisle + s * 245, D + 25, Side * -90.f); InWall(Aisle + s * 245 - 75, D, Aisle + s * 245 + 75, D, 90, 25); }
 			}
-			In("western_couronne", 0, 2770, Side * -90.f, 1.f, 150.f);
-			Lantern(925, 340, 90.f); Lantern(925, 2620, 90.f); Lantern(-450, 2770, 180.f);
+			// l'atelier du menuisier et sa réclame
+			const float Bench = DoorU() > -200 ? -650.f : 200.f;
+			In("western_etabli", Bench, 5, Facing(0)); InWall(Bench - 65, 42, Bench + 65, 42, 100, 42);
+			for (int k = 0; k < 3; ++k) { static const char* const Stones[] = { "western_stele_1", "western_stele_2", "western_stele_3" }; In(Stones[k], -850, 700.f + 330.f * k, 180.f + R.R(-14, 14)); }
+			InWall(-875, 670, -875, 1390, 100, 40);
+			Frames("western_couronne", "western_couronne", 130.f, 130.f);
+			In("western_treteaux", 500, 640, 90.f); InWall(500, 590, 500, 690, 85, 62);
+			In("western_horloge", 945, 130, 180.f); BackBlock(88, 172, 240, 26);
+			In("western_treteaux", -760, Deep - 200, 0.f); InWall(-810, Deep - 200, -710, Deep - 200, 85, 62);
+			In("western_lustre", Glow, 1050, 0, 1.f, 335.f);
+			Lantern(925, 2060, 90.f); Lantern(Aisle + 480, Deep - 25, 180.f); Lantern(Aisle - 500, Deep - 25, 180.f);
 		}
 
 		void BankIn()
 		{
-			// le guichet coupe le fond en deux, ouvert aux deux bouts ; le coffre-fort est derrière
-			InWall(250, 700, 250, 1950, 112, 40);
-			for (int k = 0; k < 4; ++k) In("western_guichet", 250, 855.f + 312.f * k, 180.f);
-			M.Vault = { At(740, 1330), 180.f };
-			InPost(740, 1330, 95, 118);
-			In("western_or", 780, 1090, 170); In("western_or", 760, 1590, 200, 0.8f);
-			for (int k = 0; k < 4; ++k)
-			{
-				float U, D;
-				if (!Spot(70, 165, -780, 60, 450, 2550, U, D)) continue;
-				InPost(U, D, 70, 90);
-				In(k % 2 ? "western_tonneau" : "western_caisses", U, D, R.R(0, 360));
-			}
-			In("western_avis", 925, 2500, 180.f, 0.85f, 120.f);
-			Lantern(925, 500, 90.f); Lantern(925, 2250, 90.f);
+			// trois guichets séparés par leurs cloisons ; derrière, le coffre-fort, sa grande porte et les coffrets numérotés
+			for (int k = 0; k < 3; ++k) In("western_box", 250, 776.f + 312.f * k, 180.f);
+			InWall(250, 665, 250, 1510, 112, 46);
+			M.Vault = { At(740, 1088), 180.f };
+			InPost(740, 1088, 95, 118);
+			In("western_chambre_forte", 944, 1088, 180.f);
+			for (int k = 0; k < 3; ++k) { In("western_casiers", 944, 542.f + 160.f * k - 5.f, 180.f); In("western_casiers", 944, 1319.f + 160.f * k, 180.f); }
+			BackBlock(455, 1720, 270, 22);
+			In("western_or", 800, 890, 170); In("western_or", 790, 1300, 200, 0.8f);
+			// le bureau du directeur, dans sa cage de verre
+			InWall(360, 1760, 940, 1760, 175, 12); for (int k = 0; k < 3; ++k) In("western_cloison", 440.f + 200.f * k, 1760, 90.f + 90.f - Side * 90.f);
+			In("western_tapis_rouge", 640, 1985, 90.f, 0.8f); In("western_bureau", 640, 1985, 180.f);
+			InWall(775, 1880, 775, 2060, 90, 175);
+			Who("citoyen_dandy", 760, 1985, 0, true);
+			OnFar("western_carte", 640, 120.f, 0.9f);
+			// la salle : des files d'attente, un pupitre, des bancs, l'heure
+			for (int k = 0; k < 2; ++k) { const float D = 932.f + 312.f * k; In("western_cordon", 48, D, 90.f + 90.f + Side * 90.f); InWall(-105, D, 200, D, 90, 10); }
+			In("western_tapis_rouge", -420, 1088, 90.f, 1.1f);
+			float U, D;
+			if (Spot(78, 165, -700, -330, 700, 1500, U, D)) { InPost(U, D, 78, 105); In("western_pupitre", U, D, R.R(0, 360)); }
+			OnFar("western_horloge", -120); FarBlock(-165, -75, 240, 26);
+			for (int k = 0; k < 2; ++k) { const float X = -330.f - 260.f * k; OnFar("western_banc", X); }
+			FarBlock(-690, -230, 60, 27);
+			In("western_cactus_pot", -850, Deep - 90, R.R(0, 360)); InPost(-850, Deep - 90, 45, 120);
+			const float Pot = DoorU() > 0 ? -850.f : 800.f; In("western_cactus_pot", Pot, 90, R.R(0, 360)); InPost(Pot, 90, 45, 120);
+			In("western_avis", 938, 300, 180.f, 0.85f, 110.f); Frames("western_carte", "western_etoile", 120.f, 150.f, 0.9f);
+			In("western_tapis_vert", DoorU(), 430, 90.f, 0.9f); Clutter("western_or", "western_caisses", 500, 1800);
+			In("western_lustre", Glow, 400, 0, 1.f, 335.f);
+			Lantern(925, 170, 90.f); Lantern(-450, Deep - 25, 180.f);
 		}
 
 		void StoreIn()
 		{
-			// des rayons au mur ; le milieu est au marchand
-			for (int k = 0; k < 4; ++k) In("western_rayon", 885, 520.f + 590.f * k, 180.f);
-			InWall(905, 230, 905, 2580, 200, 45);
-			for (int k = 0; k < 2; ++k) In("western_rayon", -450.f + 700.f * k, 2735, Side * -90.f);
-			InWall(-930, 2750, 560, 2750, 200, 45);
-			In("western_tonneau", -860, 2600, 200); InPost(-860, 2600, 55, 90);
-			In("western_caisses", -830, 300 + R.R(0, 60), 160); InPost(-830, 330, 75, 90);
-			Lantern(925, 170, 90.f); Lantern(925, 2660, 90.f);
+			// des rayons jusqu'au plafond, l'échelle, la caisse et ses bocaux ; le milieu est au marchand
+			for (int k = 0; k < 3; ++k) In("western_rayon", 940, 500.f + 575.f * k, 180.f);
+			In("western_echelle", 895, 790, 180.f); BackBlock(210, 1940, 200, 32);
+			for (int k = 0; k < 2; ++k) OnFar("western_rayon", -480.f + 575.f * k);
+			FarBlock(-770, 385, 200, 32);
+			In("western_mannequin", 560, Deep - 60, 180.f); InPost(560, Deep - 60, 45, 150);
+			In("western_caisse_tiroir", 560, 1500, 180.f); InWall(560, 1410, 560, 1590, 110, 42);
+			Who("citoyen_barman", 700, 1500, 0, true);
+			In("western_tapis_vert", -60, 1000, 90.f, 1.15f);
+			// des étals, des tissus, des sacs, et ce qui pend au plafond
+			In("western_presentoir", -530, 700, 90.f + 90.f); InWall(-530, 655, -530, 745, 90, 58);
+			In("western_presentoir", -530, 1500, 90.f + 90.f); InWall(-530, 1455, -530, 1545, 90, 58);
+			In("western_presentoir", -530, 1100, 90.f + 90.f); InWall(-530, 1055, -530, 1145, 90, 58);
+			In("western_presentoir", -150, 1620, 90.f + 90.f); InWall(-150, 1575, -150, 1665, 90, 58);
+			In("western_presentoir", 230, 1620, 90.f + 90.f); InWall(230, 1575, 230, 1665, 90, 58);
+			In("western_sacs_grain", 570, 620, 180.f); In("western_tonneau", 575, 745, 40.f); In("western_caisses", 570, 870, 165.f); InWall(570, 620, 570, 880, 95, 62);
+			In("western_sacs_grain", 570, 1130, 200.f, 0.9f); InPost(570, 1130, 68, 65);
+			In("western_tapis_rouge", DoorU(), 330, 90.f, 0.9f);
+			In("western_tissus", DoorU() > -200 ? -720.f : 330.f, 5, Facing(0)); { const float X = DoorU() > -200 ? -720.f : 330.f; InWall(X - 62, 33, X + 62, 33, 90, 33); }
+			In("western_sacs_grain", 850, 90, 180.f); InPost(850, 90, 75, 70);
+			In("western_tonneau", -880, 1100, 200); InPost(-880, 1100, 50, 90); In("western_cactus_pot", -880, Deep - 90, 0); InPost(-880, Deep - 90, 45, 120);
+			for (int k = 0; k < 2; ++k) In("western_suspension", 520, 560.f + 760.f * k, 180.f, 1.f, 330.f);
+			Frames("western_carte", "western_trophee", 130.f, 170.f, 0.9f); Clutter("western_caisses", "western_sacs_grain", 300, 950);
+			Lantern(925, 170, 90.f); Lantern(925, 2060, 90.f);
 			M.Stairs = Threshold(M, Room);
 		}
 

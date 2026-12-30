@@ -70,7 +70,7 @@ namespace ArcMap
 
 	/** Quelqu'un qui vit là, sans jouer aucun rôle dans les combats (ArcGens). Out : jusqu'où il avance quand l'endroit est libéré ; égal à P, il ne bouge pas.
 	    bLow : derrière un comptoir, debout sur une caisse (GuestStep) ; il se baisse de GuestDuck pendant le combat, au lieu de se tasser. */
-	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; };
+	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; int Cell = -1; }; // Cell : enfermé dans cette cellule du shérif
 	constexpr float GuestStep = 32.f, GuestDuck = 46.f;
 
 	/** Objet à briser, rangé contre un mur. Kind : ArcCasse::EKind (ArcCasseCore.h). */

@@ -53,6 +53,7 @@ void AArcGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AArcGameState, Storm);
 	DOREPLIFETIME(AArcGameState, VillageDone);
 	DOREPLIFETIME(AArcGameState, VillageStep);
+	DOREPLIFETIME(AArcGameState, VillageFree);
 	DOREPLIFETIME(AArcGameState, Elements);
 	DOREPLIFETIME(AArcGameState, BossSettings);
 }

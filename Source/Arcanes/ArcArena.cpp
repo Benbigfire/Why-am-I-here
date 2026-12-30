@@ -113,7 +113,7 @@ void AArcArena::Decor(const TCHAR* Name, const FVector& At, float Yaw, const FVe
 		Photo = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Arc/Photos/M_Photo_%d.M_Photo_%d"), Pic, Pic), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!Photo || !UArcModel::Mesh(Piece, TEXT("photo"))) { Decor(*FString::Printf(TEXT("tableau_%d"), (Pic - 4) % 3 + 1), At, Yaw, Scale, Tint, bShadow, FromRoom); return; }
 	}
-	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && Piece != TEXT("western_rue") && Piece != TEXT("western_place") && Piece != TEXT("western_parquet") && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
+	bShadow = bShadow && Piece != TEXT("nuage") && !Piece.StartsWith(TEXT("pave_")) && Piece != TEXT("tapis") && Piece != TEXT("western_rue") && Piece != TEXT("western_place") && Piece != TEXT("western_parquet") && Piece != TEXT("western_carrelage") && Piece != TEXT("western_papiers") && !Piece.StartsWith(TEXT("western_tapis_")) && At.Z > ArcMap::FMap::RoomZ(FMath::Max(0, Room)) - 200.f;
 	TObjectPtr<UInstancedStaticMeshComponent>& I = DecorISM.FindOrAdd(FName(*FString::Printf(TEXT("%s%s_%d%s"), Name, *Tint.ToFColor(false).ToHex(), Room, bShadow ? TEXT("") : TEXT("_n")))); // un lot par salle : on ne dessine que celle où l'on est (ShowRoom)
 	if (!I)
 	{

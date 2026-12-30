@@ -610,6 +610,7 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 		if (H && IsMySheetOpen()) H->GetRelics()->PressBuy(!(Couch && Couch->IsActive()));
 		return;
 	}
+	if (H && H->TryOpenCell()) return; // devant une cellule du shérif, il ouvre la grille
 	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }

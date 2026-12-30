@@ -46,6 +46,9 @@ public:
 	bool IsSolo() const;
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
+	/** Une cellule du shérif s'ouvre, ses prisonniers sortent (AArcHero::ServerOpenCell). */
+	void OpenCell(int32 Cell);
+
 private:
 	void StartRound(int32 N);
 	/** Le maître de l'étage : la Matriarche au fond, Vorgath au sommet, un gardien entre les deux. */

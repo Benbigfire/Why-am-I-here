@@ -1051,7 +1051,7 @@ bool AArcHero::PlanJumpOff(const FVector& Dir, FArcPlongeon& Out) const
 	if (!S.Any()) return false;
 	Out.At = Arc::Now(this);
 	Out.Side = FVector2D(S.X, S.Y);
-	Out.bDeep = ArcChute::Deep(UArcTrain::Drive(this).DistAt(Out.At + ArcChute::LandAt(GetFeetZ())), float(Me.Y));
+	Out.Floor = ArcChute::FloorFor(UArcTrain::Drive(this), Out.At, float(Me.X), float(Me.Y), GetFeetZ(), S);
 	return true;
 }
 
@@ -1070,7 +1070,7 @@ void AArcHero::ServerJumpOff_Implementation(FArcPlongeon Jump)
 	FArcPlongeon P;
 	if (!FMath::IsFinite(Jump.At) || Jump.Side.ContainsNaN() || !PlanJumpOff(FVector(Jump.Side.X, Jump.Side.Y, 0.0).GetSafeNormal2D(), P)) return;
 	P.At = FMath::Clamp(Jump.At, P.At - 0.4, P.At + 0.1);
-	P.bDeep = Jump.bDeep;
+	P.Floor = Jump.Floor;
 	Plongeon = P;
 	ForceNetUpdate();
 	TickOverboard();
@@ -1089,7 +1089,7 @@ void AArcHero::TickOverboard()
 	if (!bOff)
 	{
 		bOff = true;
-		bOffLanded = Plongeon.bDeep;
+		bOffLanded = ArcChute::LandAt(GetFeetZ(), Plongeon.Floor) > ArcChute::Gone;
 		OffDist = Dist;
 		CancelCast();
 		EndJump();
@@ -1107,14 +1107,14 @@ void AArcHero::TickOverboard()
 	const FVector Me = GetActorLocation(), Side(Plongeon.Side.X, Plongeon.Side.Y, 0.0);
 	const float Feet = GetFeetZ();
 	const float Gap = Side.X != 0.0 ? ArcTrain::HalfWide - FMath::Abs(float(Me.X)) : float(Me.Y) + ArcTrain::HalfLong;
-	const ArcChute::FPose P = ArcChute::At(T, Feet, Gap, Plongeon.bDeep);
+	const ArcChute::FPose P = ArcChute::At(T, Feet, Gap, Plongeon.Floor);
 	const FVector At = FVector(Me.X, Me.Y - (Dist - OffDist) * P.Behind, P.Z) + Side * P.Away;
 	// en remontant, il regarde vers le train ; il roule autour de son ventre, pas de ses pieds
 	const FQuat Face = (T >= ArcChute::Climb ? -Side : Side).Rotation().Quaternion() * FRotator(-360.f * P.Spin, 0.f, 0.f).Quaternion();
 	const FVector Belly(0.0, 0.0, 85.0);
 	Visual->SetWorldLocationAndRotation(At + Belly - Face.RotateVector(Belly), Face);
 	if (bOffHidden == P.bShown) { bOffHidden = !P.bShown; Visual->SetHiddenInGame(bOffHidden, true); }
-	if (!bOffLanded && T >= ArcChute::LandAt(Feet))
+	if (!bOffLanded && T >= ArcChute::LandAt(Feet, Plongeon.Floor))
 	{
 		bOffLanded = true;
 		if (GetNetMode() != NM_DedicatedServer) AArcFx::Burst(W, At + FVector(0, 0, 30), 130.f, FLinearColor(0.75f, 0.5f, 0.3f));

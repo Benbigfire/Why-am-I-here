@@ -134,6 +134,17 @@ namespace ArcTrain
 	inline int Wrap(long long N) { return int(((N % Loop) + Loop) % Loop); }
 	/** 0 : désert ; 1 à 5 : la dalle du canyon. */
 	inline int Canyon(long long N) { const int K = Wrap(N) - CanyonAt; return K >= 0 && K < CanyonLong ? K + 1 : 0; }
+	/** De combien de cm le canyon est plus bas que la voie, ici. At : le long de la voie (la distance du train + Y) ; Away : X. 0 : du sable, même sur une dalle
+	 *  du canyon, dont les bords n'y sont pas encore. La même formule que canyon_z (Art/source/train.py). */
+	inline float GorgeAt(double At, float Away)
+	{
+		const double N = At / Tile + 0.5, K = N - Loop * std::floor(N / Loop) - CanyonAt;
+		if (K < 0.0 || K >= CanyonLong) return 0.f;
+		const float X = float(K) * 28.f, Y = Away / Metre, Bed = 70.f + 7.f * std::sin(Y * 0.045f) + 4.f * std::sin(Y * 0.09f + 1.f);
+		const float U = std::fabs(X - Bed) + 1.6f * std::sin(Y * 0.31f + X * 0.05f) + 1.1f * std::sin(Y * 0.73f + 2.f);
+		const float E = 4.f * std::fmax(0.f, std::fmin(1.f, (47.f - U) / 19.f)), Step = std::floor(E); // quatre terrasses
+		return 26.f * Metre * std::fmin(1.f, (Step + std::fmax(0.f, std::fmin(1.f, (E - Step - 0.42f) / 0.34f))) / 4.f);
+	}
 	/** Ce qu'on traverse. Corniche : le canyon longe la voie, du côté du fond. */
 	enum class EZone : unsigned char { Plaine, Cactus, Buttes, Corniche, Pont };
 	struct FZone { int From; EZone Zone; }; // jusqu'à la suivante

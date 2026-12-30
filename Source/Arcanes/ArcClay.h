@@ -33,6 +33,8 @@ namespace ArcClay
 	 *  croissant, filet, hampe, pointe, plumes, marteau_tete, marteau_manche, croix, anneau, flaque, nuage. */
 	ARCANES_API UStaticMesh* Mesh(const TCHAR* Piece);
 	ARCANES_API UMaterialInterface* Material();
+	/** Trait d'encre : uni, sans lumière, visible d'un seul côté. Sur une coque retournée, il cerne une pièce. nullptr s'il n'est pas importé. */
+	ARCANES_API UMaterialInterface* Ink();
 
 	/** Ajoute une pièce sans collision ni ombre. Glow 0 = pâte mate, 1-4 = lueur intérieure. */
 	ARCANES_API UStaticMeshComponent* Add(AActor* Owner, USceneComponent* Parent, const TCHAR* Piece, const FVector& Loc,

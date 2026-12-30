@@ -413,7 +413,7 @@ void AArcBandit::Shoot(float SpreadDeg)
 	if (!T) return;
 	const FArcMonsterDef& D = Def(Kind);
 	FArcAbility A;
-	A.Id = TEXT("monstre");
+	A.Id = TEXT("balle");
 	A.Damage = D.Damage;
 	A.Speed = D.ProjSpeed;
 	A.Size = D.ProjSize;

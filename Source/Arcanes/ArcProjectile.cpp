@@ -17,6 +17,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
 AArcProjectile::AArcProjectile()
@@ -88,7 +89,8 @@ AArcProjectile* AArcProjectile::Launch(UWorld* W, const FArcAbility& Ab, const F
 	P->Speed = Ab.Speed;
 	P->Element = Ab.Element;
 	const float Full = P->bHostile ? Ab.Size : Ab.Size / ArcLisible::SpellSize;
-	if (Ab.Id == TEXT("morsure")) P->Look = EArcProjLook::Book;
+	if (Ab.Id == TEXT("balle")) P->Look = EArcProjLook::Bullet;
+	else if (Ab.Id == TEXT("morsure")) P->Look = EArcProjLook::Book;
 	else if (Ab.Id == TEXT("lance_sang")) P->Look = EArcProjLook::Lance;
 	else if (Ab.Id == TEXT("bulles")) P->Look = EArcProjLook::Bubble;
 	else if (Ab.Id == TEXT("coup_de_grace")) P->Look = EArcProjLook::Blade;
@@ -482,6 +484,26 @@ void AArcProjectile::BuildDanger()
 	if (Element != EArcElement::None) AddShed(TEXT("miette"), 3, 0.3f, K * 0.35f, Arc::ElementColor(Element), 1.f, FVector(0, 0, -40));
 }
 
+/** Balle des bandits (Benjamin, 29 décembre) : sombre, cernée d'un trait blanc. Le noir se lit sur le sable, le blanc sur les wagons. Renvoyée, son trait devient doré. */
+void AArcProjectile::BuildBullet()
+{
+	const float K = Size * 0.045f / LookScale;
+	AddPiece(TEXT("balle"), FVector::ZeroVector, FQuat::Identity, FVector(K), FLinearColor::White, 0.15f);
+	UMaterialInterface* Ink = ArcClay::Ink();
+	if (!Ink) return; // pas encore importé : la balle seule
+	const FLinearColor Line = bHostile ? FLinearColor::White : FLinearColor(1.f, 0.62f, 0.12f);
+	auto Draw = [Ink, &Line](const FArcProjPart& P)
+	{
+		P.Comp->SetMaterial(0, UMaterialInstanceDynamic::Create(Ink, P.Comp));
+		ArcClay::Tint(P.Comp, Line, 1.f);
+	};
+	Draw(AddPiece(TEXT("balle_contour"), FVector::ZeroVector, FQuat::Identity, FVector(K), Line, 0.f));
+	// un filet de vitesse, fin : il dit d'où elle vient
+	FArcProjPart& Wake = AddPiece(TEXT("sillage"), FVector(-60.f * K, 0, 0), FQuat::Identity, FVector(K * 2.4f, K * 0.32f, K * 0.32f), Line, 0.f, false);
+	Wake.bTail = true;
+	Draw(Wake);
+}
+
 void AArcProjectile::OnRep_Hostile()
 {
 	if (HasActorBegunPlay()) BuildLook();
@@ -503,7 +525,8 @@ void AArcProjectile::BuildLook()
 	FullSize = Size / LookScale;
 	if (bHostile)
 	{
-		BuildDanger();
+		if (Look == EArcProjLook::Bullet) BuildBullet();
+		else BuildDanger();
 		PoseLook();
 		return;
 	}
@@ -519,6 +542,7 @@ void AArcProjectile::BuildLook()
 	case EArcProjLook::Note: BuildNote(S * 1.7f); break;
 	case EArcProjLook::Bubble: BuildBubble(S); break;
 	case EArcProjLook::Blade: BuildBlade(S); break;
+	case EArcProjLook::Bullet: BuildBullet(); break; // renvoyée par un bouclier
 	default: BuildOrb(FMath::Max(0.45f, S * 1.25f)); break;
 	}
 	PoseLook();
@@ -633,6 +657,7 @@ void AArcProjectile::OnBlock(UPrimitiveComponent* HitComp, AActor* Other, UPrimi
 
 FLinearColor AArcProjectile::ShownColor() const
 {
+	if (Look == EArcProjLook::Bullet) return FLinearColor(0.85f, 0.78f, 0.62f); // éclat de métal
 	return bHostile ? ArcLisible::Danger : Color;
 }
 

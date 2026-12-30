@@ -46,6 +46,18 @@ namespace ArcClay
 		return Cached.Get();
 	}
 
+	UMaterialInterface* Ink()
+	{
+		static TWeakObjectPtr<UMaterialInterface> Cached;
+		static bool bMissing = false;
+		if (!Cached.IsValid() && !bMissing)
+		{
+			Cached = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Effets/M_Contour.M_Contour"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			bMissing = !Cached.IsValid();
+		}
+		return Cached.Get();
+	}
+
 	UStaticMeshComponent* Add(AActor* Owner, USceneComponent* Parent, const TCHAR* Piece, const FVector& Loc,
 		const FRotator& Rot, const FVector& Scale, const FLinearColor& Color, float Glow)
 	{

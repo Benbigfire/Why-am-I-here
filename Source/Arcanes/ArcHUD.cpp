@@ -26,6 +26,7 @@
 #include "ArcOuest.h"
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -678,34 +679,51 @@ void AArcHUD::DrawIntro(AArcIntro* Intro)
 void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 {
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
-	if (const float White = E.GetWhite(); White > 0.f) DrawRect(FLinearColor(1.f, 0.88f, 0.84f, White), 0, 0, W, H);
+	FloorFade = 0.f; // les voiles et les paupières font déjà le passage : pas de noir en plus quand il arrive au désert
+	if (const ArcEntremonde::FVeil V = E.GetVeil(); V.A > 0.f)
+	{
+		FLinearColor C(FColor(V.C.R, V.C.G, V.C.B)); C.A = V.A;
+		DrawRect(C, 0, 0, W, H);
+	}
+	const bool bPage = ArcEntremonde::World(E.GetStep()) == ArcEntremonde::EWorld::Page; // sur le blanc, de l'encre
+	const FLinearColor Ink = bPage ? FLinearColor(0.03f, 0.02f, 0.05f) : Parchment;
 
-	// les paupières : deux bords arrondis qui se rejoignent, par bandes verticales
+	// les paupières : deux bords arrondis qui se rejoignent ; plein jusqu'au bord, puis un fondu étroit
 	if (const float Open = E.GetEyes(); Open < 0.995f)
 	{
-		constexpr int32 Strips = 80;
-		const FLinearColor Lid(0.02f, 0.008f, 0.016f, 1.f);
-		for (int32 i = 0; i < Strips; ++i)
+		constexpr int32 Strips = 64;
+		const FLinearColor Lid(0.02f, 0.008f, 0.016f, 1.f), Gone(0.02f, 0.008f, 0.016f, 0.f);
+		const float Soft = 56.f * U * FMath::Min(1.f, Open * 6.f); // fermées, plus aucun jour entre les deux
+		const float Wide = 1.5f + FMath::Square(FMath::Square(Open)); // grandes ouvertes, même les coins sont dégagés : rien ne saute à la fin
+		const auto Half = [&](int32 I) { const float X = 2.f * I / Strips - 1.f; return Open * Wide * FMath::Sqrt(1.25f - X * X) * H * 0.5f; };
+		TArray<FCanvasUVTri> Tris;
+		Tris.Reserve(Strips * 8);
+		const auto Tri = [&Tris](const FVector2D& A, const FLinearColor& Ca, const FVector2D& B, const FLinearColor& Cb, const FVector2D& C, const FLinearColor& Cc)
 		{
-			const float X = ((i + 0.5f) / Strips - 0.5f) * 2.f;
-			const float Half = FMath::Clamp(Open * 1.5f * FMath::Sqrt(1.25f - X * X), 0.f, 1.f) * H * 0.5f;
-			const float X0 = FMath::FloorToFloat(W * i / Strips), X1 = FMath::FloorToFloat(W * (i + 1) / Strips);
-			// trois couches décalées : le bord n'est pas coupé net
-			for (int32 k = 0; k < 3; ++k)
-			{
-				FLinearColor C = Lid; C.A = k == 0 ? 1.f : 0.4f;
-				const float In = FMath::Max(0.f, Half - k * 14.f * U);
-				DrawRect(C, X0, 0, X1 - X0, H * 0.5f - In);
-				DrawRect(C, X0, H * 0.5f + In, X1 - X0, H * 0.5f - In);
-			}
+			FCanvasUVTri& T = Tris.AddDefaulted_GetRef();
+			T.V0_Pos = A; T.V1_Pos = B; T.V2_Pos = C;
+			T.V0_Color = Ca; T.V1_Color = Cb; T.V2_Color = Cc;
+		};
+		for (int32 i = 0; i < Strips; ++i) for (const float Side : { -1.f, 1.f })
+		{
+			const float X0 = W * i / Strips, X1 = W * (i + 1) / Strips, H0 = Half(i), H1 = Half(i + 1), Mid = H * 0.5f, Out = Mid + Side * H;
+			const auto At = [&](float X, float D) { return FVector2D(X, Mid + Side * D); };
+			Tri(FVector2D(X0, Out), Lid, FVector2D(X1, Out), Lid, At(X0, H0), Lid);
+			Tri(FVector2D(X1, Out), Lid, At(X1, H1), Lid, At(X0, H0), Lid);
+			const float In0 = FMath::Max(0.f, H0 - Soft), In1 = FMath::Max(0.f, H1 - Soft);
+			Tri(At(X0, H0), Lid, At(X1, H1), Lid, At(X0, In0), Gone);
+			Tri(At(X1, H1), Lid, At(X1, In1), Gone, At(X0, In0), Gone);
 		}
+		FCanvasTriangleItem Item(Tris, GWhiteTexture);
+		Item.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Item);
 	}
 
 	const FString Line = E.GetLine();
-	if (!Line.IsEmpty()) Say(Line, W * 0.5f, H - 120.f * U, 40.f * U, Parchment, 0.5f, true, W - 80.f * U);
+	if (!Line.IsEmpty()) Say(Line, W * 0.5f, H - 120.f * U, 40.f * U, Ink, 0.5f, !bPage, W - 80.f * U);
 	if (AArcEntremonde::IsWatching(GetWorld()) && E.GetTime() > 1.f)
 	{
-		FLinearColor C = Parchment; C.A = 0.6f;
+		FLinearColor C = Ink; C.A = 0.6f;
 		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
 	}
 }

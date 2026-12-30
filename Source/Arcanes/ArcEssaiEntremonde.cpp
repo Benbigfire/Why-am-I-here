@@ -56,12 +56,37 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		Next(6.0);
 		break;
 	case 3:
-		Check(At(EStep::Waves) && AArcArena::IsEntremonde() && Seen(), TEXT("dans les vagues"));
-		Check(H->bRaw && H->bBare && Spells() == 0, TEXT("a nu : ni arme ni sort"));
-		Photo(TEXT("2_vagues"));
+		// trois passages : la spirale, puis la nuit au bout, puis la riviere
+		if (Shot == 0)
+		{
+			Check(At(EStep::Waves) && AArcArena::IsEntremonde() && Seen(), TEXT("dans la spirale"));
+			Check(H->bRaw && H->bBare && Spells() == 0, TEXT("a nu : ni arme ni sort"));
+			Photo(TEXT("2_spirale"));
+			Shot = 1;
+			Until = FPlatformTime::Seconds() + 5.5;
+			return;
+		}
+		Shot = 0;
+		Photo(TEXT("2_spirale_fin"));
 		Next(0.5);
 		break;
 	case 4:
+		if (Shot == 0)
+		{
+			if (At(EStep::Waves)) E->Skip();
+			Shot = 1;
+			Until = FPlatformTime::Seconds() + 4.0;
+			return;
+		}
+		if (Shot == 1)
+		{
+			Check(At(EStep::Drift) && Seen(), TEXT("il flotte au-dessus de la riviere de nuit"));
+			Photo(TEXT("3_nuit"));
+			Shot = 2;
+			Until = FPlatformTime::Seconds() + 0.5;
+			return;
+		}
+		Shot = 0;
 		if (E) E->Skip();
 		Next(3.6);
 		break;
@@ -69,7 +94,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		Check(At(EStep::Wake) && Seen(), TEXT("il se reveille"));
 		Photo(TEXT("3_reveil"));
 		Check(UArcSave::Read(Kept) && Kept.Place == AArcEntremonde::Place() && Kept.Floor == 1 && Kept.Awake == 0, TEXT("le passage est sauvegarde"));
-		Next(1.0);
+		Next(3.0); // le réveil dure six secondes
 		break;
 	case 6:
 		Check(At(EStep::Walk) && !AArcEntremonde::IsWatching(W) && FMath::Abs(H->GetFeetZ()) < 20.f, TEXT("il est debout, le joueur commande"));
@@ -78,6 +103,9 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 7:
 		Check(At(EStep::Sleep) || At(EStep::Dream), TEXT("il se rendort"));
+		if (At(EStep::Sleep) && Shot == 0 && E->GetEyes() > 0.6f) { Until = FPlatformTime::Seconds() + 0.02; return; }
+		if (At(EStep::Sleep) && Shot == 0) { Photo(TEXT("4_paupieres")); Shot = 1; Until = FPlatformTime::Seconds() + 0.3; return; }
+		Shot = 0;
 		if (At(EStep::Sleep)) E->Skip();
 		Next(2.6);
 		break;
@@ -96,7 +124,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 11:
 		if (E) E->Skip();
-		Next(3.5);
+		Next(4.4);
 		break;
 	case 12:
 		Check(At(EStep::Gather), TEXT("la pate est la"));
@@ -148,19 +176,39 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		Shot = 0;
 		Check(E && H->bRaw && !H->bBare && H->GetForge()->IsWorn(), TEXT("il a sa premiere arme"));
 		Photo(TEXT("8_arme"));
-		Next(4.4);
+		Next(3.0);
 		break;
 	}
-		break;
 	case 16:
-		Check(At(EStep::Lift) && Seen(), TEXT("emporte vers le ciel"));
-		Photo(TEXT("9_emporte"));
-		Next(6.5);
+	{
+		// l'envol : une photo par etape, au temps meme du moment ; puis l'arrivee
+		static const float When[] = { 3.5f, 5.5f, 8.f, 10.5f, 13.f };
+		if (Shot < 5)
+		{
+			if (!At(EStep::Lift) || E->GetTime() < When[Shot]) { if (!E || At(EStep::Fall)) Shot = 5; Until = FPlatformTime::Seconds() + 0.05; return; }
+			if (Shot == 0) Check(Seen(), TEXT("il flotte, les couleurs arrivent"));
+			Photo(*FString::Printf(TEXT("9_couleurs_%d"), Shot + 1));
+			++Shot;
+			Until = FPlatformTime::Seconds() + 0.3;
+			return;
+		}
+		if (Shot == 5)
+		{
+			if (!At(EStep::Fall) || E->GetTime() < 5.4f) { if (!E) { Check(false, TEXT("l'arrivee n'a pas eu lieu")); Shot = 6; } Until = FPlatformTime::Seconds() + 0.05; return; }
+			Check(AArcArena::IsOuest(), TEXT("le vrai desert, le pot dans les nuages"));
+			Photo(TEXT("10_pot"));
+			Shot = 6;
+			Until = FPlatformTime::Seconds() + 5.0;
+			return;
+		}
+		Shot = 0;
+		Next(0.5);
 		break;
+	}
 	case 17:
 		Check(!E && AArcArena::IsOuest() && ArcOuest::Gap(AArcArena::Plan().Quarters[ArcOuest::Desert].Box, float(H->GetActorLocation().X), float(H->GetActorLocation().Y)) <= 0.f, TEXT("il est dans le desert"));
 		Check(FMath::Abs(H->GetFeetZ() - AArcArena::FloorHeight(H->GetActorLocation())) < 20.f && !H->bRaw && !H->bBare && H->GetForge()->IsWorn() && Spells() == 0, TEXT("debout, arme, sans aucun sort"));
-		Photo(TEXT("10_desert"));
+		Photo(TEXT("11_desert"));
 		Next(1.0);
 		break;
 	case 18:
@@ -177,7 +225,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		Next(2.0);
 		break;
 	case 20:
-		Check(At(EStep::Waves) && AArcArena::IsEntremonde() && !H->NeedsClassChoice() && H->bRaw && Spells() == 0, TEXT("il recommence aux vagues, avec le meme heros"));
+		Check(At(EStep::Waves) && AArcArena::IsEntremonde() && !H->NeedsClassChoice() && H->bRaw && Spells() == 0, TEXT("il recommence a la spirale, avec le meme heros"));
 		GM->HandleDebug(PC, TEXT("etage"), FString(), FVector::ZeroVector);
 		Next(2.0);
 		break;

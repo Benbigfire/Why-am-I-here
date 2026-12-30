@@ -1634,3 +1634,4 @@
 { TEXT("pistolero"), TEXT("tromblon_main"), TEXT("bras_d"), FVector(-30.38, 35.11, -16.88) },
 { TEXT("pistolero"), TEXT("jambe_g"), TEXT(""), FVector(20.93, -0.00, 0.00) },
 { TEXT("pistolero"), TEXT("jambe_d"), TEXT(""), FVector(-20.93, -0.00, 0.00) },
+{ TEXT("entre_pot"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },

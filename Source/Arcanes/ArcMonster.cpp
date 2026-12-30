@@ -1,4 +1,5 @@
 #include "ArcMonster.h"
+#include "ArcCine.h"
 #include "ArcBalanceCore.h"
 #include "ArcBandits.h"
 #include "ArcBossCore.h"
@@ -428,7 +429,7 @@ void AArcMonster::Tick(float DeltaSeconds)
 		Visual->SetRelativeRotation(FRotator(12.f * FMath::Sin(Life * 2.3f) + (WindupLeft > 0 ? -25.f : 0.f), 0, 10.f * FMath::Cos(Life * 1.7f)));
 	}
 
-	if (HasAuthority())
+	if (HasAuthority() && !AArcCine::HoldsFoes(GetWorld())) // une cinématique : il attend, comme tout le monde
 	{
 		ThinkAI(DeltaSeconds);
 	}

@@ -1,4 +1,5 @@
 #include "ArcCouch.h"
+#include "ArcCine.h"
 #include "ArcCouchFrame.h"
 #include "ArcHero.h"
 #include "ArcIntro.h"
@@ -477,7 +478,7 @@ void AArcCouchCamera::Tick(float DeltaSeconds)
 		return;
 	}
 	Couch->KeepOneScreen();
-	if (AArcIntro::IsPlaying(GetWorld()) || AArcPeintreCine::IsPlaying(GetWorld())) return;
+	if (AArcIntro::IsPlaying(GetWorld()) || AArcPeintreCine::IsPlaying(GetWorld()) || AArcCine::IsPlaying(GetWorld())) return;
 	Couch->DriveBots(GetWorld()->GetTimeSeconds());
 
 	TArray<AArcHero*> Alive, All;

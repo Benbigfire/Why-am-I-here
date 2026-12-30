@@ -169,6 +169,8 @@ private:
 	void Piece(const TCHAR* Name, float X, float Y, float W, float H, const FLinearColor& C = FLinearColor::White, float V0 = 0.f, float V1 = 1.f);
 	void Fill(float X, float Y, float W, float H, float Pct, const FLinearColor& C);
 	FVector2D Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align = 0.f, bool bOutline = false, float MaxW = 0.f, bool bLight = false);
+	/** Largeur d'un texte de Say, en gras ou dans la police du menu. */
+	float TextWidth(const FString& S, float Px) const;
 	float Paragraph(const FString& S, float CenterX, float Y, float W, float Px, const FLinearColor& C, int32 MaxLines, float Align);
 	void Icon(FName Name, float Cx, float Cy, float Size, const FLinearColor& Fallback, float Alpha = 1.f);
 	void Balls(float X, float Cy, float D, int32 Lit, int32 Total, const FLinearColor& C);
@@ -197,6 +199,10 @@ private:
 	static FString BossStateLine(const class AArcCharacterBase& Boss);
 	void LoadBossImages(ArcBossBar::ETheme Theme);
 	void DrawIntro(class AArcIntro* Intro);
+	/** Cinématiques : ArcHUDCine.cpp. */
+	void DrawCine(const class AArcCine& Cine);
+	void DrawSceneLine(const struct FArcSceneText& T, float Age, float Bottom);
+	void DrawNameCard(const struct FArcSceneText& T, float Age);
 	void DrawMap(AArcHero* Me);
 	void DashedLine(const FVector2D& A, const FVector2D& B, const FLinearColor& C, float Thick, float Dash, float Gap);
 

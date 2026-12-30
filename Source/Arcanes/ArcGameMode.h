@@ -92,8 +92,10 @@ private:
 	/** Retour dans la tour, au début de l'étage quitté. */
 	void LeaveTrain();
 	void ClearTrain();
-	/** Un cavalier, ou un chariot plein, à la hauteur du groupe ; faux s'il n'y a pas de place maintenant. */
-	bool SpawnTrainRider(bool bCart);
+	/** Un cavalier, ou un chariot plein, à la hauteur du groupe. Late : il part de plus loin, tant de secondes plus tard. Nul s'il n'y a pas de place. */
+	AActor* SpawnTrainRider(bool bCart, float Late = 0.f);
+	/** Les premiers cavaliers de la première vague, et la cinématique qui les suit. */
+	void ShowTrainRiders();
 	/** Entre deux vagues : le train freine, le marchand ouvre sur le quai, puis on repart. */
 	void UpdateStation();
 	/** Ramène à bord tout ce qui est resté sur le quai. */
@@ -173,6 +175,7 @@ private:
 	double TrainShut = 0.0;     // quand ranger le marchand laissé derrière
 	int32 TrainReturn = 1;      // étage de la tour d'où l'on vient
 	float TrainRiderCd = 0.f;
+	float TrainShow = 0.f;      // combien de temps encore on attend le bon moment pour filmer les premiers cavaliers
 	float TrainNoLane = 0.f;    // depuis quand il n'y a plus de place à côté du train (pont)
 	float TrainDynamiteCd = 0.f;
 	bool bTrainOver = false;

@@ -22,6 +22,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	void OnTentacleKilled();
 	bool IsSurfaced() const { return bSurfaced; }
+	/** Pendant sa présentation : hors de l'eau sans que le combat commence, puis de nouveau dessous. */
+	void ShowOff(bool bUp);
 	virtual bool IsWorthTargeting() const override { return bSurfaced; }
 
 protected:

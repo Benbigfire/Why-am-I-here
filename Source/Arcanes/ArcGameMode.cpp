@@ -1,5 +1,7 @@
 #include "ArcGameMode.h"
 #include "ArcCine.h"
+#include "ArcBossCine.h"
+#include "ArcTrainCineCore.h"
 #include "ArcJeuCore.h"
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
@@ -324,10 +326,11 @@ void AArcGameMode::StartBoss()
 	else if (Kind == 3)
 	{
 		// il met lui-même en jeu ce qui sort de ses toiles, et choisit la barre de vie à montrer ; ni barre ni sbires à lui tant qu'il est là-haut
-		AArcPeintre::Open(W, Life, HealthScale(), DamageScale(), NumHeroes(false));
+		AArcPeintre* Painter = AArcPeintre::Open(W, Life, HealthScale(), DamageScale(), NumHeroes(false));
 		G->Boss = nullptr;
 		G->BossName = FString();
 		G->MulticastAnnounce(TEXT("Le Peintre"), TEXT("Hors d'atteinte : battez ses toiles"), FLinearColor(1.f, 0.72f, 0.3f));
+		if (Painter) ArcBossCine::Show(*Painter, Kind);
 		return;
 	}
 	else if (Kind == 4)
@@ -358,6 +361,7 @@ void AArcGameMode::StartBoss()
 	// quelques sbires pour l'ambiance
 	for (int32 i = 0; i < ArcBalance::BossMinions + NumHeroes(false); ++i) Queue.Add(EArcMonsterKind::Gobelin);
 	SpawnCd = 4.f;
+	if (B) ArcBossCine::Show(*B, Kind);
 }
 
 void AArcGameMode::SpawnFromQueue()
@@ -1071,6 +1075,7 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 		for (TActorIterator<AArcMonster> It(W); It; ++It) It->Destroy();
 		Queue.Reset();
 		TrainRiders = TrainCarts = 0;
+		TrainShow = 0.f;
 		TrainWave = FMath::Max(1, (TrainWave + TrainLegs - 1) / TrainLegs) * TrainLegs;
 		EndTrainWave();
 	}
@@ -1335,6 +1340,7 @@ void AArcGameMode::StartTrainWave()
 	TrainDynamiteCd = 6.f;
 	RoomFoes = Queue.Num() + TrainRiders + TrainCarts * CartCrew;
 	SpawnCd = 0.5f;
+	TrainShow = TrainWave == 1 ? ArcTrainCine::Wait : 0.f; // les tout premiers cavaliers : on les voit arriver
 	bWantLurker = false;
 	ChampionsLeft = 0;
 	G->MulticastAnnounce(FString::Printf(TEXT("Vague %d sur %d"), FMath::Min(TrainWave, TrainWaves), TrainWaves), V.Word, FLinearColor(1.f, 0.75f, 0.4f));
@@ -1348,11 +1354,11 @@ float AArcGameMode::TrainGroupY() const
 	return N > 0 ? float(Sum / N) : 0.f;
 }
 
-bool AArcGameMode::SpawnTrainRider(bool bCart)
+AActor* AArcGameMode::SpawnTrainRider(bool bCart, float Late)
 {
 	using namespace ArcTrain;
-	// un chariot vient toujours du côté de la caméra : de l'autre, les wagons hauts le cacheraient
-	const float Mid = TrainGroupY(), Side = !bCart && FMath::RandBool() ? 1.f : -1.f;
+	// un chariot vient toujours du côté de la caméra : de l'autre, les wagons hauts le cacheraient ; ceux qu'on filme aussi
+	const float Mid = TrainGroupY(), Side = !bCart && Late <= 0.f && FMath::RandBool() ? 1.f : -1.f;
 	const float Edge = HalfLong - 500.f, Pad = bCart ? 260.f : 150.f;
 	// loin des rampes et du coffre : on saute à bord là où le plancher est libre
 	auto Clear = [Side, Pad](float Y)
@@ -1372,8 +1378,42 @@ bool AArcGameMode::SpawnTrainRider(bool bCart)
 	FVector Board = AArcArena::Safe(FVector(Side * (HalfWide - 110.f), Y, Side > 0.f ? 600.f : 0.f), AArcMonster::Def(K).Radius + 10.f);
 	Board.Z = AArcArena::FloorHeight(Board);
 	const FVector Lane(Side * LaneX, Y, RailZ - 20.f);
-	if (bCart) return AArcChariot::Spawn(GetWorld(), Lane, Board, 90.f, HealthScale(), DamageScale(), CartCrew) != nullptr;
-	return AArcBandit::SpawnRider(GetWorld(), K, Lane, Board, 90.f, HealthScale(), DamageScale()) != nullptr;
+	if (bCart) return AArcChariot::Spawn(GetWorld(), Lane, Board, 90.f, HealthScale(), DamageScale(), CartCrew);
+	return AArcBandit::SpawnRider(GetWorld(), K, Lane, Board, 90.f, HealthScale(), DamageScale(), Late);
+}
+
+void AArcGameMode::ShowTrainRiders()
+{
+	TrainShow = 0.f;
+	const AArcBandit* First = nullptr;
+	AArcBandit* Star = nullptr;
+	for (int32 i = 0; i < 2 && TrainRiders > 0; ++i)
+	{
+		AArcBandit* B = Cast<AArcBandit>(SpawnTrainRider(false, ArcTrainCine::Late));
+		if (!B) break;
+		--TrainRiders;
+		if (!First || B->GetRide().Start < First->GetRide().Start) { First = B; Star = B; } // celui de tête
+	}
+	TrainRiderCd = 4.f;
+	if (!Star) return;
+	FArcScene S;
+	S.Id = TEXT("train_cavaliers");
+	S.bFoesAct = true; // ils galopent ; aucun ne tire avant d'être à la hauteur du train
+	for (const ArcCine::FShot& P : ArcTrainCine::Shots())
+	{
+		FArcShot& Shot = S.Shots.AddDefaulted_GetRef();
+		Shot.On = Star;
+		Shot.Time = P.Time;
+		Shot.From = FVector(P.From.X, P.From.Y, P.From.Z);
+		Shot.To = FVector(P.To.X, P.To.Y, P.To.Z);
+		Shot.LookFrom = FVector(P.LookFrom.X, P.LookFrom.Y, P.LookFrom.Z);
+		Shot.LookTo = FVector(P.LookTo.X, P.LookTo.Y, P.LookTo.Z);
+		Shot.FovFrom = P.FovFrom;
+		Shot.FovTo = P.FovTo;
+		Shot.Slow = P.Slow;
+		Shot.Shake = P.Shake;
+	}
+	AArcCine::Play(GetWorld(), S);
 }
 
 int32 AArcGameMode::UpdateTrain(float DeltaSeconds)
@@ -1390,6 +1430,15 @@ int32 AArcGameMode::UpdateTrain(float DeltaSeconds)
 	const double Dist = D.DistAt(Arc::Now(this));
 	const float V = D.SpeedAt(Arc::Now(this));
 	const float Mid = TrainGroupY();
+	if (TrainShow > 0.f)
+	{
+		// les bandits à pied attendent que les premiers cavaliers soient passés à l'image ; il leur faut du sable, derrière aussi
+		TrainShow -= DeltaSeconds;
+		if (ArcTrain::HasLanes(Dist, 13.f * V, Mid) && ArcTrain::HasLanes(Dist, 0.f, Mid - 7000.f)) ShowTrainRiders();
+		SpawnCd = FMath::Max(SpawnCd, 0.5f);
+		return TrainRiders + TrainCarts * CartCrew;
+	}
+	if (AArcCine::IsPlaying(GetWorld())) SpawnCd = FMath::Max(SpawnCd, 0.5f);
 	const bool bCart = TrainCarts > 0 && (TrainRiders == 0 || TrainRiders % 2 == 0); // le chariot n'arrive ni le premier, ni le dernier
 	const bool bLanes = ArcTrain::HasLanes(Dist, (bCart ? 17.f : 11.f) * V, Mid);
 	if (ArcTrain::HasLanes(Dist, 4.5f * V, Mid)) TrainNoLane = 0.f;
@@ -1566,6 +1615,7 @@ void AArcGameMode::ClearTrain()
 	if (Vault) Vault->Destroy();
 	Vault = nullptr;
 	TrainRiders = TrainCarts = TrainStop = 0;
+	TrainShow = 0.f;
 	TrainShut = 0.0;
 	for (TActorIterator<AArcChariot> It(GetWorld()); It; ++It) It->Destroy();
 	for (TActorIterator<AArcDynamite> It(GetWorld()); It; ++It) It->Destroy();

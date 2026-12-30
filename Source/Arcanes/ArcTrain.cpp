@@ -5,6 +5,7 @@
 #include "ArcFx.h"
 #include "ArcArena.h"
 #include "ArcCasse.h"
+#include "ArcCine.h"
 #include "ArcGameState.h"
 #include "ArcGens.h"
 #include "ArcHero.h"
@@ -449,6 +450,11 @@ void UArcTrain::MoveFocus(float Dt)
 		if (!P) continue;
 		Low = FMath::Min(Low, float(P->GetActorLocation().Y));
 		High = FMath::Max(High, float(P->GetActorLocation().Y));
+	}
+	// une cinématique qui suit quelqu'un le long du train : c'est là que la voie doit être droite
+	if (const AArcCine* Cine = AArcCine::Get(GetWorld()); Cine && Cine->GetScene().Shots.Num() > 0)
+	{
+		if (const AActor* Star = Cine->GetScene().Shots[0].On.Get()) Low = High = float(Star->GetActorLocation().Y);
 	}
 	if (Low > High) return;
 	const float Want = FMath::Clamp((Low + High) * 0.5f, -ArcTrain::HalfLong, ArcTrain::HalfLong), Wide = ArcTrain::BendFrom + (High - Low) * 0.5f;

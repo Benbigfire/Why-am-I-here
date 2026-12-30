@@ -135,8 +135,8 @@ void UArcVillage::BuildDoor()
 	const float S = P.Y > 0.f ? 1.f : -1.f;
 	for (int32 k = -1; k <= 1; k += 2)
 	{
-		// le battant du modèle part de sa charnière vers -X
-		USceneComponent* H = Hook(this, FVector(P.X + k * 84.f, P.Y - S * 4.f, 0.f), k > 0 ? 0.f : 180.f);
+		// le battant du modèle part de sa charnière vers +X : chacun revient vers le milieu de la porte
+		USceneComponent* H = Hook(this, FVector(P.X + k * 84.f, P.Y - S * 4.f, 0.f), k > 0 ? 180.f : 0.f);
 		if (UArcModel* M = UArcModel::Build(GetOwner(), H, TEXT("western_battant")))
 		{
 			Arc::SetColor(M->BodyMID, FLinearColor::White, 0.f);
@@ -160,8 +160,8 @@ void UArcVillage::MoveDoor(float Dt)
 	SwingV += (-46.f * Swing - 2.2f * SwingV + Push * 900.f * (0.6f + 0.4f * FMath::Sin(Time * 7.f))) * Step;
 	Swing = FMath::Clamp(Swing + SwingV * Step, -70.f, 70.f);
 	const float Side = At.Y > 0.f ? 1.f : -1.f;
-	Leaves[0]->SetRelativeRotation(FRotator(0.f, 180.f + Side * Swing, 0.f));
-	Leaves[1]->SetRelativeRotation(FRotator(0.f, -Side * Swing * 0.85f, 0.f));
+	Leaves[0]->SetRelativeRotation(FRotator(0.f, Side * Swing, 0.f));
+	Leaves[1]->SetRelativeRotation(FRotator(0.f, 180.f - Side * Swing * 0.85f, 0.f));
 }
 
 // ------------------------------------------------------------------------------------------------

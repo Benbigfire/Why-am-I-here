@@ -134,13 +134,13 @@ void UArcTroupe::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompo
 	const bool bSeen = GS->VillageScene == ArcVillage::SceneStare || bFight;
 	Seen = !bSeen ? -1.f : Seen < 0.f ? 0.f : Seen + DeltaTime;
 	if (!bDone) Chatter(*GS, DeltaTime);
-	const std::vector<ArcMap::FActor>& Cast = AArcArena::Plan().Cast;
+	const std::vector<ArcMap::FActor>& Folk = AArcArena::Plan().Cast;
 	const bool bJump = GS->Room == ArcVillage::Sheriff || GS->Room == ArcVillage::Bank; // pris la main dans le sac
 	for (int32 i = 0; i < Players.Num(); ++i)
 	{
 		FPlayer& P = Players[i];
-		if (P.Cast >= int32(Cast.size())) continue;
-		const ArcMap::FActor& A = Cast[P.Cast];
+		if (P.Cast >= int32(Folk.size())) continue;
+		const ArcMap::FActor& A = Folk[P.Cast];
 		if (A.Room != GS->Room) continue;
 		USceneComponent* H = Hooks[i];
 		const bool bShow = A.Foe < 0 || (!bDone && (GS->VillageRisen & (1 << P.Cast)) == 0);

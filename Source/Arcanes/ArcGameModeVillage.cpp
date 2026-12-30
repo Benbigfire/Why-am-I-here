@@ -390,8 +390,8 @@ bool AArcGameMode::StartVillageScene()
 {
 	using namespace ArcVillage;
 	AArcGameState* G = GS();
-	const std::vector<FShot> Shots = ArcVillage::Shots(AArcArena::Plan(), G->Room);
-	if (Shots.empty()) return false;
+	const std::vector<FShot> Views = ArcVillage::Shots(AArcArena::Plan(), G->Room);
+	if (Views.empty()) return false;
 	const double T = Arc::Now(this);
 	const uint8 Bit = uint8(1 << G->Room);
 	G->VillageScene = SceneShow;
@@ -399,7 +399,7 @@ bool AArcGameMode::StartVillageScene()
 	bVillageLeft = false;
 	VillageDoor = G->Room;
 	float Long = 0.f;
-	for (const FShot& S : Shots) Long += S.Time;
+	for (const FShot& S : Views) Long += S.Time;
 	const bool bAgain = (ScenesShown & Bit) != 0; // ressorti du saloon sans se battre : ils se taisent dès qu'on revient
 	ScenesShown |= Bit;
 	SceneSeenAt = T + (bAgain ? 0.5 : double(SeenAt(G->Room)));
@@ -410,7 +410,7 @@ bool AArcGameMode::StartVillageScene()
 	Scene.Id = FName(*FString::Printf(TEXT("village_%d"), G->Room));
 	Scene.bFoesAct = false;
 	const auto V = [](const float* P) { return FVector(P[0], P[1], P[2]); };
-	for (const FShot& S : Shots)
+	for (const FShot& S : Views)
 	{
 		FArcShot& O = Scene.Shots.AddDefaulted_GetRef();
 		O.Time = S.Time;
@@ -462,12 +462,12 @@ bool AArcGameMode::UpdateVillageScene()
 		return true;
 	}
 	// une erreur suffit : un coup dans le vide, ou quelqu'un qu'on bouscule
-	const std::vector<ArcMap::FActor>& Cast = AArcArena::Plan().Cast;
+	const std::vector<ArcMap::FActor>& Folk = AArcArena::Plan().Cast;
 	for (AArcHero* H : Heroes())
 	{
 		if (H->IsDead()) continue;
 		bool bRude = H->IsCasting();
-		for (const ArcMap::FActor& A : Cast)
+		for (const ArcMap::FActor& A : Folk)
 		{
 			if (bRude) break;
 			bRude = A.Room == Saloon && H->GetVelocity().Size2D() > 30.0 && FVector::Dist2D(H->GetActorLocation(), FVector(A.P.X, A.P.Y, 0.f)) < BumpReach;
@@ -503,12 +503,12 @@ int32 AArcGameMode::RiseFromCast(int32& Alive)
 {
 	AArcGameState* G = GS();
 	if (!G || G->Phase != EArcPhase::Fight) return 0;
-	const std::vector<ArcMap::FActor>& Cast = AArcArena::Plan().Cast;
+	const std::vector<ArcMap::FActor>& Folk = AArcArena::Plan().Cast;
 	const int32 Most = ArcJeu::MaxAlive(G->Round, NumHeroes(false));
 	int32 Kept = 0;
-	for (int32 i = 0; i < int32(Cast.size()) && i < 31; ++i)
+	for (int32 i = 0; i < int32(Folk.size()) && i < 31; ++i)
 	{
-		const ArcMap::FActor& A = Cast[i];
+		const ArcMap::FActor& A = Folk[i];
 		if (A.Room != G->Room || A.Foe < 0 || (G->VillageRisen & (1 << i)) != 0) continue;
 		const FVector At(A.P.X, A.P.Y, 0.f);
 		bool bWait = Alive >= Most || Queue.Num() == 0;

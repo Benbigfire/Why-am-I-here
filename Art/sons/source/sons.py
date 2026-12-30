@@ -380,7 +380,8 @@ studio('saloon_verre', 3, .5, 2800, .3)
 studio('saloon_voix', 10, .45, 2600, .8)        # le jeu en demande sans arrêt : l'écart garde deux ou trois voix à la fois
 studio('hoquet', 4, .5, 2600, .3)
 studio('bonbon_mange', 3, .55, 2600, .2)
-studio('sorcier_libre', 2, .75, 3400, 1)
+studio('sorcier_libre', 3, .75, 3400, 1)
+studio('verre_brise', 1, .5, 2800, .08)
 # les mêmes voix, transformées : Micacaël furieux, et l'autoportrait, creux et faux
 @boss('mica_merde_rage', 4, .95)
 def _(i, r): x = ton(lit(f'studio_mica_merde_{4 - i}'), .84); return halo(mix((sature(x, 3), 1), (ton(x, .75), .35), (ton(lit(f'roar-{4 + i % 2}'), .9), .3)), .35, 1.5)

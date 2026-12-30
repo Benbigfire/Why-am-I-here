@@ -218,7 +218,8 @@ namespace ArcCine
 		FV Feet;                 // le sol sous lui (pour la Matriarche, la surface de l'eau)
 		float Yaw = 180.f;       // vers où il regarde, degrés
 		float Tall = 300.f;      // hauteur de sa tête
-		float Wide = 200.f;      // sa largeur
+		float Far = 300.f;       // sa taille à l'image : la distance de la caméra en dépend
+		float Most = 1400.f;     // premier plan : recul le plus grand, sans sortir de la salle
 		float Side = 1.f;        // le côté libre pour la caméra : 1 à sa gauche, -1 à sa droite
 	};
 	constexpr float Reveal = 1.7f, Speak = 2.5f, Card = 3.1f;
@@ -236,12 +237,12 @@ namespace ArcCine
 	 */
 	inline std::vector<FShot> Present(const FStar& S)
 	{
-		const float Big = std::max(S.Tall, S.Wide * 0.8f);
+		const float Big = S.Far;
 		std::vector<FShot> Out(3);
 		FShot& A = Out[0];
 		A.Time = Reveal;
-		A.From = Around(S, 24.f, Big * 2.6f, Big * 0.22f);
-		A.To = Around(S, 14.f, Big * 2.1f, Big * 0.42f);
+		A.From = Around(S, 24.f, std::min(Big * 2.6f, S.Most), Big * 0.22f);
+		A.To = Around(S, 14.f, std::min(Big * 2.1f, S.Most * 0.9f), Big * 0.42f);
 		A.LookFrom = Around(S, 0.f, 0.f, Big * 0.18f);
 		A.LookTo = Around(S, 0.f, 0.f, S.Tall * 0.72f);
 		A.FovFrom = 44.f; A.FovTo = 48.f;
@@ -253,14 +254,14 @@ namespace ArcCine
 		B.FovFrom = 42.f; B.FovTo = 36.f;
 		FShot& C = Out[2];
 		C.Time = Card;
-		C.Slow = 0.08f;
+		C.Slow = 0.06f;
 		C.Shake = 14.f;
 		C.From = Around(S, 34.f, Big * 2.0f, S.Tall * 0.3f);
 		C.To = Around(S, 40.f, Big * 1.85f, S.Tall * 0.33f);
 		// on vise à côté de lui : il laisse la place à son nom
 		const float R = (S.Yaw + 37.f * S.Side) * 0.01745329f;
-		const FV Right = { -std::sin(R), std::cos(R), 0.f }; // sa gauche, vue de la caméra : la droite de l'image est à l'opposé
-		C.LookFrom = C.LookTo = Around(S, 0.f, 0.f, S.Tall * 0.56f) + Right * (-Big * 0.5f);
+		const FV Left = { -std::sin(R), std::cos(R), 0.f }; // la gauche de l'image
+		C.LookFrom = C.LookTo = Around(S, 0.f, 0.f, S.Tall * 0.56f) + Left * (-Big * 0.5f);
 		C.FovFrom = 50.f; C.FovTo = 47.f;
 		return Out;
 	}

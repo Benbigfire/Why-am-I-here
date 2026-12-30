@@ -77,9 +77,9 @@ public:
 	 * Serveur : un bandit à cheval. Lane : le point du sol où galope le cheval, à côté du train ; Board : où il saute à bord ;
 	 * TrainYaw : le sens de la marche ; Board.Z : la hauteur visée (380 pour l'étage d'une galerie, 0 pour son plancher).
 	 * Si la place est prise, il en trouve une autre, au besoin de l'autre côté ; nullptr s'il n'y en a plus : réessayer plus tard.
-	 * Il compte dans les ennemis restants dès qu'il apparaît.
+	 * Il compte dans les ennemis restants dès qu'il apparaît. Late : il part de plus loin derrière, et met tant de secondes de plus.
 	 */
-	static AArcBandit* SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& Lane, const FVector& Board, float TrainYaw, float HealthMul = 1.f, float DamageMul = 1.f);
+	static AArcBandit* SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& Lane, const FVector& Board, float TrainYaw, float HealthMul = 1.f, float DamageMul = 1.f, float Late = 0.f);
 
 	/** Serveur, pour AArcChariot : un bandit de plus à bord du chariot. Seat : sa place sur le plancher ; After : quand il sautera, une fois le train rattrapé. */
 	static AArcBandit* SpawnPassenger(AArcChariot& Cart, EArcMonsterKind K, const FVector& Seat, bool bDriver, const FVector& Board, float After, float HealthMul, float DamageMul);

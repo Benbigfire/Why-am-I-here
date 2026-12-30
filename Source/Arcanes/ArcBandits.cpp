@@ -102,12 +102,13 @@ double AArcBandit::WhenLoose(UWorld* W, const FVector& InLane, const FVector& In
 	return ArcRide::LeaveAt(Arc::Now(W), Start, float(FVector::DotProduct(InLane, Fwd)) + (Cast<AArcChariot>(Me) ? ArcRide::HorseAhead : 0.f), Last);
 }
 
-AArcBandit* AArcBandit::SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& InLane, const FVector& InBoard, float TrainYaw, float InHealthMul, float InDamageMul)
+AArcBandit* AArcBandit::SpawnRider(UWorld* W, EArcMonsterKind K, const FVector& InLane, const FVector& InBoard, float TrainYaw, float InHealthMul, float InDamageMul, float Late)
 {
 	if (!W || !IsBandit(K)) return nullptr;
 	FVector At = InLane, On = InBoard;
 	float Age = 0.f;
 	if (!FindLane(W, false, TrainYaw, At, On, Age)) return nullptr;
+	Age -= Late;
 	const float Half = Def(K).HalfHeight;
 	const FVector Fwd = RideFwd(TrainYaw), Right = RideRight(TrainYaw);
 	const FVector Out = Right * (FVector::DotProduct(At, Right) > 0.0 ? 1.f : -1.f);

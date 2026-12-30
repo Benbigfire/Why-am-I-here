@@ -1,110 +1,123 @@
-"""Musique de l'Ouest à explorer. Direction voulue par Benjamin (2026-12-30) : l'esprit du jeu Big Walk, sans rien copier.
-Des voix hachées (les siennes, prises du studio), des lames en boucles qui se décalent doucement, des petits bruits de bouche en guise de batterie, un sifflet de cow-boy.
-Usage : python3 ouest.py [dossier]     écrit MUS_ouest.ogg ; avec « pistes » en plus, chaque instrument à part (pour l'écoute)."""
-import os, sys
+"""Musique de l'Ouest. Demande de Benjamin (2026-12-30) : du vrai western, « on est tout seul là-dessus, il y a de la boucane de partout ».
+Une guitare électrique grave qui tremble, un harmonica loin dans la fumée, des bottes et des éperons, une cloche, le vent. Beaucoup de silence.
+L'air est à nous. Mi mineur, 60 à la noire, 36 mesures : la même famille que le piano du saloon (sol majeur).
+Usage : python3 ouest.py [dossier] [pistes]     écrit MUS_ouest.ogg ; avec « pistes », chaque instrument à part (pour l'écoute). Demande fluidsynth pour l'harmonica (FluidR3 GM, licence MIT)."""
+import functools, os, sys
 import numpy as np, soundfile as sf
 from multiprocessing import Pool
-from scipy.ndimage import uniform_filter1d
+from scipy.signal import lfilter
 import entremonde as E
-from entremonde import SR, Piste, m, hz, tenue, glisse, echo, filtre, perle
-BRUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'sons', 'source', 'brut')
-BPM = 108; C = 60 / BPM / 2; MES = 12 * C; N = 40; DUREE = N * MES      # douze croches par mesure, quarante mesures
-# basse, puis les notes de l'accord ; quatre mesures chacun (sol majeur, jamais pressé)
-ACC = [(b, v.split()) for b, v in (('G2', 'G3 B3 D4 A4'), ('E2', 'G3 B3 E4 F#4'), ('C2', 'G3 C4 E4 B4'), ('G2', 'G3 B3 D4 E4'), ('A2', 'A3 C4 E4 G4'),
-    ('C2', 'G3 C4 E4 D4'), ('G2', 'G3 D4 A4 B4'), ('E2', 'G3 B3 D4 F#4'), ('C2', 'G3 C4 E4 A4'), ('D2', 'A3 D4 E4 G4'))]
-def acc(mes): return ACC[int(mes) % N // 4]
+from entremonde import SR, Piste, m, hz, tenue, echo, filtre, glisse
+from musiques import Partition, h as note_midi, ICI
+MES = 4.; N = 36; DUREE = N * MES        # une noire dure une seconde
+# un accord par mesure : (basse, notes)
+_ = {'Em': ('E2', 'B2 E3 G3 B3 E4'), 'C': ('C3', 'G2 C3 E3 G3 C4'), 'G': ('G2', 'B2 D3 G3 B3 D4'), 'D': ('D3', 'A2 D3 F#3 A3 D4'), 'Am': ('A2', 'A2 E3 A3 C4 E4'), 'B7': ('B2', 'B2 D#3 A3 B3 F#4')}
+ACC = [_[a] for a in ('Em Em Em Em  Em Em C C  Em Em G D  C G Am B7  Em Em  Em D C G  Am Em C B7  Em D C G  Am B7 Em Em  Em Em').split()]
+assert len(ACC) == N
 
 
-# ------------------------------------------------------------------ la voix de Benjamin, coupée en notes
-GRAINS = (('mica_arrive_1', .04, .5), ('peintre_mort_1', .96, .4), ('mica_question_2', .96, .45), ('peintre_rire_2', .04, .24), ('peintre_coup_3', .52, .33), ('mica_mort_1', .12, .4), ('casse_pieces_2', .15, .38), ('peintre_coup_4', .2, .34))
-def lit(nom):
-    x, sr = sf.read(os.path.join(BRUT, f'studio_{nom}.flac')); x = x if x.ndim == 1 else x.mean(1); return x if sr == SR else np.interp(np.arange(0, len(x), sr / SR), np.arange(len(x)), x)
-def suit(x):
-    """la hauteur, tous les centièmes de seconde"""
-    h = SR // 100; n = SR // 20; P = []
-    for i in range(0, max(1, len(x) - 2 * n), h):
-        a = x[i:i + 2 * n]; a = (a - a.mean()) * np.hanning(len(a)); c = np.fft.irfft(np.abs(np.fft.rfft(a, 16384)) ** 2)[:n]; w = np.correlate(np.hanning(2 * n), np.hanning(2 * n), 'full')[2 * n - 1:3 * n - 1]; c = c / w; lo, hi = SR // 900, SR // 80; P.append(SR / (lo + np.argmax(c[lo:hi] / c[0])))
-    P = np.array(P); M = np.median(P); P = np.where(np.abs(np.log2(P / M)) > .35, M, P); return np.interp(np.arange(len(x)), np.arange(len(P)) * h + n, uniform_filter1d(P, 5, mode='nearest'))
-_G = {}
-def grain(k, note, d):
-    """une syllabe ramenée pile sur la note : sa mélodie d'origine est aplatie"""
-    k %= len(GRAINS)
-    if k not in _G: n, a, l = GRAINS[k]; x = lit(n); x = x[int(a * SR):int((a + l) * SR)]; _G[k] = (x / np.abs(x).max(), suit(x))
-    x, f = _G[k]; med = np.median(f); note = note + 12 * round((12 * np.log2(med / 440) + 69 - note) / 12 * .85); pas = hz(note) / f
-    t = np.interp(np.arange(0, len(x) / np.mean(pas)), np.concatenate([[0], np.cumsum(1 / pas)[:-1]]), np.arange(len(x))); y = np.interp(t, np.arange(len(x)), x); y = y[:int(d * SR)]; n = len(y); q = np.arange(n) / SR
-    return y * np.clip(q / .006, 0, 1) * np.clip((n / SR - q) / min(.09, d * .5), 0, 1)
-def bouche(nom, d, k=1.):
-    x = lit(nom); x = x[np.flatnonzero(np.abs(x) > .06 * np.abs(x).max())[0]:]; x = np.interp(np.arange(0, len(x), k), np.arange(len(x)), x)[:int(d * SR)]; q = np.arange(len(x)) / SR; return x / np.abs(x).max() * np.exp(-q / d * 3.5) * np.clip((len(x) / SR - q) / .02, 0, 1)
-def lame(n, d=1.3, dur=1.):
-    """une lame de bois, mailloche douce"""
-    t = np.arange(int(d * SR)) / SR; f = hz(n); return (np.sin(2 * np.pi * f * t) * np.exp(-t * 4.2) + .28 * dur * np.sin(2 * np.pi * f * 3.98 * t) * np.exp(-t * 13) + .07 * dur * np.sin(2 * np.pi * f * 9.9 * t) * np.exp(-t * 34)) * np.clip(t / .003, 0, 1) * np.clip((d - t) / .1, 0, 1)
-def fort(mes, L):
-    """volume d'une piste selon la mesure : points (mesure, volume), en boucle"""
-    return float(np.interp(mes % N, *zip(*L)))
+@functools.lru_cache(None)
+def corde(n, d=6., pince=.13, brillant=.75, tient=1., k=0):
+    """une corde pincée : un petit choc qui fait le tour de la corde et perd ses aigus à chaque passage"""
+    f = hz(n); s = .5 - .38 * brillant; L = int(SR / f - s); f0 = SR / (L + s); r = np.random.default_rng(n * 7 + k); x = np.zeros(int(d * SR * 1.06))
+    c = r.uniform(-1, 1, L); c = lfilter([.55], [1, -.45], c); q = max(1, int(L * pince)); c = c - np.roll(c, q); x[:L] = c - c.mean()
+    perte = 10 ** (-3 / (f * 5.5 * tient)); a = np.zeros(L + 2); a[0] = 1; a[L] = -perte * (1 - s); a[L + 1] = -perte * s; y = lfilter([1], a, x)
+    y = np.interp(np.arange(int(d * SR)) * f / f0, np.arange(len(y)), y); y /= np.abs(y).max(); t = np.arange(len(y)) / SR; return y * np.clip((d - t) / .6, 0, 1)
+def plie(x, de, temps):
+    """la note arrive par en dessous (ou par en dessus) et glisse à sa place"""
+    n = len(x); t = np.arange(n) / SR; v = 2 ** (de * np.clip(1 - t / temps, 0, 1) ** 1.5 / 12); return np.interp(np.cumsum(v) - v[0], np.arange(n), x, right=0)
+def ampli(x, vitesse=5.2, creux=.45, chaud=1.6):
+    """un vieil ampli à lampes : il tremble, il chauffe un peu"""
+    t = np.arange(len(x)) / SR; y = filtre(np.concatenate([x, np.zeros(2048)]), 75, 3800)[:len(x)]; y = np.tanh(y * chaud) / chaud; return y * (1 - creux * np.clip(t / .5, 0, 1) * (.5 + .5 * np.sin(2 * np.pi * vitesse * t)))
 
 
-# ------------------------------------------------------------------ les pistes
-MOTIF = (0, 2, 3, 1, 2, 0, 3, 2, 1, 3, 0, 2); JOUE = (1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1)
-def lames():
+# l'air de l'homme seul : (mesure, [(note, temps, durée, glissade)])
+APPEL = [('E2', 0, 6, 0), ('B2', 1.5, 3, 0), ('E3', 2, 5, -2), ('G3', 3.5, 4, 0), ('F#3', 4.5, 4, 0), ('B2', 6, 5, 0)]
+REPONSE = [('E2', 0, 6, 0), ('B2', 1.5, 3, 0), ('E3', 2, 4, -2), ('A3', 3.5, 4, 0), ('G3', 4.5, 2, 0), ('F#3', 5, 2, 0), ('E3', 5.5, 5, 0)]
+GRAND = [  # huit mesures, sur Em D C G Am Em C B7
+    ('B3', 0, 4, -2), ('G3', 2.5, 2, 0), ('B3', 3, 2, 0), ('A3', 4, 4, 0), ('F#3', 6, 2, 0), ('D3', 7, 2, 0), ('E3', 8, 4, -1), ('G3', 10, 2, 0), ('C4', 11, 2, 0), ('B3', 12, 5, 0), ('D3', 15, 2, 0),
+    ('C4', 16, 4, -2), ('B3', 18, 2, 0), ('A3', 19, 2, 0), ('G3', 20, 4, 0), ('E3', 22.5, 3, 0), ('E3', 24, 3, 0), ('G3', 25.5, 2, 0), ('A3', 26.5, 2, 0), ('F#3', 28, 5, -1), ('B2', 30.5, 5, 0)]
+def guitare():
     p = Piste(DUREE); r = np.random.default_rng(1)
-    for i in range(N * 12):                    # deux joueurs, le même motif ; le second glisse d'une croche toutes les quatre mesures
-        me = i / 12; A = acc(me)[1]
-        k = i % 12
-        if JOUE[k]: p.pose(lame(m(A[MOTIF[k]]) + 12, dur=r.uniform(.5, 1.)), i * C + r.uniform(0, .006), .1 * r.uniform(.75, 1.05) * (1.2 if k in (0, 6) else 1) * fort(me, ((0, 1), (24, .9), (28, .55), (36, .7), (40, 1))), -.5, .4)
-        k = (i + int(me // 4)) % 12; v = fort(me, ((0, 0), (4, .15), (8, .9), (26, .9), (32, .5), (38, .1), (40, 0)))
-        if JOUE[k] and v > .02: p.pose(lame(m(A[MOTIF[k]]) + (24 if k % 5 == 0 else 12), dur=r.uniform(.3, .8)), i * C + r.uniform(0, .008), .085 * v * r.uniform(.7, 1.05), .5, .5)
-    return p.fini(2.6, .55)
-def voix():
+    def joue(L, me, v=1., pan=-.12):
+        for no, t, d, g in L:
+            x = corde(m(no), d + 1.5, .1, .8, 2.2, r.integers(3)); x = plie(x, g, .16) if g else x; x = ampli(x); echo(p, x, me * MES + t + r.uniform(0, .025), .2 * v * r.uniform(.88, 1.08), pan, .5, 3, .55)
+    joue(APPEL, 0, .8); joue(REPONSE, 2, .8); joue(APPEL, 4); joue([('C3', 0, 6, 0), ('G3', 1.5, 4, 0), ('E3', 2.5, 5, -1), ('D3', 5, 2, 0), ('C3', 5.5, 5, 0)], 6)
+    joue(APPEL, 8, .6); joue(GRAND, 18); joue(GRAND[:11], 26, .95); joue(APPEL[:4], 32, .8); joue([('E2', 0, 7, 0), ('B2', 2, 6, 0)], 34, .6)
+    for me in range(10, 16):                 # sous l'harmonica, elle ne pose que la basse
+        joue([(ACC[me][0], 0, 4, 0)], me, .7)
+    joue([('E2', 0, 7, 0), ('E3', 3, 5, -2)], 16, .7)
+    return p.fini(3.6, .8)
+def seche():
+    """une guitare de bois au coin du feu : elle égrène les accords, puis les gratte quand l'air s'ouvre"""
     p = Piste(DUREE); r = np.random.default_rng(2)
-    SAUTS = ((0, 0, 0), (3, 2, 12), (5, 1, 0), (6, 3, 12), (9, 2, 0), (11, 0, 12)); AUTRE = ((0, 2, 0), (2, 0, 12), (5, 3, 0), (8, 1, 12), (9, 2, 0))
-    for me in range(N):
-        v = fort(me, ((0, .45), (6, .55), (12, .75), (16, .95), (24, .9), (26, .5), (32, .65), (36, .5), (40, .45))); A = acc(me)[1]; L = (SAUTS, AUTRE, SAUTS, AUTRE[:3])[me % 4]
-        for q, (s, no, o) in enumerate(L):
-            if v < .5 and (q + me) % 3: continue
-            g = (me // 2 * 3 + q) % len(GRAINS); x = grain(g, m(A[no]) + o, r.uniform(.16, .3)); echo(p, x, me * MES + s * C, .1 * v * r.uniform(.8, 1.1), (-.55, .6, -.15, .35)[q % 4], 3 * C, 3, .6)
-    for me in range(16, 26, 2):                # le chœur haché : tout l'accord d'un coup, répété et de plus en plus doux
-        for j in range(4):
-            for q, no in enumerate(acc(me)[1]): p.pose(grain((q * 2 + me) % len(GRAINS), m(no), .2), me * MES + (j * 2 + 6) * C, .035 * (1 - .2 * j), (-.7, -.2, .3, .7)[q], .6)
-    return p.fini(3.2, .7)
-def sifflet():
-    """un cow-boy qui siffle en marchant, tout seul au loin"""
-    p = Piste(DUREE); r = np.random.default_rng(3); K = 3 * C
-    for t0, L, v in ((24, (('D5', 2), ('G5', 2), ('A5', 1), ('B5', 3), ('A5', 1), ('G5', 1), ('E5', 4)), 1), (28.5, (('E5', 1), ('G5', 2), ('D5', 5)), .85), (32, (('C5', 1), ('E5', 1), ('G5', 2), ('A5', 1), ('G5', 1), ('E5', 2), ('D5', 5)), .9), (9.5, (('B4', 1), ('D5', 1), ('E5', 4)), .5)):
-        x = glisse([(n, d * K) for n, d in L], .18, .8, .14); q = np.arange(len(x)) / SR; s = filtre(r.normal(0, 1, len(x)), 1200, 3200) * np.abs(filtre(np.abs(x), 1, 12)) * .22; p.pose((x + s) * (1 - .1 * np.sin(q * 3)), t0 * MES, .05 * v, .3 * np.sin(q * .35), 1.)
-    x = glisse((('G4', 2 * K), ('B4', 3 * K), ('A4', 2 * K), ('D4', 6 * K)), .14, 2, .3, 1); p.pose(x, 36 * MES, .035, -.35, 1.); return p.fini(4.5, .9)
-def marche():
-    """la batterie : des bruits de bouche, et une basse ronde"""
-    p = Piste(DUREE); r = np.random.default_rng(4); S = [bouche(f'tempete_frappe_{k}', .12, q) for k in (1, 2, 3, 4) for q in (1., 1.25)]; B = [bouche(f'casse_bois_{k}', .16, 1.35) for k in (1, 2)]; P = [bouche('hoquet_1', .14, .9), bouche('hoquet_2', .14, 1.1), bouche('bonbon_mange_1', .14, 1.2)]
-    t = np.arange(int(.35 * SR)) / SR; coeur = np.sin(2 * np.pi * np.cumsum(48 + 70 * np.exp(-t * 45)) / SR) * np.exp(-t * 11)
-    for i in range(N * 12):
-        me = i / 12; k = i % 12; v = fort(me, ((0, .1), (6, .3), (8, .8), (24, 1), (27, .6), (34, .7), (38, .15), (40, .1)))
-        if k % 3 == 2 or (k % 3 == 1 and r.random() < .35): p.pose(S[r.integers(len(S))], i * C + r.uniform(0, .01), .035 * v * r.uniform(.5, 1), .55, .25)
-        if k == 6: p.pose(B[int(me) % 2], i * C, .06 * v, -.3, .35)
-        if k in (0, 7): p.pose(coeur, i * C, .17 * v, 0, .05)
-        if int(me) % 4 == 3 and k in (9, 10, 11) and v > .4: p.pose(P[k - 9], i * C, .055 * v, (-.6, 0, .6)[k - 9], .5)
-        b = m(acc(me)[0]); w = fort(me, ((0, .5), (8, 1), (36, .8), (40, .5)))
-        if k in (0, 5, 9): n = b + (0, 12, 7)[(0, 5, 9).index(k)]; q = np.arange(int(.9 * SR)) / SR; p.pose((np.sin(2 * np.pi * hz(n) * q) + .25 * np.sin(4 * np.pi * hz(n) * q)) * np.exp(-q * 3.2) * np.clip(q / .012, 0, 1) * np.clip((.9 - q) / .1, 0, 1), i * C, .13 * w * (1, .55, .6)[(0, 5, 9).index(k)], 0, .08)
-    return p.fini(1.6, .4)
-def air():
-    p = Piste(DUREE); r = np.random.default_rng(5)
-    for i, (b, A) in enumerate(ACC):
-        for q, no in enumerate(A): tenue(p, m(no), 'chaud' if q % 2 else 'air', i * 4 * MES - 1.2, 4 * MES + 3.5, .022, 3, 3.6, .6)
-    for me, no in ((3, 'D6'), (7, 'B5'), (14, 'G6'), (22, 'E6'), (30, 'D6'), (35, 'B5'), (38.5, 'A6')): echo(p, perle(m(no), 4, .2), me * MES + 3 * C, .02, r.uniform(-.7, .7), 3 * C, 4, 1.)
-    E.houle(p, ((6, 13), (47, 15), (88, 14), (117, 14)), .012, 200, 1000, r); return p.fini(5., .9)
-DOSAGE = {'voix': 5., 'lames': 1.5, 'marche': 2.4, 'sifflet': .55, 'air': .42}      # les voix devant, le reste autour
-PISTES = {'lames': lames, 'voix': voix, 'sifflet': sifflet, 'marche': marche, 'air': air}
-def rend(n): x = filtre(PISTES[n](), 28, 12000) * DOSAGE[n]; print(n, 'rms %.4f crête %.2f' % (np.sqrt((x ** 2).mean()), np.abs(x).max()), flush=True); return x
+    for me in range(8, 34):
+        L = ACC[me][1].split(); v = np.interp(me, (8, 10, 16, 18, 25, 30, 33), (.35, .8, .5, .9, 1, .9, .3)); large = 18 <= me < 30
+        for t, q in ((0, 0), (.5, 2), (1, 3), (1.5, 4), (2, 3), (2.5, 2), (3, 1), (3.5, 2)):
+            if (me, t) >= (32, 2) or (me < 10 and t % 1): continue
+            p.pose(corde(m(L[q]), 3.2, .27, .92, .75, r.integers(3)), me * MES + t + r.uniform(0, .02), .075 * v * r.uniform(.75, 1.1), .42, .3)
+        if large:
+            for q, no in enumerate(L): p.pose(corde(m(no) + 12 * (q < 1), 4., .2, .95, .8, 5), me * MES + .028 * q, .055 * v, .3 + .05 * q, .4)
+            if me % 2:                       # le galop, seulement au bout de la phrase
+                for t in (3, 3.33, 3.66):
+                    for q, no in enumerate(L[1:]): p.pose(corde(m(no), 1., .2, .9, .4, 6), me * MES + t + .012 * q, .04 * v, .35, .35)
+    return p.fini(2.4, .55)
+def harmonica():
+    """de vraies notes d'harmonica, loin dans la fumée, avec la main qui s'ouvre et se ferme"""
+    p = Partition(60, 5); c = p.canal(22, 64, 100); p.ev += [(0, 0, bytes([0xB0 | c, 91, 0])), (0, 0, bytes([0xB0 | c, 93, 0]))]
+    def plis(t, d, de):
+        for i in range(int(d * 40)):
+            u = i / 40; b = de * max(0, 1 - u / .3) ** 1.5 + .1 * np.sin(2 * np.pi * 5 * u) * min(1, max(0, u - .5)); k = int(np.clip(8192 + b / 2 * 8191, 0, 16383)); p.ev.append((t + u, 0, bytes([0xE0 | c, k & 127, k >> 7])))
+    L = [(10, 0, 'B4', 3, -1), (10, 3, 'D5', 1, 0), (11, 0, 'A4', 3.7, -1), (12, 0, 'G4', 1.5, 0), (12, 1.5, 'A4', .5, 0), (12, 2, 'E4', 2, -1), (13, 0, 'D4', 3.6, 0), (14, 0, 'E4', 1.5, -1), (14, 1.5, 'G4', .5, 0), (14, 2, 'A4', 2, 0), (15, 0, 'F#4', 3.8, -1), (16, 0, 'E4', 5, -1),
+         (24, 2, 'E5', 2, -1), (25, 0, 'D#5', 3.6, 0), (26, 0, 'E5', 3, -1.5), (26, 3, 'G5', 1, 0), (27, 0, 'F#5', 3.7, 0), (28, 0, 'E5', 2, -1), (28, 2, 'C5', 1.8, 0), (29, 0, 'D5', 2, 0), (29, 2, 'B4', 1.8, -1), (30, 0, 'C5', 2, -1), (30, 2, 'A4', 1.8, 0), (31, 0, 'F#4', 1.7, 0), (31, 2, 'D#4', 1.8, 0), (32, 0, 'E4', 6, -1)]
+    for me, t, n, d, g in L: p.note(c, me * 4 + t, d * .97, note_midi(n), 88, .008); plis(me * 4 + t, d, g)
+    nom = 'tmp_harmonica'; p.rendu(nom, boucle=N * 4, gain=.6); f = os.path.join(ICI, '..', f'MUS_{nom}.wav'); x, _sr = sf.read(f); os.remove(f); x = x.mean(1); n = int(DUREE * SR); x = np.interp(np.arange(n) * len(x) / n, np.arange(len(x)), x) if abs(len(x) - n) > 2 else np.resize(x, n)
+    x /= np.sqrt((x[np.abs(x) > .02 * np.abs(x).max()] ** 2).mean()); t = np.arange(n) / SR; main = .5 + .5 * np.sin(2 * np.pi * round(.35 * DUREE) / DUREE * t); x = filtre(x, 350, 1500) * (1 - main) + filtre(x, 350, 3000) * main; q = Piste(DUREE); q.pose(x, 0, .075, .22, 1.3); return q.fini(4.6, 1.)
+def bottes():
+    """il marche : le talon, puis l'éperon ; plus loin, un gros tambour, et les claquements quand l'air s'ouvre"""
+    p = Piste(DUREE); r = np.random.default_rng(4); t = np.arange(int(.5 * SR)) / SR; T = np.arange(int(1.8 * SR)) / SR
+    def talon(k): b = filtre(r.normal(0, 1, len(t)), 90, 420) * np.exp(-t * 38); g = filtre(r.normal(0, 1, len(t)), 1500, 4500) * np.exp(-((t - .05) / .035) ** 2) * .22; return b / np.abs(b).max() + g / np.abs(g).max() * .16 + .5 * np.sin(2 * np.pi * 72 * k * t) * np.exp(-t * 30)
+    def eperon(): return sum(np.sin(2 * np.pi * f * t + a) * np.exp(-np.maximum(t - d, 0) * 26) * (t > d) * g for f, a, d, g in ((3150 * r.uniform(.97, 1.03), 0, .0, 1), (4420 * r.uniform(.97, 1.03), 1, .055, .7), (5230, 2, .1, .4)))
+    gros = np.sin(2 * np.pi * np.cumsum(46 + 38 * np.exp(-T * 22)) / SR) * np.exp(-T * 3.4) * np.clip(T / .004, 0, 1)
+    for i in range(N * 4):
+        me = i / 4; v = np.interp(me, (0, 3.9, 4, 8, 16, 18, 30, 33, 35, 36), (0, 0, .5, .9, .8, .8, .8, .6, .15, 0))
+        if v > .02:
+            a = i + r.uniform(0, .03); p.pose(talon(1 if i % 2 else 1.1), a, .1 * v, -.15 if i % 2 else .15, .35)
+            if i % 2: p.pose(eperon(), a + .09, .011 * v * r.uniform(.5, 1), .15, .7)
+        if i % 8 == 0 and me >= 8 and me < 34: p.pose(gros, i, .2 * (1. if 18 <= me < 30 else .65), 0, .5)
+        if 18 <= me < 30 and i % 8 == 6: p.pose(gros, i + .5, .13, 0, .5)
+        if 18 <= me < 30 and i % 8 == 4:
+            x = sum(np.roll(filtre(r.normal(0, 1, len(t)), 900, 2600) * np.exp(-t * 55), int(k * SR)) for k in (0, .011, .024)); p.pose(x / np.abs(x).max(), i, .055, .5, 1.2)
+    return p.fini(2.8, .7)
+def boucane():
+    """la fumée : le vent, une note grave qui ne finit pas, un choeur d'hommes à peine là, et la cloche d'une église vide"""
+    p = Piste(DUREE); r = np.random.default_rng(5); T = np.arange(int(9 * SR)) / SR
+    for i in range(N // 4):
+        t = i * 4 * MES; tenue(p, m('E2'), 'grave', t - 2, 4 * MES + 5, .05, 4, 4, .3); tenue(p, m('B2'), 'air', t - 1, 4 * MES + 4, .012, 4, 4, .8)
+    for me in range(18, 32):
+        L = ACC[me][1].split()
+        for no in (L[1], L[2], L[3]): tenue(p, m(no), 'ouh', me * MES - .5, MES + 1.8, .02 * np.interp(me, (18, 22, 30, 32), (.4, 1, 1, .4)), 1.3, 1.6, 1.)
+    for me, v in ((0, 1), (4, .7), (8, .8), (17, 1), (26, .7), (34, .9)):
+        x = sum(g * np.sin(2 * np.pi * hz(m('E3')) * k * T + k) * np.exp(-T * a) for k, g, a in ((1, .5, .4), (2, 1, .6), (2.4, .55, .9), (3, .35, 1.1), (4, .5, 1.3), (5.35, .2, 2.4), (6.8, .1, 3.5))); p.pose(filtre(x * np.clip(T / .006, 0, 1) * np.clip((9 - T) / 1, 0, 1), 60, 2200), me * MES, .035 * v, -.55, 1.3)
+    E.houle(p, ((0, 15), (10, 17), (24, 14), (36, 18), (52, 15), (66, 18), (82, 14), (96, 16), (110, 15), (122, 20), (135, 15)), .026, 230, 900, r)
+    for t, d, f in ((5, 7, 620), (30, 8, 540), (64, 7, 690), (118, 9, 580), (134, 8, 640)):     # le vent siffle entre deux planches
+        q = np.arange(int(d * SR)) / SR; x = filtre(r.normal(0, 1, len(q)), 5, 26); b = np.cumsum(f * (1 + .16 * np.sin(np.pi * q / d) + .03 * np.sin(q * 2.1))) / SR; x = x / np.abs(x).max() * np.sin(2 * np.pi * b) * np.sin(np.pi * q / d) ** 2; p.pose(x, t, .03, .6 * np.cos(q / d * np.pi), 1.)
+    return p.fini(5., .9)
+DOSAGE = {'guitare': 2.3, 'seche': 2.3, 'harmonica': .38, 'bottes': 1.7, 'boucane': .36}      # la guitare devant, l'harmonica au loin
+PISTES = {'guitare': guitare, 'seche': seche, 'harmonica': harmonica, 'bottes': bottes, 'boucane': boucane}
+def rend(n):
+    x = filtre(PISTES[n](), 32, 11000) * DOSAGE[n]; print(n, 'crête %.2f' % np.abs(x).max(), 'par 4 mesures :', ' '.join('%.0f' % (20 * np.log10(np.sqrt((y ** 2).mean()) + 1e-6)) for y in np.array_split(x, 9)), flush=True); return x
 
 
 if __name__ == '__main__':
-    D = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); os.makedirs(D, exist_ok=True)
+    D = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ICI, '..'); os.makedirs(D, exist_ok=True)
     with Pool(4) as q: X = dict(zip(PISTES, q.map(rend, PISTES, chunksize=1)))
-    tout = sum(X.values()); g = .066 / np.sqrt((tout ** 2).mean())
+    tout = sum(X.values()); g = .07 / np.sqrt((tout ** 2).mean())
     def ogg(nom, x):
-        x = np.where(np.abs(x) > .7, np.sign(x) * (.7 + .25 * np.tanh((np.abs(x) - .7) / .25)), x)
+        x = np.where(np.abs(x) > .6, np.sign(x) * (.6 + .3 * np.tanh((np.abs(x) - .6) / .3)), x)
         with sf.SoundFile(os.path.join(D, nom), 'w', SR, 2, format='OGG', subtype='VORBIS', compression_level=.5) as o:
             for i in range(0, len(x), SR): o.write(x[i:i + SR].astype(np.float32))
-        print(nom, '%.2f s crête %.2f raccord %.4f' % (len(x) / SR, np.abs(x).max(), np.abs(x[0] - x[-1]).max()))
+        print(nom, '%.2f s crête %.2f raccord %.4f (pas normal %.4f)' % (len(x) / SR, np.abs(x).max(), np.abs(x[0] - x[-1]).max(), np.abs(np.diff(x[:SR], axis=0)).max()))
     ogg('MUS_ouest.ogg', tout * g)
     if 'pistes' in sys.argv:
         for n, x in X.items(): ogg(f'piste_{n}.ogg', x * g)

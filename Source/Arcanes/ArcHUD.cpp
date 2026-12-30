@@ -672,7 +672,14 @@ void AArcHUD::DrawIntro(AArcIntro* Intro)
 void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 {
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
-	if (const float White = E.GetWhite(); White > 0.f) DrawRect(FLinearColor(1.f, 0.88f, 0.84f, White), 0, 0, W, H);
+	FloorFade = 0.f; // les voiles et les paupières font déjà le passage : pas de noir en plus quand il arrive au désert
+	if (const ArcEntremonde::FVeil V = E.GetVeil(); V.A > 0.f)
+	{
+		FLinearColor C(FColor(V.C.R, V.C.G, V.C.B)); C.A = V.A;
+		DrawRect(C, 0, 0, W, H);
+	}
+	const bool bPage = ArcEntremonde::World(E.GetStep()) == ArcEntremonde::EWorld::Page; // sur le blanc, de l'encre
+	const FLinearColor Ink = bPage ? FLinearColor(0.03f, 0.02f, 0.05f) : Parchment;
 
 	// les paupières : deux bords arrondis qui se rejoignent, par bandes verticales
 	if (const float Open = E.GetEyes(); Open < 0.995f)
@@ -696,10 +703,10 @@ void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 	}
 
 	const FString Line = E.GetLine();
-	if (!Line.IsEmpty()) Say(Line, W * 0.5f, H - 120.f * U, 40.f * U, Parchment, 0.5f, true, W - 80.f * U);
+	if (!Line.IsEmpty()) Say(Line, W * 0.5f, H - 120.f * U, 40.f * U, Ink, 0.5f, !bPage, W - 80.f * U);
 	if (AArcEntremonde::IsWatching(GetWorld()) && E.GetTime() > 1.f)
 	{
-		FLinearColor C = Parchment; C.A = 0.6f;
+		FLinearColor C = Ink; C.A = 0.6f;
 		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
 	}
 }

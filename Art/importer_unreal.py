@@ -42,8 +42,9 @@ def importer_normale():
 EMPREINTE = 0.2  # force des empreintes de doigts du style « BD » : 0 = invisibles, 1 = noires
 
 
-def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE):
-    """La pâte. Sans bd : grain partout (tex = relief). Avec bd, l'image d'une empreinte : style « BD », sans grain (importer_bd.py)."""
+def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE, habiller=None):
+    """habiller(noeud, lier, calcul, couleur) : change la couleur avant tout le reste (page blanche de l'entremonde, importer_bd.py).
+    La pâte. Sans bd : grain partout (tex = relief). Avec bd, l'image d'une empreinte : style « BD », sans grain (importer_bd.py)."""
     chemin = racine + "/" + nom
     if EAL.does_asset_exist(chemin):
         mat = EAL.load_asset(chemin)
@@ -83,6 +84,8 @@ def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE):
             lier(a, sortie, n, e)
         return n
 
+    if habiller:
+        base = habiller(noeud, lier, calcul, base)
     alpha, sortie_alpha, reflet = vc, "A", None
     if bd:
         # Les empreintes sont dessinées sur les triangles marqués par styliser.py (alpha = 2/255), à peine plus foncées que le morceau.

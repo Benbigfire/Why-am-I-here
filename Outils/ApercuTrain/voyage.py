@@ -74,7 +74,6 @@ for n, gorge, bord, zone in DALLES:
     if B_ and h % 2 == 0: st('desert_butte_%d' % (i + 1), al, 18.5 + 2 * k, 0, t, .42 + .2 * k)
     if h % 9 == 3: st('desert_crane_vache', 4, -11.2, 0, 200, 1.5)
     if h % 4 == 2: st('desert_virevoltant', R(-8, 8), -11 if h % 8 == 2 else 10.9, 0, R(0, 360), 1.1)
-pose('desert_ciel', 0, FOCUS, RAIL - 24 * M * 2.2, 90 + CAP, 1.3 * 2.2)
 for l in MES:
     if l[0] in ('fumee', 'poussiere', 'caillou'): x_, y_, z_, s_, a_ = map(float, l[1:]); pose({'fumee': 'train_volute', 'poussiere': 'train_volute', 'caillou': 'desert_rocher_1'}[l[0]], x_, y_, z_, a_, s_, teint={'fumee': (1.5, 1.35, 1.3), 'poussiere': (1.35, .72, .4), 'caillou': (1, 1, 1)}[l[0]])
 # --------------------------------------------------------------- le train
@@ -105,7 +104,8 @@ V, F, C = np.concatenate(FAT['v']).astype('f'), np.concatenate(F).reshape(-1, 3)
 me = D.meshes.new('monde'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.ravel()); me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 3)); me.update(calc_edges=True); me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', C.ravel()); me.polygons.foreach_set('use_smooth', np.zeros(len(F), bool)); me.materials.append(m)
 bpy.context.collection.objects.link(D.objects.new('monde', me)); print('triangles', len(F))
 # --------------------------------------------------------------- lumière et caméra du jeu
-for yaw_, bas_, c_, e_, ang in ((35 + 24 * WAY, 31, '#ffb070', 6.2, .05), (135, 26, '#7f86ff', 1.5, .2)): # comme AArcArena::Theme et UArcTrain::MoveLand
+CLEF = [list(map(float, l[1:])) for l in MES if l[0] == 'soleil'][0]
+for yaw_, bas_, c_, e_, ang in ((CLEF[3] + 24 * WAY, -CLEF[4], '#ffba7a', 6., .05), (CLEF[5], -CLEF[6], '#ffa060', 2.2, .2)): # comme AArcArena::Theme et UArcTrain::MoveLand
     l = bpy.data.lights.new('s', 'SUN'); l.color = lin(c_); l.energy = e_; l.angle = ang; o = bpy.data.objects.new('s', l); bpy.context.collection.objects.link(o); az = math.radians(yaw_); el = math.radians(bas_)
     o.rotation_euler = Vector((-math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
 FONDS = os.environ.get('FONDS', os.path.join(ART, 'fond'))
@@ -123,6 +123,15 @@ if 'LOIN' in os.environ: # le plan d'ouverture, ou un œil au choix : LOIN=1 ou 
     ex, ey, ez, la, inc = map(float, OEIL if os.environ['LOIN'] == '1' else os.environ['LOIN'].split()); la, inc = math.radians(la), math.radians(inc)
     cam = camera((ey / 100, ex / 100, ez / 100), (ey / 100 + 10 * math.sin(la) * math.cos(inc), ex / 100 + 10 * math.cos(la) * math.cos(inc), ez / 100 - 10 * math.sin(inc)), fov=55)
 else: cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55)
-cam.data.clip_end = 900
+cam.data.clip_end = 4000
+bpy.context.view_layer.update(); import ciel; T0 = -cam.matrix_world.to_3x3().col[2]; az0 = math.atan2(T0.x, T0.y); A_, E_ = np.meshgrid(np.linspace(-60, 60, 2400) + math.degrees(az0), np.linspace(-35, 45, 1600)) # le ciel : une toile courbe autour de l'œil
+px = np.ones((1600, 2400, 4), 'f'); px[..., :3] = ciel.image(np, A_, E_, CLEF[:3]); im_ = D.images.new('ciel', 2400, 1600, float_buffer=True); im_.colorspace_settings.name = 'Non-Color'; im_.pixels.foreach_set(px.ravel())
+V_, F_, U_ = [], [], []; o_ = cam.matrix_world.translation
+for j in range(41):
+    for i in range(61): a_, e_ = az0 + math.radians(-60 + 2 * i), math.radians(-35 + 2 * j); V_.append((o_.x + 3000 * math.sin(a_) * math.cos(e_), o_.y + 3000 * math.cos(a_) * math.cos(e_), o_.z + 3000 * math.sin(e_)))
+F_ = [(j * 61 + i, j * 61 + i + 1, j * 61 + i + 62, j * 61 + i + 61) for j in range(40) for i in range(60)]; mc = D.meshes.new('ciel'); mc.from_pydata(V_, [], F_); uv = mc.uv_layers.new(name='uv')
+for k_, l_ in enumerate(mc.loops): uv.data[k_].uv = (l_.vertex_index % 61 / 60, l_.vertex_index // 61 / 40)
+mt = D.materials.new('ciel'); mt.use_nodes = True; nn, ll = mt.node_tree.nodes, mt.node_tree.links; nn.clear(); im = nn.new('ShaderNodeTexImage'); im.image = im_; em = nn.new('ShaderNodeEmission'); so = nn.new('ShaderNodeOutputMaterial'); ll.new(im.outputs[0], em.inputs[0]); ll.new(em.outputs[0], so.inputs[0]); mc.materials.append(mt); of = D.objects.new('ciel', mc); bpy.context.collection.objects.link(of)
+of.visible_shadow = of.visible_diffuse = of.visible_glossy = False
 brume = bpy.context.scene.world
-render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#7a74b8', ambs=.72)
+render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#7a74b8', ambs=.68)

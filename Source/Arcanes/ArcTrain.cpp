@@ -21,6 +21,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -54,6 +55,9 @@ UArcTrain* UArcTrain::Build(AActor* Arena, int32 Seed)
 	T->Plan = Seed;
 	T->Heard = Notch(Arena);
 	if (Arena->GetNetMode() == NM_DedicatedServer) return T; // les coups seulement
+	// les bandits et leurs chevaux arrivent plusieurs à la fois : chargés d'avance, pendant le plan d'ouverture, ils ne figent pas l'image
+	for (const TCHAR* Name : { TEXT("bandit_revolver"), TEXT("bandit_revolver_selle"), TEXT("bandit_fusil"), TEXT("bandit_fusil_selle"), TEXT("bandit_dynamite"), TEXT("bandit_dynamite_selle"),
+		TEXT("cheval_bai"), TEXT("cheval_creme"), TEXT("cheval_noir"), TEXT("western_chariot") }) T->Ready.Add(UArcModel::Preload(Name));
 	T->Land = T->Hook(T, FVector(0, 0, ArcTrain::RailZ), 0.f);
 	if (const AArcArena* A = Cast<AArcArena>(Arena)) T->Sun = A->GetSun(); // pas le contre-jour
 	if (T->Sun) T->SunYaw = float(T->Sun->GetRelativeRotation().Yaw);
@@ -62,7 +66,16 @@ UArcTrain* UArcTrain::Build(AActor* Arena, int32 Seed)
 	T->Rim = T->Hook(T, FVector(0, 0, ArcTrain::RimZ), 0.f); // l'horizon est plus bas que la voie : elle longe un plateau
 	if (UArcModel* Sky = UArcModel::Build(Arena, T->Rim, TEXT("desert_ciel"), ArcTrain::RimSize))
 	{
-		if (UStaticMeshComponent* Ring = Sky->Piece(TEXT("corps"))) Ring->SetCastShadow(false); // il cacherait le soleil
+		if (UStaticMeshComponent* Ring = Sky->Piece(TEXT("corps")))
+		{
+			Ring->SetCastShadow(false); // il cacherait le soleil
+			// sans la matière, l'anneau garde ses couleurs d'avant
+			if (UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Fonds/M_Ciel.M_Ciel"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				T->SkyPaint = UMaterialInstanceDynamic::Create(Paint, Ring);
+				for (int32 i = 0; i < Ring->GetNumMaterials(); ++i) Ring->SetMaterial(i, T->SkyPaint);
+			}
+		}
 	}
 	T->BuildFonds();
 	T->BuildRush();
@@ -413,6 +426,7 @@ void UArcTrain::BuildFonds()
 
 void UArcTrain::MoveFonds(double Dist)
 {
+	if (SkyPaint) SkyPaint->SetVectorParameterValue(TEXT("Soleil"), FLinearColor(ArcTrain::SunSide - ArcTrain::SunSlide * Way, ArcTrain::SunUp, ArcTrain::SunSize, 0.f)); // il glisse un peu dans les virages, sans jamais quitter l'image
 	for (int32 i = 0; i < Fonds.Num(); ++i)
 	{
 		if (!Fonds[i] || !FondPaints[i]) continue;

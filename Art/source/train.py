@@ -586,11 +586,11 @@ def desert_sol(L=28.,y0=-20.,y1=140.):
         for i in range(nx): F.append((j*N+i,j*N+i+1,j*N+N+i+1,j*N+N+i))
     o=link(mesh(v,F),mat('#8a4a32',.95,scale=1.2),b)
     # taches et ornières de couleur, étirées le long de la marche : ce sont elles qui filent sous le train
-    at=o.data.attributes.new('peint','FLOAT_COLOR','POINT'); A,B_,D_=[lin(c) for c in('#8e4d33','#a8633f','#6d3a30')]
+    at=o.data.attributes.new('peint','FLOAT_COLOR','POINT'); A,B_,D_=[lin(c) for c in(*SABLE,'#96513a')]
     for i,(x,y,_) in enumerate(v):
         s=.5+.5*sin(w*2*x+1.7*sin(y*.8)+y*.6); t=max(0.,sin(w*3*x-y*1.1+2*sin(w*x+y*.4)))**3; c=[A[k]*(1-s)+B_[k]*s for k in range(3)]; c=[c[k]*(1-t*.7)+D_[k]*t*.7 for k in range(3)]
         if abs(y)<3: c=[m*.8 for m in c]
-        f=min(.5,max(0,y-30)/220); pale=lin('#a77a80'); c=[c[k]*(1-f)+pale[k]*f for k in range(3)] # le lointain pâlit, comme au canyon
+        f=min(.5,max(0,y-30)/220); pale=lin('#c08a84'); c=[c[k]*(1-f)+pale[k]*f for k in range(3)] # le lointain pâlit, comme au canyon
         at.data[i].color=(*c,0.)
     for i in range(22): # cailloux et touffes
         x=q.uniform(-L/2+.4,L/2-.4); y=q.choice([-1,1,1])*q.uniform(3.4,16 if i%3 else 9); s=q.uniform(.12,.42)
@@ -599,6 +599,8 @@ def desert_sol(L=28.,y0=-20.,y1=140.):
     return r
 # ---------------------------------------------------------------- canyon : cinq dalles de 28 m d'affilée, puis le désert reprend
 FOND=-26.
+SABLE=('#b56b3c','#d28f4e') # sable doré du soir, comme dans la vallée peinte (fond.py)
+ROCHES=('#c06c46','#a85640','#cc8255','#964a3e','#b86342','#d09468','#8a443c','#b05e44') # corail, sans trop de contraste entre les couches
 def _rebord(y): t=max(0.,min(1.,(y-17)/12)); return -27*t*t*(3-2*t) # la voie longe un plateau : au-delà, la vallée est bien plus bas ; elle est peinte (fond.py), en images superposées à partir de 41 m
 def _desert(x,y):
     w=2*pi/28; d=max(0.,abs(y)-3.2); k=min(1.,d/9); return -.19+.05*sin(w*3*x+y*1.3)*min(1,d)+k*(.28*sin(w*2*x+y*.33)+.2*sin(w*x-y*.21+1)+.16*sin(w*4*x+y*.5))+.55*k*k*(1 if y>0 else .3)+_rebord(y)
@@ -611,14 +613,14 @@ def canyon_z(x,y):
     return z-1.6*min(1.,r*2.2),k
 def canyon(i):
     r=base('sol'); b=r.body; nx=[34,28,16,28,34][i]; Y=[-26,-21,-17,-13.5,-10.5,-8,-6,-4.2,-2.4,0,2.4,4.2,6,8,10.5,13.5,17,20,22,24,26,28,31,36,43]; v=[];C=[]
-    couches=[lin(c) for c in('#a8633f','#8e4d33','#b87a50','#7a3d30','#a35a36','#c08a5c','#6d3a30','#96543a')]; haut=[lin('#8e4d33'),lin('#a8633f')]
+    couches=[lin(c) for c in ROCHES]; haut=[lin(k) for k in SABLE]
     for y in Y:
         for m in range(nx+1):
             x=28*i+28*m/nx; z,k=canyon_z(x,y); v.append((x-28*i-14,y,z)); s=.5+.5*sin(2*pi/28*2*x+1.7*sin(y*.8)+y*.6)
             if k<.02: c=[haut[0][j]*(1-s)+haut[1][j]*s for j in range(3)]
             else: h=(z-FOND)/3.1+.5*sin(x*.13+y*.05); c=couches[int(h)%8]
             if k>.97: c=lin('#8a5a42')
-            f=min(.5,max(0,y-30)/220); pale=lin('#a77a80'); c=[c[j]*(1-f)+pale[j]*f for j in range(3)] # le lointain pâlit
+            f=min(.5,max(0,y-30)/220); pale=lin('#c08a84'); c=[c[j]*(1-f)+pale[j]*f for j in range(3)] # le lointain pâlit
             C.append((*c,0.))
     N=nx+1; F=[(j*N+m,j*N+m+1,j*N+N+m+1,j*N+N+m) for j in range(len(Y)-1) for m in range(nx)]; o=link(mesh(v,F),mat('#8a4a32',.95),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT')
     for q_,c in enumerate(C): at.data[q_].color=c
@@ -803,22 +805,23 @@ def _corniche(x,y): # x : 0 à 28, se répète
 def corniche(i):
     """0 : le bord s'approche ; 1 : le canyon longe la voie (se répète) ; 2 : il s'éloigne"""
     r=base('sol'); b=r.body; nx=26; Y=[-20,-14,-10.5,-8,-5.5,-3.8,-2.4,0,2.4,3.8,5.5,8,10,12,14,16,18,20,22,24.5,27,30,34,43]; v=[];C=[]
-    couches=[lin(c) for c in('#a8633f','#8e4d33','#b87a50','#7a3d30','#a35a36','#c08a5c','#6d3a30','#96543a')]; ha=[lin('#8e4d33'),lin('#a8633f')]; w=2*pi/28
+    couches=[lin(c) for c in ROCHES]; ha=[lin(k) for k in SABLE]; w=2*pi/28
     for y in Y:
         for m in range(nx+1):
             x=28*m/nx; z,k,u=_corniche(x,y); t={0:m/nx,1:1.,2:1-m/nx}[i]; t=t*t*(3-2*t); d=_desert(x-14,y); z=d*(1-t)+z*t; k*=t; v.append((x-14,y,z)); s=.5+.5*sin(w*2*x+1.7*sin(y*.8)+y*.6)
             if k<.02: c=[ha[0][j]*(1-s)+ha[1][j]*s for j in range(3)]
             else: h=(z-FOND)/2.8+.4*sin(w*x*2+y*.05); c=couches[int(h)%8]
             if k>.95: c=lin('#8a5a42') if abs(y-49-3*sin(w*x))>4 else lin('#2c5559')
-            f=min(.5,max(0,y-30)/200); pale=lin('#a77a80'); c=[c[j]*(1-f)+pale[j]*f for j in range(3)]; C.append((*c,0.))
+            f=min(.5,max(0,y-30)/200); pale=lin('#c08a84'); c=[c[j]*(1-f)+pale[j]*f for j in range(3)]; C.append((*c,0.))
     N=nx+1; F=[(j*N+m,j*N+m+1,j*N+N+m+1,j*N+N+m) for j in range(len(Y)-1) for m in range(nx)]; o=link(mesh(v,F),mat('#8a4a32',.95),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT')
     for q_,c in enumerate(C): at.data[q_].color=c
     return r
 def avant():
     """La terre devant, de 20 à 110 m : on ne la voit que de loin, au départ"""
-    r=base('sol'); b=r.body; nx=14; Y=[-112,-95,-80,-67,-56,-47,-39,-32,-26,-22,-20]; w=2*pi/28
-    v=[(-14+28*i/nx,y,_desert(-14+28*i/nx,y)-(.004*(abs(y)-20)**1.3)) for y in Y for i in range(nx+1)]; N=nx+1; F=[(j*N+i,j*N+i+1,j*N+N+i+1,j*N+N+i) for j in range(len(Y)-1) for i in range(nx)]
-    o=link(mesh(v,F),mat('#8a4a32',.95,scale=1.2),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT'); A,B_=[lin(c) for c in('#8e4d33','#a8633f')]
+    r=base('sol'); b=r.body; nx=14; Y=[-112,-95,-80,-67,-56,-47,-39,-32,-26,-22,-20,-19]; w=2*pi/28 # le dernier rang passe sous la dalle : pas de jour entre les deux
+    v=[(-14+28*i/nx,y,_desert(-14+28*i/nx,y)-(.004*max(0,abs(y)-20)**1.3)-(.12 if y>-20 else .03)) for y in Y for i in range(nx+1)]; N=nx+1; F=[(j*N+i,j*N+i+1,j*N+N+i+1,j*N+N+i) for j in range(len(Y)-1) for i in range(nx)]
+    o=link(mesh(v,F),mat('#8a4a32',.95,scale=1.2),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT'); A,B_=[lin(c) for c in SABLE]
+    bout=mesh([(-.02,41,-26),(.02,41,-26),(0,41.03,-26)],[(0,1,2)]); link(bout,mat('#8a4a32',.95,scale=1.2),b) # un grain enterré très loin : ses bornes couvrent toute la dalle. Sinon Unreal la croit hors de l'image dans les virages, et on voit le ciel à travers le sol
     for i,(x,y,_) in enumerate(v): s=.5+.5*sin(w*2*x+1.7*sin(y*.8)+y*.6); at.data[i].color=(*[A[k]*(1-s)+B_[k]*s for k in range(3)],0.)
     return r
 def arche():

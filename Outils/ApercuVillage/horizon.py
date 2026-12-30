@@ -11,3 +11,5 @@ def pose_tout(pose, S, J, D):
         # les battants du saloon : porte de la salle 1
         x, y, _ = J['portes'][0]; s = 1 if y > 0 else -1
         for k in (-1, 1): pose('western_battant', x + k * 84, y - s * 4, 0, -s * 90 + (180 if k * s > 0 else 0))
+    if S == 2:  # les grilles des cellules : fermées, ou ouvertes en vue calme (comme UArcVillage::BuildCells)
+        for x, y, ouvert in J['grilles']: pose('western_grille', x, y + 62, 0, 180 - (100 if ouvert else 0))

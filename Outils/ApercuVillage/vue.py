@@ -1,3 +1,4 @@
+import os
 """Le village vu par la caméra du jeu. Le plan vient de verif_village (même code que le jeu).
 python3 vue.py sortie.png graine X Y [calme|combat] [largeur] [qualité]     X=0 et Y=1..5 : dans ce bâtiment
 python3 vue.py sortie.png modeles nom1,nom2,...                             les modèles côte à côte"""
@@ -53,6 +54,8 @@ else:
     if S in (1, 2, 3, 4):
         for k in range(4): x, y = q.choice([p for p in J['spawns'] if (abs(p[1]) > 1200) and abs(p[0] - hx) < 1000 and p[1] * hy > 0]); pose('squelette' if S == 3 else ['bandit_revolver', 'bandit_fusil'][k % 2], x, y, 0, 200 + 40 * k)
     oeil, P, fov = J['oeil'], J['angle'], 55
+    if os.environ.get('VUE_LARGE') and 0 < S < 6: oeil, P, fov = [J['milieux'][S - 1][0] - 1900, J['milieux'][S - 1][1], 2150], 50, 62  # toute la salle d'un coup, pour juger comme elle est remplie
+if os.environ.get('VUE_OEIL'): *oeil, P, fov = map(float, os.environ['VUE_OEIL'].split(','))  # une caméra libre : x,y,z,angle vers le bas,champ (elle regarde vers +X)
 if MANQUE: print('absents :', sorted(MANQUE))
 k = 0; F = []; C = []
 for v, (f, col) in zip(FAT['v'], FAT['f']): F.append(f + k); C.append(col); k += len(v)

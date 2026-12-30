@@ -28,6 +28,7 @@
 #include "ArcSound.h"
 #include "ArcVoix.h"
 #include "ArcEntremonde.h"
+#include "ArcPrison.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
 #include "ArcAim.h"
@@ -1089,6 +1090,21 @@ void AArcHero::ServerPullLever_Implementation()
 	const EArcTrainNotch To = UArcTrain::Next(G->TrainOrder.Notch);
 	UArcTrain::Order(GetWorld(), To);
 	G->MulticastFeed(FString::Printf(TEXT("Le train : %s"), UArcTrain::Verb(To)), FLinearColor(1.f, 0.8f, 0.35f));
+}
+
+bool AArcHero::TryOpenCell()
+{
+	if (!CanAct() || IsChoosing()) return false;
+	if (AArcPrison::Press(*this)) return true; // grande carte
+	if (UArcVillage::CellNear(*this) < 0) return false;
+	ServerOpenCell();
+	return true;
+}
+
+void AArcHero::ServerOpenCell_Implementation()
+{
+	const int32 Cell = UArcVillage::CellNear(*this);
+	if (AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>(); GM && Cell >= 0) GM->OpenCell(Cell);
 }
 
 void AArcHero::ServerKick_Implementation(AArcDynamite* D, FVector Goal)

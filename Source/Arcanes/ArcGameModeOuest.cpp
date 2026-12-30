@@ -14,6 +14,7 @@
 #include "ArcMapCore.h"
 #include "ArcModel.h"
 #include "ArcOuest.h"
+#include "ArcPrison.h"
 #include "ArcOuestCore.h"
 #include "ArcParole.h"
 #include "ArcQuetes.h"
@@ -93,6 +94,7 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	for (const TCHAR* Name : { TEXT("bandit_revolver"), TEXT("bandit_fusil"), TEXT("bandit_dynamite"), TEXT("squelette") }) WestModels.Add(UArcModel::Preload(Name));
 	for (const ArcMap::FFolk& F : AArcArena::Plan().Folks) WestModels.Add(UArcModel::Preload(ANSI_TO_TCHAR(F.Model)));
 	if (AArcArena::Plan().Distils.size() > 0) for (const TCHAR* Name : AArcDistillerie::Models()) WestModels.Add(UArcModel::Preload(Name));
+	for (const FString& Name : AArcPrison::Models()) WestModels.Add(UArcModel::Preload(*Name));
 	StreamOuest(WestHome(0), true);
 	G->MulticastAnnounce(UArcOuest::QuarterName(WestQuarter), TEXT("Terrain d'essai de la grande carte : allez où vous voulez"), AArcArena::Theme(G->Floor).Flame);
 	bWestDirty = bWestTell = true;
@@ -189,6 +191,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		else { WestBench = AArcEtabli::Spawn(W, WestGround(ArcOuest::Bench), 180.f, false); --Left; }
 	}
 	StreamDistils(At);
+	StreamJails(At);
 
 	// ----- Les gens à qui parler -----
 	for (int32 i = 0; i < int32(M.Folks.size()); ++i)
@@ -299,6 +302,40 @@ void AArcGameMode::OpenWestPassage(int32 Index)
 	KeepWest();
 }
 
+void AArcGameMode::StreamJails(const FVector& At, bool bLeave)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	for (int32 i = 0; i < int32(M.Jails.size()); ++i)
+	{
+		const ArcMap::FJail& J = M.Jails[i];
+		const float Far = Away(J.Gate, At);
+		if (const TWeakObjectPtr<AArcPrison>* Have = WestJails.Find(i))
+		{
+			if (!bLeave && Far <= ArcOuest::DropAt) continue;
+			if (Have->IsValid()) (*Have)->Destroy();
+			WestJails.Remove(i);
+		}
+		else if (!bLeave && Far < ArcOuest::LoadAt) WestJails.Add(i, AArcPrison::Spawn(GetWorld(), i, WestMemory(J.Quarter).Opened.Contains(J.Id)));
+	}
+}
+
+void AArcGameMode::OpenJail(int32 Index)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	if (!AArcArena::IsOuest() || Index < 0 || Index >= int32(M.Jails.size())) return;
+	const ArcMap::FJail& J = M.Jails[Index];
+	if (WestMemory(J.Quarter).Opened.Contains(J.Id)) return;
+	WestMemory(J.Quarter).Opened.Add(J.Id);
+	KeepWest();
+	UArcRelicBag::PayAll(GetWorld(), CampCoins); // autant qu'au village
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(TEXT("prisonniers_libres"));
+	if (AArcGameState* G = GS())
+	{
+		G->MulticastCue(TEXT("coffre_fort_ouvre"), FVector(J.Gate.X, J.Gate.Y, J.Z + 120.f), 0.8f);
+		G->MulticastAnnounce(TEXT("Les prisonniers sont libres"), TEXT(""), WestGold);
+	}
+}
+
 void AArcGameMode::StreamDistils(const FVector& At, bool bLeave)
 {
 	const ArcMap::FMap& M = AArcArena::Plan();
@@ -344,7 +381,9 @@ void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 		if (const FString Back = H->WakeSpell(); !Back.IsEmpty() && GS()) GS()->MulticastAnnounce(Back, TEXT("Un de tes sorts te revient"), WestGold);
 	}
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->CampCleared(FString::Printf(TEXT("%s.%d"), ANSI_TO_TCHAR(AArcArena::Plan().Quarters[Camp.Quarter].Id), Camp.Id));
-	if (AArcGameState* G = GS()) G->MulticastFeed(Camp.Door ? TEXT("Le petit sorcier est libre ! Il a quelque chose pour vous") : TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const bool bJail = std::any_of(M.Jails.begin(), M.Jails.end(), [&Camp](const ArcMap::FJail& J) { return J.Quarter == Camp.Quarter && J.Camp == Camp.Id; });
+	if (AArcGameState* G = GS()) G->MulticastFeed(bJail ? TEXT("Ouvrez la cellule pour libérer les prisonniers") : Camp.Door ? TEXT("Le petit sorcier est libre ! Il a quelque chose pour vous") : TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
 }
 
 void AArcGameMode::Hear(FName Talk)
@@ -403,6 +442,7 @@ void AArcGameMode::ClearOuest()
 	for (const TPair<int32, TWeakObjectPtr<AArcHabitant>>& F : WestFolks) if (F.Value.IsValid()) F.Value->Destroy();
 	WestFolks.Reset();
 	StreamDistils(FVector::ZeroVector, true);
+	StreamJails(FVector::ZeroVector, true);
 	ForgetCamps();
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Leave();
 	WestModels.Reset();

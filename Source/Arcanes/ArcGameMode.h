@@ -55,6 +55,9 @@ public:
 	bool IsSolo() const;
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
+	/** Une cellule du shérif s'ouvre, ses prisonniers sortent (AArcHero::ServerOpenCell). */
+	void OpenCell(int32 Cell);
+
 private:
 	void StartRound(int32 N);
 	/** Le maître de l'étage : la Matriarche au fond, Vorgath au sommet, un gardien entre les deux. */
@@ -145,10 +148,14 @@ private:
 	void ClearPate();
 	/** Les distilleries proches ; retient les bonbons mangés. bLeave : on s'en va, elles disparaissent toutes. */
 	void StreamDistils(const FVector& At, bool bLeave = false);
+	/** Les cellules proches (ArcPrison.h). */
+	void StreamJails(const FVector& At, bool bLeave = false);
 	void CampCleared(const ArcMap::FCamp& Camp);
 public:
 	/** Grande carte : ce pont vient d'être construit (sa place dans FMap::Passages). On y passe, et la sauvegarde le retient. */
 	void OpenWestPassage(int32 Index);
+	/** Grande carte : le héros vient d'ouvrir cette cellule (sa place dans FMap::Jails). */
+	void OpenJail(int32 Index);
 private:
 	struct FArcWestCamp;
 	/** Le suivant de ce camp apparaît. */
@@ -228,6 +235,7 @@ private:
 	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks
+	TMap<int32, TWeakObjectPtr<class AArcPrison>> WestJails; // par leur place dans FMap::Jails
 	TMap<int32, TWeakObjectPtr<class AArcDistillerie>> WestDistils; // par leur place dans FMap::Distils
 	TArray<FName> Heard; // aussi quand on est dans la tour
 	int32 WestQuarter = INDEX_NONE;    // INDEX_NONE : pas sur la grande carte

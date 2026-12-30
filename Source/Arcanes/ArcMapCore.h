@@ -72,7 +72,7 @@ namespace ArcMap
 
 	/** Quelqu'un qui vit là, sans jouer aucun rôle dans les combats (ArcGens). Out : jusqu'où il avance quand l'endroit est libéré ; égal à P, il ne bouge pas.
 	    bLow : derrière un comptoir, debout sur une caisse (GuestStep) ; il se baisse de GuestDuck pendant le combat, au lieu de se tasser. */
-	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; };
+	struct FGuest { const char* Model; FPt P, Out; float Yaw; int Room; bool bLow; int Cell = -1; }; // Cell : enfermé dans cette cellule du shérif
 	constexpr float GuestStep = 32.f, GuestDuck = 46.f;
 
 	/** Objet à briser, rangé contre un mur. Kind : ArcCasse::EKind (ArcCasseCore.h). */
@@ -90,6 +90,11 @@ namespace ArcMap
 	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; int Door = 0; }; // Door : le numéro de la porte à briser avant qu'il existe, 0 : aucune
 	/** Une distillerie (ArcDistillerieCore.h). P : le seuil, Z : son sol, Yaw : où regarde la façade, House : sa place dans Houses. Door, Camp : ses numéros dans la sauvegarde ; ses bonbons suivent celui de la porte. */
 	struct FDistil { int Door, Camp, Quarter; FPt P; float Yaw, Z; int House; };
+	/** Une cellule de la grande carte : des prisonniers, une grille que le héros ouvre une fois leurs geôliers battus (ArcPrison.h). Id : gardé par la
+	    sauvegarde, comme pour une caisse. Camp : leurs geôliers, dans le même quartier. House : le bâtiment, dans Houses. Gate : le milieu de la grille,
+	    au sol. Out : où va chacun, une fois sorti. */
+	struct FCaptive { const char* Model; FPt P, Out; };
+	struct FJail { int Id, Camp, Quarter, House; FPt Gate; float Yaw, Z; std::vector<FCaptive> Captives; };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
 	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
 	/** Un endroit fermé tant qu'on ne l'a pas ouvert : une porte à briser, ou un ravin où construire un pont. De A à B : la largeur de la porte, ou
@@ -147,6 +152,7 @@ namespace ArcMap
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
 		std::vector<FLieu> Lieux;
+		std::vector<FJail> Jails;      // les barreaux sont déjà dans Inner
 		std::vector<FDistil> Distils;  // murs, meubles, porte et bandits sont déjà dans les listes ci-dessus
 		std::vector<FNear> Near;
 		std::vector<FPassage> Passages;

@@ -96,6 +96,10 @@ public:
 	UPROPERTY(Replicated)
 	uint8 VillageStep = 0;
 
+	/** Cellules du shérif déjà ouvertes par les héros, un bit chacune. */
+	UPROPERTY(Replicated)
+	uint8 VillageFree = 0;
+
 	/** Héros réunis en haut de l'escalier ou devant la porte / héros vivants (pour l'ATH). */
 	UPROPERTY(Replicated)
 	uint8 OnStairs = 0;

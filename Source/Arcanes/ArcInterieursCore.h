@@ -26,14 +26,17 @@ namespace ArcInterieurs
 		I.Solid("western_table_1", 420, 330, 20, 108, 80); I.Solid("western_table_2", -190, 330, 70, 108, 80);
 		I.Against(WallRight, 160, "western_ratelier", 222, 24, 200); I.Against(WallRight, 560, "western_applique", 0, 0, 0, 210); I.Against(WallLeft, 560, "western_applique", 0, 0, 0, 210);
 	}
+	/** Le fond, à gauche, est laissé à la cellule (FInside::Jail, large de 6,4 m) : sans elle, il est vide. */
 	inline void SheriffIn(FInside& I)
 	{
-		// la cellule occupe tout le fond ; le bureau, les avis de recherche, le râtelier
-		I.Put("western_cellule", -100, I.Deep - 165); I.Bar(-420, I.Deep - 90, 220, I.Deep - 90, 75, 280);
-		I.Put("western_bureau", 270, 330, 55); I.Post(270, 330, 88, 80);
-		I.Against(WallLeft, 330, "western_avis", 0, 0, 0, 110, 0.9f); I.Against(WallBack, 345, "western_avis", 0, 0, 0, 120, 0.7f);
-		I.Against(WallLeft, 200, "western_ratelier", 222, 24, 200); I.Against(WallRight, 560, "western_applique", 0, 0, 0, 210);
-		I.Solid("western_poele", -390, 90, 0, 45, 95); I.Solid("western_tonneau", 410, 90, 20, 45, 95);
+		// le bureau sur son tapis, l'armoire aux fusils et les clés à côté de la cellule, le chien qui dort près du poêle
+		I.Put("western_tapis_vert", 285, 250, 90, 0.8f);
+		I.Put("western_bureau", 300, 250, 65); I.Post(300, 250, 88, 80);
+		I.Against(WallBack, 330, "western_armoire_fusils", 210, 60, 255);
+		I.Against(WallRight, 480, "western_cles", 0, 0, 0, 130); I.Against(WallRight, 250, "western_carte", 0, 0, 0, 130);
+		I.Against(WallLeft, 270, "western_avis", 0, 0, 0, 110, 0.9f);
+		I.Solid("western_poele", -390, 90, 0, 45, 95); I.Put("western_chien", -285, 95, 20, 0.9f); I.Post(-285, 95, 42, 45);
+		I.Solid("western_tonneau", 410, 85, 20, 45, 95);
 	}
 	inline void BankIn(FInside& I)
 	{

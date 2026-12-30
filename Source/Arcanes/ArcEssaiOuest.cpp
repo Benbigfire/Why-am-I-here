@@ -9,6 +9,7 @@
 #include "ArcMapCore.h"
 #include "ArcMonster.h"
 #include "ArcOuest.h"
+#include "ArcPrison.h"
 #include "ArcOuestCore.h"
 #include "ArcPassants.h"
 #include "ArcPlayerController.h"
@@ -59,7 +60,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		return PC->ProjectWorldLocationToScreen(H->GetActorLocation(), S) && S.X > 0 && S.Y > 0 && S.X < Wide && S.Y < Tall;
 	};
 	const UArcOuest* O = UArcOuest::Get(W);
-	if (Step > 2 && Step < 17 && !O) { Check(false, TEXT("plus de grande carte")); Finish(); return; }
+	if (Step > 2 && Step < 19 && !O) { Check(false, TEXT("plus de grande carte")); Finish(); return; }
 	const ArcMap::FMap& M = AArcArena::Plan();
 	const auto HouseOf = [&M](const char* Id) { for (int32 i = 0; i < int32(M.Houses.size()); ++i) if (FCStringAnsi::Strcmp(M.Houses[i].Id, Id) == 0) return i; return 0; };
 	const int32 Jail = HouseOf("sherif"), Saloon = HouseOf("saloon"), Bank = HouseOf("banque");
@@ -138,21 +139,37 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 9:
 	{
+		const ArcMap::FPt Cell = M.Jails[0].Gate, By = ArcOuest::At(M.Houses[Jail], -118.f, M.Houses[Jail].Deep - 28.f - ArcOuest::JailD - 110.f);
+		Go(By.X, By.Y);
+		Check(FVector::Dist2D(FVector(Cell.X, Cell.Y, 0.f), FVector(By.X, By.Y, 0.f)) < ArcOuest::JailReach, TEXT("devant la cellule"));
+		Next(1.0);
+		break;
+	}
+	case 10:
+		Check(AArcPrison::Near(*H) != nullptr, TEXT("les bandits battus, la cellule peut s'ouvrir"));
+		Photo(TEXT("1_cellule_fermee"));
+		Check(H->TryOpenCell() && AArcPrison::Near(*H) == nullptr, TEXT("le heros l'ouvre lui-meme, une seule fois"));
+		Next(8.0);
+		break;
+	case 11:
+	{
+		for (TActorIterator<AArcPrison> It(W); It; ++It) Check(It->IsEmpty(), TEXT("les prisonniers sont sortis"));
+		Photo(TEXT("1_prisonniers_libres"));
 		UArcSave::Read(Kept);
 		const FArcSavedQuarter* Q = Saved(ArcOuest::Place);
-		Check(Q && Q->Broken.Contains(21) && Q->Cleared.Contains(3), TEXT("la porte et le camp sont dans la sauvegarde"));
+		Check(Q && Q->Broken.Contains(21) && Q->Cleared.Contains(3) && Q->Opened.Contains(M.Jails[0].Id), TEXT("la porte, le camp et la cellule sont dans la sauvegarde"));
 		const ArcMap::FPt Back = ArcOuest::At(M.Houses[Saloon], 0.f, M.Houses[Saloon].Deep + 170.f);
 		Go(Back.X, Back.Y); // derriere le saloon : il s'aplatit
 		Next(2.0);
 		break;
 	}
-	case 10:
+	case 12:
 		Check(O->IsFlat(Saloon) && !O->IsInside(Jail), TEXT("derriere le saloon, il s'aplatit"));
 		Photo(TEXT("1_saloon_aplati"));
 		Go(M.Passages[Bridge].A.X - 120.f, M.Passages[Bridge].A.Y);
 		Next(3.0);
 		break;
-	case 11:
+	case 13:
 	{
 		Check(O->IsUp(ArcOuest::Ravine), TEXT("le ravin est la"));
 		const ArcMap::FPassage P = M.Passages[Bridge];
@@ -164,25 +181,25 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Next(3.5);
 		break;
 	}
-	case 12:
+	case 14:
 		Check(O->IsUp(ArcOuest::Desert) && !O->IsUp(ArcOuest::Suburb) && !O->IsUp(ArcOuest::LowStreet), TEXT("au fond du desert, le bas de la ville est parti"));
 		Check(CountCrates(ArcOuest::LowStreet) == 0 && CountCrates(ArcOuest::Desert) == Planned(ArcOuest::Desert), TEXT("ses caisses aussi"));
 		Check(UArcSave::Read(Kept) && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Desert && Saved(ArcOuest::Ravine) && Saved(ArcOuest::Ravine)->Opened.Contains(M.Passages[Bridge].Id), TEXT("le desert et le pont sont sauvegardes"));
 		Photo(TEXT("3_desert"));
 		Next(0.5); // la photo se prend a la fin de l'image : reprendre tout de suite la rendait noire
 		break;
-	case 13:
+	case 15:
 		Check(GM->SavedInWest() && GM->ResumeRun(), TEXT("reprise dans l'Ouest"));
 		Next(2.0);
 		break;
-	case 14:
+	case 16:
 		H->bGodMode = true; // un heros neuf
 		Check(AArcArena::IsOuest() && In(H->GetActorLocation(), ArcOuest::Desert) && !H->NeedsClassChoice() && !H->IsDead(), TEXT("on reprend a l'entree du desert, avec le meme heros"));
 		Check(M.Passages[Bridge].bOpen && M.Passages[M.Houses[Jail].Passage].bOpen && !M.Passages[M.Houses[Bank].Passage].bOpen, TEXT("ce qui etait ouvert l'est encore, le reste est ferme"));
 		Go(-1200.f, 300.f);
 		Next(4.0);
 		break;
-	case 15:
+	case 17:
 	{
 		Check(O->IsUp(ArcOuest::Place), TEXT("la grand-place est revenue"));
 		bool bDoor = false;
@@ -195,12 +212,12 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Next(15.0);
 		break;
 	}
-	case 16:
+	case 18:
 		Check(!H->IsDead() && G->Phase != EArcPhase::Defeat && In(H->GetActorLocation(), ArcOuest::Place), TEXT("tombe, on se releve dans le quartier"));
 		GM->HandleDebug(PC, TEXT("etage"), FString(), FVector::ZeroVector);
 		Next(2.0);
 		break;
-	case 17:
+	case 19:
 		Check(!AArcArena::IsOuest() && G->Floor == 1 && G->Round == 0, TEXT("retour a la tour, au meme etage"));
 		Check(UArcSave::Read(Kept) && Kept.Place.IsNone() && Kept.Floor == 1 && Saved(ArcOuest::Place), TEXT("la tour est sauvegardee, l'Ouest n'est pas oublie"));
 		IFileManager::Get().Delete(*UArcSave::File());

@@ -204,6 +204,15 @@ static void Machines(const FMap& M, const FDistil& K)
 	printf("]");
 }
 
+/** Ce que AArcPrison pose dans une cellule : fermée, ou ARC_LIBRE=1 pour la voir ouverte. */
+static void Prison(const FJail& K)
+{
+	const bool bFree = std::getenv("ARC_LIBRE") != nullptr; const FPt In = ArcOuest::Into(K.Yaw);
+	printf(",\"mobiles\":[[\"western_grille\",%.1f,%.1f,%.1f,%.1f]", K.Gate.X - In.Y * 62, K.Gate.Y + In.X * 62, K.Z, K.Yaw - (bFree ? 100.f : 0.f));
+	for (const FCaptive& C : K.Captives) printf(",[\"%s\",%.1f,%.1f,%.1f,%.1f]", C.Model, bFree ? C.Out.X : C.P.X, bFree ? C.Out.Y : C.P.Y, K.Z, K.Yaw);
+	printf("]");
+}
+
 static void Json(const FMap& M, FPt H, float Fight, int Lens)
 {
 	const ArcCouchFrame::FPoint Me{ H.X, H.Y, M.FloorAt(H.X, H.Y) };
@@ -226,7 +235,7 @@ static void Json(const FMap& M, FPt H, float Fight, int Lens)
 	printf("],\n\"sols\":["); for (size_t i = 0; i < M.Ground.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Ground[i].X0, M.Ground[i].X1, M.Ground[i].Y0, M.Ground[i].Y1);
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
-	printf("],\n\"maisons\":["); for (size_t i = 0; i < M.Houses.size(); ++i) { const FHouse& B = M.Houses[i]; printf("%s{\"nom\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"yaw\":%.1f,\"front\":\"%s\",\"s\":[%.3f,%.3f,%.3f],\"w\":%.0f,\"d\":%.0f,\"fermee\":%d,\"etat\":%d,\"items\":[", i ? ",\n" : "", B.Id, B.Door.X, B.Door.Y, B.Z, B.Yaw, B.Front, B.SX, B.SY, B.SZ, B.Wide, B.Deep, B.Passage, ArcOuest::Inside(M, B, H.X, H.Y, false) ? 2 : ArcOuest::Covers(B, { H.X, H.Y, Me.Z + 110 }, { F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist }, B.High, 60) ? 1 : 0); Items(B.Items); printf("]"); for (const FDistil& K : M.Distils) if (K.House == int(i)) Machines(M, K); printf("}"); }
+	printf("],\n\"maisons\":["); for (size_t i = 0; i < M.Houses.size(); ++i) { const FHouse& B = M.Houses[i]; printf("%s{\"nom\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"yaw\":%.1f,\"front\":\"%s\",\"s\":[%.3f,%.3f,%.3f],\"w\":%.0f,\"d\":%.0f,\"fermee\":%d,\"etat\":%d,\"items\":[", i ? ",\n" : "", B.Id, B.Door.X, B.Door.Y, B.Z, B.Yaw, B.Front, B.SX, B.SY, B.SZ, B.Wide, B.Deep, B.Passage, ArcOuest::Inside(M, B, H.X, H.Y, false) ? 2 : ArcOuest::Covers(B, { H.X, H.Y, Me.Z + 110 }, { F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist }, B.High, 60) ? 1 : 0); Items(B.Items); printf("]"); for (const FDistil& K : M.Distils) if (K.House == int(i)) Machines(M, K); for (const FJail& K : M.Jails) if (K.House == int(i)) Prison(K); printf("}"); }
 	printf("],\n\"angle\":%.1f,\"oeil\":[%.1f,%.1f,%.1f]}\n", Pitch, F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist);
 }
 
@@ -292,6 +301,15 @@ int main(int C, char** V)
 		Check(ArcOuest::Gap(M.Quarters[K.Quarter].Box, K.P.X, K.P.Y) <= 0, "camp hors de son quartier" + At(K.P));
 		for (const FStash& S : M.Stashes) if (!bIn && !Indoor(M, S.P.X, S.P.Y)) Check(std::hypot(S.P.X - K.P.X, S.P.Y - K.P.Y) > 480, "camp qui casserait une caisse en flanant" + At(K.P));
 		if (!bIn) for (const FQuarter& Q : M.Quarters) Check(std::hypot(Q.In.X - K.P.X, Q.In.Y - K.P.Y) > 1500, "camp pres d'une arrivee" + At(K.P));
+	}
+	for (const FJail& J : M.Jails)
+	{
+		Check(J.Id > 0 && Crates.insert({ J.Quarter, J.Id }).second, "numero de cellule deja pris");
+		for (const FPassage& P : M.Passages) Check(P.Quarter != J.Quarter || P.Id != J.Id, "numero de cellule deja pris par un passage");
+		Check(Camps.count({ J.Quarter, J.Camp }) == 1, "cellule sans geoliers");
+		const FPt In = ArcOuest::Into(J.Yaw), G{ J.Gate.X - In.X * 110, J.Gate.Y - In.Y * 110 };
+		Check(M.Free(G.X, G.Y, 45), "on ne peut pas se tenir devant la cellule" + At(G));
+		for (const FCaptive& K : J.Captives) { Check(M.Free(K.Out.X, K.Out.Y, 40), std::string("pas de place pour ") + K.Model + " une fois libre" + At(K.Out)); Check(ArcOuest::Gap(M.Houses[J.House], K.P.X, K.P.Y) <= 0, "prisonnier hors du batiment"); }
 	}
 	std::set<std::string> People;
 	for (const FFolk& P : M.Folks)

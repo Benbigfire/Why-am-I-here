@@ -29,7 +29,7 @@ namespace
 	constexpr double OuestBudget = 0.0015; // secondes par image pour construire : au-delà, la suite à l'image d'après
 
 	/** Rien ne voit l'ombre du sol : la dessiner doublait son coût (voir AArcArena::Decor). */
-	bool CastsShadow(const FString& Model) { return Model != TEXT("western_trottoir") && Model != TEXT("western_parquet") && Model != TEXT("western_herbe") && Model != TEXT("desert_rocher_1") && Model != TEXT("western_potager"); }
+	bool CastsShadow(const FString& Model) { return Model != TEXT("western_trottoir") && Model != TEXT("western_parquet") && Model != TEXT("western_herbe") && Model != TEXT("desert_rocher_1") && Model != TEXT("western_potager") && !Model.StartsWith(TEXT("western_tapis_")); }
 
 	constexpr float OuestFlat = 0.035f;       // hauteur d'un bâtiment aplati, en part de la sienne
 	constexpr float OuestFlatTime = 0.22f;   // le temps de s'aplatir ou de se relever

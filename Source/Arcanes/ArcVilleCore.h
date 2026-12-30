@@ -11,7 +11,13 @@ namespace ArcVille
 	using namespace ArcOuest;
 
 	/** Les bandits tiennent le bureau du shérif : il attend dehors, près du puits. */
-	inline void TakenSheriff(FInside& I) { ArcInterieurs::SheriffIn(I); I.Foes(3, -60, 370, 2, 1, 0, 0); }
+	inline void TakenSheriff(FInside& I) 
+	{
+		ArcInterieurs::SheriffIn(I);
+		I.Foes(3, -30, 255, 2, 1, 0, 0);
+		I.Jail(60, 3, -118);
+		I.Captive("sherif_adjoint", -205, -330, 300); I.Captive("citoyen_croquemort", -30, 90, 320);
+	}
 	/** L'attaque de la banque. */
 	inline void RobbedBank(FInside& I) { ArcInterieurs::BankIn(I); I.Foes(4, 250, 210, 2, 0, 1, 0); I.Crate(23, 380, I.Deep - 115, 0); }
 	/** Le saloon : le barman est derrière son comptoir. */

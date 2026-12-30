@@ -114,8 +114,13 @@ namespace ArcOuest
 		{ "western_hotel", 980, 540, 850, 0 }, { "western_saloon", 1180, 520, 800, 0 }, { "western_barbier", 600, 440, 480, -140 }, { "western_banque", 880, 480, 640, 0 }, { "western_maison", 680, 500, 560, 80 },
 		{ "western_ecurie", 940, 600, 700, 0 }, { "western_magasin", 880, 480, 560, 0 }, { "western_pompes", 800, 460, 660, 0 }, { "western_eglise", 700, 600, 700, 0 }, { "western_sherif", 840, 460, 560, 0 },
 		{ "western_distillerie", ArcDistillerie::Half * 2, 574, 925, 0 } }; // la distillerie est déjà à la bonne taille
+	/** Leurs murs, vus de dedans : les papiers et les planches du village. */
+	constexpr const char* WallOf[Buildings] = { "western_mur_saloon", "western_mur_saloon", "western_mur_magasin", "western_mur_banque", "western_mur_magasin", "western_mur_sherif", "western_mur_magasin", "western_mur_pompes", "western_mur_pompes", "western_mur_sherif", "western_mur_sherif" };
+	constexpr const char* WindowOf[Buildings] = { "western_mur_saloon_fenetre", "western_mur_saloon_fenetre", "western_mur_magasin_fenetre", "western_mur_banque_fenetre", "western_mur_magasin_fenetre", "western_mur_sherif_fenetre", "western_mur_magasin_fenetre", "western_mur_pompes_fenetre", "western_mur_pompes_fenetre", "western_mur_sherif_fenetre", "western_mur_sherif_fenetre" };
 	constexpr float BigWide = 1.12f, BigDeep = 1.5f; // agrandis, et surtout plus profonds : on entre vraiment dedans
 	constexpr float WallT = 22.f, WallHigh = 330.f, DoorFree = 240.f; // DoorFree : largeur où passer
+
+	constexpr float JailD = 250.f, JailReach = 200.f; // profondeur d'une cellule ; d'où l'on ouvre sa grille
 
 	struct FPlanner;
 	struct FInside;
@@ -328,6 +333,16 @@ namespace ArcOuest
 		}
 		/** Quelqu'un à qui parler (ArcParole). */
 		void Folk(const char* Id, const char* Model, float U, float D, float Turn = 0) { const FPt A = To(U, D); P.Folk(Id, Model, A.X, A.Y, H().Yaw + Turn); }
+		/** Une cellule contre le mur du fond, large de 6,4 m et profonde de 2,6 m, sa grille au milieu. Id : un numéro de caisse neuf. Camp : les ennemis à
+		    battre avant de pouvoir l'ouvrir. Y mettre du monde avec Captive, juste après. */
+		void Jail(int Id, int Camp, float U)
+		{
+			Put("western_cellule", U, Deep - 28);
+			Bar(U - 318 + JailD / 2, Deep - 28 - JailD / 2, U + 318 - JailD / 2, Deep - 28 - JailD / 2, JailD / 2, 280);
+			P.M.Jails.push_back({ Id, Camp, P.Q, Index, At(H(), U, Deep - 28 - JailD), H().Yaw, H().Z, {} });
+		}
+		/** Quelqu'un dans la dernière cellule posée. U : sa place ; OutU, OutD : où il s'arrête une fois libre. */
+		void Captive(const char* Model, float U, float OutU, float OutD) { P.M.Jails.back().Captives.push_back({ Model, At(H(), U, Deep - 28 - JailD / 2), At(H(), OutU, OutD) }); }
 		/** Une caisse à briser, un groupe d'ennemis : numéros du quartier, gardés par la sauvegarde. */
 		void Crate(int Id, float U, float D, int Kind) { const FPt A = To(U, D); P.Crate(Id, A.X, A.Y, Kind, H().Yaw); }
 		void Foes(int Id, float U, float D, int Revolvers, int Rifles, int Bombers, int Bones) { const FPt A = To(U, D); P.Foes(Id, A.X, A.Y, Revolvers, Rifles, Bombers, Bones); }
@@ -374,7 +389,7 @@ namespace ArcOuest
 			for (int k = 0; k < K; ++k)
 			{
 				const float P = A + (C - A) * (k + 0.5f) / K, Part = (C - A) / K;
-				const char* Name = !bLow && k % 3 == 1 ? "western_mur_fenetre" : "western_mur";
+				const char* Name = !bLow && k % 3 == 1 ? WindowOf[Kind] : WallOf[Kind];
 				if (On == WallBack || On == WallDoor) Piece(Name, P, On == WallBack ? D : 0, On == WallBack ? 0.f : 180.f, Part, bLow ? 0.13f : 1.f);
 				else Piece(Name, On == WallLeft ? -W : W, P, On == WallLeft ? -90.f : 90.f, Part, bLow ? 0.13f : 1.f);
 			}

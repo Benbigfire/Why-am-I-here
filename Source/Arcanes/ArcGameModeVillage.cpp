@@ -33,6 +33,7 @@
 namespace
 {
 	constexpr int32 ToTrain = -1;
+	constexpr int32 CellCoins = 12;
 	const FLinearColor VillageGold(1.f, 0.82f, 0.4f);
 
 	/** Ennemis d'un combat, pour un héros seul ; More : en plus, par héros supplémentaire. */
@@ -65,6 +66,7 @@ void AArcGameMode::GoToVillage()
 	bVillageLevel = false;
 	VillageHold = 0.f;
 	G->VillageDone = 0;
+	G->VillageFree = 0;
 	G->VillageStep = ArcVillage::StepArrive;
 	G->Round = FMath::Max(G->Round, 5); // comme au train : la force des bandits suit la manche où l'on était
 	GoToFloor(ArcMap::VillageFloor);
@@ -360,7 +362,21 @@ void AArcGameMode::EndVillageFight()
 	G->MulticastPillar(DoorSpot(G->Room, true), 90.f, VillageGold);
 	const bool bAll = (G->VillageDone & Needed) == Needed;
 	G->MulticastAnnounce(G->Room == Saloon ? TEXT("Dernier debout au saloon") : G->Room == Sheriff ? TEXT("Le poste est repris") : G->Room == Bank ? TEXT("Le hold-up est fini") : TEXT("Cette fois, ils se reposent"),
-		bAll && G->VillageStep == StepFree ? TEXT("On entend le train au loin : ressortez par la porte") : TEXT("Ramassez le butin, puis ressortez par la porte"), VillageGold);
+		G->Room == Sheriff ? TEXT("Ouvrez les cellules pour libérer les prisonniers") : bAll && G->VillageStep == StepFree ? TEXT("On entend le train au loin : ressortez par la porte") : TEXT("Ramassez le butin, puis ressortez par la porte"), VillageGold);
+}
+
+void AArcGameMode::OpenCell(int32 Cell)
+{
+	using namespace ArcVillage;
+	AArcGameState* G = GS();
+	if (!G || Cell < 0 || Cell >= Cells || (G->VillageFree & (1 << Cell)) != 0) return;
+	G->VillageFree |= uint8(1 << Cell);
+	G->MulticastCue(TEXT("coffre_fort_ouvre"), UArcVillage::CellSpot(Cell) + FVector(0.f, 0.f, 120.f), 0.8f);
+	UArcRelicBag::PayAll(GetWorld(), CellCoins); // ce qu'ils avaient caché dans leurs bottes
+	const bool bAll = G->VillageFree == (1 << Cells) - 1;
+	const bool bTrain = (G->VillageDone & Needed) == Needed && G->VillageStep == StepFree;
+	G->MulticastAnnounce(Cell == 0 ? TEXT("Le shérif est libre") : TEXT("L'adjoint et le mineur sont libres"),
+		!bAll ? TEXT("Il reste une cellule à ouvrir") : bTrain ? TEXT("On entend le train au loin : ressortez par la porte") : TEXT("Ressortez par la porte quand vous voulez"), VillageGold);
 }
 
 void AArcGameMode::SkipVillage()
@@ -376,6 +392,7 @@ void AArcGameMode::SkipVillage()
 	}
 	if (G->Room != Street)
 	{
+		if (G->Room == Sheriff) for (int32 k = 0; k < Cells; ++k) OpenCell(k);
 		CrossVillage(Street);
 		return;
 	}

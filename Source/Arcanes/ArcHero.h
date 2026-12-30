@@ -208,6 +208,8 @@ public:
 	bool KickDynamite();
 	/** Attaque du train : tire le levier de conduite s'il est à portée ; faux sinon. */
 	bool PullTrainLever();
+	/** Devant une cellule du shérif, une fois le poste repris : ouvre sa grille. Vrai si l'appui a servi. */
+	bool TryOpenCell();
 	/** Où irait celle-ci s'il la renvoyait maintenant. */
 	FVector DynamiteGoal() const;
 	int32 XPToNext() const { return 100; } // en pour cent de la salle
@@ -239,6 +241,9 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void ServerPullLever();
+
+	UFUNCTION(Server, Reliable)
+	void ServerOpenCell();
 
 	UFUNCTION(Server, Reliable)
 	void ServerCast(int32 Slot, FVector Aim, AArcCharacterBase* AimTarget);

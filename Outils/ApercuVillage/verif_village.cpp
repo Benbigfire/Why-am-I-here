@@ -44,6 +44,8 @@ static void Json(const FMap& M, FPt H, bool bCalm)
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
 	printf("],\n\"spawns\":["); for (size_t i = 0; i < M.Spawns.size(); ++i) printf("%s[%.0f,%.0f]", i ? "," : "", M.Spawns[i].X, M.Spawns[i].Y);
+	printf("],\n\"milieux\":["); for (int k = 1; k < Rooms; ++k) printf("%s[%.0f,%.0f]", k > 1 ? "," : "", (M.Box[k].X0 + M.Box[k].X1) / 2, (M.Box[k].Y0 + M.Box[k].Y1) / 2);
+	printf("],\n\"grilles\":["); for (int k = 0; k < ArcVillage::Cells; ++k) { const FPt P = ArcVillage::CellSpot(M, k); printf("%s[%.0f,%.0f,%d]", k ? "," : "", P.X, P.Y, bCalm); }
 	printf("],\n\"portes\":["); for (int k = 0; k < 5; ++k) printf("%s[%.0f,%.0f,%.0f]", k ? "," : "", M.Gates[k].P.X, M.Gates[k].P.Y, M.Gates[k].Yaw);
 	const int Room = M.RoomAt(H.X, H.Y);
 	ArcCouchFrame::FAngle View; ArcCouchFrame::FFrame F; const ArcCouchFrame::FPoint Me{ H.X, H.Y, 0 };

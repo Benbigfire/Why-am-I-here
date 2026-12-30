@@ -12,14 +12,15 @@ int main(int C, char** V)
 		for (int i = 0; i < ArcShop::Stands; ++i) { const ArcMap::FPt P = ArcShop::StandAt(i); printf("etal %f %f\n", P.X, P.Y); }
 		return 0;
 	}
-	const double N0 = C > 1 ? atof(V[1]) : 0; const float F = C > 2 ? float(atof(V[2])) : 0.f, W = Bend(N0 * Tile);
-	printf("moi %f %f %f %f %f %f %f %f\n", HalfLong, HalfWide, W, Heading(N0 * Tile), TenderY, LocoY, BendFrom, VaultY);
+	const double N0 = C > 1 ? atof(V[1]) : 0; const float F = C > 2 ? float(atof(V[2])) : 0.f, W = Bend(N0 * Tile + F); // comme UArcTrain::MoveLand
+	printf("moi %f %f %f %f %f %f %f %f\n", HalfLong, HalfWide, W, Heading(N0 * Tile + F), TenderY, LocoY, BendFrom, VaultY);
 	printf("levier %f %f %f %f\n", LeverX, LeverY, LeverZ, VaultX);
 	for (const FCar& K : Train) printf("wagon %s %f %f %f %d %f\n", K.Model, K.Rear, K.Long, K.Top, K.bDeck, AlongCurve(W, K.Rear + K.Long / 2, F, BendFrom));
 	for (const FRise& R : Rises) printf("rampe %s %f %f %f %f %f\n", R.Model, R.X, R.TopY - R.Dir * R.Long / 2, R.Z0, R.Dir, R.TopY);
 	const long long A = (long long)std::floor(N0 + F / Tile + 0.5);
 	for (long long N = A - 4; N < A + 8; ++N) printf("dalle %lld %d %d %d\n", N, Canyon(N), Ledge(N), int(ZoneOf(N)));
 	for (const FLandmark& L : Landmarks) printf("repere %d %s %f %f %f %f %f %f %f %d\n", L.Tile, L.Model, L.Along, L.Away, L.Up, L.Pitch, L.Yaw, L.Roll, L.Scale, L.bOnGround);
+	printf("soleil %f %f %f %f %f %f %f\n", SunSide - SunSlide * Bend(N0 * Tile + F), SunUp, SunSize, KeyYaw, KeyPitch, GlowYaw, GlowPitch);
 	for (int i = 0; i < NumFonds; ++i) printf("fond %s %f %f %f %f %f\n", Fonds[i].Image, Fonds[i].X, Fonds[i].High, Fonds[i].Low, Fonds[i].Long, FondAt(i, N0 * Tile, F));
 	auto Puff = [](const char* K, const FPuff& P) { if (P.Scale > 0.02f) printf("%s %f %f %f %f %f\n", K, P.X, P.Y, P.Z, P.Scale, P.Yaw); };
 	const float Pace = C > 3 ? float(atof(V[3])) : 1.f;

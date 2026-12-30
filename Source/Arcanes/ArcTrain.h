@@ -177,6 +177,11 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Fonds;
+	/** Ce qui monte à bord plus tard, gardé en mémoire tant que le train existe. */
+	TArray<TSharedPtr<struct FStreamableHandle>> Ready;
+	/** Le ciel peint, avec son soleil. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SkyPaint;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> FondPaints;

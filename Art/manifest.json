@@ -1374,8 +1374,8 @@
   },
   {
    "fichier": "decor/desert_avant.glb",
-   "triangles_affiches": 280,
-   "hauteur_totale_m": 0.49,
+   "triangles_affiches": 309,
+   "hauteur_totale_m": 0.46,
    "objets": [
     {
      "nom": "corps",
@@ -1390,7 +1390,7 @@
       0.0,
       0.0
      ],
-     "triangles": 280,
+     "triangles": 309,
      "visible_au_depart": true
     }
    ]

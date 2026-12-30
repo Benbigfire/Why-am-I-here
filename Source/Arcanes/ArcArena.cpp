@@ -524,7 +524,7 @@ void AArcArena::BuildLighting()
 	Moon->SetupAttachment(RootComponent);
 	Moon->SetRelativeRotation(FRotator(-48.f, 35.f, 0.f));
 	Moon->SetAtmosphereSunLight(true);
-	if (Th.Kind == 5) Moon->SetRelativeRotation(FRotator(-31.f, 35.f, 0.f)); // au train, le soleil se couche : ombres longues
+	if (Th.Kind == 5) Moon->SetRelativeRotation(FRotator(ArcTrain::KeyPitch, ArcTrain::KeyYaw, 0.f)); // au train, le soleil se couche : ombres longues
 	if (UArcDeck::IsFast()) Moon->SetDynamicShadowDistanceMovableLight(6500.f); // la salle et sa voisine, pas toute la tour ; ombres plus nettes
 	Moon->SetShadowAmount(0.65f); // l'ombre d'un mur ne doit pas faire un trou noir dans le sol
 
@@ -544,13 +544,14 @@ void AArcArena::BuildLighting()
 		// au train, la brume commence derrière lui : le combat reste net, la vallée se perd dans le soir
 		Fog->SetStartDistance(3200.f);
 		Fog->SetFogMaxOpacity(0.55f);
-		// et le ciel rend un contre-jour violet, sans ombre, donc presque gratuit : c'est lui qui détache les silhouettes
+		Fog->SetFogCutoffDistance(ArcTrain::FogEnd); // la vallée et le ciel sont peints avec leur brume : une deuxième les délaverait
+		// et le soleil couchant, derrière la vallée, dore les silhouettes : un contre-jour sans ombre, donc presque gratuit
 		UDirectionalLightComponent* Back = NewObject<UDirectionalLightComponent>(this);
 		Back->SetMobility(EComponentMobility::Movable);
 		Back->SetupAttachment(RootComponent);
-		Back->SetRelativeRotation(FRotator(-26.f, 135.f, 0.f));
-		Back->SetIntensity(2.f);
-		Back->SetLightColor(FLinearColor(0.28f, 0.32f, 1.f));
+		Back->SetRelativeRotation(FRotator(ArcTrain::GlowPitch, ArcTrain::GlowYaw, 0.f));
+		Back->SetIntensity(2.6f);
+		Back->SetLightColor(FLinearColor(1.f, 0.5f, 0.2f));
 		Back->SetCastShadows(false);
 		Back->SetAtmosphereSunLight(false);
 		Back->ForwardShadingPriority = -1; // le soleil garde la première place
@@ -952,7 +953,7 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R.Stone = FLinearColor(0.3f, 0.2f, 0.12f); R.Wall = FLinearColor(0.12f, 0.07f, 0.05f);
 		R.Moss = FLinearColor(0.3f, 0.2f, 0.12f); R.Wood = FLinearColor(0.32f, 0.2f, 0.1f);
 		R.Bone = FLinearColor(0.85f, 0.75f, 0.6f);
-		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.62f, 0.32f); R.Sky = FLinearColor(0.52f, 0.46f, 0.95f);
+		R.Flame = FLinearColor(1.f, 0.6f, 0.25f); R.Moon = FLinearColor(1.f, 0.69f, 0.38f); R.Sky = FLinearColor(0.64f, 0.54f, 1.f);
 		R.Fog = FLinearColor(0.46f, 0.2f, 0.24f);
 		R.FogDensity = 0.022f; R.MoonIntensity = 7.2f;
 		return R;

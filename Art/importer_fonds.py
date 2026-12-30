@@ -1,16 +1,20 @@
-# La vallée derrière le train : quatre images qui se répètent, et une matière plate, sans éclairage, qui les fait défiler.
+# La vallée derrière le train : cinq images qui se répètent, une matière plate, sans éclairage, qui les fait défiler, et le ciel avec son gros soleil.
 # Usage : UnrealEditor-Cmd.exe Arcanes.uproject -run=pythonscript -script="<chemin>/Art/importer_fonds.py" -nullrhi
-# Résultat : /Game/Arc/Fonds/M_Fond et T_Fond_*. Les images viennent de Art/source/fond.py ; ArcTrain::Fonds (ArcTrainCore.h) dit où elles sont et à quelle vitesse elles passent.
+# Résultat : /Game/Arc/Fonds/M_Fond, M_Ciel et T_Fond_*. Les couleurs du ciel : Art/source/ciel.py. Les images viennent de Art/source/fond.py ; ArcTrain::Fonds (ArcTrainCore.h) dit où elles sont et à quelle vitesse elles passent.
 import os
+import sys
 
 import unreal
 
 ART = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Art")
+sys.path.insert(0, os.path.join(ART, "source"))
+import ciel  # noqa: E402
+
 RACINE = "/Game/Arc/Fonds"
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
-NOMS = ("loin", "mesas", "vallee", "pres")
+NOMS = ("nuages", "loin", "mesas", "vallee", "pres")
 
 
 def image(nom):
@@ -84,10 +88,46 @@ def matiere(tex):
     EAL.save_loaded_asset(mat)
 
 
+def matiere_ciel():
+    """Le ciel se calcule d'après la direction du regard : il est à l'infini, donc le soleil ne bouge pas quand on marche sur le train."""
+    chemin = RACINE + "/M_Ciel"
+    if EAL.does_asset_exist(chemin):
+        mat = EAL.load_asset(chemin)
+        MEL.delete_all_material_expressions(mat)
+    else:
+        mat = OUTILS.create_asset("M_Ciel", RACINE, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    c = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -400, 0)
+    c.set_editor_property("code", ciel.hlsl())
+    c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    liste = []
+    for e in ("P", "C", "Soleil"):
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", e)
+        liste.append(i)
+    c.set_editor_property("inputs", liste)
+    for k, (e, classe) in enumerate((("P", unreal.MaterialExpressionWorldPosition), ("C", unreal.MaterialExpressionCameraPositionWS))):
+        n = MEL.create_material_expression(mat, classe, -1000, 150 * k)
+        t = MEL.create_material_expression(mat, unreal.MaterialExpressionTruncateLWC, -750, 150 * k)
+        if not (MEL.connect_material_expressions(n, "", t, "") and MEL.connect_material_expressions(t, "", c, e)):
+            raise RuntimeError("M_Ciel : liaison " + e)
+    s = MEL.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -750, 300)
+    s.set_editor_property("parameter_name", "Soleil")
+    s.set_editor_property("default_value", unreal.LinearColor(13.0, -1.7, 2.1, 0.0))
+    if not MEL.connect_material_expressions(s, "", c, "Soleil"):
+        raise RuntimeError("M_Ciel : liaison Soleil")
+    if not MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError("M_Ciel : sortie")
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+
+
 try:
     images = [image(n) for n in NOMS]
     matiere(images[0])
-    unreal.log("ARC FONDS M_Fond pret")
+    matiere_ciel()
+    unreal.log("ARC FONDS M_Fond et M_Ciel prets")
 except Exception as ex:
     unreal.log_error("ARC FONDS import echoue : %s" % ex)
     raise

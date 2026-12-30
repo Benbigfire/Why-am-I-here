@@ -224,7 +224,7 @@ namespace ArcTrain
 		return K * K * (3.f - 2.f * K);
 	}
 	// La vue à bord : plus rasante que dans la tour, pour voir l'horizon. Edge : où est le bas du train à l'image (0 milieu, 1 bord)
-	constexpr float ViewPitch = 18.f, ViewBridge = 18.f, ViewEdge = 0.8f, ViewEdgeBridge = 0.55f;
+	constexpr float ViewPitch = 16.f, ViewBridge = 16.f, ViewEdge = 0.8f, ViewEdgeBridge = 0.55f;
 	constexpr float ViewHoof = 0.66f; // quand on galope devant le train : où sont les sabots
 	constexpr float ViewTight = 0.66f, ViewShare = 0.5f; // comme CloseDist et Closer (ArcCouchFrame.h)
 	// Les wagons où l'on marche restent droits : la voie se courbe devant et derrière eux, la locomotive la suit, et le lointain
@@ -238,13 +238,18 @@ namespace ArcTrain
 		Y -= V * Lag;
 	}
 
-	// ----- L'arrière-plan : la vallée au pied du plateau. Quatre images superposées qui se répètent (Art/source/fond.py), plates, sans éclairage à calculer -----
+	// ----- L'arrière-plan : la vallée au pied du plateau. Cinq images superposées qui se répètent (Art/source/fond.py), plates, sans éclairage à calculer -----
 	/** X : où elle est ; High, Low, Long : son haut, son bas et sa longueur avant répétition ; Rate : la part de la vitesse du train à laquelle elle défile. */
 	struct FFond { const char* Image; float X, High, Low, Long, Rate; };
-	constexpr float RimSize = 2.2f * Size, RimZ = RailZ - 24.f * 100.f * RimSize; // l'anneau du ciel, assez loin pour que les montagnes passent devant
-	constexpr int NumFonds = 4;
-	constexpr FFond Fonds[NumFonds] = { { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f }, { "T_Fond_mesas", 13500.f, 500.f, -4300.f, 48000.f, 0.07f },
+	constexpr float RimSize = 5.f * Size, RimZ = RailZ - 24.f * 100.f * RimSize; // l'anneau du ciel, assez loin pour que les montagnes passent devant
+	constexpr int NumFonds = 5;
+	constexpr FFond Fonds[NumFonds] = { { "T_Fond_nuages", 40000.f, 8900.f, -5600.f, 116000.f, 0.006f }, { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f }, { "T_Fond_mesas", 13500.f, 500.f, -4300.f, 48000.f, 0.07f },
 		{ "T_Fond_vallee", 9500.f, 600.f, -3800.f, 36000.f, 0.26f }, { "T_Fond_pres", 5400.f, 500.f, -4200.f, 23000.f, 0.7f } };
+	// Le gros soleil couchant, peint dans le ciel (M_Ciel) : où il est à l'image, en degrés (à droite de l'axe de la vue, au-dessus de l'horizon), et son rayon.
+	// Il se couche derrière les montagnes : plus bas que l'horizon, parce que le train longe un plateau. FogEnd : au-delà, plus de brume, les images ont déjà la leur.
+	constexpr float SunSide = 13.f, SunUp = -1.7f, SunSize = 2.1f, SunSlide = 5.f, FogEnd = 7000.f;
+	// La lumière du train vient du même côté que ce soleil : Key éclaire de face et à droite, Glow vient de derrière et dore les silhouettes, sans ombre
+	constexpr float KeyYaw = -35.f, KeyPitch = -31.f, GlowYaw = -152.f, GlowPitch = -24.f;
 	/** Où en est cette image, en longueurs d'image, de 0 à 1. Elle recule avec le train, suit en partie le regard, et tourne un peu avec la voie. */
 	inline float FondAt(int I, double Dist, float Focus)
 	{

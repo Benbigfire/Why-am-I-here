@@ -96,7 +96,13 @@ namespace ArcCarte
 		for (const ArcMap::FNote& N : M.Notes) if (N.bSecret && !std::strcmp(N.Id, Id)) return true;
 		return false;
 	}
-	bool Contains(const std::vector<std::string>& L, const std::string& S) { return std::find(L.begin(), L.end(), S) != L.end(); }
+	/** Sans regarder les majuscules : un nom relu de la sauvegarde est passé par un FName, qui les perd dans le jeu empaqueté. */
+	static bool Same(const std::string& A, const std::string& B)
+	{
+		auto Low = [](char C) { return C >= 'A' && C <= 'Z' ? char(C + 32) : C; };
+		return A.size() == B.size() && std::equal(A.begin(), A.end(), B.begin(), [&](char X, char Y) { return Low(X) == Low(Y); });
+	}
+	bool Contains(const std::vector<std::string>& L, const std::string& S) { return std::any_of(L.begin(), L.end(), [&](const std::string& E) { return Same(E, S); }); }
 
 	std::vector<FMark> Marks(const FMap& M)
 	{

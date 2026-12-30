@@ -1,4 +1,5 @@
 #include "ArcTrain.h"
+#include "Arcanes.h"
 #include "ArcCharacterBase.h"
 #include "ArcDeck.h"
 #include "ArcEncre.h"

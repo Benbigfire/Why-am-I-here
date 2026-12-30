@@ -114,5 +114,7 @@ private:
 	float Level = -1.f;       // dernier volume demandé
 	double NextMusic = 0.0;   // en temps réel
 	float NextWhisper = 12.f;
+	double ColorsAt = 0.0;    // entremonde : l'heure du début de « couleurs », pour savoir où il en est
+	bool bFalling = false;
 	TSharedPtr<struct FStreamableHandle> Loaded; // garde les sons en mémoire
 };

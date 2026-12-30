@@ -69,7 +69,7 @@ for f in fichiers:
     if not son:
         unreal.log_error("ARCMUS musique refusee : " + f)
         continue
-    son.set_editor_property("looping", nom.startswith("MUS_etage"))
+    son.set_editor_property("looping", nom.startswith("MUS_etage") or nom in ("MUS_entre_spirale", "MUS_entre_nuit", "MUS_entre_page"))
     EAL.save_loaded_asset(son)
     total += 1
 unreal.log("ARCMUS %d musiques importees" % total)

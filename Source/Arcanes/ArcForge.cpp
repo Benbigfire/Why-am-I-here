@@ -50,6 +50,7 @@ namespace
 			else if (i > 0 && (P.K < Boudin || P.K > Croissant)) return false;
 			if (!FMath::IsFinite(P.X) || !FMath::IsFinite(P.Y) || !FMath::IsFinite(P.R)) return false;
 			P.T = FMath::Min<uint8>(P.T, 2);
+			P.Thin = FMath::IsFinite(P.Thin) ? FMath::Clamp(P.Thin, ThinMost, 1.0) : 1.0;
 			P.C = FMath::Min<uint8>(P.C, NumClay - 1);
 			P.X = FMath::Clamp(P.X, -12.0, 12.0);
 			P.Y = FMath::Clamp(P.Y, -12.0, 20.0);
@@ -158,7 +159,7 @@ void UArcForge::StoreTo(FArcSavedRun& Run) const
 			FArcForgedPiece& S = F.Pieces.AddDefaulted_GetRef();
 			S.Kind = P.K; S.Size = P.T; S.Color = P.C;
 			S.X = float(P.X); S.Y = float(P.Y); S.R = float(P.R);
-			S.bFull = P.bFull;
+			S.bFull = P.bFull; S.Thin = float(P.Thin);
 			for (const std::array<double, 2>& V : P.Pts) S.Points.Add(FVector2f(float(V[0]), float(V[1])));
 		}
 	}
@@ -179,7 +180,7 @@ void UArcForge::RestoreFrom(const FArcSavedRun& Run)
 			ArcTable::FPiece P;
 			P.K = S.Kind; P.T = S.Size; P.C = S.Color;
 			P.X = S.X; P.Y = S.Y; P.R = S.R;
-			P.bFull = S.bFull;
+			P.bFull = S.bFull; P.Thin = S.Thin;
 			for (const FVector2f& V : S.Points) P.Pts.push_back({ double(V.X), double(V.Y) });
 			W.Ps.push_back(P);
 		}

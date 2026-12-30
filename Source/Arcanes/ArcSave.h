@@ -54,6 +54,8 @@ struct FArcForgedPiece
 	/** Un trait dessiné : ses points autour de (X, Y), et s'il est rempli. Vides pour un morceau d'avant. */
 	UPROPERTY() TArray<FVector2f> Points;
 	UPROPERTY() bool bFull = false;
+	/** Une forme étalée avec peu de pâte ; 1 : toute sa pâte. */
+	UPROPERTY() float Thin = 1.f;
 };
 
 USTRUCT()

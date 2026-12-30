@@ -21,12 +21,22 @@ namespace ArcEntremonde
 	/** Dans l'entremonde lui-même ; avant, on est encore dans la tour, après, déjà dans le désert. */
 	inline bool Inside(EStep S) { return S > EStep::Aspire && S < EStep::Fall; }
 
+	// ------------------------------------------------------------------ la musique (Art/musique/source/entremonde.py)
+	/** Le morceau de chaque moment, MUS_entre_<nom>. Spirale, nuit et page bouclent et se fondent n'importe quand ; « couleurs » ne boucle pas. */
+	enum class EMusic { Spiral, Night, Page, Colors };
+	inline EMusic Music(EStep S) { return S <= EStep::Waves ? EMusic::Spiral : S <= EStep::Rise ? EMusic::Night : S <= EStep::Table ? EMusic::Page : EMusic::Colors; }
+	constexpr float MusicFirstColor = 4;	// dans « couleurs », en secondes : la première couleur (puis une toutes les 1,5 s)
+	constexpr float MusicBoom = 16;		// le boum doux, quand il se pose dans le désert
+	constexpr float LandAt = 1.45f;		// dans la chute : il touche le sol
+
 	/** Durée en secondes ; 0 : le moment finit quand le joueur a fait ce qu'il faut. */
 	inline float Length(EStep S)
 	{
 		static const float L[] = { 6.f, 11.f, 4.f, 12.f, 3.f, 17.f, 2.6f, 0.f, 0.f, 6.f, 2.4f, 0.f };
 		return L[int(S)];
 	}
+	/** Où en est « couleurs » à ce moment, pour que le boum tombe pile quand il se pose, quelles que soient les durées. */
+	inline float MusicAt(EStep S, float T) { return std::max(0.f, MusicBoom - LandAt + T - (S == EStep::Fall ? 0.f : Length(EStep::Lift))); }
 	constexpr float WalkEnough = 900;	// distance parcourue, en cm, qui suffit à finir la première promenade
 	constexpr int PickCount = 5;		// boules à ramasser : autant que la table en accepte
 	constexpr float PickReach = 95;
@@ -141,9 +151,9 @@ namespace ArcEntremonde
 		}
 		case EStep::Fall:
 		{
-			const float K = Sat(T / 1.45f);
-			P.Off = { -260 * (1 - K), 0, 1500 * (1 - K * K) }; P.Pitch = -70 * (1 - Smooth(1.0f, 1.45f, T)); P.Yaw = 360 * K;
-			P.Lying = T < 1.45f ? 0 : 0.85f * (1 - Smooth(1.75f, 2.35f, T));
+			const float K = Sat(T / LandAt);
+			P.Off = { -260 * (1 - K), 0, 1500 * (1 - K * K) }; P.Pitch = -70 * (1 - Smooth(1.0f, LandAt, T)); P.Yaw = 360 * K;
+			P.Lying = T < LandAt ? 0 : 0.85f * (1 - Smooth(1.75f, 2.35f, T));
 			break;
 		}
 		default: break;
@@ -200,7 +210,7 @@ namespace ArcEntremonde
 		default: V = GameView();
 		}
 		// secousses : le sol tremble à l'aspiration, puis à l'arrivée
-		const float Shake = Q * (S == EStep::Aspire ? 7 * Smooth(0.2f, 1.4f, T) * (1 - Smooth(4.5f, 6, T)) : S == EStep::Fall && T > 1.45f ? 26 * std::exp(-(T - 1.45f) * 6) : S == EStep::Lift ? 6 * Smooth(0.2f, 1.5f, T) : 0);
+		const float Shake = Q * (S == EStep::Aspire ? 7 * Smooth(0.2f, 1.4f, T) * (1 - Smooth(4.5f, 6, T)) : S == EStep::Fall && T > LandAt ? 26 * std::exp(-(T - LandAt) * 6) : S == EStep::Lift ? 6 * Smooth(0.2f, 1.5f, T) : 0);
 		V.Eye = V.Eye + FVec{ 0, std::sin(T * 41) * Shake, std::sin(T * 53 + 1) * Shake };
 		return V;
 	}

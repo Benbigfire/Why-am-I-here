@@ -314,11 +314,11 @@ def cactus(v=0):
     return r
 def bruit(p,n=3): from mathutils import noise; return sum(noise.noise(Vector(p)*2**i)/2**i for i in range(n))
 def butte(v=0,k=1.,teinte=None):
-    """Roche en couches de pâte empilées, creusées par le vent. k=1 : 10 m de haut environ"""
-    r=base('butte'); b=r.body; q=random.Random(40+v); H_=[10,7,13][v]; W=[(5.5,4.2),(7.5,5.),(3.2,3.)][v]; cs=teinte or TERRE; z=-.6; N=72; i=0
+    """Roche en couches de pâte empilées, creusées par le vent. k=1 : 10 m de haut environ ; v de 3 à 5 : les grosses mesas du désert"""
+    r=base('butte'); b=r.body; q=random.Random(40+v); H_=[10,7,13,17,13,21][v]; W=[(5.5,4.2),(7.5,5.),(3.2,3.),(21.,11.),(29.,13.),(12.,9.)][v]; G=1. if v<3 else 2.2; cs=teinte or TERRE; z=-.6; N=72; i=0
     while z<H_:
-        u=max(0,z/H_); h=q.uniform(.55,1.5)*(1.25 if u<.2 else 1.); talus=1+.75*max(0,.32-u)/.32; dur=q.uniform(-.09,.07); rr=(talus*(1-.12*u)+dur)
-        if z+h>=H_: rr*=1.07 if v!=2 else 1.5; h=q.uniform(.9,1.3) # chapeau de roche dure
+        u=max(0,z/H_); h=G*q.uniform(.55,1.5)*(1.25 if u<.2 else 1.); talus=1+.75*max(0,.32-u)/.32; dur=q.uniform(-.09,.07); rr=(talus*(1-.12*u)+dur)
+        if z+h>=H_: rr*=1.07 if v!=2 else 1.5; h=G*q.uniform(.9,1.3) # chapeau de roche dure
         V=[];F=[]; prof=[(0,.93),(.12,.985),(.5,1.),(.86,.985),(1,.92)]; dx,dy=q.uniform(-.12,.12),q.uniform(-.12,.12)
         for t,s in prof:
             for j in range(N):
@@ -326,8 +326,21 @@ def butte(v=0,k=1.,teinte=None):
         for m in range(len(prof)-1):
             for j in range(N): p=m*N+j; o=m*N+(j+1)%N; F.append((p,o,o+N,p+N))
         F.append(tuple(range(4*N,5*N))); link(mesh(V,F),mat(cs[(i*2+v)%len(cs)] if i%3 else cs[(i+1)%len(cs)],.95,scale=.55,bump=.5),b,wob=.06); z+=h; i+=1
-    for j in range(16): a=2*pi*j/16+q.uniform(-.2,.2); s=q.uniform(.35,1.15); d=1.75*(1+.25*bruit((cos(a)*1.1+v*7,sin(a)*1.1,0))); sph((W[0]*d*cos(a),W[1]*d*sin(a),s*.1-.2),(s*1.2,s,s*.8),mat(cs[j%len(cs)],.95,scale=1.),b,seg=12,wob=.22,rot=(0,0,q.uniform(0,180)))
+    for j in range(16): a=2*pi*j/16+q.uniform(-.2,.2); s=G*q.uniform(.35,1.15); d=1.75*(1+.25*bruit((cos(a)*1.1+v*7,sin(a)*1.1,0))); sph((W[0]*d*cos(a),W[1]*d*sin(a),s*.1-.2),(s*1.2,s,s*.8),mat(cs[j%len(cs)],.95,scale=1.),b,seg=12,wob=.22,rot=(0,0,q.uniform(0,180)))
     r.root.scale=(k,)*3; return r
+def colline(v=0):
+    """Grosse dune ronde, de la couleur de desert_sol ; ses bords passent sous la terre"""
+    r=base('colline'); R_=[(30.,20.,6.),(40.,24.,8.5),(22.,18.,4.5)][v]; N=40; M=9; V=[(0,0,(R_[2]+1.6)*(1+.4*bruit((v*5,0,1)))-1.6)]; F=[]
+    for m in range(1,M+1):
+        t=m/M
+        for j in range(N):
+            a=2*pi*j/N; c,d=cos(a),sin(a); e=1+.3*bruit((c*1.2+v*9,d*1.2,3)); V.append((R_[0]*t*e*c,R_[1]*t*e*d,(R_[2]+1.6)*(.5+.5*cos(pi*t**1.5))*(1+.4*bruit((c*t*1.3+v*5,d*t*1.3,1)))-1.6))
+    for j in range(N): F.append((0,1+j,1+(j+1)%N))
+    for m in range(M-1):
+        for j in range(N): p=1+m*N+j; o=1+m*N+(j+1)%N; F.append((p,p+N,o+N,o))
+    o=link(mesh(V,F),mat('#8a4a32',.95,scale=1.2),r.body); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT'); A,B_,D_=[lin(c) for c in(*SABLE,'#96513a')]
+    for i,(x,y,z) in enumerate(V): g=.5+.5*sin(z*.7+3*bruit((x*.06,y*.06,v))+x*.1); t=max(0.,sin(x*.33-y*.5+z))**3; at.data[i].color=(*[(A[k]*(1-g)+B_[k]*g)*(1-t*.5)+D_[k]*t*.5 for k in range(3)],0.)
+    return r
 def rocher(v=0):
     r=base('rocher'); b=r.body; q=random.Random(60+v)
     for i in range([1,3,4][v]): s=[.45,.7,1.1][v]*q.uniform(.6,1.); a=i*2.2; box((a and s*1.1*cos(a),a and s*1.*sin(a),s*.3),(s*1.7,s*1.4,s*1.25),mat(q.choice(TERRE[:4]),.95,scale=1.5,bump=.4),b,rot=(q.uniform(-14,14),q.uniform(-14,14),q.uniform(0,90)),bevel=s*.2,wob=.16,taper=.75,sub=1)
@@ -860,6 +873,7 @@ def carcasse():
 
 OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'train_wagon_plat':(wagon_plat,8000),'train_voiture':(voiture,13000),'train_echelle':(echelle,700),'train_coffre_fort':(coffre_fort,3000),'train_banquette':(banquette,1600),'train_dynamite':(dynamite,1800),'train_sacs_or':(sacs_or,2000),'train_voie':(voie,1600),
  'desert_cactus_1':(lambda:cactus(0),2600),'desert_cactus_2':(lambda:cactus(1),2200),'desert_cactus_3':(lambda:cactus(2),1800),'desert_butte_1':(lambda:butte(0),3500),'desert_butte_2':(lambda:butte(1),3500),'desert_butte_3':(lambda:butte(2),3500),'desert_rocher_1':(lambda:rocher(0),300),'desert_rocher_2':(lambda:rocher(1),700),'desert_rocher_3':(lambda:rocher(2),900),
+ 'desert_mesa_1':(lambda:butte(3),4200),'desert_mesa_2':(lambda:butte(4),4200),'desert_mesa_3':(lambda:butte(5),3800),'desert_colline_1':(lambda:colline(0),700),'desert_colline_2':(lambda:colline(1),700),'desert_colline_3':(lambda:colline(2),700),
  'train_panneau_1':(lambda:panneau(0),3200),'train_panneau_2':(lambda:panneau(1),2200),
  'train_voiture_fermee':(voiture_fermee,9500),'train_rampe':(rampe,5200),'train_passerelle':(passerelle,300),'train_pont':(pont,2600),'desert_canyon_1':(lambda:canyon(0),6000),'desert_canyon_2':(lambda:canyon(1),6000),'desert_canyon_3':(lambda:canyon(2),6000),'desert_canyon_4':(lambda:canyon(3),6000),'desert_canyon_5':(lambda:canyon(4),6000),'train_rampe_2':(lambda:rampe(290/130,215/130,False),1900),'train_rampe_3':(lambda:rampe(215/130,165/130,False),1500),'train_rampe_4':(lambda:rampe(180/130,1.,False),1500),'train_rampe_5':(lambda:rampe(2.5,250/130,False),1900),
  'train_citerne':(citerne,12500),'train_wagon_foin':(wagon_foin,8500),'train_wagon_prison':(wagon_prison,9500),
@@ -879,5 +893,5 @@ if __name__=='__main__':
     for n,(f,bud) in OBJETS.items():
         if len(sys.argv)>1 and n not in sys.argv[1].split(','): continue
         FINI.clear() # les noms d'objets resservent d'un modèle à l'autre
-        X.gather=(lambda o,dg,p,sc: (tenues.assemble(X,o,dg,p,sc),[])) if n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else fondre; X.MARBRURE=.12 if n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else 1.; X.TACHE=1.2 if 'butte' in n or n.startswith(('desert_sol','desert_can','desert_cor','desert_avant','desert_ciel')) else 3.
+        X.gather=(lambda o,dg,p,sc: (tenues.assemble(X,o,dg,p,sc),[])) if n.startswith(('desert_sol','desert_colline','desert_can','desert_cor','desert_avant','desert_ciel')) else fondre; X.MARBRURE=.12 if n.startswith(('desert_sol','desert_colline','desert_can','desert_cor','desert_avant','desert_ciel')) else 1.; X.TACHE=1.2 if 'butte' in n or n.startswith(('desert_sol','desert_colline','desert_can','desert_cor','desert_avant','desert_ciel')) else 3.
         e=X.export(n,tourne(f) if n.startswith(('train_rampe','train_galerie','train_wagon','gare_','desert_canyon','desert_corniche','desert_avant','train_pont')) or n in('train_citerne','train_wagon_foin','train_wagon_prison','train_locomotive','train_tender','train_wagon_plat','train_voiture','train_voie','train_panneau_1','train_panneau_2','train_rampe','train_passerelle','desert_sol','train_voiture_fermee') else f,None,bud,'decor'); json.dump(e,open(f'/home/user/art/man_z_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],len(e['objets']),flush=True)

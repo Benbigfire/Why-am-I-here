@@ -130,6 +130,10 @@ private:
 	void StreamOuest(const FVector& At, bool bAll);
 	/** Retient les caisses qui viennent d'être brisées. */
 	void NoteCrates();
+	/** Restes et tas de pâte (ArcGameModePate.cpp). Left : ce qui peut encore apparaître à cette image. */
+	void StreamPate(const FVector& At, int32& Left);
+	void NotePate();
+	void ClearPate();
 	void CampCleared(const ArcMap::FCamp& Camp);
 	struct FArcWestCamp;
 	/** Le suivant de ce camp apparaît. */
@@ -194,6 +198,7 @@ private:
 	};
 	TArray<FArcWestCamp> WestCamps;
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
+	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestClay; // restes de pâte, par leur place dans ArcPate::Restes (ArcGameModePate.cpp)
 	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour
 	TMap<int32, TWeakObjectPtr<class AArcHabitant>> WestFolks; // par leur place dans FMap::Folks

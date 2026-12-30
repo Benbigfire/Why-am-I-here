@@ -109,6 +109,9 @@ private:
 	/** « Parler » à côté d'un habitant, et sa bulle quand il parle. ArcHUDParole.cpp. */
 	void DrawTalk(const AArcHero* H);
 	bool bTalkBelow = false; // la bulle est sous les pieds de celui qui parle
+	/** Le sac de pâte, en bas à gauche, et « Construire » au-dessus d'un tas. ArcHUDSac.cpp. */
+	void DrawBag(const AArcHero* H);
+	void DrawBuild(const AArcHero* H);
 	/** Dynamite à renvoyer : la touche, et où elle ira. Coups reçus par le coffre-fort. ArcHUDDynamite.cpp. */
 	void DrawDynamites(const TArray<AArcHero*>& Heroes);
 	struct FLootTag { TWeakObjectPtr<const AActor> Item; int32 Side = -1; FVector2D Shift = FVector2D::ZeroVector; float Fade = 1.f; }; // Shift : écart avec la place « au-dessus »

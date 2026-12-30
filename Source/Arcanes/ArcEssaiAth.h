@@ -44,6 +44,7 @@ private:
 	void West(AArcPlayerController* PC, AArcHero* H);
 	/** Parler aux habitants (-ArcEssaiAth=paroles), dans ArcEssaiParole.cpp : bulles, mémoire, reprise. */
 	void Talks(AArcPlayerController* PC, AArcHero* H);
+	void Clay(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();

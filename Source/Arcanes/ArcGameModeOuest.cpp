@@ -163,6 +163,8 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 	}
 
+	StreamPate(At, Left);
+
 	// ----- Les gens à qui parler -----
 	for (int32 i = 0; i < int32(M.Folks.size()); ++i)
 	{
@@ -292,6 +294,7 @@ void AArcGameMode::ClearOuest()
 	NoteCrates(); // la dernière brisée aussi
 	for (const TPair<int32, TWeakObjectPtr<AArcCasse>>& C : WestCrates) if (C.Value.IsValid()) C.Value->Destroy();
 	WestCrates.Reset();
+	ClearPate();
 	for (const TPair<int32, TWeakObjectPtr<AArcHabitant>>& F : WestFolks) if (F.Value.IsValid()) F.Value->Destroy();
 	WestFolks.Reset();
 	ForgetCamps();

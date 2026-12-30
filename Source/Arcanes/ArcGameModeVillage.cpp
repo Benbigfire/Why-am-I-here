@@ -112,12 +112,13 @@ void AArcGameMode::GoToVillage()
 	Vault = AArcCoffreFort::Spawn(W, FVector(M.Vault.P.X, M.Vault.P.Y, 0.f), M.Vault.Yaw);
 	FillVillage();
 	ArriveAt = Arc::Now(this) + 0.7; // le temps que l'image arrive
-	G->VillageFlee = ArriveAt;
+	G->VillageFlee = 0.0;
 }
 
 void AArcGameMode::StartVillageArrival()
 {
 	ArriveAt = 0.0;
+	if (AArcGameState* G = GS()) G->VillageFlee = Arc::Now(this);
 	TWeakObjectPtr<AArcGameMode> Me(this);
 	const auto Ready = [Me](bool bSkipped)
 	{

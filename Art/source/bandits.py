@@ -123,10 +123,12 @@ def bras_(r,cote,ep,main):
     e=empty('bras',r.body,ep); r[cote]=e; d=Vector(main)-Vector(ep); s=1 if ep[0]>0 else -1; m=c('manteau',.9)
     mid=d*.5+Vector((s*.07,.03,-.07)); q=d-(d-mid).normalized()*.05
     tube([(0,0,0),tuple(mid),tuple(q)],[.098,.088,.10],m,e,wob=.018)
+    sph((-s*.012,0,-.004),(.118,.112,.114),m,e,seg=20)   # l'épaule : une boule autour du pivot, le bras reste collé au corps dans tous les gestes
     k=empty('m',e,tuple(d)); k.rotation_euler=(d-mid).to_track_quat('Z','Y').to_euler(); torus((0,0,-.045),.082,.03,c('ombre'),k,wob=.006)
     h=empty('main',e,tuple(d)); sph((0,0,0),(.09,.095,.088),cuir(),h,wob=.012)
     sph((-s*.07,-.03,.045),(.032,.045,.034),cuir(),h,seg=12)
     for i in range(3): sph((s*.03,-.07,.05-.045*i),(.058,.04,.027),cuir(),h,seg=12)
+    for o in h.children: o['franc']=True
     r['main_'+cote]=h; return h
 def bandit(loc=(0,0,0),yaw=0,scale=1.,variante='revolver',pose=None,tir=False,vent=0.):
     if pose is None: pose='repos'

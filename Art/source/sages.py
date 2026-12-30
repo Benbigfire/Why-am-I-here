@@ -1,4 +1,4 @@
-"""Le sage caché (quête secondaire) : trois personnages proposés à Benjamin, le visage de pierre, les socles et leurs trois objets.
+"""Le sage caché (quête secondaire) : le plant demandé par Benjamin, et les trois personnages qu'il a refusés, le visage de pierre, les socles et leurs trois objets.
 Style « BD avec empreintes » : une couleur unie par morceau, bords ronds. PROPOSITIONS : seul le personnage choisi restera.
    python sages.py [nom,nom]      exporte (ARC_ART : dossier de sortie)"""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
@@ -100,6 +100,75 @@ def sage_taupe(**k):
         e=empty(n_,b,(s*.27,-.02,.50)); r[n_]=e; tube([(0,0,0),(s*.13,-.12,-.05),(s*.17,-.30,-.13)],[.10,.10,.09],P,e); sph((s*.18,-.37,-.155),(.135,.12,.075),N_,e)
         for i in range(4): sph((s*.18+(i-1.5)*.068,-.47,-.175),(.034,.065,.034),uni(LAINE),e,seg=10)
     return r
+FEUILLE='#4f8f4a'; FEUILLE2='#3a7040'; TETE='#7fae5a'; ROUX='#d9843a'
+def feuille(p,L=.5,n=7,loc=(0,0,0),rot_=(0,0,0),c=FEUILLE,ouv=128):
+    """une grande feuille en éventail, dressée vers +Z, face vers -Y : n doigts dentelés, celui du milieu le plus long, chacun sa nervure"""
+    e=empty('feuille',p,loc,rot_)
+    for i in range(n):
+        k=i-(n-1)/2; q=abs(k)/((n-1)/2); l=L*(1-.52*q**1.5); w=l*.135; f=empty('doigt',e,(0,.012*abs(k),0),(6*abs(k),k*ouv/(n-1)*1.0,0)); D_=5
+        bordd=[(w*.16,0)]
+        for j in range(D_): z=(.16+.70*j/D_)*l; g=w*sin(pi*min(1,.22+.66*(j+.5)/D_))**.8; bordd+=[(g*1.16,z+l*.105),(g*.80,z+l*.115)]
+        pts=bordd+[(0,l)]+[(-x,z) for x,z in reversed(bordd)]; poly(pts,.026,uni(c if i%2 else FEUILLE2 if c==FEUILLE else c),f,bevel=.008)
+        tube([(0,-.016,0),(0,-.018,l*.55),(0,-.014,l*.86)],[.011,.009,.003],uni('#a9c982'),f,res=1)
+    return e
+def grimace(r,h,S,k,peau,poil,encre_,langue):
+    """un sourire d'une oreille à l'autre, la langue sortie, les yeux plissés par les joues ; « content » : les yeux fermés"""
+    from faces import disc,oval,line,brow
+    p=empty('visage_'+k,h); r['visage_'+k]=p; q=lambda x,z,o=0.: (x,surf(S,x,z,o),z)
+    W=.232; haut=lambda x:.135+.055*(x/W)**2; bas=lambda x:.19-.225*(1-(x/W)**2)**.62
+    n=14; X=[W*(-1+2*i/n) for i in range(n+1)]; disc(S,[(x,haut(x)) for x in X]+[(x,bas(x)) for x in reversed(X[1:-1])],uni('#4a1f2a'),p,off=.004,bulge=.004)
+    for i in range(6): x=(i-2.5)*.062; box(q(x,haut(x)-.017,.016),(.056,.02,.036),uni(LAINE,.4),p,bevel=.008)
+    # la langue : large, bombée, elle passe par-dessus la lèvre du bas
+    sph((0,surf(S,0,.05)-.035,.035),(.178,.062,.088),langue,p,seg=22,rot=(-16,0,0)); sph((0,surf(S,0,.0)-.065,-.030),(.135,.052,.082),langue,p,seg=22,rot=(-8,0,0)); tube([(0,surf(S,0,.05)-.099,.085),(0,surf(S,0,.05)-.106,.03),(0,surf(S,0,.05)-.103,-.055)],[.006,.009,.004],uni('#a94a58'),p,res=2)
+    tube([q(x,haut(x),.012) for x in X],[.012]*len(X),peau,p,res=2); tube([q(x,bas(x),.012) for x in X],[.016]*len(X),peau,p,res=2)
+    for s in(-1,1):
+        sph(q(s*.225,.225,-.012),(.070,.052,.056),peau,p,seg=16)          # la joue remonte
+        x=s*.128; z=.355
+        if k=='neutre': disc(S,oval(x,z,.074,.050,cut=(.020,-s*.12),low=(-.024,s*.10)),uni('#f6efe0',.35),p,off=.010); disc(S,oval(x-s*.008,z-.002,.024,.022,14),encre_,p,off=.020,bulge=.004); line(S,[(x-.080,z+.004+s*.006),(x-.02,z+.027),(x+.03,z+.027),(x+.080,z+.004-s*.006)],.013,uni('#6f9f50'),p,.016)
+        else: line(S,[(x-.075,z-.018),(x-.03,z+.022),(x+.03,z+.022),(x+.075,z-.018)],.014,encre_,p,.014)
+        brow(S,s,.128,.427,.085,.024,poil,p,-12 if s<0 else 4,curve=.018)
+def sage_plant(**k):
+    """un vieux plant de cannabis qui a poussé dans une botte de cow-boy ; il se déplace en sautillant et ne se presse jamais"""
+    r=rig('plant',(0,0,0),0); b=r.body; V_=uni(TETE); V2=uni('#6a9a4e'); T=uni('#5f8a48'); B=uni('#8a4f2e'); B2=uni('#5a3322'); P_=uni(ROUX)
+    # la botte
+    lathe([(.0005,.05),(.235,.06),(.25,.16),(.235,.30),(.27,.46),(.30,.53),(.255,.53),(.23,.45),(.0005,.43)],B,b,loc=(0,.08,0),seg=26); sph((0,-.19,.145),(.20,.29,.135),B,b); tube([(-.02,-.02,.30),(0,-.13,.25),(.02,-.27,.20)],[.13,.13,.09],B,b)
+    lathe([(.0005,0),(.215,0),(.215,.05),(.0005,.05)],B2,b,loc=(0,-.17,0),scale=(1,1.42,1),seg=26); box((0,.20,.045),(.32,.18,.09),B2,b,bevel=.03); torus((0,.08,.525),.275,.034,B2,b)
+    for s in(-1,1): tube([(s*.262,.06,.24),(s*.285,.02,.34),(s*.272,.08,.44),(s*.255,.14,.34),(s*.262,.06,.24)],.011,uni('#e0b065'),b,res=1); torus((s*.29,.08,.545),.05,.018,B2,b,rot=(0,90,0))
+    O.etoile(b,.075,uni('#f0bd45',.35),(0,.345,.14),(0,0,0),.022); lathe([(.0005,0),(.24,0),(.0005,.05)],uni('#4a2c20'),b,loc=(0,.08,.47),seg=18)
+    # la tige et une petite couverture nouée
+    tube([(0,.08,.44),(.015,.06,.62),(0,.02,.86)],[.10,.088,.10],T,b)
+    def couv(u,v): a=2*pi*u; R_=.115+.17*v**.8; return (R_*1.12*cos(a),.05+R_*sin(a),.80-.19*v-.045*v*max(0,-sin(a))-(.035*(.5+.5*cos(a*16)) if v==1 else 0))
+    surface(couv,64,5,uni('#8a4a3a'),b,th=.032); surface(lambda u,v:tuple(c*m_ if i<2 else c+.012 for i,(c,m_) in enumerate(zip(couv(u,.42+.2*v),(1.07,1.07,1)))),48,2,uni('#efe2c2'),b,th=.02)
+    # la tête : une grosse tête de fleur, des écailles rondes qui se chevauchent, plus fine en haut
+    h=empty('head',b,(0,.02,.84)); r['head']=h; S=(0,0,.27,.285,.275,.29); lathe([(.0005,-.02),(.17,0),(.275,.14),(.29,.28),(.25,.43),(.17,.57),(.085,.68),(.0005,.75)],V_,h,seg=26); sph(S[:3],S[3:],V_,h)
+    for j,(z,R_,n,s_) in enumerate(((.06,.235,9,.10),(.20,.275,9,.105),(.35,.262,9,.10),(.48,.205,8,.088),(.58,.145,6,.075),(.66,.08,5,.058),(.73,.02,3,.045))):
+        for i in range(n):
+            a=2*pi*(i+.5*(j%2))/n+pi/2
+            if sin(a)<-.30 and .0<z<.5: continue                       # la place du visage
+            sph((R_*cos(a),R_*sin(a),z),(s_,s_*.62,s_*1.25),V2 if (i+j)%3==0 else V_,h,rot=(-16*1,0,math.degrees(a)+90),seg=12)
+    F_=uni('#8dbb66'); O_=uni(O.ENCRE); LG=uni('#d9707a',.5); S=(0,-.01,.25,.315,.30,.33); sph(S[:3],S[3:],F_,h)   # le visage, plus clair que les écailles
+    faces(r,h,S,ball=uni('#f6efe0',.35),dx=.125,z=.36,rx=.066,rz=.066,mz=.08,mw=.12,mcol=O_,tongue=LG,teeth=uni(LAINE),bcol=P_,bz=.085,bl=.085,bt=.026,lid=uni('#6f9f50'),exprs=('attaque','touche','mort','peur'))
+    for k_ in('neutre','content'): grimace(r,h,S,k_,F_,P_,O_,LG)
+    # le gros nez, un clou d'un côté, un anneau de l'autre ; la petite moustache rousse
+    N_=uni('#7dac58'); sph((0,-.325,.262),(.082,.075,.062),N_,h,seg=20); [sph((s*.078,-.30,.245),(.052,.052,.044),N_,h,seg=16) for s in(-1,1)]
+    sph((.112,-.335,.258),(.014,.012,.014),uni('#e8e2d6',.3),h,seg=10); torus((-.118,-.325,.232),.032,.0085,uni('#f0bd45',.35),h,rot=(90,0,-38))
+    for s in(-1,1): tube([(s*.014,surf(S,.014,.188,.012),.188),(s*.09,surf(S,.09,.196,.014),.196),(s*.165,surf(S,.165,.178,.008),.178)],[.010,.016,.005],P_,h,res=3)
+    # la casquette ; le bout de la fleur dépasse par le trou
+    e=empty('casquette',h,(0,.035,.50),(-20,0,5)); r['chapeau']=e; C_=uni('#3c3a4a'); lathe([(.292,-.03),(.298,.03),(.27,.12),(.20,.185),(.11,.21),(.0005,.21)],C_,e,seg=28); torus((0,0,-.02),.292,.018,uni('#2c2a38'),e)
+    surface(lambda u,v:((.285+.0*v)*cos(-pi/2+(u-.5)*2.1)*(1+.05*v),-.10-(.19+.20*v)*cos((u-.5)*2.1),-.015+.075*v-.05*(2*u-1)**2),18,6,C_,e,th=.026,ferme=False)
+    # les grandes feuilles : une collerette derrière la tête
+    feuille(h,.86,7,(0,.21,.38),(-8,0,0),ouv=118); [feuille(h,.74,7,(s*.15,.17,.20),(-10,s*68,0),ouv=112) for s in(-1,1)]
+    # ce qu'il a dans la bouche : un morceau à part (« joint »), facile à remplacer ; sa fumée aussi (« fumee »)
+    j=empty('joint',h,(-.165,-.262,.112),(74,0,-34)); r['joint']=j; lathe([(.0005,-.05),(.017,-.05),(.021,.06),(.034,.24),(.036,.30),(.0005,.30)],uni(LAINE),j,seg=14); torus((0,0,.045),.021,.006,uni('#d9b27a'),j); lathe([(.0005,.0),(.035,.0),(.029,.028),(.0005,.036)],mat('#ff7a2a',emit=1.1),j,loc=(0,0,.298),seg=12)
+    f=empty('fumee',j,(0,0,.34)); f.rotation_euler=(math.radians(-74),0,0); r['fumee']=f
+    for x,z,s_ in((-.01,.045,.026),(-.045,.115,.036),(-.02,.205,.046),(-.075,.30,.058)): sph((x,0,z),(s_,s_*.8,s_*.9),uni('#e9e2d6'),f,seg=12)
+    h.scale=(1.22,)*3; h.rotation_euler=(math.radians(-12),0,0)
+    # les bras : deux tiges, une feuille pour main ; la droite tient un bâton
+    for n_,s,P in(('handL',-1,[(0,0,0),(-.17,-.05,-.05),(-.27,-.13,.04)]),('handR',1,[(0,0,0),(.17,-.06,-.07),(.29,-.18,-.04)])):
+        e=empty(n_,b,(s*.10,.02,.70)); r[n_]=e; tube(P,[.05,.045,.042],T,e,res=4); q_=P[-1]
+        feuille(e,.27,5,q_,(-14,-28,0) if s<0 else (18,30,0),TETE,150)
+        if s>0: w=empty('weapon',e,(.30,-.215,-.02),(0,4,0)); r['weapon']=w; tube([(0,0,-.66),(.012,0,-.2),(-.012,0,.25),(.0,0,.56),(.06,0,.66),(.13,0,.62)],[.026,.03,.028,.03,.028,.02],uni('#8a5a38'),w,res=3); tube([(.11,0,.62),(.115,0,.54)],.008,uni(LAINE),w,res=1); lathe([(.0005,-.05),(.045,-.045),(.055,.0),(.03,.045),(.0005,.05)],mat('#ffc45a',emit=.8),w,loc=(.115,0,.485),seg=12)
+    return r
 # ---------------------------------------------------------------- le visage de pierre, les socles et les trois objets
 def oeil(p,s=1.):
     e=empty('oeil',p,scale=s); sph((0,0,0),(.42,.20,.27),uni(LAINE,.5),e); lathe([(.0005,0),(.17,.0),(.155,.05),(.0005,.075)],uni('#3f8f86',.4),e,loc=(0,-.165,0),rot=(90,0,0),seg=22); sph((0,-.235,0),(.075,.03,.085),uni(O.ENCRE),e,seg=14); sph((.05,-.262,.045),(.022,.012,.024),uni(LAINE),e,seg=8)
@@ -167,8 +236,8 @@ def antre():
     # la langue sert de tapis
     lathe([(.0005,0),(1.,0),(.98,.05),(.0005,.06)],uni('#c9685a'),b,loc=(0,1.9,.0),scale=(1.15,2.3,1),seg=30); tube([(0,-.2,.07),(0,2.,.075),(0,3.7,.06)],[.06,.06,.02],uni('#a4483a'),b,res=2)
     return r
-H_={'sage_cactus':2.15,'sage_tortue':1.75,'sage_taupe':1.72}
-TOUT={'sage_cactus':(sage_cactus,7900),'sage_tortue':(sage_tortue,9000),'sage_taupe':(sage_taupe,7900),'sage_visage':(visage(),9000),'sage_visage_ouvert':(visage(True),12000),
+H_={'sage_plant':2.5,'sage_cactus':2.15,'sage_tortue':1.75,'sage_taupe':1.72}
+TOUT={'sage_plant':(sage_plant,11000),'sage_cactus':(sage_cactus,7900),'sage_tortue':(sage_tortue,9000),'sage_taupe':(sage_taupe,7900),'sage_visage':(visage(),9000),'sage_visage_ouvert':(visage(True),12000),
  **{'sage_'+n:(objet(n),2200) for n in OBJ},**{'sage_socle_'+n:(socle(n),2600) for n in OBJ},**{'sage_socle_%s_plein'%n:(socle(n,True),4200) for n in OBJ},'sage_socle':(socle(),1500),'sage_antre':(antre,8000)}
 if __name__=='__main__':
     import export_ue as X

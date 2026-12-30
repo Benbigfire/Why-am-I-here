@@ -8,6 +8,7 @@
 #include "CoreMinimal.h"
 #include "ArcAthCore.h"
 #include "ArcGraphics.h"
+#include "ArcSave.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "ArcMenu.generated.h"
 
@@ -30,6 +31,7 @@ enum class EArcMenuPage : uint8
 
 enum class EArcMenuAction : uint8
 {
+	Continue, // reprendre la partie solo sauvegardée
 	Solo,
 	Couch,
 	Online,
@@ -126,6 +128,8 @@ public:
 	int32 GetAwake() const { return Awake; }
 	const FString& GetAddress() const { return Address; }
 	const FString& GetNotice() const { return Notice; }
+	/** Accueil : ce que « Continuer » va reprendre, ou ce qu'une nouvelle partie va remplacer. */
+	FString GetSavedNote() const;
 	bool IsTyping() const;
 	/** Réglage de départ des sorts automatiques à la manette ; chacun peut le changer en jeu (croix vers le haut). */
 	bool WantsAutoCast() const { return bAutoCast; }
@@ -179,6 +183,7 @@ private:
 	void Open(EArcMenuPage NewHome);
 	void Close();
 	void Restart();
+	void Continue();
 	bool CanOpen() const;
 	bool CanDebug() const;
 	void RunDebug(const FArcMenuItem& It);
@@ -213,6 +218,8 @@ private:
 	double OpenedAt = 0.0;                  // heure réelle
 	FString Address;
 	FString Notice;
+	FArcSavedRun Kept;              // la partie sauvegardée, lue à l'ouverture de l'accueil
+	bool bKept = false;
 	int32 Selected = 0;
 	int32 Hovered = INDEX_NONE;
 	int32 Awake = 1;

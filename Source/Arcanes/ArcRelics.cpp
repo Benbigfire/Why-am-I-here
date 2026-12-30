@@ -4,6 +4,7 @@
 #include "ArcGameState.h"
 #include "ArcPickup.h"
 #include "ArcRules.h"
+#include "ArcSave.h"
 #include "ArcShop.h"
 #include "ArcShopCore.h"
 #include "ArcStatusComponent.h"
@@ -124,6 +125,24 @@ void UArcRelicBag::DebugFill(int32 Count)
 		Owned.Add(Pool[I]);
 		Pool.RemoveAt(I);
 	}
+}
+
+void UArcRelicBag::StoreTo(FArcSavedRun& Run) const
+{
+	Run.Relics = Owned;
+	Run.Gold = Gold;
+	Run.Earned = Earned;
+	Run.Change = Change;
+}
+
+void UArcRelicBag::RestoreFrom(const FArcSavedRun& Run)
+{
+	Owned.Reset();
+	for (const FName& Id : Run.Relics) if (ArcRelics::Find(Id)) Owned.AddUnique(Id);
+	Gold = FMath::Max(0, Run.Gold);
+	Earned = FMath::Max(0, Run.Earned);
+	Change = Run.Change;
+	HeartFloor = 0;
 }
 
 void UArcRelicBag::CatchUp(const UWorld* W)

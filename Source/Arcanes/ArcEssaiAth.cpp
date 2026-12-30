@@ -81,6 +81,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	else if (ClassName == TEXT("interface")) Interface(PC, H);
 	else if (ClassName == TEXT("parade")) Parade(PC, H);
 	else if (ClassName == TEXT("icones")) Icons(PC, H);
+	else if (ClassName == TEXT("sauvegarde")) Saves(PC, H);
 	else if (ClassName.StartsWith(TEXT("choix"))) Choices(PC, H);
 	else if (ClassName.StartsWith(TEXT("heros"))) Picks(PC, H);
 	else if (ClassName.StartsWith(TEXT("fiche"))) Sheets(PC, H);

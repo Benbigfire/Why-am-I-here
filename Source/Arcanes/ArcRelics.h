@@ -13,6 +13,7 @@ class AArcHero;
 class AArcPickup;
 struct FArcHit;
 struct FArcKit;
+struct FArcSavedRun;
 
 struct FArcRelicDef
 {
@@ -60,6 +61,9 @@ public:
 
 	/** Essais : ce nombre de reliques au hasard, à la place de celles du héros. */
 	void DebugFill(int32 Count);
+	/** Sauvegarde (ArcSave.h), au début d'un étage : le cœur de rechange y est toujours prêt. */
+	void StoreTo(FArcSavedRun& Run) const;
+	void RestoreFrom(const FArcSavedRun& Run);
 
 	// ----- Achat (machine du joueur) -----
 	/** L'objet au sol que ce héros porte déjà et peut recycler maintenant : tout près, hors combat. */

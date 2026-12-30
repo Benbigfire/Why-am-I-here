@@ -106,11 +106,11 @@ void AArcGameState::OnRep_Floor()
 	if (HasActorBegunPlay()) RebuildArena();
 }
 
-void AArcGameState::RebuildArena()
+void AArcGameState::RebuildArena(bool bAnew)
 {
 	UWorld* W = GetWorld();
 	if (!W) return;
-	if (Arena && Arena->Floor == Floor && Arena->Seed == MapSeed) return;
+	if (!bAnew && Arena && Arena->Floor == Floor && Arena->Seed == MapSeed) return;
 	AArcArena::SetMap(MapSeed, Floor);
 	const bool bChanged = Arena != nullptr;
 	if (Arena) Arena->Destroy();

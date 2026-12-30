@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ArcSave.h"
 #include "ArcEssaiAth.generated.h"
 
 class AArcHero;
@@ -37,6 +38,8 @@ private:
 	void Interface(AArcPlayerController* PC, AArcHero* H);
 	/** Le bouclier du guerrier (-ArcEssaiAth=parade), dans ArcEssaiParade.cpp. */
 	void Parade(AArcPlayerController* PC, AArcHero* H);
+	/** Sauvegarder, tomber, reprendre (-ArcEssaiAth=sauvegarde), dans ArcEssaiSauvegarde.cpp. Son fichier est à part. */
+	void Saves(AArcPlayerController* PC, AArcHero* H);
 	void Host(AArcPlayerController* PC, AArcHero* H);
 	void Guest(AArcPlayerController* PC, AArcHero* H);
 	void Finish();
@@ -57,4 +60,6 @@ private:
 	bool bSawSwap = false;
 	TWeakObjectPtr<class AArcMonster> Foe;
 	float FoeLife = 0.f;
+	FArcSavedRun Kept;
+	int32 Crates = 0;
 };

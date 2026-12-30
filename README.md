@@ -14,6 +14,9 @@ Tout est en C++ : l'arène, les personnages et les effets sont construits par le
   de joueurs. Lancer avec `-ArcSansMenu` pour aller droit au jeu.
 - **Menu pause** (Start ou Échap) : reprendre, options ou retour au menu principal. Quand tout le groupe est tombé, l'écran
   « Tu as échoué » propose de recommencer ou de revenir au menu. En ligne, la pause n'arrête pas la partie des autres.
+- **Sauvegarde automatique** (en solo) : au début de chaque étage de la tour. « Continuer » au menu principal, ou « Reprendre à l'étage »
+  après une défaite, ramène au début de cet étage avec la même map, la classe, le niveau, les sorts, les objets, les reliques,
+  les pièces et le score. Une nouvelle partie solo remplace l'ancienne, après confirmation. À plusieurs, rien n'est gardé.
 - **Cinématique d'ouverture** : gros plans sur les crânes de ceux venus avant vous, le bassin noir, un grand zoom
   arrière sur le donjon, puis la caméra redescend sur vos héros étendus au sol qui se relèvent. Espace, Échap ou A
   pour la passer ; `Arc_Intro` dans la console pour la revoir.
@@ -199,6 +202,7 @@ Les images sont dans `Art/ath` et `Art/icones`. Pour les mettre dans le jeu (`/G
 | `ArcShopCore` | Place du magasin, stock, prix et pièces gagnées, sans Unreal (vérifiable avec `Outils/ApercuMagasin`). |
 | `ArcRelics` | **Données** : les reliques du marchand et leurs effets. |
 | `ArcGameMode` / `ArcGameState` | Manches, boss, étages, trésor, butin, défaite, réseau des effets et des sons. |
+| `ArcSave` | La partie sauvegardée : ce qui est gardé, le fichier, son numéro de version et sa copie de secours. |
 | `ArcCouch` / `ArcCouchFrame` / `ArcHUDCouch` | Couch coop : qui joue avec quelle manette, caméra de groupe et écran coupé, panneaux des joueurs. Cadrage vérifié sans Unreal : `Outils/VerifCouch`. |
 | `ArcPad` / `ArcPadCore` | Boutons à l'écran selon la manette (Xbox ou PlayStation), lue auprès de Windows et de Steam. Lecture vérifiée sans Unreal : `Outils/VerifManette`. Essai : `arc.Boutons 2` (PlayStation) ou `3` (une place sur deux). |
 | `ArcPlayerController` / `ArcHUD` | Contrôles (souris et manette) et interface (dont la carte au trésor). |

@@ -1614,3 +1614,8 @@
 { TEXT("zombie_tentacule"), TEXT("corps"), TEXT(""), FVector(-0.00, -16.78, 0.00) },
 { TEXT("zombie_tentacule"), TEXT("milieu"), TEXT("corps"), FVector(0.00, -10.07, 150.98) },
 { TEXT("zombie_tentacule"), TEXT("bout"), TEXT("milieu"), FVector(0.00, 97.30, 268.41) },
+{ TEXT("western_baguette"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("western_billard"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("western_boule"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("western_bouteille"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },
+{ TEXT("western_verre"), TEXT("corps"), TEXT(""), FVector(-0.00, -0.00, 0.00) },

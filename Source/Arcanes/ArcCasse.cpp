@@ -116,8 +116,8 @@ void AArcCasse::BeginPlay()
 	if (!Body)
 	{
 		// modèles pas encore importés
-		const FLinearColor Clay = M.bWood ? FLinearColor(0.35f, 0.2f, 0.1f) : FLinearColor(0.45f, 0.24f, 0.14f);
-		Arc::AddPart(this, Shake, M.bWood ? TEXT("Cube") : TEXT("Cylinder"), FVector(0, 0, M.H * 0.48f), FVector(M.R / 52.f, M.R / 52.f, M.H / 105.f), FRotator::ZeroRotator, Clay);
+		const FLinearColor Plain = M.bWood ? FLinearColor(0.35f, 0.2f, 0.1f) : FLinearColor(0.45f, 0.24f, 0.14f);
+		Arc::AddPart(this, Shake, M.bWood ? TEXT("Cube") : TEXT("Cylinder"), FVector(0, 0, M.H * 0.48f), FVector(M.R / 52.f, M.R / 52.f, M.H / 105.f), FRotator::ZeroRotator, Plain);
 		Arc::AddPart(this, Shake, TEXT("Cylinder"), FVector(0, 0, M.H), FVector(0.5f, 0.5f, 0.08f), FRotator::ZeroRotator, FLinearColor(1.f, 0.62f, 0.1f), 0.5f);
 	}
 }

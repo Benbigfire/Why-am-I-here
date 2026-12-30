@@ -149,7 +149,7 @@ namespace
 	constexpr float TrainRenew = 2.2f; // secondes entre deux arrivées (3 dans la tour)
 	constexpr int32 TrainWaves = 6, TrainLegs = 2; // une gare toutes les deux vagues : environ deux minutes de route
 	constexpr int32 CartCrew = 3;          // bandits par chariot, cocher compris
-	constexpr double StationStay = 32.0;   // secondes à quai
+	constexpr double StationStay = 40.0;   // secondes à quai
 }
 
 float AArcGameMode::HealthScale() const
@@ -415,6 +415,21 @@ void AArcGameMode::SpawnFromQueue()
 			for (AArcHero* H : Heroes()) if (!H->IsDead()) Preys.push_back({ 0, { float(H->GetActorLocation().X), float(H->GetActorLocation().Y) } });
 			const ArcMap::FPt Spot = ArcPack::HideSpot(AArcArena::Plan(), Preys, AArcMonster::Def(K).Radius, uint32(FMath::Rand()));
 			P = FVector(Spot.X, Spot.Y, AArcArena::FloorHeight(FVector(Spot.X, Spot.Y, 0.f)));
+		}
+		// la voiture des voyageurs est là : il en sort par une fenêtre. Si elle est hors de l'image, elle se remplit toujours ; sinon une fois sur deux
+		if (bFight && AArcArena::IsTrain())
+		{
+			const float Mid = TrainGroupY();
+			const int32 First = FMath::RandRange(0, ArcTrain::NumWindows - 1);
+			bool bOut = false;
+			for (int32 w = 0; w < ArcTrain::NumWindows && !bOut; ++w)
+			{
+				const int32 Window = (First + w) % ArcTrain::NumWindows;
+				const float Far = FMath::Abs(ArcTrain::WindowY(Window) - Mid);
+				if (Far > ArcTrain::NearHalf || (Far < 1700.f && w == 0 && FMath::RandBool())) break;
+				bOut = AArcBandit::SpawnAtWindow(GetWorld(), K, Window, HealthScale(), DamageScale()) != nullptr;
+			}
+			if (bOut) continue;
 		}
 		if (AArcMonster::Def(K).bHover) P.Z += 200.f;
 		// répartis sur toute la manche ; un ennemi sur deux environ est d'une espèce qui a son champion
@@ -1416,7 +1431,7 @@ void AArcGameMode::UpdateStation()
 		// quelques caisses à briser, aux deux bouts du quai
 		const struct { float X, Y; EArcCasse Kind; } Goods[] = { { 860.f, -1500.f, EArcCasse::Caisse }, { 830.f, -1360.f, EArcCasse::Tonneau }, { 700.f, -1490.f, EArcCasse::Tonneau }, { 850.f, 1380.f, EArcCasse::Caisse }, { 860.f, 1530.f, EArcCasse::Caisse }, { 720.f, 1500.f, EArcCasse::Tonneau } };
 		for (const auto& C : Goods) AArcCasse::Spawn(W, FVector(ArcTrain::HalfWide + C.X, Y + C.Y, 0.f), 180.f + FMath::FRandRange(-20.f, 20.f), C.Kind, 2);
-		G->MulticastAnnounce(bTrainOver ? TEXT("Terminus") : TEXT("Arrêt en gare"), TEXT("Le marchand est sur le quai"), FLinearColor(1.f, 0.85f, 0.4f));
+		G->MulticastAnnounce(bTrainOver ? TEXT("Terminus") : TEXT("Arrêt en gare"), TEXT("Le marchand est au bout du tapis rouge"), FLinearColor(1.f, 0.85f, 0.4f));
 		for (AArcHero* H : Heroes()) H->Heal(H->GetMaxHealth());
 		bTrainCards = false;
 		return;

@@ -550,9 +550,16 @@ void AArcHUD::DrawTop(float Dt)
 		if (G->OpenGate >= 0 && G->PhaseEnd <= 0.0) Line = TEXT("La porte est ouverte");
 		else if (G->OpenGate >= 0) Line = FString::Printf(TEXT("%d / %d à la porte  ·  %d s"), G->OnStairs, G->NeededOnStairs, Left);
 		else if (AArcArena::IsTrain() && UArcTrain::InStation(this)) Line = G->bTreasureFound ? FString::Printf(TEXT("Terminus  ·  fin du voyage dans %d s"), Left) : FString::Printf(TEXT("En gare  ·  le train repart dans %d s"), Left);
+		else if (AArcArena::IsTrain() && G->PhaseEnd <= 0.0 && G->TrainOrder.bStation) Line = TEXT("La gare approche");
 		else if (AArcArena::IsTrain() && G->PhaseEnd <= 0.0) Line = TEXT("Prochain arrêt : la gare");
 		else if (AArcArena::IsTrain()) Line = FString::Printf(TEXT("Les bandits attaquent dans %d s"), Left);
 		else Line = FString::Printf(TEXT("Salle %d dans %d s"), Next, Left);
+		// loin du tapis, de quel côté aller ?
+		if (const APawn* P = AArcArena::IsTrain() && UArcTrain::InStation(this) ? GetOwningPawn() : nullptr)
+		{
+			const double Way = G->TrainOrder.QuayY - P->GetActorLocation().Y;
+			if (FMath::Abs(Way) > 700.0) Line += Way > 0.0 ? TEXT("  ·  marchand à droite") : TEXT("  ·  marchand à gauche");
+		}
 		break;
 	}
 	case EArcPhase::Fight:

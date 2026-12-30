@@ -237,6 +237,9 @@ void UArcTrain::BuildCars()
 	if (!UArcModel::Build(Own, Hook(StationHook, FVector(HalfWide, 0, RailZ), 90.f), TEXT("gare_quai"), Size))
 		Arc::AddPart(Own, StationHook, TEXT("Cube"), FVector(HalfWide + QuayDeep * 0.5f, 0, -20.f), FVector(QuayDeep / 100.f, QuayHalf / 50.f, 0.4f), FRotator::ZeroRotator, FLinearColor(0.25f, 0.16f, 0.1f));
 	UArcModel::Build(Own, Hook(StationHook, FVector(HalfWide + QuayDeep + 10.f, 0, 0), 180.f), TEXT("western_grande_gare"), 1.f); // la même qu'au village
+	Carpet = Hook(this, FVector(HalfWide, 0, 0), 90.f);
+	UArcModel::Build(Own, Carpet, TEXT("gare_tapis"), Size);
+	Carpet->SetVisibility(false, true);
 	CallHook = Hook(this, FVector::ZeroVector, 0.f);
 	UArcModel::Build(Own, Hook(CallHook, FVector(HalfWide + 190.f, 0, RailZ), 90.f), TEXT("gare_annonce"), Size);
 	for (USceneComponent* H : { StationHook.Get(), CallHook.Get() }) H->SetVisibility(false, true);
@@ -461,6 +464,15 @@ void UArcTrain::MoveStation(double Dist)
 		for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It) if (It->GetActorLocation().X > HalfWide) It->AddActorWorldOffset(FVector(0, Step, 0));
 	}
 	LastQuay = Quay;
+	if (Carpet)
+	{
+		Rolled = FMath::Clamp(Rolled + (bIn ? 1.6f : -4.f) * GetWorld()->GetDeltaSeconds(), 0.f, 1.f);
+		const bool bShow = Rolled > 0.02f;
+		if (Carpet->IsVisible() != bShow) Carpet->SetVisibility(bShow, true);
+		if (bIn) Carpet->SetRelativeLocation(FVector(HalfWide, O.QuayY, 0.f));
+		const float K = Rolled * Rolled * (3.f - 2.f * Rolled);
+		Carpet->SetRelativeScale3D(FVector(FMath::Max(0.02f, K), FMath::Max(0.02f, K), 1.f));
+	}
 	auto Place = [this](USceneComponent* H, float Y)
 	{
 		if (!H) return;

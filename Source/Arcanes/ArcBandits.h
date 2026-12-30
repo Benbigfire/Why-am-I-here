@@ -23,6 +23,10 @@ struct FArcRide
 	UPROPERTY()
 	bool bCart = false;
 
+	/** Dans la voiture des voyageurs, à une fenêtre. Seat : sa place, dans le monde. */
+	UPROPERTY()
+	bool bWindow = false;
+
 	/** Le cocher : assis, il tient les rênes. */
 	UPROPERTY()
 	bool bDriver = false;
@@ -75,6 +79,10 @@ public:
 
 	/** Serveur, pour AArcChariot : un bandit de plus à bord du chariot. Seat : sa place sur le plancher ; After : quand il sautera, une fois le train rattrapé. */
 	static AArcBandit* SpawnPassenger(AArcChariot& Cart, EArcMonsterKind K, const FVector& Seat, bool bDriver, const FVector& Board, float After, float HealthMul, float DamageMul);
+	/** Serveur : un bandit de plus dans la voiture des voyageurs, qui sort par cette fenêtre (ArcTrain::WindowY) et se hisse sur le toit ; nullptr si elle est prise. */
+	static AArcBandit* SpawnAtWindow(UWorld* W, EArcMonsterKind K, int32 Window, float HealthMul, float DamageMul);
+	/** Serveur : quelqu'un est-il à cette fenêtre, ou en train d'en sortir ? */
+	static bool IsWindowTaken(UWorld* W, int32 Window);
 	/** Serveur : la place libre la plus proche de Lane pour un cheval ou un chariot ; Age : quand partir. Faux s'il n'y en a plus. */
 	static bool FindLane(UWorld* W, bool bCart, float TrainYaw, FVector& InOutLane, FVector& InOutBoard, float& OutAge);
 	/** Serveur : l'heure où un cheval libéré maintenant à cette place peut partir. */
@@ -119,6 +127,7 @@ private:
 
 	void Shoot(float SpreadDeg);
 	void RideAlong(float Dt);
+	void WaitAtWindow(float Dt);
 	void StartLeap();
 	bool IsHanging() const;
 	void Leap(float Dt);

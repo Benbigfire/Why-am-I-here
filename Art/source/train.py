@@ -167,16 +167,10 @@ def plancher(b,L,W,q,cs,sens='x',trou=None):
         for i in range(n):
             x=-L/2+w*(i+.5); planche(b,(x,q.uniform(-.03,.03),SOL-.05+q.uniform(-.01,.015)),(w-.035,W+q.uniform(-.04,.1),.13),q.choice(cs),q); [clou(b,(x+dx,y,SOL+.02),.026,fonte()) for y in(-W/2+.2,W/2-.2) for dx in(-.09,.09)]
 def wagon_plat():
-    """Plateau à ridelles basses, une planche remplacée par une porte de placard"""
+    """Plateau ouvert : c'est par lui qu'on descend sur le quai. Il ne reste des ridelles que deux poteaux, et une planche remplacée par une porte de placard"""
     r=base('plat'); b=r.body; q=random.Random(11); L=7.; chassis(r,L,q,c=BORD2); plancher(b,L,LARGE,q,GRIS,'y')
-    for i in range(6): # ridelle du fond, abîmée
-        x=-L/2+.12+i*(L-.24)/5; box((x,2.42,SOL+.45),(.17,.17,1.0+q.uniform(-.06,.1)),mat(BORD2,.85,scale=3),b,bevel=.04,wob=.02,rot=(0,q.uniform(-3,3),0))
-    for i in range(5):
-        x=-L/2+.12+(i+.5)*(L-.24)/5; l=(L-.24)/5
-        for k,z in enumerate((.24,.56,.84)):
-            if (i,k) in((2,2),(3,2),(3,1)): continue
-            planche(b,(x,2.36,SOL+z),(l+.08,.08,.26),q.choice([BORD,BORD2,'#7a3a30']),q,rot=(0,q.uniform(-1.5,1.5),0))
-    box((-L/2+.12+3.18*(L-.24)/5,2.36,SOL+.6),(.6,.08,.24),mat(BORD,.85,scale=3),b,rot=(0,24,0),bevel=.03) # planche cassée qui pend
+    for s in(-1,1):
+        box((s*3.38,2.42,SOL+.45),(.17,.17,1.0+q.uniform(-.06,.1)),mat(BORD2,.85,scale=3),b,bevel=.04,wob=.02,rot=(0,q.uniform(-3,3),0)); sph((s*3.38,2.42,SOL+1.),(.12,.12,.1),laiton(),b,seg=12)
     return elargir(r)
 def voiture():
     """Voiture ouverte côté caméra. Le toit est un morceau à part (toit) pour pouvoir s'effacer dans le jeu."""
@@ -389,27 +383,35 @@ def volute(v=0,c='#8d8088'):
     return r
 # ---------------------------------------------------------------- PIÈCES DU NIVEAU JOUABLE (échelle 1,3 dans le jeu, plancher à z=0)
 def voiture_fermee():
-    """Voiture du niveau jouable : on se bat sur son toit presque plat (dessus à 2,92 m du plancher). Aux fenêtres, des voyageurs qui aimeraient être ailleurs ; un seul dort."""
+    """Voiture du niveau jouable : on se bat sur son toit presque plat (dessus à 2,92 m du plancher). Du côté de la caméra, quatre grandes fenêtres sans vitre : on voit le couloir éclairé, les rideaux d'où sortent les vrais bandits (ArcBandits) et la banquette sur laquelle ils grimpent. Un seul voyageur a gardé sa place : un cactus en bonnet de nuit, bien attaché."""
     r=base('voiture'); b=r.body; q=random.Random(23); L=8.4; H_=2.72; chassis(r,L,q); W1=mat(BORD,.8,scale=2); W2=mat(BORD2,.85,scale=2); C=mat(CREME,.8,scale=3); n=4; w=L/n; vitre=lueur('#e0953a',.42)
-    box((0,0,SOL+1.3),(L-.3,4.6,2.6),mat('#1c1418',.95),b,bevel=0)
     for s in(-1,1):
-        y=s*2.4; d=-s  # d : vers l'intérieur
-        box((0,y,SOL+.48),(L,.14,.96),W2,b,bevel=.03,wob=.02); box((0,y-d*.04,SOL+1.),(L+.04,.26,.1),C,b,bevel=.03,wob=.015); box((0,y,SOL+H_-.22),(L,.18,.46),W1,b,bevel=.04,wob=.02); box((0,y-d*.03,SOL+.07),(L+.02,.18,.16),C,b,bevel=.03)
+        y=s*2.4; d=-s; h=.96 if s>0 else .62  # d : vers l'intérieur ; h : l'appui, plus bas du côté ouvert
+        box((0,y,SOL+h/2),(L,.14,h),W2,b,bevel=.03,wob=.02); box((0,y-d*.04,SOL+h+.04),(L+.04,.26,.1),C,b,bevel=.03,wob=.015); box((0,y,SOL+H_-.22),(L,.18,.46),W1,b,bevel=.04,wob=.02); box((0,y-d*.03,SOL+.07),(L+.02,.18,.16),C,b,bevel=.03)
         for i in range(n+1): x=-L/2+.1+(L-.2)*i/n; box((x,y,SOL+H_/2),(.26,.24,H_),W1,b,bevel=.04,wob=.02); box((x,y-d*.1,SOL+H_-.34),(.34,.16,.12),laiton(),b,bevel=.03)
         for i in range(n):
             x=-L/2+w*(i+.5)
-            for k in(-1,1): box((x+k*w*.23,y-d*.08,SOL+.52),(w*.36,.07,.62),W1 if (i+k)%3 else mat('#5c2a26',.8,scale=2),b,bevel=.05,wob=.02); box((x+k*w*.38,y,SOL+1.72),(w*.16,.14,1.4),W2,b,bevel=.03)
-            if s>0: box((x,y-d*.02,SOL+1.74),(w*.62,.06,1.4),vitre,b,bevel=0); continue
-            box((x,y+.05,SOL+1.74),(w*.62,.05,1.4),vitre,b,bevel=0); box((x,y-.03,SOL+1.06),(w*.66,.16,.08),C,b,bevel=.02); box((x,y-.03,SOL+2.42),(w*.66,.16,.08),C,b,bevel=.02)
-            peau=mat(['#5b4a55','#4d5662','#6a5548','#57505f'][i],.9,scale=3); o=mat('#f0e6cc',.5); X=x+(-.12,.1,-.05,.12)[i]; Z=SOL+(1.42,1.5,1.36,1.45)[i]
-            sph((X,y-.02,Z),(.36,.13,.4),peau,b,seg=18,wob=.03)
-            if i==2: # le dormeur et son bonnet
-                for k in(-1,1): tube([(X+k*.15-.08,y-.15,Z+.06),(X+k*.15,y-.17,Z+.01),(X+k*.15+.08,y-.15,Z+.06)],.018,void(),b,res=2)
-                tube([(X-.02,y-.02,Z+.3),(X+.12,y-.05,Z+.62),(X+.4,y-.1,Z+.5)],[.33,.18,.05],mat('#6d7a86',.95,scale=3),b); sph((X+.43,y-.11,Z+.46),(.085,.085,.085),C,b,seg=10)
-            else:
-                for k in(-1,1): sph((X+k*.155,y-.15,Z+.08),(.115,.06,.14),o,b,seg=14); sph((X+k*.155+.03,y-.205,Z+.1),(.036,.02,.05),void(),b,seg=8); [sph((X+k*.42+t*.07,y-.1,SOL+1.13),(.05,.07,.06),peau,b,seg=8) for t in(-1,0,1)]
-                sph((X,y-.14,Z-.17),(.07,.04,.075),void(),b,seg=10)
-                if i==0: cyl((X,y,Z+.38),.34,.3,.07,mat('#2f2630',.9),b,seg=18); cyl((X,y,Z+.56),.2,.23,.34,mat('#2f2630',.9),b,seg=18)
+            for k in(-1,1): box((x+k*w*.23,y-d*.08,SOL+h*.54),(w*.36,.07,h*.62),W1 if (i+k)%3 else mat('#5c2a26',.8,scale=2),b,bevel=.05,wob=.02)
+            if s>0:
+                for k in(-1,1): box((x+k*w*.38,y,SOL+1.72),(w*.16,.14,1.4),W2,b,bevel=.03)
+                box((x,y-d*.02,SOL+1.74),(w*.62,.06,1.4),vitre,b,bevel=0)
+    # l'intérieur, en mesures finales : la cloison du couloir, une porte à rideau en face de chaque fenêtre, la banquette, le filet à bagages
+    av=set(bpy.data.objects); P=-.5; pap=lueur('#c08038',.34); bas=lueur('#a8602e',.3); vel=mat('#96403e',.95,scale=3); ban=mat('#4a6258',.95,scale=3)
+    box((0,-2.2,SOL-.02),(L-.2,3.4,.06),lueur('#7a4e2c',.12),b,bevel=0); box((0,P,SOL+1.36),(L-.2,.1,2.72),pap,b,bevel=0); box((0,P-.07,SOL+.4),(L-.2,.06,.8),bas,b,bevel=.02,wob=.01); box((0,P-.09,SOL+.84),(L-.2,.1,.08),C,b,bevel=.02)
+    for i in range(n):
+        x=-L/2+w*(i+.5); box((x,P-.08,SOL+1.1),(1.0,.08,2.2),lueur('#7a3a22',.2),b,bevel=0)
+        for k in(-1,1): box((x+k*.54,P-.13,SOL+1.12),(.14,.14,2.24),C,b,bevel=.03,wob=.01); tube([(x+k*.4,P-.2,SOL+2.12),(x+k*.36,P-.24,SOL+1.5),(x+k*(.5 if (i,k)!=(1,1) else .2),P-.22,SOL+1.02),(x+k*.42,P-.24,SOL+.12)],[.15,.14,.07 if (i,k)!=(1,1) else .14,.13],vel,b,wob=.03)
+        tube([(x-.6,P-.2,SOL+2.2),(x+.6,P-.2,SOL+2.2)],.035,laiton(),b)
+        box((x,-3.28,SOL+.38),(1.62,.72,.16),ban,b,bevel=.06,wob=.02); box((x,-3.28,SOL+.16),(1.5,.6,.3),W2,b,bevel=.03)
+    for i in range(n): # une lampe pend à côté de chaque porte
+        x=-L/2+w*(i+.5)+(.8 if i%2 else -.8); tube([(x,-1.5,SOL+2.6),(x,-1.5,SOL+1.6)],.015,fonte(),b); lanterne(b,(x,-1.5,SOL+1.3),1.6,0)
+    # les bagages, en haut ; l'un d'eux a mal digéré une chemise
+    for i in range(1,n): x=-L/2+w*i; box((x,P-.32,SOL+2.38),(.84,.46,.05),laiton(),b,bevel=.015); box((x+.03,P-.32,SOL+2.52),(.6,.36,.24),mat(['#6a4630','#4d5a4a','#5b3a34'][i-1],.85,scale=3),b,bevel=.05,rot=(0,3*(i-2),0)); 
+    e=empty('voyageur',b,(-L/2+w*2,-3.3,SOL+.46),(0,0,8)); V=mat('#5f7a4e',.85,scale=3,bump=.4)
+    lathe([(.0005,0),(.15,0),(.2,.24),(.17,.25),(.0005,.22)],mat('#9a5a3c',.85,scale=3),e,seg=18); sph((0,0,.52),(.17,.16,.36),V,e,wob=.03,seg=18)
+    for k in(-1,1): tube([(k*.13,0,.48),(k*.29,0,.5),(k*.3,0,.7 if k>0 else .62)],[.06,.07,.055],V,e)
+    tube([(-.02,0,.78),(.06,-.02,1.0),(.25,-.05,.94)],[.18,.11,.035],mat('#6d7a86',.95,scale=3),e); sph((.28,-.05,.9),(.06,.06,.06),C,e,seg=10); tube([(-.24,-.02,.3),(0,-.18,.36),(.24,-.02,.44)],.03,mat('#3a2a22',.8),e)
+    FINI.update(o.name for o in set(bpy.data.objects)-av)
     for s in(-1,1): # bouts pleins, une porte clouée de planches
         x=s*(L/2-.06); box((x,0,SOL+H_/2),(.14,4.7,H_),W2,b,bevel=.04,wob=.02); box((x+s*.05,-.95,SOL+1.05),(.1,1.05,2.1),W1,b,bevel=.04); sph((x+s*.13,-.6,SOL+1.),(.06,.06,.06),laiton(),b,seg=10)
         for z,a in((.8,9),(1.5,-7)): planche(b,(x+s*.13,-.95,SOL+z),(.05,1.5,.2),q.choice(GRIS),q,rot=(a,0,0))
@@ -706,6 +708,21 @@ def quai():
     planche(b,(12.7,P-.6,SOL+.45),(2.4,.5,.09),PLANCHES[2],q); planche(b,(12.7,P-.32,SOL+.85),(2.4,.07,.3),PLANCHES[1],q,rot=(-8,0,0)); [box((12.7+x,P-.6,SOL+.22),(.1,.42,.44),fonte(),b,bevel=.03) for x in(-1,1)]
     m=empty('malle',b,(12.3,P-.6,SOL+.5)); box((0,0,.2),(.62,.36,.4),mat('#7a4a2c',.8,scale=3),m,bevel=.05); [sph((sx*.12,-.2,.27),(.06,.03,.075),mat('#f0e6cc',.5),m,seg=10) for sx in(-1,1)]; [sph((sx*.12+.01,-.225,.27),(.022,.014,.03),void(),m,seg=8) for sx in(-1,1)]; [tube([(sx*.16,-.15,.02),(sx*.16,-.34,.0),(sx*.16,-.36,-.3)],.035,mat('#5a3826',.7),m) for sx in(-1,1)]; lathe([(.2,0),(.13,.03),(.12,.16),(.0005,.17)],mat('#2f2630',.9),m,loc=(0,0,.4),seg=14)
     return r
+def tapis():
+    """Le tapis du marchand : du milieu du wagon plat jusqu'à ses socles. Des chevrons dorés montrent qu'on y va par la gauche et qu'on en revient par la droite. Origine au bord du quai, au plancher ; il court selon y."""
+    r=base('tapis'); b=r.body; q=random.Random(91); Y0,Y1,W=-2.5,3.05,1.54; R_=mat('#7c2a2c',.95,scale=2.5); O=mat('#b58a3e',.8,scale=3); n=9
+    for i in range(n): y=Y0+(Y1-Y0)*(i+.5)/n; box((0,y,.025+q.uniform(0,.012)),(2*W,(Y1-Y0)/n+.02,.05),R_,b,bevel=.02,wob=.012)
+    for s in(-1,1): box((s*(W-.12),(Y0+Y1)/2,.06),(.1,Y1-Y0-.1,.03),O,b,bevel=.012,wob=.01)
+    for s in(-1,1):
+        for k in range(4):
+            y=Y0+.75+k*1.3
+            for t in(-1,1): box((s*.7+t*.2,y,.062),(.56,.15,.03),O,b,rot=(0,0,t*(38 if s>0 else -38)),bevel=.012)
+        for k in range(12): tube([(s*(W-.1)*(k/11),e_,.03) if 0 else ((k-5.5)*.26+s*.03,(Y0 if s<0 else Y1),.03),((k-5.5)*.26+s*.05,(Y0-.17 if s<0 else Y1+.17),.015)],.03,O,b,res=1) # franges
+    for s in(-1,1): # une lanterne de chaque côté du passage
+        x=s*(W+.2); cyl((x,.12,.5),.09,.07,1.,fonte(),b,seg=12); cyl((x,.12,.06),.2,.14,.12,fonte(),b,seg=14); lanterne(b,(x,.12,1.26),1.5,0)
+    # le même escargot qu'au magasin, en petit, dort en rond sur le bord du tapis
+    e=empty('escargot',b,(W-.35,Y1-.4,.05),(0,0,30)); sph((0,0,.12),(.13,.07,.13),mat('#7a3f4c',.6,scale=2),e,seg=16); torus((0,-.06,.13),.07,.018,O,e,rot=(90,0,0)); tube([(-.14,0,.03),(.02,0,.03),(.2,0,.04)],[.04,.05,.045],mat('#8a7450',.6),e)
+    return r
 def gare():
     """La petite gare : un auvent, une porte, un guichet où le guichetier est un crâne qui n'a jamais vu passer un train à l'heure. Origine au sol du quai, au milieu de la façade ; elle regarde vers -y."""
     r=base('gare'); b=r.body; q=random.Random(79); A=mat('#8a6a48',.85,scale=2); T=['#3a565c','#33505a','#44616a','#2e4650']; W=mat(BORD2,.85,scale=3); C=mat(CREME,.8,scale=3); L=9.6; H_=3.3
@@ -805,7 +822,7 @@ OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'trai
  'brique_1x1':(lambda:brique(1,1,'#8f4a35'),500),'brique_2x2':(lambda:brique(2,2,'#9c7240'),900),'brique_4x4':(lambda:brique(4,4,'#5d5a63'),1900),'brique_4x8':(lambda:brique(4,8,'#8c4632'),3400),
  'desert_sol':(desert_sol,5600),'desert_ciel':(ciel,3200),'train_levier':(levier,2600),
  'train_galerie_1':(lambda:galerie(1),12500),'train_galerie_2':(lambda:galerie(2),12500),'train_wagon_betail':(wagon_betail,10500),'train_rampe_6':(lambda:rampe(120/130,85/130,False),1500),
- 'gare_quai':(quai,9000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
+ 'gare_quai':(quai,9000),'gare_tapis':(tapis,5000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
  'desert_corniche_1':(lambda:corniche(0),6000),'desert_corniche_2':(lambda:corniche(1),6000),'desert_corniche_3':(lambda:corniche(2),6000),'desert_avant':(avant,400),'desert_arche':(arche,4200),'desert_eolienne':(eolienne,2600),'desert_carcasse':(carcasse,2600),
  'desert_virevoltant':(virevoltant,1500),'desert_poteau':(poteau,900),'desert_vautour':(vautour,1800),'desert_crane_vache':(crane_vache,900),'train_volute':(volute,900)}
 def tourne(f):

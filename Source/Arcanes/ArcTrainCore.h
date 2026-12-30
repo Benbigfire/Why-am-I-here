@@ -12,6 +12,8 @@
 // ouvert : la caméra voit les deux. Des rampes de planches mènent d'un dessus à l'autre.
 #pragma once
 
+#include "ArcCouchFrame.h"
+
 #include <cmath>
 
 namespace ArcTrain
@@ -34,12 +36,12 @@ namespace ArcTrain
 		constexpr const FCar* begin() const { return Car; }
 		constexpr const FCar* end() const { return Car + Cars; }
 	};
-	constexpr float TrainLong = 8 * Flat + 6 * Coach + (Cars - 1) * Gap, HalfLong = TrainLong * 0.5f;
+	constexpr float TrainLong = 7 * Flat + 7 * Coach + (Cars - 1) * Gap, HalfLong = TrainLong * 0.5f;
 	constexpr FTrain Assemble()
 	{
 		FTrain T{ { { "train_wagon_plat", Flat, 0.f, false, 0.f }, { "train_wagon_foin", Flat, 130.f, false, 0.f }, { "train_galerie_1", Coach, 0.f, true, 0.f }, { "train_galerie_2", Coach, 0.f, true, 0.f },
 			{ "train_wagon_plat", Flat, 0.f, false, 0.f }, { "train_citerne", Flat, 215.f, false, 0.f }, { "train_wagon_prison", Coach, RoofZ, false, 0.f }, { "train_wagon_betail", Coach, 0.f, false, 0.f },
-			{ "train_galerie_1", Coach, 0.f, true, 0.f }, { "train_wagon_foin", Flat, 130.f, false, 0.f }, { "train_citerne", Flat, 215.f, false, 0.f }, { "train_voiture_fermee", Coach, RoofZ, false, 0.f },
+			{ "train_galerie_1", Coach, 0.f, true, 0.f }, { "train_wagon_plat", Flat, 0.f, false, 0.f }, { "train_citerne", Flat, 215.f, false, 0.f }, { "train_voiture_fermee", Coach, RoofZ, false, 0.f },
 			{ "train_galerie_2", Coach, 0.f, true, 0.f }, { "train_wagon_plat", Flat, 0.f, false, 0.f } } };
 		float Y = -HalfLong;
 		for (int i = 0; i < Cars; ++i) { T.Car[i].Rear = Y; Y += T.Car[i].Long + Gap; }
@@ -56,13 +58,19 @@ namespace ArcTrain
 	/** Rampe d'un dessus à l'autre. X : son axe ; TopY : où elle touche le wagon le plus haut ; Dir : vers où elle monte. */
 	constexpr float RampHalf = 140.f, RampX = HalfWide - RampHalf;
 	struct FRise { const char* Model; float X, TopY, Dir, Long, Z0, Z1; float Foot() const { return TopY - Dir * Long; } };
-	constexpr int NumRises = 14;
+	constexpr int NumRises = 13;
 	constexpr FRise Rises[NumRises] = {
 		{ "train_rampe_4", RampX, Rear(2), 1.f, 180.f, 0.f, 130.f }, { "train_rampe_5", RampX, Rear(3), 1.f, 325.f, 130.f, RoofZ }, { "train_rampe_4", -RampX, Front(2), -1.f, 180.f, 0.f, 130.f },
-		{ "train_rampe", RampX, Front(4), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe_2", RampX, Rear(6), 1.f, 290.f, 0.f, 215.f }, { "train_rampe_3", RampX, Rear(7), 1.f, 215.f, 215.f, RoofZ },
-		{ "train_rampe", RampX, Front(7), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe", RampX, Rear(9), 1.f, 480.f, 0.f, RoofZ }, { "train_rampe_4", -RampX, Rear(10), 1.f, 180.f, 0.f, 130.f },
-		{ "train_rampe_5", RampX, Front(9), -1.f, 325.f, 130.f, RoofZ }, { "train_rampe_6", RampX, Rear(11), 1.f, 120.f, 130.f, 215.f }, { "train_rampe_3", RampX, Rear(12), 1.f, 215.f, 215.f, RoofZ },
+		{ "train_rampe", RampX, Front(4), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe_2", -RampX, Rear(6), 1.f, 290.f, 0.f, 215.f }, { "train_rampe_3", RampX, Rear(7), 1.f, 215.f, 215.f, RoofZ },
+		{ "train_rampe", RampX, Front(7), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe", RampX, Rear(9), 1.f, 480.f, 0.f, RoofZ },
+		{ "train_rampe", RampX, Front(9), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe_2", -RampX, Rear(11), 1.f, 290.f, 0.f, 215.f }, { "train_rampe_3", RampX, Rear(12), 1.f, 215.f, 215.f, RoofZ },
 		{ "train_rampe", -RampX, Front(12), -1.f, 480.f, 0.f, RoofZ }, { "train_rampe", RampX, Front(13), -1.f, 480.f, 0.f, RoofZ } };
+
+	// ----- La voiture des voyageurs : quatre fenêtres sans vitre du côté de la caméra. Les bandits y attendent, puis sortent par là et se hissent sur le toit -----
+	constexpr int CoachCar = 12, NumWindows = 4;
+	constexpr float WindowX = -430.f, BenchZ = 60.f; // debout sur la banquette, derrière l'appui
+	constexpr float DoorX = -30.f;                   // d'où il vient : derrière le rideau du couloir, en face
+	constexpr float WindowY(int I) { return Rear(CoachCar) + Coach * (float(I) + 0.5f) / float(NumWindows); }
 
 	constexpr int VaultCar = 5;
 	constexpr float VaultX = -290.f, VaultY = Rear(VaultCar) + Flat * 0.5f, VaultR = 120.f; // on en fait le tour
@@ -75,11 +83,17 @@ namespace ArcTrain
 
 	// ----- Le quai d'une gare : il longe le train du côté du fond, à la hauteur des planchers -----
 	constexpr float QuayDeep = 1000.f, QuayStep = 500.f, QuayHalf = 4.f * QuayStep;
-	/** Où s'arrête le milieu du quai pour un groupe qui est là : calé sur les morceaux du bord (AArcArena::SetQuay). */
+	constexpr float QuayPiece = 2.f * HalfLong / 30.f; // le bord du fond s'ouvre par morceaux de cette longueur, qui tombent juste au bout du train
+	/** Par où l'on descend : le bord du fond d'un wagon plat, là où aucune rampe ne le longe. Le marchand est toujours juste en face. */
+	constexpr int NumDoors = 4;
+	constexpr float Doors[NumDoors] = { (Rear(1) + Rear(2) - 180.f) * 0.5f, (Front(4) + 480.f + Front(5)) * 0.5f, (Front(9) + 480.f + Front(10)) * 0.5f, (Front(13) + 480.f + Front(14)) * 0.5f };
+	constexpr float DoorHalf = 200.f; // la moitié du tapis
+	/** Où s'arrête le milieu du quai pour un groupe qui est là : devant le wagon plat le plus proche. */
 	inline float QuayAt(float Y)
 	{
-		const float K = std::floor((std::fmin(std::fmax(Y, -HalfLong + QuayHalf), HalfLong - QuayHalf) + HalfLong) / QuayStep + 0.5f);
-		return -HalfLong + QuayStep * K;
+		float Best = Doors[0];
+		for (float D : Doors) if (std::fabs(D - Y) < std::fabs(Best - Y)) Best = D;
+		return Best;
 	}
 
 	// ----- La marche : tout ce qui bouge suit la distance parcourue, pas l'heure. Le train peut donc ralentir, repartir ou s'arrêter -----
@@ -120,6 +134,17 @@ namespace ArcTrain
 	inline int Wrap(long long N) { return int(((N % Loop) + Loop) % Loop); }
 	/** 0 : désert ; 1 à 5 : la dalle du canyon. */
 	inline int Canyon(long long N) { const int K = Wrap(N) - CanyonAt; return K >= 0 && K < CanyonLong ? K + 1 : 0; }
+	/** De combien de cm le canyon est plus bas que la voie, ici. At : le long de la voie (la distance du train + Y) ; Away : X. 0 : du sable, même sur une dalle
+	 *  du canyon, dont les bords n'y sont pas encore. La même formule que canyon_z (Art/source/train.py). */
+	inline float GorgeAt(double At, float Away)
+	{
+		const double N = At / Tile + 0.5, K = N - Loop * std::floor(N / Loop) - CanyonAt;
+		if (K < 0.0 || K >= CanyonLong) return 0.f;
+		const float X = float(K) * 28.f, Y = Away / Metre, Bed = 70.f + 7.f * std::sin(Y * 0.045f) + 4.f * std::sin(Y * 0.09f + 1.f);
+		const float U = std::fabs(X - Bed) + 1.6f * std::sin(Y * 0.31f + X * 0.05f) + 1.1f * std::sin(Y * 0.73f + 2.f);
+		const float E = 4.f * std::fmax(0.f, std::fmin(1.f, (47.f - U) / 19.f)), Step = std::floor(E); // quatre terrasses
+		return 26.f * Metre * std::fmin(1.f, (Step + std::fmax(0.f, std::fmin(1.f, (E - Step - 0.42f) / 0.34f))) / 4.f);
+	}
 	/** Ce qu'on traverse. Corniche : le canyon longe la voie, du côté du fond. */
 	enum class EZone : unsigned char { Plaine, Cactus, Buttes, Corniche, Pont };
 	struct FZone { int From; EZone Zone; }; // jusqu'à la suivante
@@ -257,6 +282,20 @@ namespace ArcTrain
 		return K * K * (3.f - 2.f * K);
 	}
 	constexpr float ShowX = -3450.f, ShowY = -1200.f, ShowZ = 1180.f, ShowYaw = 13.f, ShowPitch = 6.5f; // l'oeil, Y depuis le milieu du quai ; assez loin pour garder un héros resté au bord du premier wagon
+
+	// ----- La vue du quai : dès que quelqu'un traverse, la caméra passe par-dessus le train et montre le marchand, le quai et le tapis -----
+	constexpr float ViewQuay = 44.f;              // assez à pic pour voir par-dessus les wagons voisins
+	constexpr float QuayShown = 640.f;            // de part et d'autre du marchand
+	/** Le cadrage du quai : le marchand et ses socles toujours à l'image, et tous les héros. Heroes : leurs pieds. */
+	inline ArcCouchFrame::FFrame QuayFrame(const ArcCouchFrame::FPoint* Heroes, int N, float QuayY, float Aspect, ArcCouchFrame::FAngle& View)
+	{
+		using namespace ArcCouchFrame;
+		View.Pitch = ViewQuay;
+		const FPoint Quay[4] = { { HalfWide - 130.f, QuayY - QuayShown, 0.f }, { HalfWide - 130.f, QuayY + QuayShown, 0.f }, { HalfWide + 800.f, QuayY - QuayShown, 330.f }, { HalfWide + 800.f, QuayY + QuayShown, 330.f } };
+		return UnderBanner(Fit(Quay, 4, Aspect, View), Heroes, N, Aspect, View);
+	}
+	/** Ce héros est-il sur le quai, ou sur le point d'y passer ? */
+	inline bool AtDoor(float X, float Y, float QuayY) { return X > HalfWide - 40.f || (X > -150.f && std::fabs(Y - QuayY) < 420.f); }
 
 	// ----- Les panneaux au-dessus des toits -----
 	constexpr float SignEvery = 9.f * Speed, SignSpread = 2.2f * Speed; // un toutes les 9 s environ à vitesse de croisière

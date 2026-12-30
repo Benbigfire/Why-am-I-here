@@ -102,6 +102,15 @@ int main()
 		Wait = std::fmax(Wait, G.Hold); Mean += G.Hold; ++Asked;
 	}
 	printf("gares : %.0f s de route avant de freiner en moyenne, %.0f au pire, puis %.1f s de freinage\n", Mean / Asked, Wait, ArcTrain::Speed / ArcTrain::StationBrake);
+	// descendre au marchand : devant chaque wagon plat, une place libre large comme le tapis, et tout le train y mène
+	for (float Door : ArcTrain::Doors)
+	{
+		FMap Q = M; Q.bQuay = true; Q.QuayY = Door;
+		for (float Off : { -100.f, 0.f, 100.f }) Check(Q.LineFree({ 0, Door + Off, 0 }, { ArcTrain::HalfWide + 300, Door + Off, 0 }, 42.f), "on ne passe pas du wagon au quai");
+		float Far = 0, Climb = 0;
+		for (const FPt& S : M.Spawns) if (ArcTrain::QuayAt(S.Y) == Door) { const float L = Walk(M, Nav, S, { 0, Door, 0 }, 42.f, Climb); Check(L >= 0, "on n'arrive pas au tapis"); Far = std::fmax(Far, L); }
+		printf("tapis en %.0f : au pire %.0f cm de marche, %.1f s\n", Door, Far, Far / 520);
+	}
 	// plus la voie tourne, plus les wagons lointains s'écartent, mais ils restent bout à bout
 	for (float Way : { -1.f, -0.4f, 0.6f, 1.f }) for (float Focus : { -7000.f, 0.f, 5000.f })
 	{

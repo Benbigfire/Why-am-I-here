@@ -30,7 +30,7 @@ struct FArcPlongeon
 	FVector2D Side = FVector2D::ZeroVector; // vers l'extérieur
 
 	UPROPERTY()
-	bool bDeep = false;      // au-dessus du canyon
+	float Floor = 0.f;       // le sol où il tombe : plus bas au-dessus du canyon
 };
 
 UCLASS()

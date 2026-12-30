@@ -174,6 +174,33 @@ namespace ArcPack
 					const float A0 = S.Angle + Sway * std::sin(Time * (0.45f + 0.25f * S.B->T.Nerve) + S.B->T.Phase);
 					const bool bShoot = L != &Front;
 					bool bFound = false;
+					if (L == &Far && Map.Kind == ArcMap::EKind::Train && Clear(Map, S.B->Pos, P.Pos))
+					{
+						// un tireur qui voit déjà son héros se place où il peut aller tout droit, de plus en plus près s'il le faut.
+						// Sans cela, faute de place au bout d'un wagon, il venait se coller au héros et n'en bougeait plus.
+						for (float Tight : { 1.f, 0.7f, 0.45f, 0.3f }) for (int k = 0; k < 21 && !bFound; ++k)
+						{
+							FPt On = Around(P.Pos, A0 + (k + 1) / 2 * 0.3f * (k % 2 ? S.B->T.Side : -S.B->T.Side), S.Ring * Tight);
+							On.Z = Map.FloorAt(On.X, On.Y, S.B->Pos.Z);
+							if (!Map.Free(On.X, On.Y, S.B->R + 4.f, On.Z) || !Clear(Map, On, P.Pos) || !Map.LineFree(S.B->Pos, On, S.B->R)) continue;
+							S.B->Goal = On;
+							bFound = true;
+						}
+						// aucune place ainsi, mais à portée : il tire de là, en faisant quelques pas d'un côté puis de l'autre
+						const float D = Gap(S.B->Pos, P.Pos);
+						if (!bFound && D > 200.f && D < S.B->Keep * 1.3f)
+						{
+							S.B->Goal = S.B->Pos;
+							bFound = true;
+							const float Way = std::sin(Time * 1.1f + S.B->T.Phase) < 0.f ? -1.f : 1.f;
+							for (float Turned : { 1.57f, 1.1f, 2.f, 0.6f, 2.5f })
+							{
+								FPt On = Around(S.B->Pos, S.Angle + Way * Turned, 110.f);
+								On.Z = Map.FloorAt(On.X, On.Y, S.B->Pos.Z);
+								if (Clear(Map, On, P.Pos) && Map.LineFree(S.B->Pos, On, S.B->R)) { S.B->Goal = On; break; }
+							}
+						}
+					}
 					for (int k = 0; k < 9 && !bFound; ++k)
 					{
 						const float Off = (k + 1) / 2 * 0.3f * (k % 2 ? S.B->T.Side : -S.B->T.Side);

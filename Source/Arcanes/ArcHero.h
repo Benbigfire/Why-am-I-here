@@ -15,6 +15,7 @@ class UCameraComponent;
 class UStaticMeshComponent;
 class UArcRelicBag;
 class UArcNecro;
+struct FArcSavedRun;
 
 /** Un saut hors du train (ArcChuteCore.h). */
 USTRUCT()
@@ -130,6 +131,12 @@ public:
 	void DebugWear(const FString& List);
 	/** Essais : comme après une vraie partie jusqu'à ce niveau, avec des cartes, des objets et trois reliques au hasard. */
 	void DebugKit(int32 NewLevel);
+	/** Sauvegarde (ArcSave.h) : tout ce que ce héros a gagné, sans l'état du combat. */
+	void StoreTo(FArcSavedRun& Run) const;
+	/** Reprise : sur un héros tout neuf. */
+	void RestoreFrom(const FArcSavedRun& Run);
+	/** Classe et cartes choisies : rien n'attend une réponse du joueur. */
+	bool IsSettled() const { return bClassChosen && !bDead && Offers.Num() == 0 && PendingLevels == 0; }
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	/** Même limite de temps, pour la fiche : elle se referme chez ce joueur. */

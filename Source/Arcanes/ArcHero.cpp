@@ -31,6 +31,7 @@
 #include "ArcModel.h"
 #include "ArcNecro.h"
 #include "ArcRelics.h"
+#include "ArcSave.h"
 #include "ArcWater.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
@@ -393,6 +394,42 @@ void AArcHero::DebugKit(int32 NewLevel)
 		Health = MaxHealth;
 		Resource = MaxResource;
 	}
+	OffersChanged();
+}
+
+void AArcHero::StoreTo(FArcSavedRun& Run) const
+{
+	Run.ClassId = ClassId;
+	Run.Level = Level;
+	Run.Spells = Spells;
+	Run.Element = BaseElement;
+	Run.Upgrades = Upgrades;
+	Run.Equipped = Equipped;
+	Relics->StoreTo(Run);
+}
+
+void AArcHero::RestoreFrom(const FArcSavedRun& Run)
+{
+	const FArcClassDef* C = ArcData::FindClass(Run.ClassId);
+	if (!HasAuthority() || !C) return;
+	SetClass(C->Id);
+	Level = FMath::Max(1, Run.Level);
+	XP = 0;
+	PendingLevels = 0;
+	Offers.Reset();
+	// ce qui n'existe plus dans cette version du jeu est laissé de côté
+	TArray<FName> Known;
+	for (const FName& Id : Run.Spells) if (Known.Num() < ArcData::MaxSpells && ArcData::FindSpell(C->Id, Id)) Known.AddUnique(Id);
+	if (Known.Num() > 0) Spells = Known; // sinon, les sorts de départ
+	Upgrades = Run.Upgrades; // la même carte de dégâts peut y être plusieurs fois
+	Upgrades.RemoveAll([C](const FName& Id) { return ArcData::FindUpgrade(C->Id, Id) == nullptr; });
+	Equipped = Run.Equipped;
+	Equipped.RemoveAll([](const FName& Id) { return ArcData::FindItem(Id) == nullptr; });
+	BaseElement = Run.Element;
+	Relics->RestoreFrom(Run);
+	RebuildKit();
+	Health = MaxHealth;
+	Resource = MaxResource;
 	OffersChanged();
 }
 

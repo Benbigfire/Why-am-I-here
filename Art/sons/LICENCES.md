@@ -17,7 +17,6 @@ Musiques des étages (`Art/musique/MUS_etage*.ogg`) : écrites pour le jeu, `Art
 ## À faire avant une sortie publique
 
 - Steam demande de déclarer les contenus faits avec une IA : les voix en font partie.
-- « Nutella » est une marque : il faudra un autre mot, donc une autre réplique (`source/voix.py`, puis `source/sons.py mica_`).
 
 ## Freedoom
 

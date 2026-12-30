@@ -38,10 +38,10 @@ namespace Mica
 	inline float WalkMul = 1.f, FuryWalkMul = 1.45f;    // sa marche ; furieux, il va plus vite
 	inline float Pause = 0.8f, FuryPause = 0.35f;       // entre deux attaques
 
-	// ----- « Merde ! » ou « Nutella ! » -----
+	// ----- « Merde ! » ou « Noupila ! » -----
 	inline float NutellaChance = 0.2f;   // une fois sur cinq, c'est du chocolat
 	inline float NutellaHeal = 0.15f;    // part de la vie du héros
-	inline float QuestionTime = 1.4f;    // « Merde ou Nutella ? » ; furieux, il ne demande plus
+	inline float QuestionTime = 1.4f;    // « Merde ou Noupila ? » ; furieux, il ne demande plus
 	inline float ThrowEvery = 4.5f, FuryThrowEvery = 3.f;
 	inline int Bombs = 3, FuryBombs = 5; // pour un héros seul
 	inline float BombDamage = 14.f, FuryBombDamage = 18.f;

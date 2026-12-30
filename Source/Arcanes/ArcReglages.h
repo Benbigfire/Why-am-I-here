@@ -743,47 +743,47 @@ public:
 	float RayonDeuxPoings = 390.f;
 
 	/** Un peu plus à plusieurs. Valeur de départ : 3. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Nombre de bombes", ClampMin = "0", ClampMax = "20"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Nombre de bombes", ClampMin = "0", ClampMax = "20"))
 	int32 Bombes = 3;
 
 	/** Valeur de départ : 5. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Nombre de bombes, furieux", ClampMin = "0", ClampMax = "20"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Nombre de bombes, furieux", ClampMin = "0", ClampMax = "20"))
 	int32 BombesFurieux = 5;
 
 	/** Valeur de départ : 4,5 s. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Attente entre deux lancers", ClampMin = "0.5", ClampMax = "60", ForceUnits = "s"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Attente entre deux lancers", ClampMin = "0.5", ClampMax = "60", ForceUnits = "s"))
 	float AttenteBombes = 4.5f;
 
 	/** Valeur de départ : 3 s. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Attente entre deux lancers, furieux", ClampMin = "0.5", ClampMax = "60", ForceUnits = "s"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Attente entre deux lancers, furieux", ClampMin = "0.5", ClampMax = "60", ForceUnits = "s"))
 	float AttenteBombesFurieux = 3.f;
 
 	/** Valeur de départ : 14. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Dégâts d'une bombe", ClampMin = "0", ClampMax = "500"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Dégâts d'une bombe", ClampMin = "0", ClampMax = "500"))
 	float DegatsBombe = 14.f;
 
 	/** Valeur de départ : 18. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Dégâts d'une bombe, furieux", ClampMin = "0", ClampMax = "500"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Dégâts d'une bombe, furieux", ClampMin = "0", ClampMax = "500"))
 	float DegatsBombeFurieux = 18.f;
 
 	/** Valeur de départ : 247 cm. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Rayon d'une bombe", ClampMin = "50", ClampMax = "1500", ForceUnits = "cm"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Rayon d'une bombe", ClampMin = "50", ClampMax = "1500", ForceUnits = "cm"))
 	float RayonBombe = 247.f;
 
 	/** Valeur de départ : 5 s. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Durée du nuage puant", ClampMin = "0.5", ClampMax = "60", ForceUnits = "s"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Durée du nuage puant", ClampMin = "0.5", ClampMax = "60", ForceUnits = "s"))
 	float DureeNuage = 5.f;
 
 	/** Valeur de départ : 1,4 s. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Temps de la question « Merde ou Nutella ? »", ClampMin = "0.1", ClampMax = "10", ForceUnits = "s"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Temps de la question « Merde ou Noupila ? »", ClampMin = "0.1", ClampMax = "10", ForceUnits = "s"))
 	float TempsQuestion = 1.4f;
 
 	/** Valeur de départ : 20 %. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Chance que ce soit du Nutella", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Chance que ce soit du Noupila", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
 	float ChanceNutella = 20.f;
 
 	/** Valeur de départ : 15 %. */
-	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Nutella", meta = (DisplayName = "Vie rendue par le Nutella", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Bombes et Noupila", meta = (DisplayName = "Vie rendue par le Noupila", ClampMin = "0", ClampMax = "100", ForceUnits = "%"))
 	float SoinNutella = 15.f;
 
 	/** Valeur de départ : 1,7 s. */
@@ -1548,7 +1548,7 @@ public:
 	UPROPERTY(EditAnywhere, config, Category = "3. Micacaël", meta = (DisplayName = "Lance ses bombes"))
 	FArcGeste MicaMerde = EArcMonsterAct::MicaMerde;
 
-	UPROPERTY(EditAnywhere, config, Category = "3. Micacaël", meta = (DisplayName = "Lance du Nutella"))
+	UPROPERTY(EditAnywhere, config, Category = "3. Micacaël", meta = (DisplayName = "Lance du Noupila"))
 	FArcGeste MicaNutella = EArcMonsterAct::MicaNutella;
 
 	UPROPERTY(EditAnywhere, config, Category = "3. Micacaël", meta = (DisplayName = "Cri"))

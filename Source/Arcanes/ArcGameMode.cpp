@@ -27,6 +27,7 @@
 #include "ArcChampion.h"
 #include "ArcPickup.h"
 #include "ArcRules.h"
+#include "ArcSave.h"
 #include "ArcShop.h"
 #include "ArcShopCore.h"
 #include "ArcZone.h"
@@ -80,6 +81,7 @@ void AArcGameMode::StartPlay()
 	}
 	RefreshOil();
 	SpawnTreasure();
+	bSavePending = true;
 }
 
 void AArcGameMode::PostLogin(APlayerController* NewPlayer)
@@ -309,7 +311,7 @@ void AArcGameMode::StartBoss()
 		Mi->bBoss = true;
 		Mi->FinishSpawning(T);
 		B = Mi;
-		G->MulticastAnnounce(TEXT("Micacaël"), TEXT("« Merde » : fuyez ! « Nutella » : attrapez !"), FLinearColor(0.85f, 0.55f, 0.25f));
+		G->MulticastAnnounce(TEXT("Micacaël"), TEXT("« Merde » : fuyez ! « Noupila » : attrapez !"), FLinearColor(0.85f, 0.55f, 0.25f));
 	}
 	else if (Kind == 3)
 	{
@@ -617,7 +619,43 @@ void AArcGameMode::Defeat()
 	bRestartAsked = false;
 }
 
-void AArcGameMode::ResetRun()
+bool AArcGameMode::IsSolo() const
+{
+	return GetNetMode() == NM_Standalone && const_cast<AArcGameMode*>(this)->GetNumPlayers() == 1;
+}
+
+void AArcGameMode::AutoSave()
+{
+	const AArcGameState* G = GS();
+	const bool bStart = bWaitingNext && G->Phase == EArcPhase::Intermission && G->Room == 0 && G->OpenGate < 0 && G->Floor < ArcMap::TrainFloor;
+	if (!bStart)
+	{
+		bSavePending = false; // le combat a commencé sans qu'on ait pu : ce sera au prochain étage
+		return;
+	}
+	if (!IsSolo() || (UArcMenu::IsTestRun() && !UArcSave::bInTests)) return;
+	const TArray<AArcHero*> All = Heroes();
+	if (All.Num() != 1 || !All[0]->IsSettled()) return;
+	bSavePending = false;
+	FArcSavedRun Run;
+	Run.Floor = G->Floor;
+	Run.Seed = G->MapSeed;
+	All[0]->StoreTo(Run);
+	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
+	const bool bDone = UArcSave::Write(Run);
+	if (bDone) KeptFloor = Run.Floor;
+	GS()->MulticastFeed(bDone ? TEXT("Partie sauvegardée") : TEXT("La partie n'a pas pu être sauvegardée"), bDone ? FLinearColor(0.6f, 0.85f, 1.f) : FLinearColor(1.f, 0.4f, 0.35f));
+}
+
+bool AArcGameMode::ResumeRun()
+{
+	FArcSavedRun Run;
+	if (!GS() || !IsSolo() || !UArcSave::Read(Run)) return false;
+	ResetRun(&Run);
+	return true;
+}
+
+void AArcGameMode::ResetRun(const FArcSavedRun* From)
 {
 	AArcGameState* G = GS();
 	bRestartAsked = false;
@@ -630,12 +668,13 @@ void AArcGameMode::ResetRun()
 	if (G)
 	{
 		// la nouvelle map d'abord : le point de réveil des héros en dépend
-		G->Floor = 1;
+		G->Floor = From ? From->Floor : 1;
 		G->Room = 0;
 		G->OpenGate = -1;
 		G->bPassage = false;
-		G->MapSeed = int32(FPlatformTime::Cycles() & 0xFFFFFF);
-		G->RebuildArena();
+		G->MapSeed = From ? From->Seed : int32(FPlatformTime::Cycles() & 0xFFFFFF);
+		G->RebuildArena(From != nullptr); // tombé à cet étage : ses caisses et son décor sont remis à neuf
+		if (From) AArcArena::LockRoom(0);
 	}
 	// nouveaux héros : on repart de zéro (on rechoisit sa classe)
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
@@ -645,6 +684,9 @@ void AArcGameMode::ResetRun()
 		if (AArcPlayerState* S = PC->GetPlayerState<AArcPlayerState>()) S->ResetScore();
 		if (APawn* P = PC->GetPawn()) P->Destroy();
 		RestartPlayer(PC);
+		if (!From) continue;
+		if (AArcHero* H = Cast<AArcHero>(PC->GetPawn())) H->RestoreFrom(*From);
+		if (AArcPlayerState* S = PC->GetPlayerState<AArcPlayerState>()) S->RestoreFrom(*From);
 	}
 	RespawnAt.Reset();
 	BossesBeaten = 0;
@@ -652,7 +694,7 @@ void AArcGameMode::ResetRun()
 	AArcShop::Close(GetWorld());
 	if (G)
 	{
-		G->Round = 0;
+		G->Round = From ? (From->Floor - 1) * RoundsPerFloor : 0; // la suivante est la première salle de l'étage
 		G->Boss = nullptr;
 		G->Phase = EArcPhase::Intermission;
 		G->bStairsOpen = false;
@@ -663,6 +705,9 @@ void AArcGameMode::ResetRun()
 	if (G) G->PhaseEnd = NextPhase;
 	bWaitingNext = true;
 	RefreshOil();
+	bSavePending = !From;
+	KeptFloor = From ? From->Floor : 0;
+	if (From && G) G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
 }
 
 void AArcGameMode::Tick(float DeltaSeconds)
@@ -671,6 +716,7 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	UpdateChoicePause();
 	AArcGameState* G = GS();
 	if (!G || GetWorld()->IsPaused()) return;
+	if (bSavePending) AutoSave();
 	const double T = Arc::Now(this);
 
 	if (G->Phase == EArcPhase::Defeat)
@@ -1170,6 +1216,7 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 	G->PhaseEnd = NextPhase;
 	RefreshOil();
 	SpawnTreasure();
+	bSavePending = true;
 	if (AArcArena::IsTrain() || AArcArena::IsVillage()) return; // GoToTrain et GoToVillage annoncent la suite
 	G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
 	G->MulticastFeed(TEXT("Un coffre est caché quelque part : cherchez le X sur la carte"), FLinearColor(1.f, 0.8f, 0.35f));
@@ -1401,9 +1448,9 @@ void AArcGameMode::UpdateStation()
 	if (Left > 0.0) return;
 	TrainStop = 0;
 	if (bTrainOver) return; // le retour à la tour range tout (StartRound)
+	AArcArena::SetQuay(W, false, 0.f); // d'abord : sinon un héros au-delà du bout du train serait reposé sur le quai
 	BoardTrain();
 	UArcTrain::Order(W, EArcTrainNotch::Cruise);
-	AArcArena::SetQuay(W, false, 0.f);
 	TrainShut = T + 7.0;
 	NextPhase = T + 7.0;
 	G->PhaseEnd = NextPhase;

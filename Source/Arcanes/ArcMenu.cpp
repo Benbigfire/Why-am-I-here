@@ -324,6 +324,27 @@ void UArcMenu::Restart()
 	GM->AskRestart();
 }
 
+void UArcMenu::Continue()
+{
+	AArcPlayerController* PC = Controller();
+	AArcGameMode* GM = PC ? PC->GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr;
+	if (!GM) return;
+	Close(); // aucune image n'est dessinée entre les deux
+	if (GM->ResumeRun()) return;
+	// le fichier vient de disparaître : on revient où l'on était
+	if (IsInGame()) { Open(Home); return; }
+	bOpen = true;
+	Show(EArcMenuPage::Root);
+	Refresh();
+}
+
+FString UArcMenu::GetSavedNote() const
+{
+	if (!bKept || !Items.IsValidIndex(Selected)) return FString();
+	if (bConfirm) return FString::Printf(TEXT("Ta partie sauvegardée sera remplacée (%s)."), *UArcSave::Describe(Kept));
+	return Items[Selected].Action == EArcMenuAction::Continue ? UArcSave::Describe(Kept) : FString();
+}
+
 void UArcMenu::ToFront()
 {
 	AArcPlayerController* PC = Controller();
@@ -372,7 +393,8 @@ void UArcMenu::Rebuild()
 	switch (Page)
 	{
 	case EArcMenuPage::Root:
-		Items.Add({ A::Solo, TEXT("Solo"), FString(), 1 });
+		if (bKept) Items.Add({ A::Continue, TEXT("Continuer"), FString(), 1 });
+		Items.Add({ A::Solo, bConfirm ? TEXT("Oui, nouvelle partie") : TEXT("Solo"), FString(), 1 });
 		Items.Add({ A::Couch, TEXT("Même écran"), FString(), 2 });
 		Items.Add({ A::Online, TEXT("En ligne"), FString(), 4 });
 		Items.Add({ A::Options, TEXT("Options"), FString(), 0, true });
@@ -430,7 +452,10 @@ void UArcMenu::Rebuild()
 	{
 		// en ligne, seul l'hôte peut relancer la partie
 		const AArcPlayerController* PC = Controller();
-		if (PC && PC->GetNetMode() != NM_Client) Items.Add({ A::Restart, TEXT("Recommencer") });
+		const AArcGameMode* GM = PC ? PC->GetWorld()->GetAuthGameMode<AArcGameMode>() : nullptr;
+		const int32 Saved = GM ? GM->SavedFloor() : 0;
+		if (Saved > 0) Items.Add({ A::Continue, FString::Printf(TEXT("Reprendre à l'étage %d"), Saved) });
+		if (PC && PC->GetNetMode() != NM_Client) Items.Add({ A::Restart, Saved > 0 ? TEXT("Recommencer la tour") : TEXT("Recommencer") });
 		Items.Add({ A::ToFront, TEXT("Menu principal") });
 		if (CanDebug()) Items.Add({ A::Debug, TEXT("Debug"), FString(), 0, true }); // réessayer un boss tout de suite
 		break;
@@ -444,7 +469,6 @@ void UArcMenu::Rebuild()
 		{
 			Items.Add({ A::DebugRun, Label, Value, 0, false, Cmd, Arg });
 		};
-		auto Hole = [this]() { Items.Add({ A::Title }); };
 		// six par colonne (DebugRows) : boss, héros, donjon
 		Add(TEXT("Matriarche"), TEXT("Étage 1"), TEXT("boss"), TEXT("pieuvre"));
 		Add(TEXT("Micacaël"), TEXT("Étage 2"), TEXT("boss"), TEXT("micacael"));
@@ -458,15 +482,16 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Un niveau de plus"), H ? FString::Printf(TEXT("Niveau %d"), H->GetLevel()) : FString(), TEXT("niveau"), TEXT("tous"));
 		Add(TEXT("Héros"), C ? C->Name : FString(TEXT("À choisir")), TEXT("classe"), TEXT(""));
 		Add(TEXT("Invincible"), H && H->bGodMode ? TEXT("Oui") : TEXT("Non"), TEXT("dieu"), TEXT("tous"));
-		Hole();
+		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));
-		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 		Add(TEXT("Tuer les ennemis"), FString(), TEXT("tuer"), TEXT(""));
 		Add(TEXT("Village western"), TEXT("Puis le train"), TEXT("village"), TEXT(""));
 		Add(TEXT("Attaque du train"), FString(), TEXT("train"), TEXT(""));
 		Items.Add({ A::Back, Home == EArcMenuPage::Debug ? TEXT("Fermer") : TEXT("Retour") });
+		// une entrée de trop tomberait dans une colonne hors de l'écran : augmenter DebugRows, et combler les places vides avec A::Title
+		ensureMsgf(Items.Num() == 3 * DebugRows, TEXT("Menu debug : %d entrées pour 3 colonnes de %d"), Items.Num(), DebugRows);
 		break;
 	}
 	case EArcMenuPage::Bosses:
@@ -497,6 +522,7 @@ void UArcMenu::Show(EArcMenuPage NewPage)
 {
 	ArcBossPage::Garder(); // la page des boss, quand on la quitte ou qu'on change d'onglet
 	Page = NewPage;
+	if (NewPage == EArcMenuPage::Root) bKept = UArcSave::Read(Kept);
 	bConfirm = false;
 	bDragging = false;
 	bCanUndo = false;
@@ -552,8 +578,16 @@ void UArcMenu::Activate(int32 Direction)
 	if (!PC || !Items.IsValidIndex(Selected)) return;
 	switch (Items[Selected].Action)
 	{
+	case EArcMenuAction::Continue:
+		Continue();
+		break;
 	case EArcMenuAction::Solo:
-		Play();
+		if (bKept && !bConfirm)
+		{
+			bConfirm = true; // la nouvelle partie remplacera celle qui est gardée : on demande une fois
+			Rebuild();
+		}
+		else Play();
 		break;
 	case EArcMenuAction::Couch:
 		if (UArcCouch* Couch = UArcCouch::Get(PC))
@@ -1057,7 +1091,7 @@ bool UArcMenu::HandleKey(const FKeyEvent& E)
 		const bool bSetting = Items.IsValidIndex(Selected) && !Items[Selected].Value.IsEmpty();
 		if (bSetting) Activate(bLeft ? -1 : 1);
 		// Options et Quitter sont côte à côte
-		else if (Page == EArcMenuPage::Root && Items[Selected].bSmall) Select(bLeft ? 3 : 4);
+		else if (Page == EArcMenuPage::Root && Items[Selected].bSmall) Select(Items.Num() - (bLeft ? 2 : 1));
 		return true;
 	}
 	if (bAccept)

@@ -8,6 +8,7 @@
 #   .\Outils\essai_ath.ps1 -Classes heros2,heros4    chacun son heros : verrou, changement d'avis, choix au meme instant (canape)
 #   .\Outils\essai_ath.ps1 -Classes icones           les 51 ameliorations sur leur carte, trois par trois
 #   .\Outils\essai_ath.ps1 -Classes fiche1,fiche3,fiche4   la fiche du personnage et l'ecran en plein combat
+#   .\Outils\essai_ath.ps1 -Classes sauvegarde       sauvegarder, tomber, reprendre l'etage, fichier abime (ne touche pas a la partie du joueur)
 #   -Ensemble 2 : deux parties a la fois
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
 param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$Ensemble = 1, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)

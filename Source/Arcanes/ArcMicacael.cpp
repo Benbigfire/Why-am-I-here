@@ -253,7 +253,7 @@ void AArcBossMicacael::ThinkAI(float Dt)
 }
 
 // ------------------------------------------------------------------------------------------------
-// « Merde ! » ou « Nutella ! »
+// « Merde ! » ou « Noupila ! »
 // ------------------------------------------------------------------------------------------------
 
 void AArcBossMicacael::StartThrow()
@@ -263,7 +263,7 @@ void AArcBossMicacael::StartThrow()
 	if (bFurious) { Answer(); return; }
 	bAsking = true;
 	MoveLeft = Mica::QuestionTime;
-	Say(TEXT("Merde... ou Nutella ?"), Mica::Gold);
+	Say(TEXT("Merde... ou Noupila ?"), Mica::Gold);
 	if (AArcGameState* GS = ArcRules::GS(this)) GS->MulticastCue(TEXT("mica_question"), GetActorLocation());
 }
 
@@ -274,7 +274,7 @@ void AArcBossMicacael::Answer()
 	MoveLeft = bFurious ? 0.6f : 0.8f;
 	Anim->ServerPlay(bNutella ? EArcMonsterAct::MicaNutella : EArcMonsterAct::MicaMerde, MoveLeft);
 	// le mot annonce ce qui arrive : on a le temps de fuir, ou de courir dessous
-	Say(bNutella ? TEXT("NUTELLA !") : bFurious ? TEXT("MEEERDE !!!") : TEXT("MERDE !"), bNutella ? Mica::Gold : Mica::Stink);
+	Say(bNutella ? TEXT("NOUPILA !") : bFurious ? TEXT("MEEERDE !!!") : TEXT("MERDE !"), bNutella ? Mica::Gold : Mica::Stink);
 }
 
 void AArcBossMicacael::Throw()

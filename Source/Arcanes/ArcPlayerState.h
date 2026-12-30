@@ -7,6 +7,7 @@
 #include "ArcPlayerState.generated.h"
 
 class AArcCharacterBase;
+struct FArcSavedRun;
 
 UCLASS()
 class ARCANES_API AArcPlayerState : public APlayerState
@@ -32,6 +33,9 @@ public:
 	void AddKill() { ++Kills; }
 	void AddFall() { ++Falls; }
 	void ResetScore();
+	/** Sauvegarde (ArcSave.h). */
+	void StoreTo(FArcSavedRun& Run) const;
+	void RestoreFrom(const FArcSavedRun& Run);
 
 	int32 GetDamage() const { return FMath::RoundToInt32(Damage); }
 	int32 GetHealing() const { return FMath::RoundToInt32(Healing); }

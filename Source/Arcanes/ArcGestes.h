@@ -20,7 +20,7 @@ enum class EArcMonsterAct : uint8
 	DragonQueue UMETA(DisplayName = "Vorgath : coup de queue"),
 	DragonSouffleSol UMETA(DisplayName = "Vorgath : souffle droit devant (ancien)"),
 	MicaMerde UMETA(DisplayName = "Micacaël : lance ses bombes"),
-	MicaNutella UMETA(DisplayName = "Micacaël : lance du Nutella"),
+	MicaNutella UMETA(DisplayName = "Micacaël : lance du Noupila"),
 	MicaPoingG UMETA(DisplayName = "Micacaël : poing gauche"),
 	MicaPoingD UMETA(DisplayName = "Micacaël : poing droit"),
 	MicaEcrase UMETA(DisplayName = "Micacaël : les deux poings"),

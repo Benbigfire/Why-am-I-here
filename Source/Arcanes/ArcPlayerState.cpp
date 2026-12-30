@@ -1,5 +1,6 @@
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
+#include "ArcSave.h"
 #include "Net/UnrealNetwork.h"
 
 void AArcPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -33,4 +34,20 @@ void AArcPlayerState::ResetScore()
 {
 	Damage = Healing = 0.f;
 	Kills = Falls = 0;
+}
+
+void AArcPlayerState::StoreTo(FArcSavedRun& Run) const
+{
+	Run.Damage = Damage;
+	Run.Healing = Healing;
+	Run.Kills = Kills;
+	Run.Falls = Falls;
+}
+
+void AArcPlayerState::RestoreFrom(const FArcSavedRun& Run)
+{
+	Damage = Run.Damage;
+	Healing = Run.Healing;
+	Kills = Run.Kills;
+	Falls = Run.Falls;
 }

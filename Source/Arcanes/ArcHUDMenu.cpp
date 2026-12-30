@@ -4,6 +4,7 @@
 #include "ArcHUD.h"
 #include "ArcArena.h"
 #include "ArcCouch.h"
+#include "ArcGameMode.h"
 #include "ArcGameState.h"
 #include "ArcMenu.h"
 #include "ArcPad.h"
@@ -270,7 +271,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		const bool bClient = GetNetMode() == NM_Client;
 		if (Menu.IsConfirming())
 		{
-			Say(GetNetMode() == NM_ListenServer ? TEXT("La partie sera perdue, pour tes amis aussi.") : TEXT("Ta partie sera perdue."), Cx, Y + 30 * U, 28.f * U, MenuGold, 0.5f, true);
+			const AArcGameMode* GM = GetWorld()->GetAuthGameMode<AArcGameMode>();
+			const int32 Saved = GM ? GM->SavedFloor() : 0;
+			const FString Lost = Saved > 0 ? FString::Printf(TEXT("Tu pourras reprendre au début de l'étage %d."), Saved)
+				: FString(GetNetMode() == NM_ListenServer ? TEXT("La partie sera perdue, pour tes amis aussi.") : TEXT("Ta partie sera perdue."));
+			Say(Lost, Cx, Y + 30 * U, 28.f * U, MenuGold, 0.5f, true);
 		}
 		else if (Menu.GetPage() == EArcMenuPage::Defeat && bClient)
 		{
@@ -288,6 +293,11 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 		if (bPause) Help += TEXT("    ") + Leave + TEXT(" : reprendre");
 		else if (Menu.GetPage() != EArcMenuPage::Defeat) Help += TEXT("    ") + Leave + TEXT(" : retour");
 		Say(Help, Cx, Canvas->ClipY - 74 * U, 27.f * U, MenuSoft, 0.5f, true, 0.f, true);
+	}
+	if (Menu.GetPage() == EArcMenuPage::Root)
+	{
+		const FString Note = Menu.GetSavedNote();
+		if (!Note.IsEmpty()) Paragraph(Note, X + 6 * U, Y + 20 * U, W, 25.f * U, Menu.IsConfirming() ? MenuGold : MenuSoft, 3, 0.f);
 	}
 	if (Menu.GetPage() == EArcMenuPage::Online)
 	{

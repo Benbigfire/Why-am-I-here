@@ -11,6 +11,7 @@ from chars import rig,void,bone,faces,disc,oval,moustache
 P={'manteau':'#7889a8','ombre':'#4c5873','chapeau':'#56658a','clair':'#c3cde0','chemise':'#94a2bd','cuir':'#5b586b','boucle':'#c3cbd8','acier':'#7f8a9c','crosse':'#8c8795'}
 ROBES={'bai':('#8a6450','#3c3038','#c9b8a4'),'creme':('#c4b49c','#6b5a52','#8c7a6c'),'noir':('#4e505f','#2c2c3a','#a9adba')}   # poil, crins, bout du nez et balzanes
 YEUX='#ffb42e'
+COUPE=dict(long=.475,evase=.235,dechire=1.,ouvert=34)   # le manteau : longueur, ampleur du bas, bord déchiré, demi-ouverture devant (degrés)
 c=lambda k,rough=.85,metal=0.,**q:mat(P[k],rough,metal,**{'bump':.55,'scale':8.,**q})
 acier=lambda:c('acier',.42,.55); cuir=lambda:c('cuir',.75); boucle=lambda:c('boucle',.4,.5)
 # ---------------------------------------------------------------- outils
@@ -142,8 +143,8 @@ def bandit(loc=(0,0,0),yaw=0,scale=1.,variante='revolver',pose=None,tir=False,ve
     lathe([(.0005,.2),(.19,.2),(.225,.3),(.235,.42),(.2,.55),(.12,.65),(.0005,.67)],c('chemise',.9),t,wob=.012)
     # cache-poussière : ouvert devant, bas déchiré, pans soulevés par le vent
     def pan(u,v):
-        a=math.radians(-56+292*u); R0=.158+.235*(1-v)**.8+.02*math.sin(a*5)*(1-v); z=.645-.475*(1-v); ar=max(0,math.sin(a)); w=vent*(1-v)**1.6*ar
-        if v==0: z+=.055*math.sin(u*37)+.04*math.sin(u*83+1)
+        a=math.radians(-90+COUPE['ouvert']+(360-2*COUPE['ouvert'])*u); R0=.158+COUPE['evase']*(1-v)**.8+.02*math.sin(a*5)*(1-v); z=.645-COUPE['long']*(1-v); ar=max(0,math.sin(a)); w=vent*(1-v)**1.6*ar
+        if v==0: z+=COUPE['dechire']*(.055*math.sin(u*37)+.04*math.sin(u*83+1))
         return (R0*math.cos(a),R0*.94*math.sin(a)+.24*w,z+.17*w)
     surface(pan,46,9,M,t,th=.034,ferme=False,wob=.028)
     for s in(-1,1): tube([(s*.09,-.165,.62),(s*.145,-.215,.52),(s*.15,-.245,.42)],[.045,.055,.012],O,t,scale=(1,1,1))   # revers

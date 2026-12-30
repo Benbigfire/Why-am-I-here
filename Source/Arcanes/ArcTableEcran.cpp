@@ -999,9 +999,9 @@ namespace ArcTable
 		if (!IsBare()) for (int I = 0; I < 3; ++I) Text(I == 0 ? "Force" : I == 1 ? "Vitesse" : "Portée", Sx(6.3), Sy(GaugeY - I * .47), 28, Cream, 1);
 
 		// son nom, et ce qu'elle fait
-		const bool bBare = IsBare(), bLess = !bBare && !Now1.bLiked, bWarn = NoteLeft > 0 || bLess;
+		const bool bBare = IsBare(), bWarn = NoteLeft > 0;
 		std::string Sub = Note;
-		if (NoteLeft <= 0) Sub = !bBare ? (bLess ? "Pas une arme de ta classe : elle frappera moins fort." : Says(Kind, Arme))
+		if (NoteLeft <= 0) Sub = !bBare ? Says(Kind, Arme)
 			: !Closed.empty() ? "" : bFull() ? "Six armes, ton tapis est plein." : Room(Color) < 2 ? "Plus de pâte. Les ennemis en laissent tomber." : "";
 		if (!bBare) Text(NiceName(Kind, Arme), Ox, 46, 58, Cream, .5, 700);
 		else if (Sub.empty() && Closed.empty()) Text(Pull.bHand ? "Attrape ta main et tire" : "Attrape la pâte et tire", Ox, 58, 50, Cream, .5, 700);

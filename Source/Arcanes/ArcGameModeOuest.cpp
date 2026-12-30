@@ -163,6 +163,7 @@ void AArcGameMode::UpdateOuest(float DeltaSeconds)
 	const EArcPhase Now = Awake > 0 || (G->Phase == EArcPhase::Fight && WestCalm < 2.f) ? EArcPhase::Fight : EArcPhase::Intermission;
 	if (G->Phase != Now) G->Phase = Now;
 	G->EnemiesLeft = Awake;
+	if (Now == EArcPhase::Intermission) for (AArcHero* H : Heroes()) if (!H->IsDead()) H->OfferPending(); // jamais de choix pendant un combat
 
 	if (bWestDirty && T >= WestSaveAt && StoreRun(bWestTell))
 	{
@@ -430,8 +431,7 @@ void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 	for (AArcHero* H : Heroes())
 	{
 		if (!H->IsDead()) H->Heal(H->GetMaxHealth() * CampHeal);
-		// provisoire : en attendant les quêtes, chaque camp nettoyé rend un des sorts perdus dans l'entremonde
-		if (const FString Back = H->WakeSpell(); !Back.IsEmpty() && GS()) GS()->MulticastAnnounce(Back, TEXT("Un de tes sorts te revient"), WestGold);
+		H->CampReward(); // un sort à choisir, puis un niveau un camp sur deux ; les cartes attendent le calme
 	}
 	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->CampCleared(FString::Printf(TEXT("%s.%d"), ANSI_TO_TCHAR(AArcArena::Plan().Quarters[Camp.Quarter].Id), Camp.Id));
 	const ArcMap::FMap& M = AArcArena::Plan();

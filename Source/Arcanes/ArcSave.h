@@ -123,6 +123,8 @@ struct FArcSavedRun
 
 	/** Sorts déjà revenus depuis l'entremonde ; -1 : il n'y est pas passé, il les a tous. Place « entremonde » : on y reprend. */
 	UPROPERTY() int32 Awake = -1;
+	/** Camps nettoyés depuis qu'il a tous ses sorts : un sur deux donne un niveau. */
+	UPROPERTY() int32 Camps = 0;
 
 	// ----- Les dialogues -----
 	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */

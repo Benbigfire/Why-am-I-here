@@ -207,6 +207,14 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 	case 18:
 		Check(UArcSave::Read(Kept) && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Desert && Kept.Awake == 0, TEXT("le desert est sauvegarde, sans les sorts"));
 		Check(!H->WakeSpell().IsEmpty() && (Trio <= 1 || Spells() == 1), TEXT("un sort revient"));
+		if (Trio > 1)
+		{
+			H->FindSpell();
+			H->OfferPending();
+			Check(H->GetOffers().Num() == 3 && H->DescribeOffer(0).Kind == TEXT("Ton sort revient") && H->DescribeOffer(1).Kind.StartsWith(TEXT("Sort d")), TEXT("trois sorts au choix, le sien et deux d'autres classes"));
+			H->ChooseForMe();
+			Check(Spells() == 2, TEXT("le sort choisi est en main"));
+		}
 		for (int32 i = 0; i < ArcData::MaxSpells; ++i) H->WakeSpell();
 		Check(H->GetSpellsAwake() == -1 && Spells() == Trio, TEXT("puis tous"));
 		GM->HandleDebug(PC, TEXT("entremonde"), FString(), FVector::ZeroVector);

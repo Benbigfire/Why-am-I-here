@@ -158,7 +158,7 @@ FString AArcHUD::OptionNote(const UArcMenu& Menu)
 	case EArcMenuAction::PadButtons: return ArcPad::GetChoice() == 0 ? TEXT("Le jeu reconnaît la manette de chaque joueur. S'il se trompe, choisis ici.") : TEXT("Les mêmes boutons pour toutes les manettes.");
 	case EArcMenuAction::Drunk: return TEXT("Quand ton héros est soûl, l'image tangue un peu. Si ça te dérange, réduis cet effet ou coupe-le.");
 	case EArcMenuAction::Comfort: return TEXT("Difficulté, touches, vibration, taille du texte, couleurs : le jeu s'adapte à toi.");
-	case EArcMenuAction::Help: return S.Help == 0 ? TEXT("Tu reçois les dégâts normaux.") : S.Help == 1 ? TEXT("Tu reçois un quart de dégâts en moins.") : TEXT("Tu reçois deux fois moins de dégâts.");
+	case EArcMenuAction::Help: return S.Help == 0 ? TEXT("Tu reçois les dégâts normaux.") : S.Help == 1 ? TEXT("Tu reçois un quart de dégâts en moins.") : S.Help == 2 ? TEXT("Tu reçois deux fois moins de dégâts.") : S.Help == 3 ? TEXT("Plus dur : tu reçois un quart de dégâts en plus.") : TEXT("Bien plus dur : tu reçois moitié plus de dégâts.");
 	case EArcMenuAction::Toggle: return S.bToggle ? TEXT("Un appui lance l'attaque, un autre l'arrête. Rien à garder enfoncé.") : TEXT("L'attaque continue tant que tu gardes le bouton enfoncé.");
 	case EArcMenuAction::Keyboard: return S.Keys == ArcConfort::Mouse ? TEXT("Clic droit pour bouger. Sorts : Q, W et E.") : S.Keys == ArcConfort::Wasd ? TEXT("W A S D pour bouger. Sorts : Q, E et R. Relique : F.") : TEXT("Z Q S D pour bouger. Sorts : A, E et R. Relique : F.");
 	case EArcMenuAction::Rumble: return TEXT("La manette vibre quand tu frappes fort, quand tu es touché et quand tu réussis un combo.");

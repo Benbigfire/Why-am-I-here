@@ -431,7 +431,7 @@ void UArcMenu::Rebuild()
 	{
 		const ArcConfort::FSet& S = ArcConfort::Now();
 		const auto Part = [](int32 Quarters) { return Quarters > 0 ? FString::Printf(TEXT("%d %%"), Quarters * 25) : FString(TEXT("Coupé")); };
-		Items.Add({ A::Help, TEXT("Dégâts reçus"), S.Help == 2 ? TEXT("Moitié moins") : S.Help == 1 ? TEXT("Un quart de moins") : TEXT("Normaux") });
+		Items.Add({ A::Help, TEXT("Dégâts reçus"), S.Help == 4 ? TEXT("Moitié plus") : S.Help == 3 ? TEXT("Un quart de plus") : S.Help == 2 ? TEXT("Moitié moins") : S.Help == 1 ? TEXT("Un quart de moins") : TEXT("Normaux") });
 		Items.Add({ A::AutoCast, TEXT("Sorts automatiques"), bAutoCast ? TEXT("Oui") : TEXT("Non") });
 		Items.Add({ A::Toggle, TEXT("Attaque"), S.bToggle ? TEXT("Un appui") : TEXT("Maintenir") });
 		Items.Add({ A::Keyboard, TEXT("Clavier"), S.Keys == ArcConfort::Mouse ? TEXT("Clic droit") : S.Keys == ArcConfort::Wasd ? TEXT("W A S D") : TEXT("Z Q S D") });
@@ -792,7 +792,14 @@ void UArcMenu::ChangeComfort(EArcMenuAction Action, int32 Direction)
 	AArcPlayerController* PC = Controller();
 	switch (Action)
 	{
-	case EArcMenuAction::Help: S.Help = Step(S.Help, 3); break;
+	case EArcMenuAction::Help:
+	{
+		constexpr int32 Order[] = { 2, 1, 0, 3, 4 }; // du plus facile au plus dur ; les nombres enregistrés, eux, ne changent pas
+		int32 At = 0;
+		while (Order[At] != S.Help) ++At;
+		S.Help = Order[Step(At, 5)];
+		break;
+	}
 	case EArcMenuAction::Toggle:
 		S.bToggle = !S.bToggle;
 		if (AArcHero* H = PC ? PC->GetHero() : nullptr) H->SetAttackHeld(false); // elle ne reste pas enclenchée

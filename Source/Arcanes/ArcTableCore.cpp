@@ -741,8 +741,9 @@ namespace ArcTable
 		const double Heavy = Clip(Mass / 3.2, .45, 2.3), Lift = End / std::max(Mass, 1e-9);
 		constexpr double Bonus[3] = { 1, 1.15, 1.3 };
 		O.Period = Infos[Form].Base * (.62 + .38 * Heavy) * (1 + std::max(0., L - 3) * .05);
+		// toutes les classes frappent à pleine force (Benjamin, 30 décembre) : on ne fabrique qu'à partir de l'Ouest
 		// ×2 : les attaques de base du jeu font 34 à 45 dégâts par seconde
-		O.Damage = 2 * Infos[Form].Damage * (O.bLiked ? 1 : .6) * Bonus[O.Level - 1] * (.6 + .4 * Heavy) * (bTip && Form != Marteau && Form != Pioche ? 1.1 : 1);
+		O.Damage = 2 * Infos[Form].Damage * Bonus[O.Level - 1] * (.6 + .4 * Heavy) * (bTip && Form != Marteau && Form != Pioche ? 1.1 : 1);
 		const double Shock = Infos[Form].Shock * (.5 + .25 * Lift) * std::sqrt(Heavy);
 		const double Units = O.bFar ? (Form == Lancepierre ? 13 : 16) + L * .5
 			: Form == Guitare ? 1.6 + Mass * .24

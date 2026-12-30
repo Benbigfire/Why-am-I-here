@@ -260,7 +260,7 @@ void AArcHUD::DrawAbout(const FArcCard& C, float X, float Y, float W, bool bPad)
 	Piece(TEXT("puce"), X, Y, W, H);
 	FString Text = C.About;
 	if (C.Type == EArcCardType::Bonus) Text = TEXT("Pour ton héros");
-	else if (C.Type == EArcCardType::Spell) Text = TEXT("Va sur la touche");
+	else if (C.Type == EArcCardType::Spell && Text.IsEmpty()) Text = TEXT("Va sur la touche"); // sinon, d'où vient ce sort
 	else if (C.Type == EArcCardType::Swap) Text = TEXT("Remplace ") + C.About;
 	const bool bKey = C.Slot >= 0 && C.Slot < int32(UE_ARRAY_COUNT(Pads));
 	const FString KeyName = bKey ? (bPad ? ArcPad::Key(MenuController(), Pads[C.Slot]) : FString(ArcConfort::KeyOf(C.Slot))) : FString();

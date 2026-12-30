@@ -20,7 +20,7 @@ namespace ArcConfort
 		int Rumble = 3;       // vibration de la manette, par quarts
 		int Text = 0;         // taille des petits textes : 0 normale, 1 grande, 2 très grande
 		int Vision = Usual;   // couleurs du danger et des barres de vie
-		int Help = 0;         // dégâts reçus : 0 normaux, 1 un quart de moins, 2 moitié moins
+		int Help = 0;         // dégâts reçus : 0 normaux, 1 un quart de moins, 2 moitié moins, 3 un quart de plus, 4 moitié plus
 		int Keys = Mouse;     // clavier : clic droit pour bouger, ou les touches
 		bool bCalm = false;   // éclairs, clignotements et voiles adoucis
 		bool bToggle = false; // un clic attaque, un autre arrête : rien à maintenir
@@ -32,13 +32,13 @@ namespace ArcConfort
 			Rumble = std::clamp(Rumble, 0, 4);
 			Text = std::clamp(Text, 0, 2);
 			Vision = std::clamp(Vision, 0, NumVisions - 1);
-			Help = std::clamp(Help, 0, 2);
+			Help = std::clamp(Help, 0, 4);
 			Keys = std::clamp(Keys, 0, NumKeys - 1);
 		}
 		float ShakeScale() const { return Shake * 0.25f * (bCalm ? 0.5f : 1.f); }
 		float RumbleScale() const { return Rumble * 0.25f; }
 		/** Part des dégâts reçus. */
-		float HurtScale() const { return Help == 2 ? 0.5f : Help == 1 ? 0.75f : 1.f; }
+		float HurtScale() const { constexpr float By[] = { 1.f, 0.75f, 0.5f, 1.25f, 1.5f }; return By[Help]; }
 	};
 
 	/** Le réglage en cours sur cette machine. */

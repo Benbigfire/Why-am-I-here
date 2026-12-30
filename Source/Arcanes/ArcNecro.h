@@ -23,6 +23,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
 
 	bool IsNecro() const;
+	/** Il relève les morts : le nécromancien, ou un autre qui a appris la Levée des morts dans l'Ouest. */
+	bool Raises() const;
 	/** Charge d'avance les corps qu'il relèvera : sinon le jeu accroche au premier de chaque sorte. Sur chaque machine. */
 	void Prepare();
 	/** Il a un sort qui lève des serviteurs : le nécromancien, ou le musicien avec sa Danse macabre. */

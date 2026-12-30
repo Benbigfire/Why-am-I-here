@@ -156,8 +156,7 @@ int main(int Argc, char** Argv)
 			FPieces P = F <= Baton ? (I % 2 ? Sketch(F, S) : Example(F, S)) : F == Poings ? FPieces{ Hand(), Put(Boule, I % 3, 0, 1.1) } : F == Pioche ? FPieces{ Handle(1 + I % 2), Put(Pointe, 1, -.6, 2.4 + 1.8 * (I % 2), Q), Put(Pointe, 1, .6, 2.4 + 1.8 * (I % 2), -Q) } : FPieces{ Handle(0), Put(Boule, 1, 0, 1) };
 			Hold(P);
 			FStats A = Stats(P, F, "");
-			const double Fair = F == Truc ? 1 : 1 / .6; // comme pour la bonne classe
-			A.Damage *= Fair / (A.Level == 1 ? 1 : A.Level == 2 ? 1.15 : 1.3);
+			A.Damage /= (A.Level == 1 ? 1 : A.Level == 2 ? 1.15 : 1.3);
 			Dps += A.Damage / A.Period / N; Dm += A.Damage / N; Pe += A.Period / N; Ra += A.Range / N; An += A.Angle / N; Pu += A.Push / N; St += A.Stun / N;
 			Check(A.Period > .15 && A.Period < 2.2 && A.Damage > 5 && A.Damage < 110 && A.Range >= 200, std::string("chiffres de ") + FormId(F));
 		}
@@ -176,7 +175,7 @@ int main(int Argc, char** Argv)
 		Hold(Small); Hold(Big);
 		const FStats A = Stats(Small, Epee, "guerrier"), B = Stats(Big, Epee, "guerrier");
 		Check(B.Damage > A.Damage && B.Range > A.Range && B.Level == 2, "plus de pâte : plus forte, plus longue");
-		Check(std::abs(Stats(Small, Epee, "mage").Damage - A.Damage * .6) < 1e-6, "hors classe : 40 % de moins");
+		Check(std::abs(Stats(Small, Epee, "mage").Damage - A.Damage) < 1e-6, "la même force pour toutes les classes");
 	}
 
 	// la taille sur le héros : les deux mains et lui font au plus 1,5 fois le personnage, une arme aussi
@@ -272,7 +271,7 @@ int main(int Argc, char** Argv)
 			if (Big) { Q1.U *= 1.25; Q1.A *= 1.5; Q1.B *= 1.5; Q1.E *= 1.5; }
 			const FPieces W = Pulled(PullFrom({ Q1.U, Q1.A, Q1.B, Q1.D, Q1.E, double(Q1.R), Q1.bHand ? 1. : 0. }), Grise);
 			const FStats S = Stats(W, F, "");
-			Dps[Big] = S.Damage / S.Period / .6;
+			Dps[Big] = S.Damage / S.Period;
 			if (Big) printf("étirée %-12s %d boules %5.1f dég/s, puis %d boules %5.1f dég/s, portée %.0f, angle %.0f\n", FormId(F), Cost(P), Dps[0], Cost(W), Dps[1], S.Range, S.Angle);
 			Check(S.Period > .15 && S.Period < 2.4 && S.Damage > 5 && S.Range >= 200, std::string("chiffres étirés : ") + FormId(F));
 		}

@@ -23,7 +23,7 @@ int main()
 	FSet S;
 	Check(S.ShakeScale() == 1.f && S.HurtScale() == 1.f && TextPx(24, S.Text) == 24.f && S.Vision == Usual && S.Keys == Mouse && !S.bToggle && !S.bCalm, "au départ, rien ne change pour celui qui n'ouvre pas la page");
 	S.Shake = 99; S.Text = -4; S.Vision = 7; S.Help = 12; S.Keys = -1; S.Settle();
-	Check(S.Shake == 4 && S.Text == 0 && S.Vision == NumVisions - 1 && S.Help == 2 && S.Keys == 0, "un fichier de réglages abîmé est ramené à des valeurs permises");
+	Check(S.Shake == 4 && S.Text == 0 && S.Vision == NumVisions - 1 && S.Help == 4 && S.Keys == 0, "un fichier de réglages abîmé est ramené à des valeurs permises");
 	bool bGrow = true;
 	for (int c = 0; c < 3; ++c) for (float p = 10; p < 110; p += 1) bGrow &= TextPx(p + 1, c) >= TextPx(p, c) && TextPx(p, c) >= p && TextPx(p, c) <= p * 1.33f;
 	Check(bGrow, "texte : jamais plus petit qu'avant, et un titre reste plus grand qu'une note");

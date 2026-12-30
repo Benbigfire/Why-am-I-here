@@ -142,7 +142,17 @@ void AArcHero::BeginPlay()
 
 FArcCard AArcHero::DescribeOffer(int32 Index) const
 {
-	return Offers.IsValidIndex(Index) ? ArcData::DescribeOffer(ClassId, Pistolero->Plain(Kit), Offers[Index], ShownDamageScale()) : FArcCard();
+	if (!Offers.IsValidIndex(Index)) return FArcCard();
+	FArcCard Card = ArcData::DescribeOffer(ClassId, Pistolero->Plain(Kit), Offers[Index], ShownDamageScale());
+	const FArcOffer O = FArcOffer::Unpack(Offers[Index]);
+	if (O.Type == EArcOffer::Spell && O.Replaces.IsNone())
+	{
+		const FArcClassDef* Home = ArcData::HomeOf(O.Id);
+		if (Spells.Contains(O.Id)) Card.Kind = TEXT("Ton sort revient");
+		else if (Home && Home->Id != ClassId) Card.Kind = (Home->Id == TEXT("archer") ? TEXT("Sort de l'") : TEXT("Sort du ")) + Home->Name.ToLower();
+		if (Spells.Contains(O.Id) || (Home && Home->Id != ClassId)) Card.About = Card.Kind; // écrit à côté de la touche
+	}
+	return Card;
 }
 
 FString AArcHero::GetDisplayName() const
@@ -483,6 +493,7 @@ void AArcHero::StoreTo(FArcSavedRun& Run) const
 	Run.Level = Level;
 	Run.Spells = Spells;
 	Run.Awake = SpellsAwake;
+	Run.Camps = CampsDone;
 	Run.Element = BaseElement;
 	Run.Upgrades = Upgrades;
 	Run.Equipped = Equipped;
@@ -497,7 +508,8 @@ void AArcHero::RestoreFrom(const FArcSavedRun& Run)
 	SetClass(C->Id);
 	Level = FMath::Max(1, Run.Level);
 	XP = 0;
-	PendingLevels = 0;
+	PendingLevels = PendingWakes = 0;
+	CampsDone = Run.Camps;
 	Offers.Reset();
 	// ce qui n'existe plus dans cette version du jeu est laissé de côté
 	TArray<FName> Known;
@@ -1395,7 +1407,7 @@ float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 float AArcHero::Endure(float Amount)
 {
 	const float Scale = ArcConfort::Now().HurtScale();
-	return Amount <= 0.f || Scale >= 1.f ? Amount : FMath::Max(1.f, FMath::RoundToFloat(Amount * Scale));
+	return Amount <= 0.f || Scale == 1.f ? Amount : FMath::Max(1.f, FMath::RoundToFloat(Amount * Scale));
 }
 
 void AArcHero::RewardCombo()
@@ -1507,11 +1519,7 @@ void AArcHero::ServerChooseOffer_Implementation(int32 Index)
 	{
 		GS->MulticastText(GetActorLocation() + FVector(0, 0, 220), Card.Name, FLinearColor(1.f, 0.85f, 0.4f), true);
 	}
-	if (PendingLevels > 0)
-	{
-		--PendingLevels;
-		RollOffers();
-	}
+	RollNext();
 	OffersChanged();
 }
 
@@ -1520,15 +1528,23 @@ void AArcHero::TakeOffer(FName Packed)
 	const FArcOffer Pick = FArcOffer::Unpack(Packed);
 	if (Pick.Type == EArcOffer::Element) BaseElement = Pick.Element;
 	else if (Pick.Type == EArcOffer::Upgrade) Upgrades.Add(Pick.Id);
-	else if (!Spells.Contains(Pick.Id))
+	else
 	{
-		int32 At = Spells.Find(Pick.Replaces);
+		int32 At = Spells.Find(Pick.Id);
+		if (At != INDEX_NONE && (SpellsAwake < 0 || At < SpellsAwake)) return; // il l'a déjà en main
+		if (At == INDEX_NONE) At = Spells.Find(Pick.Replaces);
 		if (At == INDEX_NONE && Spells.Num() < ArcData::MaxSpells) At = Spells.AddDefaulted();
+		if (At == INDEX_NONE && SpellsAwake >= 0) At = SpellsAwake; // choisi à la place du sort qui dormait là
 		if (Spells.IsValidIndex(At))
 		{
 			Spells[At] = Pick.Id;
 			// un sort appris maintenant est éveillé tout de suite, devant ceux qui dorment encore
-			if (SpellsAwake >= 0 && At >= SpellsAwake) { Spells.Swap(At, SpellsAwake); At = SpellsAwake++; }
+			if (SpellsAwake >= 0 && At >= SpellsAwake)
+			{
+				Spells.Swap(At, SpellsAwake);
+				At = SpellsAwake++;
+				if (SpellsAwake >= Spells.Num()) SpellsAwake = -1; // plus rien ne dort
+			}
 			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
 		}
 	}
@@ -1571,22 +1587,74 @@ void AArcHero::OffersChanged()
 // Serveur : niveaux, butin, résurrection
 // ------------------------------------------------------------------------------------------------
 
-FString AArcHero::GiveBackSpell()
+int32 AArcHero::SpellsOwed() const
 {
-	const FArcClassDef* C = ArcData::FindClass(ClassId);
-	if (!HasAuthority() || !C || Spells.Num() >= ArcData::MaxSpells) return FString();
-	TArray<FName> All = C->Start;
-	All.Append(ArcData::LearnableSpells(ClassId, false));
-	const FName* Next = All.FindByPredicate([this, C](const FName& Id) { return !Spells.Contains(Id) && ArcData::FindSpell(C->Id, Id); });
-	if (!Next) return FString();
-	const FName Id = *Next;
-	ReadyAt[1 + Spells.Add(Id)] = 0.0;
-	RebuildKit();
-	ForceNetUpdate();
-	return ArcData::FindSpell(C->Id, Id)->Name;
+	const int32 Asleep = SpellsAwake >= 0 ? FMath::Max(0, Spells.Num() - SpellsAwake) : 0;
+	return Asleep + ArcData::MaxSpells - Spells.Num() - PendingWakes;
 }
 
-void AArcHero::ServerLevelUp()
+void AArcHero::CampReward()
+{
+	if (!HasAuthority()) return;
+	if (SpellsOwed() > 0) FindSpell();
+	else if (++CampsDone % 2 == 1) ServerLevelUp(false);
+}
+
+void AArcHero::RollNext()
+{
+	if (PendingWakes > 0)
+	{
+		--PendingWakes;
+		RollSpell();
+	}
+	if (Offers.Num() == 0 && PendingLevels > 0)
+	{
+		--PendingLevels;
+		RollOffers();
+	}
+}
+
+void AArcHero::RollSpell()
+{
+	Offers.Reset();
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!C || (SpellsAwake < 0 && Spells.Num() >= ArcData::MaxSpells)) return;
+	const auto Put = [this](FName Id)
+	{
+		FArcOffer O;
+		O.Type = EArcOffer::Spell;
+		O.Id = Id;
+		Offers.Add(O.Pack());
+	};
+	// la première carte est toujours un sort qu'il connaît : le sien qui dort, sinon un autre de sa classe
+	if (Spells.IsValidIndex(SpellsAwake)) Put(Spells[SpellsAwake]);
+	else
+	{
+		TArray<FName> Own;
+		for (int32 i = 1; i < C->Abilities.Num(); ++i) if (!C->Abilities[i].bCoop && !C->Abilities[i].bRare && !Spells.Contains(C->Abilities[i].Id)) Own.Add(C->Abilities[i].Id);
+		if (Own.Num() > 0) Put(Own[FMath::RandRange(0, Own.Num() - 1)]);
+	}
+
+	// les deux autres viennent de deux autres classes ; l'une apporte un élément qu'il n'a pas, pour les combos
+	TArray<EArcElement> Known = { EArcElement::None };
+	for (int32 i = 0; i < Spells.Num(); ++i) if (SpellsAwake < 0 || i < SpellsAwake) if (const FArcAbility* A = ArcData::FindSpell(ClassId, Spells[i])) Known.AddUnique(A->Element);
+	TArray<FName> Others = ArcData::MixSpells(ClassId);
+	const bool bRare = FMath::FRand() < 0.3f; // comme aux niveaux : un sort rare n'est dans le chapeau que trois fois sur dix
+	Others.RemoveAll([this, bRare](const FName& Id) { const FArcAbility* A = ArcData::FindSpell(ClassId, Id); return Spells.Contains(Id) || !A || (A->bRare && !bRare); });
+	for (const bool bElement : { true, false })
+	{
+		TArray<FName> Hat = Others;
+		if (bElement) Hat.RemoveAll([this, &Known](const FName& Id) { return Known.Contains(ArcData::FindSpell(ClassId, Id)->Element); });
+		if (Hat.Num() == 0) Hat = Others;
+		if (Hat.Num() == 0) break;
+		const FName Id = Hat[FMath::RandRange(0, Hat.Num() - 1)];
+		const FArcClassDef* Home = ArcData::HomeOf(Id);
+		Put(Id);
+		Others.RemoveAll([Home](const FName& O) { return ArcData::HomeOf(O) == Home; });
+	}
+}
+
+void AArcHero::ServerLevelUp(bool bCardsNow)
 {
 	if (!HasAuthority()) return;
 	XP = 0;
@@ -1599,14 +1667,13 @@ void AArcHero::ServerLevelUp()
 		GS->MulticastText(GetActorLocation() + FVector(0, 0, 260), FString::Printf(TEXT("Niveau %d"), Level), FLinearColor(1.f, 0.85f, 0.4f), true);
 	}
 	++PendingLevels;
-	OfferPending();
+	if (bCardsNow) OfferPending();
 }
 
 void AArcHero::OfferPending()
 {
-	if (!HasAuthority() || !bClassChosen || Offers.Num() > 0 || PendingLevels == 0) return;
-	--PendingLevels;
-	RollOffers();
+	if (!HasAuthority() || !bClassChosen || Offers.Num() > 0 || (PendingLevels == 0 && PendingWakes == 0)) return;
+	RollNext();
 	OffersChanged();
 }
 
@@ -1627,6 +1694,9 @@ void AArcHero::RollOffers()
 	const AGameStateBase* GS = GetWorld()->GetGameState();
 	const bool bCoop = GS && GS->PlayerArray.Num() > 1;
 	TArray<FName> New = ArcData::LearnableSpells(ClassId, bCoop); // seul, jamais l'Écho
+	// dès l'Ouest, seul, les sorts de toutes les classes ; la tour et les parties à plusieurs gardent les classes
+	const bool bMixed = Spells.ContainsByPredicate([this](const FName& Id) { const FArcClassDef* Home = ArcData::HomeOf(Id); return Home && Home->Id != ClassId; });
+	if (!bCoop && (AArcArena::IsOuest() || bMixed)) New.Append(ArcData::MixSpells(ClassId));
 	const FName Relic = Kit.Abilities.IsValidIndex(ArcData::RelicSlot) ? Kit.Abilities[ArcData::RelicSlot].Id : FName();
 	New.RemoveAll([this, Relic](const FName& Id) { return Spells.Contains(Id) || Id == Relic; });
 	if (New.Num() > NumCards && FMath::FRand() < 0.7f)

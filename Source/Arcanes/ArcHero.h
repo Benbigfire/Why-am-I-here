@@ -134,9 +134,15 @@ public:
 	/** Rend une part de la ressource (rage, mana, foi, concentration). */
 	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
 	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
-	void ServerLevelUp();
-	/** Récompense de quête : un sort de sa classe qu'il n'a pas encore, ceux du départ d'abord. Rend son nom ; vide s'il les a tous. */
-	FString GiveBackSpell();
+	void ServerLevelUp(bool bCardsNow = true);
+	/** Sorts qui lui manquent encore : ceux qui dorment depuis l'entremonde, et les emplacements vides. */
+	int32 SpellsOwed() const;
+	/** L'Ouest, camp ou quête : un sort à choisir, le sien ou celui d'une autre classe. Les cartes viennent au calme (OfferPending). */
+	void FindSpell() { if (SpellsOwed() > 0) ++PendingWakes; }
+	/** Un camp de l'Ouest est nettoyé : un sort s'il lui en manque, sinon un niveau une fois sur deux. */
+	void CampReward();
+	/** Propose les cartes qui attendent. */
+	void OfferPending();
 	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
 	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
@@ -155,7 +161,7 @@ public:
 	/** Reprise : sur un héros tout neuf. */
 	void RestoreFrom(const FArcSavedRun& Run);
 	/** Classe et cartes choisies : rien n'attend une réponse du joueur. */
-	bool IsSettled() const { return bClassChosen && !bDead && Offers.Num() == 0 && PendingLevels == 0; }
+	bool IsSettled() const { return bClassChosen && !bDead && Offers.Num() == 0 && PendingLevels == 0 && PendingWakes == 0; }
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	/** Même limite de temps, pour la fiche : elle se referme chez ce joueur. */
@@ -394,8 +400,9 @@ private:
 	/** Bond en cloche vers ce point (serveur et joueur local) ; l'atterrissage frappe, dans Tick. */
 	void StartLeap(const FArcAbility& A, const FVector& To);
 	static float DashTime(const FArcAbility& A) { return A.ZoneDuration > 0.f ? A.ZoneDuration : 0.3f; }
-	void OfferPending();
 	void RollOffers();
+	void RollNext();
+	void RollSpell();
 	/** Applique une carte, sans refaire le kit. */
 	void TakeOffer(FName Packed);
 	void OffersChanged();
@@ -517,6 +524,8 @@ private:
 	FName BuiltClass;
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;
+	int32 PendingWakes = 0; // sorts à choisir (FindSpell)
+	int32 CampsDone = 0;    // depuis qu'il a tous ses sorts
 	int32 OilShots = 0;
 
 	// Préparation d'un sort

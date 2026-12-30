@@ -120,11 +120,13 @@ void AArcEssaiAth::Talks(AArcPlayerController* PC, AArcHero* H)
 		Check(Kept.Heard.Num() == 1 && !GM->HasHeard(Kept.Heard[0]), TEXT("le menu Debug fait tout oublier"));
 		IFileManager::Get().Delete(*UArcSave::File());
 		IFileManager::Get().Delete(*UArcSave::Backup());
-		Join("pretre", -330.f); // dans l'eglise
-		Next(4.0);
+		Join("pretre", -1800.f); // devant l'eglise : les fideles se posent avant qu'on arrive
+		Shot = 0;
+		Next(3.0);
 		break;
 	case 16:
 	{
+		if (Shot == 0) { Shot = 1; Join("pretre", -330.f); Until = FPlatformTime::Seconds() + 1.5; return; }
 		// la vie de la ville : le pretre et les fideles, le pianiste, le cimetiere
 		const UArcPassants* P = UArcPassants::Get(W);
 		Check(P && P->CountAt(ArcPassant::EErrand::Priere) >= 1, TEXT("quelqu'un prie a l'eglise"));

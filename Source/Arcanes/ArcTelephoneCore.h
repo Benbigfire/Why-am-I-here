@@ -23,6 +23,7 @@ namespace ArcTel
 	constexpr int AdMin = 5, AdMax = 8; // une pub après tant de publications, au hasard entre les deux
 	// Le carré noir, qui revient quand on défile trop longtemps. Secondes passées à défiler :
 	constexpr float DarkFirst = 150.f, DarkRest = 170.f, DarkRestMin = 45.f, DarkDeeper = 75.f; // la première fois ; puis le répit, de plus en plus court ; il faut rester au moins DarkDeeper par degré
+	constexpr float CryTime = 1.5f, FlashTime = 0.35f, FlashPeak = 0.45f; // le cri, coupé net ; un seul petit flash, jamais une série
 	constexpr int DarkPictures = 6, DarkStages = 6;
 	constexpr int LongText = 160, LongCom = 110, ManyComs = 5;
 
@@ -201,6 +202,7 @@ namespace ArcTel
 	{
 	public:
 		std::set<std::string> Liked;
+		bool bFlash = true; // réglage du joueur
 
 		/** InSeen : combien de fois le noir est déjà venu, dans toute la partie. */
 		void Open(const FBook& InBook, const std::set<std::string>& InLiked, unsigned InSeed, int InSeen = 0)
@@ -208,7 +210,7 @@ namespace ArcTel
 			Book = InBook;
 			Real = int(Book.Posts.size());
 			for (int i = 0; Real > 0 && i < DarkPictures; ++i) { FPost P; P.Id = "noir"; P.Photo = "noir_" + std::to_string(i); P.Dark = i; Book.Posts.push_back(P); }
-			Seen = InSeen; Spent = Idle = 0.f; Next = InSeen > 0 ? DarkFirst * 0.6f : DarkFirst; Gloom = 0.f; bDeep = false;
+			Seen = InSeen; Spent = Idle = 0.f; Next = InSeen > 0 ? DarkFirst * 0.6f : DarkFirst; Gloom = 0.f; bDeep = bCry = false; Cry = Flash = -1.f;
 			Run.clear(); Fold.clear(); Pack.clear();
 			Liked = InLiked;
 			Seed = InSeed | 1u;
@@ -221,6 +223,8 @@ namespace ArcTel
 		int GetSeen() const { return Seen; }
 		/** Vrai une fois : il est allé jusqu'au bout du noir. */
 		bool TakeDeep() { const bool b = bDeep; bDeep = false; return b; }
+		/** Vrai une fois : c'est maintenant qu'il faut jouer le cri. */
+		bool TakeCry() { const bool b = bCry; bCry = false; return b; }
 		/** Essais : le noir arrive tout de suite, à ce degré (0 à DarkStages - 1). */
 		void Haunt(int Stage) { if (!IsEmpty()) Summon(std::min(std::max(Stage, 0), DarkStages - 1)); }
 		bool IsDark(int Item) const { return Item >= 0 && Item < int(Order.size()) && Book.Posts[size_t(Order[size_t(Item)])].Dark >= 0; }
@@ -339,7 +343,8 @@ namespace ArcTel
 			for (size_t i = 0; i < Order.size(); ++i)
 			{
 				const FLaid& L = Laid[size_t(Order[i])];
-				const float Oy = Ft + float(Tops[i] - At);
+				const float Shake = Cry >= 0.f && Book.Posts[size_t(Order[i])].Dark >= 0 ? 7.f * Cry / CryTime * std::sin(Cry * 95.f) : 0.f; // il tremble pendant le cri
+				const float Oy = Shake + Ft + float(Tops[i] - At);
 				const float High = Tall(i);
 				if (Oy > Fb || Oy + High < Ft || High < 1.f) continue;
 				const FPost& P = Book.Posts[size_t(Order[i])];
@@ -375,6 +380,7 @@ namespace ArcTel
 				Tint.A = 1.f - Gloom;
 				Say(Keys[i][2], Kx + 52.f, Ky, 28.f, Tint, 0.f, true);
 			}
+			if (Flash >= 0.f) { const float Rest = 1.f - Flash / FlashTime; Rect(0, 0, Wide, 1080.f, Hex(0xFFF4E0, FlashPeak * Rest * Rest)); }
 			return D;
 		}
 
@@ -523,6 +529,20 @@ namespace ArcTel
 			for (const char* C = Runs[Stage]; *C; ++C) Run.push_back(*C == 'N' ? -1 : int(*C - '0'));
 			Current = Stage;
 		}
+		/** Hop : plus rien de noir, une publication ordinaire est là, comme si de rien n'était. */
+		void Hop()
+		{
+			Run.clear();
+			size_t To = size_t(std::max(0, Looked()));
+			while (To >= Order.size() || IsDark(int(To))) if (++To >= Order.size()) { Append(); To = Order.size() - 1; }
+			for (size_t i = 0; i < Order.size(); ++i) if (IsDark(int(i))) Fold[i] = 2.f;
+			Restack(0);
+			At = Was = Tops[To];
+			Goal = -1.0; Speed = 0.0;
+			Gloom = Stare = 0.f; Cry = -1.f; Flash = bFlash ? 0.f : -1.f;
+			bDeep = true;
+		}
+		void Append() { const int P = Following(); Tops.push_back(Tops.empty() ? 0.0 : Tops.back() + double(Tall(Order.size() - 1))); Order.push_back(P); Fold.push_back(0.f); }
 		void Fear(float Dt)
 		{
 			// on compte le temps passé à défiler, pas le téléphone oublié sur une table
@@ -541,8 +561,11 @@ namespace ArcTel
 			// autour du téléphone aussi, il fait plus sombre
 			const float Aim = bDark ? float(Current) / float(DarkStages - 1) : 0.f;
 			Gloom += (Aim - Gloom) * (1.f - std::exp(-Dt * (Aim > Gloom ? 1.1f : 5.f)));
-			if (bDark && Current == DarkStages - 1 && Order[size_t(Look)] == Real + DarkPictures - 1) { if ((Stare += Dt) > 1.5f && !bWas) bDeep = bWas = true; }
-			else if (!bDark) { Stare = 0.f; bWas = false; }
+			// tout près : le cri, puis hop
+			if (Flash >= 0.f && (Flash += Dt) > FlashTime) Flash = -1.f;
+			if (Cry >= 0.f) { if ((Cry += Dt) > CryTime) { Hop(); return; } }
+			else if (bDark && Order[size_t(Look)] == Real + DarkPictures - 1 && (Stare += Dt) > 0.2f) { Cry = 0.f; bCry = true; }
+			else if (!bDark) Stare = 0.f;
 			// de temps en temps, il s'efface pendant qu'on le regarde
 			if (Look != Eyed) { Eyed = Look; bFades = bDark && Current >= 1 && Current < DarkStages - 1 && Random() % 100 < 45; Held = 0.f; }
 			if (bFades && bDark && (Held += Dt) > 1.4f && Fold[size_t(Look)] <= 0.f) Fold[size_t(Look)] = 0.001f;
@@ -578,9 +601,9 @@ namespace ArcTel
 		std::vector<float> Fold; // une par passage, voir Tall
 		std::vector<int> Pack, Run; // la suite du paquet ; ce que le noir a encore à montrer
 		int Real = 0, Seen = 0, Current = 0, Eyed = -1;
-		float Spent = 0.f, Idle = 0.f, Next = DarkFirst, Gloom = 0.f, Stare = 0.f, Held = 0.f;
+		float Spent = 0.f, Idle = 0.f, Next = DarkFirst, Gloom = 0.f, Stare = 0.f, Held = 0.f, Cry = -1.f, Flash = -1.f;
 		double Was = 0.0;
-		bool bDeep = false, bWas = false, bFades = false;
+		bool bDeep = false, bCry = false, bFades = false;
 		std::vector<int> Ads; // celles qui n'ont pas encore passé
 		int Gap = AdMin;
 		std::vector<double> Tops;

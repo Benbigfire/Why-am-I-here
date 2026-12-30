@@ -127,7 +127,8 @@ int main(int C, char** V)
 			F.Open(B, {}, Try * 7919u);
 			F.Tick(0.016f, Wide, 1);
 			int Dark[5] = {}, Quiet = 0, Longest = 0, Faded = 0, Deep = 0, Was = -1;
-			float First = -1.f;
+			float First = -1.f, Scream = -1.f, White = 0.f, Before = 0.f;
+			int Cries = 0, Flashes = 0;
 			bool bJump = false;
 			for (int i = 0; i < 1500 * 20; ++i)
 			{
@@ -138,7 +139,21 @@ int main(int C, char** V)
 				else Longest = std::max(Longest, ++Quiet);
 				if (Was >= 0 && F.IsDark(Was) && F.IsGone(Was)) ++Faded;
 				Was = Look;
-				if (F.TakeDeep()) ++Deep;
+				if (F.TakeCry()) { ++Cries; Scream = 0.f; } else if (Scream >= 0.f) Scream += 0.05f;
+				if (F.TakeDeep())
+				{
+					++Deep;
+					bool bLeft = false;
+					for (int k = 0; k < F.NumShown(); ++k) bLeft |= F.IsDark(k) && !F.IsGone(k);
+					Check(!bLeft && !F.IsDark(F.Looked()) && F.Looked() >= 0, "hop : plus rien de noir, une vraie publication");
+					Check(Scream > CryTime - 0.1f && Scream < CryTime + 0.15f, "le cri dure juste ce qu'il faut");
+					Scream = -1.f;
+				}
+				White = 0.f;
+				for (const FDraw& D : F.Draws(1728, true)) if (D.What == FDraw::Rect && D.W > 1700 && D.C.R > 0.9f) White = D.C.A;
+				Check(White <= FlashPeak, "le flash reste doux");
+				if (White > 0.f && Before <= 0.f) ++Flashes;
+				Before = White;
 				if (F.IsDark(Look) && F.Like(Look)) bJump = true;
 				for (const FDraw& D : F.Draws(1728, true)) if (D.What == FDraw::Image && (D.V0 < -1e-4 || D.V1 > 1.0001)) bJump = true;
 			}
@@ -146,8 +161,24 @@ int main(int C, char** V)
 			Check(Dark[4] > Dark[0] * 3 && Dark[4] > 0, "plus on reste, plus il vient");
 			Check(Dark[4] < 6000 * 0.8, "ça redevient normal");
 			Check(Deep >= 1 && Faded > 0, "le bout du noir, et des noirs qui s'effacent");
+			Check(Cries == Deep && Flashes == Deep, "un cri et un seul flash à chaque fois");
 			Check(!bJump, "le noir ne s'aime pas, et reste dans l'écran");
 			if (Try == 1) printf("noir : première fois à %.0f s, part du temps par 5 min %d %d %d %d %d %%, %d fois au bout\n", double(First), Dark[0] / 60, Dark[1] / 60, Dark[2] / 60, Dark[3] / 60, Dark[4] / 60, Deep);
+			// sans le flash
+			F.Open(B, {}, Try);
+			F.bFlash = false;
+			F.Tick(0.016f, Wide, 1);
+			F.Haunt(DarkStages - 1);
+			bool bWhite = false, bEnd = false;
+			for (int i = 0; i < 3000; ++i)
+			{
+				if (i % 40 == 39) F.Step(1);
+				F.Tick(0.05f, Wide, 1);
+				bEnd |= F.TakeDeep();
+				for (const FDraw& D : F.Draws(1728, true)) bWhite |= D.What == FDraw::Rect && D.W > 1700 && D.C.R > 0.9f;
+			}
+			Check(bEnd && !bWhite, "flash coupé dans les options");
+			F.bFlash = true;
 			// posé sur une table : rien
 			F.Open(B, {}, Try);
 			for (int i = 0; i < 1500 * 5; ++i) F.Tick(0.2f, Wide, 1);

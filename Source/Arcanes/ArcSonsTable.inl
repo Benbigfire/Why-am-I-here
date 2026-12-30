@@ -187,3 +187,4 @@
 { TEXT("entre_couleur"), 8, 0.55f, 6000.f, 0.30f },
 { TEXT("entre_monde"), 1, 0.90f, 9000.f, 3.00f },
 { TEXT("entre_pot"), 2, 0.70f, 9000.f, 4.00f },
+{ TEXT("telephone_cri"), 1, 0.95f, 2600.f, 2.00f },

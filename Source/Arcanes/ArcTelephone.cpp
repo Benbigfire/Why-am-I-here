@@ -9,6 +9,7 @@
 #include "ArcPlayerController.h"
 #include "ArcQuetes.h"
 #include "ArcSave.h"
+#include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Async/Async.h"
 #include "Engine/GameInstance.h"
@@ -197,7 +198,9 @@ const ArcTel::FFeed* UArcTelephone::Refresh(const UObject* Context, float Wide, 
 	const float Dt = float(FMath::Clamp(Now - Last, 0.0, 0.1)); // au temps réel : le jeu est en pause
 	Last = Now;
 	Feed.Stick(-(FMath::Abs(Stick[0]) > FMath::Abs(Stick[1]) ? Stick[0] : Stick[1]));
+	if (const UArcMenu* Options = UArcMenu::Get(Context)) Feed.bFlash = Options->WantsPhoneFlash();
 	Feed.Tick(Dt, Measure, MeasureKey);
+	if (Feed.TakeCry()) ArcSound::Cue2D(Context, TEXT("telephone_cri")); // au volume du jeu ; muet tant qu'il n'est pas importé
 	// le bout du noir : une quête, ou plus tard la carte noire, peut attendre ce signal
 	if (Feed.TakeDeep()) if (UArcQuetes* Q = UArcQuetes::Get(Context)) Q->Signal(TEXT("telephone_noir"));
 	Fetch();

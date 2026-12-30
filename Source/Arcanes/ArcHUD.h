@@ -153,6 +153,7 @@ private:
 	/** La table de fabrication, et la touche au-dessus d'un établi. ArcHUDTable.cpp. */
 	void DrawTable(class UArcTable& Table);
 	void DrawBench(const AArcHero* H);
+	void DrawMold(const AArcHero* H);
 	void DrawBuild(const AArcHero* H);
 	/** Dynamite à renvoyer : la touche, et où elle ira. Coups reçus par le coffre-fort. ArcHUDDynamite.cpp. */
 	void DrawDynamites(const TArray<AArcHero*>& Heroes);

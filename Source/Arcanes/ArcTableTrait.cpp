@@ -369,7 +369,7 @@ namespace ArcTable
 	std::vector<FCord> Cords(int Form, const FPieces& Ps)
 	{
 		std::vector<FCord> O;
-		if (Ps.size() < 2 || IsReal(Ps)) return O;
+		if (Ps.size() < 2 || IsReal(Ps) || IsMolded(Ps)) return O;
 		if (Form == Arc || Form == Arbalete || Form == Lancepierre)
 		{
 			FPoints V;

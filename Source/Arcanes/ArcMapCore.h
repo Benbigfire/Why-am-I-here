@@ -148,7 +148,6 @@ namespace ArcMap
 		std::vector<FTable> Tables;    // les tables rondes du saloon
 		FTable Billard;                // sa longueur suit l'axe X du modèle
 		FPt Bar[2];                    // les deux bouts du comptoir du saloon ; dessus : 110 cm
-		FCanvas Emptied;               // la banque : le coffre-fort déjà vidé, porte ouverte
 		std::vector<FPt> Flies;        // étrons autour desquels tournent des mouches (déjà dans Items)
 		FGate Gates[Rooms - 1];
 		FPt Enter[Rooms];              // où l'on arrive dans chaque salle
@@ -158,7 +157,10 @@ namespace ArcMap
 		FCanvas Furnace;               // et son fourneau ; vides aux autres étages
 		FPt Pool, Boss, Hero, Loot, Chest, Stairs, Exit; // Hero : entrée de la salle 1 ; Loot : butin du boss ; Stairs : au pied du grand escalier ; Exit : en haut, devant la porte
 		int Lots[2][3] = {};           // village : la salle derrière chaque terrain, à gauche puis à droite de la rue (0 : aucune)
-		struct { FPt P; float Yaw = 180; } Vault; // village : le coffre-fort de la banque
+		struct { FPt P; float Yaw = 180; } Vault; // village : la grande porte ronde de la banque, au ras du sol
+		std::vector<FPt> Safes;        // village : les petits coffres, dans la salle derrière cette porte
+		int Sealed = -1;               // et ce qui remplit cette salle (dans Inner) tant que la porte est fermée ; -1 : on y entre
+		void Unseal() { if (Sealed >= 0) Inner.erase(Inner.begin() + Sealed); Sealed = -1; }
 		std::vector<FPt> Nooks;        // village : les ruelles entre deux façades
 		std::vector<FQuarter> Quarters; // grande carte : tout ce qui suit est vide ailleurs
 		std::vector<FStash> Stashes;

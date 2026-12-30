@@ -85,13 +85,6 @@ void UArcTroupe::Build(AActor* Arena)
 		T->Hooks.Add(H);
 		T->Models.Add(B);
 	}
-	// à la banque, le coffre déjà vidé : la porte bâille, son volant pend
-	if (UArcModel* Safe = UArcModel::Build(Arena, T->Hook(Root, FVector(M.Emptied.X, M.Emptied.Y, 0.f), M.Emptied.Yaw), TEXT("train_coffre_fort"), 1.3f))
-	{
-		Arc::SetColor(Safe->BodyMID, FLinearColor::White, 0.f);
-		Safe->Pose(TEXT("porte"), FRotator(0.f, -112.f, 4.f));
-		Safe->Pose(TEXT("volant"), FRotator(0.f, 0.f, 140.f));
-	}
 }
 
 void UArcTroupe::Chatter(const AArcGameState& GS, float Dt)

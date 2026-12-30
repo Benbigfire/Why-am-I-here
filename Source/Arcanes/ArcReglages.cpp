@@ -316,6 +316,9 @@ void UArcReglagesJeu::Appliquer() const
 	ArcRide::CartLife = VieChariot;
 	ArcRide::CartFire = FeuChariot;
 	ArcRide::CartJump = SautChariot * 0.01f;
+	ArcJeu::WestLife = VieOuest / 100.f;
+	ArcJeu::WestDamage = DegatsOuest / 100.f;
+	ArcJeu::WestAim = PrecisionOuest / 100.f;
 
 	AArcMonster::Regler(EArcMonsterKind::Gobelin, VieGobelin, VitesseGobelin, DegatsGobelin);
 	AArcMonster::Regler(EArcMonsterKind::Squelette, VieSquelette, VitesseSquelette, DegatsSquelette);

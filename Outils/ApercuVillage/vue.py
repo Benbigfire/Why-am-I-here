@@ -80,7 +80,7 @@ else:
     try: import horizon; horizon.pose_tout(pose, S, J, D)
     except ImportError: pass
     hx, hy = float(A[2]), float(A[3])
-    if hx == 0 and 0 < hy < 6: g = J['portes'][S - 1]; hx, hy = g[0] - 60, math.copysign(2150, g[1])
+    if hx == 0 and 0 < hy < 6: g = J['portes'][S - 1]; hx, hy = g[0] - 60, math.copysign(1600 if S == 4 else 2150, g[1])
     if os.environ.get('VUE_PLAN') and S == 0: hx, hy = -3780, 0
     if os.environ.get('VUE_PLAN') and S: hx, hy = J['portes'][S - 1][0] + 50, math.copysign(1300 + 250, J['portes'][S - 1][1])  # à l'arrivée, juste devant la porte
     q = random.Random(3); heros = ['guerrier', 'mage', 'clerc', 'archer']
@@ -91,7 +91,11 @@ else:
     if os.environ.get('TROUPE') != 'non':
         for n, X, Y, Z, yaw, room, acte, visage, foe, parts in J['troupe']:
             if room == S and not (foe >= 0 and A[4:5] == ['combat']): gens(n, X, Y, Z, yaw, parts, visage, ('bras_g', TENU[acte], {1: (25, 18, -26), 3: (25, 18, -26), 2: (25, 18, -22), 5: (12, 24, -34)}[acte]) if acte in TENU else None, S == 1 or acte in (5, 7))
-    if S == 4: gens('train_coffre_fort', *J['vide'][:2], 0, J['vide'][2], {'porte': (0, -112, 4, 0, 0, 0), 'volant': (0, 0, 140, 0, 0, 0)})
+    if S == 4:  # comme AArcCoffreFort : COFFRE=ouvert pour la grande porte rabattue ; BAISSE=1, les murs baissés comme quand un héros est dedans
+        o_ = os.environ.get('COFFRE') == 'ouvert'
+        gens('western_chambre_forte', *J['coffre'], 0, 180, {'porte': (0, 162, 0, 0, 0, 0), 'volant': (0, 0, 140, 0, 0, 0)} if o_ else {})
+        if os.environ.get('BAISSE'): FAT['v'][-1][:, 2] *= .12
+        for x, y in J['coffres']: gens('western_petit_coffre', x, y, 0, 180, {'porte': (0, 115, 0, 0, 0, 0)} if o_ else {})
     if S == 3 or (S in (1, 2, 4) and A[4:5] == ['combat']):
         for k in range(4): x, y = q.choice([p for p in J['spawns'] if (abs(p[1]) > 1200) and abs(p[0] - hx) < 1000 and p[1] * hy > 0]); pose('squelette' if S == 3 else ['bandit_revolver', 'bandit_fusil'][k % 2], x, y, 0, 200 + 40 * k)
     oeil, P, fov = J['oeil'], J['angle'], 55

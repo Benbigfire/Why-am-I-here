@@ -147,7 +147,9 @@ private:
 	/** Share : le sac quand on est seul ; sinon, comme J, l'écran « Qui joue ? ». */
 	void OnCouch();
 	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
+public:
 	class AArcHUD* GetSharedHUD() const;
+private:
 	bool InIntro() const;
 	void OnDbgFloor() { Debug(TEXT("etage")); }
 	void Debug(FString Cmd, FString Arg = FString());

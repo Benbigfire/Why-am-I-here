@@ -58,6 +58,7 @@ struct FArcTrainOrder
 };
 class UArcModel;
 class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -110,6 +111,8 @@ private:
 	void MoveLand(double Dist);
 	/** La vallée : des images plates superposées, chacune à sa vitesse (ArcTrain::Fonds). */
 	void BuildFonds();
+	/** Une nappe de Nu x Nv cases, sans collision ni ombre ; At : la place d'un coin, de (0, 0) à (Nu, Nv). */
+	UProceduralMeshComponent* AddFond(int32 Nu, int32 Nv, TFunctionRef<FVector(int32, int32)> At, UMaterialInterface* Look);
 	void MoveFonds(double Dist);
 	/** Fumée au-dessus du train, poussière et cailloux le long des roues : trois lots, déplacés à chaque image. */
 	void BuildRush();
@@ -178,7 +181,7 @@ private:
 	TObjectPtr<USceneComponent> Land;
 
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Fonds;
+	TArray<TObjectPtr<UProceduralMeshComponent>> Fonds;
 	/** Ce qui monte à bord plus tard, gardé en mémoire tant que le train existe. */
 	TArray<TSharedPtr<struct FStreamableHandle>> Ready;
 	/** Le ciel peint, avec son soleil. */
@@ -187,6 +190,12 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> FondPaints;
+
+	/** La plaine entre les falaises et les montagnes. */
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> Plain;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> PlainPaint;
 
 	/** Fumée, poussière, cailloux. */
 	UPROPERTY()

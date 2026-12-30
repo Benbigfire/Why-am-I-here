@@ -145,8 +145,9 @@ def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE, habiller=None):
 VIRAGE = """
 float V = P.y - Foyer;
 float Loin = max(0.0, abs(V) - Plat);
+float Tour = Loin < 12000.0 ? 0.5 * Loin * Loin : 12000.0 * (Loin - 6000.0);
 float Retard = Virage * clamp(P.x, -1500.0, 6000.0) / 16000.0;
-return float3(0.5 * Virage * Loin * Loin / 5200.0, -V * Retard, 0.0);
+return float3(Virage * Tour / 5200.0, -V * Retard, 0.0);
 """
 
 

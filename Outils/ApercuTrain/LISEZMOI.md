@@ -24,7 +24,7 @@ Cinq images qui se répètent (`Art/fond/T_Fond_*.png`), superposées, chacune �
 
     python3 ../../Art/source/fond.py ../../Art/fond 4096 24            # les refaire (environ 30 s) ; ajouter un nom (nuages, loin, mesas, vallee, pres) pour une seule
     g++ -O2 -std=c++17 -I../../Source/Arcanes fonds.cpp -o /tmp/fonds && /tmp/fonds   # aucun saut, poussière sous le plancher
-    PORTEE=legere python3 voyage.py …                                 # la petite machine (moins de dalles, brume plus proche) ; PORTEE=avant : l'ancien rendu ; HAUT=.625 : 1280 x 800 ; FOV=78
+    PORTEE=legere python3 voyage.py …                                 # la petite machine (moins de dalles, brume plus proche) ; HAUT=.625 : 1280 x 800 ; FOV=78
     PORTE=1 python3 voyage.py …                                       # la petite porte du wagon-prison ouverte
 Dans Unreal : `Art/importer_fonds.py` (matières `M_Fond` et `M_Ciel`, et les cinq images), puis les dalles `desert_*` à réimporter. `arc.TrainFlou 0` enlève le flou de vitesse.
 Le ciel et son gros soleil se calculent d'après la direction du regard : couleurs dans `Art/source/ciel.py`, place du soleil dans `ArcTrain::SunSide`, `SunUp`, `SunSize`. voyage.py s'en sert aussi.

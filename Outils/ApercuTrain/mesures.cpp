@@ -24,7 +24,9 @@ int main(int C, char** V)
 	for (long long N = A - Go.Behind; N < A - Go.Behind + Go.Slots; ++N) printf("dalle %lld %d %d %d\n", N, Canyon(N), Ledge(N), int(ZoneOf(N)));
 	for (const FLandmark& L : Landmarks) printf("repere %d %s %f %f %f %f %f %f %f %d\n", L.Tile, L.Model, L.Along, L.Away, L.Up, L.Pitch, L.Yaw, L.Roll, L.Scale, L.bOnGround);
 	printf("soleil %f %f %f %f %f %f %f\n", SunSide - SunSlide * Bend(N0 * Tile + F), SunUp, SunSize, KeyYaw, KeyPitch, GlowYaw, GlowPitch);
-	for (int i = 0; i < NumFonds; ++i) printf("fond %s %f %f %f %f %f\n", Fonds[i].Image, Fonds[i].X, Fonds[i].High, Fonds[i].Low, Fonds[i].Long, FondAt(i, N0 * Tile, F));
+	for (int i = 0; i < NumFonds; ++i) { const bool bRing = i < NumRings; printf("fond %s %f %f %f %f %f %f\n", Fonds[i].Image, Fonds[i].X, bRing ? RingZ(i, Fonds[i].High) : Fonds[i].High, bRing ? RingZ(i, Fonds[i].Low) : Fonds[i].Low, Fonds[i].Long, FondAt(i, N0 * Tile, F), bRing ? RingAt[i] : 0.f); }
+	printf("plaine %f %f %f %f %f %f\n", PlainFrom, PlainZ, PlainFar, PlainNear, PlainFar, PlainRate * (N0 * Tile));
+	printf("pied %f %f %d %f %f\n", FootLow, FootHigh, RingTurns, BendLong, FondEdge);
 	auto Puff = [W, F](const char* K, FPuff P) { Curve(W, P.X, P.Y, F); if (P.Scale > 0.02f) printf("%s %f %f %f %f %f\n", K, P.X, P.Y, P.Z, P.Scale, P.Yaw); };
 	const float Pace = C > 3 ? float(atof(V[3])) : 1.f;
 	for (int i = 0; i < (std::getenv("LOIN") && !bOld ? NumPlumeWide : NumPlume); ++i) Puff("fumee", Plume(i, N0 * Tile, F, Pace, std::getenv("LOIN") && !bOld ? NumPlumeWide : NumPlume, AlongCurve(W, PipeY, F, BendFrom)));

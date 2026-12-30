@@ -27,6 +27,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 
 namespace
 {
@@ -448,27 +449,90 @@ void UArcTrain::BuildFonds()
 	{
 		const FString Name = UTF8_TO_TCHAR(F.Image);
 		UTexture2D* Image = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Arc/Fonds/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		// un panneau mince et droit ; la matière lit l'image d'après la place dans le monde, pas d'après le maillage
-		UStaticMeshComponent* C = Image ? Arc::AddPart(GetOwner(), this, TEXT("Cube"), FVector(F.X, 0, (F.High + F.Low) * 0.5f), FVector(0.01f, 2400.f, (F.High - F.Low) / 100.f), FRotator::ZeroRotator, FLinearColor::White) : nullptr;
-		UMaterialInstanceDynamic* MID = C ? UMaterialInstanceDynamic::Create(Flat, C) : nullptr;
+		UMaterialInstanceDynamic* MID = Image ? UMaterialInstanceDynamic::Create(Flat, this) : nullptr;
+		UProceduralMeshComponent* C = nullptr;
 		if (MID)
 		{
+			const int32 Rank = Fonds.Num();
+			const bool bRing = Rank < ArcTrain::NumRings; // nuages et montagnes font le tour de l'horizon ; le reste longe la voie et la suit
+			const float High = bRing ? ArcTrain::RingZ(Rank, F.High) : F.High, Low = bRing ? ArcTrain::RingZ(Rank, F.Low) : F.Low;
 			MID->SetTextureParameterValue(TEXT("Image"), Image);
 			MID->SetScalarParameterValue(TEXT("Long"), F.Long);
-			MID->SetScalarParameterValue(TEXT("Haut"), F.High);
-			MID->SetScalarParameterValue(TEXT("Bas"), F.Low);
-			const bool bClouds = &F == &ArcTrain::Fonds[0]; // la vallée peinte se perd dans la même brume que la terre ; les nuages, bien plus loin
-			MID->SetScalarParameterValue(TEXT("VoileAvant"), bClouds ? ArcTrain::VeilSky : Reach.Front() - ArcTrain::VeilEdge);
-			MID->SetScalarParameterValue(TEXT("VoileArriere"), bClouds ? ArcTrain::VeilSky : Reach.Rear() - ArcTrain::VeilEdge);
-			C->SetMaterial(0, MID);
-			C->SetCastShadow(false);
-			C->SetAffectDistanceFieldLighting(false);
-			C->bAffectDynamicIndirectLighting = false;
-			C->MarkRenderStateDirty();
+			MID->SetScalarParameterValue(TEXT("Haut"), High);
+			MID->SetScalarParameterValue(TEXT("Bas"), Low);
+			if (bRing)
+			{
+				MID->SetScalarParameterValue(TEXT("Rond"), float(ArcTrain::RingTurns));
+				if (Rank > 0) // le pied des montagnes se perd dans la brume, là où la terre finit ; les nuages restent nets
+				{
+					MID->SetScalarParameterValue(TEXT("PiedHaut"), ArcTrain::FootHigh);
+					MID->SetScalarParameterValue(TEXT("PiedBas"), ArcTrain::FootLow);
+				}
+				const float Round = ArcTrain::RingAt[Rank];
+				C = AddFond(ArcTrain::RingSides, 1, [&](int32 U, int32 V)
+				{
+					const float A = 2.f * PI * float(U) / float(ArcTrain::RingSides);
+					return FVector(-Round * FMath::Cos(A), -Round * FMath::Sin(A), V ? High : Low); // le raccord est dans le dos de la caméra
+				}, MID);
+			}
+			else
+			{
+				MID->SetScalarParameterValue(TEXT("Bord"), ArcTrain::FondEdge);
+				MID->SetScalarParameterValue(TEXT("VoileAvant"), Reach.Front() - ArcTrain::VeilEdge); // la vallée peinte se perd dans la même brume que la terre
+				MID->SetScalarParameterValue(TEXT("VoileArriere"), Reach.Rear() - ArcTrain::VeilEdge);
+				const float Back = -Reach.Rear();
+				C = AddFond(FMath::CeilToInt32((Reach.Front() + Reach.Rear()) / ArcTrain::FondStep), 1, [&](int32 U, int32 V) { return FVector(F.X, Back + float(U) * ArcTrain::FondStep, V ? High : Low); }, MID);
+			}
 		}
 		Fonds.Add(C); // vide si l'image manque : le numéro reste le même
 		FondPaints.Add(MID);
 	}
+	if (UMaterialInterface* Sand = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Arc/Fonds/M_Plaine.M_Plaine"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		PlainPaint = UMaterialInstanceDynamic::Create(Sand, this);
+		PlainPaint->SetScalarParameterValue(TEXT("Pres"), ArcTrain::PlainNear);
+		PlainPaint->SetScalarParameterValue(TEXT("Loin"), ArcTrain::PlainFar);
+		// un demi-disque, coupé tout droit derrière les falaises
+		const float Wide = FMath::Acos(ArcTrain::PlainFrom / ArcTrain::PlainFar);
+		Plain = AddFond(48, 6, [&](int32 U, int32 V)
+		{
+			const float A = Wide * (float(U) / 24.f - 1.f), Near = ArcTrain::PlainFrom / FMath::Cos(A), R = FMath::Lerp(Near, ArcTrain::PlainFar, float(V) / 6.f);
+			return FVector(R * FMath::Cos(A), R * FMath::Sin(A), ArcTrain::PlainZ);
+		}, PlainPaint);
+	}
+}
+
+UProceduralMeshComponent* UArcTrain::AddFond(int32 Nu, int32 Nv, TFunctionRef<FVector(int32, int32)> At, UMaterialInterface* Look)
+{
+	TArray<FVector> Points, Normals;
+	TArray<FVector2D> UVs;
+	TArray<FLinearColor> Colors;
+	TArray<FProcMeshTangent> Tangents;
+	TArray<int32> Faces;
+	for (int32 V = 0; V <= Nv; ++V) for (int32 U = 0; U <= Nu; ++U)
+	{
+		Points.Add(At(U, V));
+		Normals.Add(FVector::UpVector);
+		UVs.Add(FVector2D(float(U) / float(Nu), float(V) / float(Nv)));
+	}
+	for (int32 V = 0; V < Nv; ++V) for (int32 U = 0; U < Nu; ++U)
+	{
+		const int32 A = V * (Nu + 1) + U, B = A + Nu + 1;
+		Faces.Append({ A, B, A + 1, A + 1, B, B + 1 });
+	}
+	UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(GetOwner());
+	C->SetupAttachment(this);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCanEverAffectNavigation(false);
+	C->SetCastShadow(false);
+	C->SetAffectDistanceFieldLighting(false);
+	C->bAffectDynamicIndirectLighting = false;
+	C->SetBoundsScale(3.f); // la matière la courbe hors de ses bornes
+	C->RegisterComponent();
+	C->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UVs, Colors, Tangents, false, false);
+	C->SetMaterial(0, Look);
+	return C;
 }
 
 void UArcTrain::MoveFonds(double Dist)
@@ -477,11 +541,17 @@ void UArcTrain::MoveFonds(double Dist)
 	for (int32 i = 0; i < Fonds.Num(); ++i)
 	{
 		if (!Fonds[i] || !FondPaints[i]) continue;
-		FVector At = Fonds[i]->GetRelativeLocation();
-		At.Y = Focus;
-		Fonds[i]->SetRelativeLocation(At);
+		Fonds[i]->SetRelativeLocation(FVector(0, Focus, 0));
 		FondPaints[i]->SetScalarParameterValue(TEXT("Foyer"), Focus);
+		if (i >= ArcTrain::NumRings) FondPaints[i]->SetScalarParameterValue(TEXT("Virage"), Way);
+		FondPaints[i]->SetScalarParameterValue(TEXT("Plat"), Plat - 3.f);
 		FondPaints[i]->SetScalarParameterValue(TEXT("Glisse"), ArcTrain::FondAt(i, Dist, Focus));
+	}
+	if (Plain && PlainPaint)
+	{
+		Plain->SetRelativeLocation(FVector(0, Focus, 0));
+		PlainPaint->SetScalarParameterValue(TEXT("Foyer"), Focus);
+		PlainPaint->SetScalarParameterValue(TEXT("Glisse"), float(ArcTrain::PlainRate * Dist));
 	}
 }
 

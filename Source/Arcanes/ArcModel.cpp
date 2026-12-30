@@ -38,6 +38,9 @@ namespace
 	const TCHAR* FaceNames[] = { TEXT("visage_neutre"), TEXT("visage_attaque"), TEXT("visage_touche"), TEXT("visage_mort"), TEXT("visage_content"), TEXT("visage_peur") };
 	static_assert(UE_ARRAY_COUNT(FaceNames) == int32(EArcFace::Count), "un maillage par expression");
 
+	/** Sans regarder les majuscules : dans le jeu empaqueté, un FName garde celles du premier texte lu (« Pistolero » au lieu de « pistolero »). */
+	bool SameModel(const TCHAR* A, const TCHAR* B) { return FCString::Stricmp(A, B) == 0; }
+
 	/** Les maillages importés regardent vers +Y ; les personnages du jeu vers +X. */
 	const FQuat& MeshToActor()
 	{
@@ -81,7 +84,7 @@ TSharedPtr<FStreamableHandle> UArcModel::Preload(const TCHAR* Model)
 	};
 	for (const FArcPieceDef& D : PieceDefs)
 	{
-		if (FCString::Strcmp(D.Model, Model) != 0) continue;
+		if (!SameModel(D.Model, Model)) continue;
 		if (FCString::Strcmp(D.Piece, TEXT("visage")) != 0) Want(D.Piece);
 		else for (const TCHAR* F : FaceNames) Want(F);
 	}
@@ -92,7 +95,7 @@ void UArcModel::ForEachDef(const TCHAR* Model, TFunctionRef<void(const TCHAR* Pi
 {
 	for (const FArcPieceDef& D : PieceDefs)
 	{
-		if (FCString::Strcmp(D.Model, Model) == 0) Fn(D.Piece, D.Parent, D.Pivot);
+		if (SameModel(D.Model, Model)) Fn(D.Piece, D.Parent, D.Pivot);
 	}
 }
 
@@ -118,7 +121,7 @@ UArcModel* UArcModel::Build(AActor* Owner, USceneComponent* Parent, const TCHAR*
 
 	for (const FArcPieceDef& D : PieceDefs)
 	{
-		if (FCString::Strcmp(D.Model, Model) != 0) continue;
+		if (!SameModel(D.Model, Model)) continue;
 		const bool bFace = FCString::Strcmp(D.Piece, TEXT("visage")) == 0;
 		if (bFace)
 		{

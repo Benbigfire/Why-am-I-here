@@ -100,4 +100,5 @@ private:
 	TObjectPtr<UStaticMesh> SkinLeft; // gros poings : l'autre main
 
 	int32 SkinOf = 0;
+	float SkinScale = 1.f; // jamais plus grand que 1,5 fois le héros
 };

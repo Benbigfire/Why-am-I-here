@@ -126,6 +126,33 @@ int main(int Argc, char** Argv)
 		Check(std::abs(Stats(Small, Epee, "mage").Damage - A.Damage * .6) < 1e-6, "hors classe : 40 % de moins");
 	}
 
+	// la taille sur le héros : les deux mains et lui font au plus 1,5 fois le personnage, une arme aussi
+	{
+		const auto Cm = [](const FPieces& P, int F, double& Raw)
+		{
+			const FMesh M = Melt(P, .085);
+			float A[2] = { 99, 99 }, B[2] = { -99, -99 };
+			for (const auto& V : M.Pos) for (size_t I = 0; I < 2; ++I) { A[I] = std::min(A[I], V[I]); B[I] = std::max(B[I], V[I]); }
+			Raw = double(std::max(B[0] - A[0], B[1] - A[1])) * UnitCm;
+			return Raw * Fit(M, F);
+		};
+		double Raw = 0;
+		FPieces Bare{ Hand() }, Fat{ Hand(), Put(Boule, 2, 0, 1.2), Put(Boule, 2, 0, 2.4), Put(Boule, 2, 0, 3.6), Put(Boule, 2, 1.2, 1.2) };
+		Hold(Bare); Hold(Fat);
+		const double Small = Cm(Bare, Poings, Raw);
+		Check(Small == Raw, "une main nue garde sa taille");
+		const double Big = Cm(Fat, Poings, Raw);
+		printf("grosse main : %.0f cm avant, %.0f cm maintenant (héros : %.0f cm)\n", Raw, Big, HeroCm);
+		Check(Big <= HeroCm * MaxFist + .1 && Big > Small, "grosse main : drôle, mais pas géante");
+		double Most = 0;
+		for (int F = 0; F <= Baton; ++F)
+		{
+			uint32_t S = 5;
+			for (int I = 0; I < 6; ++I) { FPieces P = Example(F, S); Hold(P); const double D = Cm(P, F, Raw); Most = std::max(Most, Raw); Check(D <= HeroCm * MaxWeapon + .1, std::string("taille de ") + FormId(F)); }
+		}
+		printf("plus grande arme d'exemple : %.0f cm avant limite\n", Most);
+	}
+
 	// la peau
 	for (int F = 0; F <= Baton; ++F)
 	{

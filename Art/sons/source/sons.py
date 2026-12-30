@@ -399,8 +399,24 @@ ambiance('forge', [lambda r: loin(fer(1, .7), 3), lambda r: loin(mix((fer(0, .8)
 ambiance('galerie', [lambda r: loin(lit('creak1'), 2, 2600), lambda r: loin(ton(lit('creak3'), .7), 2, 2600), lambda r: loin(lit('clock_tick-1'), 2, 3500), lambda r: loin(ton(lit('page_turn-5'), .9), 1.6, 3500), lambda r: loin(ton(lit('voix_peintre_rire1'), 1.1), 3), lambda r: loin(ton(lit('voix_peintre_bla8'), 1.1), 3, 1200), lambda r: loin(ton(lit('impactWood_light_002'), .9), 2.5, 2600), lambda r: loin(ton(lit('chime-3'), .8), 3), lambda r: loin(ton(lit('cloth1'), .7), 1.6)])
 ambiance('sommet', [lambda r: loin(ton(lit('wind-2', 0, 5), .9), 1.5, 2600), lambda r: loin(ton(lit('wind-1', 1, 6), 1.3), 1.5, 2600), lambda r: loin(lit('misc_crow'), 2, 2600), lambda r: loin(mix((lit('crow-1'), 1), (ton(lit('crow-1'), .92), .7, .8)), 2, 2400), lambda r: loin(ton(lit('thunder-1'), .8), 2.5, 700), lambda r: loin(ton(lit('thunder-1', .5, 4), 1.05), 2.5, 500), lambda r: loin(ton(lit('leaves-4'), .6), 1.2, 2600), lambda r: loin(aile(2, .8), 2)])
 
+# ------------------------------------------------------------------ tempêtes de sable : une poignée de sable jetée contre des planches, puis une bourrasque
+# (le vent qui souffle sans arrêt est dans tempete.py : deux boucles qui ne tombent jamais ensemble)
+def grains(d, n, r, forme):
+    """n grains secs, répartis selon forme(t de 0 à 1)"""
+    x = np.zeros(int(d * SR) + 400); t = r.uniform(0, 1, n * 4); t = t[r.uniform(0, 1, len(t)) < forme(t)][:n]
+    for k in (t * d * SR).astype(int): m = r.integers(20, 110); x[k:k + m] += r.normal(0, 1, m) * np.exp(-np.arange(m) / (m * .25)) * r.uniform(.15, 1) ** 2
+    return pic(bande(x, 1300, 8500))
+@son('tempete_frappe', 8, .5, 3200, .12)
+def _(i, r):
+    d = r.uniform(.35, .75); f = lambda t: np.exp(-((t - .22) / (.13 + .16 * (t > .22))) ** 2)
+    return mix((grains(d, int(d * 420), r, f), 1), (bas(ton(lit(f'impactWood_light_00{i % 5}'), r.uniform(.55, .8)), 900), .3, .2 * d), (haut(souffle(d, 700, 2600, i + 700, .25), 400), .35))
+@son('tempete_bourrasque', 6, .55, 6000, 4.)
+def _(i, r):
+    d = r.uniform(2.6, 4.); x = mix((souffle(d, 150, 420 + 40 * i, i + 720, .55), 1), (souffle(d * .8, 380, 900, i + 730, .5), .35, .15 * d), (grains(d, int(d * 260), r, lambda t: np.exp(-((t - .55) / .2) ** 2)), .3))
+    return mix((x, 1), (bas(ton(lit(f'creak{i // 2 % 3 + 1}'), .6), 1500), .22, .5 * d)) if i % 2 else x
 
-NIVEAU = {'amb_': -24., 'pas_': -19., 'dragon_gronde': -20., 'drain': -21.}
+
+NIVEAU = {'tempete_frappe': -21., 'tempete_bourrasque': -19., 'amb_': -24., 'pas_': -19., 'dragon_gronde': -20., 'drain': -21.}
 MAX = {'dragon_rugit': 3.6, 'pieuvre_surface': 3.8, 'pieuvre_plonge': 3., 'pieuvre_appel': 3., 'dragon_pose': 3., 'dragon_envol': 3.2, 'dragon_mort': 8.5, 'apparition': 1.4, 'tentacule_mort': 1.8, 'forge_arrive': 4.2}   # au-delà, on éteint doucement
 def fait(a):
     nom, i = a; f = S[nom][4]; x = f(i, np.random.default_rng(sum(map(ord, nom)) * 31 + i)); m = MAX.get(nom)

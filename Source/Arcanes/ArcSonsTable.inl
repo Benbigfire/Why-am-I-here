@@ -161,3 +161,5 @@
 { TEXT("amb_forge"), 8, 0.22f, 4500.f, 1.00f },
 { TEXT("amb_galerie"), 9, 0.22f, 4500.f, 1.00f },
 { TEXT("amb_sommet"), 8, 0.22f, 4500.f, 1.00f },
+{ TEXT("tempete_frappe"), 8, 0.50f, 3200.f, 0.12f },
+{ TEXT("tempete_bourrasque"), 6, 0.55f, 6000.f, 4.00f },

@@ -704,6 +704,7 @@ void AArcPlayerController::Arc_Intro()
 
 void AArcPlayerController::Arc_Etage() { Debug(TEXT("etage")); }
 void AArcPlayerController::Arc_Magasin() { Debug(TEXT("magasin")); }
+void AArcPlayerController::Arc_Tempete(const FString& Which) { Debug(TEXT("tempete"), Which); } // moderee, grosse, stop
 
 void AArcPlayerController::Arc_Couch()
 {

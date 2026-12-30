@@ -10,7 +10,7 @@ Les fichiers `SON_*.ogg` sont des mélanges faits par `source/sons.py` à partir
 | `fd_*.wav` | Freedoom | BSD 3 clauses, texte ci-dessous |
 | `voix_*.flac` | Voix de synthèse Supertonic 3, faites pour le jeu par `source/voix.py`. Aucune vraie personne n'est imitée | OpenRAIL-M : le résultat nous appartient, mais il faut dire que les voix sont faites par une machine |
 | `bandit_*.flac` | Voix des bandits, jouées et enregistrées par Benjamin pour le jeu | À nous ; il a accepté le 2026-12-29 qu'elles soient publiques |
-| Le reste (souffles, feu, notes graves) | Calculé par `source/outils.py` | À nous |
+| Le reste (souffles, feu, notes graves, vent des tempêtes) | Calculé par `source/outils.py` et `source/tempete.py` | À nous |
 
 Musiques des étages (`Art/musique/MUS_etage*.ogg`) : écrites pour le jeu, `Art/musique/source/etages.py`. Instruments : FluidR3 GM, de Frank Wen, licence MIT.
 

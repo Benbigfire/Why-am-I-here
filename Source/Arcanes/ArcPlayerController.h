@@ -63,6 +63,7 @@ public:
 	UFUNCTION(Exec) void Arc_Intro();
 	UFUNCTION(Exec) void Arc_Etage();
 	UFUNCTION(Exec) void Arc_Magasin();
+	UFUNCTION(Exec) void Arc_Tempete(const FString& Which);
 	UFUNCTION(Exec) void Arc_Couch();
 	UFUNCTION(Exec) void Arc_CouchTest();
 	UFUNCTION(Exec) void Arc_Auto();

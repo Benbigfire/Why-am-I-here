@@ -37,9 +37,9 @@ def le_long(y): # ArcTrain::AlongCurve
     if s <= 0 or c < 1e-8: return y
     for _ in range(5): q = math.sqrt(1 + c * c * u * u); u -= (.5 * (u * q + math.asinh(c * u) / c) - s) / q
     return FOCUS + math.copysign(PLAT + u, v)
-def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False):
+def pose(n, x, y, z, yaw=90., s=1.3, tilt=(0, 0), plie=False, rigide=False, teint=None):
     """x, y, z en cm du jeu ; yaw comme dans le jeu (90 : comme sur la voie)"""
-    v, f, col = charge(n); a = math.radians(yaw - 90); p, r = map(math.radians, tilt); P = v * 100 * s
+    v, f, col = charge(n); col = col if teint is None else col * np.array([*teint, 1.]); a = math.radians(yaw - 90); p, r = map(math.radians, tilt); P = v * 100 * s
     ca, sa = math.cos(p), math.sin(p); P = np.stack([P[:, 0], P[:, 1] * ca - P[:, 2] * sa, P[:, 1] * sa + P[:, 2] * ca], 1); ca, sa = math.cos(r), math.sin(r); P = np.stack([P[:, 0] * ca + P[:, 2] * sa, P[:, 1], -P[:, 0] * sa + P[:, 2] * ca], 1)
     ca, sa = math.cos(a), math.sin(a); P = np.stack([P[:, 0] * ca - P[:, 1] * sa, P[:, 0] * sa + P[:, 1] * ca, P[:, 2]], 1)
     if rigide is not False:
@@ -66,18 +66,17 @@ for n, gorge, bord, zone in DALLES:
     for k in range(2): st('desert_poteau', -7 + 14 * k, 10.8, 0, 90 + R(-5, 5))
     if h % 7 == 1: st('desert_vautour', 7, 10.8, 5.27, 180, 1.3)
     for i in range(12):
-        a = (R(-13, 13), R(11, 19) if i < 5 else R(18, 42), 0, R(90, 270), R(.8, 1.7 if C_ else 1.2))
+        a = (R(-13, 13), R(11, 19) if i < 5 else R(17, 22), 0, R(90, 270), R(.8, 1.7 if C_ else 1.2))
         if (i < 9 + h % 4) if C_ else i == h % 5: st('desert_cactus_%d' % (i % 3 + 1), *a)
-    for i in range(9 if B_ else 6): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), R(-16, -11) if i % 3 == 2 else R(11, 34), 0, R(0, 360), R(.35, 1.6 if B_ else 1.))
+    for i in range(9 if B_ else 6): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), R(-16, -11) if i % 3 == 2 else R(11, 21.5), 0, R(0, 360), R(.35, 1.6 if B_ else 1.))
     for i in range(12): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), (1 if i % 2 else -1) * R(4.8, 10), 0, R(0, 360), R(.1, .2))
-    for i in range(3):
-        loin = i == h % 3; al, t, k = R(-9, 9), R(0, 360), R(0, 1); m_ = 'desert_butte_%d' % (i + 1)
-        if bord: bord == 2 and loin and h % 2 == 0 and put(m_, al, 44 + 9 * k, -26.5, t, 1.5 + .5 * k)
-        elif B_: (loin or i == (h + 1) % 3) and st(m_, al, 38 + 9 * k if loin else 23 + 5 * k, 0, t, 1.4 + .6 * k if loin else .7 + .35 * k)
-        elif loin and h % 4: st(m_, al, 39 + 8 * k, 0, t, 1 + .5 * k)
+    i = h // 2 % 3; al, t, k = R(-6, 6), R(0, 360), R(0, 1) # une butte au bord du plateau, une dalle sur deux dans leur vallée
+    if B_ and h % 2 == 0: st('desert_butte_%d' % (i + 1), al, 18.5 + 2 * k, 0, t, .42 + .2 * k)
     if h % 9 == 3: st('desert_crane_vache', 4, -11.2, 0, 200, 1.5)
     if h % 4 == 2: st('desert_virevoltant', R(-8, 8), -11 if h % 8 == 2 else 10.9, 0, R(0, 360), 1.1)
-pose('desert_ciel', 0, FOCUS, RAIL - 24 * M, 90 + CAP)
+pose('desert_ciel', 0, FOCUS, RAIL - 24 * M * 2.2, 90 + CAP, 1.3 * 2.2)
+for l in MES:
+    if l[0] in ('fumee', 'poussiere', 'caillou'): x_, y_, z_, s_, a_ = map(float, l[1:]); pose({'fumee': 'train_volute', 'poussiere': 'train_volute', 'caillou': 'desert_rocher_1'}[l[0]], x_, y_, z_, a_, s_, teint={'fumee': (1.5, 1.35, 1.3), 'poussiere': (1.35, .72, .4), 'caillou': (1, 1, 1)}[l[0]])
 # --------------------------------------------------------------- le train
 SANS = [int(t) - 1 for t in os.environ.get('SANS', '').split()] # wagons ôtés de l'image
 for i, (n, rear, long_, top, etage, _) in enumerate(WAGONS):
@@ -106,8 +105,18 @@ V, F, C = np.concatenate(FAT['v']).astype('f'), np.concatenate(F).reshape(-1, 3)
 me = D.meshes.new('monde'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.ravel()); me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 3)); me.update(calc_edges=True); me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', C.ravel()); me.polygons.foreach_set('use_smooth', np.zeros(len(F), bool)); me.materials.append(m)
 bpy.context.collection.objects.link(D.objects.new('monde', me)); print('triangles', len(F))
 # --------------------------------------------------------------- lumière et caméra du jeu
-l = bpy.data.lights.new('s', 'SUN'); l.color = lin('#ffc890'); l.energy = 4.2; l.angle = .05; o = bpy.data.objects.new('s', l); bpy.context.collection.objects.link(o); az = math.radians(35 + 24 * WAY); el = math.radians(48)
-o.rotation_euler = Vector((-math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
+for yaw_, bas_, c_, e_, ang in ((35 + 24 * WAY, 31, '#ffb070', 6.2, .05), (135, 26, '#7f86ff', 1.5, .2)): # comme AArcArena::Theme et UArcTrain::MoveLand
+    l = bpy.data.lights.new('s', 'SUN'); l.color = lin(c_); l.energy = e_; l.angle = ang; o = bpy.data.objects.new('s', l); bpy.context.collection.objects.link(o); az = math.radians(yaw_); el = math.radians(bas_)
+    o.rotation_euler = Vector((-math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))).to_track_quat('Z', 'Y').to_euler()
+FONDS = os.environ.get('FONDS', os.path.join(ART, 'fond'))
+for l in MES: # la vallée : des images plates, déjà éclairées
+    if l[0] != 'fond': continue
+    x_, haut, bas, long_, u = (float(t) / 100 for t in l[2:]); u *= 100; me_ = D.meshes.new('fond'); K = 1200
+    me_.from_pydata([(FOCUS / 100 - K, x_, bas), (FOCUS / 100 + K, x_, bas), (FOCUS / 100 + K, x_, haut), (FOCUS / 100 - K, x_, haut)], [], [(0, 1, 2, 3)]); uv = me_.uv_layers.new(name='uv')
+    for k_, (y_, v_) in enumerate(((-K, .003), (K, .003), (K, .997), (-K, .997))): uv.data[k_].uv = ((FOCUS / 100 + y_) / long_ + u, v_)
+    mt = D.materials.new('fond'); mt.use_nodes = True; nn, ll = mt.node_tree.nodes, mt.node_tree.links; nn.clear(); im = nn.new('ShaderNodeTexImage'); im.image = D.images.load(os.path.join(FONDS, l[1] + '.png')); em = nn.new('ShaderNodeEmission'); tr = nn.new('ShaderNodeBsdfTransparent'); mx = nn.new('ShaderNodeMixShader'); so = nn.new('ShaderNodeOutputMaterial'); gt = nn.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = .4
+    ll.new(im.outputs[0], em.inputs[0]); ll.new(im.outputs[1], gt.inputs[0]); ll.new(gt.outputs[0], mx.inputs[0]); ll.new(tr.outputs[0], mx.inputs[1]); ll.new(em.outputs[0], mx.inputs[2]); ll.new(mx.outputs[0], so.inputs[0]); me_.materials.append(mt); of = D.objects.new('fond', me_); bpy.context.collection.objects.link(of)
+    of.visible_shadow = of.visible_diffuse = of.visible_glossy = False
 e = [float(x) / 100 for x in subprocess.run(['/tmp/cam', '0', str(HY), str(HZ), str(PITCH)] + os.environ.get('CADRE', '1400 .8').split(), capture_output=True, text=True).stdout.split()]; p = math.radians(PITCH)
 
 if 'LOIN' in os.environ: # le plan d'ouverture, ou un œil au choix : LOIN=1 ou LOIN="x y z lacet inclinaison"
@@ -116,4 +125,4 @@ if 'LOIN' in os.environ: # le plan d'ouverture, ou un œil au choix : LOIN=1 ou 
 else: cam = camera((e[1], e[0], e[2]), (e[1], e[0] + 10 * math.cos(p), e[2] - 10 * math.sin(p)), fov=55)
 cam.data.clip_end = 900
 brume = bpy.context.scene.world
-render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#8a7ab0', ambs=.75)
+render(sortie, W, W * 9 // 16 // 2 * 2, SPP, amb='#7a74b8', ambs=.72)

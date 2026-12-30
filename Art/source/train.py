@@ -580,7 +580,7 @@ def desert_sol(L=28.,y0=-20.,y1=140.):
     r=base('sol'); b=r.body; q=random.Random(8); w=2*pi/L
     def z(x,y):
         d=max(0.,abs(y)-3.2); k=min(1.,d/9); return -.19+.05*sin(w*3*x+y*1.3)*min(1,d)+k*(.28*sin(w*2*x+y*.33)+.2*sin(w*x-y*.21+1)+.16*sin(w*4*x+y*.5))+.55*k*k*(1 if y>0 else .3)+_rebord(y)
-    nx=28; Y=[-20,-16,-13,-10.5,-8.5,-7,-5.8,-4.8,-4,-3.2,-2.4,-1.2,0,1.2,2.4,3.2,4,4.8,5.8,7,8.2,9.5,11,12.5,14,16,18,20,22.5,25,28,31,35,39,44,50,55,60,66,71,77,90,105,122,140]
+    nx=28; Y=[-20,-16,-13,-10.5,-8.5,-7,-5.8,-4.8,-4,-3.2,-2.4,-1.2,0,1.2,2.4,3.2,4,4.8,5.8,7,8.2,9.5,11,12.5,14,16,18,20,22,23.5,25,26.5,28,30.5,43]
     v=[(-L/2+L*i/nx,y,z(-L/2+L*i/nx,y)) for y in Y for i in range(nx+1)]; F=[]; N=nx+1; C=[]
     for j in range(len(Y)-1):
         for i in range(nx): F.append((j*N+i,j*N+i+1,j*N+N+i+1,j*N+N+i))
@@ -599,7 +599,7 @@ def desert_sol(L=28.,y0=-20.,y1=140.):
     return r
 # ---------------------------------------------------------------- canyon : cinq dalles de 28 m d'affilée, puis le désert reprend
 FOND=-26.
-def _rebord(y): t=max(0.,min(1.,(y-50)/26)); return -24*t*t*(3-2*t) # la voie longe un plateau : au-delà, la plaine est bien plus bas, et l'horizon se voit d'en haut
+def _rebord(y): t=max(0.,min(1.,(y-17)/12)); return -27*t*t*(3-2*t) # la voie longe un plateau : au-delà, la vallée est bien plus bas ; elle est peinte (fond.py), en images superposées à partir de 41 m
 def _desert(x,y):
     w=2*pi/28; d=max(0.,abs(y)-3.2); k=min(1.,d/9); return -.19+.05*sin(w*3*x+y*1.3)*min(1,d)+k*(.28*sin(w*2*x+y*.33)+.2*sin(w*x-y*.21+1)+.16*sin(w*4*x+y*.5))+.55*k*k*(1 if y>0 else .3)+_rebord(y)
 def _lit(y): return 70+7*sin(y*.045)+4*sin(y*.09+1)
@@ -610,7 +610,7 @@ def canyon_z(x,y):
     d=_desert(x-14,y); z=d*(1-k)+(FOND+.8*sin(x*.4+y*.3))*k; r=max(0.,1-abs(x-_lit(y))/7.5) # la rivière creuse encore un peu
     return z-1.6*min(1.,r*2.2),k
 def canyon(i):
-    r=base('sol'); b=r.body; nx=[34,28,16,28,34][i]; Y=[-26,-21,-17,-13.5,-10.5,-8,-6,-4.2,-2.4,0,2.4,4.2,6,8,10.5,13.5,17,21,26,32,39,47,53,59,65,71,77,90,105,122,140]; v=[];C=[]
+    r=base('sol'); b=r.body; nx=[34,28,16,28,34][i]; Y=[-26,-21,-17,-13.5,-10.5,-8,-6,-4.2,-2.4,0,2.4,4.2,6,8,10.5,13.5,17,20,22,24,26,28,31,36,43]; v=[];C=[]
     couches=[lin(c) for c in('#a8633f','#8e4d33','#b87a50','#7a3d30','#a35a36','#c08a5c','#6d3a30','#96543a')]; haut=[lin('#8e4d33'),lin('#a8633f')]
     for y in Y:
         for m in range(nx+1):
@@ -623,14 +623,14 @@ def canyon(i):
     N=nx+1; F=[(j*N+m,j*N+m+1,j*N+N+m+1,j*N+N+m) for j in range(len(Y)-1) for m in range(nx)]; o=link(mesh(v,F),mat('#8a4a32',.95),b); at=o.data.attributes.new('peint','FLOAT_COLOR','POINT')
     for q_,c in enumerate(C): at.data[q_].color=c
     if i==2: # l'eau, turquoise sombre, qui part vers le fond
-        yy=[-26+4*j for j in range(43)]; bords_=[(-6.4,0),(-4.3,.9),(-1.8,1.3),(1.6,1.3),(4.4,.9),(6.4,0)] # le lit : clair et terreux aux bords, sombre au milieu, limites ondulées
+        yy=[-26+4*j for j in range(18)]; bords_=[(-6.4,0),(-4.3,.9),(-1.8,1.3),(1.6,1.3),(4.4,.9),(6.4,0)] # le lit : clair et terreux aux bords, sombre au milieu, limites ondulées
         E=[(_lit(y)-70+x+a*sin(y*.23+x),y,FOND-.75) for y in yy for x,a in bords_]
         for k,c in enumerate(('#4a6660','#2c5559','#1d3f47','#254b51','#506a60')): link(mesh(E,[(6*j+k,6*j+k+1,6*j+k+7,6*j+k+6) for j in range(len(yy)-1)]),mat(c,.35),b)
         q=random.Random(3)
-        for j in range(16): y=q.uniform(-22,110); x=_lit(y)-70+q.uniform(-5.4,5.4); box((x,y,FOND-.7),(q.uniform(.2,.35),q.uniform(1.5,4.5),.05),mat('#6d918c',.5),b,bevel=0)
+        for j in range(16): y=q.uniform(-22,38); x=_lit(y)-70+q.uniform(-5.4,5.4); box((x,y,FOND-.7),(q.uniform(.2,.35),q.uniform(1.5,4.5),.05),mat('#6d918c',.5),b,bevel=0)
     return r
 def ciel():
-    """Le bout du monde : un anneau de ciel du soir et deux rangs de mesas, à 175 m. Il tourne lentement quand la voie tourne. Couleurs peintes, qui luisent juste assez pour ne pas dépendre du soleil."""
+    """Le bout du monde : un anneau de ciel du soir, à 178 m ; montagnes et mesas sont peintes devant (fond.py). Il tourne lentement quand la voie tourne. Couleurs peintes, qui luisent juste assez pour ne pas dépendre du soleil."""
     r=base('sol'); b=r.body; n=144
     def anneau(R,rangs,haut=None):
         v=[];C=[]
@@ -649,7 +649,6 @@ def ciel():
             return z
         return f
     anneau(178,[(-34,'#a8737a'),(0,'#c98a78'),(5,'#eba673'),(13,'#e9986f'),(26,'#c97a78'),(44,'#8d5f80'),(70,'#554473'),(120,'#33305a')])
-    anneau(172,[(-34,'#a77a80'),(-2,'#a8707a'),(None,'#9a6478')],mesas(4,15,.2)); anneau(166,[(-34,'#a77a80'),(-3,'#a4707a'),(None,'#83506a')],mesas(9,8.5,.34))
     return r
 def pont():
     """7 m de pont de bois : une palée de 26 m et le tablier sous les rails"""
@@ -803,7 +802,7 @@ def _corniche(x,y): # x : 0 à 28, se répète
     haut=_desert(x-14,min(y,40)) if u<50 else 1.5+.8*sin(w*x*2+y*.07)+.03*(y-84); return haut*(1-k)+(FOND+.6*sin(w*3*x+y*.3))*k,k,u
 def corniche(i):
     """0 : le bord s'approche ; 1 : le canyon longe la voie (se répète) ; 2 : il s'éloigne"""
-    r=base('sol'); b=r.body; nx=26; Y=[-20,-14,-10.5,-8,-5.5,-3.8,-2.4,0,2.4,3.8,5.5,8,10,12,14,16,18,20,22,24.5,27,30,34,39,45,51,57,61,64,67,70,73,76,79,82,86,92,102,118,140]; v=[];C=[]
+    r=base('sol'); b=r.body; nx=26; Y=[-20,-14,-10.5,-8,-5.5,-3.8,-2.4,0,2.4,3.8,5.5,8,10,12,14,16,18,20,22,24.5,27,30,34,43]; v=[];C=[]
     couches=[lin(c) for c in('#a8633f','#8e4d33','#b87a50','#7a3d30','#a35a36','#c08a5c','#6d3a30','#96543a')]; ha=[lin('#8e4d33'),lin('#a8633f')]; w=2*pi/28
     for y in Y:
         for m in range(nx+1):

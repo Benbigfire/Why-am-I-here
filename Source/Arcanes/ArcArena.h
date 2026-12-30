@@ -127,6 +127,8 @@ public:
 	static const TArray<FArcMapRect>& MapRects();
 
 	// ----- Ambiances -----
+	/** Le soleil ou la lune : la seule lumière du ciel qui fait des ombres. */
+	class UDirectionalLightComponent* GetSun() const;
 	static FArcFloorTheme Theme(int32 Floor);
 	static FString FloorName(int32 Floor);
 

@@ -1535,7 +1535,7 @@
   },
   {
    "fichier": "decor/desert_canyon_1.glb",
-   "triangles_affiches": 2040,
+   "triangles_affiches": 1632,
    "hauteur_totale_m": 0.92,
    "objets": [
     {
@@ -1551,14 +1551,14 @@
       0.0,
       0.0
      ],
-     "triangles": 2040,
+     "triangles": 1632,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_2.glb",
-   "triangles_affiches": 1680,
+   "triangles_affiches": 1344,
    "hauteur_totale_m": 0.91,
    "objets": [
     {
@@ -1574,14 +1574,14 @@
       0.0,
       0.0
      ],
-     "triangles": 1680,
+     "triangles": 1344,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_3.glb",
-   "triangles_affiches": 1572,
+   "triangles_affiches": 1130,
    "hauteur_totale_m": -25.2,
    "objets": [
     {
@@ -1597,14 +1597,14 @@
       0.0,
       0.0
      ],
-     "triangles": 1572,
+     "triangles": 1130,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_4.glb",
-   "triangles_affiches": 1680,
+   "triangles_affiches": 1344,
    "hauteur_totale_m": 0.54,
    "objets": [
     {
@@ -1620,15 +1620,15 @@
       0.0,
       0.0
      ],
-     "triangles": 1680,
+     "triangles": 1344,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_canyon_5.glb",
-   "triangles_affiches": 2040,
-   "hauteur_totale_m": 0.87,
+   "triangles_affiches": 1632,
+   "hauteur_totale_m": 0.75,
    "objets": [
     {
      "nom": "corps",
@@ -1643,7 +1643,7 @@
       0.0,
       0.0
      ],
-     "triangles": 2040,
+     "triangles": 1632,
      "visible_au_depart": true
     }
    ]
@@ -1673,7 +1673,7 @@
   },
   {
    "fichier": "decor/desert_ciel.glb",
-   "triangles_affiches": 3168,
+   "triangles_affiches": 2016,
    "hauteur_totale_m": 120.0,
    "objets": [
     {
@@ -1689,15 +1689,15 @@
       0.0,
       0.0
      ],
-     "triangles": 3168,
+     "triangles": 2016,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_corniche_1.glb",
-   "triangles_affiches": 2028,
-   "hauteur_totale_m": 3.25,
+   "triangles_affiches": 1196,
+   "hauteur_totale_m": 0.88,
    "objets": [
     {
      "nom": "corps",
@@ -1712,15 +1712,15 @@
       0.0,
       0.0
      ],
-     "triangles": 2028,
+     "triangles": 1196,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_corniche_2.glb",
-   "triangles_affiches": 2028,
-   "hauteur_totale_m": 3.98,
+   "triangles_affiches": 1196,
+   "hauteur_totale_m": 0.88,
    "objets": [
     {
      "nom": "corps",
@@ -1735,15 +1735,15 @@
       0.0,
       0.0
      ],
-     "triangles": 2028,
+     "triangles": 1196,
      "visible_au_depart": true
     }
    ]
   },
   {
    "fichier": "decor/desert_corniche_3.glb",
-   "triangles_affiches": 2028,
-   "hauteur_totale_m": 3.25,
+   "triangles_affiches": 1196,
+   "hauteur_totale_m": 0.88,
    "objets": [
     {
      "nom": "corps",
@@ -1758,7 +1758,7 @@
       0.0,
       0.0
      ],
-     "triangles": 2028,
+     "triangles": 1196,
      "visible_au_depart": true
     }
    ]

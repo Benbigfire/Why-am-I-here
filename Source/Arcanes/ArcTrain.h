@@ -106,6 +106,12 @@ private:
 	UMaterialInstanceDynamic* LandPaint(UObject* Outer);
 	void BuildCars();
 	void MoveLand(double Dist);
+	/** La vallée : des images plates superposées, chacune à sa vitesse (ArcTrain::Fonds). */
+	void BuildFonds();
+	void MoveFonds(double Dist);
+	/** Fumée au-dessus du train, poussière et cailloux le long des roues : trois lots, déplacés à chaque image. */
+	void BuildRush();
+	void MoveRush(double Dist, float Pace);
 	/** Pose sur la voie courbe une chose qui la suit. */
 	void OnRail(USceneComponent* H, float Y, float Z) const;
 	/** Le milieu de ce que montre l'image : c'est autour de lui que la voie se courbe. */
@@ -169,7 +175,19 @@ private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Land;
 
-	/** Le bout du monde : ciel et mesas lointaines. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Fonds;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> FondPaints;
+
+	/** Fumée, poussière, cailloux. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rush;
+	TArray<FTransform> RushAt;
+	bool bRushed = false;
+
+	/** Le bout du monde : le ciel. */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Rim;
 

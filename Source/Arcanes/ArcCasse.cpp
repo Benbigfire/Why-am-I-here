@@ -6,6 +6,7 @@
 #include "ArcModel.h"
 #include "ArcMonster.h"
 #include "ArcPate.h"
+#include "ArcPassants.h"
 #include "ArcRelics.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
@@ -113,8 +114,8 @@ void AArcCasse::BeginPlay()
 	if (!Body)
 	{
 		// modèles pas encore importés
-		const FLinearColor Clay = M.bWood ? FLinearColor(0.35f, 0.2f, 0.1f) : FLinearColor(0.45f, 0.24f, 0.14f);
-		Arc::AddPart(this, Shake, M.bWood ? TEXT("Cube") : TEXT("Cylinder"), FVector(0, 0, M.H * 0.48f), FVector(M.R / 52.f, M.R / 52.f, M.H / 105.f), FRotator::ZeroRotator, Clay);
+		const FLinearColor Brown = M.bWood ? FLinearColor(0.35f, 0.2f, 0.1f) : FLinearColor(0.45f, 0.24f, 0.14f);
+		Arc::AddPart(this, Shake, M.bWood ? TEXT("Cube") : TEXT("Cylinder"), FVector(0, 0, M.H * 0.48f), FVector(M.R / 52.f, M.R / 52.f, M.H / 105.f), FRotator::ZeroRotator, Brown);
 		Arc::AddPart(this, Shake, TEXT("Cylinder"), FVector(0, 0, M.H), FVector(0.5f, 0.5f, 0.08f), FRotator::ZeroRotator, FLinearColor(1.f, 0.62f, 0.1f), 0.5f);
 	}
 }
@@ -129,6 +130,7 @@ void AArcCasse::EndPlay(const EEndPlayReason::Type Reason)
 int32 AArcCasse::Smash(const UWorld* W, const FVector& At, float Radius, const FVector& Dir, float CosHalf)
 {
 	if (!W || W->GetNetMode() == NM_Client) return 0;
+	UArcPassants::Strike(W, At, Radius, Dir, CosHalf); // sur la grande carte, les passants aussi
 	int32 N = 0;
 	for (TActorIterator<AArcCasse> It(W); It; ++It)
 	{
@@ -152,6 +154,7 @@ int32 AArcCasse::Smash(const UWorld* W, const FVector& At, float Radius, const F
 int32 AArcCasse::SmashLine(const UWorld* W, const FVector& From, const FVector& To, float Radius)
 {
 	if (!W || W->GetNetMode() == NM_Client) return 0;
+	UArcPassants::StrikeLine(W, From, To, Radius);
 	int32 N = 0;
 	for (TActorIterator<AArcCasse> It(W); It; ++It)
 	{

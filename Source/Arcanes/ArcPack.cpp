@@ -24,7 +24,7 @@ void UArcPack::Tick(float DeltaTime)
 	for (TActorIterator<AArcCharacterBase> It(W); It; ++It)
 	{
 		AArcCharacterBase* C = *It;
-		if (C->IsDead()) continue;
+		if (C->IsDead() || C->IsOverboard()) continue;
 		if (C->GetTeam() == EArcTeam::Heroes)
 		{
 			const FVector L = C->GetActorLocation();

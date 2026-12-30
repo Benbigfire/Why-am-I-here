@@ -350,7 +350,7 @@ AArcCharacterBase* AArcMonster::FindTarget(float MaxDist) const
 	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
 	{
 		AArcCharacterBase* C = *It;
-		if (C->IsDead() || !IsEnemyOf(C) || C->GetTeam() != EArcTeam::Heroes) continue;
+		if (C->IsDead() || C->IsOverboard() || !IsEnemyOf(C) || C->GetTeam() != EArcTeam::Heroes) continue;
 		const float D = FVector::Dist(C->GetActorLocation(), GetActorLocation());
 		if (D < BestD) { BestD = D; Best = C; }
 	}

@@ -69,6 +69,8 @@ public:
 	virtual bool IsWorthTargeting() const { return true; }
 	/** À côté du train, au galop : on le vise et on le touche même quand le bord d'un wagon est dans le chemin, mais on ne peut pas aller le chercher à pied. */
 	virtual bool IsOutboard() const { return false; }
+	/** Héros qui a sauté du train : ni joueur aux commandes, ni proie, jusqu'à ce qu'il remonte. */
+	virtual bool IsOverboard() const { return false; }
 	/** Serveur : un crochet vient de le prendre alors qu'il galope. */
 	virtual void Unseat() {}
 	/** Serviteur du nécromancien : du camp des héros, mais ni un joueur ni une proie de choix. */

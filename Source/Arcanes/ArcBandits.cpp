@@ -304,7 +304,7 @@ void AArcBandit::RideAlong(float Dt)
 		if (WindupLeft > 0.f) OnStaggered();
 		return;
 	}
-	if (!Target.IsValid() || Target->IsDead() || FMath::FRand() < Dt * 0.4f) Target = FindTarget();
+	if (!Target.IsValid() || Target->IsDead() || Target->IsOverboard() || FMath::FRand() < Dt * 0.4f) Target = FindTarget();
 	AArcCharacterBase* T = Target.Get();
 	float Want = 0.f;
 	if (T) Want = FMath::Clamp(FMath::FindDeltaAngleDegrees(Ride.Yaw, float((T->GetActorLocation() - GetActorLocation()).Rotation().Yaw)), -110.f, 110.f);

@@ -12,6 +12,7 @@
 #include "ArcAnge.h"
 #include "ArcArena.h"
 #include "ArcCouchFrame.h"
+#include "ArcBonbon.h"
 #include "ArcGuard.h"
 #include "ArcMenu.h"
 #include "ArcSoulCore.h"
@@ -27,8 +28,11 @@
 #include "ArcGameState.h"
 #include "ArcPlayerState.h"
 #include "ArcGameMode.h"
+#include "ArcForge.h"
 #include "ArcSound.h"
 #include "ArcVoix.h"
+#include "ArcEntremonde.h"
+#include "ArcPrison.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
 #include "ArcAim.h"
@@ -78,7 +82,9 @@ AArcHero::AArcHero()
 	Guard = CreateDefaultSubobject<UArcGuard>(TEXT("Guard"));
 	Necro = CreateDefaultSubobject<UArcNecro>(TEXT("Necro"));
 	Music = CreateDefaultSubobject<UArcMusic>(TEXT("Music"));
+	Sucre = CreateDefaultSubobject<UArcSucre>(TEXT("Sucre"));
 	Relics = CreateDefaultSubobject<UArcRelicBag>(TEXT("Relics"));
+	Forge = CreateDefaultSubobject<UArcForge>(TEXT("Forge"));
 
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->bOrientRotationToMovement = true;
@@ -157,6 +163,27 @@ void AArcHero::OnRep_Kit()
 	RebuildKit();
 }
 
+bool AArcHero::IsBareNow() const { return AArcArena::IsBrawl() || AArcEntremonde::IsBare(GetWorld()); }
+
+void AArcHero::SetSpellsAwake(int32 Num)
+{
+	if (!HasAuthority() || SpellsAwake == Num) return;
+	SpellsAwake = Num;
+	CancelCast();
+	BufferedSlot = INDEX_NONE;
+	RebuildKit();
+}
+
+FString AArcHero::WakeSpell()
+{
+	if (SpellsAwake < 0) return FString();
+	if (SpellsAwake >= Spells.Num()) { SpellsAwake = -1; return FString(); }
+	const FArcAbility* Back = ArcData::FindSpell(ClassId, Spells[SpellsAwake]);
+	const FString Name = Back ? Back->Name : FString();
+	SetSpellsAwake(SpellsAwake + 1 >= Spells.Num() ? -1 : SpellsAwake + 1);
+	return Name;
+}
+
 void AArcHero::RebuildKit()
 {
 	const FArcClassDef* C = ArcData::FindClass(ClassId);
@@ -165,9 +192,14 @@ void AArcHero::RebuildKit()
 	Relics->ApplyTo(Kit);
 	Music->ApplyTo(Kit);
 	Necro->Prepare();
-	bBare = AArcArena::IsBrawl();
+	Forge->ApplyTo(Kit); // à partir de l'Ouest, l'arme fabriquée remplace l'attaque de base
+	// l'entremonde : les sorts reviennent un par un ; les autres emplacements restent vides
+	if (SpellsAwake >= 0) for (int32 i = 1 + SpellsAwake; i <= ArcData::MaxSpells; ++i) Kit.Abilities[i] = FArcAbility();
+	bRaw = AArcEntremonde::IsRaw(GetWorld());
+	bBare = IsBareNow();
 	if (bBare) UArcVillage::BareHands(Kit);
 	if (bBare && Held.IsValid()) Held->Arm(Kit);
+	if (bRaw) for (int32 i = 1; i < Kit.Abilities.Num(); ++i) Kit.Abilities[i] = FArcAbility(); // plus aucun sort, ni ceux des poings
 	BaseSpeed = C->Speed;
 	SpeedMul = Kit.SpeedMul;
 	DamageMul = Kit.DamageMul;
@@ -217,6 +249,29 @@ void AArcHero::BuildBody()
 	Ring->SetCastShadow(false);
 	BodyParts.Add(Ring);
 
+	if (bRaw && UArcModel::Mesh(TEXT("neutre"), TEXT("corps")) && BuildModel(TEXT("neutre")))
+	{
+		// sa première arme, avant qu'il ne retrouve son allure
+		RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
+		UMaterialInstanceDynamic* Forged = nullptr;
+		TArray<UStaticMeshComponent*> Mine;
+		if (!bBare) Mine = Forge->Dress(*Model, Forged);
+		for (UStaticMeshComponent* Gear : Mine) BodyParts.Add(Gear);
+		if (Forged) RegisterTint(Forged, FLinearColor::White, 0.f);
+		// pas de modèle pour elle : celle de sa classe
+		UStaticMeshComponent* Hand = Model->Piece(TEXT("bras_d"));
+		if (UStaticMesh* First = bBare || Mine.Num() > 0 ? nullptr : UArcModel::Mesh(ClassId.ToString(), TEXT("arme")); First && Hand)
+		{
+			UStaticMeshComponent* Gear = NewObject<UStaticMeshComponent>(this);
+			Gear->SetStaticMesh(First);
+			Gear->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Gear->SetupAttachment(Hand);
+			Gear->SetMaterial(0, Model->WeaponMID);
+			Gear->RegisterComponent();
+			BodyParts.Add(Gear);
+		}
+		return;
+	}
 	if (BuildModel(*ClassId.ToString())) // le modèle porte le nom de la classe
 	{
 		// Chaque amélioration ajoute sa pièce, et l'arme prend la forme de son élément.
@@ -227,6 +282,12 @@ void AArcHero::BuildBody()
 		if (!bElementWeapon && El != EArcElement::None) RegisterTint(Model->WeaponMID, FMath::Lerp(FLinearColor::White, Arc::ElementColor(El), 0.6f), 0.6f);
 		else RegisterTint(Model->WeaponMID, FLinearColor::White, 0.f);
 		if (bBare) for (const TCHAR* Left : { TEXT("arme"), TEXT("bouclier") }) if (UStaticMeshComponent* Gear = Model->Piece(Left)) Gear->SetVisibility(false, true);
+		if (!bBare)
+		{
+			UMaterialInstanceDynamic* Forged = nullptr;
+			for (UStaticMeshComponent* Extra : Forge->Dress(*Model, Forged)) BodyParts.Add(Extra);
+			if (Forged) RegisterTint(Forged, FLinearColor::White, 0.f);
+		}
 		return;
 	}
 
@@ -407,10 +468,12 @@ void AArcHero::StoreTo(FArcSavedRun& Run) const
 	Run.ClassId = ClassId;
 	Run.Level = Level;
 	Run.Spells = Spells;
+	Run.Awake = SpellsAwake;
 	Run.Element = BaseElement;
 	Run.Upgrades = Upgrades;
 	Run.Equipped = Equipped;
 	Relics->StoreTo(Run);
+	Forge->StoreTo(Run);
 }
 
 void AArcHero::RestoreFrom(const FArcSavedRun& Run)
@@ -431,7 +494,9 @@ void AArcHero::RestoreFrom(const FArcSavedRun& Run)
 	Equipped = Run.Equipped;
 	Equipped.RemoveAll([](const FName& Id) { return ArcData::FindItem(Id) == nullptr; });
 	BaseElement = Run.Element;
+	SpellsAwake = Run.Awake < 0 || Run.Awake >= Spells.Num() ? -1 : Run.Awake;
 	Relics->RestoreFrom(Run);
+	Forge->RestoreFrom(Run);
 	RebuildKit();
 	Health = MaxHealth;
 	Resource = MaxResource;
@@ -1063,7 +1128,9 @@ void AArcHero::SetHeld(AArcBricole* New, const AArcBricole* Was)
 
 bool AArcHero::TryVillageAct()
 {
-	if (!CanAct() || IsChoosing() || (UArcVillage::CellNear(*this) < 0 && !UArcVillage::AtBar(*this))) return false;
+	if (!CanAct() || IsChoosing()) return false;
+	if (AArcPrison::Press(*this)) return true; // la même chose, sur la grande carte
+	if (UArcVillage::CellNear(*this) < 0 && !UArcVillage::AtBar(*this)) return false;
 	ServerVillageAct();
 	return true;
 }
@@ -1256,6 +1323,7 @@ void AArcHero::HoldJump(float Seconds)
 
 float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 {
+	if (HasAuthority() && Sucre->IsOn()) return 0.f; // bonbon magique : rien ne l'atteint
 	FArcHit H = Hit;
 	if (HasAuthority() && !IsDead() && Guard->Stop(H, Source)) return 0.f; // paré
 	if (HasAuthority() && !IsDead() && !H.bDot && Source && Source->IsEnemyOf(this) && IsDrunk())
@@ -1274,7 +1342,7 @@ float AArcHero::ReceiveHit(const FArcHit& Hit, AArcCharacterBase* Source)
 
 bool AArcHero::HoldsFirm() const
 {
-	return Super::HoldsFirm() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
+	return Super::HoldsFirm() || Sucre->IsOn() || IsDashing() || Necro->IsFlying() || HasStatus(EArcStatus::Shielded);
 }
 
 float AArcHero::IncomingDamageMul(const FArcHit& Hit) const
@@ -1360,6 +1428,8 @@ void AArcHero::TakeOffer(FName Packed)
 		if (Spells.IsValidIndex(At))
 		{
 			Spells[At] = Pick.Id;
+			// un sort appris maintenant est éveillé tout de suite, devant ceux qui dorment encore
+			if (SpellsAwake >= 0 && At >= SpellsAwake) { Spells.Swap(At, SpellsAwake); At = SpellsAwake++; }
 			ReadyAt[1 + At] = 0.0; // un sort neuf est prêt tout de suite
 		}
 	}
@@ -1401,6 +1471,21 @@ void AArcHero::OffersChanged()
 // ------------------------------------------------------------------------------------------------
 // Serveur : niveaux, butin, résurrection
 // ------------------------------------------------------------------------------------------------
+
+FString AArcHero::GiveBackSpell()
+{
+	const FArcClassDef* C = ArcData::FindClass(ClassId);
+	if (!HasAuthority() || !C || Spells.Num() >= ArcData::MaxSpells) return FString();
+	TArray<FName> All = C->Start;
+	All.Append(ArcData::LearnableSpells(ClassId, false));
+	const FName* Next = All.FindByPredicate([this, C](const FName& Id) { return !Spells.Contains(Id) && ArcData::FindSpell(C->Id, Id); });
+	if (!Next) return FString();
+	const FName Id = *Next;
+	ReadyAt[1 + Spells.Add(Id)] = 0.0;
+	RebuildKit();
+	ForceNetUpdate();
+	return ArcData::FindSpell(C->Id, Id)->Name;
+}
 
 void AArcHero::ServerLevelUp()
 {
@@ -1658,7 +1743,7 @@ void AArcHero::UpdateMovementSpeed()
 		GetCharacterMovement()->MaxWalkSpeed *= 0.4f;
 		GetCharacterMovement()->MaxFlySpeed *= 0.6f;
 	}
-	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale();
+	GetCharacterMovement()->MaxWalkSpeed *= Guard->MoveScale() * Sucre->MoveScale();
 	GetCharacterMovement()->MaxFlySpeed *= Necro->FlySpeed();
 	GetCharacterMovement()->bOrientRotationToMovement = (!IsCasting() || Music->IsStrolling()) && !Guard->IsUp();
 }
@@ -2082,8 +2167,8 @@ void AArcHero::Tick(float DeltaSeconds)
 	TickOverboard();
 	TickCast(DeltaSeconds);
 
-	// entré au saloon ou ressorti : pendant l'image noire, il pose ses armes ou les reprend
-	if (bBare != AArcArena::IsBrawl())
+	// entré au saloon ou ressorti : pendant l'image noire, il pose ses armes ou les reprend ; ou bien il vient de changer d'arme à la table
+	if (bBare != IsBareNow() || bRaw != AArcEntremonde::IsRaw(GetWorld()) || Forge->IsStale())
 	{
 		CancelCast();
 		BufferedSlot = INDEX_NONE;
@@ -2099,7 +2184,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	}
 
 	// Cinématique d'ouverture : les héros sont étendus au sol, inconscients, puis se relèvent.
-	const float Wake = AArcIntro::WakeAlpha(GetWorld());
+	const float Wake = FMath::Min(AArcIntro::WakeAlpha(GetWorld()), AArcEntremonde::WakeAlpha(GetWorld()));
 	if (Wake < 1.f && Visual)
 	{
 		const float Lie = 1.f - Wake;
@@ -2204,7 +2289,7 @@ void AArcHero::Tick(float DeltaSeconds)
 	GetCharacterMovement()->GroundFriction = DashLeft > 0.f ? 0.f : WalkFriction;
 	GetCharacterMovement()->BrakingDecelerationWalking = DashLeft > 0.f ? 0.f : WalkBrake;
 
-	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()) && !AArcCine::IsPlaying(GetWorld()))
+	if (IsLocallyControlled() && !AArcIntro::IsPlaying(GetWorld()) && !AArcEntremonde::IsWatching(GetWorld()) && !AArcCine::IsPlaying(GetWorld()))
 	{
 		// déplacement : stick prioritaire, sinon clic droit
 		if (!StickMove.IsNearlyZero(0.15f))

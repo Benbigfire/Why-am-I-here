@@ -23,6 +23,7 @@ namespace ArcSolo
 	constexpr float FullSpeed = 450.f;                   // à cette vitesse, toute cette place
 	constexpr float FoeNear = 1500.f, FoeFar = 2200.f;   // un ennemi compte en entier, ou plus du tout
 	constexpr float FoeShare = 0.35f, FoeMost = 340.f;   // jusqu'où l'image penche vers eux
+	constexpr float RiseRate = 5.f; // en hauteur, plus doux : les bosses ne secouent pas l'image
 	constexpr float FollowRate = 9.f, LeadRate = 2.6f, LeadDownRate = 3.f, FightRate = 2.4f, FoeRate = 2.2f, BackOut = 4.f, BackIn = 1.5f; // vivacité des ressorts
 
 	/** Ressort amorti juste ce qu'il faut. */
@@ -59,7 +60,7 @@ namespace ArcSolo
 
 	struct FView
 	{
-		FSpring X, Y, LeadX, LeadY, FoeX, FoeY, Fight, Back;
+		FSpring X, Y, Z, LeadX, LeadY, FoeX, FoeY, Fight, Back;
 		bool bOn = false;
 
 		/** Hero : ses pieds. VX, VY : sa vitesse. Foes : les ennemis réveillés. Pitch est rempli ici. */
@@ -83,9 +84,9 @@ namespace ArcSolo
 			{
 				// posée d'un coup : début de partie, reprise, téléportation
 				bOn = true;
-				X.Set(Hero.X); Y.Set(Hero.Y); LeadX.Set(0.f); LeadY.Set(0.f); FoeX.Set(SX * Goal); FoeY.Set(SY * Goal); Fight.Set(Goal); Back.Set(0.f);
+				X.Set(Hero.X); Y.Set(Hero.Y); Z.Set(Hero.Z); LeadX.Set(0.f); LeadY.Set(0.f); FoeX.Set(SX * Goal); FoeY.Set(SY * Goal); Fight.Set(Goal); Back.Set(0.f);
 			}
-			X.Step(Hero.X, FollowRate, Dt); Y.Step(Hero.Y, FollowRate, Dt);
+			X.Step(Hero.X, FollowRate, Dt); Y.Step(Hero.Y, FollowRate, Dt); Z.Step(Hero.Z, RiseRate, Dt);
 			LeadX.Step(GoX, GoX < 0.f ? LeadDownRate : LeadRate, Dt); LeadY.Step(GoY, LeadRate, Dt);
 			FoeX.Step(bFight ? SX : 0.f, FoeRate, Dt); FoeY.Step(bFight ? SY : 0.f, FoeRate, Dt);
 			Fight.Step(Goal, FightRate, Dt);
@@ -95,7 +96,7 @@ namespace ArcSolo
 			const float P0 = Lean(PitchCalm, Lens.Calm, Aspect), P1 = Lean(PitchFight, Lens.Most, Aspect);
 			ArcCouchFrame::FAngle View;
 			Pitch = View.Pitch = P0 + (P1 - P0) * F;
-			FFrame Out{ { X.At + LeadX.At + FoeX.At + Ahead, Y.At + LeadY.At + FoeY.At, Hero.Z }, Lens.Calm + (Lens.Fight - Lens.Calm) * F };
+			FFrame Out{ { X.At + LeadX.At + FoeX.At + Ahead, Y.At + LeadY.At + FoeY.At, Z.At }, Lens.Calm + (Lens.Fight - Lens.Calm) * F };
 			float More = 0.f;
 			if (bFight) for (int i = 0; i < N; ++i)
 			{

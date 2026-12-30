@@ -1,18 +1,24 @@
-// La grande carte de l'Ouest (ArcOuestCore.h), pour l'instant un terrain d'essai : on s'y promène librement, seul et hors ligne.
+// La grande carte de l'Ouest (ArcOuestCore.h), pour l'instant un essai : on s'y promène librement, seul et hors ligne.
 // Les caisses et les ennemis n'existent que près du héros. Les ennemis vivent là : ils n'attaquent que s'ils le voient, et un camp
 // nettoyé ne revient plus. Tomber ne fait rien perdre : on se relève à l'entrée du quartier.
 // Ce qui a changé (caisses brisées, camps nettoyés) est dans WestKept, que la sauvegarde garde aussi quand on est dans la tour.
 #include "ArcGameMode.h"
 #include "ArcArena.h"
 #include "ArcCasse.h"
+#include "ArcCasseCore.h"
+#include "ArcDistillerie.h"
+#include "ArcDistillerieCore.h"
 #include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcJeuCore.h"
 #include "ArcMapCore.h"
 #include "ArcModel.h"
 #include "ArcOuest.h"
+#include "ArcPrison.h"
 #include "ArcOuestCore.h"
 #include "ArcParole.h"
+#include "ArcQuetes.h"
+#include "ArcTable.h"
 #include "ArcRelics.h"
 #include "ArcTypes.h"
 #include "Engine/StreamableManager.h"
@@ -27,6 +33,7 @@ namespace
 	constexpr int32 PerTick = 3;          // caisses qui apparaissent à la fois : loin des yeux, rien ne presse
 	constexpr double SaveEvery = 20.0;    // une caisse brisée n'écrit pas tout de suite sur le disque
 
+	FVector WestGround(const ArcMap::FPt& P) { return FVector(P.X, P.Y, AArcArena::Plan().FloorAt(P.X, P.Y)); }
 	float Away(const ArcMap::FPt& P, const FVector& From) { return float(FVector::Dist2D(FVector(P.X, P.Y, 0.f), From)); }
 }
 
@@ -42,7 +49,8 @@ FArcSavedQuarter& AArcGameMode::WestMemory(int32 Quarter)
 FVector AArcGameMode::WestHome(int32 Slot) const
 {
 	const ArcMap::FPt P = AArcArena::Plan().Quarters[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)].In;
-	return FVector(P.X + (Slot / 2 ? 100.f : -100.f), P.Y + (Slot % 2 ? 100.f : -100.f), 150.f);
+	const float X = P.X + (Slot / 2 ? 100.f : -100.f), Y = P.Y + (Slot % 2 ? 100.f : -100.f);
+	return FVector(X, Y, AArcArena::Plan().FloorAt(X, Y) + 150.f);
 }
 
 void AArcGameMode::GoToOuest(int32 Quarter)
@@ -69,6 +77,13 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	G->PhaseEnd = 0.0;
 	WestQuarter = FMath::Clamp(Quarter, 0, int32(ArcOuest::Quarters) - 1);
 	WestCalm = 0.f;
+	// ce qui a déjà été ouvert l'est encore ; le reste est refermé, car la carte garde l'état de la partie d'avant
+	for (int32 i = 0; i < int32(AArcArena::Plan().Passages.size()); ++i)
+	{
+		const ArcMap::FPassage P = AArcArena::Plan().Passages[i];
+		const FArcSavedQuarter& Q = WestMemory(P.Quarter);
+		AArcArena::OpenPassage(GetWorld(), i, (P.Kind == ArcMap::EPassage::Porte ? Q.Broken : Q.Opened).Contains(P.Id));
+	}
 	for (AArcHero* H : Heroes())
 	{
 		H->TeleportTo(WestHome(H->PlayerSlot), FRotator::ZeroRotator);
@@ -78,6 +93,8 @@ void AArcGameMode::GoToOuest(int32 Quarter)
 	WestModels.Reset();
 	for (const TCHAR* Name : { TEXT("bandit_revolver"), TEXT("bandit_fusil"), TEXT("bandit_dynamite"), TEXT("squelette") }) WestModels.Add(UArcModel::Preload(Name));
 	for (const ArcMap::FFolk& F : AArcArena::Plan().Folks) WestModels.Add(UArcModel::Preload(ANSI_TO_TCHAR(F.Model)));
+	if (AArcArena::Plan().Distils.size() > 0) for (const TCHAR* Name : AArcDistillerie::Models()) WestModels.Add(UArcModel::Preload(Name));
+	for (const FString& Name : AArcPrison::Models()) WestModels.Add(UArcModel::Preload(*Name));
 	StreamOuest(WestHome(0), true);
 	G->MulticastAnnounce(UArcOuest::QuarterName(WestQuarter), TEXT("Terrain d'essai de la grande carte : allez où vous voulez"), AArcArena::Theme(G->Floor).Flame);
 	bWestDirty = bWestTell = true;
@@ -127,6 +144,7 @@ void AArcGameMode::UpdateOuest(float DeltaSeconds)
 	{
 		if (F.IsValid() && !F->IsDead() && F->Pack.T.Mood == ArcPack::EMood::Chasse && FVector::Dist2D(F->GetActorLocation(), Mid) < ArcOuest::Awake) ++Awake;
 	}
+	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Awake += Quests->CountAwake(Mid);
 	WestCalm = Awake > 0 ? 0.f : WestCalm + DeltaSeconds;
 	const EArcPhase Now = Awake > 0 || (G->Phase == EArcPhase::Fight && WestCalm < 2.f) ? EArcPhase::Fight : EArcPhase::Intermission;
 	if (G->Phase != Now) G->Phase = Now;
@@ -158,10 +176,22 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (D < ArcOuest::LoadAt && Left > 0 && !WestMemory(S.Quarter).Broken.Contains(S.Id))
 		{
-			WestCrates.Add(i, AArcCasse::Spawn(W, FVector(S.P.X, S.P.Y, 0.f), S.Yaw, EArcCasse(S.Kind), CrateCoins));
+			WestCrates.Add(i, AArcCasse::Spawn(W, WestGround(S.P), S.Yaw, EArcCasse(S.Kind), ArcCasse::IsDoor(S.Kind) ? 0 : CrateCoins));
 			--Left;
 		}
 	}
+
+	StreamPate(At, Left);
+
+	// ----- L'établi, sur la grand-place -----
+	const float Bench = Away(ArcOuest::Bench, At);
+	if (WestBench.IsValid() ? Bench > ArcOuest::DropAt : Bench < ArcOuest::LoadAt && Left > 0)
+	{
+		if (WestBench.IsValid()) WestBench->Destroy();
+		else { WestBench = AArcEtabli::Spawn(W, WestGround(ArcOuest::Bench), 180.f, false); --Left; }
+	}
+	StreamDistils(At);
+	StreamJails(At);
 
 	// ----- Les gens à qui parler -----
 	for (int32 i = 0; i < int32(M.Folks.size()); ++i)
@@ -176,7 +206,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 		}
 		else if (!Have && D < ArcOuest::LoadAt && Left > 0)
 		{
-			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), FVector(F.P.X, F.P.Y, 0.f), F.Yaw));
+			WestFolks.Add(i, AArcHabitant::Spawn(W, FName(ANSI_TO_TCHAR(F.Id)), ANSI_TO_TCHAR(F.Model), WestGround(F.P), F.Yaw));
 			--Left;
 		}
 	}
@@ -220,6 +250,7 @@ void AArcGameMode::StreamOuest(const FVector& At, bool bAll)
 	{
 		const ArcMap::FCamp& P = M.Camps[k];
 		if (Away(P.P, At) > ArcOuest::LoadAt || WestCamps.ContainsByPredicate([k](const FArcWestCamp& C) { return C.Camp == k; }) || WestMemory(P.Quarter).Cleared.Contains(P.Id)) continue;
+		if (P.Door && !WestMemory(P.Quarter).Broken.Contains(P.Door)) continue; // derrière une porte encore fermée : personne ne le verrait
 		FArcWestCamp C;
 		C.Camp = k;
 		TArray<EArcMonsterKind>& Kinds = C.ToCome;
@@ -239,7 +270,8 @@ void AArcGameMode::AddFoe(FArcWestCamp& C)
 	const ArcMap::FCamp& P = AArcArena::Plan().Camps[C.Camp];
 	const EArcMonsterKind Kind = C.ToCome.Pop();
 	const FVector Round = FRotator(0.f, C.ToCome.Num() * 360.f / FMath::Max(1, C.Size), 0.f).Vector() * 190.f;
-	const FVector Spot = AArcArena::Safe(FVector(P.P.X, P.P.Y, 0.f) + Round, AArcMonster::Def(Kind).Radius);
+	FVector Spot = AArcArena::Safe(FVector(P.P.X, P.P.Y, 0.f) + Round, AArcMonster::Def(Kind).Radius);
+	Spot.Z = AArcArena::FloorHeight(Spot);
 	if (AArcMonster* F = AArcMonster::SpawnMonster(GetWorld(), Kind, Spot, HealthScale(), DamageScale(), ArcPack::EMood::Distrait)) C.Foes.Add(F);
 	else C.bLost = true; // pas nettoyé pour autant
 }
@@ -261,29 +293,142 @@ void AArcGameMode::NoteCrates()
 	}
 }
 
+void AArcGameMode::OpenWestPassage(int32 Index)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	if (!AArcArena::IsOuest() || Index < 0 || Index >= int32(M.Passages.size())) return;
+	AArcArena::OpenPassage(GetWorld(), Index);
+	if (M.Passages[Index].Kind == ArcMap::EPassage::Pont) WestMemory(M.Passages[Index].Quarter).Opened.AddUnique(M.Passages[Index].Id);
+	KeepWest();
+}
+
+void AArcGameMode::StreamJails(const FVector& At, bool bLeave)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	for (int32 i = 0; i < int32(M.Jails.size()); ++i)
+	{
+		const ArcMap::FJail& J = M.Jails[i];
+		const float Far = Away(J.Gate, At);
+		if (const TWeakObjectPtr<AArcPrison>* Have = WestJails.Find(i))
+		{
+			if (!bLeave && Far <= ArcOuest::DropAt) continue;
+			if (Have->IsValid()) (*Have)->Destroy();
+			WestJails.Remove(i);
+		}
+		else if (!bLeave && Far < ArcOuest::LoadAt) WestJails.Add(i, AArcPrison::Spawn(GetWorld(), i, WestMemory(J.Quarter).Opened.Contains(J.Id)));
+	}
+}
+
+void AArcGameMode::OpenJail(int32 Index)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	if (!AArcArena::IsOuest() || Index < 0 || Index >= int32(M.Jails.size())) return;
+	const ArcMap::FJail& J = M.Jails[Index];
+	if (WestMemory(J.Quarter).Opened.Contains(J.Id)) return;
+	WestMemory(J.Quarter).Opened.Add(J.Id);
+	KeepWest();
+	UArcRelicBag::PayAll(GetWorld(), CampCoins); // autant qu'au village
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(TEXT("prisonniers_libres"));
+	if (AArcGameState* G = GS())
+	{
+		G->MulticastCue(TEXT("coffre_fort_ouvre"), FVector(J.Gate.X, J.Gate.Y, J.Z + 120.f), 0.8f);
+		G->MulticastAnnounce(TEXT("Les prisonniers sont libres"), TEXT(""), WestGold);
+	}
+}
+
+void AArcGameMode::StreamDistils(const FVector& At, bool bLeave)
+{
+	const ArcMap::FMap& M = AArcArena::Plan();
+	for (int32 i = 0; i < int32(M.Distils.size()); ++i)
+	{
+		const ArcMap::FDistil& D = M.Distils[i];
+		const float Far = Away(D.P, At);
+		if (const TWeakObjectPtr<AArcDistillerie>* Have = WestDistils.Find(i))
+		{
+			AArcDistillerie* Up = Have->Get();
+			if (Up) for (int32 k = 0; k < ArcDistillerie::Sweets; ++k)
+			{
+				// un bonbon mangé ne revient pas
+				if (!(Up->GetTaken() & 1 << k) || WestMemory(D.Quarter).Broken.Contains(D.Door + 1 + k)) continue;
+				WestMemory(D.Quarter).Broken.Add(D.Door + 1 + k);
+				bWestDirty = true;
+			}
+			if (Up && !bLeave && WestMemory(D.Quarter).Cleared.Contains(D.Camp)) Up->Free();
+			if (Up && !bLeave && Far <= ArcOuest::DropAt) continue;
+			if (Up) Up->Destroy();
+			WestDistils.Remove(i);
+		}
+		else if (!bLeave && Far < ArcOuest::LoadAt)
+		{
+			const FArcSavedQuarter& Kept = WestMemory(D.Quarter);
+			int32 Taken = 0;
+			for (int32 k = 0; k < ArcDistillerie::Sweets; ++k) if (Kept.Broken.Contains(D.Door + 1 + k)) Taken |= 1 << k;
+			WestDistils.Add(i, AArcDistillerie::Spawn(GetWorld(), i, Kept.Cleared.Contains(D.Camp), Taken));
+		}
+	}
+}
+
 void AArcGameMode::CampCleared(const ArcMap::FCamp& Camp)
 {
 	WestMemory(Camp.Quarter).Cleared.AddUnique(Camp.Id);
 	bWestDirty = true;
 	WestSaveAt = 0.0;
 	UArcRelicBag::PayAll(GetWorld(), CampCoins);
-	for (AArcHero* H : Heroes()) if (!H->IsDead()) H->Heal(H->GetMaxHealth() * CampHeal);
-	if (AArcGameState* G = GS()) G->MulticastFeed(TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
+	for (AArcHero* H : Heroes())
+	{
+		if (!H->IsDead()) H->Heal(H->GetMaxHealth() * CampHeal);
+		// provisoire : en attendant les quêtes, chaque camp nettoyé rend un des sorts perdus dans l'entremonde
+		if (const FString Back = H->WakeSpell(); !Back.IsEmpty() && GS()) GS()->MulticastAnnounce(Back, TEXT("Un de tes sorts te revient"), WestGold);
+	}
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->CampCleared(FString::Printf(TEXT("%s.%d"), ANSI_TO_TCHAR(AArcArena::Plan().Quarters[Camp.Quarter].Id), Camp.Id));
+	const ArcMap::FMap& M = AArcArena::Plan();
+	const bool bJail = std::any_of(M.Jails.begin(), M.Jails.end(), [&Camp](const ArcMap::FJail& J) { return J.Quarter == Camp.Quarter && J.Camp == Camp.Id; });
+	if (AArcGameState* G = GS()) G->MulticastFeed(bJail ? TEXT("Ouvrez la cellule pour libérer les prisonniers") : Camp.Door ? TEXT("Le petit sorcier est libre ! Il a quelque chose pour vous") : TEXT("Camp nettoyé : ils ne reviendront pas"), WestGold);
 }
 
 void AArcGameMode::Hear(FName Talk)
 {
 	if (Heard.Contains(Talk)) return;
 	Heard.Add(Talk);
+	KeepWest();
+}
+
+void AArcGameMode::KeepWest()
+{
 	if (!AArcArena::IsOuest()) return; // ailleurs, ce sera écrit au prochain étage
 	bWestDirty = true;
 	WestSaveAt = 0.0;
+}
+
+bool AArcGameMode::IsCampCleared(const FString& Id) const
+{
+	FString Quarter, Number;
+	if (!Id.Split(TEXT("."), &Quarter, &Number)) return false;
+	const FArcSavedQuarter* Q = WestKept.FindByPredicate([&Quarter](const FArcSavedQuarter& E) { return E.Id == FName(*Quarter); });
+	return Q && Q->Cleared.Contains(FCString::Atoi(*Number));
+}
+
+void AArcGameMode::ReopenCamp(const FString& Id)
+{
+	FString Quarter, Number;
+	if (!Id.Split(TEXT("."), &Quarter, &Number)) return;
+	if (FArcSavedQuarter* Q = WestKept.FindByPredicate([&Quarter](const FArcSavedQuarter& E) { return E.Id == FName(*Quarter); })) Q->Cleared.Remove(FCString::Atoi(*Number));
+	KeepWest(); // il réapparaît de lui-même (StreamOuest)
+}
+
+AArcMonster* AArcGameMode::SpawnQuestFoe(EArcMonsterKind Kind, const FVector& At, bool bHunts)
+{
+	FVector Spot = AArcArena::Safe(At, AArcMonster::Def(Kind).Radius);
+	Spot.Z = AArcArena::FloorHeight(Spot);
+	if (AArcMonster::Def(Kind).bHover) Spot.Z += 200.f;
+	return AArcMonster::SpawnMonster(GetWorld(), Kind, Spot, HealthScale(), DamageScale(), bHunts ? ArcPack::EMood::Chasse : ArcPack::EMood::Distrait);
 }
 
 void AArcGameMode::ForgetCamps()
 {
 	for (const FArcWestCamp& C : WestCamps) for (const TWeakObjectPtr<AArcMonster>& F : C.Foes) if (F.IsValid() && !F->IsDead()) F->Destroy();
 	WestCamps.Reset();
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->ForgetFoes();
 }
 
 void AArcGameMode::ClearOuest()
@@ -292,9 +437,14 @@ void AArcGameMode::ClearOuest()
 	NoteCrates(); // la dernière brisée aussi
 	for (const TPair<int32, TWeakObjectPtr<AArcCasse>>& C : WestCrates) if (C.Value.IsValid()) C.Value->Destroy();
 	WestCrates.Reset();
+	ClearPate();
+	if (WestBench.IsValid()) WestBench->Destroy();
 	for (const TPair<int32, TWeakObjectPtr<AArcHabitant>>& F : WestFolks) if (F.Value.IsValid()) F.Value->Destroy();
 	WestFolks.Reset();
+	StreamDistils(FVector::ZeroVector, true);
+	StreamJails(FVector::ZeroVector, true);
 	ForgetCamps();
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Leave();
 	WestModels.Reset();
 	WestQuarter = INDEX_NONE;
 }

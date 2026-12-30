@@ -20,7 +20,11 @@ enum class EArcCasse : uint8 // le même ordre que ArcCasse::EKind
 	Caisse,
 	Tonneau,
 	Vase,
-	Urne
+	Urne,
+	Porte, // une porte barrée de la grande carte : la briser ouvre son passage
+	Reste = 5, // un reste de pâte, posé par SpawnClay
+	Gros = 6,
+	Savonnerie = 7 // la porte de la distillerie : plusieurs coups
 };
 
 UCLASS()
@@ -37,6 +41,10 @@ public:
 
 	/** Serveur : le pose, sa face vers Yaw (180 : vers la caméra). Coins : ce que chaque héros recevra. */
 	static AArcCasse* Spawn(UWorld* W, const FVector& Ground, float Yaw, EArcCasse Kind, int32 Coins = 2);
+	/** Un reste de pâte : un coup le brise et rend ces boules (ArcPate::EColor, une par boule), dont on voit les couleurs. Seul et hors ligne. */
+	static AArcCasse* SpawnClay(UWorld* W, const FVector& Ground, const TArray<int32>& Balls, bool bBig = false);
+	bool IsDoor() const { return Kind == EArcCasse::Porte || Kind == EArcCasse::Savonnerie; }
+	bool IsClay() const { return Clay.Num() > 0; }
 	/** Serveur : une attaque a touché ce rond, ou seulement la part de ce rond tournée vers Dir. Rend le nombre d'objets brisés. */
 	static int32 Smash(const UWorld* W, const FVector& At, float Radius, const FVector& Dir = FVector::ZeroVector, float CosHalf = -1.f);
 	/** Serveur : la même chose tout le long d'un trajet. */
@@ -47,6 +55,7 @@ public:
 	/** Serveur : le brise. Dir : dans quel sens on a frappé. */
 	void Break(const FVector& Dir);
 	bool IsBroken() const { return bBroken; }
+	EArcCasse GetKind() const { return Kind; }
 
 private:
 	UFUNCTION()
@@ -57,6 +66,7 @@ private:
 	void Pay();
 	void Shatter();
 	void PoseBits();
+	void Mould();
 	UStaticMeshComponent* AddBit(const TCHAR* Model, const FLinearColor& Tint);
 
 	UPROPERTY(Replicated)
@@ -86,10 +96,13 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Gold;
 
+	TArray<int32> Clay; // ce qu'un reste de pâte rendra, une couleur par boule
 	TArray<TWeakObjectPtr<AArcHero>> Takers; // à qui va chaque pièce de Gold
 	TArray<FVector> LastSeen;
 
 	float Since = 0.f;    // depuis qu'il est brisé
+	int32 Struck = 0;     // coups déjà encaissés (Porte)
+	float StruckAge = 9.f;
 	float Wobbling = 9.f; // depuis qu'un voisin s'est brisé
 	float Ghost = 0.f;    // en ligne : le temps que le serveur réponde, on passe déjà à travers
 	float Check = 0.f;

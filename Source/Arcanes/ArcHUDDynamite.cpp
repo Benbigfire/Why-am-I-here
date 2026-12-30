@@ -6,6 +6,7 @@
 #include "ArcHero.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
+#include "ArcPrison.h"
 #include "ArcTrain.h"
 #include "ArcVillage.h"
 #include "Engine/Canvas.h"
@@ -62,9 +63,11 @@ void AArcHUD::DrawDynamites(const TArray<AArcHero*>& Heroes)
 	{
 		const int32 Cell = H ? UArcVillage::CellNear(*H) : -1;
 		FVector S;
-		const bool bBar = H && Cell < 0 && UArcVillage::AtBar(*H);
-		if (Cell < 0 && !bBar) continue;
-		if (!ToView(bBar ? H->GetActorLocation() + FVector(0, 0, 130.f) : UArcVillage::CellSpot(Cell) + FVector(0, 0, 215.f), S, 80.f * U)) continue;
+		const AArcPrison* Jail = H && Cell < 0 ? AArcPrison::Near(*H) : nullptr; // la même chose, sur la grande carte
+		const bool bBar = H && Cell < 0 && !Jail && UArcVillage::AtBar(*H);
+		if (Cell < 0 && !Jail && !bBar) continue;
+		const FVector Where = bBar ? H->GetActorLocation() + FVector(0, 0, 130.f) : (Jail ? Jail->GetActorLocation() : UArcVillage::CellSpot(Cell)) + FVector(0, 0, 215.f);
+		if (!ToView(Where, S, 80.f * U)) continue;
 		const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 		const bool bPad = PC && PC->IsUsingGamepad();
 		const float X = float(S.X), Y = float(S.Y);

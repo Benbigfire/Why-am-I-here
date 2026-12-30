@@ -9,7 +9,7 @@ import json, os, struct, sys, zlib
 import numpy as np
 
 ART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-SANS_EMPREINTE = ('mur', 'pave_1', 'pave_3', 'dalle_1', 'dalle_3', 'eau', 'ecume', 'palissade')  # très répétés : la même empreinte partout ferait un motif
+SANS_EMPREINTE = ('mur', 'pave_1', 'pave_3', 'dalle_1', 'dalle_3', 'eau', 'ecume', 'palissade', 'entre_vague', 'entre_ile')  # très répétés : la même empreinte partout ferait un motif
 PEINTS = ('tableau_', 'toile_', 'desert_ciel', 'medaillon', 'western_avis')  # une image ou un dégradé peint : leurs couleurs restent telles quelles
 DOSSIERS = ('personnages', 'decor', 'butin', 'parures')
 MARQUE = 2 / 255

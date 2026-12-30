@@ -22,6 +22,44 @@ struct FArcSavedQuarter
 	UPROPERTY() FName Id;
 	UPROPERTY() TArray<int32> Broken;  // caisses brisées
 	UPROPERTY() TArray<int32> Cleared; // camps nettoyés
+	UPROPERTY() TArray<int32> Opened;  // ponts construits ; une porte brisée est dans Broken
+	UPROPERTY() TArray<int32> Clay;    // restes de pâte brisés (ArcPateCore.h)
+};
+
+/** Où en est une quête (ArcQueteCore.h, FState). */
+USTRUCT()
+struct FArcSavedQuest
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName Id;
+	UPROPERTY() int32 Stage = 0;
+	UPROPERTY() int32 Way = 0;
+	UPROPERTY() bool bTold = false;
+	UPROPERTY() TArray<FName> Dead; // groupes battus, « étape.solution »
+};
+
+/** Un morceau d'une arme fabriquée (ArcTableCore.h, FPiece). */
+USTRUCT()
+struct FArcForgedPiece
+{
+	GENERATED_BODY()
+
+	UPROPERTY() uint8 Kind = 0;
+	UPROPERTY() uint8 Size = 0;
+	UPROPERTY() uint8 Color = 0;
+	UPROPERTY() float X = 0.f;
+	UPROPERTY() float Y = 0.f;
+	UPROPERTY() float R = 0.f;
+};
+
+USTRUCT()
+struct FArcForged
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName Form; // epee, pioche...
+	UPROPERTY() TArray<FArcForgedPiece> Pieces;
 };
 
 USTRUCT()
@@ -48,6 +86,14 @@ struct FArcSavedRun
 	UPROPERTY() int32 Earned = 0;
 	UPROPERTY() float Change = 0.f;
 
+	// ----- Son sac de pâte (ArcSac.h) -----
+	UPROPERTY() TArray<int32> Clay; // boules par couleur, dans l'ordre d'ArcPate::EColor
+	UPROPERTY() int32 ClayMax = 0;  // 0 : partie d'avant le sac
+
+	// ----- Ses armes fabriquées (ArcForge.h) -----
+	UPROPERTY() TArray<FArcForged> Forged;
+	UPROPERTY() int32 ForgedInHand = INDEX_NONE;
+
 	// ----- Son score -----
 	UPROPERTY() float Damage = 0.f;
 	UPROPERTY() float Healing = 0.f;
@@ -59,9 +105,19 @@ struct FArcSavedRun
 	UPROPERTY() FName Place;
 	UPROPERTY() TArray<FArcSavedQuarter> Quarters;
 
+	/** Sorts déjà revenus depuis l'entremonde ; -1 : il n'y est pas passé, il les a tous. Place « entremonde » : on y reprend. */
+	UPROPERTY() int32 Awake = -1;
+
 	// ----- Les dialogues -----
 	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */
 	UPROPERTY() TArray<FName> Heard;
+
+	// ----- Les quêtes (Content/Arc/Textes/quetes.txt) -----
+	UPROPERTY() TArray<FArcSavedQuest> Quests;
+	/** Celle que la flèche suit. */
+	UPROPERTY() FName Followed;
+	/** Ce que le jeu a signalé aux quêtes (UArcQuetes::Signal), même avant qu'on les ait. */
+	UPROPERTY() TArray<FName> Signals;
 };
 
 UCLASS()

@@ -206,7 +206,7 @@ void AArcArena::BuildGeometry()
 	using namespace ArcMap;
 	const FMap& M = CurrentMap();
 	const bool bTrain = M.Kind == EKind::Train; // le sol se voit dans les wagons (UArcTrain) : ici, seulement de quoi marcher dessus
-	const bool bSet = bTrain || M.Kind == EKind::Village || M.Kind == EKind::Ouest; // la rue et les planchers sont dans le décor
+	const bool bSet = bTrain || M.Kind == EKind::Village || M.Kind == EKind::Ouest || M.Kind == EKind::Entremonde; // la rue et les planchers sont dans le décor
 	bClay = UArcModel::Clay() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"));
 
 	if (bClay && UArcDeck::IsFast() && UArcModel::Mesh(TEXT("pave_1"), TEXT("corps"))->GetNumLODs() < 2)
@@ -242,7 +242,7 @@ void AArcArena::BuildGeometry()
 
 	// ----- Le socle, puis chaque salle à sa hauteur, l'eau 24 cm plus bas -----
 	// autour et dessous, le vide : devant la caméra, on voit la tranche du sol (ArcMapCore, Enclosure)
-	for (const FRect& R : M.Ground)
+	if (M.Kind != EKind::Ouest) for (const FRect& R : M.Ground) // le relief de la grande carte est dans UArcOuest
 	{
 		if (bClay && !bSet) Box(Under(R), R.X0, R.X1, R.Y0, R.Y1, R.Z - 70, R.Z - 7); // joints sombres entre les pavés
 		Box(bClay ? Blocker : Stone, R.X0, R.X1, R.Y0, R.Y1, BedZ - 5, R.Z);
@@ -318,6 +318,24 @@ void AArcArena::BuildGeometry()
 	if (!bTrain) for (const FWall& W : M.Inner) // au train, ils ne servent qu'aux chemins : le toit et la rampe arrêtent déjà les corps, et un héros peut sauter du toit
 	{
 		const float Long = FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y));
+		if (W.Passage >= 0)
+		{
+			// à part : il disparaît quand le passage s'ouvre
+			const FRotator R(0.f, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)), 0.f);
+			for (int32 k = 0; k < (W.H > ShotH ? 2 : 1); ++k)
+			{
+				const float Tall = k == 0 ? BarrierTall : W.H, Low = k == 0 ? W.Z - 40.f : W.Z;
+				UStaticMeshComponent* P = Arc::AddPart(this, RootComponent, TEXT("Cube"), FVector((W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f, Low + Tall * 0.5f), FVector(Long / 100.f, 2.f * W.T / 100.f, Tall / 100.f), R, FLinearColor::Black);
+				P->SetVisibility(false);
+				P->SetCastShadow(false);
+				P->SetCollisionProfileName(TEXT("BlockAll"));
+				P->SetCollisionObjectType(k == 0 ? ECC_WorldDynamic : ECC_WorldStatic);
+				if (M.Passages[W.Passage].bOpen) P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				PassageWalls.Add(P);
+				PassageOf.Add(W.Passage);
+			}
+			continue;
+		}
 		Wall({ (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f }, FMath::RadiansToDegrees(FMath::Atan2(W.B.Y - W.A.Y, W.B.X - W.A.X)) + 90.f, 2.f * W.T, Long, W.H, W.Z);
 	}
 
@@ -697,12 +715,24 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	}
 	if (GMap.Kind == ArcMap::EKind::Ouest)
 	{
-		// la carte : les quartiers, leurs passages, et les murs à l'intérieur ; le bord du sol se voit déjà
-		for (const ArcMap::FRect& R : GMap.Ground) GRects.Add({ R.X0, R.X1, R.Y0, R.Y1, 0 });
+		// la carte : le terrain et les bâtiments, en rectangles droits ; ils sont peu tournés, et de si loin cela ne se voit pas. Puis le ravin
+		GRects.Add({ -ArcOuest::Far, ArcOuest::Far, -ArcOuest::Far, ArcOuest::Far, 0 });
+		for (const ArcMap::FHouse& H : GMap.Houses)
+		{
+			const ArcMap::FPt C = ArcOuest::At(H, 0.f, H.Deep * 0.5f), I = ArcOuest::Into(H.Yaw);
+			const bool bSide = FMath::Abs(I.Y) > FMath::Abs(I.X);
+			const float X = 0.5f * (bSide ? H.Wide : H.Deep), Y = 0.5f * (bSide ? H.Deep : H.Wide);
+			GRects.Add({ C.X - X, C.X + X, C.Y - Y, C.Y + Y, 5 });
+		}
 		for (const ArcMap::FWall& W : GMap.Inner)
 		{
-			const float T = 60.f;
-			GRects.Add({ FMath::Min(W.A.X, W.B.X) - T, FMath::Max(W.A.X, W.B.X) + T, FMath::Min(W.A.Y, W.B.Y) - T, FMath::Max(W.A.Y, W.B.Y) + T, 5 });
+			if (W.House >= 0 || W.H > 45.f || FMath::Max(FMath::Abs(W.A.X), FMath::Abs(W.B.X)) > ArcOuest::Far) continue; // seulement les rives
+			const int32 K = FMath::Max(1, FMath::CeilToInt(FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y)) / 150.f));
+			for (int32 k = 0; k <= K; ++k)
+			{
+				const float T = float(k) / K, X = FMath::Lerp(W.A.X, W.B.X, T), Y = FMath::Lerp(W.A.Y, W.B.Y, T);
+				GRects.Add({ X - 80.f, X + 80.f, Y - 80.f, Y + 80.f, 5 });
+			}
 		}
 		return;
 	}
@@ -820,12 +850,38 @@ namespace
 bool AArcArena::IsTrain() { return CurrentMap().Kind == ArcMap::EKind::Train; }
 bool AArcArena::IsVillage() { return CurrentMap().Kind == ArcMap::EKind::Village; }
 bool AArcArena::IsOuest() { return CurrentMap().Kind == ArcMap::EKind::Ouest; }
+bool AArcArena::IsEntremonde() { return CurrentMap().Kind == ArcMap::EKind::Entremonde; }
 void AArcArena::Follow(const FVector& P)
 {
 	if (!IsOuest() || FMath::Max(FMath::Abs(float(P.X) - GMap.MidX), FMath::Abs(float(P.Y) - GMap.MidY)) < ArcOuest::NavStep) return;
 	GMap.MidX = FMath::RoundToFloat(float(P.X) / ArcMap::Cell) * ArcMap::Cell;
 	GMap.MidY = FMath::RoundToFloat(float(P.Y) / ArcMap::Cell) * ArcMap::Cell;
 	GNav.Build(GMap);
+}
+void AArcArena::OpenPassage(const UWorld* W, int32 Index, bool bOpen)
+{
+	if (!IsOuest() || Index < 0 || Index >= int32(GMap.Passages.size())) return;
+	if (GMap.Passages[Index].bOpen != bOpen)
+	{
+		GMap.Passages[Index].bOpen = bOpen;
+		GNav.Build(GMap);
+	}
+	if (W) for (TActorIterator<AArcArena> It(W); It; ++It)
+	{
+		for (int32 i = 0; i < It->PassageWalls.Num(); ++i) if (It->PassageOf[i] == Index && It->PassageWalls[i]) It->PassageWalls[i]->SetCollisionEnabled(bOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	}
+}
+int32 AArcArena::PassageAt(const FVector& P)
+{
+	int32 Best = INDEX_NONE;
+	float Near = 300.f;
+	if (IsOuest()) for (int32 i = 0; i < int32(GMap.Passages.size()); ++i)
+	{
+		const ArcMap::FPassage& K = GMap.Passages[i];
+		const float D = ArcOuest::SegDist({ float(P.X), float(P.Y) }, K.A, K.B);
+		if (D < Near) { Near = D; Best = i; }
+	}
+	return Best;
 }
 bool AArcArena::IsBrawl() { return IsVillage() && LockedRoom() == ArcVillage::Saloon; }
 FTransform AArcArena::VaultSpot() { return FTransform(FRotator(0.f, 152.f, 0.f), FVector(ArcTrain::VaultX, ArcTrain::VaultY, 0.f)); }
@@ -885,6 +941,17 @@ FArcFloorTheme AArcArena::Theme(int32 InFloor)
 		R = Theme(ArcMap::VillageFloor);
 		R.Kind = 7;
 		R.Name = TEXT("L'Ouest");
+		return R;
+	}
+	if (R.Kind == 8)
+	{
+		// L'entremonde : plein jour sans soleil, tout est clair et rose, les couleurs viennent des vagues
+		R.Name = TEXT("L'Entremonde");
+		R.Stone = FLinearColor(0.35f, 0.29f, 0.66f); R.Wall = FLinearColor(0.2f, 0.13f, 0.4f);
+		R.Moss = R.Stone; R.Wood = R.Stone; R.Bone = FLinearColor(0.9f, 0.8f, 0.65f);
+		R.Flame = FLinearColor(1.f, 0.55f, 0.75f); R.Moon = FLinearColor(1.f, 0.93f, 0.84f); R.Sky = FLinearColor(1.f, 0.84f, 0.86f);
+		R.Fog = FLinearColor(0.85f, 0.55f, 0.55f);
+		R.FogDensity = 0.002f; R.MoonIntensity = 5.5f;
 		return R;
 	}
 	switch (R.Kind)

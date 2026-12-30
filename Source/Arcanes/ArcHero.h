@@ -15,6 +15,7 @@ class UCameraComponent;
 class UStaticMeshComponent;
 class UArcRelicBag;
 class UArcNecro;
+class UArcForge;
 struct FArcSavedRun;
 
 /** Un saut hors du train (ArcChuteCore.h). */
@@ -40,9 +41,11 @@ class ARCANES_API AArcHero : public AArcCharacterBase
 
 	friend class AArcEssaiAth; // propose les cartes de son choix
 	friend class AArcVitrine; // lance les capacités pour la vitrine des effets
+	friend class AArcEntremonde; // l'immobilise pendant les scènes entre la tour et le désert
 	friend class UArcGuard;   // le bouclier du guerrier : rage, sort interrompu, secousse
 	friend class UArcNecro;   // serviteurs comptés dans la ressource, vol, boss dévorés
 	friend class UArcMusic;   // la guitare change l'attaque de base
+	friend class UArcSucre;   // le bonbon magique : vitesse
 	friend class UArcRelicBag; // les reliques changent ses sorts, sa vie et sa roulade
 
 public:
@@ -81,6 +84,11 @@ public:
 	/** Assez de ressource, et assez de vie pour les sorts qui en coûtent (jamais mortels). */
 	bool CanPay(const FArcAbility& A) const { return Resource >= A.Cost && (A.LifeCost <= 0.f || Health > A.LifeCost * MaxHealth + 1.f); }
 	class UArcMusic* GetMusic() const { return Music; }
+	/** Les armes qu'il a fabriquées (à partir de l'Ouest). */
+	UArcForge* GetForge() const { return Forge; }
+	class UArcSucre* GetSucre() const { return Sucre; }
+	/** Son corps en pâte ; nullptr si les modèles ne sont pas importés. */
+	UArcModel* GetBodyModel() const { return Model; }
 	bool IsDashing() const { return DashLeft > 0.f; }
 	int32 GetLastCastSlot() const { return CastSlot; }
 	/** Préparation en cours : le geste est parti, l'effet pas encore. */
@@ -125,6 +133,8 @@ public:
 	void Refill(float Part) { Resource = FMath::Min(MaxResource, Resource + Part * MaxResource); }
 	/** Un niveau de plus et ses cartes : à la fin de chaque salle. */
 	void ServerLevelUp();
+	/** Récompense de quête : un sort de sa classe qu'il n'a pas encore, ceux du départ d'abord. Rend son nom ; vide s'il les a tous. */
+	FString GiveBackSpell();
 	/** Avancée dans la salle, de 0 à 1 : remplit la barre d'expérience. */
 	void SetRoomProgress(float Part) { XP = FMath::Clamp(FMath::FloorToInt32(Part * XPToNext()), 0, XPToNext() - 1); }
 	void Revive(const FVector& At);
@@ -135,6 +145,11 @@ public:
 	void DebugKit(int32 NewLevel);
 	/** Sauvegarde (ArcSave.h) : tout ce que ce héros a gagné, sans l'état du combat. */
 	void StoreTo(FArcSavedRun& Run) const;
+	/** Après l'entremonde : combien de ses sorts il a retrouvés, dans l'ordre où il les avait. -1 : tous. */
+	void SetSpellsAwake(int32 Num);
+	int32 GetSpellsAwake() const { return SpellsAwake; }
+	/** Lui rend le sort suivant ; son nom, ou vide s'il les avait déjà tous. Pour les quêtes et les découvertes de l'Ouest. */
+	FString WakeSpell();
 	/** Reprise : sur un héros tout neuf. */
 	void RestoreFrom(const FArcSavedRun& Run);
 	/** Classe et cartes choisies : rien n'attend une réponse du joueur. */
@@ -384,6 +399,10 @@ private:
 	TObjectPtr<class UArcMusic> Music;
 
 	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UArcForge> Forge;
+	TObjectPtr<class UArcSucre> Sucre;
+
+	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UArcRelicBag> Relics;
 
 	UPROPERTY()
@@ -466,9 +485,12 @@ private:
 	double OffDist = 0.0;   // la distance du train au moment du saut
 
 	FArcKit Kit;
-	bool bBare = false;     // au saloon : les armes sont à l'entrée, les poings remplacent les sorts
+	bool bBare = false;     // au saloon, ou dans l'entremonde : pas d'armes, les poings remplacent les sorts
 	bool bBarFilled = false; // serveur : le saloon est garni (AArcBricole::Fill)
 	TWeakObjectPtr<class AArcBricole> Held; // ce qu'il a attrapé pendant la bagarre
+	bool IsBareNow() const;
+	bool bRaw = false;      // dans l'entremonde : une ébauche de pâte, sans rien de sa classe (ArcEntremonde.h)
+	int32 SpellsAwake = -1; // sorts revenus depuis l'entremonde ; -1 : tous. Solo seulement, donc pas répliqué
 	FName BuiltClass;
 	TArray<double> LocalReady;
 	int32 PendingLevels = 0;

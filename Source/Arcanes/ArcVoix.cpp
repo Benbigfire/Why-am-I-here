@@ -305,6 +305,9 @@ namespace ArcVoix
 		{
 			{ TEXT("poings"), TEXT("coup") }, { TEXT("epaule"), TEXT("charge") }, { TEXT("moulinet"), TEXT("tourbillon") },
 			{ TEXT("coup_bouteille"), TEXT("masse") }, { TEXT("coup_verre"), TEXT("coup") }, { TEXT("coup_baguette"), TEXT("lance_lourd") }, { TEXT("coup_boule"), TEXT("coup") },
+			// les armes fabriquées (ArcForge)
+			{ TEXT("forge_epee"), TEXT("epee") }, { TEXT("forge_marteau"), TEXT("masse") }, { TEXT("forge_lance"), TEXT("epee") }, { TEXT("forge_hache"), TEXT("epee") }, { TEXT("forge_arc"), TEXT("arc") }, { TEXT("forge_bouclier"), TEXT("coup") },
+			{ TEXT("forge_arbalete"), TEXT("arc") }, { TEXT("forge_lancepierre"), TEXT("arc") }, { TEXT("forge_baton"), TEXT("trait") }, { TEXT("forge_poings"), TEXT("coup") }, { TEXT("forge_pioche"), TEXT("masse") }, { TEXT("forge_truc"), TEXT("coup") },
 			{ TEXT("taille"), TEXT("epee") }, { TEXT("charge"), TEXT("charge") }, { TEXT("tourbillon"), TEXT("tourbillon") }, { TEXT("marteau"), TEXT("lance_lourd") }, { TEXT("cri"), TEXT("cri_guerre") },
 			{ TEXT("bond"), TEXT("charge") }, { TEXT("harpon"), TEXT("lance_lourd") }, { TEXT("represailles"), TEXT("cri_guerre") }, { TEXT("coup_de_grace"), TEXT("epee") },
 			{ TEXT("trait"), TEXT("trait") }, { TEXT("chaine"), nullptr }, { TEXT("orage"), TEXT("orage") }, { TEXT("boule_feu"), TEXT("feu_lance") }, { TEXT("pas_foudre"), TEXT("eclair") },

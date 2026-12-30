@@ -1,0 +1,360 @@
+// Le plan de la ville et de ses alentours : ce qui est posé où, quartier par quartier, en coordonnées mesurées depuis le milieu du quartier
+// (de -3500 à 3500 : +X vers le fond de l'image, +Y vers la droite). Les outils (House, Solid, Bump...) sont dans ArcOuestCore.h.
+//
+// Pour ajouter un bâtiment où l'on entre : une ligne House(nom, genre, X, Y, angle, porte, intérieur). Outils/ApercuOuest/verif_ouest dit s'il en
+// touche un autre, s'il est inaccessible ou si un numéro est déjà pris. Les façades ne sont jamais alignées : on décale et on tourne un peu chacune.
+// Pas inclus directement : ArcOuestCore.h le fait.
+#pragma once
+
+namespace ArcVille
+{
+	using namespace ArcOuest;
+
+	/** Les bandits tiennent le bureau du shérif : il attend dehors, près du puits. */
+	inline void TakenSheriff(FInside& I) 
+	{
+		ArcInterieurs::SheriffIn(I);
+		I.Foes(3, -30, 255, 2, 1, 0, 0);
+		I.Jail(60, 3, -118);
+		I.Captive("sherif_adjoint", -205, -330, 300); I.Captive("citoyen_croquemort", -30, 90, 320);
+	}
+	/** L'attaque de la banque. */
+	inline void RobbedBank(FInside& I) { ArcInterieurs::BankIn(I); I.Foes(4, 250, 210, 2, 0, 1, 0); I.Crate(23, 380, I.Deep - 115, 0); }
+	/** Le saloon : le barman est derrière son comptoir. */
+	inline void MainSaloon(FInside& I) { ArcInterieurs::SaloonIn(I); I.Folk("barman", "citoyen_barman", 0, I.Deep - 120); }
+	inline void Hideout(FInside& I) { ArcInterieurs::HomeIn(I); I.Foes(1, 90, 250, 2, 0, 0, 0); I.Crate(5, -300, I.Deep - 160, 1); }
+	inline void Cache(FInside& I) { ArcInterieurs::BarnIn(I); I.Foes(1, 60, 300, 2, 1, 0, 0); I.Crate(6, 250, I.Deep - 260, 0); }
+	/** La distillerie à bonbons, derrière sa porte 50 : le camp 2, et les numéros 51 à 53 pour les bonbons. */
+	inline void Distillery(FInside& I) { ArcDistillerie::Lay(I, 50, 2); }
+	inline void Haunted(FInside& I) { ArcInterieurs::CoffinsIn(I); I.Foes(1, 200, 330, 0, 0, 0, 3); }
+
+	inline void Roads(FPlanner& P)
+	{
+		P.Ox = P.Oy = 0;
+		// la grand-rue, du bas de la ville au désert ; elle s'élargit autour du puits
+		P.Street({ { -10500, 300 }, { -8600, -250 }, { -6900, -350 }, { -5000, 450 }, { -3400, 500 }, { -1600, -150 }, { 0, 0 }, { 1500, 150 }, { 3300, -350 }, { 5200, -500 }, { 7000, 100 } }, 330);
+		P.Street({ { -300, 0 }, { 300, 0 } }, 1250);
+		// la rue des écuries à celle de l'église, puis la rue basse
+		P.Street({ { 100, -9900 }, { 350, -8400 }, { 200, -6800 }, { -350, -5200 }, { -300, -3400 }, { 0, -1500 }, { 0, 0 }, { 150, 1700 }, { 500, 3400 }, { 100, 5000 }, { -250, 7000 }, { 250, 8800 }, { 100, 10000 } }, 270);
+		P.Street({ { -6700, -10000 }, { -6300, -8300 }, { -6500, -6700 }, { -7050, -5000 }, { -7000, -3300 }, { -6700, -1500 }, { -6900, -350 }, { -6800, 1200 }, { -7250, 3200 }, { -6800, 5200 }, { -6450, 7000 }, { -6900, 8700 }, { -6700, 10000 } }, 250);
+		// deux ruelles en biais
+		P.Street({ { 200, -6800 }, { -1600, -6900 }, { -3300, -6200 }, { -5000, -6900 }, { -6500, -6700 } }, 170);
+		P.Street({ { 100, 5000 }, { -1700, 5600 }, { -3500, 6900 }, { -5200, 6300 }, { -6450, 7000 } }, 170);
+		P.Street({ { 350, -8400 }, { 2800, -8000 }, { 5000, -7300 }, { 6900, -9300 } }, 150);
+	}
+
+	inline void Hills(FPlanner& P)
+	{
+		// la place descend doucement vers le puits
+		P.Begin(Place); P.Bump(0, 0, 1500, -75); P.Bump(-2700, -2600, 700, 95); P.Hole(-2350, 2850, 330, 75); P.Bump(3000, 3100, 650, 90); P.Hole(2900, 200, 260, 55);
+		P.Begin(Stables); P.Bump(-2300, 2300, 900, 120); P.Hole(-900, -2500, 380, 80); P.Bump(2800, -2700, 800, 110); P.Hole(2500, 1500, 300, 65); P.Bump(-3000, -900, 600, 80);
+		P.Begin(Church); P.Bump(1500, 2300, 1700, 130); P.Bump(-2500, -700, 800, 105); P.Hole(-2100, 2100, 420, 85); P.Bump(2900, -900, 700, 90);
+		P.Begin(Suburb); P.Bump(2200, 700, 800, 105); P.Hole(300, -2700, 360, 75); P.Bump(-2700, 2600, 900, 115); P.Hole(2700, 2400, 300, 70); P.Bump(-600, 900, 650, 70);
+		P.Begin(LowStreet); P.Bump(-1800, -2500, 800, 110); P.Hole(-1500, 2900, 340, 75); P.Bump(-2700, 1500, 600, 80); P.Hole(2500, 700, 300, 60);
+		P.Begin(Stores); P.Bump(2400, 200, 900, 115); P.Hole(-900, -2700, 380, 80); P.Bump(-2700, -300, 750, 100); P.Hole(-1300, 2500, 330, 70);
+		P.Begin(Camp); P.Bump(-300, 2600, 900, 110); P.Bump(2600, 1500, 800, 120); P.Hole(-900, -2900, 380, 80); P.Hole(1500, -1500, 300, 65);
+		P.Begin(Desert); P.Bump(-1700, 600, 900, 115); P.Bump(1300, -500, 1100, 140); P.Hole(-900, 2400, 480, 95); P.Hole(700, 1900, 350, 80); P.Bump(-2700, -2700, 900, 120); P.Bump(2700, 2700, 900, 130);
+		P.Begin(Ravine); P.Bump(-2300, -1700, 1000, 130); P.Hole(-700, -2400, 420, 90); P.Bump(-2500, 1700, 800, 110); P.Hole(-1200, 700, 330, 75);
+	}
+
+	inline void Square(FPlanner& P)
+	{
+		P.Begin(Place);
+		P.House("saloon", Saloon, 1500, -1500, 168, 0, MainSaloon);
+		P.House("sherif", Sheriff, 1650, 1250, 193, 21, TakenSheriff);
+		P.House("hotel", Hotel, 1100, 2700, 212);
+		P.House("banque", Bank, 850, -2830, 150, 22, RobbedBank);
+		P.House("magasin", Shop, -1350, -1700, 118);
+		P.House("barbier", Barber, -900, 1750, 236);
+		P.House("maison_place_1", Home, -2650, -1000, 197);
+		P.House("maison_place_2", Home, -2250, 1500, 163);
+		P.House("maison_place_3", Home, 2550, -2700, 175);
+
+		// le puits, au creux de la place ; tout ce qui fait un jour de marché autour
+		P.Solid("western_puits", 0, 0, 200, 135, 115);
+		P.Solid("western_abreuvoir", -330, -380, 130, 115, 70); P.Solid("western_chariot", 550, 760, 60, 175, 112); P.Solid("western_chariot", -900, -650, 25, 175, 112);
+		P.Solid("western_foin", 700, -820, 40, 95, 100); P.Solid("western_bagages", 690, 1010, 150, 85, 95); P.Solid("western_caisses", 330, 930, 200, 75, 95);
+		P.Solid("western_tonneau", -1060, -470, 0, 48, 95); P.Solid("western_tonneau", 640, -960, 90, 48, 95); P.Solid("western_attache", 1000, -1050, 200, 105, 90); P.Solid("western_attache", 1150, 720, 160, 105, 90);
+		P.Post(Bench.X, Bench.Y, 100, 120); // l'établi (ArcTable.h, posé par ArcGameModeOuest.cpp)
+		// le marché : trois étals, leurs caisses, de quoi s'asseoir
+		for (const FPt& A : { FPt{ -450, 1150 }, FPt{ -1250, 1000 }, FPt{ 250, -1250 } })
+		{
+			P.Solid("western_treteaux", A.X, A.Y, 180 + P.R(-14, 14), 115, 85); P.Put("western_caisses", A.X + 175, A.Y + 30, 200, 0.9f); P.Post(A.X + 175, A.Y + 30, 70, 90); P.Solid("western_tonneau", A.X + 30, A.Y + 190, 0, 48, 95);
+		}
+		P.Solid("western_panneau", -750, -420, 190, 30, 160); P.Solid("western_table_1", 960, -640, 30, 112, 80);
+		P.Lamp(950, -330, 180); P.Lamp(880, 480, 180); P.Lamp(-1100, 330, 180); P.Lamp(-600, -1300, 180);
+		P.Crate(11, -1120, -330, 1); P.Crate(12, 420, 1090, 0); P.Crate(13, -1900, 2650, 0); P.Crate(14, -3100, -2100, 1); P.Crate(15, 3150, -900, 0); P.Crate(16, 3000, 2500, 1); P.Crate(17, -1850, -2900, 0);
+		P.Folk("sherif", "sherif", 420, 330, 215);
+		P.Lieu("grand_place", "La grand-place", -1450, 250);
+	}
+	inline void Barns(FPlanner& P)
+	{
+		P.Begin(Stables);
+		P.House("ecurie_1", Barn, 850, 1500, 172);
+		P.House("ecurie_2", Barn, 1000, -1900, 194);
+		P.House("maison_ecuries_1", Home, 750, -300, 200);
+		P.House("maison_ecuries_2", Home, -1500, 1800, 155);
+		P.House("maison_ecuries_3", Home, -1700, -1400, 205);
+		P.House("barbier_ecuries", Barber, -2900, 700, 170);
+		// un enclos, son foin et son abreuvoir ; il s'ouvre vers la rue
+		P.Fence({ -400, -3000 }, { -1500, -3150 }); P.Fence({ -400, -3000 }, { -300, -2300 }); P.Fence({ -1500, -3150 }, { -1650, -2100 });
+		P.Solid("western_chateau_eau", 2500, 350, 200, 150, 400); P.Solid("western_abreuvoir", 2250, 80, 180, 115, 70); P.Solid("western_foin", -1250, -2900, 20, 95, 100);
+		P.Solid("western_foin", 550, 2700, 60, 95, 100); P.Solid("western_foin", 760, 2850, 130, 95, 100); P.Solid("western_attache", 560, 600, 180, 105, 90); P.Solid("western_chariot", -900, 500, 15, 175, 112);
+		P.Lamp(-250, 2650, 180); P.Lamp(-150, -800, 180);
+		P.Lieu("chateau_eau", "Le château d'eau", 2250, -450); P.Lieu("enclos", "L'enclos", -900, -2350);
+		P.Crate(1, -1420, -2900, 0); P.Crate(2, 2300, 700, 1); P.Crate(3, 3000, -1500, 0); P.Crate(4, -3000, 2600, 1); P.Crate(5, 700, 3150, 1);
+	}
+	inline void Hallows(FPlanner& P)
+	{
+		P.Begin(Church);
+		P.House("eglise", Chapel, 1050, 250, 183);
+		P.House("pompes", Coffins, 900, -1500, 163, 21, Haunted);
+		P.House("maison_eglise_1", Home, -1500, -2300, 158);
+		P.House("maison_eglise_2", Home, -1400, 500, 200);
+		P.House("maison_eglise_3", Home, -1600, 2600, 190);
+		P.House("magasin_eglise", Shop, 2700, -2500, 188);
+		// le cimetière, sur la colline
+		P.Fence({ 700, 1500 }, { 700, 2000 }, false); P.Fence({ 700, 2450 }, { 700, 3150 }); P.Fence({ 700, 3150 }, { 2300, 3250 }); P.Fence({ 2300, 1500 }, { 2300, 3250 }); P.Fence({ 700, 1500 }, { 700, 2050 });
+		for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) if (i + j != 4) P.Solid("tombe", 1000 + 470.f * i + P.R(-40, 40), 1750 + 480.f * j + P.R(-50, 50), 180 + P.R(-18, 18), 88, 90, 0.85f);
+		P.Solid("arbre_mort", 2050, 2950, 40, 40, 300);
+		P.Lamp(250, 900, 180); P.Lamp(-100, -900, 180);
+		P.Lieu("ruelle", "Le coin de l'église", 1700, -750); P.Lieu("cimetiere", "Le cimetière", 1480, 2450);
+		P.Crate(1, 2120, 1700, 2); P.Crate(2, 2900, 700, 0); P.Crate(3, -2900, -1700, 1); P.Crate(4, -2700, 1500, 0); P.Crate(6, 900, 2950, 3);
+	}
+	inline void Homes(FPlanner& P)
+	{
+		P.Begin(Suburb);
+		P.House("maison_faubourg_1", Home, 1150, -2500, 165);
+		P.House("maison_faubourg_2", Home, 1350, -1150, 196);
+		P.House("maison_faubourg_3", Home, 900, 1650, 172, 21, Hideout);
+		P.House("maison_faubourg_4", Home, -900, -2300, 200);
+		P.House("maison_faubourg_5", Home, -1150, 300, 158);
+		P.House("maison_faubourg_6", Home, -1500, 2300, 187);
+		P.House("barbier_faubourg", Barber, 2650, -2700, 178);
+		P.House("ecurie_faubourg", Barn, -2700, -1000, 175);
+		// des potagers et du linge entre les maisons
+		for (const FPt& A : { FPt{ 1150, 300 }, FPt{ -300, -1100 }, FPt{ -2200, 1150 } }) { P.Put("western_potager", A.X, A.Y, 180 + P.R(-15, 15)); P.Fence({ A.X + 200, A.Y - 280 }, { A.X + 200, A.Y + 280 }); }
+		P.Solid("western_abreuvoir", 100, 2600, 100, 115, 70); P.Solid("western_chariot", -2550, 700, 70, 175, 112); P.Solid("western_foin", -2450, -2300, 0, 95, 100);
+		P.Lamp(250, -600, 180); P.Lamp(450, 2300, 180);
+		P.Lieu("faubourg", "Le faubourg", 2500, 300);
+		P.Crate(1, 3000, -900, 0); P.Crate(2, -3000, 3000, 1); P.Crate(3, 2450, 3050, 0); P.Crate(4, -3000, -2900, 1);
+	}
+	inline void Low(FPlanner& P)
+	{
+		P.Begin(LowStreet);
+		P.House("magasin_bas", Shop, 950, -2350, 170);
+		P.House("barbier_bas", Barber, 1150, -1000, 192);
+		P.House("hotel_bas", Hotel, 950, 1750, 188);
+		P.House("maison_bas_1", Home, 750, 3000, 205);
+		P.House("maison_bas_2", Home, -1900, -1500, 160);
+		P.House("ecurie_basse", Barn, -1900, 1750, 198);
+		P.House("maison_bas_3", Home, -1100, -2800, 176);
+		P.Solid("western_chariot", -650, 1150, 30, 175, 112); P.Solid("western_bagages", -560, 1420, 150, 85, 95); P.Solid("western_attache", 560, -650, 190, 105, 90); P.Solid("western_abreuvoir", 520, 750, 180, 115, 70);
+		P.Solid("western_caisses", -3000, 750, 200, 75, 95); P.Solid("western_tonneau", -3100, -350, 0, 48, 95);
+		P.Lamp(480, -1650, 180); P.Lamp(400, 1000, 180); P.Lamp(-2700, 550, 180);
+		P.Lieu("rue_basse", "La rue basse", -750, -900);
+		P.Crate(1, -3000, 3000, 0); P.Crate(2, 2850, -1700, 1); P.Crate(3, 2950, 2900, 0); P.Crate(4, -3000, -2700, 1); P.Crate(5, 2300, 100, 0);
+	}
+	inline void Sheds(FPlanner& P)
+	{
+		P.Begin(Stores);
+		P.House("distillerie", Candy, 1300, 1450, 178, 50, Distillery);
+		P.House("entrepot_1", Barn, 1150, -1350, 166, 22, Cache);
+		P.House("entrepot_2", Barn, -1700, -1200, 199);
+		P.House("magasin_entrepots", Shop, -1700, 650, 165);
+		P.House("maison_entrepots", Home, -2400, 2600, 190);
+		P.House("maison_entrepots_2", Home, 2750, -2600, 172);
+		for (int k = 0; k < 3; ++k) { P.Solid("western_caisses", 2700 + 170.f * (k & 1), 400 + 190.f * k, 90.f * k, 75, 95, 1.1f); }
+		P.Solid("western_foin", 700, 2750, 60, 95, 100); P.Solid("western_foin", 500, 2900, 130, 95, 100); P.Solid("western_chariot", -400, -300, 80, 175, 112); P.Solid("western_bagages", -700, -550, 150, 85, 95);
+		P.Solid("western_chateau_eau", 2700, 2700, 170, 150, 400);
+		P.Lamp(500, 500, 180); P.Lamp(-500, -1900, 180);
+		P.Lieu("entrepots", "Les entrepôts", 2600, -450);
+		P.Crate(1, 2500, 3050, 0); P.Crate(2, -3000, -2800, 1); P.Crate(3, -3000, 1400, 0); P.Crate(4, 3000, -1300, 1); P.Crate(5, 640, 3130, 0);
+	}
+
+	inline void Wild(FPlanner& P)
+	{
+		// ----- Le désert : les buttes au fond, une carcasse au milieu -----
+		P.Begin(Desert); P.Ox -= 4750;
+		// la carcasse, longue de 13 m : on tourne autour
+		P.Put("desert_carcasse", 5000, 250, 60, 1.f);
+		for (int k = -2; k <= 2; ++k) P.Post(5000 + k * 235.f * 0.866f, 250 - k * 235.f * 0.5f, 190, 300);
+		P.Solid("desert_eolienne", 7250, -2300, 180, 170, 400);
+		P.Solid("desert_crane_vache", 2700, 800, 200, 60, 70); P.Solid("desert_crane_vache", 6300, 2300, 160, 60, 70);
+		struct FBit { float X, Y; int Kind; float Big; };
+		const FBit Bits[] = { { 2300, -900, 0, 1.2f }, { 3300, -1900, 4, 1.3f }, { 3480, -1830, 2, 1.1f }, { 4100, -700, 1, 1.f }, { 5900, -900, 4, 1.7f }, { 6150, -1150, 1, 1.1f }, { 7300, -700, 0, 1.2f },
+			{ 3000, 2900, 4, 1.5f }, { 3500, 1350, 0, 1.1f }, { 4350, 2500, 1, 1.f }, { 5300, 2750, 4, 1.6f }, { 7400, 1000, 4, 1.8f }, { 7100, 2900, 0, 1.3f }, { 4500, -2800, 4, 1.4f }, { 4690, -2880, 2, 1.f }, { 6700, 500, 2, 1.2f }, { 1900, 1500, 3, 1.2f }, { 2050, -3050, 3, 1.f } };
+		static const char* const Names[] = { "desert_cactus_1", "desert_cactus_2", "desert_cactus_3", "desert_rocher_2", "desert_rocher_3" };
+		const float Rads[] = { 55, 55, 62, 85, 110 }, Highs[] = { 340, 400, 100, 70, 110 };
+		for (const FBit& T : Bits) P.Solid(Names[T.Kind], T.X, T.Y, P.R(0, 360), Rads[T.Kind] * T.Big, T.Kind == 4 && T.Big > 1.45f ? 170.f : Highs[T.Kind] * std::min(T.Big, 1.05f), T.Big);
+
+		P.Lieu("desert", "Le désert", 2100, 200); P.Lieu("carcasse", "La grande carcasse", 4600, 950); P.Lieu("eolienne", "L'éolienne", 6850, -2850); P.Lieu("rochers", "Les gros rochers", 6900, 1400);
+		P.Crate(1, 7950, -3200, 0); P.Crate(2, 7950, 3200, 0); P.Crate(3, 6950, -2450, 1); P.Crate(4, 5450, 2950, 0, 160); P.Crate(5, 5900, -1200, 1);
+		P.Crate(6, 4350, -3000, 0); P.Crate(7, 7950, 200, 1); P.Crate(8, 2900, 3150, 0);
+		P.Foes(1, 6600, -2050, 0, 0, 0, 5);
+		P.Foes(2, 6500, 1700, 3, 1, 1, 0);
+	}
+	inline void Wagons(FPlanner& P)
+	{
+		// ----- Le campement : un cercle de chariots, des tentes -----
+		P.Begin(Camp); P.Ox += 4750; P.Oy -= 4750;
+		// le cercle de chariots, ouvert vers la caméra, autour du feu de camp éteint
+		for (int k = 0; k < 6; ++k)
+		{
+			const float A = (-125.f + 50.f * k) * 0.0174533f;
+			P.Solid("western_chariot", -4500 + 1050 * std::cos(A), 5000 + 1050 * std::sin(A), A * 57.29578f + 90.f, 175, 112);
+		}
+		P.Solid("western_foin", -4450, 5000, 20, 95, 100); P.Solid("western_table_1", -4850, 5300, 60, 112, 80); P.Solid("western_tonneau", -4180, 4700, 0, 48, 95);
+		P.Solid("western_chateau_eau", -1900, 3900, 200, 150, 400); P.Solid("western_abreuvoir", -2200, 3650, 180, 115, 70);
+		P.Solid("western_bagages", -6300, 3300, 160, 85, 95); P.Solid("western_bagages", -6450, 3500, 220, 85, 95); P.Solid("western_caisses", -6250, 3560, 170, 75, 95);
+		P.Solid("western_treteaux", -7200, 5000, 90, 115, 85); P.Solid("western_foin", -2300, 7650, 60, 95, 100); P.Solid("western_foin", -2550, 7750, 140, 95, 100); P.Solid("western_foin", -6000, 7800, 30, 95, 100);
+		P.Solid("western_caisses", -7600, 7600, 180, 75, 95); P.Solid("western_tonneau", -7500, 7680, 0, 48, 95); P.Solid("western_attache", -1750, 5600, 180, 105, 90); P.Solid("western_attache", -1750, 6100, 180, 105, 90);
+		P.Solid("desert_cactus_1", -6900, 2100, 80, 60, 340, 1.1f); P.Solid("desert_cactus_2", -2900, 2000, 10, 60, 400);
+		P.Fence({ -3150, 6500 }, { -2250, 6500 });
+
+		P.Crate(1, -1560, 1600, 0); P.Crate(2, -1560, 7950, 1); P.Crate(3, -7950, 7950, 0); P.Crate(4, -7950, 1560, 1); P.Crate(5, -6120, 3380, 0, 150);
+		P.Crate(6, -2450, 6680, 0); P.Crate(7, -2600, 6700, 1); P.Crate(8, -4300, 5170, 1); P.Crate(9, -7050, 5180, 0);
+		P.Foes(1, -6900, 6500, 3, 1, 0, 0);
+		P.Foes(2, -2700, 7190, 2, 1, 1, 0);
+		P.Folk("mineur", "citoyen_mineur", -4650, 3050, 190);
+		P.Lieu("campement", "Le campement", -5200, 2500); P.Lieu("chariots", "Le cercle de chariots", -4900, 4600); P.Lieu("fond_campement", "Le fond du campement", -7000, 7100); P.Lieu("foin", "Les bottes de foin", -2000, 7100);
+		P.Solid("western_tente", -5800, 5500, 200, 170, 200); P.Solid("western_tente", -3000, 5900, 160, 170, 200); P.Solid("western_tente", -5600, 6700, 230, 170, 200);
+	}
+	inline void Canyon(FPlanner& P)
+	{
+		// ----- Le ravin : cinq mètres à passer, une réserve oubliée de l'autre côté -----
+		P.Begin(Ravine);
+		P.Rift({ { -200, 3800 }, { 700, 1900 }, { 2000, 900 }, { 3900, 700 } }, 260, 520, 1, 1);
+		// place gardée libre pour le tas de pâte qui devient un pont : (850, 850), sur la rive de gauche
+		P.M.Quarters[Ravine].Lamps.push_back({ 650 + P.Ox, 650 + P.Oy, 230.f }); P.Solid("western_fanal", 650, 650, 180, 25, 110);
+		P.Solid("arbre_mort", 300, 900, 100, 40, 300);
+		P.Crate(1, 2500, 2300, 0); P.Crate(2, 2700, 2450, 1); P.Crate(3, 2350, 2650, 0); P.Crate(4, 3050, 1900, 1);
+		P.Crate(5, -3000, -2900, 0); P.Crate(6, 2900, -2900, 1); P.Crate(7, -2900, 3000, 0);
+		P.Lieu("ravin", "Le bord du ravin", 200, 200); P.Lieu("reserve", "De l'autre côté du ravin", 2350, 1750);
+		P.Foes(1, 1700, -1900, 0, 0, 0, 5); P.Foes(2, -1000, 2400, 2, 1, 0, 0);
+	}
+
+	/** Le bord de la carte : bas du côté de la caméra, des rochers sur les côtés, des buttes au fond. */
+	inline void Rim(FPlanner& P)
+	{
+		P.Ox = P.Oy = 0;
+		const float E = Far + Thick;
+		P.Wall({ -E, -E }, { -E, E }, 40); P.Wall({ E, -E }, { E, E }, 260); P.Wall({ -E, -E }, { E, -E }, 260); P.Wall({ -E, E }, { E, E }, 260);
+		static const char* const Lows[] = { "western_foin", "western_tonneau", "western_caisses", "desert_rocher_2", "desert_cactus_3", "western_bagages" };
+		for (float T = -Far + 200; T < Far; T += 430)
+		{
+			P.Q = QuarterAt(P.M, -Far, T); P.Put(Lows[P.I(0, 5)], -Far - P.R(40, 190), T + P.R(-90, 90), P.R(0, 360), 0.9f);
+			P.Q = QuarterAt(P.M, Far, T); P.Put("desert_rocher_3", Far + P.R(60, 160), T + P.R(-120, 120), P.R(0, 360), P.R(1.6f, 2.4f), -30);
+			for (int s = -1; s <= 1; s += 2) { P.Q = QuarterAt(P.M, T, s * Far); P.Put(P.I(0, 2) ? "desert_rocher_3" : "desert_cactus_2", T, s * (Far + P.R(60, 200)), P.R(0, 360), P.R(1.3f, 2.2f), -30); }
+		}
+		for (float T = -Far + 500; T < Far; T += 1150) { P.Q = QuarterAt(P.M, Far, T); const float Big = P.R(0.6f, 0.85f); P.Put(P.I(0, 1) ? "desert_butte_1" : "desert_butte_3", Far + 900.f * Big + 200, T, P.R(0, 360), Big, -80); }
+	}
+
+	/** Remplir : ce qui traîne contre les bâtiments, puis dans les vides, jamais dans la rue ni en travers d'une porte. */
+	inline void Fill(FPlanner& P)
+	{
+		constexpr float Walk = 170.f; // entre deux obstacles, un ogre passe
+		struct FBit { const char* Name; float Rad, High; };
+		static const FBit Town[] = { { "western_tonneau", 48, 95 }, { "western_caisses", 78, 95 }, { "western_foin", 95, 100 }, { "western_bagages", 85, 95 }, { "western_abreuvoir", 115, 70 }, { "western_attache", 105, 90 }, { "desert_cactus_3", 62, 100 }, { "western_linge", 150, 180 }, { "desert_rocher_2", 85, 70 }, { "western_panneau", 30, 160 } };
+		static const FBit Wildness[] = { { "desert_cactus_1", 55, 340 }, { "desert_cactus_2", 55, 400 }, { "desert_cactus_3", 62, 100 }, { "desert_rocher_2", 85, 70 }, { "desert_rocher_3", 120, 110 }, { "arbre_mort", 40, 300 }, { "desert_crane_vache", 60, 70 } };
+		// contre les murs : à droite et à gauche de chaque façade, puis le long des côtés
+		for (size_t h = 0; h < P.M.Houses.size(); ++h)
+		{
+			const FHouse H = P.M.Houses[h];
+			P.Q = H.Quarter; P.Ox = P.Oy = 0;
+			for (int k = 0; k < 9; ++k)
+			{
+				const int s = k & 1 ? 1 : -1;
+				const FBit& B = Town[k < 3 ? P.I(0, 1) : P.I(0, 3)];
+				const float Out = B.Rad + 14.f;
+				const FPt A = k < 4 ? At(H, s * (H.Wide / 2 - P.R(40, 150)), -Out - P.R(0, 20)) : At(H, s * (H.Wide / 2 + Out), P.R(80, H.Deep - 60));
+				// collé au mur : on ne regarde que les autres obstacles
+				bool bOk = std::max(std::fabs(A.X), std::fabs(A.Y)) < Far - 250 && P.StreetGap(A.X, A.Y) > B.Rad - 60;
+				for (const ArcMap::FPost& O : P.M.Posts) { const float D = std::hypot(O.X - A.X, O.Y - A.Y) - O.R - B.Rad; bOk &= D > Walk; }
+				for (const FHouse& O : P.M.Houses) { bOk &= (&O == &P.M.Houses[h]) || Gap(O, A.X, A.Y) > B.Rad + Walk; const FPt Door = At(O, O.DoorU, -170); bOk &= std::hypot(Door.X - A.X, Door.Y - A.Y) > B.Rad + 210; }
+				for (const ArcMap::FWall& W : P.M.Inner) if (W.House != int(h)) bOk &= SegDist(A, W.A, W.B) > W.T + B.Rad + Walk;
+				for (const ArcMap::FStash& O : P.M.Stashes) bOk &= std::hypot(O.P.X - A.X, O.P.Y - A.Y) > B.Rad + 230;
+				for (const ArcMap::FFolk& O : P.M.Folks) bOk &= std::hypot(O.P.X - A.X, O.P.Y - A.Y) > B.Rad + 230;
+				for (const ArcMap::FCamp& O : P.M.Camps) bOk &= std::hypot(O.P.X - A.X, O.P.Y - A.Y) > B.Rad + 330 || Gap(H, O.P.X, O.P.Y) <= 0;
+				if (bOk) P.Solid(B.Name, A.X, A.Y, H.Yaw + 90.f * P.I(0, 3) + P.R(-12, 12), B.Rad, B.High);
+			}
+		}
+		for (int q = 0; q < Quarters; ++q)
+		{
+			const bool bTown = q != Desert && q != Camp && q != Ravine;
+			P.Begin(EQuarter(q));
+			auto Kept = [&](float X, float Y) { return q == Ravine && std::hypot(X - 950, Y - 900) < 520; }; // la place du tas et l'entrée du pont
+			// de vrais obstacles
+			for (int k = 0, Left = bTown ? 46 : 32; k < 1400 && Left > 0; ++k)
+			{
+				const float X = P.R(-3400, 3400), Y = P.R(-3400, 3400);
+				const FBit& B = bTown && P.I(0, 9) < 7 ? Town[P.I(0, 9)] : Wildness[P.I(0, 6)];
+				const float In = q == Place && std::hypot(X, Y) > 900 && std::hypot(X, Y) < 1900 ? -420.f : B.Rad + 30; // le tour de la place est encombré
+				if (P.StreetGap(X + P.Ox, Y + P.Oy) < (B.High > 250 ? 420.f : In) || Kept(X, Y) || !P.Clear(X, Y, B.Rad, Walk)) continue;
+				P.Solid(B.Name, X, Y, P.R(0, 360), B.Rad, B.High, P.R(0.9f, 1.05f));
+				--Left;
+			}
+			// et ce qu'on enjambe : des touffes d'herbe sèche par petits groupes, des cailloux, un virevoltant
+			for (int k = 0, Left = bTown ? 95 : 85; k < 1500 && Left > 0; ++k)
+			{
+				const float X = P.R(-3400, 3400), Y = P.R(-3400, 3400);
+				const int Many = P.I(1, 4), Kind = P.I(0, 11) / 2 - (P.I(0, 2) ? 0 : 1);
+				// dans la rue, seulement des cailloux ; l'herbe reste sur ses bords
+				if ((Kind < 4 && P.StreetGap(X + P.Ox, Y + P.Oy) < -40) || !P.Clear(X, Y, 20, 0)) continue;
+				for (int i = 0; i < Many; ++i)
+				{
+					const float Px = X + (i ? P.R(-160, 160) : 0), Py = Y + (i ? P.R(-160, 160) : 0);
+					if (i && !P.Clear(Px, Py, 10, 0)) continue;
+					const bool bBall = Kind == 5 && !i && !P.I(0, 2);
+					P.Put(Kind < 4 ? "western_herbe" : bBall ? "desert_virevoltant" : "desert_rocher_1", Px, Py, P.R(0, 360), P.R(0.7f, 1.3f), bBall ? 45.f : 0.f);
+				}
+				--Left;
+			}
+		}
+	}
+
+	/** Le désert autour, le ciel et les buttes au loin : toujours là. */
+	inline void Land(FPlanner& P)
+	{
+		auto Always = [&](const char* Name, float X, float Y, float Z, float Yaw, float Big, float High) { P.M.Items.push_back({ Name, X, Y, Z, Yaw, Big, Big, High, ETint::Blanc, ArcMap::Always }); };
+		Always("western_desert", 0, 0, -400, 90, 1.f, 0.3f);
+		Always("desert_ciel", 0, 0, -2500, 90, 1.3f, 1.3f);
+		static const char* const Buttes[] = { "desert_butte_1", "desert_butte_2", "desert_butte_3" };
+		for (int k = 0; k < 7; ++k)
+		{
+			const float A = (k - 3) * 0.36f + P.R(-0.09f, 0.09f), D = P.R(17000, 20000), Big = P.R(1.5f, 2.6f);
+			Always(Buttes[P.I(0, 2)], std::cos(A) * D, std::sin(A) * D, -300, P.R(0, 360), Big, Big);
+		}
+	}
+
+	inline void Plan(FPlanner& P)
+	{
+		using namespace ArcMap;
+		FMap& M = P.M;
+		M.Kind = EKind::Ouest;
+		M.Hx = M.Hy = Far + 1.f; M.Cut = 0;
+		for (int i = 0; i < N; ++i) for (int j = 0; j < N; ++j) M.Cells[i][j] = ECell::Vide; // At se sert de Ground : la carte dépasse cette grille
+		M.Quarters.resize(ArcOuest::Quarters);
+		P.Quarter(Place, 0, 0, { -700, 250 }, 8);
+		P.Quarter(Desert, 1, 0, { 4500, 300 }, 0);
+		P.Quarter(Camp, 1, -1, { 6550, -9250 }, 2);
+		P.Quarter(Stables, 0, -1, { -100, -6300 }, 6);
+		P.Quarter(Church, 0, 1, { -300, 6400 }, 6);
+		P.Quarter(Suburb, -1, -1, { -6700, -5800 }, 6);
+		P.Quarter(LowStreet, -1, 0, { -9300, 0 }, 8);
+		P.Quarter(Stores, -1, 1, { -6700, 6200 }, 5);
+		P.Quarter(Ravine, 1, 1, { 4700, 6200 }, 0);
+		Roads(P); Hills(P);
+		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); Rim(P); Fill(P); Land(P);
+		P.Ox = P.Oy = 0;
+		P.Bake();
+		for (FPassage& K : M.Passages) if (K.Kind == EPassage::Pont) K.Z = (M.ReliefAt(K.A.X, K.A.Y) + M.ReliefAt(K.B.X, K.B.Y)) / 2;
+		for (FRect& B : M.Box) B = { -Far, Far, -Far, Far, 0 };
+		const FPt In = M.Quarters[Place].In;
+		for (FPt& K : M.Enter) K = In;
+		for (FPt& K : M.Prize) K = In;
+		for (FGate& G : M.Gates) { G.P = G.Front = In; G.Yaw = 180; G.Z = Base; }
+		M.Hero = M.Loot = M.Chest = M.Stairs = M.Exit = M.Boss = M.Pool = In;
+		P.Sort();
+	}
+}

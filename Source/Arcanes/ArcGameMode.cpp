@@ -2,6 +2,10 @@
 #include "ArcCine.h"
 #include "ArcJeuCore.h"
 #include "ArcGameState.h"
+#include "ArcQuetes.h"
+#include "ArcForge.h"
+#include "ArcSac.h"
+#include "ArcTable.h"
 #include "ArcPlayerState.h"
 #include "ArcHero.h"
 #include "ArcNecro.h"
@@ -15,6 +19,8 @@
 #include "ArcMapCore.h"
 #include "ArcTrain.h"
 #include "ArcTrainCore.h"
+#include "ArcBonbon.h"
+#include "ArcEntremonde.h"
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
 #include "ArcVillageCore.h"
@@ -652,16 +658,18 @@ bool AArcGameMode::StoreRun(bool bTell)
 	const TArray<AArcHero*> All = Heroes();
 	if (All.Num() != 1 || !All[0]->IsSettled()) return false;
 	FArcSavedRun Run;
-	const bool bWest = AArcArena::IsOuest();
-	Run.Floor = bWest ? FMath::Max(1, TrainReturn) : G->Floor;
+	const bool bWest = AArcArena::IsOuest(), bBetween = AArcArena::IsEntremonde();
+	Run.Floor = bWest || bBetween ? FMath::Max(1, TrainReturn) : G->Floor;
 	Run.Seed = G->MapSeed;
+	if (bBetween) Run.Place = AArcEntremonde::Place();
 	if (bWest) Run.Place = FName(ANSI_TO_TCHAR(ArcOuest::Ids[FMath::Clamp(WestQuarter, 0, int32(ArcOuest::Quarters) - 1)]));
-	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() > 0) Run.Quarters.Add(Q);
+	for (const FArcSavedQuarter& Q : WestKept) if (Q.Broken.Num() + Q.Cleared.Num() + Q.Clay.Num() > 0) Run.Quarters.Add(Q);
 	Run.Heard = Heard;
+	if (const UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->StoreTo(Run);
 	All[0]->StoreTo(Run);
 	if (const AArcPlayerState* S = All[0]->GetPlayerState<AArcPlayerState>()) S->StoreTo(Run);
 	const bool bDone = UArcSave::Write(Run);
-	if (bDone) { KeptFloor = Run.Floor; bKeptWest = bWest; }
+	if (bDone) { KeptFloor = Run.Floor; bKeptWest = bWest; bKeptBetween = bBetween; }
 	if (bTell || !bDone) GS()->MulticastFeed(bDone ? TEXT("Partie sauvegardée") : TEXT("La partie n'a pas pu être sauvegardée"), bDone ? FLinearColor(0.6f, 0.85f, 1.f) : FLinearColor(1.f, 0.4f, 0.35f));
 	return true; // écrite ou non, on ne réessaie pas à chaque instant
 }
@@ -684,8 +692,10 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	ClearOuest();
 	WestKept = From ? From->Quarters : TArray<FArcSavedQuarter>();
 	Heard = From ? From->Heard : TArray<FName>();
+	if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(From);
 	bWestDirty = bWestTell = false;
 	const bool bWest = From && UArcOuest::QuarterOf(From->Place) != INDEX_NONE; // un quartier inconnu (jeu plus ancien) : on reprend dans la tour
+	const bool bBetween = From && From->Place == AArcEntremonde::Place(); // le passage recommence aux vagues, dès la prochaine image (Tick)
 	if (From) TrainReturn = From->Floor;
 	ClearTrain();
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It) It->Destroy();
@@ -695,7 +705,7 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	if (G)
 	{
 		// la nouvelle map d'abord : le point de réveil des héros en dépend
-		G->Floor = bWest ? ArcMap::OuestFloor : From ? From->Floor : 1;
+		G->Floor = bWest ? ArcMap::OuestFloor : bBetween ? ArcMap::EntremondeFloor : From ? From->Floor : 1;
 		G->Room = 0;
 		G->OpenGate = -1;
 		G->bPassage = false;
@@ -735,7 +745,8 @@ void AArcGameMode::ResetRun(const FArcSavedRun* From)
 	bSavePending = !From;
 	KeptFloor = From ? From->Floor : 0;
 	bKeptWest = bWest;
-	if (From && G && !bWest) G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
+	bKeptBetween = bBetween;
+	if (From && G && !bWest && !bBetween) G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
 }
 
 void AArcGameMode::Tick(float DeltaSeconds)
@@ -756,6 +767,13 @@ void AArcGameMode::Tick(float DeltaSeconds)
 	if (G->bPassage)
 	{
 		UpdatePassage();
+		return;
+	}
+
+	if (AArcEntremonde::Get(GetWorld())) return; // il conduit tout, de l'aspiration à la chute dans le désert
+	if (AArcArena::IsEntremonde())
+	{
+		StartEntremonde(true);
 		return;
 	}
 
@@ -1049,12 +1067,56 @@ void AArcGameMode::HandleDebug(AArcPlayerController* PC, const FString& Cmd, con
 	{
 		// pour réentendre les textes qu'on vient d'écrire
 		Heard.Reset();
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Restore(nullptr);
 		bWestDirty |= AArcArena::IsOuest();
-		if (G) G->MulticastFeed(TEXT("Dialogues : tout est à réentendre"), FLinearColor::Yellow);
+		if (G) G->MulticastFeed(TEXT("Dialogues et quêtes : tout est à refaire"), FLinearColor::Yellow);
+	}
+	else if (Cmd == TEXT("signal"))
+	{
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(FName(*Arg));
+	}
+	else if (Cmd == TEXT("fabriquer"))
+	{
+		// comme si la table venait de finir cet objet
+		const FName Form(Arg.IsEmpty() ? TEXT("pioche") : *Arg);
+		if (H) H->GetForge()->PutExample(Form);
+		if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Made(Form);
+	}
+	else if (Cmd == TEXT("table") && H)
+	{
+		// de quoi essayer, puis la table ; dans la tour, il faut d'abord aller sur la grande carte
+		if (UArcSac* Sac = UArcSac::Of(H); Sac && AArcArena::IsOuest())
+		{
+			Sac->Grow(ArcPate::BagMost);
+			for (int32 c = 0; c < ArcPate::Colors; ++c) Sac->Add(c, 4);
+		}
+		if (UArcTable* Table = UArcTable::Get(this)) Table->Ask(PC);
 	}
 	else if (Cmd == TEXT("ouest") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("ouest")))
 	{
 		GoToOuest(Cmd == TEXT("ouest") ? FCString::Atoi(*Arg) : 0);
+	}
+	else if (Cmd == TEXT("distillerie"))
+	{
+		GoToOuest(0);
+		if (H && AArcArena::IsOuest() && AArcArena::Plan().Distils.size() > 0)
+		{
+			// devant la porte, avec un peu d'élan
+			const ArcMap::FDistil& D = AArcArena::Plan().Distils[0];
+			const ArcMap::FPt Out = ArcOuest::At(AArcArena::Plan().Houses[D.House], 0.f, -520.f);
+			H->TeleportTo(FVector(Out.X, Out.Y, D.Z + 150.f), FRotator::ZeroRotator);
+			H->ClientResetMove();
+			if (UArcOuest* O = UArcOuest::Get(W)) O->Settle(H->GetActorLocation());
+			StreamOuest(H->GetActorLocation(), true);
+		}
+	}
+	else if (Cmd == TEXT("bonbon"))
+	{
+		if (H) AArcBonbon::Spawn(W, FVector(H->GetActorLocation().X, H->GetActorLocation().Y, H->GetFeetZ()) + H->GetActorForwardVector() * 180.f);
+	}
+	else if (Cmd == TEXT("entremonde"))
+	{
+		StartEntremonde(false);
 	}
 	else if (Cmd == TEXT("train") || (Cmd == TEXT("boss") && Arg.ToLower() == TEXT("train")))
 	{
@@ -1142,7 +1204,7 @@ void AArcGameMode::SpawnTreasure()
 	{
 		if (It->Kind == EArcPickupKind::Chest) It->Destroy();
 	}
-	if (!G->bTreasureFound && !AArcArena::IsTrain() && !AArcArena::IsVillage() && !AArcArena::IsOuest()) // au train, le trésor est dans le coffre-fort
+	if (!G->bTreasureFound && !AArcArena::IsTrain() && !AArcArena::IsVillage() && !AArcArena::IsOuest() && !AArcArena::IsEntremonde()) // au train, le trésor est dans le coffre-fort
 	{
 		AArcPickup::SpawnChest(GetWorld(), AArcArena::TreasureSpot(G->Floor));
 	}
@@ -1217,7 +1279,13 @@ void AArcGameMode::UpdateDescent(float DeltaSeconds)
 	if (Needed > 0 && On >= Needed)
 	{
 		DescendHold += DeltaSeconds;
-		if (DescendHold >= 2.5f) GoToFloor(G->Floor + 1);
+		if (DescendHold >= 2.5f)
+		{
+			// seul, le haut de la tour mène au désert ; à plusieurs, la tour continue
+			DescendHold = 0.f;
+			if (IsSolo() && AArcArena::Theme(G->Floor).Kind == int32(ArcMap::EKind::Sommet)) StartEntremonde(false);
+			else GoToFloor(G->Floor + 1);
+		}
 	}
 	else
 	{
@@ -1275,7 +1343,8 @@ void AArcGameMode::GoToFloor(int32 NewFloor)
 	RefreshOil();
 	SpawnTreasure();
 	bSavePending = true;
-	if (AArcArena::IsTrain() || AArcArena::IsVillage() || AArcArena::IsOuest()) return; // GoToTrain, GoToVillage et GoToOuest annoncent la suite
+	if (NewFloor < ArcMap::TrainFloor) for (AArcHero* H : Heroes()) H->SetSpellsAwake(-1); // dans la tour, il a tous ses sorts
+	if (AArcArena::IsTrain() || AArcArena::IsVillage() || AArcArena::IsOuest() || AArcArena::IsEntremonde()) return; // GoToTrain, GoToVillage et GoToOuest annoncent la suite
 	G->MulticastAnnounce(FString::Printf(TEXT("Étage %d"), G->Floor), AArcArena::FloorName(G->Floor), AArcArena::Theme(G->Floor).Flame);
 	G->MulticastFeed(TEXT("Un coffre est caché quelque part : cherchez le X sur la carte"), FLinearColor(1.f, 0.8f, 0.35f));
 }

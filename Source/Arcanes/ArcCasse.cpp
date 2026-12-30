@@ -1,14 +1,18 @@
 #include "ArcCasse.h"
+#include "ArcArena.h"
 #include "ArcCasseCore.h"
+#include "ArcClay.h"
 #include "ArcElements.h"
 #include "ArcHero.h"
 #include "ArcModel.h"
 #include "ArcMonster.h"
 #include "ArcPassants.h"
+#include "ArcPate.h"
 #include "ArcRelics.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -64,11 +68,39 @@ AArcCasse* AArcCasse::Spawn(UWorld* W, const FVector& Ground, float Yaw, EArcCas
 	return C;
 }
 
+AArcCasse* AArcCasse::SpawnClay(UWorld* W, const FVector& Ground, const TArray<int32>& Balls, bool bBig)
+{
+	if (!W || W->GetNetMode() != NM_Standalone || Balls.Num() == 0) return nullptr;
+	const FTransform T(Ground);
+	AArcCasse* C = W->SpawnActorDeferred<AArcCasse>(StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!C) return nullptr;
+	C->Kind = bBig ? EArcCasse::Gros : EArcCasse::Reste;
+	C->Coins = 0;
+	for (int32 B : Balls) C->Clay.Add(FMath::Clamp(B, 0, int32(ArcPate::Colors) - 1));
+	C->FinishSpawning(T);
+	return C;
+}
+
+void AArcCasse::Mould()
+{
+	const bool bBig = Kind == EArcCasse::Gros;
+	const FVector At = GetActorLocation();
+	const int32 Seed = FMath::Abs(FMath::RoundToInt32(At.X * 0.37f + At.Y * 0.73f)) % 997; // le même à chaque visite
+	TArray<FTransform> Lumps[ArcPate::Colors];
+	for (int32 i = 0; i < ArcPate::LumpsOf(bBig); ++i)
+	{
+		const ArcPate::FLump L = ArcPate::Reste(i, Seed, bBig, Clay.GetData(), Clay.Num());
+		Lumps[L.Color].Add(ArcPate::Place(L));
+	}
+	for (int32 c = 0; c < ArcPate::Colors; ++c) if (Lumps[c].Num() > 0) ArcPate::Show(ArcPate::Group(this, Shake, c, true), Lumps[c]);
+}
+
 void AArcCasse::BeginPlay()
 {
 	Super::BeginPlay();
 	const ArcCasse::FModel& M = ModelOf(Kind);
-	Block->SetBoxExtent(FVector(M.R * 0.92f, M.R * 0.92f, BlockTall * 0.5f));
+	const bool bDoor = IsDoor();
+	Block->SetBoxExtent(FVector(bDoor ? 24.f : M.R * 0.92f, M.R * (bDoor ? 1.4f : 0.92f), BlockTall * 0.5f));
 	Block->SetRelativeLocation(FVector(0, 0, BlockTall * 0.5f));
 	Check = FMath::FRand() * 0.1f; // pas tous à la même image
 	if (bBroken && !HasAuthority() && Since <= 0.f)
@@ -79,7 +111,8 @@ void AArcCasse::BeginPlay()
 		return;
 	}
 	if (GetNetMode() == NM_DedicatedServer) return;
-	Body = UArcModel::Build(this, Shake, ANSI_TO_TCHAR(M.Name), ArcCasse::Scale);
+	if (IsClay()) { Mould(); return; }
+	Body = UArcModel::Build(this, Shake, ANSI_TO_TCHAR(M.Name), M.Size);
 	if (!Body)
 	{
 		// modèles pas encore importés
@@ -158,8 +191,19 @@ AArcCasse* AArcCasse::Nearest(const UWorld* W, const FVector& At, float Range, c
 void AArcCasse::Break(const FVector& Dir)
 {
 	if (!HasAuthority() || bBroken) return;
+	if (Struck + 1 < ModelOf(Kind).Hits)
+	{
+		// une porte tient quelques coups : elle tremble, le bois craque
+		if (StruckAge < ArcCasse::HitGap) return;
+		++Struck;
+		StruckAge = Wobbling = 0.f;
+		if (!ArcSound::Cue(this, TEXT("casse_bois"), GetActorLocation(), 0.6f, 0.75f)) ArcSound::Play(this, EArcSfx::HitHeavy, GetActorLocation(), 0.7f, 0.8f);
+		return;
+	}
+	if (StruckAge < ArcCasse::HitGap) return;
 	Push = Dir.GetSafeNormal2D();
 	bBroken = true;
+	if (IsDoor()) AArcArena::OpenPassage(GetWorld(), AArcArena::PassageAt(GetActorLocation()));
 	SetLifeSpan(ArcCasse::Life + 0.6f); // les invités ont le temps de tout voir
 	ForceNetUpdate();
 	OnRep_Broken();
@@ -177,7 +221,7 @@ void AArcCasse::Pay()
 {
 	if (bPaid) return;
 	bPaid = true;
-	UArcRelicBag::PayAll(GetWorld(), Coins);
+	if (Coins > 0) UArcRelicBag::PayAll(GetWorld(), Coins);
 }
 
 UStaticMeshComponent* AArcCasse::AddBit(const TCHAR* Model, const FLinearColor& Tint)
@@ -204,6 +248,15 @@ void AArcCasse::Shatter()
 	const FVector At = GetActorLocation();
 	Shake->SetVisibility(false, true);
 	if (IsHidden()) return;
+	if (IsClay())
+	{
+		// mou : un bruit plus grave, jamais deux fois le même, quelques miettes, et ses boules
+		ArcSound::Cue(this, TEXT("casse_pot"), At, 0.45f, FMath::FRandRange(0.6f, 0.8f));
+		for (int32 i = 0; i < 5; ++i) Chunks.Add(ArcClay::Add(this, RootComponent, TEXT("miette"), FVector::ZeroVector, FRotator::ZeroRotator, FVector(0.01f), ArcPate::Color(Clay[i % Clay.Num()])));
+		for (int32 B : Clay) AArcPate::Drop(GetWorld(), At + FVector(0, 0, M.H * 0.6f), B, 1, Push);
+		PoseBits();
+		return;
+	}
 	if (!ArcSound::Cue(this, M.bWood ? TEXT("casse_bois") : TEXT("casse_pot"), At)) ArcSound::Play(this, EArcSfx::Hit, At, 0.8f, 0.8f);
 	for (int32 i = 0; i < ArcCasse::Chunks; ++i) Chunks.Add(AddBit(M.bWood ? TEXT("casse_bois") : TEXT("casse_tesson"), FLinearColor(M.Tint[0], M.Tint[1], M.Tint[2])));
 	// chaque héros voit venir ses propres pièces
@@ -235,7 +288,7 @@ void AArcCasse::PoseBits()
 		if (Chunks[i]->IsVisible() != (B.Size > 0.f)) Chunks[i]->SetVisibility(B.Size > 0.f);
 		if (B.Size <= 0.f) continue;
 		Chunks[i]->SetWorldLocationAndRotation(At + FVector(B.P.X, B.P.Y, B.P.Z), FRotator(B.P.Z > 4.5f ? B.Turn : 0.f, B.Turn, 0.f));
-		Chunks[i]->SetWorldScale3D(FVector(B.Size));
+		Chunks[i]->SetWorldScale3D(FVector(B.Size * (IsClay() ? 0.17f : 1.f))); // une miette du kit fait 1 m
 	}
 	for (int32 i = 0; i < Gold.Num(); ++i)
 	{
@@ -271,6 +324,7 @@ void AArcCasse::Tick(float DeltaSeconds)
 
 	const ArcCasse::FModel& M = ModelOf(Kind);
 	const FVector At = GetActorLocation();
+	StruckAge += DeltaSeconds;
 	if (Wobbling < 0.6f)
 	{
 		Wobbling += DeltaSeconds;
@@ -298,6 +352,7 @@ void AArcCasse::Tick(float DeltaSeconds)
 
 	if (!HasAuthority() || (Check -= DeltaSeconds) > 0.f) return;
 	Check = 0.1f;
+	if (IsDoor()) return; // une porte barrée ne cède qu'à un vrai coup
 	// un ennemi qui s'y cogne le brise : personne ne reste coincé derrière
 	for (TActorIterator<AArcMonster> It(GetWorld()); It; ++It)
 	{

@@ -10,7 +10,12 @@
 #   .\Outils\essai_ath.ps1 -Classes fiche1,fiche3,fiche4   la fiche du personnage et l'ecran en plein combat
 #   .\Outils\essai_ath.ps1 -Classes sauvegarde       sauvegarder, tomber, reprendre l'etage, fichier abime (ne touche pas a la partie du joueur)
 #   .\Outils\essai_ath.ps1 -Classes ouest            la grande carte : quartiers qui se chargent et partent, caisses, camps, sauvegarde, reprise
+#   .\Outils\essai_ath.ps1 -Classes distillerie      la porte, les bandits, l'otage et le bonbon magique
 #   .\Outils\essai_ath.ps1 -Classes paroles          parler aux habitants de la grande carte, reprise de la partie
+#   .\Outils\essai_ath.ps1 -Classes entremonde       le passage entre la tour et le desert : scenes, sans armes ni sorts, premiere arme, reprise
+#   .\Outils\essai_ath.ps1 -Classes pate             la pate : restes brises, sac, sac plein, tas qui devient un pont, sauvegarde, reprise
+#   .\Outils\essai_ath.ps1 -Classes quetes           les quetes et le sac : ramasser, vagues, trop tard, journal, reprise de la partie
+#   .\Outils\essai_ath.ps1 -Classes table            fabriquer et payer une arme, les treize formes en main, refondre, premiere arme, sauvegarde, reprise
 #   -Ensemble 2 : deux parties a la fois
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
 param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$Ensemble = 1, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)

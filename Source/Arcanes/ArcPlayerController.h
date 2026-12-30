@@ -1,6 +1,7 @@
 // Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
 // Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
 // le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique, vers la droite ouvre la fiche (C au clavier).
+// Share (le petit bouton à gauche) ou I : le sac à dos, seulement seul ; à plusieurs, Share garde l'écran « Qui joue ? » (J au clavier).
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
 #pragma once
 
@@ -104,8 +105,17 @@ private:
 	void OnGuardStop(const FInputActionValue& V);
 	void OnPadGuardStart(const FInputActionValue& V);
 	void MovePadCard(int32 Step);
-	void OnPadLeft() { IsMyMenuOpen() ? MovePadCard(-1) : TurnPadSheet(-1); }
-	void OnPadRight() { IsMyMenuOpen() ? MovePadCard(1) : TurnPadSheet(1); }
+	/** Le sac à dos. Faux : pas de sac ici. */
+	bool ToggleBag();
+	/** Déplace la sélection du sac. Faux : il n'est pas ouvert. */
+	bool MoveBag(int32 Tabs, int32 Rows);
+	void OnBag();
+	void OnTable();
+	void OnBagUp() { MoveBag(0, -1); }
+	void OnBagDown() { MoveBag(0, 1); }
+	void OnBagLeft() { MoveBag(-1, 0); }
+	void OnPadLeft() { if (MoveBag(-1, 0)) return; IsMyMenuOpen() ? MovePadCard(-1) : TurnPadSheet(-1); }
+	void OnPadRight() { if (MoveBag(1, 0)) return; IsMyMenuOpen() ? MovePadCard(1) : TurnPadSheet(1); }
 	void TurnPadSheet(int32 Step) { NotePad(); TurnSheet(Step); } // en pause, les touches affichées ne changeraient pas toutes seules
 	/** Fiche du personnage : ouvrir, tourner la page, fermer. */
 	void TurnSheet(int32 Step);
@@ -134,7 +144,8 @@ private:
 	void OnSkip();
 	/** Start ou Échap : passe la cinématique, sinon menu pause. */
 	void OnPause();
-	void OnCouch() { if (!InIntro()) Arc_Couch(); }
+	/** Share : le sac quand on est seul ; sinon, comme J, l'écran « Qui joue ? ». */
+	void OnCouch();
 	/** Le HUD qui dessine pour ce joueur : celui du premier joueur quand tout le monde partage l'image. */
 	class AArcHUD* GetSharedHUD() const;
 	bool InIntro() const;

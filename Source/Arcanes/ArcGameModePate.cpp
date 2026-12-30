@@ -21,7 +21,7 @@ void AArcGameMode::NotePate()
 			WestMemory(S.Quarter).Clay.AddUnique(S.Id);
 			bWestDirty = true;
 			// une quête peut l'attendre : « - signal : pate_eglise_2, cimetiere »
-			if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(FName(*FString::Printf(TEXT("pate_%s_%d"), ANSI_TO_TCHAR(S.Quarter), S.Id)));
+			if (UArcQuetes* Quests = UArcQuetes::Get(this)) Quests->Signal(FName(*FString::Printf(TEXT("pate_%s_%d"), ANSI_TO_TCHAR(ArcOuest::Ids[S.Quarter]), S.Id)));
 		}
 		It.RemoveCurrent();
 	}

@@ -29,12 +29,12 @@ namespace
 	bool ReadProgress(const FString& Path, TArray<FName>& Out)
 	{
 		// comme la partie : 4 octets de contrôle, puis la sauvegarde d'Unreal
-		constexpr int32 SumSize = 4;
+		constexpr int32 SumBytes = 4;
 		TArray<uint8> Raw;
-		if (!IFileManager::Get().FileExists(*Path) || !FFileHelper::LoadFileToArray(Raw, *Path) || Raw.Num() <= SumSize) return false;
+		if (!IFileManager::Get().FileExists(*Path) || !FFileHelper::LoadFileToArray(Raw, *Path) || Raw.Num() <= SumBytes) return false;
 		uint32 Sum = 0;
-		FMemory::Memcpy(&Sum, Raw.GetData(), SumSize);
-		const TArray<uint8> Body(Raw.GetData() + SumSize, Raw.Num() - SumSize);
+		FMemory::Memcpy(&Sum, Raw.GetData(), SumBytes);
+		const TArray<uint8> Body(Raw.GetData() + SumBytes, Raw.Num() - SumBytes);
 		if (Sum != FCrc::MemCrc32(Body.GetData(), Body.Num())) return false;
 		const UArcProgres* S = Cast<UArcProgres>(UGameplayStatics::LoadGameFromMemory(Body));
 		if (!S || S->Version < 1) return false;

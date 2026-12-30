@@ -2,7 +2,7 @@
 
 Images en pâte à modeler, PNG transparents. `icones.json` contient la même liste pour le code.
 
-Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boule_feu` ou `python source/portraits.py T_Portrait_mage`. Les huit sorts ajoutés au guerrier et au clerc, leurs cartes et le sort au hasard : `python source/renforts.py bond`.
+Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boule_feu` ou `python source/portraits.py T_Portrait_mage`. Les huit sorts ajoutés au guerrier et au clerc, leurs cartes et le sort au hasard : `python source/renforts.py bond`. Le pistolero : `python source/western.py dynamite`.
 
 ## Effets
 
@@ -72,6 +72,15 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Écho | musicien | - | `sorts/T_Sort_echo.png` |
 | Berceuse | musicien | Asleep | `sorts/T_Sort_berceuse.png` |
 | Boléro | musicien | Push | `sorts/T_Sort_bolero.png` |
+| Revolver | pistolero | - | `sorts/T_Sort_revolver.png` |
+| Tromblon | pistolero | Push | `sorts/T_Sort_tromblon.png` |
+| Deux revolvers | pistolero | - | `sorts/T_Sort_akimbo.png` |
+| Dynamite | pistolero | - | `sorts/T_Sort_dynamite.png` |
+| Vide-barillet | pistolero | - | `sorts/T_Sort_barillet.png` |
+| Lasso | pistolero | Stunned | `sorts/T_Sort_lasso.png` |
+| Coup de recul | pistolero | Push | `sorts/T_Sort_recul.png` |
+| Balle folle | pistolero | - | `sorts/T_Sort_ricochet.png` |
+| Midi pile | pistolero | - | `sorts/T_Sort_midi_pile.png` |
 | Rayon de vie | necromancien | Heal | `sorts/T_Sort_drain.png` |
 | Levée des morts | necromancien | - | `sorts/T_Sort_relever.png` |
 | Lance de sang | necromancien | Bleeding, Heal | `sorts/T_Sort_lance_sang.png` |
@@ -125,6 +134,13 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Écho | `ameliorations/T_Amel_oreille_fine.png`, `ameliorations/T_Amel_double_reponse.png`, `ameliorations/T_Amel_a_toi.png` |
 | Berceuse | `ameliorations/T_Amel_sommeil_plomb.png`, `ameliorations/T_Amel_doux_reves.png`, `ameliorations/T_Amel_cauchemar.png` |
 | Boléro | `ameliorations/T_Amel_reprise.png`, `ameliorations/T_Amel_coup_final.png`, `ameliorations/T_Amel_bolero_ardent.png` |
+| Revolver | `ameliorations/T_Amel_gros_barillet.png`, `ameliorations/T_Amel_triple_canon.png`, `ameliorations/T_Amel_akimbo.png` |
+| Dynamite | `ameliorations/T_Amel_eclats.png`, `ameliorations/T_Amel_collante.png`, `ameliorations/T_Amel_detonateur.png`, `ameliorations/T_Amel_dynamite_ardente.png` |
+| Vide-barillet | `ameliorations/T_Amel_dix_coups.png`, `ameliorations/T_Amel_balles_percantes.png`, `ameliorations/T_Amel_balles_ardentes.png` |
+| Lasso | `ameliorations/T_Amel_grand_lasso.png`, `ameliorations/T_Amel_noeud_serre.png`, `ameliorations/T_Amel_rodeo.png` |
+| Coup de recul | `ameliorations/T_Amel_double_canon.png`, `ameliorations/T_Amel_recul_charge.png`, `ameliorations/T_Amel_tir_au_sol.png` |
+| Balle folle | `ameliorations/T_Amel_billard.png`, `ameliorations/T_Amel_encore_une.png`, `ameliorations/T_Amel_balle_givre.png` |
+| Midi pile | `ameliorations/T_Amel_deuxieme_coup.png`, `ameliorations/T_Amel_pas_de_quartier.png`, `ameliorations/T_Amel_duel.png` |
 | Levée des morts | `ameliorations/T_Amel_legion.png`, `ameliorations/T_Amel_heros_dechu.png`, `ameliorations/T_Amel_archers_os.png` |
 | Lance de sang | `ameliorations/T_Amel_trident_sang.png`, `ameliorations/T_Amel_soif_sans_fin.png`, `ameliorations/T_Amel_lance_os.png` |
 | Mare de sang | `ameliorations/T_Amel_mare_fidele.png`, `ameliorations/T_Amel_geyser_sang.png`, `ameliorations/T_Amel_mare_peste.png` |

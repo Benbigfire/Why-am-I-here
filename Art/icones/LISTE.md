@@ -58,6 +58,7 @@ Refaire une image : `pip install bpy pillow`, puis `python source/icones.py boul
 | Bulles | clerc | Wet, Stunned | `sorts/T_Sort_bulles.png` |
 | Ange gardien | clerc | Heal | `sorts/T_Sort_ange.png` |
 | Arme bénie | clerc | Haste, Heal | `sorts/T_Sort_arme_benie.png` |
+| Vin de messe | clerc | Drunk, Heal | `sorts/T_Sort_vin_messe.png` |
 | Tir | archer | - | `sorts/T_Sort_tir.png` |
 | Flèche de givre | archer | Chilled, Frozen | `sorts/T_Sort_givre.png` |
 | Flèche explosive | archer | Burning | `sorts/T_Sort_explosive.png` |
@@ -114,6 +115,7 @@ Une image par choix d’`ArcUpgrades.cpp`. Refaire : `python source/amelioration
 | Bulles | `ameliorations/T_Amel_nuee_bulles.png`, `ameliorations/T_Amel_bulles_fragiles.png`, `ameliorations/T_Amel_bulles_lumiere.png` |
 | Ange gardien | `ameliorations/T_Amel_ange_jumeau.png`, `ameliorations/T_Amel_bonne_nouvelle.png`, `ameliorations/T_Amel_ange_vengeur.png` |
 | Arme bénie | `ameliorations/T_Amel_lumiere_vive.png`, `ameliorations/T_Amel_ferveur.png`, `ameliorations/T_Amel_arme_orage.png` |
+| Vin de messe | `ameliorations/T_Amel_pas_titubant.png`, `ameliorations/T_Amel_encore_un_verre.png`, `ameliorations/T_Amel_cracheur_feu.png` |
 | Flèche de givre | `ameliorations/T_Amel_salve_givre.png`, `ameliorations/T_Amel_echo_givre.png`, `ameliorations/T_Amel_trait_orage.png` |
 | Flèche explosive | `ameliorations/T_Amel_grappe.png`, `ameliorations/T_Amel_napalm.png`, `ameliorations/T_Amel_aspirante.png` |
 | Flèche d'huile | `ameliorations/T_Amel_trois_nappes.png`, `ameliorations/T_Amel_incendiaire.png`, `ameliorations/T_Amel_venin.png` |

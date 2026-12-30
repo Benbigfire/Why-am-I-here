@@ -320,6 +320,16 @@
    ],
    "fichier": "sorts/T_Sort_arme_benie.png"
   },
+  "vin_messe": {
+   "nom": "Vin de messe",
+   "classe": "clerc",
+   "emplacement": 4,
+   "effets": [
+    "Drunk",
+    "Heal"
+   ],
+   "fichier": "sorts/T_Sort_vin_messe.png"
+  },
   "tir": {
    "nom": "Tir",
    "classe": "archer",
@@ -815,6 +825,18 @@
   "arme_orage": {
    "sort": "arme_benie",
    "fichier": "ameliorations/T_Amel_arme_orage.png"
+  },
+  "pas_titubant": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_pas_titubant.png"
+  },
+  "encore_un_verre": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_encore_un_verre.png"
+  },
+  "cracheur_feu": {
+   "sort": "vin_messe",
+   "fichier": "ameliorations/T_Amel_cracheur_feu.png"
   },
   "salve_givre": {
    "sort": "givre",

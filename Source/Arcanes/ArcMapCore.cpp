@@ -1212,6 +1212,20 @@ namespace ArcMap
 		return Kind == EKind::Train ? Ground.back().Z : RoomZ(RoomAt(X, Y));
 	}
 
+	int FMap::CellarAt(float X, float Y) const
+	{
+		for (size_t k = 0; k < Cellars.size(); ++k) if (ArcOuest::Gap(Houses[size_t(Cellars[k].House)], X, Y) <= 0.f) return int(k);
+		return -1;
+	}
+
+	FPt FMap::Surface(float X, float Y) const
+	{
+		const int K = CellarAt(X, Y);
+		if (K < 0) return { X, Y };
+		const FPt A = Houses[size_t(Cellars[size_t(K)].Top)].Door, B = Houses[size_t(Cellars[size_t(K)].House)].Door;
+		return { X - B.X + A.X, Y - B.Y + A.Y };
+	}
+
 	ECell FMap::At(float X, float Y) const
 	{
 		if (Kind == EKind::Train) return Aboard(X, Y) ? ECell::Sol : ECell::Vide;
@@ -1219,7 +1233,7 @@ namespace ArcMap
 		if (Kind == EKind::Ouest)
 		{
 			for (const FRect& R : Ground) if (X >= R.X0 && X <= R.X1 && Y >= R.Y0 && Y <= R.Y1) return ECell::Sol;
-			return ECell::Vide;
+			return CellarAt(X, Y) >= 0 ? ECell::Sol : ECell::Vide;
 		}
 		const int i = int(std::floor((X + Half) / Cell)), j = int(std::floor((Y + Half) / Cell));
 		return In(i, j) ? Cells[i][j] : ECell::Vide;
@@ -1237,6 +1251,7 @@ namespace ArcMap
 		float Best = OuterGap(X, Y);
 		if (Kind == EKind::Ouest)
 		{
+			if (!ArcOuest::Within(*this, X, Y) && CellarAt(X, Y) < 0) return std::min(-1.f, -ArcOuest::Out(*this, X, Y));
 			// au-delà de ArcOuest::Reach, peu importe le nombre exact : on est loin de tout mur
 			for (short K : Near[ArcOuest::Bucket(X, Y)].Walls) if (Inner[K].Passage < 0 || !Passages[Inner[K].Passage].bOpen) Best = std::min(Best, SegDist({ X, Y }, Inner[K].A, Inner[K].B) - Inner[K].T);
 			return Best;

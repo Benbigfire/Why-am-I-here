@@ -6,6 +6,9 @@
 #include "ArcAbilities.h"
 #include "ArcAthCore.h"
 #include "ArcBossBarCore.h"
+#include "ArcCarteCore.h"
+#include <atomic>
+#include <vector>
 #include "ArcHUD.generated.h"
 
 class AArcHero;
@@ -43,6 +46,11 @@ public:
 	void AddFeed(const FString& Line, const FLinearColor& Color);
 
 	bool bBigMap = false;
+	// la carte : ArcHUDCarte.cpp, et tout ce qu'elle montre : ArcCarteCore.h
+	/** Seul, le jeu est en pause tant qu'elle est ouverte. */
+	void ToggleMap(AArcHero* H);
+	/** Aussi par ce qui ferme une fiche (Échap, B). Faux si elle n'était pas ouverte. */
+	bool CloseMap(AArcHero* H);
 
 	/** Nouvel étage : fondu au noir et carte à redécouvrir. */
 	void OnFloorChanged(int32 NewFloor);
@@ -92,7 +100,7 @@ private:
 	/** Place à l'écran d'un point du monde. Faux s'il est hors de cette vue : écran coupé, il s'afficherait chez le voisin. */
 	bool ToView(const FVector& World, FVector& Out, float HalfWidth = 0.f);
 	bool bSplitView = false;  // écran coupé : cette vue n'est qu'une partie de l'image
-	bool bNarrowView = false; // et elle est en colonne, trop étroite pour tout centrer à côté de la mini-carte
+	bool bNarrowView = false; // et elle est en colonne, trop étroite pour tout centrer à côté du compteur d'ennemis
 	void DrawWorldBars(AArcHero* Me);
 	/** Manette : cercle sous l'ennemi que le héros vise tout seul, ou point visé avec le stick droit. */
 	void DrawAim(AArcHero* H, const FLinearColor& C);
@@ -120,6 +128,7 @@ private:
 	void DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch);
 	/** « Parler » à côté d'un habitant, et sa bulle quand il parle. ArcHUDParole.cpp. */
 	void DrawTalk(const AArcHero* H);
+	void DrawMurmurs(const AArcHero* H);
 	struct FBag
 	{
 		bool bOpen = false;
@@ -201,8 +210,10 @@ private:
 	/** Portrait cerclé à la couleur du joueur. */
 	void DrawFace(const AArcHero* H, float Cx, float Cy, float Size, const FLinearColor& Ring);
 	void DrawChooser(AArcHero* Me, float Top, bool bGroup, const FLinearColor& Tint, const FString& Sub);
-	/** Gobelins restants, sous la mini-carte : ArcHUDCompteur.cpp. */
+	/** Gobelins restants, en haut à droite : ArcHUDCompteur.cpp. */
 	void DrawEnemyCount(const class AArcGameState& G, float Right, float Top);
+	/** Le compteur, à sa place. bSample : pour la régler, même sans ennemi. */
+	void DrawCount(bool bSample);
 
 	// outils : positions en pixels d'écran
 	UTexture2D* Tex(FName Name);
@@ -246,8 +257,15 @@ private:
 	void DrawNameCard(const struct FArcSceneText& T, float Age);
 	/** Entre la tour et le désert : paupières, voile, phrases. Rien d'autre à l'écran. */
 	void DrawEntremonde(const class AArcEntremonde& E);
-	void DrawMap(AArcHero* Me);
-	void DashedLine(const FVector2D& A, const FVector2D& B, const FLinearColor& C, float Thick, float Dash, float Gap);
+	/** Retient ce que le groupe voit, et prépare l'image de la carte à l'avance. */
+	void NoteMap();
+	void DrawBigMap(AArcHero* Me);
+	/** La page de la carte, dans ce rectangle (pour un écran de 1080 de haut). bBare : dans le carnet, sans couverture. */
+	/** Rend la place de la touche Fermer. */
+	FVector2D DrawChart(AArcHero* Me, float X, float Y, float W, float H, bool bBare, const FString& CloseKey);
+	const ArcCarte::FSeen& MapSeen() const;
+	/** L'image du terrain, refaite seulement si quelque chose a changé. */
+	UTexture2D* MapPicture();
 
 	TArray<FFloat> Floats;
 	TArray<FLine> Feed;
@@ -260,9 +278,19 @@ private:
 	float FloorFade = 0.f;
 	float PassageFade = 0.f; // image noire pendant qu'on passe une porte
 
-	// brouillard de la carte : cases déjà vues par le groupe
-	TArray<uint8> Revealed;
-	int32 RevealedFloor = -1;
+	// la carte : ce que le groupe a vu de cet étage (la grande carte, elle, est dans AArcGameMode et dans la sauvegarde)
+	ArcCarte::FSeen TowerSeen;
+	int32 TowerFloor = -1;
+	int32 TowerSeed = 0;
+	struct FMapPaint { ArcCarte::FView View; std::vector<unsigned char> Points; std::atomic<bool> bReady{ false }; };
+	TSharedPtr<FMapPaint> MapJob; // peinte sur un autre fil : cela prend un dixième de seconde
+	TSharedPtr<FMapPaint> MapPaint;
+	uint32 MapWanted = 0;  // ce que montre la dernière image demandée
+	std::vector<unsigned char> MapSeenDrawn; // les cases qui étaient coloriées
+	double MapVeilAt = 0.0, MapCheckAt = 0.0;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> MapTexture;
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UTexture2D>> Textures;
@@ -311,5 +339,6 @@ private:
 	int32 WaveRound = -1;
 	int32 WaveMost = 0;
 	int32 WaveLeft = 0;
+	bool bCountSample = false;
 	double WavePop = 0.0;
 };

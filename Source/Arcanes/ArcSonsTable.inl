@@ -167,6 +167,7 @@
 { TEXT("bonbon_mange"), 6, 0.55f, 2600.f, 0.20f },
 { TEXT("sorcier_libre"), 6, 0.75f, 3400.f, 1.00f },
 { TEXT("verre_brise"), 3, 0.50f, 2800.f, 0.08f },
+{ TEXT("pet"), 4, 0.55f, 2600.f, 0.30f },
 { TEXT("mica_merde_rage"), 4, 0.95f, 4800.f, 0.10f },
 { TEXT("mica_noupila_rage"), 2, 0.95f, 4800.f, 0.10f },
 { TEXT("copie_bla"), 4, 0.80f, 4800.f, 0.10f },

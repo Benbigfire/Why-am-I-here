@@ -9,6 +9,7 @@
 #include "ArcOuestCore.h"
 #include "ArcOuestView.h"
 #include "ArcSoloCore.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,8 @@ static float Walk(FMap& M, FNav& Nav, FPt P, FPt To, float R, int& Moves)
 }
 
 /** Tout le terrain libre pour ce corps est-il d'un seul tenant ? Pas de 25 cm. */
+/** Une cave n'a pas de façade, et n'est reliée à rien : on y descend par une trappe. */
+static bool IsCellar(const FHouse& H) { return !H.Front[0]; }
 static bool Indoor(const FMap& M, float X, float Y) { for (const FHouse& H : M.Houses) if (ArcOuest::Gap(H, X, Y) < 90) return true; return false; }
 static void Linked(const FMap& M, float R)
 {
@@ -54,7 +57,7 @@ static void Linked(const FMap& M, float R)
 	std::vector<char> F(size_t(K) * K);
 	int Total = 0, Seen = 0;
 	auto X = [&](int a) { return -M.Hx + (a + 0.5f) * 25; };
-	for (int a = 0; a < K * K; ++a) Total += F[a] = M.Free(X(a / K), X(a % K), R) && (R < 70 || !Indoor(M, X(a / K), X(a % K))); // un ogre n'entre pas dans les maisons
+	for (int a = 0; a < K * K; ++a) Total += F[a] = M.CellarAt(X(a / K), X(a % K)) < 0 && M.Free(X(a / K), X(a % K), R) && (R < 70 || !Indoor(M, X(a / K), X(a % K))); // un ogre n'entre pas dans les maisons
 	std::vector<int> Q{ int((M.Hero.X + M.Hx) / 25) * K + int((M.Hero.Y + M.Hx) / 25) };
 	F[Q[0]] = 0;
 	while (!Q.empty()) { const int a = Q.back(); Q.pop_back(); ++Seen; for (int d : { -K, K, -1, 1 }) { const int b = a + d; if (b >= 0 && b < K * K && F[b]) { F[b] = 0; Q.push_back(b); } } }
@@ -213,6 +216,14 @@ static void Prison(const FJail& K)
 	printf("]");
 }
 
+/** Ce que AArcTrappe pose dans un bâtiment : le volet fermé, ou ARC_TRAPPE=1 pour le voir levé. */
+static void Trap(const FMap& M, const FCellar& K)
+{
+	const bool bOpen = std::getenv("ARC_TRAPPE") != nullptr; const FHouse& H = M.Houses[K.Top];
+	float U, D; ArcOuest::Local(H, K.Trap.X, K.Trap.Y, U, D); const FPt A = ArcOuest::At(H, U, D + ArcOuest::TrapHalf);
+	printf(",\"mobiles\":[[\"%s\",%.1f,%.1f,%.1f,%.1f]]", bOpen ? "cave_trou" : "cave_volet", A.X, A.Y, H.Z + ArcOuest::TrapUp, H.Yaw);
+}
+
 static void Json(const FMap& M, FPt H, float Fight, int Lens)
 {
 	const ArcCouchFrame::FPoint Me{ H.X, H.Y, M.FloorAt(H.X, H.Y) };
@@ -227,16 +238,45 @@ static void Json(const FMap& M, FPt H, float Fight, int Lens)
 	}
 	const float A = ArcCouchFrame::Rad(Pitch);
 	auto Items = [](const std::vector<FItem>& L) { for (size_t i = 0; i < L.size(); ++i) printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f]", i ? ",\n" : "", L[i].Name, L[i].X, L[i].Y, L[i].Z, L[i].Yaw, L[i].SX, L[i].SY, L[i].SZ); };
-	printf("{\"toujours\":["); Items(M.Items); printf("],\n\"quartiers\":[");
+	printf("{\"rivieres\":["); for (size_t i = 0; i < M.Rivers.size(); ++i) { const FRiver& R = M.Rivers[i]; printf("%s{\"demi\":%.0f,\"z\":%.1f,\"ligne\":[", i ? "," : "", R.Half, R.Z); for (size_t k = 0; k < R.Line.size(); ++k) printf("%s[%.0f,%.0f]", k ? "," : "", R.Line[k].X, R.Line[k].Y); printf("]}"); } printf("],\n");
+	printf("\"toujours\":["); Items(M.Items); printf("],\n\"quartiers\":[");
 	for (size_t q = 0; q < M.Quarters.size(); ++q) { printf("%s{\"nom\":\"%s\",\"dist\":%.0f,\"items\":[", q ? ",\n" : "", M.Quarters[q].Id, ArcOuest::Gap(M.Quarters[q], H.X, H.Y)); Items(M.Quarters[q].Items); printf("]}"); }
 	printf("],\n\"caisses\":["); for (size_t i = 0; i < M.Stashes.size(); ++i) printf("%s[\"%s\",%.0f,%.0f,%.0f,%.2f]", i ? "," : "", ArcCasse::Of(M.Stashes[i].Kind).Name, M.Stashes[i].P.X, M.Stashes[i].P.Y, M.Stashes[i].Yaw, M.Stashes[i].Wide);
 	printf("],\n\"camps\":["); for (size_t i = 0; i < M.Camps.size(); ++i) printf("%s[%.0f,%.0f,%d,%d,%d,%d]", i ? "," : "", M.Camps[i].P.X, M.Camps[i].P.Y, M.Camps[i].Revolvers, M.Camps[i].Rifles, M.Camps[i].Bombers, M.Camps[i].Bones);
 	printf("],\n\"gens\":["); for (size_t i = 0; i < M.Folks.size(); ++i) printf("%s[\"%s\",\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", M.Folks[i].Id, M.Folks[i].Model, M.Folks[i].P.X, M.Folks[i].P.Y, M.Folks[i].Yaw);
+	printf("],\n\"pate\":["); for (size_t i = 0; i < M.Clays.size(); ++i) { const FClay& P = M.Clays[i]; printf("%s[%.0f,%.0f,%d", i ? "," : "", P.P.X, P.P.Y, P.bBig ? 1 : 0); for (int b = 0; b < P.Num; ++b) printf(",%d", P.Balls[b]); printf("]"); }
+	printf("],\n\"armes\":["); for (size_t i = 0; i < M.Relics.size(); ++i) printf("%s[\"%s\",%.0f,%.0f]", i ? "," : "", M.Relics[i].Shape, M.Relics[i].P.X, M.Relics[i].P.Y);
 	printf("],\n\"sols\":["); for (size_t i = 0; i < M.Ground.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Ground[i].X0, M.Ground[i].X1, M.Ground[i].Y0, M.Ground[i].Y1);
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
-	printf("],\n\"maisons\":["); for (size_t i = 0; i < M.Houses.size(); ++i) { const FHouse& B = M.Houses[i]; printf("%s{\"nom\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"yaw\":%.1f,\"front\":\"%s\",\"s\":[%.3f,%.3f,%.3f],\"w\":%.0f,\"d\":%.0f,\"fermee\":%d,\"etat\":%d,\"items\":[", i ? ",\n" : "", B.Id, B.Door.X, B.Door.Y, B.Z, B.Yaw, B.Front, B.SX, B.SY, B.SZ, B.Wide, B.Deep, B.Passage, ArcOuest::Inside(M, B, H.X, H.Y, false) ? 2 : ArcOuest::Covers(B, { H.X, H.Y, Me.Z + 110 }, { F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist }, B.High, 60) ? 1 : 0); Items(B.Items); printf("]"); for (const FDistil& K : M.Distils) if (K.House == int(i)) Machines(M, K); for (const FJail& K : M.Jails) if (K.House == int(i)) Prison(K); printf("}"); }
+	printf("],\n\"maisons\":["); for (size_t i = 0; i < M.Houses.size(); ++i) { const FHouse& B = M.Houses[i]; printf("%s{\"nom\":\"%s\",\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"yaw\":%.1f,\"front\":\"%s\",\"s\":[%.3f,%.3f,%.3f],\"w\":%.0f,\"d\":%.0f,\"fermee\":%d,\"etat\":%d,\"items\":[", i ? ",\n" : "", B.Id, B.Door.X, B.Door.Y, B.Z, B.Yaw, B.Front, B.SX, B.SY, B.SZ, B.Wide, B.Deep, B.Passage, ArcOuest::Inside(M, B, H.X, H.Y, false) ? 2 : ArcOuest::Covers(B, { H.X, H.Y, Me.Z + 110 }, { F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist }, B.High, 60) ? 1 : 0); Items(B.Items); printf("]"); for (const FDistil& K : M.Distils) if (K.House == int(i)) Machines(M, K); for (const FJail& K : M.Jails) if (K.House == int(i)) Prison(K); for (const FCellar& K : M.Cellars) if (K.Top == int(i)) Trap(M, K); printf("}"); }
 	printf("],\n\"angle\":%.1f,\"oeil\":[%.1f,%.1f,%.1f]}\n", Pitch, F.Center.X - std::cos(A) * F.Dist, F.Center.Y, F.Center.Z + std::sin(A) * F.Dist);
+}
+
+/** Pour toits.py : l'œil de la caméra solo par rapport au héros, les bâtiments, et les places libres du dehors (dernier nombre : 1 sur un chemin). */
+static void Roofs(const FMap& M)
+{
+	const ArcCouchFrame::FPoint Me{ 0, 0, 0 };
+	printf("{\"yeux\":[");
+	for (const ArcSolo::FLens& Lens : { ArcSolo::Close, ArcSolo::Wide })
+	{
+		ArcSolo::FView View; ArcCouchFrame::FFrame F{}; float Pitch = 0;
+		for (int k = 0; k < 600; ++k) F = View.Step(Me, 0, 0, nullptr, 0, false, 1.6f, Lens, 1 / 60.f, Pitch);
+		const ArcCouchFrame::FPoint E = EyeOf(F, Pitch);
+		printf("%s[%.1f,%.1f,%.1f,%.2f]", Lens.Calm == ArcSolo::Close.Calm ? "" : ",", E.X, E.Y, E.Z, Pitch);
+	}
+	printf("],\n\"maisons\":["); bool bFirst = true;
+	for (const FHouse& B : M.Houses) if (!IsCellar(B)) { printf("%s[\"%s\",\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,\"%s\"]", bFirst ? "" : ",\n", B.Id, B.Front, B.Door.X, B.Door.Y, B.Z, B.Yaw, B.SX, B.SY, B.SZ, ArcOuest::Ids[B.Quarter]); bFirst = false; }
+	printf("],\n\"places\":["); bFirst = true;
+	for (float X = -M.Hx; X < M.Hx; X += 100) for (float Y = -M.Hx; Y < M.Hx; Y += 100)
+	{
+		if (M.CellarAt(X, Y) >= 0 || !M.Free(X, Y, 45)) continue;
+		float Near = 1e9f; for (const FHouse& B : M.Houses) if (!IsCellar(B)) Near = std::min(Near, ArcOuest::Gap(B, X, Y));
+		if (Near <= 0 || Near > 2200) continue;
+		const int I = int((X - M.ReliefFrom) / M.ReliefStep + 0.5f), J = int((Y - M.ReliefFrom) / M.ReliefStep + 0.5f);
+		printf("%s[%.0f,%.0f,%.0f,%d]", bFirst ? "" : ",", X, Y, M.FloorAt(X, Y), M.Trodden[size_t(I) * M.ReliefN + J] >= 110); bFirst = false;
+	}
+	printf("]}\n");
 }
 
 int main(int C, char** V)
@@ -244,19 +284,22 @@ int main(int C, char** V)
 	const auto T0 = std::chrono::steady_clock::now();
 	FMap M; Generate(M, 1, OuestFloor);
 	const double Planned = Ms(T0);
+	if (C > 1 && !strcmp(V[1], "toits")) { Roofs(M); return 0; }
 	if (C > 3 && !strcmp(V[1], "json")) { for (FPassage& P : M.Passages) P.bOpen = P.Kind == EPassage::Porte && std::hypot((P.A.X + P.B.X) / 2 - atof(V[2]), (P.A.Y + P.B.Y) / 2 - atof(V[3])) < 900; Json(M, { float(atof(V[2])), float(atof(V[3])) }, C > 4 && !strcmp(V[4], "combat") ? 1.f : 0.f, C > 5 ? atoi(V[5]) : -1); return 0; }
 	{
 		FMap Other; Generate(Other, 987, OuestFloor);
 		Check(Other.Posts.size() == M.Posts.size() && Other.Stashes.size() == M.Stashes.size(), "la carte change avec la graine");
 	}
-	Check(KindOf(OuestFloor) == EKind::Ouest && int(M.Quarters.size()) == ArcOuest::Quarters, "neuf quartiers");
+	Check(KindOf(OuestFloor) == EKind::Ouest && int(M.Quarters.size()) == ArcOuest::Quarters, "treize quartiers");
 
+	Check(std::any_of(M.Items.begin(), M.Items.end(), [](const FItem& I) { return !strcmp(I.Name, "desert_ciel"); }), "le ciel et le desert du lointain manquent");
 	// ----- Les bâtiments et les passages -----
 	std::set<std::string> Named;
 	for (size_t i = 0; i < M.Houses.size(); ++i)
 	{
 		const FHouse& H = M.Houses[i];
 		Check(Named.insert(H.Id).second, std::string("deux batiments du meme nom : ") + H.Id);
+		if (IsCellar(H)) continue;
 		Check(H.Yaw >= 90 && H.Yaw <= 270, std::string("porte de dos : ") + H.Id);
 		for (size_t j = 0; j < i; ++j)
 		{
@@ -264,7 +307,7 @@ int main(int C, char** V)
 			for (float U = -0.5f; U <= 0.5f; U += 0.05f) for (float D = 0; D <= 1; D += 0.05f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Least = std::min(Least, ArcOuest::Gap(M.Houses[j], P.X, P.Y)); }
 			Check(Least > 170, std::string(H.Id) + " touche " + M.Houses[j].Id + ", " + std::to_string(int(Least)) + " cm");
 		}
-		for (float U = -0.5f; U <= 0.5f; U += 0.1f) for (float D = 0; D <= 1; D += 0.1f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Check(std::max(std::fabs(P.X), std::fabs(P.Y)) < ArcOuest::Far - 150, std::string(H.Id) + " depasse de la carte"); }
+		for (float U = -0.5f; U <= 0.5f; U += 0.1f) for (float D = 0; D <= 1; D += 0.1f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Check(ArcOuest::Within(M, P.X + 150, P.Y) && ArcOuest::Within(M, P.X - 150, P.Y) && ArcOuest::Within(M, P.X, P.Y + 150) && ArcOuest::Within(M, P.X, P.Y - 150), std::string(H.Id) + " depasse de la carte"); }
 		const FPt In = ArcOuest::At(H, H.DoorU, 120), Out = ArcOuest::At(H, H.DoorU, -170);
 		Check(M.Free(In.X, In.Y, 45) && M.Free(Out.X, Out.Y, 78), std::string("entree encombree : ") + H.Id);
 		Check(M.LineFree(Out, In, 45) == (H.Passage < 0), std::string("porte mal fermee ou bouchee : ") + H.Id);
@@ -290,7 +333,7 @@ int main(int C, char** V)
 		const bool bDoor = ArcCasse::IsDoor(S.Kind);
 		const float R = ArcCasse::Of(S.Kind).R;
 		Check(bDoor || M.Free(S.P.X, S.P.Y, R), "caisse dans un obstacle" + At(S.P));
-		Check(ArcOuest::Gap(M.Quarters[S.Quarter].Box, S.P.X, S.P.Y) <= 0, "caisse hors de son quartier" + At(S.P));
+		{ const FPt On = M.Surface(S.P.X, S.P.Y); Check(ArcOuest::Gap(M.Quarters[S.Quarter].Box, On.X, On.Y) <= 0, "caisse hors de son quartier" + At(S.P)); }
 		for (const FStash& O : M.Stashes) if (&O != &S) Check(std::hypot(O.P.X - S.P.X, O.P.Y - S.P.Y) > R + ArcCasse::Of(O.Kind).R, "deux caisses l'une dans l'autre" + At(S.P));
 	}
 	for (const FCamp& K : M.Camps)
@@ -310,6 +353,31 @@ int main(int C, char** V)
 		const FPt In = ArcOuest::Into(J.Yaw), G{ J.Gate.X - In.X * 110, J.Gate.Y - In.Y * 110 };
 		Check(M.Free(G.X, G.Y, 45), "on ne peut pas se tenir devant la cellule" + At(G));
 		for (const FCaptive& K : J.Captives) { Check(M.Free(K.Out.X, K.Out.Y, 40), std::string("pas de place pour ") + K.Model + " une fois libre" + At(K.Out)); Check(ArcOuest::Gap(M.Houses[J.House], K.P.X, K.P.Y) <= 0, "prisonnier hors du batiment"); }
+	}
+	// ----- Les caves : la trappe est cachée, l'échelle juste dessous, et tout ce qui est en bas s'atteint -----
+	for (const FCellar& K : M.Cellars)
+	{
+		const FHouse &Top = M.Houses[K.Top], &In = M.Houses[K.House]; const std::string Name = In.Id;
+		Check(K.Id > 0 && Crates.insert({ K.Quarter, K.Id }).second, "numero de trappe deja pris : " + Name);
+		for (const FPassage& P : M.Passages) Check(P.Quarter != K.Quarter || P.Id != K.Id, "numero de trappe deja pris par un passage : " + Name);
+		float U, D, U1, D1; ArcOuest::Local(Top, K.Trap.X, K.Trap.Y, U, D); ArcOuest::Local(In, K.Foot.X, K.Foot.Y, U1, D1);
+		Check(std::hypot(U - U1, D - D1) < 1 && Top.Yaw == In.Yaw && Top.Wide == In.Wide && Top.Deep == In.Deep, "l'echelle n'est pas sous la trappe : " + Name);
+		Check(ArcOuest::Gap(Top, K.Trap.X, K.Trap.Y) <= 0 && std::hypot(U - Top.DoorU, D) > 450, "trappe trop pres de la porte : " + Name);
+		const FPt Over = M.Surface(K.Foot.X, K.Foot.Y); Check(std::hypot(Over.X - K.Trap.X, Over.Y - K.Trap.Y) < 1, "la surface n'est pas au-dessus : " + Name);
+		Check(M.Free(K.Up.X, K.Up.Y, 45) && M.Free(K.Down.X, K.Down.Y, 45) && std::hypot(K.Up.X - K.Trap.X, K.Up.Y - K.Trap.Y) > 80, "pas de place a cote de la trappe ou de l'echelle : " + Name);
+		Check(M.Free(K.Trap.X, K.Trap.Y, 30), "un meuble sur la trappe : " + Name);
+		for (const FQuarter& Q : M.Quarters) Check(ArcOuest::Gap(Q, K.Foot.X, K.Foot.Y) > 5000, "cave visible de la ville : " + Name);
+		Check(std::fabs(M.FloorAt(K.Foot.X, K.Foot.Y) - In.Z) < 1 && In.Z == ArcOuest::Base, "sol de la cave : " + Name);
+		// de proche en proche depuis l'échelle, pas de 20 cm
+		std::set<std::pair<int, int>> Seen; std::vector<std::pair<int, int>> Todo{ { 0, 0 } }; Seen.insert({ 0, 0 });
+		const auto Spot = [&](int a, int b) { return FPt{ K.Down.X + a * 20.f, K.Down.Y + b * 20.f }; };
+		while (!Todo.empty()) { const auto [a, b] = Todo.back(); Todo.pop_back(); for (int k = 0; k < 4; ++k) { const std::pair<int, int> N{ a + (k == 0) - (k == 1), b + (k == 2) - (k == 3) }; const FPt P = Spot(N.first, N.second); if (M.Free(P.X, P.Y, 42) && Seen.insert(N).second) { Check(M.CellarAt(P.X, P.Y) >= 0, "on sort de la cave : " + Name); Todo.push_back(N); } } }
+		const auto Reach = [&](FPt P, float Near) { for (const auto& [a, b] : Seen) if (std::hypot(Spot(a, b).X - P.X, Spot(a, b).Y - P.Y) < Near) return true; return false; };
+		int Finds = 0;
+		for (const FClay& P : M.Clays) if (ArcOuest::Gap(In, P.P.X, P.P.Y) <= 0) { ++Finds; Check(Reach(P.P, 90), "pate hors d'atteinte : " + Name); }
+		for (const FStash& P : M.Stashes) if (ArcOuest::Gap(In, P.P.X, P.P.Y) <= 0) { ++Finds; Check(Reach(P.P, 130), "caisse hors d'atteinte : " + Name); }
+		Check(Finds >= 2, "rien a trouver en bas : " + Name);
+		printf("%s : %zu places libres, %d trouvailles, trappe a %.0f, %.0f\n", In.Id, Seen.size(), Finds, U, D);
 	}
 	std::set<std::string> People;
 	for (const FFolk& P : M.Folks)
@@ -394,6 +462,7 @@ int main(int C, char** V)
 	}
 	for (const FHouse& H : M.Houses)
 	{
+		if (IsCellar(H)) continue;
 		const FPt Out = M.Safe(ArcOuest::At(H, H.DoorU + 300, -700), 45), In = M.Safe(ArcOuest::At(H, 0, H.Deep * 0.5f), 45);
 		++Walks; if (Walk(M, Nav, Out, In, 42, Moves) < 0 || Walk(M, Nav, In, Out, 42, Moves) < 0) { ++Stuck; printf("on n'entre pas, ou on ne ressort pas : %s\n", H.Id); }
 	}
@@ -402,6 +471,9 @@ int main(int C, char** V)
 		const int q = k % ArcOuest::Quarters; const FRect& B = M.Quarters[q].Box; const float R = k % 2 ? 42.f : 50.f;
 		const FPt A = M.Safe({ Dice.R(B.X0, B.X1), Dice.R(B.Y0, B.Y1) }, R), Z = M.Safe({ A.X + Dice.R(-3000, 3000), A.Y + Dice.R(-3000, 3000) }, R);
 		
+		// d'une rive à l'autre du ravin loin du pont : la grille des chemins ne va pas jusque-là, et c'est voulu
+		bool bGulf = false; for (int t = 0; t <= 60; ++t) for (const FWall& G : M.Gulfs) bGulf |= ArcOuest::SegDist({ A.X + (Z.X - A.X) * t / 60, A.Y + (Z.Y - A.Y) * t / 60 }, G.A, G.B) < G.T;
+		if (bGulf) continue;
 		++Walks; if (Walk(M, Nav, A, Z, R, Moves) < 0) { ++Stuck; printf("coince rayon %.0f%s ->%s\n", R, At(A).c_str(), At(Z).c_str()); }
 	}
 

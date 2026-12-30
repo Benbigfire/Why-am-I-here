@@ -20,7 +20,7 @@ class ARCANES_API AArcPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
-	/** Referme la fiche de ce joueur. Faux si elle ne l'était pas. */
+	/** Referme la carte, ou la fiche de ce joueur. Faux si rien n'était ouvert. */
 	bool CloseSheet();
 	/** Quitte la conversation en cours. Faux s'il n'y en a pas. */
 	bool StopTalk();

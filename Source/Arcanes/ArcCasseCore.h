@@ -34,11 +34,14 @@ namespace ArcCasse
 	};
 	/** Un reste de pâte (ArcPateCore.h), petit ou gros : il rend ses boules, pas de pièces. 4 est pris par les portes. Savonnerie : la porte de la
 	    distillerie, qui ouvre un passage comme les autres mais tient trois coups. */
-	enum { Reste = 5, Gros = 6, Savonnerie = 7 };
-	constexpr FModel Others[3] = { { "", 44.f, 62.f, false, { 1.f, 1.f, 1.f } }, { "", 62.f, 84.f, false, { 1.f, 1.f, 1.f } }, { "distillerie_porte", 95.f, 255.f, true, { 0.8f, 0.62f, 0.5f }, 1.f, 3 } };
+	/** Eboulis : des rochers qui ferment un passage ; seulement avec une pioche en main, ou une explosion. Filon : de l'or dans la roche ; plusieurs coups, un seul à la pioche. */
+	enum { Reste = 5, Gros = 6, Savonnerie = 7, Eboulis = 8, Filon = 9 };
+	constexpr FModel Others[5] = { { "", 44.f, 62.f, false, { 1.f, 1.f, 1.f } }, { "", 62.f, 84.f, false, { 1.f, 1.f, 1.f } }, { "distillerie_porte", 95.f, 255.f, true, { 0.8f, 0.62f, 0.5f }, 1.f, 3 },
+		{ "mine_eboulis", 125.f, 150.f, false, { 0.62f, 0.4f, 0.3f }, 1.f, 1 }, { "mine_filon", 62.f, 120.f, false, { 0.72f, 0.5f, 0.3f }, 1.f, 3 } };
+	constexpr int FilonCoins = 10;      // dans un filon, pour chaque héros
 	constexpr float HitGap = 0.25f; // deux dégâts plus rapprochés ne font qu'un coup sur ce qui en demande plusieurs
-	inline bool IsDoor(int Kind) { return Kind == Porte || Kind == Savonnerie; }
-	inline const FModel& Of(int Kind) { return Kind >= Reste && Kind <= Savonnerie ? Others[Kind - Reste] : Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }
+	inline bool IsDoor(int Kind) { return Kind == Porte || Kind == Savonnerie || Kind == Eboulis; }
+	inline const FModel& Of(int Kind) { return Kind >= Reste && Kind <= Filon ? Others[Kind - Reste] : Models[Kind < 0 || Kind >= Kinds ? 0 : Kind]; }
 
 	constexpr int DefaultCoins = 2;     // par objet, pour chaque héros
 	constexpr int Chunks = 9;           // morceaux qui volent

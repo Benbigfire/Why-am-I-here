@@ -15,6 +15,16 @@ namespace ArcJeu
 	inline float AliveMul = 1.f;           // ennemis debout en même temps
 	inline float FoeLife = 1.f, FoeDamage = 1.f; // ennemis ordinaires et champions
 
+	// Les bandits de l'Ouest (village et grande carte), en plus de ce qui précède ; ceux du train n'en dépendent pas
+	inline float WestLife = 1.35f, WestDamage = 0.85f;
+	inline float WestAim = 0.5f;           // 0 : ils tirent presque là où l'on est, comme au train ; 1 : là où l'on sera si l'on court tout droit
+	/** De combien de secondes un bandit devance celui qu'il vise. */
+	inline float Lead(float Dist, float BulletSpeed, float Aim)
+	{
+		constexpr float Least = 0.12f;
+		return Least + std::max(0.f, Dist / std::max(1.f, BulletSpeed) - Least) * std::clamp(Aim, 0.f, 1.f);
+	}
+
 	// ----- Héros et récompenses -----
 	inline float HeroLife = 1.f, HeroDamage = 1.f;
 	inline float SpellCooldown = 1.f;      // attente entre deux sorts ; l'attaque de base n'est pas concernée

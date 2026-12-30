@@ -258,7 +258,7 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	}
 	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::Interface)
 	{
-		Paragraph(TEXT("Déplace, agrandis ou réduis la barre du boss, la carte, tes sorts et le reste de l'écran."), X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+		Paragraph(TEXT("Déplace, agrandis ou réduis la barre du boss, tes sorts et le reste de l'écran."), X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
 	}
 	if (Menu.GetPage() == EArcMenuPage::Options && Items.IsValidIndex(Menu.GetSelected()) && Items[Menu.GetSelected()].Action == EArcMenuAction::PadButtons)
 	{

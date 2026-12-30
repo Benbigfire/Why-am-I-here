@@ -382,6 +382,7 @@ studio('hoquet', 4, .5, 2600, .3)
 studio('bonbon_mange', 3, .55, 2600, .2)
 studio('sorcier_libre', 3, .75, 3400, 1)
 studio('verre_brise', 1, .5, 2800, .08)
+S['pet'] = (4, .55, 2600, .3, lambda i, r: prout(i + 3, (1., 1.35, .8, 1.6)[i], (.45, .25, .8, .6)[i]))      # calculé, en attendant celui de Benjamin
 # les mêmes voix, transformées : Micacaël furieux, et l'autoportrait, creux et faux
 @boss('mica_merde_rage', 4, .95)
 def _(i, r): x = ton(lit(f'studio_mica_merde_{4 - i}'), .84); return halo(mix((sature(x, 3), 1), (ton(x, .75), .35), (ton(lit(f'roar-{4 + i % 2}'), .9), .3)), .35, 1.5)

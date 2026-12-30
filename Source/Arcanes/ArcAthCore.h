@@ -79,7 +79,7 @@ namespace ArcAth
 			return { Cx - 228 * K, High - PanelH * K, Cx + 228 * K, High };
 		}
 		case Boss: return { M - 325, High - BossTop, M + 325, High - 194 };
-		case Carte: return { W - 196, 8, W - 6, 284 };
+		case Carte: return { W - 196, 8, W - 6, 104 }; // les ennemis restants ; la carte elle-même s'ouvre en grand (ArcHUDCarte.cpp)
 		case Etage: return { M - 215, 5, M + 215, 46 };
 		case Annonce: return { M - 300, 158, M + 300, 236 };
 		default: { const float Y = Sc.bCouch ? 56.f : 326.f; return { 34, Y, 34 + FeedW, Y + 84 }; }

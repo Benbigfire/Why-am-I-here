@@ -3,6 +3,8 @@
 #include "ArcCasseCore.h"
 #include "ArcClay.h"
 #include "ArcElements.h"
+#include "ArcForge.h"
+#include "ArcGameState.h"
 #include "ArcHero.h"
 #include "ArcModel.h"
 #include "ArcMonster.h"
@@ -100,7 +102,7 @@ void AArcCasse::BeginPlay()
 	Super::BeginPlay();
 	const ArcCasse::FModel& M = ModelOf(Kind);
 	const bool bDoor = IsDoor();
-	Block->SetBoxExtent(FVector(bDoor ? 24.f : M.R * 0.92f, M.R * (bDoor ? 1.4f : 0.92f), BlockTall * 0.5f));
+	Block->SetBoxExtent(FVector(Kind == EArcCasse::Eboulis ? 50.f : bDoor ? 24.f : M.R * 0.92f, M.R * (bDoor ? 1.4f : 0.92f), BlockTall * 0.5f));
 	Block->SetRelativeLocation(FVector(0, 0, BlockTall * 0.5f));
 	Check = FMath::FRand() * 0.1f; // pas tous à la même image
 	if (bBroken && !HasAuthority() && Since <= 0.f)
@@ -153,6 +155,26 @@ int32 AArcCasse::Smash(const UWorld* W, const FVector& At, float Radius, const F
 	return N;
 }
 
+bool AArcCasse::bBlasting = false;
+
+int32 AArcCasse::Blast(const UWorld* W, const FVector& At, float Radius)
+{
+	TGuardValue<bool> Guard(bBlasting, true);
+	return Smash(W, At, Radius);
+}
+
+bool AArcCasse::IsMined() const
+{
+	for (TActorIterator<AArcHero> It(GetWorld()); It; ++It)
+	{
+		const UArcForge* Forge = It->IsDead() || FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) > 420.f ? nullptr : It->GetForge();
+		if (Forge && Forge->IsWorn() && Forge->InHand() != INDEX_NONE && Forge->Get(Forge->InHand()).Form == TEXT("pioche")) return true;
+	}
+	return false;
+}
+
+bool AArcCasse::Yields() const { return Kind != EArcCasse::Eboulis || bBlasting || IsMined(); }
+
 int32 AArcCasse::SmashLine(const UWorld* W, const FVector& From, const FVector& To, float Radius)
 {
 	if (!W || W->GetNetMode() == NM_Client) return 0;
@@ -191,13 +213,23 @@ AArcCasse* AArcCasse::Nearest(const UWorld* W, const FVector& At, float Range, c
 void AArcCasse::Break(const FVector& Dir)
 {
 	if (!HasAuthority() || bBroken) return;
-	if (Struck + 1 < ModelOf(Kind).Hits)
+	if (!Yields())
+	{
+		// il ne bouge pas, et dit pourquoi
+		if (StruckAge < ArcCasse::HitGap) return;
+		StruckAge = Wobbling = 0.f;
+		ArcSound::Play(this, EArcSfx::HitHeavy, GetActorLocation(), 0.6f, 1.3f);
+		const float Now = GetWorld()->GetTimeSeconds();
+		if (AArcGameState* G = Now - ToldAt > 4.f ? GetWorld()->GetGameState<AArcGameState>() : nullptr) { ToldAt = Now; G->MulticastText(GetActorLocation() + FVector(0, 0, 210.f), TEXT("Il faudrait une pioche, ou de la dynamite"), FLinearColor(1.f, 0.8f, 0.45f), false); }
+		return;
+	}
+	if (Struck + 1 < ModelOf(Kind).Hits && !(Kind == EArcCasse::Filon && (bBlasting || IsMined())))
 	{
 		// une porte tient quelques coups : elle tremble, le bois craque
 		if (StruckAge < ArcCasse::HitGap) return;
 		++Struck;
 		StruckAge = Wobbling = 0.f;
-		if (!ArcSound::Cue(this, TEXT("casse_bois"), GetActorLocation(), 0.6f, 0.75f)) ArcSound::Play(this, EArcSfx::HitHeavy, GetActorLocation(), 0.7f, 0.8f);
+		if (!ArcSound::Cue(this, ModelOf(Kind).bWood ? TEXT("casse_bois") : TEXT("casse_pot"), GetActorLocation(), 0.6f, 0.75f)) ArcSound::Play(this, EArcSfx::HitHeavy, GetActorLocation(), 0.7f, 0.8f);
 		return;
 	}
 	if (StruckAge < ArcCasse::HitGap) return;

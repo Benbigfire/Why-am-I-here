@@ -87,17 +87,23 @@ namespace ArcEntremonde
 	constexpr int TunnelAround = 84, TunnelAlong = 150;
 	/** La paroi, en cm. U : tour, de 0 à 1 ; V : du dos de la caméra au fond, de 0 à 1. Les bandes de couleur sont dans Art/source/entre_spirale.hlsl. */
 	inline float TunnelDeep(float V) { return std::pow(V, 1.5f) * 95 - 6; }	// en mètres
+	/** Le milieu du tunnel à D mètres : presque droit, pour que le fond reste au milieu de l'écran. En cm, par rapport à TunnelZ. */
+	inline FVec TunnelAxis(float D)
+	{
+		const float K = Sat(D / 20);
+		return { D * 100, 90 * std::sin(D * 0.045f) * K, 60 * std::sin(D * 0.06f) * K };
+	}
 	inline FVec TunnelWall(float U, float V)
 	{
-		const float A = 2 * Pi * U, D = TunnelDeep(V), R = 6.8f + 0.8f * std::sin(D * 0.22f + A), K = Sat(D / 20);
-		return FVec{ D, R * std::cos(A) + 3.2f * std::sin(D * 0.045f) * K, R * std::sin(A) + 2 * std::sin(D * 0.06f) * K } * 100;
+		const float A = 2 * Pi * U, D = TunnelDeep(V), R = 680 + 80 * std::sin(D * 0.22f + A);
+		return TunnelAxis(D) + FVec{ 0, R * std::cos(A), R * std::sin(A) };
 	}
 	/** Au bout, la nuit : une boule d'étoiles qui vient à lui et finit par tout remplir. */
 	constexpr float NightR = 900;
 	inline FVec NightBall(float T)
 	{
 		const float W = Smooth(6.5f, 12, T), K = W * W;
-		return { Mix(6600, 480, K), Mix(240, 0, K), TunnelZ + Mix(160, 0, K) };
+		return TunnelAxis(Mix(66, 4.8f, K)) + FVec{ 0, 0, TunnelZ };
 	}
 	constexpr int NightStars = 26;
 	inline FVec NightStar(int I)
@@ -179,6 +185,12 @@ namespace ArcEntremonde
 	}
 
 	// ------------------------------------------------------------------ le héros
+	/** Le milieu du trou dans le ciel de la tour, par rapport à son point au sol : c'est là qu'il est aspiré. */
+	constexpr FVec MouthPlace = { 2500, -900, 3700 };
+	/** Il est tourné vers la caméra (son +Z, qui s'enfonce, va dans ce sens) : on voit jusqu'au fond, et c'est au milieu des cercles qu'il disparaît. */
+	constexpr FVec MouthAxis = { 0.601f, -0.214f, 0.770f };
+	/** Où en est l'aspiration, de 0 (au sol) à 1 (dans le trou) : elle part doucement et accélère. */
+	inline float Pull(float T) { const float K = Smooth(1.6f, 5.7f, T); return K * K; }
 	/** Place et angles du héros par rapport à son point au sol, pendant les moments qui se regardent. */
 	struct FBodyPose { FVec Off; float Yaw = 0, Pitch = 0, Roll = 0, Lying = 0; };
 	inline FBodyPose Body(EStep S, float T)
@@ -188,15 +200,15 @@ namespace ArcEntremonde
 		{
 		case EStep::Aspire:
 		{
-			const float K = Smooth(1.7f, 6.2f, T);
-			P.Off = { 0, 0, 1500 * K * K + 14 * std::sin(T * 3) * Smooth(0.6f, 1.6f, T) * (1 - K) };
+			const float K = Smooth(1.6f, 5.7f, T);
+			P.Off = MouthPlace * Pull(T) + FVec{ 0, 0, 14 * std::sin(T * 3) * Smooth(0.6f, 1.6f, T) * (1 - K) };
 			P.Yaw = 500 * K * K; P.Roll = 24 * std::sin(T * 1.7f) * K; P.Pitch = -30 * K;
 			break;
 		}
-		case EStep::Waves: // en apesanteur, il dérive vers la nuit
+		case EStep::Waves: // en apesanteur, aspiré vers le milieu du tube : il s'éloigne, de plus en plus petit, en tournant autour de l'axe, puis la nuit l'avale
 		{
-			const float W = Smooth(6.5f, 12, T);
-			P.Off = { 150 + 160 * W * W, -30 + 35 * Sway(T, 9), TunnelZ - 165 + 22 * Sway(T, 6, 1) };
+			const float X = 150 + 2400 * std::pow(T / 12, 2.1f), In = 1 - Smooth(0, 8.5f, T), A = -Pi / 2 - 0.22f * T, R = 165 * In + 12;
+			P.Off = TunnelAxis(X / 100) + FVec{ 0, R * std::cos(A), TunnelZ - 60 + R * std::sin(A) + 10 * Sway(T, 6, 1) * In };
 			P.Yaw = 200 + 14 * Sway(T, 11); P.Pitch = -38 + 9 * Sway(T, 8); P.Roll = 28 + 8 * T;
 			break;
 		}
@@ -257,14 +269,17 @@ namespace ArcEntremonde
 		case EStep::Aspire: // au ras du sol, puis la tête en l'air : on ne voit que le héros et le ciel qui s'ouvre
 		{
 			const float K = Smooth(0.2f, 2.4f, T);
-			V.Eye = Mix(FVec{ -760, 0, 620 }, FVec{ -330, -150, 70 }, K);
-			V.Look = Mix(FVec{ 0, 0, 90 }, FVec{ 0, 0, Mix(175, 300, Smooth(3.2f, 5, T)) } + Hero * 0.85f, K);
+			V.Eye = Mix(FVec{ -760, 0, 620 }, FVec{ -330, 110, 70 }, K);
+			V.Look = Mix(FVec{ 0, 0, 90 }, FVec{ 0, 0, 175 } + Hero, K);
+			// du héros au milieu du trou, par la direction : ils finissent l'un sur l'autre
+			const auto Toward = [&V](FVec P) { const FVec D = P + V.Eye * -1; return D * (1000 / std::sqrt(D.X * D.X + D.Y * D.Y + D.Z * D.Z)); };
+			V.Look = V.Eye + Mix(Toward(V.Look), Toward(MouthPlace), 0.75f * Smooth(2.2f, 4.6f, T));
 			V.Fov = Mix(55, 82, K); V.Roll = 16 * Q * Smooth(2.4f, 6, T); V.Blur = 0.5f * Q * Smooth(3, 6, T);
 			break;
 		}
 		case EStep::Waves: // dans l'axe : tout tourne lentement autour de lui
-			V.Eye = { -350, 0, TunnelZ + 40 };
-			V.Look = { 1000, 20, TunnelZ - 10 };
+			V.Eye = { -350, 0, TunnelZ };
+			V.Look = { 1000, 0, TunnelZ };
 			V.Fov = 104; V.Roll = Q * (-10 + 5 * Sway(T, 14));
 			break;
 		case EStep::Drift: // de haut : la rivière coule sous lui
@@ -325,7 +340,7 @@ namespace ArcEntremonde
 	inline FMouth Mouth(EStep S, float T)
 	{
 		FMouth M;
-		if (S == EStep::Aspire) { const float K = Smooth(0.4f, 2.8f, T); M = { T > 0.4f, { 2500, -900, Mix(5600, 3700, K) }, 1.8f, T * 14 }; }
+		if (S == EStep::Aspire) { const float K = Smooth(0.4f, 2.8f, T); M = { T > 0.4f, { MouthPlace.X, MouthPlace.Y, Mix(5600, MouthPlace.Z, K) }, 1.8f, T * 14 }; }
 		return M;
 	}
 
@@ -368,23 +383,23 @@ namespace ArcEntremonde
 	// ------------------------------------------------------------------ boules de pâte
 	struct FBall { FVec P; float R = 0; int Color = 0; };
 	constexpr int Spiral = 34;
-	/** Pâte aspirée en spirale autour du héros, vers le haut. */
-	inline FBall Sucked(int I, float T, float Top, FVec Eye)
+	/** Pâte aspirée en spirale autour du héros, vers le trou. */
+	inline FBall Sucked(int I, float T, FVec Eye)
 	{
 		const float Start = 0.5f + Rnd(I) * 2.6f, K = (T - Start) / 2.4f;
 		if (K <= 0 || K >= 1) return {};
 		const float A = I * 2.4f + K * 9, D = Mix(620, 90, std::sqrt(K)) * (0.7f + 0.6f * Rnd(I + 50));
-		const FVec P = { std::cos(A) * D, std::sin(A) * D, 20 + Top * K * K };
+		const FVec P = MouthPlace * (K * K) + FVec{ std::cos(A) * D, std::sin(A) * D, 20 };
 		const float Near = std::hypot(P.X - Eye.X, P.Y - Eye.Y, P.Z - Eye.Z); // devant l'objectif, une boule cacherait le héros
 		return { P, (16 + 20 * Rnd(I + 90)) * Smooth(0, 0.1f, K) * Smooth(230, 520, Near), I };
 	}
 
-	/** Dans la spirale : des morceaux de pâte dérivent avec lui. */
+	/** Dans la spirale : des morceaux de pâte sont aspirés avec lui. */
 	constexpr int Lumps = 48;
 	inline FBall Lump(int I, float T)
 	{
-		const float A = Rnd(I) * 6.3f + 0.16f * T, D = 180 + 340 * Rnd(I + 60), X = std::fmod(3400 * std::pow(Rnd(I + 120), 1.2f) + 90 * T, 3400.f);
-		return { { 250 + X, std::cos(A) * D, TunnelZ + std::sin(A) * D }, (10 + 30 * Rnd(I + 180)) * Smooth(0, 200, X) * (1 - Smooth(3100, 3400, X)), I };
+		const float A = Rnd(I) * 6.3f + 0.16f * T, X = std::fmod(3400 * std::pow(Rnd(I + 120), 1.2f) + 150 * T, 3400.f), D = (180 + 340 * Rnd(I + 60)) * (1 - 0.7f * X / 3400); // elle aussi va vers le milieu
+		return { TunnelAxis(2.5f + X / 100) + FVec{ 0, std::cos(A) * D, TunnelZ + std::sin(A) * D }, (10 + 30 * Rnd(I + 180)) * Smooth(0, 200, X) * (1 - Smooth(3100, 3400, X)), I };
 	}
 	/** Au-dessus de la rivière : des bulles de lumière montent. */
 	inline FBall Bubble(int I, float T)

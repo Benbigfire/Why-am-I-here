@@ -108,8 +108,7 @@ void AArcGameMode::GoToVillage()
 	DoorEnd = 0.0;
 	NextPhase = Arc::Now(this) + 8.0;
 	G->PhaseEnd = NextPhase;
-	const ArcMap::FMap& M = AArcArena::Plan();
-	Vault = AArcCoffreFort::Spawn(W, FVector(M.Vault.P.X, M.Vault.P.Y, 0.f), M.Vault.Yaw);
+	Vault = AArcCoffreFort::SpawnBank(W);
 	FillVillage();
 	ArriveAt = Arc::Now(this) + 0.7; // le temps que l'image arrive
 	G->VillageFlee = 0.0;
@@ -373,7 +372,7 @@ void AArcGameMode::StartVillageFight()
 	case Saloon: Title = TEXT("Bagarre au saloon !"); Sub = TEXT("Les armes restent à l'entrée : tout le monde aux poings"); break;
 	case Sheriff: Sub = TEXT("Les bandits ont pris sa place"); break;
 	case Coffins: Sub = TEXT("Les clients ne sont pas tout à fait morts"); break;
-	case Bank: Title = TEXT("Un hold-up !"); Sub = TEXT("Renvoyez leur dynamite sur le coffre-fort"); break;
+	case Bank: Title = TEXT("Un hold-up !"); Sub = TEXT("Renvoyez leur dynamite sur la grande porte ronde"); break;
 	default: Title = bLast ? TEXT("Ils vous attendaient") : TEXT("Embuscade !"); Sub = bLast ? TEXT("Dégagez le quai avant d'embarquer") : TEXT("Des bandits sortent des ruelles"); break;
 	}
 	G->MulticastAnnounce(Title, Sub, FLinearColor(1.f, 0.62f, 0.35f));
@@ -388,7 +387,7 @@ int32 AArcGameMode::UpdateBank(float DeltaSeconds)
 		if (!G->bTreasureFound)
 		{
 			G->bTreasureFound = true;
-			G->MulticastAnnounce(TEXT("Le coffre est ouvert !"), TEXT("Plus que les bandits"), FLinearColor(1.f, 0.85f, 0.3f));
+			G->MulticastAnnounce(TEXT("La chambre forte est ouverte !"), TEXT("Plus que les bandits"), FLinearColor(1.f, 0.85f, 0.3f));
 		}
 		return 0;
 	}
@@ -443,7 +442,7 @@ void AArcGameMode::EndVillageFight()
 	G->MulticastPillar(DoorSpot(G->Room, true), 90.f, VillageGold);
 	const bool bAll = (G->VillageDone & Needed) == Needed;
 	G->MulticastAnnounce(G->Room == Saloon ? TEXT("Dernier debout au saloon") : G->Room == Sheriff ? TEXT("Le poste est repris") : G->Room == Bank ? TEXT("Le hold-up est fini") : TEXT("Cette fois, ils se reposent"),
-		G->Room == Sheriff ? TEXT("Ouvrez les cellules pour libérer les prisonniers") : bAll && G->VillageStep == StepFree ? TEXT("On entend le train au loin : ressortez par la porte") : TEXT("Ramassez le butin, puis ressortez par la porte"), VillageGold);
+		G->Room == Sheriff ? TEXT("Ouvrez les cellules pour libérer les prisonniers") : G->Room == Bank ? (bAll && G->VillageStep == StepFree ? TEXT("Videz la chambre forte : on entend déjà le train au loin") : TEXT("Les coffres vous attendent dans la chambre forte")) : bAll && G->VillageStep == StepFree ? TEXT("On entend le train au loin : ressortez par la porte") : TEXT("Ramassez le butin, puis ressortez par la porte"), VillageGold);
 }
 
 bool AArcGameMode::StartVillageScene()
@@ -597,6 +596,7 @@ void AArcGameMode::SkipVillage()
 	if (G->Phase == EArcPhase::Fight)
 	{
 		Queue.Reset();
+		if (G->Room == Bank && Vault) Vault->OpenNow();
 		EndVillageFight();
 		return;
 	}

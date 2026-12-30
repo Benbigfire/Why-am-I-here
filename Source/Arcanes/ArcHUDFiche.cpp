@@ -1,5 +1,5 @@
 // La fiche du personnage : ce que font ses sorts, ses améliorations, ses reliques, ses stats. Croix droite à la manette,
-// C ou flèche droite au clavier. Le jeu est en pause tant qu'on lit, comme pour un choix de niveau. Seul à l'écran : tout d'un coup, à la place de la mini-carte. Sur le canapé : une petite
+// C ou flèche droite au clavier. Le jeu est en pause tant qu'on lit, comme pour un choix de niveau. Seul à l'écran : tout d'un coup, à la place du compteur d'ennemis. Sur le canapé : une petite
 // fiche par joueur au-dessus de son panneau, une page par sort ; le jeu reprend quand tout le monde a refermé la sienne.
 // Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"

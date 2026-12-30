@@ -81,7 +81,7 @@ namespace ArcMap
 
 	// ----- La grande carte (ArcOuestCore.h) -----
 	/** Un quartier : son terrain, les passages dessinés avec lui, et ce qu'on y voit, qui ne se charge que près du héros. In : où l'on y arrive. */
-	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; };
+	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : les passants visibles autour du héros (ArcPassantCore.h), 8 au plus
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */

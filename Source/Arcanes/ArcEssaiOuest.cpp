@@ -10,6 +10,7 @@
 #include "ArcMonster.h"
 #include "ArcOuest.h"
 #include "ArcOuestCore.h"
+#include "ArcPassants.h"
 #include "ArcPlayerController.h"
 #include "ArcSave.h"
 #include "Camera/PlayerCameraManager.h"
@@ -85,10 +86,18 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		Next(0.5);
 		break;
 	case 3:
+	{
+		// les passants : du monde dans la rue, et un coup en envoie un rouler
+		const UArcPassants* P = UArcPassants::Get(W);
+		const ArcPassant::FWalker* One = P ? P->Any() : nullptr;
+		Check(P && P->Num() >= 3 && One, TEXT("des passants autour du heros"));
+		Check(One && UArcPassants::Strike(W, FVector(One->X, One->Y, One->Z + 60.f), 20.f) >= 1, TEXT("un coup touche un passant"));
+		Check(One && One->Mood == ArcPassant::EMood::Fly, TEXT("il s'envole"));
 		GM->HandleDebug(PC, TEXT("camera"), TEXT("0"), FVector::ZeroVector);
-		Next(1.5);
+		Next(3.5);
 		break;
 	case 4:
+		Check(UArcPassants::Get(W) && UArcPassants::Get(W)->Any() && UArcPassants::Get(W)->Any()->OnFeet(), TEXT("le passant s'est releve"));
 		Check(Seen() && High() > 1100.f, TEXT("l'ancienne camera est toujours la"));
 		Photo(TEXT("1_ancienne_camera"));
 		Next(0.5);

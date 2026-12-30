@@ -476,7 +476,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Le Peintre"), TEXT("Étage 4"), TEXT("boss"), TEXT("peintre"));
 		Add(TEXT("Vorgath"), TEXT("Étage 5"), TEXT("boss"), TEXT("dragon"));
 		Items.Add({ A::Bosses, TEXT("Régler les boss") });
-		Add(TEXT("Réentendre les dialogues"), FString(), TEXT("oublier"), TEXT(""));
+		Add(TEXT("Refaire dialogues et quêtes"), FString(), TEXT("oublier"), TEXT(""));
 		Add(TEXT("Tempête de sable"), UArcTempete::DebugNext(PC ? PC->GetWorld() : nullptr), TEXT("tempete"), TEXT(""));
 
 		Add(TEXT("Stuff au hasard"), TEXT("Niveau 10"), TEXT("stuff"), TEXT("10"));
@@ -486,7 +486,7 @@ void UArcMenu::Rebuild()
 		Add(TEXT("Invincible"), H && H->bGodMode ? TEXT("Oui") : TEXT("Non"), TEXT("dieu"), TEXT("tous"));
 		Add(TEXT("Magasin"), TEXT("+1000 pièces"), TEXT("magasin"), TEXT(""));
 		Add(TEXT("Caméra solo"), FArcRoomView::SoloName(), TEXT("camera"), TEXT("")); // sur la grande carte
-		Items.Add({ A::Title, FString() }); // place vide
+		Add(TEXT("Fabriquer une pioche"), TEXT("Pour les quêtes"), TEXT("fabriquer"), TEXT("pioche"));
 
 		Add(TEXT("Salle suivante"), FString(), TEXT("manche"), TEXT(""));
 		Add(TEXT("Étage suivant"), FString(), TEXT("etage"), TEXT(""));

@@ -25,6 +25,19 @@ struct FArcSavedQuarter
 	UPROPERTY() TArray<int32> Clay;    // restes de pâte brisés (ArcPateCore.h)
 };
 
+/** Où en est une quête (ArcQueteCore.h, FState). */
+USTRUCT()
+struct FArcSavedQuest
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName Id;
+	UPROPERTY() int32 Stage = 0;
+	UPROPERTY() int32 Way = 0;
+	UPROPERTY() bool bTold = false;
+	UPROPERTY() TArray<FName> Dead; // groupes battus, « étape.solution »
+};
+
 USTRUCT()
 struct FArcSavedRun
 {
@@ -67,6 +80,13 @@ struct FArcSavedRun
 	// ----- Les dialogues -----
 	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */
 	UPROPERTY() TArray<FName> Heard;
+
+	// ----- Les quêtes (Content/Arc/Textes/quetes.txt) -----
+	UPROPERTY() TArray<FArcSavedQuest> Quests;
+	/** Celle que la flèche suit. */
+	UPROPERTY() FName Followed;
+	/** Ce que le jeu a signalé aux quêtes (UArcQuetes::Signal), même avant qu'on les ait. */
+	UPROPERTY() TArray<FName> Signals;
 };
 
 UCLASS()

@@ -202,8 +202,16 @@ def ecume():
     for x,y,l,a,w in((-.16,.1,.36,12,.035),(.2,-.16,.26,-8,.028),(.1,.27,.17,30,.022)):
         c,s=math.cos(math.radians(a)),math.sin(math.radians(a)); tube([(x+(u*l)*c-(.09*(1-4*u*u))*s,y+(u*l)*s+(.09*(1-4*u*u))*c,.03) for u in(-.5,-.25,0,.25,.5)],[.004,w*.8,w,w*.8,.004],m,r.body,res=3,scale=(1,1,.8))
     return r
+# ----------------------------------------------------------------- objets des quêtes
+def quete_pioche():
+    """la pioche du mineur, posée debout sur son manche ; couleurs unies, grandes formes rondes (style BD)"""
+    r=base('o'); b=r.body; M=mat('#a8683a',.8,wear=0); F=mat('#7f8ea3',.5,wear=0); C=mat('#c8382c',.8,wear=0)
+    tube([(0,0,.05),(.02,0,.35),(-.01,0,.7),(0,0,1.06)],[.075,.06,.062,.072],M,b,res=5)
+    tube([(-.56,0,.68),(-.4,0,.84),(-.18,0,.93),(0,0,.95),(.18,0,.93),(.4,0,.84),(.56,0,.68)],[.012,.066,.1,.118,.1,.066,.012],F,b,res=6)
+    torus((0,0,.8),.075,.032,C,b); torus((0,0,.86),.078,.032,C,b)
+    return r
 BUT={'butin_'+n:(globals()[n],2600) for n in ARMES+ARMURES+RELIQUES}
-BUT.update(butin_ecailles=(ecailles,3600),butin_vie=(butin_vie,600),butin_essence=(butin_essence,420),butin_socle=(butin_socle,900),coffre=(coffre,8000),relais=(relais,2800),champignons=(DE.champignons,1500),bouche=(DE.bouche,1700),fontaine=(DE.fontaine,3800),ecume=(ecume,200),eau=(eau,0))
+BUT.update(butin_ecailles=(ecailles,3600),butin_vie=(butin_vie,600),butin_essence=(butin_essence,420),butin_socle=(butin_socle,900),coffre=(coffre,8000),relais=(relais,2800),champignons=(DE.champignons,1500),bouche=(DE.bouche,1700),fontaine=(DE.fontaine,3800),quete_pioche=(quete_pioche,1500),ecume=(ecume,200),eau=(eau,0))
 def exporte(n):
     import export_ue as X
     f,b=BUT[n]

@@ -1,7 +1,7 @@
 # Installe le style « BD avec empreintes » : la matière du trait et des hachures, la pâte sans grain, et tous les modèles restylés.
 # Usage : UnrealEditor.exe Arcanes.uproject -ExecutePythonScript="<chemin>/Art/importer_bd.py" -RenderOffscreen -unattended
 # Résultat : /Game/Arc/BD/M_Encre, M_ArgileBD, M_DesertBD, M_ArgileFxBD, T_Empreinte et /Game/Arc/BD/<modèle>/SM_<objet>. Rien de l'ancien rendu (/Game/Arc/Modeles) n'est touché.
-# ARC_SEUL="guerrier,mur" pour quelques modèles ; ARC_SEUL="aucun" pour les matières seulement. Lancer ensuite alleger.py avec les mêmes noms.
+# ARC_SEUL="guerrier,mur" pour quelques modèles : les matières déjà là ne sont alors pas refaites. ARC_SEUL="aucun" pour les matières seulement. Lancer ensuite alleger.py avec les mêmes noms.
 # Les modèles sont restylés ici même par Art/source/styliser.py, à partir de Art/<dossier>/*.glb, dans Art/bd/ (hors du dépôt : 140 Mo refaits en deux minutes).
 # Il faut numpy : s'il manque au Python d'Unreal, il est installé dans Saved/Python (ou lancer soi-même « python Art/source/styliser.py » avant, ailleurs).
 # Dans le jeu : lancer avec -SansBD pour l'ancien rendu.
@@ -159,15 +159,33 @@ def creer_encre():
     EAL.save_loaded_asset(mat)
 
 
+def creer_matieres(refaire):
+    """Crée les matières qui manquent ; avec refaire, reprend aussi celles qui existent."""
+    def voulu(nom):
+        return refaire or not EAL.does_asset_exist(RACINE + "/" + nom)
+
+    empreinte = importer_empreinte() if voulu("T_Empreinte") else EAL.load_asset(RACINE + "/T_Empreinte")
+    if voulu("M_ArgileBD"):
+        base.creer_materiau(None, "M_ArgileBD", empreinte, RACINE)
+    if voulu("M_DesertBD"):
+        base.creer_materiau_desert(None, "M_DesertBD", empreinte, RACINE)
+    if voulu("M_Encre"):
+        creer_encre()
+    if voulu("M_ArgileFxBD"):  # les sorts : même pâte, sans grain et presque sans marbrures
+        masques = EAL.load_asset(effets.RACINE + "/T_ArgileFx_C") or effets.importer_texture("argile_fx_c.png", "T_ArgileFx_C", False)
+        fx = effets.creer_materiau(None, masques, "M_ArgileFxBD", RACINE)
+        MEL.recompile_material(fx)  # importer_effets.py ne le fait pas (il tourne sans carte graphique) ; ici il le faut, sinon l'ancien calcul peut rester
+        EAL.save_loaded_asset(fx)
+
+
 def principal():
     seul = os.environ.get("ARC_SEUL")
     fichiers = restyler(seul.split(",") if seul else None)  # d'abord : c'est ce qui peut manquer sur un autre PC
-    empreinte = importer_empreinte()
-    mat = base.creer_materiau(None, "M_ArgileBD", empreinte, RACINE)
-    base.creer_materiau_desert(None, "M_DesertBD", empreinte, RACINE)
-    creer_encre()
-    masques = EAL.load_asset(effets.RACINE + "/T_ArgileFx_C") or effets.importer_texture("argile_fx_c.png", "T_ArgileFx_C", False)
-    effets.creer_materiau(None, masques, "M_ArgileFxBD", RACINE)  # les sorts : même pâte, sans grain et presque sans marbrures
+    # Quand ARC_SEUL nomme des modèles, on garde les matières qui existent : une matière refaite pour rien peut s'abîmer (cristaux de glace et flaque noirs).
+    refaire = not seul or seul == "aucun"
+    if refaire or not all(EAL.does_asset_exist(RACINE + "/" + n) for n in ("T_Empreinte", "M_ArgileBD", "M_DesertBD", "M_Encre", "M_ArgileFxBD")):
+        creer_matieres(refaire)
+    mat = EAL.load_asset(RACINE + "/M_ArgileBD")
     for f in fichiers:
         base.importer_perso(f, mat, RACINE)
     EAL.save_directory(RACINE, only_if_is_dirty=False, recursive=True)

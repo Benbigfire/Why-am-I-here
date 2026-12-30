@@ -11,6 +11,7 @@ class AArcCharacterBase;
 class AArcHero;
 class AArcPlayerController;
 class AArcStairs;
+struct FArcSavedRun;
 
 UCLASS()
 class ARCANES_API AArcGameMode : public AGameModeBase
@@ -30,6 +31,10 @@ public:
 	void UpdateChoicePause();
 	/** « Recommencer » sur l'écran de défaite. */
 	void AskRestart() { bRestartAsked = true; }
+	/** Reprend la partie sauvegardée, au début de son étage. Faux : rien à reprendre, rien n'a changé. */
+	bool ResumeRun();
+	/** Étage où cette partie solo reprendrait (0 : elle n'est pas sauvegardée). */
+	int32 SavedFloor() const { return IsSolo() ? KeptFloor : 0; }
 	void HandleDebug(AArcPlayerController* PC, const FString& Cmd, const FString& Arg, const FVector& Aim);
 
 private:
@@ -45,7 +50,12 @@ private:
 	/** Place dans la salle en cours les héros qui n'y sont pas, ou tous. */
 	void GatherHeroes(bool bAll = false);
 	void Defeat();
-	void ResetRun();
+	/** Nouvelle partie, ou From : celle qu'on reprend. */
+	void ResetRun(const FArcSavedRun* From = nullptr);
+	/** Un seul joueur, hors ligne : la seule partie qui se sauvegarde. */
+	bool IsSolo() const;
+	/** Au début d'un étage de la tour, dès que le héros est prêt. */
+	void AutoSave();
 	/** Boss vaincu : la porte vers la dernière salle s'ouvre. */
 	void OpenLastDoor();
 	/** La dernière salle : le marchand, puis le grand escalier. */
@@ -119,6 +129,8 @@ private:
 	bool bCrossed = false; // porte passée, le groupe est déjà dans la salle suivante
 	bool bWaitingNext = true;
 	bool bRestartAsked = false;
+	bool bSavePending = false; // l'étage vient de commencer : à sauvegarder
+	int32 KeptFloor = 0;
 	TMap<TWeakObjectPtr<AController>, double> RespawnAt;
 	int32 BossesBeaten = 0;
 	float DescendHold = 0.f;

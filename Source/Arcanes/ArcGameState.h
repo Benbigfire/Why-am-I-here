@@ -103,7 +103,7 @@ public:
 	uint8 ChoiceSeconds = 0;
 
 	/** Reconstruit le décor pour l'étage courant (serveur : appelé par le mode de jeu ; clients : à la réplication). */
-	void RebuildArena();
+	void RebuildArena(bool bAnew = false); // bAnew : même si c'est déjà cet étage (caisses et décor remis à neuf)
 
 	UFUNCTION()
 	void OnRep_Floor();

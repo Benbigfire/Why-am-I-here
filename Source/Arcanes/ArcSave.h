@@ -1,0 +1,72 @@
+// Sauvegarde d'une partie solo : ce qu'il faut pour reprendre la tour au début d'un étage.
+// AArcGameMode décide quand (AutoSave, ResumeRun) ; ici, ce qui est gardé et le fichier.
+//
+// Ajouter quelque chose plus tard (sac de pâte, armes fabriquées, quêtes, quartiers brisés) : un champ UPROPERTY de plus.
+// Une vieille sauvegarde lui laisse sa valeur de départ, sans rien casser. RÈGLES :
+// - ne pas renommer un champ, et ne pas changer sa valeur de départ (une valeur égale au départ n'est pas écrite) ;
+// - si un champ change de sens, augmenter UArcSave::Current et convertir les anciennes parties dans UArcSave::Read ;
+// - sorts, objets et reliques sont gardés par leur nom : un nom retiré du jeu est ignoré à la reprise.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ArcTypes.h"
+#include "GameFramework/SaveGame.h"
+#include "ArcSave.generated.h"
+
+USTRUCT()
+struct FArcSavedRun
+{
+	GENERATED_BODY()
+
+	// ----- La tour -----
+	UPROPERTY() int32 Floor = 0;
+	/** Graine des étages : la même map et le même marchand, tant que la génération ne change pas. */
+	UPROPERTY() int32 Seed = 0;
+
+	// ----- Le héros -----
+	UPROPERTY() FName ClassId;
+	UPROPERTY() int32 Level = 0;
+	UPROPERTY() TArray<FName> Spells;
+	UPROPERTY() EArcElement Element = EArcElement::None;
+	UPROPERTY() TArray<FName> Upgrades;
+	UPROPERTY() TArray<FName> Equipped;
+
+	// ----- Sa bourse et ses reliques -----
+	UPROPERTY() TArray<FName> Relics;
+	UPROPERTY() int32 Gold = 0;
+	UPROPERTY() int32 Earned = 0;
+	UPROPERTY() float Change = 0.f;
+
+	// ----- Son score -----
+	UPROPERTY() float Damage = 0.f;
+	UPROPERTY() float Healing = 0.f;
+	UPROPERTY() int32 Kills = 0;
+	UPROPERTY() int32 Falls = 0;
+};
+
+UCLASS()
+class ARCANES_API UArcSave : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	/** Version du format écrite par ce jeu. */
+	static constexpr int32 Current = 1;
+
+	/** La partie gardée, ou celle d'avant si le fichier est abîmé. Faux : rien à reprendre. */
+	static bool Read(FArcSavedRun& Out);
+	/** Remplace la partie gardée ; l'ancienne reste en secours. Faux : rien n'a pu être écrit. */
+	static bool Write(const FArcSavedRun& Run);
+	/** « Guerrier niveau 12, étage 3 : Forge noyée ». */
+	static FString Describe(const FArcSavedRun& Run);
+	/** Le fichier de la partie. Les essais automatiques ont le leur : ils ne touchent jamais à celle du joueur. */
+	static FString File();
+	static FString Backup() { return File() + TEXT(".avant"); }
+
+	/** Essais automatiques : ils ne sauvegardent que si l'un d'eux le demande. */
+	static bool bInTests;
+
+	/** Reste à 0 ici : c'est Write qui met la version. */
+	UPROPERTY() int32 Version = 0;
+	UPROPERTY() FArcSavedRun Saved;
+};

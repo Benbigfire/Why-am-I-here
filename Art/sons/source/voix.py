@@ -7,21 +7,15 @@ import sherpa_onnx as s
 ICI = os.path.dirname(os.path.abspath(__file__)); D = sys.argv[1].rstrip('/') + '/'
 MICA, PEINTRE, GEANT = 9, 8, 7   # numéros de voix du modèle (toutes masculines)
 VOIX = {
-    # Micacaël : la question, puis la réponse
-    'mica_question1': (MICA, .88, 'Merde ou Noupila ?'), 'mica_question2': (8, .88, 'Merde, ou alors, Noupila ?'), 'mica_question3': (6, .85, 'Merde, ou Noupila ?'),
-    'mica_merde1': (MICA, .85, 'Merde !'), 'mica_merde2': (8, .85, 'Merde !'), 'mica_merde3': (6, .8, 'Merde !!!'), 'mica_merde4': (MICA, .7, 'Meeerde !'),
-    'mica_noupila1': (MICA, .85, 'Noupila !'), 'mica_noupila2': (8, .85, 'Noupila !'), 'mica_noupila3': (6, .8, 'Noupilaaa !'),
+    # Micacaël : la question et la réponse sont dites par Benjamin (studio, dans sons.py) ; ici, le reste
     'mica_ah1': (MICA, .5, 'Aaaaaaah !'), 'mica_ah2': (8, .5, 'Aaaaaah !'), 'mica_fin': (MICA, .75, 'Nou... pi... la...'), 'mica_arrive': (MICA, .85, 'Je suis Micacaël !'),
     'mica_han1': (MICA, .9, 'Han !'), 'mica_han2': (8, .9, 'Hein !'), 'mica_han3': (6, .9, 'Rah !'),
-    # Le peintre : du faux français, on ne comprend rien mais on devine tout
-    'peintre_bla1': (PEINTRE, 1.25, 'Oh la la, boulafrou madouzé !'), 'peintre_bla2': (PEINTRE, 1.3, 'Mé zoupi, la barbouillette, hein !'), 'peintre_bla3': (PEINTRE, 1.25, 'Frou frou la baguinette, voilà !'),
-    'peintre_bla4': (PEINTRE, 1.3, 'Ah non non non, pas le zigouli !'), 'peintre_bla5': (PEINTRE, 1.25, 'Rouli rouleau, mon chef deuvrou !'), 'peintre_bla6': (PEINTRE, 1.3, 'Zut alors, quel croutignon !'),
-    'peintre_bla7': (PEINTRE, 1.2, 'Oui oui oui, le pinçou magnifou !'), 'peintre_bla8': (PEINTRE, 1.3, 'Bof, la bidouille du gribouillou.'),
+    # Le peintre : son baratin est aussi de Benjamin
     'peintre_rire1': (PEINTRE, 1.05, 'Hon hon hon hon !'), 'peintre_rire2': (5, 1.0, 'Ho ho ho ho ho !'), 'peintre_colere1': (PEINTRE, 1.2, 'Sacrebleu ! Mon tablou !'), 'peintre_colere2': (PEINTRE, 1.25, 'Oh ! Quel scandalou !'), 'peintre_colere3': (PEINTRE, 1.2, 'Nom de nom de nom !'),
-    'peintre_saut': (PEINTRE, 1.0, 'Et hop là !'), 'peintre_han1': (PEINTRE, 1.0, 'Hop !'), 'peintre_han2': (PEINTRE, 1.0, 'Tiens !'), 'peintre_han3': (PEINTRE, 1.0, 'Paf !'), 'peintre_aie1': (PEINTRE, 1.1, 'Aïe !'), 'peintre_aie2': (PEINTRE, 1.1, 'Ouille !'), 'peintre_aie3': (PEINTRE, 1.1, 'Oh ! Hé !'),
+    'peintre_saut': (PEINTRE, 1.0, 'Et hop là !'), 'peintre_han1': (PEINTRE, 1.0, 'Hop !'), 'peintre_han2': (PEINTRE, 1.0, 'Tiens !'), 'peintre_han3': (PEINTRE, 1.0, 'Paf !'),
     'peintre_fin': (PEINTRE, .9, 'Oh... mon tablou...'),
     # Guerrier et maître de forge : seulement des souffles et des cris
-    'cri1': (GEANT, .55, 'Haaaaa !'), 'cri2': (6, .55, 'Raaaaah !'), 'forge_han1': (GEANT, .8, 'Hmpf !'), 'forge_han2': (GEANT, .8, 'Hargh !'), 'forge_han3': (MICA, .7, 'Rrrah !'), 'forge_rage': (GEANT, .5, 'Raaaaaaaah !'),
+    'forge_han1': (GEANT, .8, 'Hmpf !'), 'forge_han2': (GEANT, .8, 'Hargh !'), 'forge_han3': (MICA, .7, 'Rrrah !'), 'forge_rage': (GEANT, .5, 'Raaaaaaaah !'),
     'cri_munch1': (0, .45, 'Aaaaaaaah !'), 'cri_munch2': (3, .45, 'Iiiiiaaaaah !'), 'cri_munch3': (1, .45, 'Oooooooh !'), 'pleure1': (GEANT, .7, 'Hou hou hou hou...'), 'pleure2': (GEANT, .7, 'Bouhou hou...'),
 }
 t = s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(num_threads=4, supertonic=s.OfflineTtsSupertonicModelConfig(

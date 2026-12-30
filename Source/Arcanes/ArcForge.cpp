@@ -378,7 +378,8 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 		for (size_t i = 1; i < W.Ps.size(); ++i) Lean += W.Ps[i].X * (0.5 + ArcTable::Cost(W.Ps[i]));
 		Turn = Lean < -0.05 ? -90.f : 90.f;
 	}
-	const auto Add = [&](const TCHAR* Arm, UStaticMesh* Mesh)
+	// Les gros poings, eux, se couchent vers l'avant, un peu écartés : debout, ils cachaient son visage. Sa droite est du côté de -X.
+	const auto Add = [&](const TCHAR* Arm, UStaticMesh* Mesh, float Side)
 	{
 		UStaticMeshComponent* Under = Mesh ? Model.Piece(Arm) : nullptr;
 		if (!Under) return;
@@ -389,13 +390,13 @@ TArray<UStaticMeshComponent*> UArcForge::Dress(UArcModel& Model, UMaterialInstan
 		P->SetCanEverAffectNavigation(false);
 		P->SetReceivesDecals(false);
 		P->SetupAttachment(Under);
-		P->SetRelativeRotation(FRotator(0.f, Turn, 0.f));
+		P->SetRelativeRotation(bFists ? FRotator(0.f, 22.f * Side, 82.f) : FRotator(0.f, Turn, 0.f));
 		P->SetRelativeScale3D(FVector(SkinScale));
 		P->SetMaterial(0, OutMID);
 		P->RegisterComponent();
 		Out.Add(P);
 	};
-	Add(TEXT("bras_d"), Skin); // l'articulation du bras est au milieu de la main
-	if (bFists) Add(TEXT("bras_g"), SkinLeft);
+	Add(TEXT("bras_d"), Skin, 1.f); // l'articulation du bras est au milieu de la main
+	if (bFists) Add(TEXT("bras_g"), SkinLeft, -1.f);
 	return Out;
 }

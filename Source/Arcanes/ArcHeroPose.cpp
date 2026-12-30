@@ -1146,7 +1146,13 @@ namespace ArcHeroPose
 				B["forge_marteau"] = Mace.at("masse");
 				B["forge_pioche"] = { Mace.at("masse")[0] }; // toujours de haut en bas
 				B["forge_hache"] = { Sword.at("taille")[0], Sword.at("taille")[1] };
+				// Les gros poings pointent déjà vers l'avant (UArcForge::Dress) : les bras ne basculent plus, sauf l'uppercut qui les lève.
 				B["forge_poings"] = B["poings"];
+				for (FClip& C : B["forge_poings"]) for (FKey& K : C.Keys) for (const EJoint Arm : { BrasG, BrasD })
+				{
+					float& P = K.Pose.J[Arm].P;
+					P = P > 100.f ? -60.f : P > 60.f ? -8.f : P * -0.2f;
+				}
 			}
 			// Lance : toute la longueur part droit devant, puis revient sous le bras.
 			B["forge_lance"] = {

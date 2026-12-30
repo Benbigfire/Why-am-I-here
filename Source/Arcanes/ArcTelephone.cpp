@@ -266,6 +266,11 @@ void UArcTelephone::Like(int32 Item)
 	Feed.Like(Item); // -1, rien sous la souris : sans effet
 }
 
+void UArcTelephone::Away()
+{
+	if (!Feed.IsHeld()) Close(); // pris sur le carré noir : deux secondes, et il le rend
+}
+
 bool UArcTelephone::HandleKey(const FKeyEvent& E)
 {
 	if (!Takes()) return false;
@@ -278,7 +283,7 @@ bool UArcTelephone::HandleKey(const FKeyEvent& E)
 	else if (K == EKeys::Up || K == EKeys::PageUp || K == EKeys::W || K == EKeys::Z || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftShoulder) Feed.Step(-1);
 	if (E.IsRepeat()) return true;
 	if (K == EKeys::SpaceBar || K == EKeys::Enter || K == EKeys::Gamepad_FaceButton_Bottom) Like(Feed.Looked());
-	else if (K == EKeys::Escape || K == EKeys::O || K == EKeys::BackSpace || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::Gamepad_RightThumbstick || K == EKeys::Gamepad_Special_Right || K == EKeys::Gamepad_Special_Left) Close();
+	else if (K == EKeys::Escape || K == EKeys::O || K == EKeys::BackSpace || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::Gamepad_RightThumbstick || K == EKeys::Gamepad_Special_Right || K == EKeys::Gamepad_Special_Left) Away();
 	return true;
 }
 
@@ -303,7 +308,7 @@ bool UArcTelephone::HandleMouse(const FKey& Button, bool bDown)
 	if (!Takes()) return false;
 	bPad = false;
 	if (!bDown || Button != EKeys::LeftMouseButton) return true;
-	if (Feed.IsButton(float(MouseAt.X), float(MouseAt.Y), LastWide)) Close();
+	if (Feed.IsButton(float(MouseAt.X), float(MouseAt.Y), LastWide)) Away();
 	else Like(Feed.HeartAt(float(MouseAt.X), float(MouseAt.Y), LastWide));
 	return true;
 }

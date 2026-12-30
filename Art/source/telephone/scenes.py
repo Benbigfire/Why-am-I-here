@@ -441,6 +441,45 @@ def noir():
         camera((0, -5.5, 1.35), (0, 0, 1.55), 40); lampe((-3, 12, 7), (0, 3, 0), 900, 4., '#cfd6ff'); s = '%s/noir_%d.png' % (TMP, i); w = int(T * Q); rend(s, w, w, N, encre=False); sombre('noir_%d' % i, Image.open(s).convert('RGB').resize((T, T), Image.LANCZOS), f)
 
 
+def croix(x, y, t=.5, c='#c93a2e'):
+    """un X peint par terre"""
+    for a in (42, -48): boite((x, y, .02), (t * 2, t * .34, .03), mat(c, .8, .35), biseau=.01, rot=(0, 0, a))
+
+
+def desert():
+    neuf(); fond((.98, .74, .5), .85); sol('#dfa062')
+    for n, x, y, e in (('desert_butte_1', -11, 26, 1), ('desert_butte_2', 12, 28, 1), ('desert_cactus_1', -3.6, 6.5, 1), ('desert_rocher_1', 4.6, 9, .8)): charge(n, ou=(x, y, 0), perso=False, doux=0, ech=e)
+
+
+def piste_eolienne():
+    """selfie devant l'éolienne : le X est derrière lui, il dit qu'il n'a rien enterré"""
+    desert(); charge('desert_eolienne', ou=(1.1, 13.5, 0), rz=-15, perso=False, doux=0); croix(-1.15, 3.1, .62)
+    boite((-1.95, 3.5, .10), (.7, .5, .22), mat('#b9713a', .95), biseau=.09, rot=(0, 0, 20)); boite((-1.95, 3.5, .62), (.055, .055, 1.0), mat('#8a5530', .8), rot=(8, 12, 0))
+    gars('citoyen_mineur', 'rouge', ou=(.42, .0, 0), rz=-6, tete=(-4, 4, 4), cou=.86, taille=1.12, mine='content', cache=('arme',))
+    camera((-.35, -2.9, 1.45), (.02, 1.5, 1.22), 30); lampe((-5, -6, 8), (0, 0, 0), 3.4, .06, '#ffe2b8', 'SUN'); photo('piste_eolienne')
+
+
+def piste_job():
+    """un gars louche et sa pancarte : une job, pas de questions"""
+    neuf(); fond((.95, .72, .5), .75); sol('#d08a52')
+    charge('western_saloon', ou=(-3.6, 10.5, 0), perso=False, doux=0); charge('western_chariot', ou=(2.0, 3.6, 0), rz=25, perso=False, doux=0)
+    gars('citoyen_dandy', 'violet', ou=(.0, .4, 0), rz=8, tete=(4, 0, -8), cou=.88, taille=1.05, chapeau=False, cache=('bras_g', 'bras_d', 'main_g', 'main_d'))
+    peau, manche = mat('#8d6bb5', .7), mat('#3c3350', .8)
+    boite((0, -.42, .52), (1.62, .06, .78), mat('#c99a62', .95), biseau=.02, rot=(-6, 0, 0))
+    for k in (-1, 1): tube([(k * .34, .30, .82), (k * .74, .02, .70), (k * .80, -.36, .58)], .10, manche, perso=True); boule((k * .80, -.47, .56), (.12, .10, .13), peau, perso=True)
+    camera((0, -5.2, 1.35), (0, 0, .95), 62); lampe((-5, -6, 8), (0, 0, 0), 3.2, .06, '#ffe2b8', 'SUN')
+    photo('piste_job', lambda im: [ecrit(im, 'JOB', 320, 396, 58, '#17121f', '#c99a62', gras=0), ecrit(im, '20 PIÈCES', 320, 448, 40, '#17121f', '#c99a62', gras=0), ecrit(im, 'PAS DE QUESTIONS', 320, 490, 27, '#17121f', '#c99a62', gras=0)])
+
+
+def piste_carcasse():
+    """photo de vacances devant la carcasse ; derrière, deux bandits partent avec ses bagages"""
+    desert(); charge('desert_carcasse', ou=(-.6, 8.2, 0), rz=12, perso=False, doux=0)
+    for n, x, y, r in (('bandit_revolver', 1.75, 4.3, 62), ('bandit_dynamite', 2.75, 5.1, 70)): gars(n, 'os', ou=(x, y, 0), rz=r, chapeau=True)
+    charge('western_bagages', ou=(1.35, 3.5, 0), rz=20, perso=False, doux=0, ech=.8)
+    gars('citoyenne_mamie', 'blonde', ou=(-.45, .1, 0), rz=6, tete=(-3, -4, -4), cou=.84, taille=1.12, mine='content')
+    camera((.25, -3.0, 1.75), (.12, 1.5, 1.02), 32); lampe((-5, -6, 8), (0, 0, 0), 3.4, .06, '#ffe2b8', 'SUN'); photo('piste_carcasse')
+
+
 def rond(im, t=112, bord=6):
     """une pastille cernée d'encre"""
     g = t * 4; m = Image.new('L', (g, g)); d = ImageDraw.Draw(m); d.ellipse((0, 0, g - 1, g - 1), fill=255); o = Image.new('RGBA', (g, g), '#17121f')
@@ -455,4 +494,4 @@ def avatars():
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds', 'noir'): globals()[n]()
+    for n in sys.argv[1].split(',') if len(sys.argv) > 1 else ('avatars', 'caisse', 'lave', 'choix', 'saloon', 'boisson', 'refus', 'affiche', 'dauphins', 'filtre', 'rangs', 'fusil', 'boule_magique', 'direct', 'langue', 'camion', 'architecte', 'chien', 'plan', 'bruh', 'fonds', 'noir', 'piste_eolienne', 'piste_job', 'piste_carcasse'): globals()[n]()

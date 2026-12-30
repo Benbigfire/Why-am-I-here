@@ -62,6 +62,7 @@ public:
 private:
 	bool Takes() const; // sorti, et la fenêtre du jeu est devant
 	void Like(int32 Item);
+	void Away(); // le joueur le range
 	void Keep();
 	/** Fait venir les images voulues, une lecture à la fois par image, et rend les autres. */
 	void Fetch();

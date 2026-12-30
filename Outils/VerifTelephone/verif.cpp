@@ -164,6 +164,27 @@ int main(int C, char** V)
 			Check(Cries == Deep && Flashes == Deep, "un cri et un seul flash à chaque fois");
 			Check(!bJump, "le noir ne s'aime pas, et reste dans l'écran");
 			if (Try == 1) printf("noir : première fois à %.0f s, part du temps par 5 min %d %d %d %d %d %%, %d fois au bout\n", double(First), Dark[0] / 60, Dark[1] / 60, Dark[2] / 60, Dark[3] / 60, Dark[4] / 60, Deep);
+			// à toute vitesse : on ne peut pas le passer
+			for (int How = 0; How < 3; ++How)
+			{
+				F.Open(B, {}, Try * 31u);
+				F.Tick(0.016f, Wide, 1);
+				F.Haunt(DarkStages - 1);
+				bool bHeld = false, bDone = false;
+				int Lock = 0;
+				double Still = 0.0;
+				for (int i = 0; i < 60 * 40 && !bDone; ++i)
+				{
+					if (How == 0) F.Stick(1.f); else if (How == 1) F.Wheel(9.f); else if (i % 4 == 0) F.Step(1);
+					F.Tick(1 / 60.f, Wide, 1);
+					if (F.IsHeld()) { ++Lock; bHeld = true; if (Lock == 60) Still = F.GetAt(); if (Lock > 60) Check(std::fabs(F.GetAt() - Still) < 1.0 && F.IsDark(F.Looked()), "pris sur lui, rien ne défile"); }
+					bDone = F.TakeDeep();
+				}
+				Check(bHeld && bDone && Lock > 60 * 2.2 && Lock < 60 * 2.5, "impossible de passer le carré noir, puis il nous rend");
+				F.Stick(0.f);
+				F.Tick(1 / 60.f, Wide, 1);
+				Check(!F.IsHeld(), "libre après");
+			}
 			// sans le flash
 			F.Open(B, {}, Try);
 			F.bFlash = false;

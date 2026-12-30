@@ -99,7 +99,7 @@ namespace ArcVille
 		P.Nudge(-250, 100, 0.85f).Row("barbier", Barber, -2000, 1200, 0, Hide<BarberIn, 24, Vase>);
 		P.Row("maison_place_1", Home, -2250, -2350, 0, Find<StudyIn, 22, Grise>, 1.f, 250, Adobe);
 		P.Row("maison_place_2", Home, 3160, 900, 0, Hide<HomeIn, 25, Urne>);
-		P.Row("maison_place_3", Home, 3080, -1300, 0, Arm<WorkshopIn, 40, Marteau>);
+		P.Nudge(0, 240, 0.8f).Row("maison_place_3", Home, 3080, -1300, 0, Arm<WorkshopIn, 40, Marteau>);
 
 		// le puits, au creux de la place ; tout ce qui fait un jour de marché autour
 		P.Solid("western_puits", 0, 0, 200, 135, 115);
@@ -165,7 +165,7 @@ namespace ArcVille
 		P.Begin(Suburb);
 		// la ruelle du haut, le cul-de-sac à droite avec sa planque au fond, le bas du faubourg
 		P.Row("maison_faubourg_1", Home, 1500, -500, 0, Find<HomeIn, 20, Orange>, 1.f, 250, Logs);
-		P.Row("barbier_faubourg", Barber, 2600, -400, 0, Hide<BarberIn, 22, Vase>);
+		P.Nudge(0, 150).Row("barbier_faubourg", Barber, 2600, -400, 0, Hide<BarberIn, 22, Vase>);
 		P.Row("maison_faubourg_2", Home, 1300, -2700, 0, Find<StudyIn, 21, Bleue>);
 		P.Nudge(0, 0, 0.85f).Row("maison_faubourg_5", Home, 1950, 1000, 0, Hide<BedroomIn, 23, Urne>, 1.f, 170);
 		P.Row("maison_faubourg_6", Home, 1950, 3000, 0, Find<WorkshopIn, 22, Grise>, 1.f, 170);
@@ -182,12 +182,13 @@ namespace ArcVille
 	inline void Low(FPlanner& P)
 	{
 		P.Begin(LowStreet);
+		// ecurie_basse en retrait de sa voisine : sinon son mur remplit l'écran devant la porte de maison_bas_1 (Outils/ApercuOuest/portes.py)
 		// une vraie rue commerçante : des façades des deux côtés, une à côté de l'autre sans être alignées
-		P.Nudge(-60, -140, 0.85f).Row("ecurie_basse", Barn, -2350, -1000, 0, Find<BarnIn, 20, Jaune, Jaune>);
-		P.Nudge(20, -110).Row("maison_bas_1", Home, -1150, -1300, 0, Find<BedroomIn, 21, Bleue>, 1.f, 250, Adobe);
+		P.Nudge(-60, -460, 0.85f).Row("ecurie_basse", Barn, -2350, -1000, 0, Find<BarnIn, 20, Jaune, Jaune>);
+		P.Nudge(20, 60).Row("maison_bas_1", Home, -1150, -1300, 0, Find<BedroomIn, 21, Bleue>, 1.f, 250, Adobe);
 		P.Row("magasin_bas", Shop, 1300, -1200, 0, Arm<GunsIn, 40, Arc>, 1.f, 250, Tower);
 		P.Row("barbier_bas", Barber, 2450, -900, 0, Find<BarberIn, 22, Bleue>);
-		P.Row("maison_bas_2", Home, -2350, 1000, 0, Hide<HomeIn, 20, Urne>);
+		P.Nudge(0, 150).Row("maison_bas_2", Home, -2350, 1000, 0, Hide<HomeIn, 20, Urne>);
 		P.Nudge(-100, 150, 0.8f).Row("hotel_bas", Hotel, -1200, 900, 0, Find<GamesIn, 23, Orange>);
 		P.Row("maison_bas_3", Home, 1700, 1300, 0, Find<StudyIn, 24, Grise>, 1.f, 250, Logs);
 		P.Solid("western_chariot", -650, 1150, 30, 175, 112); P.Solid("western_bagages", -560, 1420, 150, 85, 95); P.Solid("western_attache", 560, -650, 190, 105, 90); P.Solid("western_abreuvoir", 300, 850, 180, 115, 70);
@@ -344,7 +345,7 @@ namespace ArcVille
 		P.Foes(1, -600, -1700, 0, 0, 0, 4);
 		P.Row("hotel_abandonne", Hotel, 300, 2700, 20, Ghosts, 1.2f);
 		P.Row("maison_abandonnee_1", Home, -1500, 2900, 0, Find<BedroomIn, 22, Orange, Jaune>, 1.f, 250, Adobe);
-		P.Row("maison_abandonnee_2", Home, 2100, 3000, 0, Hide<StudyIn, 23, Vase>);
+		P.Nudge(0, -200).Row("maison_abandonnee_2", Home, 2100, 3000, 0, Hide<StudyIn, 23, Vase>);
 		P.Solid("western_puits", -400, 2150, 160, 135, 115); P.Solid("arbre_mort", -2700, 1500, 30, 40, 300); P.Solid("arbre_mort", 2850, 1250, 130, 40, 300); P.Solid("western_chariot", 1200, 1250, 70, 175, 112);
 		P.Lieu("hameau_abandonne", "Le hameau abandonné", 700, 1600);
 		P.Crate(5, 3100, 1400, 2); P.Crate(6, -3000, 2100, 3); P.Crate(7, 1000, 3200, 2);
@@ -389,7 +390,7 @@ namespace ArcVille
 	{
 		// ----- Le ranch, tenu par des bandits : la maison, deux granges, un enclos au bord de l'eau -----
 		P.Begin(Ranch);
-		P.Row("maison_ranch", Home, 2550, -600, 0, Find<BedroomIn, 20, Orange, Jaune>);
+		P.Nudge(0, 350).Row("maison_ranch", Home, 2550, -600, 0, Find<BedroomIn, 20, Orange, Jaune>);
 		P.Nudge(-300, -500, 0.78f).Row("grange_ranch", Barn, 500, -1300, 22, Barnyard, 1.2f);
 		P.Row("ecurie_ranch", Barn, 1000, 1250, 0, Find<StableIn, 23, Jaune, Jaune>);
 		P.Fence({ 200, 1900 }, { 200, 3150 }); P.Fence({ 200, 3150 }, { 900, 3150 }); P.Fence({ 200, 1900 }, { 420, 1900 });

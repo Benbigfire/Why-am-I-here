@@ -124,6 +124,8 @@ public:
 
 protected:
 	virtual void BuildBody() override;
+	/** Au train, à contre-jour : manteau et chapeau plus clairs, pour les voir. */
+	void Lighten();
 	virtual void ThinkAI(float Dt) override;
 	virtual void PerformAttack() override;
 	virtual void OnDied(AArcCharacterBase* Killer) override;

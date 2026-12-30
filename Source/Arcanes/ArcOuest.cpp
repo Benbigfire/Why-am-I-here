@@ -71,6 +71,7 @@ UArcOuest* UArcOuest::Build(AActor* Arena)
 	O->Views.SetNum(Num);
 	O->Looks.SetNum(Num);
 	O->BuildLand();
+	O->BuildRivers();
 	O->BuildFronts();
 	return O;
 }
@@ -86,6 +87,8 @@ void UArcOuest::BuildLand()
 	for (int32 A = 0; A + 1 < N; A += Side) for (int32 B = 0; B + 1 < N; B += Side)
 	{
 		const int32 Ni = FMath::Min(Side, N - 1 - A), Nj = FMath::Min(Side, N - 1 - B);
+		// loin de tout quartier, il n'y a que le désert du lointain
+		if (ArcOuest::Out(M, M.ReliefFrom + (A + Ni * 0.5f) * M.ReliefStep, M.ReliefFrom + (B + Nj * 0.5f) * M.ReliefStep) > ArcOuest::Margin + ArcOuest::Chunk * 0.7f) continue;
 		TArray<FVector> Points, Normals;
 		TArray<FVector2D> UVs;
 		TArray<FLinearColor> Colors;
@@ -126,6 +129,53 @@ void UArcOuest::BuildLand()
 		Lands.Add(Land);
 	}
 	UE_LOG(LogArcanes, Display, TEXT("Ouest : relief pose, %d morceaux"), Lands.Num());
+}
+
+void UArcOuest::BuildRivers()
+{
+	// les mêmes carreaux d'eau d'un mètre que les canaux de la tour (ArcWater.cpp) ; ce qui dépasse passe sous la berge
+	const ArcMap::FMap& M = AArcArena::Plan();
+	UMaterialInterface* Mat = UArcModel::Clay();
+	if (!Mat || !UArcModel::Mesh(TEXT("eau"), TEXT("eau_11"))) { UE_LOG(LogArcanes, Warning, TEXT("Ouest : modele eau absent, la riviere est a sec")); return; }
+	UMaterialInstanceDynamic* Tint = UMaterialInstanceDynamic::Create(Mat, this);
+	Arc::SetColor(Tint, FLinearColor::White, 0.f);
+	for (const ArcMap::FRiver& R : M.Rivers)
+	{
+		const auto Layer = [&](UStaticMesh* Mesh)
+		{
+			UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
+			I->SetStaticMesh(Mesh);
+			I->SetupAttachment(this);
+			I->SetMobility(EComponentMobility::Movable);
+			I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			I->SetCanEverAffectNavigation(false);
+			I->SetCastShadow(false);
+			I->SetMaterial(0, Tint);
+			I->RegisterComponent();
+			Rivers.Add(I);
+			return I;
+		};
+		UInstancedStaticMeshComponent* Tiles[2][2];
+		for (int32 i = 0; i < 2; ++i) for (int32 j = 0; j < 2; ++j) Tiles[i][j] = Layer(UArcModel::Mesh(TEXT("eau"), *FString::Printf(TEXT("eau_%d%d"), i, j)));
+		UStaticMesh* Curl = UArcModel::Mesh(TEXT("ecume"), TEXT("corps"));
+		UInstancedStaticMeshComponent* Foam = Curl ? Layer(Curl) : nullptr;
+		FBox2D Box(ForceInit);
+		for (const ArcMap::FPt& P : R.Line) Box += FVector2D(P.X, P.Y);
+		int32 Num = 0;
+		for (int32 x = FMath::FloorToInt32((Box.Min.X - R.Half) / 100.f); x * 100.f < Box.Max.X + R.Half; ++x) for (int32 y = FMath::FloorToInt32((Box.Min.Y - R.Half) / 100.f); y * 100.f < Box.Max.Y + R.Half; ++y)
+		{
+			const ArcMap::FPt P{ x * 100.f + 50.f, y * 100.f + 50.f };
+			float Gap = 1e9f;
+			for (size_t k = 1; k < R.Line.size(); ++k) Gap = FMath::Min(Gap, ArcOuest::SegDist(P, R.Line[k - 1], R.Line[k]) - R.Half);
+			if (Gap > 95.f || M.ReliefAt(P.X, P.Y) > R.Z + 25.f) continue;
+			const FVector At(P.X, P.Y, R.Z);
+			Tiles[x & 1][y & 1]->AddInstance(FTransform(At));
+			++Num;
+			const uint32 Dice = (uint32(x) * 73856093u ^ uint32(y) * 19349663u) >> 4;
+			if (Foam && Gap < -20.f && Dice % 3 == 0) Foam->AddInstance(FTransform(FRotator(0, (Dice % 5) * 9.f - 18.f, 0), At, FVector(0.75f + 0.1f * (Dice % 4))));
+		}
+		UE_LOG(LogArcanes, Display, TEXT("Ouest : riviere posee, %d carreaux"), Num);
+	}
 }
 
 void UArcOuest::BuildFronts()
@@ -343,7 +393,7 @@ void UArcOuest::Veil()
 	for (TActorIterator<AArcCasse> It(GetWorld()); It; ++It)
 	{
 		const int32 k = HouseAt(It->GetActorLocation(), It->IsDoor() ? 60.f : 0.f);
-		Show(*It, k == INDEX_NONE || Homes[k].bInside || (It->IsDoor() && !IsFlat(k)));
+		Show(*It, k == INDEX_NONE || Homes[k].bInside || (It->IsDoor() && It->GetKind() != EArcCasse::Eboulis && !IsFlat(k)));
 	}
 }
 
@@ -477,6 +527,10 @@ const TCHAR* UArcOuest::QuarterName(int32 Quarter)
 	case ArcOuest::LowStreet: return TEXT("La rue basse");
 	case ArcOuest::Stores: return TEXT("Les entrepôts");
 	case ArcOuest::Ravine: return TEXT("Le ravin");
+	case ArcOuest::Quarry: return TEXT("La carrière");
+	case ArcOuest::River: return TEXT("La rivière");
+	case ArcOuest::Ranch: return TEXT("Le ranch");
+	case ArcOuest::Heights: return TEXT("Les hauteurs");
 	default: return TEXT("La grand-place");
 	}
 }

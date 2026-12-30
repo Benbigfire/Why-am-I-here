@@ -46,6 +46,12 @@ def terrain():
     sable, rue, creux = (np.array(lin(c)[:3]) for c in ('#94603f', '#c28c60', '#6e432f')); t = RU.ravel()[:, None]; d = np.clip((100 - RE.ravel()) / 140, 0, 1)[:, None]
     c = sable * (1 - t) + rue * t; c = c * (1 - d) + creux * d; c = np.concatenate([c, np.ones((len(c), 1))], 1); FF.append(F.ravel()); FC.append(c[F].reshape(-1, 4))
 terrain()
+for r in J.get('rivieres', []):  # l'eau : des disques et des bandes plates, à sa hauteur
+    c = np.array([*lin('#3f8fb0')[:3], 1.]); R = r['demi'] + 45; P = r['ligne']
+    for (x0, y0), (x1, y1) in zip(P, P[1:]):
+        l = math.hypot(x1 - x0, y1 - y0); u, v = (x1 - x0) / l * R, (y1 - y0) / l * R
+        V = [(x0 - v, y0 + u), (x1 - v, y1 + u), (x1 + v, y1 - u), (x0 + v, y0 - u)] + [(x1 + R * math.cos(k * math.pi / 8), y1 + R * math.sin(k * math.pi / 8)) for k in range(16)]; F = [(0, 2, 1), (0, 3, 2)] + [(4, 5 + k, 4 + k) for k in range(1, 15)]
+        FF.append(np.array(F).ravel()); FV.append(np.array([(y, x, r['z']) for x, y in V], 'f') / 100); FC.append(np.tile(c, (len(F) * 3, 1)))
 for i in J['toujours']:
     if not (HAUT and i[0] == 'desert_ciel'): pose(*i)
 for q in J['quartiers']:

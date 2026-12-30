@@ -44,7 +44,13 @@ namespace ArcPassant
 		{ "adjoint", "sherif_adjoint", "L'adjoint", true, 1.f, 0.f },
 		{ "mineur", "citoyen_mineur", "Le chercheur d'or", true, 1.f, 0.f },
 		{ "pianiste", "citoyen_pianiste", "Le pianiste", true, 1.f, 0.f },
-		{ "pretre", "citoyen_pretre", "Le prêtre", true, 1.f, 0.f } };
+		{ "pretre", "citoyen_pretre", "Le prêtre", true, 1.f, 0.f },
+		{ "mineur_roche", "citoyen_mineur", "Le tailleur de pierre", true, 0.96f, 0.f },
+		{ "mineur_paroi", "citoyen_mineur", "Le grimpeur", true, 0.9f, 0.f },
+		{ "mineur_wagonnet", "citoyen_mineur", "Le pousseur de wagonnet", true, 1.04f, 0.f },
+		{ "mineur_grotte", "citoyen_mineur", "Le mineur de la grotte", true, 1.f, 0.f },
+		{ "pecheur", "citoyen_fermier", "Le pêcheur", true, 1.f, 0.f },
+		{ "riviere_marchande", "citoyenne_vachere", "La marchande", true, 1.f, 0.f } };
 	constexpr int NumKinds = int(sizeof(Bank) / sizeof(Bank[0]));
 	constexpr int Strollers = 8;        // les premiers de la banque : les passants, un de chaque à la fois
 	inline const FKind* Find(const char* Id)

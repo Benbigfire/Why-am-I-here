@@ -65,6 +65,7 @@ private:
 
 	/** Le relief, en morceaux : on marche dessus, et on n'en dessine que ce qui est à l'image. */
 	void BuildLand();
+	void BuildRivers();
 	void BuildFronts();
 	void MoveHouses(const FVector& At, float DeltaSeconds, bool bNow);
 	/** Les bandits et les caisses d'un bâtiment ne se voient qu'une fois dedans. Les habitants et les prisonniers s'en chargent eux-mêmes. */
@@ -113,6 +114,9 @@ private:
 	/** Le relief ; les façades, une par bâtiment, toujours là ; et ce qui est posé dedans. */
 	UPROPERTY()
 	TArray<TObjectPtr<class UProceduralMeshComponent>> Lands;
+
+	UPROPERTY()
+	TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Rivers;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Fronts;

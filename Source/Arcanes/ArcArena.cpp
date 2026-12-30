@@ -751,7 +751,17 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 	if (GMap.Kind == ArcMap::EKind::Ouest)
 	{
 		// la carte : le terrain et les bâtiments, en rectangles droits ; ils sont peu tournés, et de si loin cela ne se voit pas. Puis le ravin
-		GRects.Add({ -ArcOuest::Far, ArcOuest::Far, -ArcOuest::Far, ArcOuest::Far, 0 });
+		for (const ArcMap::FQuarter& Q : GMap.Quarters) GRects.Add({ Q.Box.X0, Q.Box.X1, Q.Box.Y0, Q.Box.Y1, 0 });
+		for (const ArcMap::FRiver& R : GMap.Rivers) for (size_t k = 1; k < R.Line.size(); ++k)
+		{
+			const ArcMap::FPt A = R.Line[k - 1], B = R.Line[k];
+			const int32 K = FMath::Max(1, FMath::CeilToInt(FMath::Sqrt(FMath::Square(B.X - A.X) + FMath::Square(B.Y - A.Y)) / R.Half));
+			for (int32 i = 0; i <= K; ++i)
+			{
+				const float T = float(i) / K, X = FMath::Lerp(A.X, B.X, T), Y = FMath::Lerp(A.Y, B.Y, T);
+				if (ArcOuest::Within(GMap, X, Y)) GRects.Add({ X - R.Half, X + R.Half, Y - R.Half, Y + R.Half, 1 });
+			}
+		}
 		for (const ArcMap::FHouse& H : GMap.Houses)
 		{
 			const ArcMap::FPt C = ArcOuest::At(H, 0.f, H.Deep * 0.5f), I = ArcOuest::Into(H.Yaw);
@@ -761,7 +771,7 @@ void AArcArena::SetMap(int32 InSeed, int32 InFloor)
 		}
 		for (const ArcMap::FWall& W : GMap.Inner)
 		{
-			if (W.House >= 0 || W.H > 45.f || FMath::Max(FMath::Abs(W.A.X), FMath::Abs(W.B.X)) > ArcOuest::Far) continue; // seulement les rives
+			if (W.House >= 0 || W.H > 45.f || !ArcOuest::Within(GMap, (W.A.X + W.B.X) * 0.5f, (W.A.Y + W.B.Y) * 0.5f)) continue; // seulement les rives
 			const int32 K = FMath::Max(1, FMath::CeilToInt(FMath::Sqrt(FMath::Square(W.B.X - W.A.X) + FMath::Square(W.B.Y - W.A.Y)) / 150.f));
 			for (int32 k = 0; k <= K; ++k)
 			{

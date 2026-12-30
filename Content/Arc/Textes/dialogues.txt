@@ -81,6 +81,55 @@ Elle finira bien par revenir, cette pioche.
 Mon nez ne me trompe jamais : il y a {pate}.
 
 
+[mineur_roche] Le tailleur de pierre
+
+> toujours
+Une pierre à la fois. J'en ai pour deux cents ans.
+
+> toujours
+J'ai trouvé {pate}. Ça ne se taille pas, ça.
+
+
+[mineur_paroi] Le grimpeur
+
+> toujours
+D'en haut, on voit jusqu'au ravin. D'en bas, on voit moins.
+
+
+[mineur_wagonnet] Le pousseur de wagonnet
+
+> toujours
+Il roule tout seul, en descente. Le problème, c'est après.
+
+
+[mineur_grotte] Le mineur de la grotte
+
+> bonjour
+Tout s'est écroulé. Et l'or est de l'autre côté.
+Avec une bonne pioche, ça s'ouvre. Ou avec de la dynamite.
+
+> toujours
+Une pioche, ou un gros boum. Moi, je préfère la pioche.
+
+
+[pecheur] Le pêcheur
+
+> toujours
+L'eau est basse. On traverse sans se mouiller les genoux.
+
+> toujours
+Ça ne mord pas. Par contre, j'ai vu {pate}.
+
+
+[riviere_marchande] La marchande
+
+> toujours
+Tu viens de la ville ? On ne voit plus personne depuis que le pont est tombé.
+
+> toujours
+Le ranch a changé de propriétaires. Ceux-là, je ne les ai pas invités.
+
+
 # Il parle une fois les bandits de la distillerie battus.
 [sorcier_bonbon] Le petit sorcier
 

@@ -46,6 +46,8 @@ public:
 	void Hear(FName Talk);
 	/** Ce camp de la grande carte (« desert.1 ») est-il nettoyé ? Et : il revient, pour une quête. */
 	bool IsCampCleared(const FString& Id) const;
+	/** Ce reste de pâte (sa place dans ArcPate::Restes) est-il déjà brisé ? */
+	bool IsClayGone(int32 Spot);
 	void ReopenCamp(const FString& Id);
 	/** Quelque chose a changé sur la grande carte : à sauvegarder tout de suite. */
 	void KeepWest();

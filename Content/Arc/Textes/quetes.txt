@@ -26,7 +26,9 @@
 #
 # Noms de code : lettres sans accent, chiffres et _ . Ne pas les changer ensuite : la sauvegarde s'en sert.
 #
-# La quête ci-dessous est un ESSAI, à remplacer.
+#   Un tas de pâte de la carte : - signal : pate_eglise_2, cimetiere   (pate, son quartier, son numéro ; puis le lieu que montre la flèche)
+#
+# Les quêtes ci-dessous sont des ESSAIS, à remplacer.
 
 [pioche] La pioche du mineur
 donnée par : mineur
@@ -48,3 +50,23 @@ Ma pioche ! Merci. Tiens, prends ça.
 Ce n'est pas la mienne... Ah ben regarde, ça fonctionne aussi !
 > ensuite
 Avec une bonne pioche, tout va mieux.
+
+
+# ESSAI : trouver de la pâte. Pour l'enlever, effacer tout ce qui suit, jusqu'à la fin du fichier.
+[pate_fifi] Le trésor de Fifi
+donnée par : fifi
+personnage : fifi, gamin, rue_basse, Fifi
+étape : Trouver la pâte cachée au cimetière
+- signal : pate_eglise_2, cimetiere
+récompense : 5 pièces
+
+> proposer
+J'ai caché un gros tas de pâte. Le plus gros !
+Il est à l'est, au fond du cimetière. Mais j'ai peur d'y retourner.
+Brise-le, et garde la pâte. Moi, je veux juste savoir s'il est encore là.
+> rappel
+Au cimetière ! À l'est ! Dépêche !
+> fini
+Il était encore là ? Je le savais ! Tiens, mes économies.
+> ensuite
+La prochaine fois, je la cache dans mon lit.

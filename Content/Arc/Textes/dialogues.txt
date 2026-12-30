@@ -8,10 +8,26 @@
 #   > suite  après sherif.bonjour     dite seulement quand on a déjà entendu « bonjour » chez le shérif.
 #   > toujours               ce qu'il répète quand il n'a plus rien de nouveau. S'il y en a plusieurs, il les dit à tour de rôle.
 #
+# LES ÉCHANGES : une ligne qui commence par * est un geste. Il se fait quand on quitte la bulle du dessus.
+#   * payer 1                on donne 1 $. Le bouton l'annonce, et s'éloigner annule.
+#   * recevoir 1             on reçoit 1 $.
+#   * soin 10                on reprend 10 % de sa vie.
+#   * bruit pet              joue un bruit du jeu.
+#   > sans_argent            ce qu'il dit quand on n'a pas de quoi payer.
+#
+# LES INDICES : {pate} est remplacé par un vrai tas de pâte qui reste sur la carte, par exemple « de la pâte bleue, au sud, près du puits ».
+# Quand il n'en reste plus, la conversation est sautée.
+#
+# LES MURMURES : de toutes petites bulles, dites tout seul quand on passe près de lui. Chaque ligne est un murmure de plus.
+#   > murmure                partout.   Ou à un seul endroit :  > murmure rue    > murmure maison    > murmure eglise    > murmure tombe
+#
 # Les conversations viennent dans l'ordre du fichier. Une ligne qui commence par # n'est jamais lue.
 # Noms de code : lettres sans accent, chiffres et _ . Ne pas les changer ensuite : la sauvegarde s'en sert.
 #
 # Toutes les phrases ci-dessous sont des ESSAIS, à remplacer par les vraies.
+
+
+# ----- CEUX QUI ONT UNE PLACE -----
 
 [barman] Le barman
 
@@ -27,7 +43,16 @@ Il ne sourit jamais, mais il est de bon conseil.
 Fais attention aux bandits, au bout de la place.
 
 > toujours
-Le saloon est toujours fermé.
+Un client m'a dit qu'il a vu {pate}.
+
+> toujours
+Un jus de cactus ? C'est 2 $.
+* payer 2
+* soin 15
+Cul sec ! Ça pique, mais ça répare.
+
+> sans_argent
+Pas d'argent, pas de cactus.
 
 
 [sherif] Le shérif
@@ -39,6 +64,9 @@ Tu peux te promener ici, si tu restes tranquille.
 > toujours
 Je garde un œil sur toi.
 
+> toujours
+On m'a signalé {pate}. Moi, je ne touche pas à ça.
+
 
 [mineur] Le mineur
 
@@ -48,6 +76,9 @@ Je l'avais posée là, près des chariots.
 
 > toujours
 Elle finira bien par revenir, cette pioche.
+
+> toujours
+Mon nez ne me trompe jamais : il y a {pate}.
 
 
 # Il parle une fois les bandits de la distillerie battus.
@@ -63,3 +94,266 @@ Je ne sors pas d'ici sans ma robe.
 
 > toujours
 Un bonbon à la fois. Sinon, tu vas goûter les sons.
+
+
+[pianiste] Le pianiste
+
+> bonjour
+Chut. J'arrive au bout difficile.
+Raté. C'est pas grave, je recommence.
+
+> toujours
+Une demande spéciale ? C'est 1 $.
+* payer 1
+Parfait. Je vais jouer la même, mais avec émotion.
+
+> toujours
+Je connais une seule chanson. Mais je la connais bien.
+
+> sans_argent
+La musique est gratuite. Les demandes, non.
+
+> murmure
+La la la...
+Et un, et deux...
+Oups.
+
+
+[pretre] Le prêtre
+
+> bonjour
+Bienvenue dans la maison de la Grande Étoile.
+Elle a éternué, un soir. Les bonbons sont tombés du ciel.
+Depuis, on la remercie.
+
+> toujours
+Une offrande pour l'Étoile ? 1 $, et tu repars béni.
+* payer 1
+* soin 25
+Voilà. Tu brilles un peu plus.
+
+> toujours
+Ne croque jamais un bonbon béni. On le laisse fondre.
+
+> toujours
+L'Étoile m'a montré {pate}. Va voir.
+
+> sans_argent
+L'Étoile fait crédit. Moi, non.
+
+> murmure
+Merci pour le caramel.
+Que ton sucre soit doux.
+Une étoile, un bonbon.
+Et protège-nous des caries.
+...
+
+
+# ----- LES PASSANTS -----
+# Ils se promènent sur les chemins, entrent chez les gens, vont prier à l'église et portent des fleurs au cimetière.
+
+[dandy] Le dandy
+
+> toujours
+Recule un peu, tu me fais de l'ombre.
+
+> toujours
+Mon chapeau coûte plus cher que ta maison.
+
+> toujours
+J'ai marché dedans avec mes beaux souliers : il y a {pate}.
+
+> murmure rue
+Quelle poussière...
+Mes souliers !
+
+> murmure eglise
+Étoile, rends-moi plus beau.
+Un caramel, s'il te plaît.
+
+> murmure tombe
+Il me devait 5 $...
+
+
+[poule] La dame à la poule
+
+> toujours
+Un pet de ma poule pour 1 $ ?
+* payer 1
+* bruit pet
+Elle s'appelle Odette. Dis merci à Odette.
+
+> toujours
+Odette a picoré par là : il y a {pate}.
+
+> sans_argent
+Odette ne travaille pas gratuitement.
+
+> murmure rue
+Avance, Odette.
+Cot cot.
+
+> murmure eglise
+Merci pour les œufs.
+Protège Odette.
+
+> murmure tombe
+Adieu, Ginette. Bonne poule.
+
+
+[fermier] Le fermier
+
+> toujours
+Un pet pour 1 $ ? Je mange des fèves depuis lundi.
+* payer 1
+* bruit pet
+Satisfait ou satisfait. On ne rembourse pas.
+
+> toujours
+En labourant, j'ai trouvé {pate}.
+
+> toujours
+Les bandits se cachent dans les maisons, derrière les portes barrées.
+
+> sans_argent
+Pas de sous, pas de pet.
+
+> murmure rue
+Il va faire sec.
+Encore des fèves...
+
+> murmure eglise
+Un peu de pluie, Étoile ?
+Sucrée, si possible.
+
+> murmure tombe
+Snif. Il aimait les fèves.
+
+
+[vachere] La vachère
+
+> toujours
+Tu as vu ma vache ? Elle est brune, avec quatre pattes.
+
+> toujours
+Ma vache refuse d'avancer. Elle a vu {pate}.
+
+> toujours
+Les coffres des bandits, ça se brise. Je dis ça, je dis rien.
+
+> murmure rue
+Meuh ? Non, c'est moi.
+Où elle est passée...
+
+> murmure eglise
+Étoile, ramène ma vache.
+
+> murmure tombe
+Snif. Bonne bête.
+
+
+[croquemort] Le croque-mort
+
+> toujours
+Tu as l'air en forme. Dommage.
+
+> toujours
+Je prends tes mesures pour 1 $. Au cas où.
+* payer 1
+Oh. Je n'ai pas ta taille en stock.
+
+> toujours
+En creusant, on trouve de tout. Même {pate}.
+
+> sans_argent
+Tu paieras plus tard. Ils paient tous plus tard.
+
+> murmure rue
+Un mètre quatre-vingts...
+Les affaires reprennent.
+
+> murmure eglise
+Merci pour la clientèle.
+
+> murmure tombe
+Beau travail, ce trou.
+
+
+[mamie] La mamie
+
+> bonjour
+Mon Dieu que t'es maigre. Tiens, va t'acheter un bonbon.
+* recevoir 1
+Pas deux, là. Un.
+
+> toujours
+Au cimetière, je vais voir mon mari. Il écoute mieux qu'avant.
+
+> toujours
+J'ai de bons yeux, moi : il y a {pate}.
+
+> murmure rue
+Mes genoux...
+Dans mon temps...
+
+> murmure eglise
+Un bonbon à la menthe, merci.
+Veille sur mon Gérard.
+
+> murmure tombe
+Mon Gérard... Snif.
+Je t'ai apporté des fleurs.
+
+
+[cuisinier] Le cuisinier
+
+> toujours
+Ma soupe à 2 $ ? Elle réveille les morts.
+* payer 2
+* soin 20
+Ne demande pas ce qu'il y a dedans.
+
+> toujours
+Pour épaissir la sauce, il y a {pate}.
+
+> sans_argent
+2 $, c'est le prix. Le goût est en cadeau.
+
+> murmure rue
+Trop de sel ? Jamais.
+Qui a pris ma louche ?
+
+> murmure eglise
+Merci pour le sucre.
+
+> murmure tombe
+Il avait goûté ma soupe...
+
+
+[gamin] Le gamin
+
+> toujours
+Donne-moi 1 $ et je pète.
+* payer 1
+* bruit pet
+Hihihi ! Encore ?
+
+> toujours
+Je joue avec ! Il y a {pate}.
+
+> toujours
+Moi, plus tard, je vais être un cheval.
+
+> sans_argent
+T'es encore plus pauvre que moi !
+
+> murmure rue
+Pan ! Pan !
+Le dernier arrivé pue !
+
+> murmure eglise
+Mille bonbons, s'il te plaît.
+Et un cheval.
+
+> murmure tombe
+Snif. Papi.

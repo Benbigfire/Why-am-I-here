@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArcMapCore.h"
 #include "ArcParoleCore.h"
 #include "ArcQueteCore.h"
 #include "GameFramework/Actor.h"
@@ -16,6 +17,7 @@
 class AArcGameMode;
 class AArcHero;
 class UArcModel;
+class UAudioComponent;
 
 /** Quelqu'un à qui parler. Il ne bloque personne : son obstacle est dans le plan de la carte (FPlanner::Folk). */
 UCLASS()
@@ -26,15 +28,33 @@ class ARCANES_API AArcHabitant : public AActor
 public:
 	AArcHabitant();
 	/** Ground : le sol sous ses pieds. Modèle pas encore importé : un bandit sans arme prend sa place. */
-	static AArcHabitant* Spawn(UWorld* W, FName InId, const FString& Model, const FVector& Ground, float Yaw);
+	static AArcHabitant* Spawn(UWorld* W, FName InId, const FString& Model, const FVector& Ground, float Yaw, ArcMap::EHabit InHabit = ArcMap::EHabit::Rien);
+	/** Quelqu'un dont le corps est ailleurs (un passant, ArcPassants.h) : seulement de quoi lui parler. */
+	static AArcHabitant* Voice(UWorld* W, FName InId);
+	/** Où il est maintenant, pour ses murmures et pour sa bulle. bHere : on peut lui parler. */
+	void Follow(const FVector& Ground, float InTall, ArcParole::EPlace InPlace, bool bHere);
 	virtual void Tick(float DeltaSeconds) override;
 
 	FName GetId() const { return Id; }
 	/** Juste au-dessus de sa tête : la bulle part de là. */
-	FVector GetTop() const { return GetActorLocation() + FVector(0.f, 0.f, 225.f); }
+	FVector GetTop() const { return GetActorLocation() + FVector(0.f, 0.f, 225.f * Tall + Lift); }
+	ArcParole::EPlace GetPlace() const { return Place; }
+	ArcMap::EHabit GetHabit() const { return Habit; }
 
 private:
+	/** Au piano : les mains suivent l'air, qui sort du piano et s'entend jusque dans la rue. */
+	void PlayPiano(float DeltaSeconds, bool bPlays);
+	void Preach(float DeltaSeconds);
+
 	FName Id;
+	ArcMap::EHabit Habit = ArcMap::EHabit::Rien;
+	ArcParole::EPlace Place = ArcParole::EPlace::Partout;
+	int32 House = INDEX_NONE; // le bâtiment où il est, dans la grande carte : on ne le voit qu'une fois dedans
+	bool bVoice = false;
+	float Tall = 1.f, Lift = 0.f, Time = 0.f, Loud = 0.f;
+
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> Air;
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Turning;
@@ -70,6 +90,18 @@ public:
 	float GetAge() const;
 	/** Les textes, relus s'ils ont changé. */
 	const ArcParole::FBook& GetBook() { Load(); return Book; }
+	/** Ce que le prochain appui coûte, en pièces ; 0 : rien. */
+	int32 GetPrice() const { return IsTalking() ? Scene.Price() : 0; }
+
+	/** Les murmures : de petites bulles, dites tout seul. */
+	struct FBubble
+	{
+		TWeakObjectPtr<AArcHabitant> Who;
+		FString Line;
+		double Since = 0.0;
+		float Life = 3.f;
+	};
+	const TArray<FBubble>& GetBubbles() const { return Bubbles; }
 
 private:
 	/** Relit les textes s'ils ont changé. */
@@ -79,6 +111,10 @@ private:
 	void StartCue(const AArcHabitant& Who, const ArcQuete::FCue& Cue);
 	/** À la dernière bulle, la conversation est entendue. */
 	void Remember();
+	void Murmur(const AArcHero* H, bool bCalm);
+	/** Un tas de pâte qui existe encore, vu d'ici ; vide : il n'en reste plus. */
+	std::string ClayFor(const AArcHabitant& Who) const;
+	void Do(AArcHero& H, const AArcHabitant& Who, const ArcParole::FAct& A);
 
 	ArcParole::FBook Book;
 	ArcParole::FScene Scene;
@@ -88,4 +124,7 @@ private:
 	TWeakObjectPtr<AArcHabitant> Near;
 	FDateTime Stamp = FDateTime::MinValue();
 	bool bLoaded = false;
+	TArray<FBubble> Bubbles;
+	TMap<FName, double> Said; // quand chacun a murmuré pour la dernière fois
+	double NextMurmur = 0.0;
 };

@@ -244,6 +244,18 @@ void AArcDynamite::Land()
 		{
 			if (Vol.By->IsEnemyOf(C) && !C->IsDead()) { Explode(); return; }
 		}
+		// lancée sur un bandit en plein saut, qui n'est plus là : elle retombe au sol au lieu de rester en l'air
+		const float Low = ArcRules::FloorZ(GetWorld(), Vol.To, 60.f) + DynaThick, Drop = float(Vol.To.Z) - Low;
+		if (Drop > 20.f && Drop < 900.f)
+		{
+			Vol.From = Vol.To;
+			Vol.To.Z = Low;
+			Vol.Start = Arc::Now(this);
+			Vol.Time = 0.2f + FMath::Sqrt(Drop / 490.f);
+			Vol.Boom = FMath::Max(Vol.Boom, Vol.Start + Vol.Time + 0.3);
+			bLanded = false;
+			ForceNetUpdate();
+		}
 		return; // rien touché : la mèche continue, et on peut la renvoyer encore
 	}
 	Vol.Boom = Arc::Now(this) + ArcDyna::Fuse;

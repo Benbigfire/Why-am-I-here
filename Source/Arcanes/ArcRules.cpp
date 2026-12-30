@@ -55,6 +55,12 @@ namespace ArcRules
 		FCollisionObjectQueryParams O(ECC_WorldStatic);
 		if (W->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, Up), At - FVector(0, 0, Down), O, Q))
 		{
+			// sous l'étage d'une galerie, le regard part d'au-dessus : c'est le plancher du bas qu'on cherche, pas l'étage
+			if (AArcArena::IsTrain() && Hit.ImpactPoint.Z > At.Z + 60.f)
+			{
+				const float Low = AArcArena::Foot(At).Z;
+				if (Low <= At.Z + 60.f && At.Z > Low - 60.f) return Low;
+			}
 			return Hit.ImpactPoint.Z;
 		}
 		if (AArcArena::IsTrain() && At.Z > ArcTrain::RailZ - 20.f) return FMath::Max(float(At.Z) - Down, ArcTrain::RailZ - 20.f); // à côté des wagons : le sable, qui défile sans collision

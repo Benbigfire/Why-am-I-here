@@ -16,7 +16,8 @@ using namespace ArcCarte;
 static int Failures = 0;
 static void Check(bool bOk, const std::string& What) { std::printf("%s  %s\n", bOk ? "ok   " : "ECHEC", What.c_str()); Failures += !bOk; }
 
-static const char* const Quarter[] = { "La grand-place", "Le désert", "Le campement", "Les écuries", "L'église", "Le faubourg", "La rue basse", "Les entrepôts", "Le ravin" };
+static const char* const Quarter[] = { "La grand-place", "Le désert", "Le campement", "Les écuries", "L'église", "Le faubourg", "La rue basse", "Les entrepôts", "Le ravin", "La carrière", "La rivière", "Le ranch", "Les hauteurs" }; // comme UArcOuest::QuarterName
+static_assert(sizeof(Quarter) / sizeof(*Quarter) == ArcOuest::Quarters, "un quartier sans nom");
 
 /** Comme AArcArena : les rectangles de la tour. */
 static std::vector<FBox> Boxes(const ArcMap::FMap& M)
@@ -91,7 +92,7 @@ int main(int Num, char** Args)
 	std::set<std::string> Icons;
 	for (const FMark& K : All) { Icons.insert(K.Icon); std::ifstream F("Art/icones/carte/T_Carte_" + K.Icon + ".png"); if (!F) Check(false, "pas d'image pour l'icône " + K.Icon); }
 	size_t Homes = 0;
-	for (const ArcMap::FHouse& H : M.Houses) Homes += !std::strcmp(H.Front, "western_maison");
+	for (const ArcMap::FHouse& H : M.Houses) Homes += !std::strncmp(H.Front, "western_maison", 14);
 	std::printf("%zu lieux, %zu icônes différentes, %zu bâtiments dont %zu maisons sans icône\n", All.size(), Icons.size(), M.Houses.size(), Homes);
 	Check(All.size() >= M.Houses.size() - Homes, "chaque bâtiment qui n'est pas une maison a son icône");
 	for (const std::string& I : Icons) { int K = 0; for (const FMark& O : All) K += O.Icon == I && O.bMain; Check(K >= 1, "un nom est écrit pour : " + I); }

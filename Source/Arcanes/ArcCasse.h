@@ -24,7 +24,9 @@ enum class EArcCasse : uint8 // le même ordre que ArcCasse::EKind
 	Porte, // une porte barrée de la grande carte : la briser ouvre son passage
 	Reste = 5, // un reste de pâte, posé par SpawnClay
 	Gros = 6,
-	Savonnerie = 7 // la porte de la distillerie : plusieurs coups
+	Savonnerie = 7, // la porte de la distillerie : plusieurs coups
+	Eboulis = 8, // des rochers dans un passage : à la pioche, ou à l'explosif
+	Filon = 9 // de l'or dans la roche
 };
 
 UCLASS()
@@ -43,10 +45,12 @@ public:
 	static AArcCasse* Spawn(UWorld* W, const FVector& Ground, float Yaw, EArcCasse Kind, int32 Coins = 2);
 	/** Un reste de pâte : un coup le brise et rend ces boules (ArcPate::EColor, une par boule), dont on voit les couleurs. Seul et hors ligne. */
 	static AArcCasse* SpawnClay(UWorld* W, const FVector& Ground, const TArray<int32>& Balls, bool bBig = false);
-	bool IsDoor() const { return Kind == EArcCasse::Porte || Kind == EArcCasse::Savonnerie; }
+	bool IsDoor() const { return Kind == EArcCasse::Porte || Kind == EArcCasse::Savonnerie || Kind == EArcCasse::Eboulis; }
 	bool IsClay() const { return Clay.Num() > 0; }
 	/** Serveur : une attaque a touché ce rond, ou seulement la part de ce rond tournée vers Dir. Rend le nombre d'objets brisés. */
 	static int32 Smash(const UWorld* W, const FVector& At, float Radius, const FVector& Dir = FVector::ZeroVector, float CosHalf = -1.f);
+	/** Serveur : une explosion. La même chose, et elle ouvre aussi les éboulis. */
+	static int32 Blast(const UWorld* W, const FVector& At, float Radius);
 	/** Serveur : la même chose tout le long d'un trajet. */
 	static int32 SmashLine(const UWorld* W, const FVector& From, const FVector& To, float Radius);
 	/** L'objet intact le plus proche, à moins de Range du bord ; avec Dir, seulement de ce côté. */
@@ -63,6 +67,9 @@ private:
 
 	/** Encore entier, et dans la salle où l'on se bat. */
 	bool IsUp() const { return !bBroken && !IsHidden() && !IsActorBeingDestroyed(); }
+	/** Un éboulis ne cède qu'à une explosion, ou au coup d'un héros qui a une pioche en main. */
+	bool Yields() const;
+	bool IsMined() const;
 	void Pay();
 	void Shatter();
 	void PoseBits();
@@ -101,6 +108,8 @@ private:
 	TArray<FVector> LastSeen;
 
 	float Since = 0.f;    // depuis qu'il est brisé
+	static bool bBlasting;
+	float ToldAt = -99.f; // un éboulis vient de dire ce qu'il lui faut
 	int32 Struck = 0;     // coups déjà encaissés (Porte)
 	float StruckAge = 9.f;
 	float Wobbling = 9.f; // depuis qu'un voisin s'est brisé

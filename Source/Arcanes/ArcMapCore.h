@@ -94,6 +94,10 @@ namespace ArcMap
 	struct FQuarter { const char* Id = ""; FRect Box{}; FPt In; std::vector<FRect> Paths; std::vector<FItem> Items; std::vector<FPt> Lamps; int Crowd = 0; }; // Crowd : passants autour du héros, 8 au plus
 	/** Une caisse à briser. Id : gardé par la sauvegarde, jamais changé, propre à son quartier. */
 	struct FStash { int Id, Quarter; FPt P; float Yaw; int Kind; float Wide = 1.f; }; // Wide : une porte plus large que d'habitude
+	/** Un reste de pâte (ArcPateCore.h), dehors ou dans un bâtiment. Id : propre à son quartier, jamais changé. Balls : ce qu'il rend, une couleur par boule. */
+	struct FClay { int Id, Quarter; FPt P; bool bBig; int Num; int Balls[3]; };
+	/** Une arme à ramasser, posée dans un bâtiment. Shape : un nom de forme d'ArcTableCore.h. Id : comme pour un reste. */
+	struct FRelic { int Id, Quarter; FPt P; float Yaw; const char* Shape; };
 	/** Un groupe d'ennemis qui vit là. Id : comme pour une caisse. */
 	struct FCamp { int Id, Quarter; FPt P; int Revolvers, Rifles, Bombers, Bones; int Door = 0; }; // Door : le numéro de la porte à briser avant qu'il existe, 0 : aucune
 	/** Une distillerie (ArcDistillerieCore.h). P : le seuil, Z : son sol, Yaw : où regarde la façade, House : sa place dans Houses. Door, Camp : ses numéros dans la sauvegarde ; ses bonbons suivent celui de la porte. */
@@ -103,8 +107,16 @@ namespace ArcMap
 	    au sol. Out : où va chacun, une fois sorti. */
 	struct FCaptive { const char* Model; FPt P, Out; };
 	struct FJail { int Id, Camp, Quarter, House; FPt Gate; float Yaw, Z; std::vector<FCaptive> Captives; };
+	/** Ce que quelqu'un fait toute la journée, sans quitter sa place : jouer du piano (assis devant), prêcher. */
+	enum class EHabit : unsigned char { Rien, Piano, Preche };
+	/** Un cours d'eau peu profond de la grande carte : son milieu, sa demi-largeur, la hauteur de l'eau. */
+	struct FRiver { std::vector<FPt> Line; float Half, Z; };
 	/** Quelqu'un à qui parler (ArcParole.h). Id : son nom dans les textes. Model : celui d'Art/, ou un bandit s'il n'est pas importé. */
-	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; };
+	struct FFolk { const char* Id; const char* Model; int Quarter; FPt P; float Yaw; EHabit Habit = EHabit::Rien; };
+	/** Une place où un passant vient faire quelque chose (ArcPassantCore.h) : prier sur un banc, fleurir une tombe. P, Yaw : où il se tient ; Rise : hauteur
+	    du siège, 0 debout. From : d'où il s'y glisse, un endroit où l'on marche. House : dans Houses, ou -1 dehors. */
+	enum class EPlace : unsigned char { Priere, Tombe };
+	struct FPlace { EPlace Kind; int Quarter, House; FPt P, From; float Yaw, Rise; };
 	/** Un endroit fermé tant qu'on ne l'a pas ouvert : une porte à briser, ou un ravin où construire un pont. De A à B : la largeur de la porte, ou
 	    la longueur du pont. Half : demi-épaisseur de la porte, ou demi-largeur du pont. Z : le sol, ou le tablier. Id : gardé par la sauvegarde, comme pour
 	    une caisse ; celui d'une porte est aussi celui de sa caisse (FStash). bOpen change en jeu (AArcArena::OpenPassage). */
@@ -164,8 +176,11 @@ namespace ArcMap
 		std::vector<FPt> Nooks;        // village : les ruelles entre deux façades
 		std::vector<FQuarter> Quarters; // grande carte : tout ce qui suit est vide ailleurs
 		std::vector<FStash> Stashes;
+		std::vector<FClay> Clays;
+		std::vector<FRelic> Relics;
 		std::vector<FCamp> Camps;
 		std::vector<FFolk> Folks;      // leur place est déjà dans Posts
+		std::vector<FPlace> Places;    // les bancs de l'église, les tombes
 		std::vector<FLieu> Lieux;
 		std::vector<FNote> Notes;      // ce que la carte dit, ou tait, de ces lieux et des bâtiments
 		std::vector<FJail> Jails;      // les barreaux sont déjà dans Inner
@@ -174,6 +189,7 @@ namespace ArcMap
 		std::vector<FPassage> Passages;
 		std::vector<FHouse> Houses;    // leurs murs sont déjà dans Inner, leurs meubles dans Posts
 		std::vector<float> Relief;     // hauteur du sol, un point tous les ReliefStep, ligne par ligne vers +X ; toujours positive (ArcElements)
+		std::vector<FRiver> Rivers;    // les cours d'eau, où l'on marche
 		std::vector<FWall> Gulfs;      // les ravins : personne dedans, sauf sur un pont construit
 		std::vector<unsigned char> Trodden; // au même endroit, 0 : le sable, 255 : une rue
 		int ReliefN = 0;               // points par côté

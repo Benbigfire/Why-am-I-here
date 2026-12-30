@@ -227,11 +227,14 @@ static void Json(const FMap& M, FPt H, float Fight, int Lens)
 	}
 	const float A = ArcCouchFrame::Rad(Pitch);
 	auto Items = [](const std::vector<FItem>& L) { for (size_t i = 0; i < L.size(); ++i) printf("%s[\"%s\",%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f]", i ? ",\n" : "", L[i].Name, L[i].X, L[i].Y, L[i].Z, L[i].Yaw, L[i].SX, L[i].SY, L[i].SZ); };
-	printf("{\"toujours\":["); Items(M.Items); printf("],\n\"quartiers\":[");
+	printf("{\"rivieres\":["); for (size_t i = 0; i < M.Rivers.size(); ++i) { const FRiver& R = M.Rivers[i]; printf("%s{\"demi\":%.0f,\"z\":%.1f,\"ligne\":[", i ? "," : "", R.Half, R.Z); for (size_t k = 0; k < R.Line.size(); ++k) printf("%s[%.0f,%.0f]", k ? "," : "", R.Line[k].X, R.Line[k].Y); printf("]}"); } printf("],\n");
+	printf("\"toujours\":["); Items(M.Items); printf("],\n\"quartiers\":[");
 	for (size_t q = 0; q < M.Quarters.size(); ++q) { printf("%s{\"nom\":\"%s\",\"dist\":%.0f,\"items\":[", q ? ",\n" : "", M.Quarters[q].Id, ArcOuest::Gap(M.Quarters[q], H.X, H.Y)); Items(M.Quarters[q].Items); printf("]}"); }
 	printf("],\n\"caisses\":["); for (size_t i = 0; i < M.Stashes.size(); ++i) printf("%s[\"%s\",%.0f,%.0f,%.0f,%.2f]", i ? "," : "", ArcCasse::Of(M.Stashes[i].Kind).Name, M.Stashes[i].P.X, M.Stashes[i].P.Y, M.Stashes[i].Yaw, M.Stashes[i].Wide);
 	printf("],\n\"camps\":["); for (size_t i = 0; i < M.Camps.size(); ++i) printf("%s[%.0f,%.0f,%d,%d,%d,%d]", i ? "," : "", M.Camps[i].P.X, M.Camps[i].P.Y, M.Camps[i].Revolvers, M.Camps[i].Rifles, M.Camps[i].Bombers, M.Camps[i].Bones);
 	printf("],\n\"gens\":["); for (size_t i = 0; i < M.Folks.size(); ++i) printf("%s[\"%s\",\"%s\",%.0f,%.0f,%.0f]", i ? "," : "", M.Folks[i].Id, M.Folks[i].Model, M.Folks[i].P.X, M.Folks[i].P.Y, M.Folks[i].Yaw);
+	printf("],\n\"pate\":["); for (size_t i = 0; i < M.Clays.size(); ++i) { const FClay& P = M.Clays[i]; printf("%s[%.0f,%.0f,%d", i ? "," : "", P.P.X, P.P.Y, P.bBig ? 1 : 0); for (int b = 0; b < P.Num; ++b) printf(",%d", P.Balls[b]); printf("]"); }
+	printf("],\n\"armes\":["); for (size_t i = 0; i < M.Relics.size(); ++i) printf("%s[\"%s\",%.0f,%.0f]", i ? "," : "", M.Relics[i].Shape, M.Relics[i].P.X, M.Relics[i].P.Y);
 	printf("],\n\"sols\":["); for (size_t i = 0; i < M.Ground.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Ground[i].X0, M.Ground[i].X1, M.Ground[i].Y0, M.Ground[i].Y1);
 	printf("],\n\"posts\":["); for (size_t i = 0; i < M.Posts.size(); ++i) printf("%s[%.0f,%.0f,%.0f,%.0f]", i ? "," : "", M.Posts[i].X, M.Posts[i].Y, M.Posts[i].R, M.Posts[i].H);
 	printf("],\n\"murs\":["); for (size_t i = 0; i < M.Inner.size(); ++i) { const FWall& W = M.Inner[i]; printf("%s[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", i ? "," : "", W.A.X, W.A.Y, W.B.X, W.B.Y, W.T, W.H); }
@@ -249,7 +252,7 @@ int main(int C, char** V)
 		FMap Other; Generate(Other, 987, OuestFloor);
 		Check(Other.Posts.size() == M.Posts.size() && Other.Stashes.size() == M.Stashes.size(), "la carte change avec la graine");
 	}
-	Check(KindOf(OuestFloor) == EKind::Ouest && int(M.Quarters.size()) == ArcOuest::Quarters, "neuf quartiers");
+	Check(KindOf(OuestFloor) == EKind::Ouest && int(M.Quarters.size()) == ArcOuest::Quarters, "treize quartiers");
 
 	// ----- Les bâtiments et les passages -----
 	std::set<std::string> Named;
@@ -264,7 +267,7 @@ int main(int C, char** V)
 			for (float U = -0.5f; U <= 0.5f; U += 0.05f) for (float D = 0; D <= 1; D += 0.05f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Least = std::min(Least, ArcOuest::Gap(M.Houses[j], P.X, P.Y)); }
 			Check(Least > 170, std::string(H.Id) + " touche " + M.Houses[j].Id + ", " + std::to_string(int(Least)) + " cm");
 		}
-		for (float U = -0.5f; U <= 0.5f; U += 0.1f) for (float D = 0; D <= 1; D += 0.1f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Check(std::max(std::fabs(P.X), std::fabs(P.Y)) < ArcOuest::Far - 150, std::string(H.Id) + " depasse de la carte"); }
+		for (float U = -0.5f; U <= 0.5f; U += 0.1f) for (float D = 0; D <= 1; D += 0.1f) { const FPt P = ArcOuest::At(H, U * H.Wide, D * H.Deep); Check(ArcOuest::Within(M, P.X + 150, P.Y) && ArcOuest::Within(M, P.X - 150, P.Y) && ArcOuest::Within(M, P.X, P.Y + 150) && ArcOuest::Within(M, P.X, P.Y - 150), std::string(H.Id) + " depasse de la carte"); }
 		const FPt In = ArcOuest::At(H, H.DoorU, 120), Out = ArcOuest::At(H, H.DoorU, -170);
 		Check(M.Free(In.X, In.Y, 45) && M.Free(Out.X, Out.Y, 78), std::string("entree encombree : ") + H.Id);
 		Check(M.LineFree(Out, In, 45) == (H.Passage < 0), std::string("porte mal fermee ou bouchee : ") + H.Id);
@@ -402,6 +405,9 @@ int main(int C, char** V)
 		const int q = k % ArcOuest::Quarters; const FRect& B = M.Quarters[q].Box; const float R = k % 2 ? 42.f : 50.f;
 		const FPt A = M.Safe({ Dice.R(B.X0, B.X1), Dice.R(B.Y0, B.Y1) }, R), Z = M.Safe({ A.X + Dice.R(-3000, 3000), A.Y + Dice.R(-3000, 3000) }, R);
 		
+		// d'une rive à l'autre du ravin loin du pont : la grille des chemins ne va pas jusque-là, et c'est voulu
+		bool bGulf = false; for (int t = 0; t <= 60; ++t) for (const FWall& G : M.Gulfs) bGulf |= ArcOuest::SegDist({ A.X + (Z.X - A.X) * t / 60, A.Y + (Z.Y - A.Y) * t / 60 }, G.A, G.B) < G.T;
+		if (bGulf) continue;
 		++Walks; if (Walk(M, Nav, A, Z, R, Moves) < 0) { ++Stuck; printf("coince rayon %.0f%s ->%s\n", R, At(A).c_str(), At(Z).c_str()); }
 	}
 

@@ -43,9 +43,13 @@ def sol(x, y):
 def terrain():
     ii, jj = np.meshgrid(np.arange(GN), np.arange(GN), indexing='ij'); FV.append(np.stack([G0 + jj.ravel() * 100., G0 + ii.ravel() * 100., RE.ravel()], 1) / 100)
     a = (np.arange(GN - 1)[:, None] * GN + np.arange(GN - 1)[None]).ravel(); F = np.concatenate([np.stack([a, a + GN, a + GN + 1], 1), np.stack([a, a + GN + 1, a + 1], 1)])
-    sable, rue, creux = (np.array(lin(c)[:3]) for c in ('#94603f', '#ab7750', '#6e432f')); t = RU.ravel()[:, None]; d = np.clip((100 - RE.ravel()) / 140, 0, 1)[:, None]
+    sable, rue, creux = (np.array(lin(c)[:3]) for c in ('#94603f', '#c28c60', '#6e432f')); t = RU.ravel()[:, None]; d = np.clip((100 - RE.ravel()) / 140, 0, 1)[:, None]
     c = sable * (1 - t) + rue * t; c = c * (1 - d) + creux * d; c = np.concatenate([c, np.ones((len(c), 1))], 1); FF.append(F.ravel()); FC.append(c[F].reshape(-1, 4))
 terrain()
+for r in J.get('rivieres', []):  # l'eau : un ruban plat, à sa hauteur
+    P = np.array(r['ligne'], float); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; O = np.stack([-T[:, 1], T[:, 0]], 1) * (r['demi'] + 45); n = len(P)
+    V = np.concatenate([P + O, P - O]); F = np.array([f for k in range(n - 1) for f in ((k, k + n, k + 1), (k + 1, k + n, k + n + 1))])
+    FV.append(np.stack([V[:, 1], V[:, 0], np.full(2 * n, r['z'])], 1).astype('f') / 100); FF.append(F.ravel()); FC.append(np.tile(np.array([*lin('#3f8fb0')[:3], 1.]), (len(F) * 3, 1)))
 for i in J['toujours']:
     if not (HAUT and i[0] == 'desert_ciel'): pose(*i)
 for q in J['quartiers']:
@@ -66,6 +70,19 @@ for x, y, *nb in [] if 'ARC_LIBRE' in os.environ else J['camps']:  # ARC_LIBRE=1
 for _, n, x, y, yaw in J['gens']:
     if not HAUT and math.hypot(hx - x, hy - y) < 280: yaw = math.degrees(math.atan2(hy - y, hx - x))  # il se tourne vers celui qui approche
     pose(n if charge(n) else 'bandit_revolver', x, y, sol(x, y), yaw)
+def boule(x, y, z, r, c, n=14):
+    """une boule de pâte"""
+    a, b = np.meshgrid(np.linspace(0, math.pi, n), np.linspace(0, 2 * math.pi, 2 * n), indexing='ij'); P = np.stack([y + r * np.sin(a) * np.sin(b), x + r * np.sin(a) * np.cos(b), z + r * .86 * (1 + np.cos(a))], -1).reshape(-1, 3) / 100
+    i = (np.arange(n - 1)[:, None] * 2 * n + np.arange(2 * n - 1)[None]).ravel(); F = np.concatenate([np.stack([i, i + 1, i + 2 * n], 1), np.stack([i + 1, i + 2 * n + 1, i + 2 * n], 1)])
+    FV.append(P); FF.append(F.ravel()); FC.append(np.tile(np.array(lin(c)[:3] + (1,) if isinstance(lin(c), tuple) else [*lin(c)[:3], 1]), (F.size, 1)))
+def dedans(x, y): return next((h for h in J['maisons'] if (lambda dx, dy, a: abs(-dx * math.sin(a) + dy * math.cos(a)) < h['w'] / 2 and 0 < -(dx * math.cos(a) + dy * math.sin(a)) < h['d'])(x - h['x'], y - h['y'], math.radians(h['yaw']))), None)
+for x, y, gros, *b in J['pate']:
+    h = dedans(x, y)
+    if HAUT or math.hypot(x - hx, y - hy) > 6000 or (h and h['etat'] != 2): continue
+    for k in range(3 + 2 * gros): boule(x + (k > 0) * 34 * math.cos(k * 2.4), y + (k > 0) * 34 * math.sin(k * 2.4), sol(x, y), (34 if k else 42) * (1.3 if gros else 1), ('#a9a9b0', '#ff8a28', '#3f8fe8', '#ffd23c')[b[k % len(b)]])
+for n, x, y in J['armes']:  # à la place d'une arme trouvée : une étoile
+    h = dedans(x, y)
+    if not HAUT and h and h['etat'] == 2: pose('western_etoile', x, y, sol(x, y) + 60, 180)
 if not HAUT: pose('guerrier', hx, hy, sol(hx, hy), float(os.environ.get('ARC_CAP', 0)))
 if MANQUE: print('absents :', sorted(MANQUE))
 k = 0; F = []

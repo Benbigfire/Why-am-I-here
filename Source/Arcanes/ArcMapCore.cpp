@@ -1237,6 +1237,7 @@ namespace ArcMap
 		float Best = OuterGap(X, Y);
 		if (Kind == EKind::Ouest)
 		{
+			if (!ArcOuest::Within(*this, X, Y)) return std::min(-1.f, -ArcOuest::Out(*this, X, Y));
 			// au-delà de ArcOuest::Reach, peu importe le nombre exact : on est loin de tout mur
 			for (short K : Near[ArcOuest::Bucket(X, Y)].Walls) if (Inner[K].Passage < 0 || !Passages[Inner[K].Passage].bOpen) Best = std::min(Best, SegDist({ X, Y }, Inner[K].A, Inner[K].B) - Inner[K].T);
 			return Best;

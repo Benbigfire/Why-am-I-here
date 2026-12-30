@@ -50,6 +50,8 @@ public:
 	void Hear(FName Talk);
 	/** Ce camp de la grande carte (« desert.1 ») est-il nettoyé ? Et : il revient, pour une quête. */
 	bool IsCampCleared(const FString& Id) const;
+	/** Ce reste de pâte (sa place dans ArcPate::Restes) est-il déjà brisé ? */
+	bool IsClayGone(int32 Spot);
 	void ReopenCamp(const FString& Id);
 	/** Quelque chose a changé sur la grande carte : à sauvegarder tout de suite. */
 	void KeepWest();
@@ -258,7 +260,7 @@ private:
 	TArray<FArcWestCamp> WestCamps;
 	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestCrates; // par leur place dans FMap::Stashes
 	TWeakObjectPtr<class AArcEtabli> WestBench; // l'établi de la grand-place (ArcTable.h)
-	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestClay; // restes de pâte, par leur place dans ArcPate::Restes (ArcGameModePate.cpp)
+	TMap<int32, TWeakObjectPtr<class AArcCasse>> WestClay; // restes de pâte, par leur place dans FMap::Clays (ArcGameModePate.cpp)
 	TMap<int32, TWeakObjectPtr<class AArcOuvrage>> WestWorks; // tas et ponts, par leur place dans ArcPate::Works
 	TArray<TSharedPtr<struct FStreamableHandle>> WestModels; // les ennemis de la carte, chargés à l'avance et gardés tant qu'on y est
 	TArray<FArcSavedQuarter> WestKept; // aussi quand on est dans la tour

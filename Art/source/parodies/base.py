@@ -195,3 +195,22 @@ def pixel(u, v, w, h):
 def loin(u, v, dist, w, h):
     """point a la distance dist devant la camera, dans la direction du pixel"""
     bpy.context.view_layer.update(); c = S.camera; k = 18 / c.data.lens; return c.matrix_world @ (Vector(((u - .5) * 2 * k * w / h, (.5 - v) * 2 * k, -1)) * dist)
+
+
+class Groupe:
+    """tout ce qui est cree dans le bloc « with » bouge ensemble : placer(ou, rotation en degres, echelle)"""
+    def __enter__(s): s.avant = set(bpy.data.objects); return s
+    def __exit__(s, *a):
+        bpy.context.view_layer.update(); s.r = bpy.data.objects.new('groupe', None); S.collection.objects.link(s.r)
+        for o in set(bpy.data.objects) - s.avant - {s.r}:
+            if o.parent is None: o.parent = s.r
+    def placer(s, ou, rot=(0, 0, 0), ech=1.):
+        s.r.location = ou; s.r.rotation_euler = [math.radians(a) for a in rot]; s.r.scale = (ech,) * 3; bpy.context.view_layer.update()
+
+
+def halo(chemin, seuil=.72, doses=((.006, .8), (.022, 1.2), (.06, 1.1))):
+    """lueur autour de ce qui brille"""
+    import numpy as np; from PIL import Image; from scipy.ndimage import gaussian_filter
+    a = np.asarray(Image.open(chemin).convert('RGB')).astype('f4') / 255; v = np.clip(a[..., :1] - seuil, 0, 1) * a * (a[..., :1] > a[..., 2:] * 1.25)
+    for s, k in doses: a = a + k * np.stack([gaussian_filter(v[..., i], a.shape[1] * s) for i in range(3)], -1)
+    Image.fromarray((np.clip(a, 0, 1) * 255).astype('u1')).save(chemin)

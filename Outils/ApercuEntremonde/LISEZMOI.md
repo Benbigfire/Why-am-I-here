@@ -16,3 +16,5 @@ ou `Outils/essai_ath.ps1 -Classes entremonde`. `arc.EntremondeCalme 1` réduit l
 
 `ambiances.py` : quatre autres ambiances, en images seulement, pour choisir (boîte à pâte, nuit liquide, page blanche, grand mélange).
 Le pot et ses noms sont inventés ; rien de tout ça n'est dans le jeu.
+Scènes `spirale:`, `nuit:` et `fin:` : le passage choisi (spirale, nuit liquide, page blanche, désert) en film lent, qui flotte ; `fin:N` = l'instant N/10 s,
+`fin:0-276:2:0` = une image sur deux dans un dossier (deux programmes en parallèle : dernier nombre 0 et 1), puis ffmpeg à 12 images par seconde. Boum à 16 s, comme la musique.

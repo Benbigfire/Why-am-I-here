@@ -123,9 +123,10 @@ def lampe(ou, cible, force, taille=1., coul='#ffffff', genre='AREA'):
     o = bpy.data.objects.new('l', l); S.collection.objects.link(o); o.location = ou; vise(o, cible); return o
 
 
-def rend(sortie, w, h, ech=48, expo=1., encre=True, **regl):
-    """w, h : taille finale. L'image est calculee une fois et demie plus grande, puis reduite."""
+def rend(sortie, w, h, ech=48, expo=1., encre=True, vite=False, **regl):
+    """w, h : taille finale. L'image est calculee une fois et demie plus grande, puis reduite. vite : a la taille finale et avec moins de rebonds, pour les films."""
     S.render.engine = 'CYCLES'; S.cycles.samples = ech; S.cycles.use_denoising = True; S.cycles.max_bounces = 5; S.render.resolution_x = w * 3 // 2; S.render.resolution_y = h * 3 // 2
+    if vite: S.cycles.max_bounces = 1; S.cycles.denoising_prefilter = 'NONE'; S.cycles.denoising_quality = 'FAST'; S.cycles.use_adaptive_sampling = False; S.render.use_persistent_data = True; S.render.resolution_x, S.render.resolution_y = w, h; regl['Plein'] = 1
     v = S.view_layers[0]; v.use_pass_z = v.use_pass_normal = v.use_pass_object_index = v.use_pass_diffuse_color = True
     f = S.render.image_settings
     if hasattr(f, 'media_type'): f.media_type = 'MULTI_LAYER_IMAGE'

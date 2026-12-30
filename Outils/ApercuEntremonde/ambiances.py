@@ -1,5 +1,5 @@
 """Trois autres ambiances pour l'entremonde, en images seulement : rien de tout ça n'est dans le jeu.
-python3 ambiances.py sortie.png scene [largeur] [qualité]     scènes : pate_voyage pate_devine pate_vu pate_noms nuit_voyage nuit_reveil page_voyage page_reveil melange_voyage melange_reveil
+python3 ambiances.py sortie.png scene [largeur] [qualité]     scènes : spirale:20 nuit:30 suite_reve fin:60 fin:0-276:2:0 pate_voyage pate_devine pate_vu pate_noms nuit_voyage nuit_reveil page_voyage page_reveil melange_voyage melange_reveil
 Demande les modèles de Art/bd (python3 Art/source/styliser.py neutre porte ...)."""
 import os, sys, math
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(ICI, '..', '..', 'Art', 'source', 'parodies'))
@@ -149,6 +149,152 @@ def arc_en_ciel(c, R, r, C, rx=0., rz=0.):
 
 NOMS = (('JOE PATO', (1, 2, 4, 5, 6)), ('PÂTE MAGIQUE', (2, 3, 5, 6, 7, 8)), ('MALAXOU', (1, 2, 3, 4, 5)))
 PC = ['#e8584a', '#f08a3c', '#f2c53d', '#5cbf6a', '#2f9fc4', '#6a5cc8', '#e8689a']
+
+
+def monde(c, R, n, t, fl, P, det=900):
+    """une boule de pâte pétrie, à bandes"""
+    def ou(u, v, h): a = 2 * pi * u; b = pi * v; r = R + h; return np.stack([c[0] + r * np.sin(b) * np.cos(a), c[1] + r * np.sin(b) * np.sin(a), c[2] + r * np.cos(b)], -1)
+    def ba(u, v): a = 2 * pi * u; b = pi * v; x, y, z = np.sin(b) * np.cos(a), np.sin(b) * np.sin(a), np.cos(b); w = t * z; x, y = x * np.cos(w) - y * np.sin(w), x * np.sin(w) + y * np.cos(w); return n * (x + .28 * np.sin(4 * y + 2 * z)) + 40
+    pate(ou, ba, fl, P, det, det * 2 // 3, .15)
+
+
+OR, JA = '#e8622a', '#efbd2e'
+
+
+def epee(e=1.):
+    """la première arme : une plaque, un boudin, un manche"""
+    r = bpy.data.objects.new('epee', None); S.collection.objects.link(r)
+    O = [motte((0, 0, 1.02), (.17, .07, .62), mat(OR, .6, .1), 3, .05, 4), tube([(-.3, 0, .38), (0, 0, .36), (.3, 0, .38)], .085, mat(JA, .6, .1)), tube([(0, 0, -.16), (0, 0, .36)], .075, mat('#8a5a3a', .7, .1)), boule((0, 0, -.2), .11, mat(JA, .6, .1), seg=20)]
+    for o in O: o.parent = r
+    r.scale = (e,) * 3; return r
+
+
+def main(O):
+    """le milieu de la main droite, dans le monde"""
+    bpy.context.view_layer.update(); o = O['bras_d']; return sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
+
+
+FR = 12.   # images par seconde, comme une vraie animation en pâte
+doux = lambda a, b, t: (lambda k: k * k * (3 - 2 * k))(min(1, max(0, (t - a) / (b - a)))); mel = lambda a, b, k: a + (b - a) * k
+flot = lambda t, T, d=0.: math.sin(2 * pi * t / T + d)   # tout le flottement du passage : des sinus lents, jamais de coup sec
+
+
+def film(moment):
+    """scene:12 = l'instant 1,2 s ; scene:0-96:2:0 = les images 0 à 95, une sur deux, à partir de la première, dans le dossier « sortie » (reprend où il en était)"""
+    a = scene.split(':')[1:]
+    if '-' not in a[0]: moment(float(a[0]) / 10); return
+    x, y = map(int, a[0].split('-')); pas, dep = int(a[1]), int(a[2])
+    for f in range(x + dep, y, pas):
+        q = os.path.join(sortie, '%03d.png' % f)
+        if os.path.exists(q): continue
+        moment(f / FR); rend(q, W, H, Q, 1., vite=True); os.remove(q[:-3] + 'exr'); print('image', f, flush=True)
+    sys.exit()
+
+
+def refaire(vieux, *a, **k):
+    if vieux: m = vieux.data; bpy.data.objects.remove(vieux); bpy.data.meshes.remove(m)
+    return pate(*a, **k)
+
+
+# ---------------------------------------------------------------- la suite choisie par Benjamin le 30 décembre : spirale, nuit liquide, page blanche, désert
+if scene.startswith('spirale'):
+    # spirale:N : aspiré, mais en apesanteur ; on dérive vers la nuit qu'on voit au bout
+    M = ['#ff6a3d', '#ffd23f', '#ff4f8b', '#7b3fe4', '#1fb5a8', '#fff0d0', '#3a6ff0']; fond(lin('#ffe2b8'), .8); tun = [None]
+    def ou(u, v, h, t):   # la grille suit les bandes : des bords nets
+        z = v ** 1.5 * 95 - 6; a = 2 * pi * (u - (z * .27 + .35 * np.sin(z * .5) + .55 * t) / 14); r = 7.2 - h + .8 * np.sin(z * .22 + a); k = np.clip(z / 20, 0, 1); return np.stack([r * np.cos(a) + 3.2 * np.sin(z * .045) * k, z, r * np.sin(a) + 2 * np.sin(z * .06) * k], -1)
+    nuit = boule((2.4, 66, 1.6), 9, mat('#15123c', .9, .6), seg=48); et = [(boule((0, 0, 0), .16, mat('#fff6dc', .5, 1.), seg=12), g.uniform(-4, 4), g.uniform(-4, 4)) for i in range(14)]
+    O = heros((0, 0, 0), (-24, 22, 26), 'neutre', VOL, 1.1); bd = {k: (O[k], O[k].rotation_euler.copy(), i) for i, k in enumerate(VOL)}
+    L = [(motte((0, 0, 0), g.uniform(.1, .42), mat(M[i % 7], .7, .14), i, .22, 4), g.uniform(0, 6.3), g.uniform(1.8, 5.2), 34 * g.random() ** 1.2) for i in range(52)]
+    camera((0, -3.5, .4), (.2, 10, -.1), 21, 16); lampe((0, 40, 2), (0, 0, 0), 7000, 7, '#fff0c8'); lampe((0, -4, 4), (0, 8, 0), 800, 4, '#ffffff')
+    def moment(t):
+        tun[0] = refaire(tun[0], lambda u, v, h: ou(u, v, h, t), lambda u, v: u * 14, .8, M, 14 * 24 + 1, 420, .25)
+        w = doux(4.5, 8.2, t) ** 2; nuit.location = (mel(2.4, .3, w), mel(66, 13, w), mel(1.6, 0, w))
+        for o, x, z in et: o.location = nuit.location + Vector((x, -math.sqrt(max(1, 84 - x * x - z * z)), z)) * 1.
+        h = O['racine']; h.location = (-.3 + .35 * flot(t, 9), 1.5 + 1.6 * w, -.75 + .22 * flot(t, 6, 1)); h.rotation_euler = [math.radians(q) for q in (-24 + 9 * flot(t, 8), 22 + 10 * t, 26 + 8 * flot(t, 7, 2))]
+        for o, e, i in bd.values(): o.rotation_euler = (e.x + .16 * flot(t, 4.5, i * 1.3), e.y + .16 * flot(t, 5.5, i), e.z)
+        for i, (o, a, d, y) in enumerate(L): y = 2.5 + (y + .9 * t) % 34; o.location = (d * math.cos(a + .16 * t), y, d * math.sin(a + .16 * t)); o.rotation_euler = (.3 * t + i, .2 * t, 0)
+        vise(S.camera, (.2, 10, -.1), 16 + 3.5 * flot(t, 14))
+    film(moment)
+if scene == 'suite_reve':
+    N = ['#1c1a4a', '#2b2470', '#1c1a4a', '#43309a', '#1c1a4a', '#17627e', '#2b2470', '#35e0d0', '#1c1a4a', '#7a3cc0', '#2b2470', '#ff5fb0', '#1c1a4a', '#2f4fc0', '#2b2470', '#ffd75a']
+    fond(lin('#15123c'), .9); C = [(-14, 16, 8, .8), (15, 22, 9, -.8), (0, 42, 12, .7), (-9, 1, 4, -.5), (10, 4, 4, .5)]
+    pate(lambda u, v, h: np.stack([(u - .5) * 120 * (.35 + v), -8 + 78 * v ** 1.4, h - .75], -1), lambda u, v: (lambda q: q[1] * .62 + 1.1 * np.sin(q[0] * .2) + 60)(remous((u - .5) * 120 * (.35 + v), -8 + 78 * v ** 1.4, C)), .5, N, 1700, 1100, brille={'#35e0d0': .5, '#ff5fb0': .45, '#ffd75a': .55, '#7a3cc0': .3, '#17627e': .2})
+    tour([(.01, .02), (2.6, .02), (3.5, -.08), (3.9, -.5), (3.7, -1.1)], mat('#4a3aa8', .8, .15), sub=1)
+    O = heros((-.75, -.6, .42), (-90, 0, 90), 'content'); O['racine'].rotation_euler = (Matrix.Rotation(math.radians(74), 3, 'Z') @ Matrix.Rotation(math.radians(-88), 3, 'X')).to_euler()
+    import json, subprocess   # l'arme du rêve : les boules mêmes du jeu
+    for X, Y, Z, rr, *rgb in json.loads(subprocess.run(['/tmp/verif_entremonde', 'json', 'reve', '16'], capture_output=True, text=True).stdout)['boules']: boule((Y / 72 + .3, X / 100 + 1.6, Z / 72 - .1), rr / 72, mat('#%02x%02x%02x' % tuple(int(c) for c in rgb), .6, .3), seg=24)
+    for i in range(70): boule((g.uniform(-55, 55), 75, g.uniform(8, 42)), g.uniform(.1, .32), mat('#fff6dc', .5, 1.), seg=12)
+    camera((0, -7.6, 2.3), (0, 3, 2.35), 32); lampe((-5, -8, 8), (0, 0, .5), 800, 3, '#ffe9d0'); lampe((0, 0, 0), (.3, .8, -1), 1.1, .1, '#aeb6ff', 'SUN')
+if scene.startswith('fin'):
+    # fin:N : il flotte avec son arme dans le monde blanc ; une goutte de couleur tombe, le monde se pose et se colore autour de lui
+    BL = '#f4eee2'; TC, TB, VI = 4., 16., .83   # la première couleur, le boum (mêmes temps que la musique), la vitesse de la vague
+    fond(lin('#ffeacb'), .8); libres = []
+    def libre(O):
+        """ces pièces gardent leurs couleurs : elles viennent du héros"""
+        for o in O:
+            for i, m in enumerate(o.data.materials if o.type in ('MESH', 'CURVE') else ()):
+                n = 'libre_' + m.name.replace('libre_', ''); q = bpy.data.materials.get(n) or m.copy(); q.name = n; o.data.materials[i] = q
+    nu = heros((0, 0, 0), (0, 0, -8), 'content'); lui = charge('guerrier', visage='attaque', cache=('arme',)); lui['racine'].rotation_euler = (0, 0, math.radians(-8)); E = epee(.95)
+    P0 = nu['bras_d'].location.copy(); G0 = nu['bras_g'].location.copy(); J0 = {n: nu[n].location.copy() for n in ('jambe_g', 'jambe_d')}; libre([o for O in (nu, lui) for o in O.values()] + list(E.children))
+    boules_ = [boule((0, 0, 0), .001, mat(c, .6, .12), seg=20) for c in [OR, '#3f7fd0', JA, '#e8488a', '#22a9b8'] * 5]; libre(boules_)
+    bouffe = [motte((0, 0, 0), .001, mat('#fff4e0', .8, .3), i, .25, 4) for i in range(16)]; libre(bouffe)
+    av = set(bpy.data.objects); PT = pot((0, 0, 0), 11., '#2f8f8a', '#e07a3f', nom=NOMS[0][0], garde=NOMS[0][1])   # le pot, qui s'en va derrière les nuages
+    NU = [(motte((0, 0, 0), .001, mat('#fff6e6', .9, .35), i * 1.7, .24, 4), x, z, q) for i, (x, z, q) in enumerate(((-13, -7, 8), (-4, -10, 9), (6, -9, 9.5), (14, -5, 8), (-15, 3, 6), (16, 4, 6.5), (-22, -6, 6), (23, -7, 7), (9, 1, 4.6), (-10, 0, 4.4)))]; libre(set(bpy.data.objects) - av)
+    nappe(lambda u, v: ((u - .5) * 190, -22 + 170 * v, -.02 + (.5 + .5 * math.sin(u * 14 + v * 5)) * 1.8 * min(1, max(0, (v - .2) * 4)) ** 2), mat('#e3a057', .9, 0), 110, 110)
+    ciel = boule((0, 10, 0), 118, mat('#7cc9d6', 1, .95), seg=64); ciel.visible_shadow = ciel.visible_diffuse = ciel.visible_glossy = False
+    T = []; tb = bpy.data.objects.new('etabli', None); S.collection.objects.link(tb); tb.location = (2.3, .9, 0); tb.rotation_euler = (0, 0, math.radians(-14))   # la table où il vient de la faire
+    for o in [boite((0, 0, .82), (1.9, .95, .2), mat('#8a5a34', .8), .08)] + [boite((x, y, .36), (.2, .2, .74), mat('#6e4527', .8), .05) for x in (-.78, .78) for y in (-.32, .32)] + [motte((-.55, 0, 1.02), .2, mat('#3f7fd0', .7), 1, .2, 4), motte((-.1, .12, 1.0), .16, mat(JA, .7), 2, .2, 4), motte((.35, -.1, 1.02), .19, mat(OR, .7), 3, .2, 4), tube([(.5, .2, .98), (.75, .1, .98)], .06, mat('#e8488a', .7))]: o.parent = tb
+    # déjà là, en blanc ; naît : sort du sol quand la couleur arrive
+    for n, q, z, t, naît in (('western_eglise', (-15, 30, .4), 200, 11, 0), ('western_saloon', (17, 32, .6), 12, 11, 0), ('desert_butte_1', (33, 62, 0), 40, 28, 0), ('desert_butte_1', (-40, 66, 0), 160, 32, 0), ('desert_cactus_1', (-7.5, 14, 0), 0, 4, 0), ('desert_cactus_2', (8.6, 13, 0), 30, 3.4, 0), ('western_chariot', (-12, 12, 0), 60, 4.4, 0),
+            ('desert_butte_2', (4, 74, 0), 10, 26, 1), ('desert_butte_3', (-68, 60, 0), 80, 30, 1), ('desert_butte_2', (66, 58, 0), 120, 30, 1), ('western_chateau_eau', (7.5, 30, .4), 0, 9, 1), ('desert_rocher_1', (-4.6, 5.2, 0), 20, 1.8, 1), ('desert_rocher_2', (6.2, 4.2, 0), 60, 1.6, 1), ('desert_rocher_3', (11.5, 8, 0), 60, 2.6, 1), ('desert_cactus_3', (4.2, 8.6, 0), 0, 2.6, 1), ('desert_cactus_1', (14.5, 19, .2), 50, 4.4, 1), ('desert_cactus_2', (-10.5, 7, 0), 0, 2.4, 1), ('desert_crane_vache', (-2.7, 2.7, 0), 30, .8, 1), ('desert_poteau', (-4.6, 19, .1), 0, 4.6, 1), ('desert_poteau', (2.2, 24, .2), 0, 4.8, 1), ('western_tonneau', (3.4, 1.9, 0), 0, .9, 1), ('desert_cactus_1', (-20, 22, .2), 90, 4.6, 1), ('desert_cactus_3', (-3.4, -3.4, 0), 0, 1.7, 1), ('desert_rocher_1', (5., -2.6, 0), 0, 1.3, 1)): T.append((objet(n, q, (0, 0, z), t), naît))
+    T = [(O['racine'], O['racine'].location.copy(), O['racine'].rotation_euler.copy(), O['racine'].scale.copy(), math.hypot(O['racine'].location.x, O['racine'].location.y), b) for O, b in T] + [(tb, tb.location.copy(), tb.rotation_euler.copy(), tb.scale.copy(), 2.4, 0)]
+    # la vague de couleur : tout est blanc au-delà de son rayon
+    ondes = []
+    for m in bpy.data.materials:
+        if m.name.startswith('libre_') or not m.use_nodes or 'Principled BSDF' not in m.node_tree.nodes: continue
+        n, l = m.node_tree.nodes, m.node_tree.links; b = n['Principled BSDF']; e = b.inputs['Base Color']; x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.inputs[6].default_value = (*lin('#fbf5ea' if m == ciel.data.materials[0] else BL), 1)
+        if e.is_linked: l.new(e.links[0].from_socket, x.inputs[7])
+        else: x.inputs[7].default_value = e.default_value
+        def op(o, a, q):
+            k = n.new('ShaderNodeMath'); k.operation = o
+            for i, w in enumerate((a, q)):
+                if isinstance(w, (int, float)): k.inputs[i].default_value = w
+                else: l.new(w, k.inputs[i])
+            return k.outputs[0]
+        geo = n.new('ShaderNodeNewGeometry'); sep = n.new('ShaderNodeSeparateXYZ'); l.new(geo.outputs['Position'], sep.inputs[0]); com = n.new('ShaderNodeCombineXYZ'); l.new(sep.outputs[0], com.inputs[0]); l.new(sep.outputs[1], com.inputs[1]); lo = n.new('ShaderNodeVectorMath'); lo.operation = 'LENGTH'; l.new(com.outputs[0], lo.inputs[0])
+        br = n.new('ShaderNodeTexNoise'); br.inputs['Scale'].default_value = .02 if m == ciel.data.materials[0] else .55; br.inputs['Detail'].default_value = 0; l.new(geo.outputs['Position'], br.inputs['Vector']); R = n.new('ShaderNodeValue'); ondes.append(R)
+        l.new(op('GREATER_THAN', R.outputs[0], op('MULTIPLY', lo.outputs['Value'], op('ADD', op('MULTIPLY', br.outputs[0], .9), .55))), x.inputs[0]); l.new(x.outputs[2], e); l.new(x.outputs[2], b.inputs['Emission Color'])
+    lampe((0, 0, 0), (.6, .75, -.9), 1.7, .06, '#fff1dc', 'SUN'); camera((0, -5, 2), (0, 0, 1), 32); cam = S.camera
+    def rebond(k): return 0. if k <= 0 else 1 - math.exp(-1.7 * k) * math.cos(2.3 * k)   # comme dans l'eau
+    def moment(t):
+        R = 0 if t < TC else .3 + VI * (t - TC) ** 2 + 60 * max(0, t - TB + .8) ** 2
+        for o in ondes: o.outputs[0].default_value = R
+        for i, (r, l0, r0, e, d, b) in enumerate(T):
+            k = t - TC - math.sqrt(max(0, d - .3) / VI)
+            if b: z = rebond(k); x = z ** .5 if z > 0 else 0; leve = .35 * min(d, 12) ** .5 * (1 - doux(0, 2.6, k))
+            else: z = x = 1; leve = (.25 + .1 * min(d, 40)) * (1 - doux(-1.2, 2.2, k))   # les morceaux flottent, puis se posent
+            r.scale = (e.x * max(x, .0001), e.y * max(x, .0001), e.z * max(z, .0001)); r.location = l0 + Vector((0, 0, leve * (1 + .22 * flot(t, 6.5, i * 1.9)))); q = min(1, leve) * .07; r.rotation_euler = (r0.x + q * flot(t, 8, i), r0.y + q * flot(t, 9.5, i * 2.3), r0.z)
+        # il flotte, lève doucement son arme, une goutte de couleur en tombe
+        leve = doux(1.2, 3.2, t); fini = t >= TB; O = lui if fini else nu; pose = doux(12.5, TB, t); haut = (.75 + .2 * flot(t, 5.5)) * (1 - pose)
+        for Q, vu in ((nu, not fini), (lui, fini)):
+            for o in Q.values():
+                if o.type == 'MESH' and not (o.name.startswith('visage') and o.hide_viewport) and not o.name.startswith('arme'): o.hide_render = not vu
+            Q['racine'].location = (0, 0, haut); Q['racine'].rotation_euler = [math.radians(a) for a in (5 * flot(t, 7.5) * (1 - pose), 6 * flot(t, 6.2, 1) * (1 - pose), -8 + 14 * flot(t, 13) * (1 - pose))]
+        nu['bras_d'].location = P0 + Vector((.05, 0, .85 + .06 * flot(t, 4))) * leve; nu['bras_g'].location = G0 + Vector((.08, 0, .16 + .12 * flot(t, 4.8)))
+        for q, (n, z0) in enumerate(J0.items()): nu[n].location = z0 + Vector((0, .1 * flot(t, 4.2, q * 2.4), .05 * flot(t, 3.6, q * 2))) * (1 - pose)
+        h = main(O); E.location = h + Vector((0, -.06, 0)); E.rotation_euler = (math.radians(mel(18, -4, leve) + 4 * flot(t, 5)), math.radians(5 * flot(t, 6)), math.radians(-8)) if not fini else (math.radians(24), math.radians(-12), 0)
+        for i, o in enumerate(boules_):   # les gouttes de couleur tournent lentement autour de lui ; la première tombe et colore le sol
+            k = t - 2.6 - .28 * i; q = (.06 + .03 * (i % 4)) * doux(0, 1.4, k) * (1 - doux(TB - .5, TB + .3, t)); a = pi / 2 + 1.95 * flot(t, 26, i * 2.4); d = mel(.35, 1.5 + 1.3 * ((i * 7) % 11) / 11, doux(0, 5, k)); o.location = (d * math.cos(a), d * math.sin(a) * .8 + .25, mel(2.5, .7 + 2.4 * ((i * 5) % 13) / 13, doux(0, 5, k)) + .14 * flot(t, 5, i))
+            if i == 0: q = .15 * doux(2.2, 3., t) * (t < TC + .05); c = max(0, (t - 3.) / (TC - 3.)); o.location = (mel(-.75, -.1, c), mel(-.35, -.3, c), mel(2.2, .08, c * c))
+            o.scale = (max(q, .0001),) * 3
+        for i, o in enumerate(bouffe): k = (t - TB + .7) / 2.4; a = i * 2.4 + .25 * t; q = 0 if not 0 < k < 1 else 1.05 * math.sin(pi * k ** .75) ** .6; o.location = (mel(.35, 2.9, k * k) * math.cos(a), mel(.35, 2.4, k * k) * math.sin(a) - .3, .4 + 1.3 * ((i * 7) % 16) / 16 + .9 * k * k); o.scale = (max(q * (.65 + .3 * (i % 3) / 2), .0001),) * 3
+        w = doux(17.6, 20., t); z = doux(TB, TB + 2, t); part = max(0, t - 21) ** 2 * 4
+        for o in PT.children: o.hide_render = t < TB + .5
+        PT.location = (3, 74, 42 + part + .5 * flot(t, 5)); PT.rotation_euler = (math.radians(24), math.radians(-13 + 3 * flot(t, 6)), math.radians(4))
+        for i, (o, x, y, q) in enumerate(NU): o.location = (3 + x + .35 * (t - TB), 60, 45 + y + .3 * flot(t, 6, i)); o.scale = (max(q * z, .0001), max(q * z * .6, .0001), max(q * z * .72, .0001))
+        u = doux(4.5, 15.5, t); f = 1 - doux(14, 17, t)   # la caméra flotte aussi : lente, deux degrés de roulis au plus
+        cam.location = (mel(.9, 0, u) + .3 * flot(t, 12) * f, mel(-5.6, -8.8, u), mel(1.9, 4.3, u) + .15 * flot(t, 7) * f); vise(cam, (mel(.1, 0, u), mel(0, 5, u), mel(1.75, 1.9, u) + 4.7 * w), 2 * flot(t, 11) * f); cam.data.lens = mel(33, 29, u)
+    film(moment)
 if scene.startswith('pate'):
     # ---------------------------------------------------------------- 0. la boîte à pâte (images de Benjamin) : pâte brute, pots géants, créations d'enfant
     TE = ['#2f8f8a', '#3c6fa8', '#7a5aa8', '#2f8f8a', '#c05a78', '#3c6fa8']
@@ -193,7 +339,22 @@ elif scene.startswith('nuit'):
     N = ['#1c1a4a', '#2b2470', '#1c1a4a', '#43309a', '#1c1a4a', '#17627e', '#2b2470', '#35e0d0', '#1c1a4a', '#7a3cc0', '#2b2470', '#ff5fb0', '#1c1a4a', '#2f4fc0', '#2b2470', '#ffd75a']
     BR = {'#35e0d0': .9, '#ff5fb0': .8, '#ffd75a': 1., '#7a3cc0': .45, '#17627e': .3}
     fond(lin('#15123c'), .9)
-    if scene == 'nuit_voyage':
+    if scene.startswith('nuit:'):
+        # nuit:N : il flotte sur le dos au-dessus de la rivière, vue de haut
+        C = [(-5, 2.5, 4.2, .9), (6.5, -1.5, 3.6, -.8), (1.5, 6.5, 3.4, .7), (-9, -5.5, 3.2, -.7), (12, 6, 3.6, .8)]; nn = (1400, 870) if '-' in scene else (1500, 930); riv = [None]
+        O = heros((0, 0, 5.), (-80, 0, 24), 'content', VOL, 1.3); bd = [(O[k], O[k].rotation_euler.copy(), i) for i, k in enumerate(VOL)]; lampe((-1, -7, 10), (.6, -1.6, 5.5), 420, 2, '#ffe9d0')
+        bu = [(boule((0, 0, 0), g.uniform(.05, .2), mat(['#ffd75a', '#35e0d0', '#ff5fb0', '#fff6dc'][i % 4], .5, 1.), seg=20), g.uniform(-13, 13), g.uniform(-7.5, 7.5), g.uniform(0, 6)) for i in range(60)]
+        camera((0, -5.5, 15.5), (0, .1, 0), 36); lampe((0, 0, 0), (.4, .6, -1), 1.7, .1, '#aeb6ff', 'SUN'); lampe((-5, 2.5, 5), (-5, 2.5, 0), 260, 3, '#54fff0'); lampe((6.5, -1.5, 5), (6.5, -1.5, 0), 260, 3, '#ff7cc4')
+        def moment(t):
+            D = [(x + .5 * flot(t, 16, i), y + .4 * flot(t, 13, i * 2), r, q + math.copysign(.028 * t, q)) for i, (x, y, r, q) in enumerate(C)]
+            def ba(u, v): x, y = remous((u - .5) * 46, (v - .5) * 30, D); return y * 1.15 + .9 * np.sin(x * .35 - .35 * t) + 60 + .22 * t
+            riv[0] = refaire(riv[0], lambda u, v, h: np.stack([(u - .5) * 46, (v - .5) * 30, h + .25 * np.sin(u * 13 + .5 * t) * np.sin(v * 9 - .4 * t)], -1), ba, .3, N, *nn, brille=BR)
+            h = O['racine']; h.location = (.6 + .9 * flot(t, 17), -1.6 + .5 * flot(t, 12, 1), 5 + .35 * flot(t, 6)); h.rotation_euler = (Matrix.Rotation(math.radians(24 + 4 * t), 3, 'Z') @ Matrix.Rotation(math.radians(-72 + 7 * flot(t, 7)), 3, 'X') @ Matrix.Rotation(math.radians(9 * flot(t, 8.5)), 3, 'Y')).to_euler()
+            for o, e, i in bd: o.rotation_euler = (e.x + .2 * flot(t, 5, i * 1.4), e.y + .2 * flot(t, 6.2, i), e.z)
+            for i, (o, x, y, z) in enumerate(bu): z = (z + .16 * t) % 6; o.location = (x + .3 * flot(t, 7, i), y + .3 * flot(t, 8, i * 2), z)
+            S.camera.location = (.6 * flot(t, 18), -5.5, 15.5 - .1 * t); vise(S.camera, (.3 * flot(t, 18), .1, 0), 6 + 3 * flot(t, 15))
+        film(moment)
+    elif scene == 'nuit_voyage':
         C = [(-5, 2.5, 4.2, .9), (6.5, -1.5, 3.6, -.8), (1.5, 6.5, 3.4, .7), (-9, -5.5, 3.2, -.7), (12, 6, 3.6, .8)]
         def ou(u, v, h): return np.stack([(u - .5) * 42, (v - .5) * 26, h], -1)
         def ba(u, v): x, y = remous((u - .5) * 42, (v - .5) * 26, C); return y * 1.15 + .9 * np.sin(x * .35) + 60
@@ -235,9 +396,9 @@ elif scene.startswith('page'):
         heros((0, -.15, .1), (0, 0, 14), 'content')
         for i, c in enumerate(['#e8622a', '#3f7fd0', '#efbd2e', '#e8622a', '#b9b1a6']): a = math.radians(200 - 55 * i); boule((3. * math.cos(a), -.4 + 1.6 * math.sin(a), .3), .3, mat(c, .6, .12), seg=32)
         # au loin, un monde qui attend sa couleur
-        for n, p, z, t in (('western_eglise', (-15, 30, .4), 200, 11), ('western_saloon', (17, 32, .6), 155, 11), ('desert_butte_1', (31, 58, 0), 40, 26), ('desert_butte_1', (-36, 62, 0), 160, 30), ('desert_cactus_1', (-7.5, 15, .1), 0, 4), ('desert_cactus_2', (8.6, 14, .1), 30, 3.4), ('western_chariot', (-13, 13, .1), 60, 4.4), ('arche', (4.5, 44, .8), 0, 11)): objet(n, p, (0, 0, z), t, '#efe7d8')
+        for n, p, z, t in (('western_eglise', (-15, 30, .4), 200, 11), ('western_saloon', (17, 32, .6), 12, 11), ('desert_butte_1', (31, 58, 0), 40, 26), ('desert_butte_1', (-36, 62, 0), 160, 30), ('desert_cactus_1', (-7.5, 15, .1), 0, 4), ('desert_cactus_2', (8.6, 14, .1), 30, 3.4), ('western_chariot', (-13, 13, .1), 60, 4.4), ('arche', (4.5, 44, .8), 0, 11)): objet(n, p, (0, 0, z), t, '#efe7d8')
         camera((0, -8.2, 3.9), (.3, 3.2, 1.35), 32); lampe((0, 0, 0), (.6, .75, -.9), 1.5, .06, '#fff1dc', 'SUN')
-else:
+elif scene.startswith('melange'):
     # ---------------------------------------------------------------- C. le grand mélange : la tour et l'Ouest pétris ensemble
     M = ['#ff6a3d', '#ffd23f', '#ff4f8b', '#7b3fe4', '#1fb5a8', '#fff0d0', '#3a6ff0']
     if scene == 'melange_voyage':

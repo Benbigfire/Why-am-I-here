@@ -33,7 +33,7 @@ def executer(entrees):
 
 
 def principal(entree, sortie, pente, expo=1., **regl):
-    d = {}; dose = regl.pop('Empreinte', float(re.search(r'^EMPREINTE = ([\d.]+)', open(os.path.join(ART, 'importer_unreal.py'), encoding='utf-8').read(), re.M)[1]))
+    d = {}; plein = regl.pop('Plein', 0); dose = regl.pop('Empreinte', float(re.search(r'^EMPREINTE = ([\d.]+)', open(os.path.join(ART, 'importer_unreal.py'), encoding='utf-8').read(), re.M)[1]))
     for p in OpenEXR.File(entree).parts:
         for k, c in p.channels.items(): d[k.split('ViewLayer.')[-1]] = c.pixels.astype('f4')
     un = lambda a: a[..., :1] if a.ndim == 3 else a[..., None]
@@ -47,7 +47,7 @@ def principal(entree, sortie, pente, expo=1., **regl):
     for i, (dx, dy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)), 1): e['W%d' % i] = vois(S, dx, dy, 1.9)
     t = open(os.path.join(ART, 'importer_bd.py'), encoding='utf-8').read(); e.update({n: float(a) for n, a in re.findall(r'\("(\w+)", (-?[\d.]+)\)', re.search(r'^REGLAGES = (.*)$', t, re.M)[1])}); e.update(regl)
     c = np.asarray(executer(e)); assert np.isfinite(c).all() and c.shape == (H, W, 3); c = np.clip(c, 0, 1); c = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
-    Image.fromarray((c * 255 + .5).astype('u1')).resize((W * 2 // 3, H * 2 // 3), Image.LANCZOS).save(sortie)
+    Image.fromarray((c * 255 + .5).astype('u1')).resize((W, H) if plein else (W * 2 // 3, H * 2 // 3), Image.LANCZOS).save(sortie)
 
 
 if __name__ == '__main__':

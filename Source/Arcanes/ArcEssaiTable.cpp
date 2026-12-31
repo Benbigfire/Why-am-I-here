@@ -256,6 +256,7 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		Check(Forge->Num() == 1 && !Forge->HasPicked(Form) && Sac->Total() == Was, TEXT("elle retourne a sa place, sans pate en echange"));
 		Trio = 1;
 		Shot = 0;
+		Lap = 0;
 		Next(0.5);
 		break;
 	}
@@ -265,23 +266,37 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		if (Trio >= ArcTable::NumMolds) { Shot = 0; Next(1.0); break; }
 		UArcEmpreintes* Molds = UArcEmpreintes::Get(this);
 		const FString Name = ANSI_TO_TCHAR(ArcTable::MoldId(Trio));
-		const UArcEmpreintes::FSpot* S = Molds ? Molds->All().FindByPredicate([this](const UArcEmpreintes::FSpot& O) { return O.Mold == Trio; }) : nullptr;
-		if (!S) { Check(false, TEXT("pas d'objet pour l'empreinte : ") + Name); ++Trio; break; }
+		if (!Molds) { Check(false, TEXT("pas d'empreintes")); Finish(); return; }
 		if (Shot == 0)
 		{
+			// ou se tenir : une place libre, dans la bonne maison ou loin des murs, ou cet objet est nettement le plus proche. Une par objet, puis les suivantes.
+			struct FStand { FVector At, Face; int32 Rank; };
+			TArray<FStand> Stands;
+			const ArcMap::FMap& Town = AArcArena::Plan();
+			for (const UArcEmpreintes::FSpot& S : Molds->All())
+			{
+				if (S.Mold != Trio) continue;
+				int32 Rank = 0;
+				for (int32 a = 0; a < 48; ++a)
+				{
+					const float Off = a < 16 ? 35.f : a < 32 ? 20.f : 60.f;
+					const FVector Want = S.P + FRotator(0.f, (a * 5 % 16) * 22.5f, 0.f).Vector() * (S.Reach - Off);
+					const float X = float(Want.X), Y = float(Want.Y);
+					if (!Town.Free(X, Y, 45.f)) continue;
+					bool bGood = S.House == INDEX_NONE || ArcOuest::Inside(Town, Town.Houses[size_t(S.House)], X, Y, false);
+					for (size_t h = 0; h < Town.Houses.size() && bGood; ++h) if (int32(h) != S.House) bGood = Trio == ArcTable::Cloche ? !ArcOuest::Inside(Town, Town.Houses[h], X, Y, false) : ArcOuest::Gap(Town.Houses[h], X, Y) > 60.f;
+					for (const UArcEmpreintes::FSpot& O : Molds->All()) if (&O != &S && (O.House == INDEX_NONE || O.House == S.House) && FVector::Dist2D(O.P, Want) / O.Reach <= (S.Reach - Off) / S.Reach + 0.05f) bGood = false;
+					if (bGood) Stands.Add({ Want, S.P, Rank++ });
+				}
+			}
+			Stands.StableSort([](const FStand& A, const FStand& B) { return A.Rank < B.Rank; });
+			if (!Stands.IsValidIndex(Lap)) { Check(false, TEXT("aucune place pour l'empreinte : ") + Name); Lap = 0; ++Trio; break; }
 			while (Forge->Num() > 1) Forge->Remove(Forge->Num() - 1);
 			Sac->Clear();
 			Sac->Add(Trio % ArcPate::Colors, 4);
-			// du cote ou il y a de la place
-			FVector Best = S->P;
-			double Off = MAX_dbl;
-			for (int32 a = 0; a < 16; ++a)
-			{
-				const FVector Want = S->P + FRotator(0.f, a * 22.5f, 0.f).Vector() * (S->Reach - 35.f), Safe = AArcArena::Safe(Want, 45.f);
-				if (const double D = FVector::Dist2D(Want, Safe); D < Off - 1.0 && FVector::Dist2D(Safe, S->P) < S->Reach - 10.f) { Off = D; Best = Safe; }
-			}
+			FVector Best = Stands[Lap].At;
 			Best.Z = AArcArena::FloorHeight(Best) + 150.f;
-			H->TeleportTo(Best, (S->P - Best).GetSafeNormal2D().Rotation());
+			H->TeleportTo(Best, (Stands[Lap].Face - Best).GetSafeNormal2D().Rotation());
 			H->ClientResetMove();
 			Shot = 1;
 			Until = FPlatformTime::Seconds() + 2.5;
@@ -289,6 +304,8 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		else if (Shot == 1)
 		{
 			const UArcEmpreintes::FSpot* Seen = Molds->Near(*H);
+			if ((!Seen || Seen->Mold != Trio) && Lap < 7) { ++Lap; Shot = 0; break; } // quelqu'un a qui parler, un combat tout pres : une autre place
+			Lap = 0;
 			Check(Seen && Seen->Mold == Trio, TEXT("on peut en prendre l'empreinte : ") + Name);
 			Photo(*(TEXT("9_objet_") + Name));
 			Shot = 2;

@@ -3,6 +3,7 @@
 // Le format est expliqué en haut du fichier de textes. Une erreur n'arrête jamais le jeu : elle est notée, avec sa ligne, et le reste marche.
 #pragma once
 
+#include "ArcConfortCore.h"
 #include "ArcParoleCore.h"
 #include <cmath>
 #include <functional>
@@ -214,6 +215,7 @@ namespace ArcTel
 	public:
 		std::set<std::string> Liked;
 		bool bFlash = true; // réglage du joueur
+		int TextSize = 0;   // le sien aussi : 0 normale, 1 grande, 2 très grande (ArcConfort::FSet::Text)
 
 		/** InSeen : combien de fois le noir est déjà venu, dans toute la partie. InTrails : les quêtes qu'une publication peut faire commencer maintenant. */
 		void Open(const FBook& InBook, const std::set<std::string>& InLiked, unsigned InSeed, int InSeen = 0, const std::set<std::string>& InTrails = {})
@@ -317,7 +319,7 @@ namespace ArcTel
 		/** Le gros bouton rouge du téléphone. */
 		bool IsButton(float X, float Y, float Wide) const { return std::fabs(X - Left(Wide) - 280.f) < 54.f && std::fabs(Y - Top() - 992.f) < 34.f; }
 
-		/** Measure : largeur d'un texte. InKey : change quand elle change (taille de la fenêtre). */
+		/** Measure : largeur d'un texte, agrandi comme TextSize le dit. InKey : change quand elle change (taille de la fenêtre, des textes). */
 		void Tick(float Dt, const FMeasure& Measure, float InKey)
 		{
 			if (IsEmpty()) { Slide += (1.f - Slide) * (1.f - std::exp(-Dt * 12.f)); return; }
@@ -438,6 +440,9 @@ namespace ArcTel
 		std::string FaceOf(const std::string& Who) const { const auto F = Book.Faces.find(Who); return "visage_" + (F == Book.Faces.end() ? std::string("plant") : F->second) + ".png"; }
 
 	private:
+		/** La hauteur vraiment dessinée : le joueur peut agrandir les petits textes (Confort). */
+		float Big(float Px) const { return ArcConfort::TextPx(Px, TextSize); }
+
 		struct FLaid { float Height = 0.f, Heart = 0.f; std::vector<FDraw> All; };
 
 		static float Left(float Wide) { return (Wide - PhoneW) * 0.5f; }
@@ -478,7 +483,7 @@ namespace ArcTel
 				const std::vector<std::string> Lines = Wrap(P.Text, BigPx, Wide - 24.f, Measure);
 				const bool bPicture = IsPicture(P.Back);
 				const FBack Back = BackOf(P.Back);
-				const float H = std::min(std::max(float(Lines.size()) * BigPx * 1.25f + (bPicture ? 130.f : 84.f), bPicture ? 330.f : 0.f), ScreenW + 8.f), Room = H - 8.f;
+				const float H = std::min(std::max(float(Lines.size()) * Big(BigPx) * 1.25f + (bPicture ? 130.f : 84.f), bPicture ? 330.f : 0.f), ScreenW + 8.f), Room = H - 8.f;
 				Add(FDraw::Rect, 0, Y, ScreenW, H, Ink, "", 0.f);
 				Add(FDraw::Rect, 0, Y + 4.f, ScreenW, Room, Back.C, "", 0.f);
 				if (bPicture)
@@ -490,7 +495,7 @@ namespace ArcTel
 				}
 				for (size_t i = 0; i < Lines.size(); ++i)
 				{
-					Add(FDraw::Text, ScreenW / 2, Y + H / 2 + (float(i) + 0.5f - float(Lines.size()) * 0.5f) * BigPx * 1.25f, 0, BigPx, Back.bDark ? White : Ink, Lines[i], 0.5f);
+					Add(FDraw::Text, ScreenW / 2, Y + H / 2 + (float(i) + 0.5f - float(Lines.size()) * 0.5f) * Big(BigPx) * 1.25f, 0, BigPx, Back.bDark ? White : Ink, Lines[i], 0.5f);
 					L.All.back().bInk = Back.bDark;
 				}
 				Y += H;
@@ -499,15 +504,15 @@ namespace ArcTel
 			Y += 64.f;
 			if (!P.Photo.empty() && !P.Text.empty())
 			{
-				for (const std::string& S : Wrap(P.Text, TextPx, Wide, Measure)) { Add(FDraw::Text, Edge, Y + TextPx * 0.6f, 0, TextPx, Ink, S, 0.f); Y += TextPx * 1.22f; }
+				for (const std::string& S : Wrap(P.Text, TextPx, Wide, Measure)) { Add(FDraw::Text, Edge, Y + Big(TextPx) * 0.6f, 0, TextPx, Ink, S, 0.f); Y += Big(TextPx) * 1.22f; }
 				Y += 8.f;
 			}
 			for (const FCom& C : P.Coms)
 			{
 				const float First = Measure(C.Who, ComPx) + 10.f;
 				const std::vector<std::string> Lines = Wrap(C.Text, ComPx, Wide, Measure, First);
-				Add(FDraw::Text, Edge, Y + ComPx * 0.6f, 0, ComPx, Name, C.Who, 0.f);
-				for (size_t i = 0; i < Lines.size(); ++i) { if (!Lines[i].empty()) Add(FDraw::Text, Edge + (i ? 0.f : First), Y + ComPx * 0.6f, 0, ComPx, Soft, Lines[i], 0.f); Y += ComPx * 1.2f; }
+				Add(FDraw::Text, Edge, Y + Big(ComPx) * 0.6f, 0, ComPx, Name, C.Who, 0.f);
+				for (size_t i = 0; i < Lines.size(); ++i) { if (!Lines[i].empty()) Add(FDraw::Text, Edge + (i ? 0.f : First), Y + Big(ComPx) * 0.6f, 0, ComPx, Soft, Lines[i], 0.f); Y += Big(ComPx) * 1.2f; }
 				Y += 6.f;
 			}
 			Y += 14.f;

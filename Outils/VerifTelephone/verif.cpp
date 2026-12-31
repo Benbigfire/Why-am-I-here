@@ -9,16 +9,44 @@
 #include <fstream>
 #include <iterator>
 using namespace ArcTel;
+struct FBox { float X0, Y0, X1, Y1; };
 static int Bad = 0;
 static void Check(bool bOk, const char* What) { if (!bOk) { ++Bad; printf("FAUTE : %s\n", What); } }
 static std::string Load(const char* F) { std::ifstream I(F, std::ios::binary); return { std::istreambuf_iterator<char>(I), {} }; }
-static float Wide(const std::string& S, float Px) { return float(ArcParole::Letters(S)) * Px * 0.53f; } // à peu près Roboto Bold
+static int Size = 0; // taille des petits textes, comme dans Confort
+static float Wide(const std::string& S, float Px) { return float(ArcParole::Letters(S)) * ArcConfort::TextPx(Px, Size) * 0.53f; } // à peu près Roboto Bold
+/** Aucun texte ne sort de l'écran du téléphone, aucun n'en recouvre un autre. */
+static bool Tidy(const FBook& B)
+{
+	FFeed F;
+	F.TextSize = Size;
+	F.Open(B, {}, 11, 0, {});
+	for (int k = 0; k < 60; ++k)
+	{
+		for (int i = 0; i < 60; ++i) F.Tick(1 / 60.f, Wide, 1);
+		const float X0 = (1728.f - PhoneW) / 2 + ScreenX, X1 = X0 + ScreenW;
+		std::vector<FBox> Seen;
+		for (const FDraw& D : F.Draws(1728.f, true))
+		{
+			if (D.What != FDraw::Text || D.X < X0 || D.X > X1) continue;
+			const float H = ArcConfort::TextPx(D.H, Size), W = D.W > 0 ? std::min(D.W, Wide(D.S, D.H)) : Wide(D.S, D.H);
+			const FBox R{ D.X - W * D.Align, D.Y - H * 0.42f, D.X + W * (1 - D.Align), D.Y + H * 0.42f };
+			if (R.X0 < X0 - 1 || R.X1 > X1 + 1) { printf("  dehors : %s\n", D.S.c_str()); return false; }
+			if (D.S == "Pousse-Pouce") continue; // l'en-tête passe devant le fil
+			for (const FBox& O : Seen) if (R.X0 < O.X1 && O.X0 < R.X1 && R.Y0 < O.Y1 && O.Y0 < R.Y1) { printf("  recouvert : %s\n", D.S.c_str()); return false; }
+			Seen.push_back(R);
+		}
+		F.Wheel(3.f);
+	}
+	return true;
+}
 
 int main(int C, char** V)
 {
 	if (C >= 5 && std::string(V[1]) == "dessin")
 	{
 		FFeed F;
+		if (std::getenv("ARC_TEXTE")) F.TextSize = Size = std::atoi(std::getenv("ARC_TEXTE")); // 2 : « Très grands »
 		const FBook B = Read(Load(V[2]));
 		std::set<std::string> Trails;
 		if (std::getenv("ARC_PISTE")) for (const FPost& P : B.Posts) if (P.Id == std::getenv("ARC_PISTE")) Trails.insert(P.Trail); // une publication qui mène à une quête : apercu.py la montre
@@ -265,6 +293,8 @@ int main(int C, char** V)
 			for (int i = 0; i < DarkPictures; ++i) Need.insert("noir_" + std::to_string(i) + ".jpg");
 			for (const std::string& N : Need) if (!std::filesystem::exists(std::filesystem::path(V[2]) / N)) { ++Bad; printf("FAUTE : image absente, %s\n", N.c_str()); }
 		}
+		for (Size = 0; Size < 3; ++Size) Check(Tidy(B), "les textes agrandis restent dans l'écran, sans se recouvrir");
+		Size = 0;
 		printf("%zu publications, %zu comptes, %zu remarques\n", B.Posts.size(), B.Faces.size(), B.Notes.size());
 	}
 	printf(Bad ? "%d FAUTES\n" : "tout est bon\n", Bad);

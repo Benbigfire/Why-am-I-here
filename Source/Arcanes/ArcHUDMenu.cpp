@@ -96,8 +96,10 @@ float AArcHUD::DrawMenuOverlay(const UArcMenu& Menu)
 	{
 		DrawRect(FLinearColor(0.003f, 0.006f, 0.008f, 0.7f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 		const TCHAR* Title = Menu.GetPage() == EArcMenuPage::Options ? TEXT("Options") : Menu.GetPage() == EArcMenuPage::Graphics ? TEXT("Graphismes") : Menu.GetPage() == EArcMenuPage::Comfort ? TEXT("Confort") : TEXT("Pause");
-		Say(Title, Mx, 270 * U, 92.f * U, MenuBone, 0.5f, true);
-		return 390.f * U;
+		// les deux pages qui expliquent chaque ligne en dessous commencent plus haut
+		const float Up = Menu.GetPage() == EArcMenuPage::Options || Menu.GetPage() == EArcMenuPage::Comfort ? 30.f * U : 0.f;
+		Say(Title, Mx, 270 * U - Up, 92.f * U, MenuBone, 0.5f, true);
+		return 390.f * U - Up;
 	}
 
 	DrawRect(FLinearColor(0.02f, 0.003f, 0.004f, 0.78f), 0, 0, Canvas->ClipX, Canvas->ClipY);
@@ -255,7 +257,9 @@ void AArcHUD::DrawMenu(UArcMenu& Menu)
 	if (Menu.GetPage() == EArcMenuPage::Options || Menu.GetPage() == EArcMenuPage::Comfort)
 	{
 		const FString Note = OptionNote(Menu);
-		if (!Note.IsEmpty()) Paragraph(Note, X + 6 * U, Y + 14 * U, W, 23.f * U, MenuSoft, 3, 0.f);
+		// large : même en « Très grands », deux lignes suffisent et l'aide du bas reste lisible
+		if (!Note.IsEmpty() && bInGame) Paragraph(Note, Cx, Y + 14 * U, FMath::Min(1240.f * U, Canvas->ClipX - 80.f * U), 23.f * U, MenuSoft, 2, 0.5f);
+		else if (!Note.IsEmpty()) Paragraph(Note, X + 6 * U, Y + 14 * U, ArcConfort::Now().Text > 0 ? FMath::Min(1240.f * U, Canvas->ClipX - X - 60.f * U) : W, 23.f * U, MenuSoft, 3, 0.f);
 	}
 	if (bInGame)
 	{

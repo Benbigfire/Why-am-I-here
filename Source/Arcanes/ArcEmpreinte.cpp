@@ -30,8 +30,9 @@ namespace
 	}
 	std::string MoldModel(const char* Name) { return std::string(TCHAR_TO_UTF8(*FString(ANSI_TO_TCHAR(Name)).ToLower())); }
 	/** Jusqu'où il peut s'en tenir : le plus loin de son obstacle, puis un pas. */
-	float MoldReach(int32 Mold, bool bHouse)
+	float MoldReach(int32 Mold, bool bHouse, const std::string& Model = std::string())
 	{
+		if (Model.rfind("desert_carcasse", 0) == 0) return 320.f; // longue de 13 m : son milieu est à plus de 2 m de tout bord
 		switch (Mold)
 		{
 		case ArcTable::Roue: case ArcTable::Helice: return 310.f;
@@ -177,8 +178,9 @@ const TArray<UArcEmpreintes::FSpot>& UArcEmpreintes::All() const
 	const ArcMap::FMap& Map = AArcArena::Plan();
 	const auto Add = [this](const ArcMap::FItem& I, int32 House)
 	{
-		const int32 Mold = ArcTable::MoldFrom(MoldModel(I.Name));
-		if (Mold != ArcTable::NoMold) Spots.Add({ Mold, FVector(I.X, I.Y, AArcArena::FloorHeight(FVector(I.X, I.Y, 0.f))), MoldReach(Mold, House != INDEX_NONE), House });
+		const std::string Model = MoldModel(I.Name);
+		const int32 Mold = ArcTable::MoldFrom(Model);
+		if (Mold != ArcTable::NoMold) Spots.Add({ Mold, FVector(I.X, I.Y, AArcArena::FloorHeight(FVector(I.X, I.Y, 0.f))), MoldReach(Mold, House != INDEX_NONE, Model), House });
 	};
 	for (const ArcMap::FQuarter& Q : Map.Quarters) for (const ArcMap::FItem& I : Q.Items) Add(I, INDEX_NONE);
 	for (size_t h = 0; h < Map.Houses.size(); ++h)

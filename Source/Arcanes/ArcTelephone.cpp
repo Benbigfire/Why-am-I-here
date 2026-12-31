@@ -214,6 +214,7 @@ const ArcTel::FFeed* UArcTelephone::Refresh(const UObject* Context, float Wide, 
 	Last = Now;
 	Feed.Stick(-(FMath::Abs(Stick[0]) > FMath::Abs(Stick[1]) ? Stick[0] : Stick[1]));
 	if (const UArcMenu* Options = UArcMenu::Get(Context)) Feed.bFlash = Options->WantsPhoneFlash();
+	Feed.TextSize = ArcConfort::Now().Text;
 	Feed.Tick(Dt, Measure, MeasureKey);
 	if (Feed.TakeCry()) ArcSound::Cue2D(Context, TEXT("telephone_cri")); // au volume du jeu ; muet tant qu'il n'est pas importé
 	// le bout du noir : une quête, ou plus tard la carte noire, peut attendre ce signal

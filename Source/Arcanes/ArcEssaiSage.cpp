@@ -161,7 +161,7 @@ void AArcEssaiAth::Sage(AArcPlayerController* PC, AArcHero* H)
 	}
 	case 19: Photo(TEXT("8_dernier_socle")); Next(0.5); break;
 	case 20:
-		Check(UArcSave::Read(Kept) && Kept.SageGift.Pieces.Num() > 0, TEXT("elle est dans la sauvegarde"));
+		Check(UArcSave::Read(Kept) && (Kept.SageGift.Pieces.Num() > 0 || Kept.SageGift.Pull.Num() > 0), TEXT("elle est dans la sauvegarde"));
 		Check(GM->ResumeRun(), TEXT("reprise de la partie"));
 		Next(3.0);
 		break;

@@ -1,5 +1,6 @@
 // Le téléphone du sage, à l'écran : FFeed (ArcTelephoneCore.h) dit quoi dessiner et où, pour un écran de 1080 de haut ; ici, on le dessine.
 #include "ArcHUD.h"
+#include "ArcConfortCore.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "ArcTelephone.h"
@@ -20,11 +21,11 @@ void AArcHUD::DrawTelephone(UArcTelephone& Phone)
 	if (!FSlateApplication::IsInitialized()) return;
 	const TSharedRef<FSlateFontMeasure> Font = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	static const FString File = FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Bold.ttf"); // celle de Say, en « léger »
-	const ArcTel::FMeasure Measure = [&Font, K](const std::string& S, float Px)
+	const ArcTel::FMeasure Measure = [this, &Font, K](const std::string& S, float Px)
 	{
-		return float(Font->Measure(FString(UTF8_TO_TCHAR(S.c_str())), FSlateFontInfo(File, FMath::Max(6.f, FMath::RoundToFloat(Px * K * 0.75f)))).X) / K;
+		return float(Font->Measure(FString(UTF8_TO_TCHAR(S.c_str())), FSlateFontInfo(File, FMath::Max(6.f, FMath::RoundToFloat(Grown(Px * K) * 0.75f)))).X) / K;
 	};
-	const ArcTel::FFeed* Fil = Phone.Refresh(this, Canvas->ClipX / K, bMouse ? &Mouse : nullptr, Measure, K);
+	const ArcTel::FFeed* Fil = Phone.Refresh(this, Canvas->ClipX / K, bMouse ? &Mouse : nullptr, Measure, K + 100.f * ArcConfort::Now().Text);
 	if (!Fil) return;
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 

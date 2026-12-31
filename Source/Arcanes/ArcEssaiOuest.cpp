@@ -75,6 +75,9 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		DoorIn = ArcOuest::At(M.Houses[Jail], M.Houses[Jail].DoorU, 130.f);
 	}
 
+	// un camp nettoye donne un point : l'arbre s'ouvre tout seul, et tout attendrait qu'il se referme
+	if (H->IsTreeOpen()) H->ChooseForMe();
+
 	switch (Step)
 	{
 	case 0:
@@ -87,6 +90,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 1:
 		GM->HandleDebug(PC, TEXT("ouest"), TEXT("0"), FVector::ZeroVector);
+		Lap = 0;
 		Next(2.0);
 		break;
 	case 2:
@@ -106,6 +110,7 @@ void AArcEssaiAth::West(AArcPlayerController* PC, AArcHero* H)
 		// les passants : du monde dans la rue, et un coup en envoie un rouler
 		const UArcPassants* P = UArcPassants::Get(W);
 		const ArcPassant::FWalker* One = P ? P->Any() : nullptr;
+		if ((!P || P->Num() < 3 || !One) && Lap++ < 20) { Until = FPlatformTime::Seconds() + 0.5; break; } // ils arrivent un par un, au hasard des rues
 		Check(P && P->Num() >= 3 && One, TEXT("des passants autour du heros"));
 		Check(One && UArcPassants::Strike(W, FVector(One->X, One->Y, One->Z + 60.f), 20.f) >= 1, TEXT("un coup touche un passant"));
 		Check(One && One->Mood == ArcPassant::EMood::Fly, TEXT("il s'envole"));

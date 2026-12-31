@@ -184,8 +184,9 @@ public:
 	FString WakeSpell();
 	/** Reprise : sur un héros tout neuf. */
 	void RestoreFrom(const FArcSavedRun& Run);
-	/** Classe et cartes choisies : rien n'attend une réponse du joueur. */
-	bool IsSettled() const { return bClassChosen && !bDead && Offers.Num() == 0 && PendingLevels == 0 && !bTreeOpen && !bTreeNews; }
+	/** Classe et cartes choisies : rien n'attend une réponse du joueur. Un point d'arbre pas encore placé n'attend rien : il est
+	    sauvegardé, et l'arbre ne s'ouvre qu'au calme dans l'Ouest. Le compter ici bloquait la reprise au milieu de l'entremonde. */
+	bool IsSettled() const { return bClassChosen && !bDead && Offers.Num() == 0 && PendingLevels == 0 && !bTreeOpen; }
 	/** À plusieurs, quand le temps de choix est écoulé. */
 	void ChooseForMe();
 	/** Même limite de temps, pour la fiche : elle se referme chez ce joueur. */

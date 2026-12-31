@@ -231,6 +231,7 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 			Check(H->GetUpgrades().Contains(FName(TEXT("eclats_feu"))) && !H->GetUpgrades().Contains(FName(TEXT("sol_ardent"))), TEXT("une seule des deux ameliorations"));
 			H->ChooseForMe();
 			Check(!H->IsTreeOpen() && Spells() == ArcData::MaxSpells, TEXT("trois sorts en main, l'arbre se referme"));
+			Trio = Spells(); // l'arbre a pu en donner un de plus : c'est ce compte qu'il doit retrouver
 			Check(H->GetVoie()->IsFull() && H->GetVoie()->Unleash() && H->GetVoie()->IsOn(), TEXT("le volcan part"));
 		}
 		GM->HandleDebug(PC, TEXT("entremonde"), FString(), FVector::ZeroVector);
@@ -238,7 +239,8 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 19:
 		Check(At(EStep::Waves) && UArcSave::Read(Kept) && Kept.Place == AArcEntremonde::Place(), TEXT("on y retourne par le menu Debug"));
-		Check(GM->ResumeRun(), TEXT("la partie se reprend au milieu du passage"));
+		Kept.TreePoints = FMath::Max(1, Kept.TreePoints); // un point pas encore place : la reprise ne doit pas l'attendre
+		Check(UArcSave::Write(Kept) && GM->ResumeRun(), TEXT("la partie se reprend au milieu du passage, avec un point d'arbre a placer"));
 		Next(2.0);
 		break;
 	case 20:

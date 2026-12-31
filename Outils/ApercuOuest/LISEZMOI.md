@@ -9,6 +9,7 @@ Vérifie et dessine la grande carte (mesures et outils : `Source/Arcanes/ArcOues
 - `verif_ouest.cpp` contrôle que chaque place libre se rejoint à pied, que les ennemis arrivent à leur cible, que les caisses et les camps sont bien posés, que chaque bâtiment a une entrée libre et ne touche pas le voisin, que le terrain n'est jamais trop raide, et qu'un quartier est toujours chargé avant d'entrer dans l'image.
 - `vue.py` (Blender, module `bpy`) dessine ce que voit le joueur, `python3 vue.py sortie.png X Y calme|combat largeur qualité`, avec `0` ou `1` à la fin pour la caméra solo proche ou large, ou toute la carte, `python3 vue.py sortie.png haut largeur qualité`. Il se sert de `/tmp/verif_ouest`.
 - `toits.py [nom ...]` (numpy) mesure quelle part de l'écran un bâtiment couvre quand le héros est derrière lui, et si c'est sur un chemin. Un bâtiment posé plus bas que le chemin (X plus petit) le cache : le poser au-dessus. Dix secondes pour toute la ville.
+- `portes.py` (numpy) mesure la même chose devant chaque porte, à l'arrêt et en marche : une voisine trop avancée remplit l'écran. Seules les portes à revoir sont dites.
 
 La caméra solo (`ArcSoloCore.h`) est vérifiée ici aussi : héros toujours à l'image, pas d'à-coup, jamais de vue au-delà de ce qui est chargé, même mouvement à 30 et à 120 images par seconde. Dans le jeu : menu Debug « Caméra solo », ou `arc.CameraSolo 0|1|2`.
 

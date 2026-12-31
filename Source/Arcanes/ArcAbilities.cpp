@@ -496,6 +496,8 @@ namespace ArcData
 			const FArcClassDef* C = FindClass(ClassId);
 			if (C && (C->Abilities[0].Id == U->For || FindSpell(ClassId, U->For))) return U;
 		}
+		// l'amélioration d'un sort appris d'une autre classe ; chaque nom n'existe qu'une fois
+		for (const FArcClassDef& C : Classes()) for (const FArcUpgradeDef& U : C.Upgrades) if (U.Id == UpgradeId) return &U;
 		return nullptr;
 	}
 
@@ -609,7 +611,18 @@ namespace ArcData
 				if (C->Abilities[i].Id == SpellId) return &C->Abilities[i];
 			}
 		}
-		return CommonSpells().FindByPredicate([SpellId](const FArcAbility& A) { return A.Id == SpellId; });
+		if (const FArcAbility* A = CommonSpells().FindByPredicate([SpellId](const FArcAbility& It) { return It.Id == SpellId; })) return A;
+		const FArcClassDef* Home = HomeOf(SpellId); // dès l'Ouest, l'arbre donne des sorts d'autres classes
+		return Home && Home->Id != ClassId ? Home->Abilities.FindByPredicate([SpellId](const FArcAbility& A) { return A.Id == SpellId; }) : nullptr;
+	}
+
+	const FArcClassDef* HomeOf(FName SpellId)
+	{
+		for (const FArcClassDef& C : Classes())
+		{
+			for (int32 i = 1; i < C.Abilities.Num(); ++i) if (C.Abilities[i].Id == SpellId) return &C;
+		}
+		return nullptr;
 	}
 
 	FName TrophyFor(EArcTitan Titan)

@@ -1,5 +1,6 @@
 // Étiquette du butin : le nom, l'effet en une ligne, et ce que l'objet remplace. Une seule par héros, rien pour le reste.
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcAbilities.h"
 #include "ArcArena.h"
 #include "ArcGameState.h"
@@ -67,7 +68,7 @@ void AArcHUD::DrawLoot(const TArray<AArcHero*>& Heroes, bool bCouch)
 			{
 				const FArcKit K = ArcData::BuildKit(H->GetClassDef() ? H->GetClassDef()->Id : NAME_None, {}, {}, { Def->Id });
 				const FString N = K.Abilities.IsValidIndex(ArcData::RelicSlot) ? ArcData::Numbers(K.Abilities[ArcData::RelicSlot], H->ShownDamageScale()) : FString();
-				Last = TEXT("Touche ") + (bPad ? ArcPad::Key(PC, TEXT("LB")) : FString(TEXT("D"))) + (N.IsEmpty() ? FString() : TEXT(" : ") + N);
+				Last = TEXT("Touche ") + (bPad ? ArcPad::Key(PC, TEXT("LB")) : FString(ArcConfort::KeyOf(4))) + (N.IsEmpty() ? FString() : TEXT(" : ") + N);
 			}
 			for (const FName& Id : H->GetEquipped())
 			{

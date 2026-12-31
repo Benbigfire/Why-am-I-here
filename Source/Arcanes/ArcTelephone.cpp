@@ -110,6 +110,15 @@ void UArcTelephone::Give()
 	if (G) G->MulticastFeed(PC && PC->IsUsingGamepad() ? TEXT("Un téléphone ! Clic du stick droit pour le sortir") : TEXT("Un téléphone ! Touche O pour le sortir"), FLinearColor(1.f, 0.85f, 0.4f));
 }
 
+bool UArcTelephone::TakesStick(const UObject* Context)
+{
+	const UArcTelephone* Phone = Get(Context);
+	const UWorld* W = Phone ? Phone->GetWorld() : nullptr;
+	const AArcGameState* G = W ? W->GetGameState<AArcGameState>() : nullptr;
+	const AArcGameMode* GM = W ? W->GetAuthGameMode<AArcGameMode>() : nullptr;
+	return Phone && Phone->Has() && G && GM && GM->IsSolo() && (G->Phase == EArcPhase::Intermission || G->Phase == EArcPhase::Descent);
+}
+
 bool UArcTelephone::Open(AArcPlayerController* PC)
 {
 	UWorld* W = PC ? PC->GetWorld() : nullptr;

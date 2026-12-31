@@ -42,6 +42,10 @@ public:
 	static void Drop(UWorld* W, const FVector& At, int32 Color, int32 Num = 1, const FVector& Dir = FVector::ZeroVector);
 	/** Combien attendent par terre, celles qui volent comprises. */
 	static int32 Loose(const UWorld* W);
+	/** La boule posée la plus proche, à moins de Range. */
+	static bool NearestBall(const UWorld* W, const FVector& At, float Range, FVector& Out);
+	/** Lance vers le héros la boule qui est là, s'il a de la place. */
+	static void Fetch(const UWorld* W, const FVector& At);
 	/** Retire tout ce qui traîne. */
 	static void Clear(const UWorld* W);
 

@@ -67,6 +67,10 @@ struct FArcForged
 	UPROPERTY() TArray<FArcForgedPiece> Pieces;
 	/** Une vraie arme, trouvée : sa forme suffit, Pieces est vide. */
 	UPROPERTY() bool bFound = false;
+	/** Étirée (ArcTable::FPull, sept nombres) ou moulée sur un objet : elles se refont, Pieces est vide. */
+	UPROPERTY() TArray<float> Pull;
+	UPROPERTY() FName Mold;
+	UPROPERTY() uint8 Color = 0;
 };
 
 USTRUCT()
@@ -121,6 +125,15 @@ struct FArcSavedRun
 
 	/** Sorts déjà revenus depuis l'entremonde ; -1 : il n'y est pas passé, il les a tous. Place « entremonde » : on y reprend. */
 	UPROPERTY() int32 Awake = -1;
+	/** Camps nettoyés depuis qu'il a tous ses sorts : un sur deux donne un niveau. */
+	UPROPERTY() int32 Camps = 0;
+
+	// ----- L'arbre de compétences (ArcArbreCore.h) : une case par voie, dans l'ordre d'ArcArbre::EVoie -----
+	UPROPERTY() TArray<int32> TreeDone;
+	UPROPERTY() TArray<int32> TreeFork;
+	UPROPERTY() int32 TreePoints = 0;
+	/** Sorts appris mais pas en main. */
+	UPROPERTY() TArray<FName> Bench;
 
 	// ----- Les dialogues -----
 	/** Conversations déjà entendues, « personnage.conversation » (Content/Arc/Textes/dialogues.txt). */

@@ -226,6 +226,8 @@ namespace ArcData
 	/** Tous les sorts que cette classe peut apprendre. */
 	/** bCoop faux = seul : sans les sorts qui demandent un allié. */
 	TArray<FName> LearnableSpells(FName ClassId, bool bCoop = true);
+	/** La classe d'où vient ce sort ; nullptr : il est commun à toutes. */
+	const FArcClassDef* HomeOf(FName SpellId);
 	FArcKit BuildKit(FName ClassId, const TArray<FName>& Spells, const TArray<FName>& Upgrades, const TArray<FName>& Items, EArcElement BaseElement = EArcElement::None);
 	/** Effets d'une capacité, déduits de ses vrais chiffres. */
 	TArray<FArcEffectInfo> Effects(const FArcAbility& A);

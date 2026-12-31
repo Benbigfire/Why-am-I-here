@@ -23,12 +23,19 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
 
 	bool IsNecro() const;
+	/** Il relève les morts : le nécromancien, ou un autre qui a appris la Levée des morts dans l'Ouest. */
+	bool Raises() const;
 	/** Charge d'avance les corps qu'il relèvera : sinon le jeu accroche au premier de chaque sorte. Sur chaque machine. */
 	void Prepare();
 	/** Il a un sort qui lève des serviteurs : le nécromancien, ou le musicien avec sa Danse macabre. */
 	bool HasTroop() const;
 	bool IsFlying() const;
 	float FlySpeed() const { return IsFlying() ? 1.5f : 1.f; }
+	int32 CountServants() const;
+	/** Le colosse (ArcVoie) : tous ses serviteurs retombent, pour se coller ensemble. Rend leur nombre. */
+	int32 Gather(const FVector& To);
+	/** Un serviteur levé ailleurs qu'ici : il est mené comme les autres. */
+	void Enlist(AArcMinion& M);
 	/** Un ordre d'attaque est en cours (interface). */
 	bool HasOrder() const { return Order != nullptr; }
 
@@ -60,7 +67,6 @@ private:
 
 	AArcHero* Hero() const;
 	int32 MaxServants() const;
-	int32 CountServants() const;
 	void LeadServants();
 	/** Le plus vieux laisse sa place quand la troupe est pleine. */
 	void MakeRoom(int32 Needed);

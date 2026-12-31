@@ -552,12 +552,7 @@ void UArcQuetes::Reward(const ArcQuete::FQuest& Q)
 		if (G) G->MulticastFeed(FString::Printf(TEXT("+%d pièces"), Q.Gold), QuestGold);
 	}
 	if (!H) return;
-	for (int32 i = 0; i < Q.Spells; ++i)
-	{
-		const FString Spell = H->GiveBackSpell();
-		if (Spell.IsEmpty()) break; // il les a déjà tous
-		if (G) G->MulticastFeed(TEXT("Sort retrouvé : ") + Spell, QuestGold);
-	}
+	for (int32 i = 0; i < Q.Spells; ++i) H->FindSpell(); // rien s'il les a déjà tous ; il choisit dès que c'est calme
 	for (int32 i = 0; i < Q.Levels; ++i) H->ServerLevelUp();
 }
 

@@ -1,5 +1,5 @@
 // Contrôles façon arène vue de haut : clic droit pour bouger, clic gauche attaque, Q W E sorts, D relique,
-// Espace roulade. Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
+// Espace roulade ; ou les touches pour bouger (Options, Confort, Clavier). Manette : stick gauche bouger, RT attaque, X Y B sorts, LB relique, LT bouclier du guerrier, A roulade ; le héros vise tout seul,
 // le stick droit permet de viser soi-même, la croix vers le haut met les sorts en automatique, vers la droite ouvre la fiche (C au clavier).
 // Share (le petit bouton à gauche) ou I : le sac à dos, seulement seul ; à plusieurs, Share garde l'écran « Qui joue ? » (J au clavier).
 // Les touches sont créées en code (Enhanced Input), aucun fichier à configurer.
@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "ArcConfortCore.h"
 #include "InputActionValue.h"
 #include "ArcPlayerController.generated.h"
 
@@ -41,9 +42,16 @@ public:
 	void SetAutoCast(bool bOn) { bAutoCast = bOn; }
 	bool IsAutoCastOn() const { return bAutoCast; }
 
+	// ----- Confort (ArcConfort.h) -----
+	ArcConfort::FBuzzer Buzzer;
+	FDynamicForceFeedbackHandle BuzzHandle = 0;
+	/** Remet les touches du clavier selon le réglage du joueur. */
+	void MapKeyboard();
+
 	/** Carte en surbrillance quand on choisit à la manette. */
 	int32 GetPadCard() const { return PadCard; }
-	void ResetPadCard(int32 At = 0) { PadCard = At; bStickNav = bStickHeld; } // le stick doit d'abord revenir au centre
+	void SetPadCard(int32 At) { PadCard = At; }
+	void ResetPadCard(int32 At = 0) { PadCard = At; bStickNav = bStickRise = bStickHeld; } // le stick doit d'abord revenir au centre
 
 	// ----- Commandes console (touche ² ou `) -----
 	UFUNCTION(Exec) void Arc_Aide();
@@ -65,6 +73,7 @@ public:
 	UFUNCTION(Exec) void Arc_Rejoindre(const FString& Address);
 	UFUNCTION(Exec) void Arc_Intro();
 	UFUNCTION(Exec) void Arc_Etage();
+	UFUNCTION(Exec) void Arc_Arbre();
 	UFUNCTION(Exec) void Arc_Magasin();
 	UFUNCTION(Exec) void Arc_Tempete(const FString& Which);
 	UFUNCTION(Exec) void Arc_Couch();
@@ -90,6 +99,8 @@ private:
 	void OnStickMove(const FInputActionValue& V);
 	void OnStickMoveStop(const FInputActionValue& V);
 	void OnStickAim(const FInputActionValue& V);
+	void OnKeyMove(const FInputActionValue& V);
+	void OnKeyMoveStop(const FInputActionValue& V);
 	void OnZoom(const FInputActionValue& V);
 	void OnDodge(const FInputActionValue& V);
 	void OnDodgeStop(const FInputActionValue& V);
@@ -120,12 +131,19 @@ private:
 	void OnPadUp();
 	/** Les cartes affichées attendent le choix de ce joueur. */
 	bool IsMyMenuOpen() const;
-	void OnPick1() { Pick(0); }
-	void OnPick2() { Pick(1); }
-	void OnPick3() { Pick(2); }
-	void OnPick4() { Pick(3); }
-	void OnPick5() { Pick(4); }
-	void OnPick6() { Pick(5); }
+	/** Les chiffres du clavier ; dans l'arbre, ils ne servent qu'à choisir l'emplacement d'un sort. */
+	void PickKey(int32 Index);
+	void OnPick1() { PickKey(0); }
+	void OnPick2() { PickKey(1); }
+	void OnPick3() { PickKey(2); }
+	void OnPick4() { PickKey(3); }
+	void OnPick5() { PickKey(4); }
+	void OnPick6() { PickKey(5); }
+	/** L'arbre de compétences est ouvert pour ce joueur. */
+	bool IsMyTreeOpen() const;
+	void OnTree();
+	/** Le grand pouvoir de l'arbre. */
+	void OnPower();
 	void OnDbgGod() { Debug(TEXT("dieu")); }
 	void OnDbgMonster() { Debug(TEXT("monstre")); }
 	void OnDbgLevel() { Debug(TEXT("niveau")); }
@@ -157,11 +175,16 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UInputAction>> Actions;
 
+	/** Celles qui changent avec le réglage du clavier : bouger à la souris, bouger aux touches, sorts 1 à 3, relique, compétence. */
+	UPROPERTY()
+	TArray<TObjectPtr<UInputAction>> Keyed;
+
 	FVector2D AimStick = FVector2D::ZeroVector;
 	bool bGamepadAim = false;
 	bool bAutoCast = false;
 	int32 PadCard = 0;
 	bool bStickHeld = false;
+	bool bStickRise = false; // la même chose, de haut en bas (l'arbre)
 	bool bStickNav = false; // le stick a déjà changé de carte, il doit revenir au centre
 	double LastStickAim = -10.0;
 	double LastPad = -10.0;   // dernière utilisation d'un stick

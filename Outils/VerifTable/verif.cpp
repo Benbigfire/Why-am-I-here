@@ -1,5 +1,5 @@
 // Vérifie le tapis sans Unreal : reconnaissance des morceaux et des dessins, prix en pâte, chiffres des armes, et l'écran.
-//   g++ -O2 -std=c++20 -Wall -Wextra -Wshadow -I../../Source/Arcanes verif.cpp ../../Source/Arcanes/ArcTableCore.cpp ../../Source/Arcanes/ArcTableEcran.cpp ../../Source/Arcanes/ArcTableTrait.cpp -o /tmp/verif_table
+//   g++ -O2 -std=c++20 -Wall -Wextra -Wshadow -I../../Source/Arcanes verif.cpp ../../Source/Arcanes/ArcTableCore.cpp ../../Source/Arcanes/ArcTableEcran.cpp ../../Source/Arcanes/ArcTableTirer.cpp ../../Source/Arcanes/ArcTableTrait.cpp ../../Source/Arcanes/ArcTableVraie.cpp -o /tmp/verif_table
 //   /tmp/verif_table [dossier]     avec un dossier : y écrit les écrans, que apercu.py met en images
 #include "ArcTableCore.h"
 #include <chrono>
@@ -13,7 +13,7 @@ static void Check(bool bOk, const std::string& What) { if (!bOk) { ++Bad; printf
 static double Ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 static FPiece Put(int K, int T, double X, double Y, double R = 0, int C = 0) { FPiece P; P.K = uint8_t(K); P.T = uint8_t(T); P.X = X; P.Y = Y; P.R = R; P.C = uint8_t(C); return P; }
 static const double Q = std::acos(0.);
-static const std::array<int, NumClay> Free{ -1, -1, -1, -1 };
+static const std::array<int, NumClay> Unlimited{ -1, -1, -1, -1 };
 static const char* Classes[] = { "guerrier", "mage", "clerc", "archer", "necromancien", "musicien", "pistolero" };
 
 static void Save(FTable& T, const char* Dir, const char* Name, double Wide, bool bPad)
@@ -45,7 +45,7 @@ static FPoints Path(std::initializer_list<std::array<double, 2>> L)
 	}
 	return O;
 }
-static FPoints Round(double X, double Y, double R) { FPoints O; for (int I = 0; I <= 30; ++I) O.push_back({ X + R * std::cos(I / 30. * 6.2), Y + R * std::sin(I / 30. * 6.2) }); return O; }
+static FPoints Round(double X, double Y, double R) { FPoints O; for (int I = 0; I <= 30; ++I) O.push_back({ X + R * std::cos(I / 30. * 6.2 - 1.5), Y + R * std::sin(I / 30. * 6.2 - 1.5) }); return O; }
 /** Vise un point de la feuille à la souris, repère de l'arme. */
 static void Aim(FTable& T, double Wide, double X, double Y) { const double S = std::min(74., Wide / 21.4); T.Point(Wide / 2 + X * S, 540 - .75 * S - (Y + FTable::HandY) * S); }
 static void Mat(FTable& T, double Wide, double X, double Y) { Aim(T, Wide, X, Y - FTable::HandY); }
@@ -156,8 +156,7 @@ int main(int Argc, char** Argv)
 			FPieces P = F <= Baton ? (I % 2 ? Sketch(F, S) : Example(F, S)) : F == Poings ? FPieces{ Hand(), Put(Boule, I % 3, 0, 1.1) } : F == Pioche ? FPieces{ Handle(1 + I % 2), Put(Pointe, 1, -.6, 2.4 + 1.8 * (I % 2), Q), Put(Pointe, 1, .6, 2.4 + 1.8 * (I % 2), -Q) } : FPieces{ Handle(0), Put(Boule, 1, 0, 1) };
 			Hold(P);
 			FStats A = Stats(P, F, "");
-			const double Fair = F == Truc ? 1 : 1 / .6; // comme pour la bonne classe
-			A.Damage *= Fair / (A.Level == 1 ? 1 : A.Level == 2 ? 1.15 : 1.3);
+			A.Damage /= (A.Level == 1 ? 1 : A.Level == 2 ? 1.15 : 1.3);
 			Dps += A.Damage / A.Period / N; Dm += A.Damage / N; Pe += A.Period / N; Ra += A.Range / N; An += A.Angle / N; Pu += A.Push / N; St += A.Stun / N;
 			Check(A.Period > .15 && A.Period < 2.2 && A.Damage > 5 && A.Damage < 110 && A.Range >= 200, std::string("chiffres de ") + FormId(F));
 		}
@@ -176,7 +175,7 @@ int main(int Argc, char** Argv)
 		Hold(Small); Hold(Big);
 		const FStats A = Stats(Small, Epee, "guerrier"), B = Stats(Big, Epee, "guerrier");
 		Check(B.Damage > A.Damage && B.Range > A.Range && B.Level == 2, "plus de pâte : plus forte, plus longue");
-		Check(std::abs(Stats(Small, Epee, "mage").Damage - A.Damage * .6) < 1e-6, "hors classe : 40 % de moins");
+		Check(std::abs(Stats(Small, Epee, "mage").Damage - A.Damage) < 1e-6, "la même force pour toutes les classes");
 	}
 
 	// la taille sur le héros : les deux mains et lui font au plus 1,5 fois le personnage, une arme aussi
@@ -232,118 +231,153 @@ int main(int Argc, char** Argv)
 		Check(M.Tri.size() / 3 < 16000, "peau légère");
 	}
 
-	// l'écran : une épée, avec un sac compté
+	// étirer : chaque geste donne sa forme, à la souris et à la manette
 	int Held = 0;
 	{
+		struct FMove { int Form; std::vector<FPoints> Ways; };
+		const std::vector<FMove> Moves{
+			{ Epee, { Path({ { 0, 1.3 }, { 0, 3.4 } }) } }, { Lance, { Path({ { 0, 1.3 }, { .2, 5.2 } }) } }, { Hache, { Path({ { 0, 1.3 }, { 2, 1.5 } }) } }, { Hache, { Path({ { 0, 1.3 }, { -2, 1.2 } }) } },
+			{ Marteau, { Path({ { .3, 1.3 }, { 1.8, 1.3 } }), Path({ { -.3, 1.3 }, { -1.8, 1.4 } }) } }, { Pioche, { Path({ { .9, 2.5 }, { 2.6, 2.5 } }), Path({ { -.9, 2.5 }, { -2.8, .9 } }) } },
+			{ Lancepierre, { Path({ { .9, 1.5 }, { 2.2, 1.5 } }), Path({ { -.9, 1.5 }, { -2.2, 2.7 } }) } }, { Arc, { Path({ { 0, 1.3 }, { .1, -.9 } }) } }, { Arbalete, { Path({ { 0, 1.3 }, { 0, .3 } }), Path({ { 0, 1.3 }, { 1.5, 1.3 } }) } },
+			{ Guitare, { Round(0, 1.6, 1.3) } }, { Bouclier, { Round(0, 1.6, 1.3), Round(0, 1.6, 1.5) } }, { Baton, { Path({ { 0, 1.3 }, { 0, 5 } }), Round(0, 1.6, 1.4) } } };
+		for (const bool bPad : { false, true }) for (const FMove& M : Moves)
+		{
+			FTable T;
+			T.Open("guerrier", {}, { 0, 9, 0, 0 }, -1, false);
+			T.Layout(1728, bPad);
+			for (const FPoints& W : M.Ways)
+			{
+				const auto Go = [&](const std::array<double, 2>& P) { if (!bPad) { Aim(T, 1728, P[0], P[1]); return; } const double K = T.IsPulling() ? 1 / .7 : 1; static double Lx, Ly; if (!T.IsPulling()) { T.Nudge(-30, -30); Lx = -9.3; Ly = -4.6; } T.Nudge((P[0] - Lx) * K, (P[1] + FTable::HandY - Ly) * K); Lx = P[0]; Ly = P[1] + FTable::HandY; };
+				Go(W[0]); T.Down();
+				Check(T.IsPulling(), std::string("il attrape la pâte : ") + FormId(M.Form));
+				for (const auto& P : W) { Go(P); T.Tick(1 / 60.); T.Layout(1728, bPad); }
+				T.Up();
+			}
+			Check(T.Form() == M.Form, std::string(bPad ? "manette" : "souris") + " : " + FormId(M.Form) + " attendue, " + FormId(T.Form()));
+			Check(T.Left(Orange) == 9 - Cost(T.Weapon()) && Recognize(T.Weapon(), "").Form == M.Form, "son prix, son nom");
+			if (!bPad) printf("étirer %s : %d boules\n", FormId(M.Form), Cost(T.Weapon()));
+		}
+	}
+	// chaque forme : gardée en quelques nombres, prête pour une première arme, utile
+	for (int F = 0; F < Truc; ++F)
+	{
+		const FPieces P = Pulled(PullOf(F), Bleue), R = Pulled(PullFrom(P[0].Pull), Bleue);
+		Check(Recognize(P, "mage").Form == F && Cost(P) <= 5 && Clay(P)[Bleue] == Cost(P), std::string("forme étirée : ") + FormId(F));
+		Check(R.size() == P.size() && std::abs(Contour(R[1])[0][1] - Contour(P[1])[0][1]) < 1e-9, "refaite pareil");
+		double Dps[2];
+		for (const int Big : { 0, 1 })
+		{
+			FPull Q1 = PullOf(F);
+			if (Big) { Q1.U *= 1.25; Q1.A *= 1.5; Q1.B *= 1.5; Q1.E *= 1.5; }
+			const FPieces W = Pulled(PullFrom({ Q1.U, Q1.A, Q1.B, Q1.D, Q1.E, double(Q1.R), Q1.bHand ? 1. : 0. }), Grise);
+			const FStats S = Stats(W, F, "");
+			Dps[Big] = S.Damage / S.Period;
+			if (Big) printf("étirée %-12s %d boules %5.1f dég/s, puis %d boules %5.1f dég/s, portée %.0f, angle %.0f\n", FormId(F), Cost(P), Dps[0], Cost(W), Dps[1], S.Range, S.Angle);
+			Check(S.Period > .15 && S.Period < 2.4 && S.Damage > 5 && S.Range >= 200, std::string("chiffres étirés : ") + FormId(F));
+		}
+		Check(Dps[0] > 18 && Dps[1] < 75, std::string("dégâts étirés : ") + FormId(F));
+		if (Dir) { FTable T; T.Open("guerrier", {}, { 9, 9, 9, 9 }, -1, false); Check(T.Shape(F, F % NumClay), "forme demandée"); Save(T, Dir, ("tire_" + std::string(FormId(F))).c_str(), 1728, F % 2); }
+	}
+	// les empreintes
+	for (int M = 1; M < NumMolds; ++M)
+	{
+		const FPieces P = Molded(M, Jaune);
+		const FMesh Skin = Finish({ P, MoldForm(M) }, .085);
+		const FStats S = Stats(P, MoldForm(M), "mage");
+		printf("empreinte %-8s %-20s %5.1f dégâts toutes les %.2f s, portée %.0f, angle %.0f, recul %.0f, sonne %.2f\n", MoldId(M), NiceName(MoldForm(M), P).c_str(), S.Damage, S.Period, S.Range, S.Angle, S.Push, S.Stun);
+		Check(FindMold(MoldId(M)) == M && Cost(P) == MoldClay && Level(P) == 2 && S.bLiked && Recognize(P, "").Form == MoldForm(M) && Skin.Tri.size() / 3 < 16000, std::string("empreinte : ") + MoldId(M));
 		FTable T;
-		T.Open("guerrier", {}, { 4, 2, 0, 2 }, -1, false);
+		T.Open("mage", { { P, MoldForm(M) } }, { 3, 0, 0, 0 }, 0, false);
+		T.Layout(1728, true);
+		T.Nudge(-30, -30); T.Nudge(9.3, 4.6 + FTable::HandY + 1.3); T.Down();
+		Check(!T.IsPulling(), "une empreinte ne s'étire pas");
+		T.Do(EAct::Clay, Grise);
+		Check(T.Left(Grise) == 0 && T.Left(Jaune) == 3, "mais elle change de couleur");
+		T.Do(EAct::Undo);
+		Save(T, Dir, (std::string("empreinte_") + MoldId(M)).c_str(), 1728, true);
+	}
+	Check(MoldFrom("desert_cactus_2") == Cactus && MoldFrom("western_piano") == Piano && MoldFrom("western_maison") == NoMold && FindMold("") == NoMold, "objets du décor");
+
+	{
+		// un sac compté : étirer, annuler, changer de couleur, prendre
+		FTable T;
+		T.Open("guerrier", {}, { 4, 3, 0, 2 }, -1, false);
 		T.Layout(1920, false);
+		Save(T, Dir, "debut", 1920, false);
 		Check(T.IsBare() && T.Do(EAct::Press) == EAsk::Leave, "rien sur le bois : il repart");
-		Mat(T, 1920, -5.05, 2.6); T.Down(); T.Up();
-		Check(T.IsHolding(), "un clic sur le tas orange");
-		const FPoints Blade = Path({ { -.3, .8 }, { -.3, 2.6 }, { 0, 3.2 }, { .3, 2.6 }, { .3, .8 }, { -.2, .8 } });
-		Aim(T, 1920, Blade[0][0], Blade[0][1]); T.Down();
-		for (const auto& V : Blade) Aim(T, 1920, V[0], V[1]);
-		for (int I = 0; I < 30; ++I) T.Tick(1 / 60.);
-		Check(T.IsDrawing(), "il dessine");
-		Save(T, Dir, "dessine", 1920, false);
-		T.Up();
-		Check(T.Form() == Epee && !T.IsDrawing() && T.Weapon().size() == 2 && T.Weapon()[1].bFull, "une lame qui se referme se remplit : une épée");
-		Check(T.Stroke(Path({ { -.7, .8 }, { .7, .8 } }), Jaune, 1) && T.Left(Jaune) == 1, "une garde jaune : une boule");
-		Check(!T.Stroke(Path({ { 0, 3 }, { 0, 4 } }), Bleue, 1), "jamais eu de bleue");
-		const int Orange0 = T.Left(Orange);
-		Check(Orange0 >= 0 && Orange0 < 2, "l'orange est comptée");
-		T.Stroke(Path({ { -3, 5 }, { 3, 5 }, { 3, 4 }, { -3, 4 }, { -3, 3 }, { 3, 3 } }), Orange, 2);
-		Check(T.Left(Orange) >= 0, "jamais plus de pâte qu'il n'en a, reste " + std::to_string(T.Left(Orange)));
-		while (T.Weapon().size() > 3) T.Do(EAct::Undo);
-		Check(T.Left(Orange) == Orange0, "annuler rend la pâte");
-		Save(T, Dir, "epee", 1920, false);
+		Aim(T, 1920, 0, 1.3); T.Down(); Aim(T, 1920, 0, 9); T.Up();
+		Check(T.Form() == Lance && T.Left(Grise) == 0, "jamais plus de pâte qu'il n'en a : reste " + std::to_string(T.Left(Grise)));
+		Check(T.Do(EAct::Undo) == EAsk::None && T.IsBare() && T.Left(Grise) == 4, "annuler rend la pâte");
+		Aim(T, 1920, 0, 1.3); T.Down(); T.Up();
+		Check(T.IsBare() && T.Back() == EAsk::Leave, "seulement touchée : rien n'a changé");
+		Aim(T, 1920, 0, 1.3); T.Down(); Aim(T, 1920, 0, 3.2);
+		for (int I = 0; I < 8; ++I) T.Tick(1 / 60.);
+		Save(T, Dir, "tire", 1920, false);
+		T.RightClick();
+		Check(T.IsBare() && !T.IsPulling(), "clic droit : il lâche sans rien faire");
+		Check(T.Shape(Epee, Grise), "une épée");
+		T.Do(EAct::Clay, Jaune);
+		Check(T.Left(Grise) == 1 && T.Left(Jaune) == 2, "pas assez de jaune : elle reste grise");
+		T.Do(EAct::Clay, Orange);
+		Check(T.Left(Grise) == 4 && T.Left(Orange) == 0, "un clic sur le tas orange : toute l'arme est orange");
 		Check(T.Do(EAct::Press) == EAsk::Press, "il la prend");
 		std::vector<FTable::FKept> K = T.Keep(Held);
 		Check(K.size() == 1 && K[0].bNew && Held == 0 && K[0].W.Form == Epee, "gardée, en main");
 		const std::array<int, NumClay> Rest = T.Rest();
-		Check(Rest[Jaune] == 1 && Rest[Orange] == Orange0 && Rest[Grise] == 4 && Rest[Bleue] == 0, "le sac a payé");
+		Check(Rest[Jaune] == 2 && Rest[Orange] == 0 && Rest[Grise] == 4 && Rest[Bleue] == 0, "le sac a payé");
 
-		// reprendre l'arme
 		FTable U;
 		U.Open("guerrier", { K[0].W }, Rest, 0, false);
 		U.Layout(1728, false);
-		Check(U.Left(Orange) == Orange0 && U.Weapon().size() == 3 && U.Form() == Epee, "l'arme reprise");
 		K = U.Keep(Held);
 		Check(K.size() == 1 && !K[0].bNew && Held == 0 && U.Rest() == Rest, "refermée sans rien changer : rien ne change");
 		U.Do(EAct::Weapon, 0);
-		Check(U.IsBare() && U.Left(Orange) == Orange0, "reposée à sa place, le bois est nu");
-		U.Stroke(Round(0, 1.2, .7), Grise, 1);
+		Check(U.IsBare() && U.Left(Orange) == 0, "reposée à sa place, le bois est nu");
+		Check(U.Shape(Marteau, Grise), "un marteau à côté");
 		U.Do(EAct::Weapon, 0);
 		Check(U.Form() == Epee, "la première revient au milieu");
+		Save(U, Dir, "deux", 1728, false);
 		K = U.Keep(Held);
 		Check(K.size() == 2 && Held == 0 && K[1].bNew && !K[0].bNew, "l'autre s'est rangée toute seule");
-		// tout enlever : la pâte revient, la place se libère
-		Aim(U, 1728, 0, 0); U.Down();
-		Mat(U, 1728, 0, 5.5); U.Layout(1728, false); U.Up();
-		Check(U.IsBare(), "le bois tiré hors de la feuille : tout retourne sur le tapis");
+		U.Do(EAct::Melt);
+		Check(U.IsBare(), "refondue");
 		K = U.Keep(Held);
-		Check(K.size() == 1 && Held == -1 && U.Rest()[Orange] == 2 && U.Rest()[Jaune] == 2, "défaite : sa pâte est rendue");
+		Check(K.size() == 1 && Held == -1 && U.Rest()[Orange] == 3, "sa pâte est rendue");
 	}
 	{
-		// les gestes des essais dans Unreal (ArcEssaiTable.cpp) : traits de quelques points, puis l'arme tirée hors de la feuille à la manette
+		// une arme dessinée avant ce changement : reprise telle quelle, puis étirée comme une autre
+		uint32_t S = 4;
+		FPieces P = Sketch(Epee, S);
+		Hold(P);
+		for (size_t I = 1; I < P.size(); ++I) P[I].C = Orange;
 		FTable T;
-		T.Open("guerrier", {}, { 3, 3, 3, 3 }, -1, false);
-		T.Layout(1728, true);
-		Check(T.Stroke({ { -.3, .8 }, { -.3, 2.6 }, { 0, 3.2 }, { .3, 2.6 }, { .3, .8 }, { -.2, .8 } }, Orange, 1) && T.Stroke({ { -.7, .8 }, { .7, .8 } }, Jaune, 1), "essai : une lame, une garde");
-		Check(T.Form() == Epee && T.Weapon().size() == 3, "essai : une épée");
-		T.Nudge(-20, -20); T.Nudge(9.3, 4.6 + FTable::HandY);
-		T.Down(); T.Layout(1728, true);
-		T.Nudge(0, 12); T.Layout(1728, true); T.Up();
-		Check(T.IsBare() && T.Left(Orange) == 3 && T.Left(Jaune) == 3, "essai : défaite");
+		T.Open("guerrier", { { P, Epee } }, { 0, 6, 0, 0 }, 0, false);
+		T.Layout(1728, false);
+		Check(T.Form() == Epee && T.Weapon().size() == P.size() && !T.Keep(Held)[0].bNew, "une arme dessinée se reprend");
+		Aim(T, 1728, 0, 1.3); T.Down(); Aim(T, 1728, 0, 3.3); T.Up();
+		Check(T.Form() == Lance && IsPulled(T.Weapon()), "et s'étire");
 	}
 	{
-		// avec trois boules : le même dessin garde son nom, et ne coûte jamais plus
-		int Same = 0, All = 0, Guitars[2] = {};
-		uint32_t S = 5;
-		for (int F = 0; F <= Baton; ++F) for (int I = 0; I < 40; ++I)
-		{
-			const FPieces P = Sketch(F, S, .05);
-			int Got[2] = {};
-			for (const int Few : { 0, 1 })
-			{
-				FTable T;
-				T.Open("", {}, Few ? std::array<int, NumClay>{ 3, 0, 0, 0 } : Free, -1, false);
-				T.Do(EAct::Handle, P[0].T);
-				for (size_t K = 1; K < P.size(); ++K)
-				{
-					FPoints L;
-					for (const auto& V : P[K].Pts) L.push_back({ V[0] + P[K].X, V[1] + P[K].Y });
-					T.Stroke(L, Grise, P[K].T);
-				}
-				Got[Few] = T.Form();
-				Check(T.Left(Grise) >= 0, "pas de pâte gratuite");
-			}
-			++All; Same += Got[0] == Got[1];
-			if (F == Guitare) for (const int Few : { 0, 1 }) Guitars[Few] += Got[Few] == Guitare;
-		}
-		printf("trois boules : %.0f %% gardent leur nom ; guitares %d sur 40, contre %d sans limite\n", 100. * Same / All, Guitars[1], Guitars[0]);
-		Check(Same > All * .9, "peu de pâte ne change pas le nom");
+		// à main nue, seulement pour le clerc
 		FTable T;
-		T.Open("musicien", {}, { 3, 0, 0, 0 }, -1, false);
+		T.Open("clerc", {}, { 9, 0, 9, 3 }, -1, false);
 		T.Layout(1728, true);
-		T.Do(EAct::Handle, 1);
-		const bool bLaid = T.Stroke({ { -.1, 2 }, { -1.1, 1.8 }, { -.5, 3 }, { -1.1, 4.1 }, { 0, 3.8 }, { 1.1, 4.1 }, { .5, 3 }, { 1.1, 1.8 }, { .1, 2 } }, Grise, 1);
-		Check(bLaid && T.Form() == Guitare && T.Left(Grise) == 0, "une guitare avec trois boules : " + std::string(FormId(T.Form())) + ", reste " + std::to_string(T.Left(Grise)));
-		Save(T, Dir, "guitare_trois", 1728, true);
-		// la fenêtre passe derrière pendant un trait
-		FTable V;
-		V.Open("mage", {}, Free, -1, false);
-		V.Layout(1728, true);
-		V.Do(EAct::Clay, Orange);
-		V.Nudge(-20, -20); V.Nudge(9.3, 4.6 + FTable::HandY + 1); V.Down();
-		for (int I = 0; I < 9; ++I) { V.Nudge(0, .2); V.Tick(1 / 60.); }
-		Save(V, Dir, "classe_dessin", 1728, true);
-		V.Loose();
-		Check(!V.IsDrawing() && V.Weapon().size() == 2, "fenêtre perdue : le trait se pose");
-		V.Loose();
-		Check(V.Weapon().size() == 2, "et rien d'autre ne bouge");
-		Save(V, Dir, "classe", 1728, true);
+		T.Do(EAct::Hand);
+		Save(T, Dir, "main_debut", 1728, true);
+		T.Nudge(-30, -30); T.Nudge(9.3, 4.6 + FTable::HandY + 1.3); T.Down(); T.Nudge(0, 3); T.Up();
+		Check(T.Form() == Poings, "une grosse main");
+		T.Do(EAct::Clay, 101);
+		Check(T.Left(Bleue) < 9, "RB : la couleur suivante");
+		while (T.Back() == EAsk::None) {}
+		Check(T.IsBare(), "puis B annule, et quitte");
+	}
+	for (const char* C : Classes)
+	{
+		FTable T;
+		T.Open(C, {}, { 9, 9, 9, 9 }, -1, false);
+		int N = 0;
+		for (int F = 0; F < Truc; ++F) if (Likes(C, F)) N += T.Shape(F, Grise);
+		Check(N > 0, std::string("chaque classe étire une arme à elle : ") + C);
 	}
 	{
 		// les vraies armes : reconnues, sans pâte, jamais mêlées à elle
@@ -377,33 +411,28 @@ int main(int Argc, char** Argv)
 		Check(T.Form() == Pioche && T.Left(Grise) == 3, "la pioche est au milieu");
 		Save(T, Dir, "vraies", 1728, true);
 		Check(!T.Keep(Held)[2].bNew && Held == 2, "refermé : rien ne change");
-		T.Nudge(-20, -20); T.Nudge(9.3, 4.6 + FTable::HandY + 1);
-		T.RightClick();
-		Check(T.Weapon().size() == 2, "on ne lui enlève pas un morceau");
-		Check(T.Stroke({ { -.3, .8 }, { -.3, 2.6 }, { 0, 3.2 }, { .3, 2.6 }, { .3, .8 }, { -.2, .8 } }, Orange, 1) && T.Form() == Epee, "prendre de la pâte la repose et dégage le bois");
+		T.Nudge(-30, -30); T.Nudge(9.3, 4.6 + FTable::HandY + 1); T.Down();
+		Check(!T.IsPulling(), "une vraie arme ne s'étire pas");
+		T.Do(EAct::Clay, Orange);
+		Check(T.Left(Orange) == 3, "et ne se peint pas");
+		T.Do(EAct::Weapon, 5);
+		Check(T.IsBare() && T.Shape(Epee, Orange), "une autre arme, sur la place vide");
 		std::vector<FTable::FKept> K = T.Keep(Held);
 		Check(K.size() == 6 && Held == 5 && IsReal(K[2].W.Ps) && !IsReal(K[5].W.Ps), "les deux sont gardées");
 		T.Do(EAct::Weapon, 4);
 		Check(T.Form() == Guitare, "la guitare au milieu");
-		Save(T, Dir, "vraie_guitare", 1728, true);
-		{
-			FTable B;
-			B.Open("guerrier", { { Real(Epee), Epee }, { Real(Lance), Lance }, { Real(Hache), Hache }, { Real(Marteau), Marteau } }, {}, 2, false);
-			B.Layout(1728, true);
-			Save(B, Dir, "vraie_hache", 1728, true);
-		}
-		T.Nudge(-20, -20); T.Nudge(9.3, 4.6 + FTable::HandY); T.Down();
-		T.Nudge(0, 12); T.Layout(1728, true); T.Up();
+		T.Do(EAct::Melt);
 		K = T.Keep(Held);
-		Check(K.size() == 5 && T.Rest()[Grise] == 3, "tirée hors de la feuille : elle s'en va, sans pâte en échange");
+		Check(K.size() == 5 && T.Rest()[Grise] == 3, "elle retourne à sa place, sans pâte en échange");
 	}
 	{
 		// six armes : pas une de plus
-		std::vector<FWeapon> Six(6, { { Handle(0), Put(Plaque, 1, 0, 1.7) }, Epee });
+		std::vector<FWeapon> Six(6, { Pulled(PullOf(Epee), Grise), Epee });
 		FTable T;
-		T.Open("guerrier", Six, Free, 2, false);
+		T.Open("guerrier", Six, Unlimited, 2, false);
 		T.Do(EAct::Weapon, 2);
-		Check(T.IsBare() && !T.Stroke(Path({ { 0, 1 }, { 0, 3 } }), Grise, 1), "tapis plein : pas de septième");
+		Aim(T, 1920, 0, 1.3); T.Down();
+		Check(T.IsBare() && !T.IsPulling() && !T.Shape(Epee, Grise), "tapis plein : pas de septième");
 		Check(T.Keep(Held).size() == 6 && Held == 2, "et rien ne se perd");
 	}
 	{
@@ -411,82 +440,53 @@ int main(int Argc, char** Argv)
 		FTable T;
 		T.Open("mage", {}, { 3, 0, 1, 0 }, -1, false, "Dans la tour, ton arme reste celle de ta classe.");
 		T.Layout(1728, true);
-		Check(T.IsClosed() && !T.Stroke(Path({ { 0, 1 }, { 0, 3 } }), Grise, 1) && T.Do(EAct::Book) == EAsk::Book && T.Do(EAct::Press) == EAsk::Leave, "fermé à la fabrication, ouvert au carnet");
+		Check(T.IsClosed() && !T.Shape(Epee, Grise) && T.Do(EAct::Book) == EAsk::Book && T.Do(EAct::Press) == EAsk::Leave, "fermé à la fabrication, ouvert au carnet");
 		Save(T, Dir, "tour_manette", 1728, true);
 	}
 	{
-		// la première arme : pâte fournie, cinq boules, on ne sort pas sans elle
+		// la première arme : un seul tas, cinq boules, on ne sort pas sans elle
 		FTable T;
 		T.Open("archer", {}, { 0, 0, 0, 0 }, -1, true);
 		T.Layout(1728, true);
 		Check(T.Do(EAct::Leave) == EAsk::None && T.Do(EAct::Press) == EAsk::None && T.Do(EAct::Book) == EAsk::None, "pas de sortie sans arme");
 		Save(T, Dir, "premiere_debut", 1728, true);
-		for (int I = 0; I < 9; ++I) T.Stroke(Path({ { -3, 1. + I * .5 }, { 3, 1. + I * .5 } }), I % 4, 2);
+		T.Nudge(-30, -30); T.Nudge(9.3, 4.6 + FTable::HandY + 1.3); T.Down(); T.Nudge(0, 9);
 		Check(Cost(T.Weapon()) == 5, "cinq boules au plus, ici " + std::to_string(Cost(T.Weapon())));
+		T.Do(EAct::Clay, Bleue);
+		Check(T.Shape(Arc, Bleue) && T.Weapon()[1].C == Orange, "une seule couleur au début");
+		Save(T, Dir, "premiere", 1728, true);
 		Check(T.Do(EAct::Press) == EAsk::Press && T.Keep(Held).size() == 1 && T.Rest()[0] < 0, "et il l'emporte");
-	}
-	{
-		// à la manette, du tas à l'arme, sans souris
-		FTable T;
-		T.Open("clerc", {}, { 9, 0, 9, 3 }, -1, false);
-		T.Layout(1728, true);
-		for (int I = 0; I < 4; ++I) T.Jump(-1, 0);
-		T.Jump(0, 1); T.Jump(0, 1);
-		T.Down(); T.Up();
-		Check(T.IsHolding(), "la croix mène à un tas, A en prend");
-		T.Do(EAct::Clay, 101);
-		Check(T.IsHolding() && T.Left(Bleue) == 9, "RB : la couleur suivante");
-		T.Do(EAct::Handle, 1);
-		T.Do(EAct::Mirror);
-		T.Nudge(-20, -20); T.Nudge(9.3 + .1, 4.6 + FTable::HandY + 2.1);
-		T.Down();
-		for (int I = 0; I <= 20; ++I) { T.Nudge(1.3 * (std::sin(I * .157) - std::sin((I - 1) * .157)) / .55, .1 / .55); T.Tick(1 / 60.); }
-		T.Up();
-		Check(T.Weapon().size() == 2 && T.Weapon()[1].bFull && std::abs(T.Weapon()[1].X) < .05, "une moitié au miroir : la forme entière");
-		T.Do(EAct::Mirror);
-		Save(T, Dir, "masse_manette", 1728, true);
-		Check(T.Back() == EAsk::None && !T.IsHolding() && T.Back() == EAsk::None && T.Weapon().size() == 1, "B range, puis annule");
-		while (T.Back() == EAsk::None) {}
-		Check(T.IsBare(), "puis B quitte");
 	}
 	{
 		// un tapis bien rempli
 		std::vector<FWeapon> Six;
-		uint32_t S = 12;
-		for (const int F : { Guitare, Hache, Arc, Lance, Bouclier })
-		{
-			FPieces P = Sketch(F, S);
-			for (size_t I = 1; I < P.size(); ++I) P[I].C = uint8_t((I + size_t(F)) % 4);
-			Hold(P);
-			Six.push_back({ P, F });
-		}
+		int I = 0;
+		for (const int F : { Guitare, Hache, Arc, Lance, Bouclier }) Six.push_back({ Pulled(PullOf(F), I++ % NumClay), F });
 		FTable T;
 		T.Open("musicien", Six, { 12, 8, 3, 1 }, 0, false);
 		T.Layout(1920, false);
-		Mat(T, 1920, 5.05, 1.95);
+		Mat(T, 1920, 5.05, 1.55);
 		Save(T, Dir, "tapis", 1920, false);
 		{
-			// les morceaux de la tête du sage, au-dessus des armes : deux moitiés, une seule, un entier
+			// les morceaux de la tête du sage, au-dessus des tas : deux moitiés, une seule, un entier
 			FTable R = T;
 			using ERelic = FTable::ERelic;
 			R.SetRelics({ ERelic::Both, ERelic::First, ERelic::Whole });
 			R.Layout(1920, false);
-			Mat(R, 1920, 5.05, 4.02);
+			Mat(R, 1920, -7.95, 4.1);
 			Save(R, Dir, "relique", 1920, false);
 			Check(R.Down() == EAsk::Glue && R.GetRelics()[0] == ERelic::Whole, "les deux moitiés se rejoignent sous la main");
 		}
 		size_t Tris = 0;
 		for (const FDraw& D : T.Draws()) if (D.Front) Tris += (D.Front->Ink.size() + D.Front->Paint.size()) / 3;
 		T0 = Ms();
-		for (int I = 0; I < 100; ++I) { T.Tick(1 / 60.); T.Layout(1920, false); }
+		for (int J = 0; J < 100; ++J) { T.Tick(1 / 60.); T.Layout(1920, false); }
 		printf("tapis plein : %zu triangles à l'écran, %.2f ms par image\n", Tris, (Ms() - T0) / 100);
 		Check(Tris < 45000, "tapis pas trop lourd");
+		Aim(T, 1920, 0, 1.3); T.Down();
 		T0 = Ms();
-		for (int I = 0; I < 20; ++I) { T.Do(EAct::Name); T.Layout(1920, false); }
-		printf("arme refondue : %.1f ms\n", (Ms() - T0) / 20);
-		T.Do(EAct::Weapon, 1);
-		Mat(T, 1920, 7.85, -3.45);
-		Save(T, Dir, "hache", 1728, false);
+		for (int J = 0; J < 60; ++J) { Aim(T, 1920, 0, 1.3 + J * .04); T.Tick(1 / 60.); T.Layout(1920, false); }
+		printf("en train d'étirer : %.1f ms par image\n", (Ms() - T0) / 60);
 	}
 	const FMesh Table = Melt(Bench(), .11);
 	Check(Table.Tri.size() / 3 < 20000, "établi pas trop lourd");

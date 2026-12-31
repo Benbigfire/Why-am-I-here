@@ -1,4 +1,5 @@
 ﻿#include "ArcRules.h"
+#include "ArcRoster.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
 #include "ArcTrainCore.h"
@@ -27,9 +28,8 @@ namespace ArcRules
 	{
 		TArray<AArcCharacterBase*> Out;
 		if (!W) return Out;
-		for (TActorIterator<AArcCharacterBase> It(W); It; ++It)
+		for (AArcCharacterBase* C : UArcRoster::Characters(W))
 		{
-			AArcCharacterBase* C = *It;
 			if (C->IsDead()) continue;
 			const FVector L = C->GetActorLocation();
 			if (FVector::Dist2D(L, Center) <= Radius + C->GetSimpleCollisionRadius() * 0.5f && FMath::Abs(L.Z - Center.Z) <= HeightTol + C->GetSimpleCollisionHalfHeight())

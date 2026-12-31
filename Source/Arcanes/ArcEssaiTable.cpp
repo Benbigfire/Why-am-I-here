@@ -3,6 +3,7 @@
 // Les gestes de la souris et de la manette sont vérifiés sans Unreal : Outils/VerifTable.
 #include "ArcEssaiAth.h"
 #include "ArcArena.h"
+#include "ArcEmpreinte.h"
 #include "ArcForge.h"
 #include "ArcGameMode.h"
 #include "ArcHero.h"
@@ -27,11 +28,17 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 	if (!GM || !Table || !Forge || !Sac) { Check(false, TEXT("pas de table")); Finish(); return; }
 	const auto Go = [H](float X, float Y) { H->TeleportTo(FVector(X, Y, AArcArena::FloorHeight(FVector(X, Y, 0.f)) + 150.f), FRotator(0.f, 180.f, 0.f)); H->ClientResetMove(); }; // face à la caméra
 	const auto Basic = [H]() { return H->GetKit().Abilities.Num() > 0 ? H->GetKit().Abilities[0] : FArcAbility(); };
-	/** Une lame qui se referme, puis une garde : dessinées comme à la main. */
-	const auto Sword = [Table](int32 Blade, int32 Guard)
+	/** Une épée étirée à la manette : il attrape la boule et tire vers le haut. */
+	const auto Sword = [Table](int32 Color)
 	{
-		Table->Edit().Stroke({ { -0.3, 0.8 }, { -0.3, 2.6 }, { 0.0, 3.2 }, { 0.3, 2.6 }, { 0.3, 0.8 }, { -0.2, 0.8 } }, Blade, 1);
-		Table->Edit().Stroke({ { -0.7, 0.8 }, { 0.7, 0.8 } }, Guard, 1);
+		ArcTable::FTable& T = Table->Edit();
+		T.Layout(1920.0, true);
+		if (!T.IsFirst()) T.Do(EAct::Clay, Color);
+		T.Nudge(-30.0, -30.0); // au coin, puis sur la boule
+		T.Nudge(9.3, 4.6 + ArcTable::FTable::HandY + 1.3);
+		T.Down();
+		T.Nudge(0.0, 2.7);
+		T.Up();
 	};
 
 	switch (Step)
@@ -73,7 +80,7 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		Next(0.6);
 		break;
 	case 6:
-		Sword(ArcTable::Orange, ArcTable::Jaune);
+		Sword(ArcTable::Orange);
 		Next(1.0);
 		break;
 	case 7:
@@ -150,18 +157,11 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		break;
 	case 15:
 	{
-		// défaire : l'arme tirée hors de la feuille, tout revient dans le sac
+		// défaire : l'arme refondue, tout revient dans le sac
 		const int32 Was = Sac->Total(), Worth = ArcTable::Cost(Forge->Weapon(0).Ps);
 		Check(Table->Open(PC) && !Table->Edit().IsClosed() && !Table->Edit().IsBare(), TEXT("le tapis montre l'arme en main"));
 		ArcTable::FTable& T = Table->Edit();
-		T.Layout(1920.0, true);
-		T.Nudge(-20.0, -20.0); // au coin, puis sur le manche
-		T.Nudge(9.3, 4.6 + ArcTable::FTable::HandY);
-		T.Down();
-		T.Layout(1920.0, true);
-		T.Nudge(0.0, 12.0);
-		T.Layout(1920.0, true);
-		T.Up();
+		T.Do(EAct::Melt);
 		Check(T.IsBare(), TEXT("elle est defaite"));
 		Table->Answer(T.Do(EAct::Leave));
 		Check(!UArcTable::IsOpen(W) && Forge->Num() == 0 && Sac->Total() == FMath::Min(Sac->GetMax(), Was + Worth), TEXT("la pate revient dans le sac"));
@@ -175,14 +175,14 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 		Check(Table->Open(PC, EArcTableMode::First), TEXT("la premiere arme"));
 		Table->Answer(Table->Edit().Do(EAct::Leave));
 		Check(UArcTable::IsOpen(W), TEXT("on ne la quitte pas sans arme"));
-		Sword(ArcTable::Bleue, ArcTable::Bleue);
+		Sword(ArcTable::Orange);
 		Table->Answer(Table->Edit().Do(EAct::Press));
 		Check(Forge->Num() == 1 && Sac->Total() == Was, TEXT("sa pate est fournie"));
 		Next(2.0);
 		break;
 	}
 	case 17:
-		Check(UArcSave::Read(Kept) && Kept.Forged.Num() == 1 && Kept.ForgedInHand == 0 && Kept.Forged[0].Pieces.Num() == 3, TEXT("elle est dans la sauvegarde"));
+		Check(UArcSave::Read(Kept) && Kept.Forged.Num() == 1 && Kept.ForgedInHand == 0 && Kept.Forged[0].Pull.Num() == 7, TEXT("elle est dans la sauvegarde"));
 		Check(GM->ResumeRun(), TEXT("reprise de la partie"));
 		Next(2.5);
 		break;
@@ -246,26 +246,96 @@ void AArcEssaiAth::Craft(AArcPlayerController* PC, AArcHero* H)
 	case 21:
 	{
 		Check(Forge->Num() == 2 && ArcTable::IsReal(Forge->Weapon(1).Ps) && Forge->HasPicked(Forge->Get(1).Form), TEXT("elle est toujours la, et plus a sa place"));
-		// tiree hors du tapis : elle retourne ou elle etait
+		// refondue : elle retourne ou elle etait
 		const FName Form = Forge->Get(1).Form;
 		const int32 Was = Sac->Total();
 		Check(Table->Open(PC), TEXT("le tapis avec une vraie arme"));
 		ArcTable::FTable& T = Table->Edit();
-		T.Layout(1920.0, true);
-		T.Nudge(-20.0, -20.0);
-		T.Nudge(9.3, 4.6 + ArcTable::FTable::HandY);
-		T.Down();
-		T.Nudge(0.0, 12.0);
-		T.Layout(1920.0, true);
-		T.Up();
+		T.Do(EAct::Melt);
 		Table->Answer(T.Do(EAct::Leave));
 		Check(Forge->Num() == 1 && !Forge->HasPicked(Form) && Sac->Total() == Was, TEXT("elle retourne a sa place, sans pate en echange"));
+		Trio = 1;
+		Shot = 0;
+		Next(0.5);
+		break;
+	}
+	case 22:
+	{
+		// les empreintes : un objet de chaque sorte, le bouton, l'arme en main, un coup
+		if (Trio >= ArcTable::NumMolds) { Shot = 0; Next(1.0); break; }
+		UArcEmpreintes* Molds = UArcEmpreintes::Get(this);
+		const FString Name = ANSI_TO_TCHAR(ArcTable::MoldId(Trio));
+		const UArcEmpreintes::FSpot* S = Molds ? Molds->All().FindByPredicate([this](const UArcEmpreintes::FSpot& O) { return O.Mold == Trio; }) : nullptr;
+		if (!S) { Check(false, TEXT("pas d'objet pour l'empreinte : ") + Name); ++Trio; break; }
+		if (Shot == 0)
+		{
+			while (Forge->Num() > 1) Forge->Remove(Forge->Num() - 1);
+			Sac->Clear();
+			Sac->Add(Trio % ArcPate::Colors, 4);
+			// du cote ou il y a de la place
+			FVector Best = S->P;
+			double Off = MAX_dbl;
+			for (int32 a = 0; a < 16; ++a)
+			{
+				const FVector Want = S->P + FRotator(0.f, a * 22.5f, 0.f).Vector() * (S->Reach - 35.f), Safe = AArcArena::Safe(Want, 45.f);
+				if (const double D = FVector::Dist2D(Want, Safe); D < Off - 1.0 && FVector::Dist2D(Safe, S->P) < S->Reach - 10.f) { Off = D; Best = Safe; }
+			}
+			Best.Z = AArcArena::FloorHeight(Best) + 150.f;
+			H->TeleportTo(Best, (S->P - Best).GetSafeNormal2D().Rotation());
+			H->ClientResetMove();
+			Shot = 1;
+			Until = FPlatformTime::Seconds() + 2.5;
+		}
+		else if (Shot == 1)
+		{
+			const UArcEmpreintes::FSpot* Seen = Molds->Near(*H);
+			Check(Seen && Seen->Mold == Trio, TEXT("on peut en prendre l'empreinte : ") + Name);
+			Photo(*(TEXT("9_objet_") + Name));
+			Shot = 2;
+			Until = FPlatformTime::Seconds() + 0.4;
+		}
+		else if (Shot == 2)
+		{
+			Check(Molds->Press(*H), TEXT("il lance sa pate : ") + Name);
+			Shot = 3;
+			Until = FPlatformTime::Seconds() + 0.8;
+		}
+		else if (Shot == 3)
+		{
+			Photo(*(TEXT("10_empreinte_") + Name));
+			Shot = 4;
+			Until = FPlatformTime::Seconds() + 1.2;
+		}
+		else if (Shot == 4)
+		{
+			Check(Forge->Num() == 2 && Forge->InHand() == 1 && ArcTable::IsMolded(Forge->Weapon(1).Ps) && Forge->IsWorn() && Sac->Total() == 1, TEXT("elle est en main, trois boules payees : ") + Name);
+			const UArcEmpreintes::FSpot* Seen = Molds->Near(*H);
+			Check(!Seen || Seen->Mold != Trio, TEXT("une seule fois : ") + Name);
+			H->TryCast(0);
+			Shot = 5;
+			Until = FPlatformTime::Seconds() + 0.25;
+		}
+		else
+		{
+			Photo(*(TEXT("11_coup_") + Name));
+			Shot = 0;
+			++Trio;
+			Until = FPlatformTime::Seconds() + 0.8;
+		}
+		break;
+	}
+	case 23:
+		Check(UArcSave::Read(Kept) && Kept.Forged.Num() == 2 && Kept.Forged[1].Mold == FName(TEXT("fer")), TEXT("l'empreinte est dans la sauvegarde"));
+		Check(GM->ResumeRun(), TEXT("reprise avec une empreinte"));
+		Next(2.5);
+		break;
+	case 24:
+		Check(Forge->Num() == 2 && ArcTable::IsMolded(Forge->Weapon(1).Ps), TEXT("elle est toujours la"));
 		IFileManager::Get().Delete(*UArcSave::File());
 		IFileManager::Get().Delete(*UArcSave::Backup());
 		Next(0.5);
 		break;
-	}
-	case 22: Finish(); break;
+	case 25: Finish(); break;
 	default: break;
 	}
 }

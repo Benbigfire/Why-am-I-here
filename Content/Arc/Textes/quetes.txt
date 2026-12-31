@@ -21,7 +21,7 @@
 #   - signal : porte_brisee           quelque chose de spécial, prévu dans le code
 #   déjà vaincus : perdue             ses ennemis battus avant : perdue (rien), comptée (ça compte), reviennent.
 #   rendre à : mineur                 celui qu'on revoit à la fin. Sans cette ligne : celui qui la donne. « personne » : finie tout de suite.
-#   récompense : 20 pièces, 1 niveau, 1 sort      « sort » : un sort de sa classe revient au héros
+#   récompense : 20 pièces, 1 niveau, 1 sort      « sort » : un sort qui dort revient, sinon un point pour l'arbre
 #   secrète : oui                    ni « ! », ni « ? », ni flèche : seulement les indices, dans le carnet.
 #   indice : signal, texte            une énigme écrite dans le carnet sous l'étape, tant que ce signal n'est pas arrivé.
 #   note : pour Claude                le jeu ne la lit pas.

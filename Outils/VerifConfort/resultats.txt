@@ -1,0 +1,17 @@
+COULEUR DU DANGER, écart avec ce qui lui ressemble le plus (plus haut = plus lisible)
+  vue habituelle  rose actuel  22.4 (magie) | meilleur trouvé  25.4 (0.97 0.00 0.20, magie) | dans le jeu  22.4 (magie)
+  rouge-vert      rose actuel  11.4 (eau des égouts) | meilleur trouvé  17.9 (0.43 0.02 1.00, magie) | dans le jeu  17.9 (magie)
+  bleu-jaune      rose actuel  15.4 (feu) | meilleur trouvé  17.7 (0.17 0.17 1.00, magie) | dans le jeu  15.4 (feu)
+BARRES ami / ennemi, écart
+  vue habituelle  avant  29.7, dans le jeu  29.7
+  rouge-vert      avant  17.4, dans le jeu  25.3
+  bleu-jaune      avant  32.6, dans le jeu  32.6
+RECOMPENSE DES COMBOS, sorts lancés par minute (joueur au hasard, joueur qui combine)
+  si l'attaque de base comptait : hasard +24.3 %, combine +27.5 %
+  sans récompense : 7.30 et 7.59
+  départ      rend 0.30, au plus toutes les 1.0 s : hasard  +9.2 %, combine +11.2 %
+  mieux       rend 0.22, au plus toutes les 1.0 s : hasard  +6.2 %, combine  +7.4 %
+  mieux       rend 0.22, au plus toutes les 0.4 s : hasard  +6.3 %, combine  +7.6 %
+  mieux       rend 0.26, au plus toutes les 0.4 s : hasard  +7.8 %, combine  +9.4 %
+  mieux       rend 0.27, au plus toutes les 0.4 s : hasard  +8.1 %, combine +10.0 %
+  dans le jeu rend 0.26, au plus toutes les 0.8 s : hasard  +7.7 %, combine  +9.3 %

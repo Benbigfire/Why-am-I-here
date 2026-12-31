@@ -1,4 +1,5 @@
 #include "ArcRoomView.h"
+#include "ArcRoster.h"
 #include "ArcArena.h"
 #include "ArcBosses.h"
 #include "ArcBossFrame.h"
@@ -36,7 +37,7 @@ namespace
 		if (!World || !AArcArena::IsTrain() || Heroes.Num() == 0) return false;
 		double Mid = 0.0;
 		for (const FVector& P : Heroes) Mid += P.Y / Heroes.Num();
-		for (TActorIterator<AArcCharacterBase> It(World); It; ++It)
+		for (const AArcCharacterBase* It : UArcRoster::Characters(World))
 		{
 			const FVector L = It->GetActorLocation();
 			if (It->IsOverboard() && L.X < 0.0) return true; // un héros saute de ce côté : on le voit tomber

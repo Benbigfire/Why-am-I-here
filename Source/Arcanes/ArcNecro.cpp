@@ -10,6 +10,7 @@
 #include "ArcModel.h"
 #include "ArcPerks.h"
 #include "ArcRules.h"
+#include "ArcVoie.h"
 #include "ArcWater.h"
 #include "ArcZone.h"
 #include "Components/CapsuleComponent.h"
@@ -74,7 +75,7 @@ void UArcNecro::Prepare()
 {
 	if (Bodies.Num() > 0 || GetNetMode() == NM_DedicatedServer || !HasTroop()) return;
 	for (const TCHAR* Look : { TEXT("danseuse_morte"), TEXT("danseur_mort") }) Bodies.Add(UArcModel::Preload(Look));
-	if (!IsNecro()) return;
+	if (!Raises()) return;
 	for (const TCHAR* Look : { TEXT("zombie_gobelin"), TEXT("zombie_gobelin_champion"), TEXT("zombie_squelette"), TEXT("zombie_squelette_champion"), TEXT("zombie_armure"), TEXT("zombie_armure_champion"), TEXT("zombie_ogre"), TEXT("zombie_ogre_champion"), TEXT("zombie_follet"), TEXT("zombie_mutant"), TEXT("zombie_anguille"), TEXT("zombie_guerrier"), TEXT("zombie_archer"), TEXT("zombie_clerc"), TEXT("zombie_mage") }) Bodies.Add(UArcModel::Preload(Look));
 }
 
@@ -85,12 +86,19 @@ bool UArcNecro::IsNecro() const
 	return C && C->Id == TEXT("necromancien");
 }
 
+bool UArcNecro::Raises() const
+{
+	const AArcHero* H = Hero();
+	return IsNecro() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Raise; }));
+}
+
 bool UArcNecro::HasTroop() const
 {
 	const AArcHero* H = Hero();
 	// un danseur déjà levé reste jusqu'au bout de son temps, même si le sort a été remplacé entre-temps
 	if (Servants.ContainsByPredicate([](const TWeakObjectPtr<AArcMinion>& M) { return M.IsValid() && !M->IsDead() && M->IsDancer(); })) return true;
-	return IsNecro() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Echo || (A.Form == EArcForm::Nova && A.ServantLife > 0.f); })); // un écho peut lever les siens
+	if (H && H->GetVoie()->HasGiant()) return true; // le colosse aussi
+	return Raises() || (H && H->GetKit().Abilities.ContainsByPredicate([](const FArcAbility& A) { return A.Form == EArcForm::Echo || (A.Form == EArcForm::Nova && A.ServantLife > 0.f); })); // un écho peut lever les siens
 }
 
 bool UArcNecro::IsFlying() const
@@ -122,10 +130,31 @@ void UArcNecro::MakeRoom(int32 Needed)
 	for (int32 i = 0; i < Servants.Num() && Extra > 0; ++i)
 	{
 		AArcMinion* M = Servants[i].Get();
-		if (!M || M->IsDead() || M->GetSpec().Titan != EArcTitan::Aucun) continue;
+		if (!M || M->IsDead() || M->GetSpec().Titan != EArcTitan::Aucun || M->GetSpec().bGiant) continue;
 		M->Kill(nullptr);
 		--Extra;
 	}
+}
+
+int32 UArcNecro::Gather(const FVector& To)
+{
+	AArcGameState* GS = ArcRules::GS(Hero());
+	int32 Num = 0;
+	for (const TWeakObjectPtr<AArcMinion>& M : TArray<TWeakObjectPtr<AArcMinion>>(Servants))
+	{
+		if (!M.IsValid() || M->IsDead()) continue;
+		if (!M->GetSpec().bLimb) ++Num;
+		if (GS) GS->MulticastBeam(M->GetActorLocation(), To + FVector(0, 0, 60.f), Soul, false);
+		M->Kill(nullptr);
+	}
+	Servants.Reset();
+	return Num;
+}
+
+void UArcNecro::Enlist(AArcMinion& M)
+{
+	Servants.Add(&M);
+	NextLead = 0.0;
 }
 
 void UArcNecro::Corpse(const AArcMonster& M)
@@ -140,7 +169,7 @@ void UArcNecro::Corpse(const AArcMonster& M)
 	for (TActorIterator<AArcHero> It(M.GetWorld()); It; ++It)
 	{
 		UArcNecro* N = It->GetNecro();
-		if (!N->IsNecro()) continue;
+		if (!N->Raises()) continue;
 		N->Corpses.Add(C);
 		if (N->Corpses.Num() > MaxCorpses) N->Corpses.RemoveAt(0);
 	}
@@ -239,7 +268,7 @@ bool UArcNecro::Wants(const FArcAbility& A) const
 	const float Count = H->GetResource(); // connu aussi chez le joueur
 	switch (A.Form)
 	{
-	case EArcForm::Raise: return bAny && Count <= H->GetMaxResource() - FMath::Min(2, A.Count);
+	case EArcForm::Raise: return bAny && (IsNecro() ? Count <= H->GetMaxResource() - FMath::Min(2, A.Count) : CountServants() <= MaxServants() - 2);
 	case EArcForm::Sacrifice: return A.Perk.bDevour ? Count >= 2.f && H->GetHealthPct() < 0.55f : Count >= 3.f && bAny;
 	case EArcForm::Fly: return Close >= 3 || (Close >= 1 && H->GetHealthPct() < 0.45f);
 	case EArcForm::Devour: return bPrey || (bAny && A.Titan != EArcTitan::Aucun);

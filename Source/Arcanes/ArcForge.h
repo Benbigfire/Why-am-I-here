@@ -80,6 +80,8 @@ public:
 	bool IsWorn() const { return Applied != 0; }
 	/** Change à chaque arme prise en main ; 0 : aucune. */
 	int32 WornSerial() const { return Applied; }
+	/** Son attaque vient de toucher : un fer porte-bonheur fait tomber une pièce une fois sur cinq. */
+	void Struck(const AActor& Victim);
 	/** L'arme, le lieu ou le mode a changé depuis : le kit est à refaire. */
 	bool IsStale() const { return Applied != Wanted(); }
 	/** Met l'arme dans la main de ce corps et cache celle de la classe. Rend ce qui a été ajouté, et la matière à teinter avec le reste. */
@@ -102,6 +104,7 @@ private:
 	int32 Held = INDEX_NONE;
 	int32 Serial = 1;
 	int32 Applied = 0;
+	int32 Lucky = 0; // coups du fer porte-bonheur
 
 	// le modèle, gardé d'un corps à l'autre
 	UPROPERTY()

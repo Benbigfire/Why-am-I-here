@@ -37,6 +37,8 @@ public:
 	/** Il est à lui, pour toute la partie. */
 	void Give();
 	bool Has() const { return bHas; }
+	/** Le clic du stick droit est à lui : il l'a, et ce n'est pas un combat. Sinon ce bouton lance le pouvoir de l'arbre (UArcVoie). */
+	static bool TakesStick(const UObject* Context);
 	/** Faux : pas de téléphone, un combat, à plusieurs... Il garde sa place dans la poche. */
 	bool Open(AArcPlayerController* PC);
 	void Close();

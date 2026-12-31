@@ -7,6 +7,7 @@
 #include "ArcMapCore.h"
 #include "ArcModel.h"
 #include "ArcPateCore.h"
+#include "ArcRelics.h"
 #include "ArcSave.h"
 #include "ArcTypes.h"
 #include "Components/StaticMeshComponent.h"
@@ -162,7 +163,7 @@ bool UArcForge::PutExample(FName Form)
 	W.Form = ArcTable::FindForm(std::string(TCHAR_TO_UTF8(*Form.ToString().ToLower())));
 	if (W.Form == ArcTable::Rien) return false;
 	uint32_t Seed = 7;
-	W.Ps = ArcTable::Example(W.Form, Seed);
+	W.Ps = W.Form < ArcTable::Truc ? ArcTable::Pulled(ArcTable::PullOf(W.Form), ArcTable::Orange) : ArcTable::Example(W.Form, Seed);
 	return ForgeClean(W) && Put(Made.Num() < Most ? INDEX_NONE : Made.Num() - 1, W) != INDEX_NONE;
 }
 
@@ -171,7 +172,14 @@ FArcForged UArcForge::Pack(const ArcTable::FWeapon& W)
 	FArcForged F;
 	F.Form = FName(ANSI_TO_TCHAR(ArcTable::FormId(W.Form)));
 	F.bFound = ArcTable::IsReal(W.Ps);
-	if (!F.bFound) for (const ArcTable::FPiece& P : W.Ps)
+	const bool bShaped = !W.Ps.empty() && W.Ps[0].Shape;
+	if (bShaped)
+	{
+		F.Color = W.Ps.size() > 1 ? W.Ps[1].C : 0;
+		if (ArcTable::IsMolded(W.Ps)) F.Mold = FName(ANSI_TO_TCHAR(ArcTable::MoldId(W.Ps[0].Mold)));
+		else for (const double V : W.Ps[0].Pull) F.Pull.Add(float(V));
+	}
+	if (!F.bFound && !bShaped) for (const ArcTable::FPiece& P : W.Ps)
 	{
 		FArcForgedPiece& S = F.Pieces.AddDefaulted_GetRef();
 		S.Kind = P.K; S.Size = P.T; S.Color = P.C;
@@ -196,8 +204,21 @@ bool UArcForge::Unpack(const FArcForged& F, ArcTable::FWeapon& W)
 		W.Ps.push_back(P);
 	}
 	if (F.bFound) W.Ps = ArcTable::Real(W.Form);
-	if (!ForgeClean(W)) return false;
-	if (!F.bFound) W.Ps[0] = W.Ps[0].K == ArcTable::Paume ? ArcTable::Hand() : ArcTable::Handle(W.Ps[0].T);
+	// étirées et moulées : refaites d'après quelques nombres, déjà sûrs
+	const int32 Color = FMath::Min<int32>(F.Color, ArcTable::NumClay - 1), Mold = F.Mold.IsNone() ? 0 : ArcTable::FindMold(std::string(TCHAR_TO_UTF8(*F.Mold.ToString().ToLower())));
+	if (Mold != ArcTable::NoMold) { W.Form = ArcTable::MoldForm(Mold); W.Ps = ArcTable::Molded(Mold, Color); }
+	else if (F.Pull.Num() == 7)
+	{
+		std::array<double, 7> V{};
+		for (int32 k = 0; k < 7; ++k) V[size_t(k)] = F.Pull[k];
+		const ArcTable::FPull P = ArcTable::PullFrom(V);
+		W.Form = ArcTable::PullForm(P);
+		if (W.Form == ArcTable::Rien) return false;
+		W.Ps = ArcTable::Pulled(P, Color);
+	}
+	const bool bShaped = !W.Ps.empty() && W.Ps[0].Shape;
+	if (!bShaped && !ForgeClean(W)) return false;
+	if (!F.bFound && !bShaped) W.Ps[0] = W.Ps[0].K == ArcTable::Paume ? ArcTable::Hand() : ArcTable::Handle(W.Ps[0].T);
 	return true;
 }
 
@@ -259,7 +280,7 @@ void UArcForge::ApplyTo(FArcKit& Kit)
 	FArcAbility A;
 	A.Id = FName(*(FString(ForgePrefix) + ANSI_TO_TCHAR(ArcTable::FormId(W.Form))));
 	A.Name = ForgeText(ArcTable::NiceName(W.Form, W.Ps));
-	A.Desc = ForgeText(ArcTable::Gesture(W.Form));
+	A.Desc = ForgeText(ArcTable::Says(W.Form, W.Ps));
 	A.Damage = float(S.Damage) * Harder;
 	A.Cooldown = FMath::Max(0.22f, float(S.Period) * Faster);
 	A.Windup = 0.27f * A.Cooldown;
@@ -292,6 +313,13 @@ void UArcForge::ApplyTo(FArcKit& Kit)
 		A.AngleDeg = float(S.Angle);
 		break;
 	}
+	// ce qu'une empreinte a de spécial, en plus de ses chiffres
+	switch (ArcTable::IsMolded(W.Ps) ? int32(W.Ps[0].Mold) : 0)
+	{
+	case ArcTable::Cactus: A.Bleed = 4.f; break;
+	case ArcTable::Roue: Shoot(1700.f, 34.f, false); A.bPierce = true; A.Perk.bReturn = true; break;
+	default: break;
+	}
 	A.bHeavy = W.Form == ArcTable::Marteau || W.Form == ArcTable::Pioche || W.Form == ArcTable::Bouclier;
 	// une touche de sa classe, quand c'est une arme de sa classe
 	if (S.bLiked && C->Id == TEXT("clerc")) A.SelfHeal = W.Form == ArcTable::Marteau ? 5.f : W.Form == ArcTable::Poings ? 2.f : 0.f;
@@ -299,6 +327,14 @@ void UArcForge::ApplyTo(FArcKit& Kit)
 	if (S.bLiked && C->Id == TEXT("musicien") && W.Form == ArcTable::Guitare) { A.bHasSelfStatus = true; A.SelfStatus = EArcStatus::Haste; A.SelfStatusDur = 3.f; }
 	A.SetBoost(Was.Boost); // les cartes de dégâts déjà prises
 	Kit.Abilities[0] = A;
+}
+
+void UArcForge::Struck(const AActor& Victim)
+{
+	AArcHero* H = Hero();
+	if (!H || Applied == 0 || !Made.IsValidIndex(Held) || !ArcTable::IsMolded(Made[Held].Ps) || Made[Held].Ps[0].Mold != ArcTable::Fer || ++Lucky % 5 != 0) return;
+	H->GetRelics()->AddGold(1);
+	if (AArcGameState* G = GetWorld()->GetGameState<AArcGameState>()) G->MulticastText(Victim.GetActorLocation() + FVector(0.f, 0.f, 130.f), TEXT("+1 $"), FLinearColor(1.f, 0.82f, 0.3f), false);
 }
 
 bool UArcForge::IsForged(FName Ability)

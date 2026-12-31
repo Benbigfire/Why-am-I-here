@@ -19,6 +19,7 @@ struct FArcMinionSpec
 	float Power = 1.f;     // part de ses dégâts
 	float Size = 1.f;
 	EArcTitan Titan = EArcTitan::Aucun;
+	bool bGiant = false;   // le colosse de l'arbre (ArcVoie) : personne ne prend sa place
 	bool bLimb = false;    // tentacule de la Matriarche : ne compte pas comme un serviteur
 };
 
@@ -56,6 +57,8 @@ protected:
 	virtual void ThinkAI(float Dt) override;
 	virtual void PerformAttack() override;
 	virtual void OnDied(AArcCharacterBase* Killer) override;
+	virtual float OutgoingDamageMul(EArcElement El) const override;
+	virtual void OnDealtHit(AArcCharacterBase* Victim, const FArcHit& Hit, float Amount, bool bKilled) override;
 	virtual float ResistFrom(const AArcCharacterBase& Source) const override;
 	virtual float Endure(float Amount) override;
 

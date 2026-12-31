@@ -13,6 +13,7 @@
 #include "ArcPlayerController.h"
 #include "ArcSave.h"
 #include "ArcTable.h"
+#include "ArcVoie.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
@@ -145,10 +146,8 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 		if (Shot == 0)
 		{
 			Check(UArcTable::IsOpen(W) && W->IsPaused(), TEXT("la table s'ouvre d'elle-meme, le jeu attend"));
-			// une lame et une garde, dessinées
-			Table->Edit().Stroke({ { -0.3, 0.8 }, { -0.3, 2.6 }, { 0.0, 3.2 }, { 0.3, 2.6 }, { 0.3, 0.8 }, { -0.2, 0.8 } }, ArcTable::Orange, 1);
-			Table->Edit().Stroke({ { -0.7, 0.8 }, { 0.7, 0.8 } }, ArcTable::Jaune, 1);
-			Check(Table->Edit().Form() == ArcTable::Epee, TEXT("une epee reconnue"));
+			// une épée, étirée
+			Check(Table->Edit().Shape(ArcTable::Epee, ArcTable::Orange), TEXT("une epee reconnue"));
 			Shot = 1;
 			Until = FPlatformTime::Seconds() + 0.8;
 			return;
@@ -209,8 +208,31 @@ void AArcEssaiAth::Between(AArcPlayerController* PC, AArcHero* H)
 	case 18:
 		Check(UArcSave::Read(Kept) && UArcOuest::QuarterOf(Kept.Place) == ArcOuest::Desert && Kept.Awake == 0, TEXT("le desert est sauvegarde, sans les sorts"));
 		Check(!H->WakeSpell().IsEmpty() && (Trio <= 1 || Spells() == 1), TEXT("un sort revient"));
+		if (Trio > 1)
+		{
+			H->CampReward();
+			Check(Spells() == 2, TEXT("un camp nettoye rend un sort"));
+		}
 		for (int32 i = 0; i < ArcData::MaxSpells; ++i) H->WakeSpell();
 		Check(H->GetSpellsAwake() == -1 && Spells() == Trio, TEXT("puis tous"));
+		{
+			// l'arbre : un point gagné l'ouvre, on le finit, et le grand pouvoir part
+			H->CampReward();
+			H->OfferPending();
+			Check(H->IsTreeOpen() && H->GetTree().Points == 1 && H->GetOffers().Num() == 0, TEXT("un niveau dans l'Ouest ouvre l'arbre"));
+			H->DebugTree(8);
+			for (int32 i = 0; i < 40 && H->GetTree().Main() != ArcArbre::Brasier; ++i)
+			{
+				if (!H->GetSwapIn().IsNone()) H->ChooseNode(i % ArcData::MaxSpells);
+				else for (int32 k = 0; k < ArcArbre::Tiles; ++k) if (k != 4) H->ChooseNode(ArcArbre::Brasier * ArcArbre::Tiles + k);
+			}
+			for (int32 k = 0; k < ArcArbre::Tiles; ++k) H->ChooseNode(ArcArbre::Brasier * ArcArbre::Tiles + k);
+			Check(H->GetTree().Done[ArcArbre::Brasier] == ArcArbre::Steps && H->GetTree().Fork[ArcArbre::Brasier] == 0, TEXT("le brasier est fini"));
+			Check(H->GetUpgrades().Contains(FName(TEXT("eclats_feu"))) && !H->GetUpgrades().Contains(FName(TEXT("sol_ardent"))), TEXT("une seule des deux ameliorations"));
+			H->ChooseForMe();
+			Check(!H->IsTreeOpen() && Spells() == ArcData::MaxSpells, TEXT("trois sorts en main, l'arbre se referme"));
+			Check(H->GetVoie()->IsFull() && H->GetVoie()->Unleash() && H->GetVoie()->IsOn(), TEXT("le volcan part"));
+		}
 		GM->HandleDebug(PC, TEXT("entremonde"), FString(), FVector::ZeroVector);
 		Next(8.0);
 		break;

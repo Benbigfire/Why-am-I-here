@@ -1,4 +1,5 @@
 #include "ArcVillage.h"
+#include "ArcRoster.h"
 #include "ArcAbilities.h"
 #include "ArcArena.h"
 #include "ArcCharacterBase.h"
@@ -155,7 +156,7 @@ void UArcVillage::MoveDoor(float Dt)
 	if (Leaves.Num() < 2) return;
 	const FVector At = AArcArena::GateSpot(ArcVillage::Saloon - 1);
 	float Push = 0.f;
-	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+	for (const AArcCharacterBase* It : UArcRoster::Characters(GetWorld()))
 	{
 		if (It->IsDead() || FVector::Dist2D(It->GetActorLocation(), At) > 260.f) continue;
 		Push = FMath::Max(Push, FMath::Min(1.f, float(It->GetVelocity().Size2D()) / 500.f));
@@ -220,7 +221,7 @@ void UArcVillage::MoveWind(float Dt)
 	if (!Bird) return;
 	if (BirdFly < 0.f)
 	{
-		for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It) if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), BirdAt) < BirdScare) { BirdFly = 0.f; break; }
+		for (const AArcCharacterBase* It : UArcRoster::Characters(GetWorld())) if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), BirdAt) < BirdScare) { BirdFly = 0.f; break; }
 		return;
 	}
 	BirdFly += Dt;

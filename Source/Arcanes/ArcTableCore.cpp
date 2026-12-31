@@ -309,7 +309,7 @@ namespace ArcTable
 
 	void Hold(FPieces& Ps)
 	{
-		if (Ps.empty() || IsReal(Ps)) return;
+		if (Ps.empty() || IsReal(Ps) || Ps[0].Shape) return;
 		if (Ps[0].K == Paume)
 		{
 			Ps[0].E = std::min(2.3, 1 + .24 * Cost(Ps));
@@ -361,7 +361,7 @@ namespace ArcTable
 			Lump(Boule, 1, Bleue, -2.1, 3.55, 0), Lump(Boule, 0, Jaune, -.9, 3.4, 0), Beam(1.3, 4.1, 2.4, .42, 0), Lump(Boudin, 2, Orange, 1.3, 5.4, Flat) };
 	}
 
-	double Balls(const FPiece& P) { return P.Found || IsBase(P) || P.K == Doigt ? 0 : P.K == Trait ? P.Flat * (P.bFull ? P.Thin : 1) / BallArea : Costs[std::min<int>(P.T, 2)]; }
+	double Balls(const FPiece& P) { return P.Pay >= 0 ? P.Pay : P.Found || IsBase(P) || P.K == Doigt ? 0 : P.K == Trait ? P.Flat * (P.bFull ? P.Thin : 1) / BallArea : Costs[std::min<int>(P.T, 2)]; }
 	std::array<int, NumClay> Clay(const FPieces& Ps)
 	{
 		double Sum[NumClay] = {};
@@ -418,6 +418,7 @@ namespace ArcTable
 	{
 		if (F < 0 || F >= NumForms) return "";
 		if (IsReal(Raw)) return RealName(F);
+		if (IsMolded(Raw)) return MoldName(Raw[0].Mold);
 		const FPieces Ps = Grip(Raw, F);
 		if (IsDrawn(Ps))
 		{
@@ -635,6 +636,7 @@ namespace ArcTable
 		FGuess G;
 		if (Ps.empty()) return G;
 		if (IsReal(Ps)) { G.Form = Ps[0].Found - 1; G.All = { { G.Form, 0. } }; return G; }
+		if (Ps[0].Shape) { G.Form = Ps[0].Shape - 1; G.All = { { G.Form, 0. } }; return G; }
 		if (Ps[0].K == Paume) { G.Form = Poings; G.All = { { Poings, 0. } }; return G; }
 		if (Ps.size() < 2) return G;
 		double Big = 0, Thin = 0;
@@ -693,7 +695,7 @@ namespace ArcTable
 	// Les chiffres
 	// ------------------------------------------------------------------------------------------------
 
-	int Level(const FPieces& Ps) { if (IsReal(Ps)) return 2; const int N = Cost(Ps); return N < 4 ? 1 : N < 8 ? 2 : 3; }
+	int Level(const FPieces& Ps) { if (IsReal(Ps) || IsMolded(Ps)) return 2; const int N = Cost(Ps); return N < 4 ? 1 : N < 8 ? 2 : 3; }
 
 	FStats Stats(const FPieces& Raw, int Form, const std::string& Class)
 	{
@@ -733,14 +735,15 @@ namespace ArcTable
 		O.Color = int(std::max_element(Of, Of + NumClay) - Of);
 		O.Long = L;
 		O.Level = Level(Ps);
-		O.bLiked = Likes(Class, Form);
+		O.bLiked = IsMolded(Raw) || Likes(Class, Form); // une empreinte va à tout le monde
 		O.bFar = Form == Arc || Form == Arbalete || Form == Lancepierre || Form == Baton;
 		O.bPierce = Form == Arbalete;
 		const double Heavy = Clip(Mass / 3.2, .45, 2.3), Lift = End / std::max(Mass, 1e-9);
 		constexpr double Bonus[3] = { 1, 1.15, 1.3 };
 		O.Period = Infos[Form].Base * (.62 + .38 * Heavy) * (1 + std::max(0., L - 3) * .05);
+		// toutes les classes frappent à pleine force (Benjamin, 30 décembre) : on ne fabrique qu'à partir de l'Ouest
 		// ×2 : les attaques de base du jeu font 34 à 45 dégâts par seconde
-		O.Damage = 2 * Infos[Form].Damage * (O.bLiked ? 1 : .6) * Bonus[O.Level - 1] * (.6 + .4 * Heavy) * (bTip && Form != Marteau && Form != Pioche ? 1.1 : 1);
+		O.Damage = 2 * Infos[Form].Damage * Bonus[O.Level - 1] * (.6 + .4 * Heavy) * (bTip && Form != Marteau && Form != Pioche ? 1.1 : 1);
 		const double Shock = Infos[Form].Shock * (.5 + .25 * Lift) * std::sqrt(Heavy);
 		const double Units = O.bFar ? (Form == Lancepierre ? 13 : 16) + L * .5
 			: Form == Guitare ? 1.6 + Mass * .24
@@ -750,6 +753,17 @@ namespace ArcTable
 		O.Angle = Form == Lance ? 40 : Form == Pioche ? 60 : Form == Hache ? 170 : Form == Bouclier ? 100 : (Form == Epee ? 105 : 90) + (bEdge ? 20 : 0);
 		O.Push = Form == Bouclier ? 750 : Form == Lance ? 420 : Clip(Shock * 160, 0., 500.);
 		O.Stun = Form == Marteau || Form == Bouclier ? Clip(Shock * .3, .25, .7) : Form == Lancepierre ? .15 : 0;
+		switch (int(IsMolded(Raw) ? Raw[0].Mold : 0))
+		{
+		case Cactus: O.Damage *= .85; O.Stun = 0; break;
+		case Roue: O.Damage *= .7; O.Range = 1300; break;
+		case Cornes: O.Push = 1000; break;
+		case Echelle: O.Range *= 1.25; O.Period *= 1.15; break;
+		case Piano: O.Damage *= 1.5; O.Period *= 1.45; O.Stun = .9; O.Push = 700; break;
+		case Helice: O.Angle = 360; O.Damage *= .85; break;
+		case Cloche: O.Stun = .6; O.Range = 420; O.Period *= 1.2; break;
+		default: break;
+		}
 		return O;
 	}
 

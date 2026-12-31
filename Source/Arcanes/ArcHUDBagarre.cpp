@@ -5,6 +5,7 @@
 #include "ArcDynamite.h"
 #include "ArcHero.h"
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcPad.h"
 #include "ArcPlayerController.h"
 #include "Engine/Canvas.h"
@@ -49,7 +50,7 @@ void AArcHUD::DrawBricoles(const TArray<AArcHero*>& Heroes)
 		const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 		const bool bPad = PC && PC->IsUsingGamepad();
 		const float X = float(S.X), Y = float(S.Y);
-		Key(bPad ? ArcPad::Key(PC, TEXT("LB")) : FString(TEXT("D")), X - 78.f * U, Y, 1.f);
+		Key(bPad ? ArcPad::Key(PC, TEXT("LB")) : FString(ArcConfort::KeyOf(4)), X - 78.f * U, Y, 1.f);
 		Say((bShoot ? TEXT("Tirer ") : bThrow ? TEXT("Lancer ") : TEXT("Prendre ")) + Item->GetLabel(), X - 52.f * U, Y, 24.f * U, FLinearColor(1.f, 0.93f, 0.8f), 0.f, true);
 	}
 }

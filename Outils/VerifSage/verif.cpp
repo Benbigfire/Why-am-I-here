@@ -1,7 +1,7 @@
 // Joue la quête du sage du début à la fin, sans Unreal, dans tous les ordres : moitiés, tapis, socles, bouche ouverte.
 // Puis vérifie que chaque morceau, chaque socle et le sage se rejoignent à pied depuis le départ de la ville... au moins : rien n'est dans un mur, et tout est caché de la carte.
 //   cd Source/Arcanes
-//   g++ -O2 -std=c++20 -Wall -Wextra -I. ../../Outils/VerifSage/verif.cpp ArcMapCore.cpp ArcElementsCore.cpp ArcTableCore.cpp ArcTableEcran.cpp ArcTableTrait.cpp -o /tmp/vs && /tmp/vs ../../Art/decor
+//   g++ -O2 -std=c++20 -Wall -Wextra -I. ../../Outils/VerifSage/verif.cpp ArcMapCore.cpp ArcElementsCore.cpp ArcTableCore.cpp ArcTableEcran.cpp ArcTableTirer.cpp ArcTableTrait.cpp ArcTableVraie.cpp -o /tmp/vs && /tmp/vs ../../Art/decor
 #include "ArcOuestCore.h"
 #include "ArcSageCore.h"
 #include "ArcSageQueteCore.h"

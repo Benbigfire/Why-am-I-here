@@ -19,6 +19,7 @@ void UArcStatusComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (!GetOwner() || !GetOwner()->HasAuthority()) return;
+	if (Statuses.Num() == 0) return;
 	const double T = Arc::Now(this);
 	Statuses.RemoveAll([T](const FArcStatusEntry& E) { return E.EndTime <= T; });
 }
@@ -36,6 +37,16 @@ float UArcStatusComponent::Remaining(EArcStatus S) const
 		if (E.Type == S) return FMath::Max(0.f, float(E.EndTime - T));
 	}
 	return 0.f;
+}
+
+uint32 UArcStatusComponent::Mask() const
+{
+	static_assert(uint32(EArcStatus::MAX) <= 32, "un bit par statut");
+	if (Statuses.Num() == 0) return 0;
+	const double T = Arc::Now(this);
+	uint32 Out = 0;
+	for (const FArcStatusEntry& E : Statuses) if (E.EndTime > T) Out |= 1u << uint32(E.Type);
+	return Out;
 }
 
 void UArcStatusComponent::Add(EArcStatus S, float Duration)

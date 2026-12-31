@@ -397,5 +397,5 @@ void UArcSage::Restore(const FArcSavedRun* From)
 	Leave();
 	RestedAt = -100.0;
 	Gift = ArcTable::FWeapon();
-	if (From && (From->SageGift.bFound || From->SageGift.Pieces.Num() > 0) && !UArcForge::Unpack(From->SageGift, Gift)) Gift = ArcTable::FWeapon();
+	if (From && (From->SageGift.bFound || From->SageGift.Pieces.Num() > 0 || From->SageGift.Pull.Num() > 0 || !From->SageGift.Mold.IsNone()) && !UArcForge::Unpack(From->SageGift, Gift)) Gift = ArcTable::FWeapon();
 }

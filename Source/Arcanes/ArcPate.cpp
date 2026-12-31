@@ -84,6 +84,40 @@ int32 AArcPate::Loose(const UWorld* W)
 	return P ? P->Balls.Num() : 0;
 }
 
+bool AArcPate::NearestBall(const UWorld* W, const FVector& At, float Range, FVector& Out)
+{
+	const AArcPate* P = Of(W);
+	bool bFound = false;
+	if (P) for (const ArcPate::FBall& B : P->Balls)
+	{
+		const FVector Here = PateToWorld(B.P);
+		const float D = float(FVector::Dist2D(Here, At));
+		if (!B.bStill || B.Flight >= 0.f || D >= Range || FMath::Abs(Here.Z - At.Z) > 260.f) continue;
+		Range = D;
+		Out = Here;
+		bFound = true;
+	}
+	return bFound;
+}
+
+void AArcPate::Fetch(const UWorld* W, const FVector& At)
+{
+	AArcPate* P = Of(W);
+	UArcSac* Sac = nullptr;
+	if (P) for (TActorIterator<AArcHero> It(W); It && !Sac; ++It) if (!It->IsDead()) Sac = UArcSac::Of(*It);
+	if (!Sac) return;
+	int32 Coming = 0;
+	for (const ArcPate::FBall& B : P->Balls) Coming += B.Flight >= 0.f;
+	if (Sac->Room() <= Coming) return;
+	for (ArcPate::FBall& B : P->Balls)
+	{
+		if (!B.bStill || B.Flight >= 0.f || FVector::Dist2D(PateToWorld(B.P), At) > 40.f) continue;
+		B.Flight = 0.f;
+		B.From = B.P;
+		return;
+	}
+}
+
 void AArcPate::Clear(const UWorld* W)
 {
 	if (AArcPate* P = Of(W)) P->Destroy();

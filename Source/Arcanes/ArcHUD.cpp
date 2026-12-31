@@ -1,4 +1,6 @@
 #include "ArcHUD.h"
+#include "ArcConfort.h"
+#include "ArcRoster.h"
 #include "ArcCine.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
@@ -263,9 +265,10 @@ void AArcHUD::DrawHUD()
 	}
 
 	DrawWorldBars(bShared ? nullptr : Me); // image commune : le nom de chacun est affiché
+	if (!bShared) DrawLowLife(Me);
 
 	// des cartes à choisir dans cette vue : vrai dès leur première image, alors que bMenuOpen ne change qu'en les dessinant
-	const auto HasCards = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const auto HasCards = [](const AArcHero* H) { return H && H->HasMenu(); };
 	const bool bChoosing = bMenuOpen || (bShared ? CouchPCs.ContainsByPredicate([&HasCards](const AArcPlayerController* P) { return HasCards(P->GetHero()); }) : HasCards(Me));
 	if (bChoosing) LastChoosing = FPlatformTime::Seconds();
 
@@ -330,7 +333,7 @@ void AArcHUD::DrawHUD()
 	if (AnySheetOpen()) DrawRect(FLinearColor(0.004f, 0.002f, 0.007f, 0.5f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 
 	// le titre du menu prend la place du haut, dès l'image où il s'ouvre (bMenuOpen ne change qu'à la fin de celle-ci)
-	const auto MustChoose = [](const AArcHero* H) { return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0); };
+	const auto MustChoose = [](const AArcHero* H) { return H && H->HasMenu(); };
 	const bool bMenuNow = bShared ? CouchPCs.ContainsByPredicate([&](const AArcPlayerController* P) { return MustChoose(P->GetHero()); }) : MustChoose(Me);
 	NoteMap();
 	if (bBigMap && (bChoosing || bMenuNow || ShouldShowScores())) CloseMap(Me); // autre chose à lire d'abord
@@ -362,7 +365,7 @@ void AArcHUD::DrawHUD()
 		AArcPlayerController* const* Next = CouchPCs.FindByPredicate([](const AArcPlayerController* P)
 		{
 			const AArcHero* H = P->GetHero();
-			return H && (H->NeedsClassChoice() || H->GetOffers().Num() > 0);
+			return H && H->HasMenu();
 		});
 		if (Next) Chooser = (*Next)->GetHero();
 	}
@@ -389,6 +392,7 @@ void AArcHUD::DrawHUD()
 	TArray<AArcHero*> Shoppers;
 	if (bShared) for (const AArcPlayerController* P : CouchPCs) Shoppers.Add(P->GetHero()); // les absents gardent leur place, comme les panneaux
 	else Shoppers.Add(Me);
+	if (!bChoosing && !bBigMap && !AnySheetOpen()) DrawStragglers(Me);
 	if (!bChoosing) DrawDynamites(Shoppers);
 	if (!bChoosing) DrawBricoles(Shoppers);
 	if (!bChoosing && !bCouch && !bBigMap && !AnySheetOpen())
@@ -398,6 +402,7 @@ void AArcHUD::DrawHUD()
 		DrawBuild(Me);
 		DrawClay(Me);
 		DrawBench(Me);
+		DrawMold(Me);
 	}
 	if (!bChoosing) DrawLoot(Shoppers, bCouch);
 	DrawShop(Shoppers, bCouch, bChoosing, Dt);
@@ -414,7 +419,7 @@ void AArcHUD::DrawHUD()
 		const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Journal));
 		FLinearColor C = Feed[i].Color;
 		C.A = FMath::Clamp(5.f - Feed[i].Age, 0.f, 1.f);
-		Txt(Feed[i].Text, 38 * U, FeedTop(bCouch) + i * 24 * U, C, SmallPx, 1.05f * U);
+		Txt(Feed[i].Text, 38 * U, FeedTop(bCouch) + i * 24 * U * Grown(16.f * U) / (16.f * U), C, SmallPx, 1.05f * U);
 	}
 
 	// annonce centrale
@@ -437,7 +442,10 @@ void AArcHUD::DrawHUD()
 
 	const bool bPadHelp = PC && (bCouch ? CouchPCs.ContainsByPredicate([](const AArcPlayerController* P) { return P->IsUsingGamepad(); }) : PC->IsUsingGamepad());
 	const bool bReading = Shoppers.ContainsByPredicate([this](const AArcHero* H) { return IsSheetOpen(H); });
-	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && (!bCouch || bPadHelp))
+	// seul : une chose à la fois, au bon moment ; toutes les commandes sont dans la pause
+	if (Me && !bCouch && !bReading && !bMenuOpen && !bChoosing && !bBigMap) DrawLesson(Me, Dt);
+	else if (Me && bReading) Me->LearnedNow |= 1u << ArcConfort::Sheet;
+	if (HelpAge < 14.f && Me && !bReading && !bMenuOpen && !bNarrowView && bCouch && bPadHelp)
 	{
 		FLinearColor C = Dim; C.A = FMath::Clamp(14.f - HelpAge, 0.f, 1.f);
 		// au-dessus de ce qui occupe le bas de l'écran, là où le joueur l'a mis
@@ -458,15 +466,14 @@ void AArcHUD::DrawHUD()
 				++Pads;
 				if (ArcPad::IsPlayStation(P)) ++Sony;
 			}
-			const bool bPs = bCouch ? Sony > 0 : ArcPad::IsPlayStation(PC);
+			const bool bPs = Sony > 0;
 			const auto W = [bPs](const TCHAR* Xbox) { return ArcPad::Word(bPs, Xbox); };
 			// des manettes différentes : chacun lit ses boutons dans son panneau
-			if (bCouch && Sony > 0 && Sony < Pads) PadHelp = TEXT("Stick gauche : bouger · Stick droit : viser · Flèche droite : ta fiche");
+			if (Sony > 0 && Sony < Pads) PadHelp = TEXT("Stick gauche : bouger · Stick droit : viser · Flèche droite : ta fiche");
 			else PadHelp = TEXT("Stick gauche : bouger · ") + W(TEXT("RT")) + TEXT(" : attaque · ") + W(TEXT("X")) + TEXT(" ") + W(TEXT("Y")) + TEXT(" ") + W(TEXT("B"))
-				+ TEXT(" : sorts · ") + W(TEXT("A")) + TEXT(" : roulade · Flèche droite : ta fiche · Flèche bas : la carte · ") + (bCouch ? FString() : W(TEXT("Vue")) + TEXT(" : ton sac · ")) + W(TEXT("Start")) + TEXT(" : pause");
+				+ TEXT(" : sorts · ") + W(TEXT("A")) + TEXT(" : roulade · Flèche droite : ta fiche · Flèche bas : la carte · ") + W(TEXT("Start")) + TEXT(" : pause");
 		}
-		Txt(bPadHelp ? PadHelp
-			: FString(TEXT("Clic droit : bouger · Clic gauche : attaque · Q W E : sorts · Espace : roulade · C : ta fiche · M : la carte · I : ton sac · Échap : pause")),
+		Txt(PadHelp,
 			Canvas->ClipX * 0.5f, HelpY, C, SmallPx, 1.f * U, true);
 	}
 
@@ -525,9 +532,8 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 {
 	const FVector ScreenUp = PlayerOwner && PlayerOwner->PlayerCameraManager ? FRotationMatrix(PlayerOwner->PlayerCameraManager->GetCameraRotation()).GetUnitAxis(EAxis::Z) : FVector::UpVector;
 	// barres de vie au-dessus des têtes : héros toujours, monstres seulement une fois blessés
-	for (TActorIterator<AArcCharacterBase> It(GetWorld()); It; ++It)
+	for (AArcCharacterBase* C : UArcRoster::Characters(GetWorld()))
 	{
-		AArcCharacterBase* C = *It;
 		if (C->IsDead() || C->IsOverboard() || C->bBoss) continue;
 		const bool bServant = C->IsServant();
 		const bool bHero = C->GetTeam() == EArcTeam::Heroes && !bServant;
@@ -538,7 +544,7 @@ void AArcHUD::DrawWorldBars(AArcHero* Me)
 		if (!ToView(C->GetBarPoint(ScreenUp), S, (bHero && C != Me ? 60.f : 36.f) * U)) continue;
 		const float W = (bHero ? 70.f : 46.f) * U;
 		const float H = (bHero ? 6.f : 4.f) * U;
-		FLinearColor Col = bHero || bServant ? FLinearColor(0.35f, 0.9f, 0.4f) : FLinearColor(0.85f, 0.2f, 0.15f);
+		const FLinearColor Col = ArcConfort::Color(bHero || bServant ? ArcConfort::FriendOf(ArcConfort::Now().Vision) : ArcConfort::FoeOf(ArcConfort::Now().Vision));
 		if (!bFullLife) Bar(S.X - W * 0.5f, S.Y, W, H, C->GetHealthPct(), Col); // la vie pleine se lit déjà en bas
 		if (bHero && !C->IsLocallyControlled()) // sur le canapé, l'anneau et le portrait de sa couleur suffisent
 		{
@@ -625,7 +631,7 @@ void AArcHUD::DrawTop(float Dt)
 	const bool bOuest = AArcArena::IsOuest();
 	if (bOuest && G->Phase != EArcPhase::Defeat && GetOwningPawn()) Line = UArcOuest::Status(*G, GetOwningPawn()->GetActorLocation());
 	Line = (bOuest ? FString(TEXT("L'Ouest  ·  ")) : bVillage ? FString(TEXT("Le village  ·  ")) : AArcArena::IsTrain() ? FString(TEXT("Le train  ·  ")) : FString::Printf(TEXT("Étage %d  ·  "), G->Floor)) + Line;
-	const float PlaqueW = FMath::Min(Room - 16 * U, (60.f + Line.Len() * 11.f) * U);
+	const float PlaqueW = FMath::Min(Room - 16 * U, (60.f + Line.Len() * 11.f) * Grown(21.f * U) / 21.f);
 	{
 		const TGuardValue<ArcAth::FPlace> At(Shift, PlaceOf(ArcAth::Etage));
 		const float Px = KeepInside(Cx, PlaqueW * 0.5f + 4.f * U);

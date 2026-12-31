@@ -1,6 +1,8 @@
 #include "ArcPlayerController.h"
+#include "ArcConfort.h"
 #include "ArcCine.h"
 #include "ArcSkill.h"
+#include "ArcEmpreinte.h"
 #include "ArcHero.h"
 #include "ArcRelics.h"
 #include "ArcArena.h"
@@ -17,6 +19,7 @@
 #include "ArcPate.h"
 #include "ArcTable.h"
 #include "ArcTelephone.h"
+#include "ArcVoie.h"
 #include "ArcAimRange.h"
 #include "ArcShowroom.h"
 #include "ArcDemo.h"
@@ -123,6 +126,12 @@ void AArcPlayerController::ToggleStopMotion()
 
 void AArcPlayerController::ToggleMap()
 {
+	if (IsMyTreeOpen())
+	{
+		NotePad();
+		if (WasInputKeyJustPressed(EKeys::Gamepad_DPad_Down)) GetSharedHUD()->MoveTree(0, -1);
+		return;
+	}
 	if (AArcHUD* HUD = GetSharedHUD(); HUD && !InIntro()) HUD->ToggleMap(GetHero());
 }
 
@@ -206,16 +215,14 @@ void AArcPlayerController::SetupInputComponent()
 	UInputAction* StopM = MakeAction(TEXT("StopMotion"));
 	UInputAction* CouchA = MakeAction(TEXT("CouchCoop"));
 	UInputAction* BagA = MakeAction(TEXT("Sac"));
+	UInputAction* TreeA = MakeAction(TEXT("Arbre"));
+	UInputAction* PowerA = MakeAction(TEXT("GrandPouvoir"));
 
-	MapKey(Move, EKeys::RightMouseButton);
+	UInputAction* KeyMove = MakeAction(TEXT("TouchesDeplacer"), true);
+	Keyed = { Move, KeyMove, S1, S2, S3, S5, Guard };
+	MapKeyboard();
 	MapKey(Attack, EKeys::LeftMouseButton);
 	MapKey(PadAttack, EKeys::Gamepad_RightTrigger); MapKey(PadAttack, EKeys::Gamepad_RightShoulder);
-	// Q W E (et A Z pour les claviers AZERTY)
-	MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A); MapKey(S1, EKeys::Gamepad_FaceButton_Left);
-	MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z); MapKey(S2, EKeys::Gamepad_FaceButton_Top);
-	MapKey(S3, EKeys::E); MapKey(S3, EKeys::Gamepad_FaceButton_Right);
-	MapKey(S5, EKeys::D); MapKey(S5, EKeys::F); MapKey(S5, EKeys::Gamepad_LeftShoulder);
-	MapKey(Guard, EKeys::S); MapKey(Guard, EKeys::MiddleMouseButton); MapKey(Guard, EKeys::ThumbMouseButton);
 	MapKey(PadGuard, EKeys::Gamepad_LeftTrigger);
 	MapKey(Dodge, EKeys::SpaceBar); MapKey(Dodge, EKeys::Gamepad_FaceButton_Bottom);
 	MapKey(P1, EKeys::One);
@@ -248,6 +255,9 @@ void AArcPlayerController::SetupInputComponent()
 	MapKey(CouchA, EKeys::J); MapKey(CouchA, EKeys::Gamepad_Special_Left);
 	CouchA->bTriggerWhenPaused = true; // une manette éteinte pendant son choix de carte bloquerait tout le monde
 	MapKey(BagA, EKeys::I);
+	MapKey(TreeA, EKeys::K); // à la manette : croix haut, dans la fiche
+	TreeA->bTriggerWhenPaused = true;
+	MapKey(PowerA, EKeys::V); MapKey(PowerA, EKeys::Gamepad_RightThumbstick);
 	UInputAction* TableA = MakeAction(TEXT("Table"));
 	MapKey(TableA, EKeys::T); // à la manette : le sac, ou un établi
 	UInputAction* PhoneA = MakeAction(TEXT("Telephone"));
@@ -300,6 +310,8 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(P6, ETriggerEvent::Started, this, &AArcPlayerController::OnPick6);
 	EIC->BindAction(StickMove, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickMove);
 	EIC->BindAction(StickMove, ETriggerEvent::Completed, this, &AArcPlayerController::OnStickMoveStop);
+	EIC->BindAction(KeyMove, ETriggerEvent::Triggered, this, &AArcPlayerController::OnKeyMove);
+	EIC->BindAction(KeyMove, ETriggerEvent::Completed, this, &AArcPlayerController::OnKeyMoveStop);
 	EIC->BindAction(StickAim, ETriggerEvent::Triggered, this, &AArcPlayerController::OnStickAim);
 	EIC->BindAction(ZoomA, ETriggerEvent::Triggered, this, &AArcPlayerController::OnZoom);
 	EIC->BindAction(Dbg, ETriggerEvent::Started, this, &AArcPlayerController::ToggleDebug);
@@ -317,10 +329,70 @@ void AArcPlayerController::SetupInputComponent()
 	EIC->BindAction(StopM, ETriggerEvent::Started, this, &AArcPlayerController::ToggleStopMotion);
 	EIC->BindAction(CouchA, ETriggerEvent::Started, this, &AArcPlayerController::OnCouch);
 	EIC->BindAction(BagA, ETriggerEvent::Started, this, &AArcPlayerController::OnBag);
+	EIC->BindAction(TreeA, ETriggerEvent::Started, this, &AArcPlayerController::OnTree);
+	EIC->BindAction(PowerA, ETriggerEvent::Started, this, &AArcPlayerController::OnPower);
 	EIC->BindAction(TableA, ETriggerEvent::Started, this, &AArcPlayerController::OnTable);
 	EIC->BindAction(PhoneA, ETriggerEvent::Started, this, &AArcPlayerController::OnPhone);
 	EIC->BindAction(SheetA, ETriggerEvent::Started, this, &AArcPlayerController::OnSheet);
 	EIC->BindAction(MapA, ETriggerEvent::Started, this, &AArcPlayerController::ToggleMap);
+}
+
+void AArcPlayerController::MapKeyboard()
+{
+	if (!Context || Keyed.Num() < 7) return;
+	for (UInputAction* A : Keyed) Context->UnmapAllKeysFromAction(A);
+	UInputAction *Move = Keyed[0], *KeyMove = Keyed[1], *S1 = Keyed[2], *S2 = Keyed[3], *S3 = Keyed[4], *S5 = Keyed[5], *Guard = Keyed[6];
+	const int32 Keys = ArcConfort::Now().Keys;
+	// les noms affichés à l'écran sont dans ArcConfort::KeyOf : changer les deux ensemble
+	if (Keys == ArcConfort::Mouse)
+	{
+		MapKey(Move, EKeys::RightMouseButton);
+		// Q W E (et A Z pour les claviers AZERTY)
+		MapKey(S1, EKeys::Q); MapKey(S1, EKeys::A);
+		MapKey(S2, EKeys::W); MapKey(S2, EKeys::Z);
+		MapKey(S3, EKeys::E);
+		MapKey(S5, EKeys::D); MapKey(S5, EKeys::F);
+		MapKey(Guard, EKeys::S);
+	}
+	else
+	{
+		const bool bFrench = Keys == ArcConfort::Zqsd;
+		const auto Way = [this, KeyMove](const FKey& K, bool bUp, bool bBack)
+		{
+			FEnhancedActionKeyMapping& M = Context->MapKey(KeyMove, K);
+			if (bUp) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this)); // la touche pousse vers le haut de l'image
+			if (bBack) M.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+		};
+		Way(bFrench ? EKeys::Z : EKeys::W, true, false);
+		Way(EKeys::S, true, true);
+		Way(bFrench ? EKeys::Q : EKeys::A, false, true);
+		Way(EKeys::D, false, false);
+		MapKey(S1, bFrench ? EKeys::A : EKeys::Q);
+		MapKey(S2, EKeys::E);
+		MapKey(S3, EKeys::R);
+		MapKey(S5, EKeys::F);
+		MapKey(Guard, EKeys::RightMouseButton);
+	}
+	MapKey(S1, EKeys::Gamepad_FaceButton_Left);
+	MapKey(S2, EKeys::Gamepad_FaceButton_Top);
+	MapKey(S3, EKeys::Gamepad_FaceButton_Right);
+	MapKey(S5, EKeys::Gamepad_LeftShoulder);
+	MapKey(Guard, EKeys::MiddleMouseButton); MapKey(Guard, EKeys::ThumbMouseButton);
+	if (AArcHero* H = GetHero()) H->SetStickMove(FVector2D::ZeroVector);
+	const ULocalPlayer* LP = GetLocalPlayer();
+	if (UEnhancedInputLocalPlayerSubsystem* Sub = LP ? LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr) Sub->RequestRebuildControlMappings();
+}
+
+void AArcPlayerController::OnKeyMove(const FInputActionValue& V)
+{
+	LastMouse = FMath::Max(double(GetWorld()->GetTimeSeconds()), LastPad + 0.001); // c'est le clavier qui sert, même souris immobile
+	if (InIntro() || GetWorld()->IsPaused()) return;
+	if (AArcHero* H = GetHero()) H->SetStickMove(FArcRoomView::StickToWorld(V.Get<FVector2D>().GetClampedToMaxSize(1.f)));
+}
+
+void AArcPlayerController::OnKeyMoveStop(const FInputActionValue& V)
+{
+	if (AArcHero* H = GetHero()) H->SetStickMove(FVector2D::ZeroVector);
 }
 
 bool AArcPlayerController::CursorGround(FVector& Out) const
@@ -448,18 +520,19 @@ void AArcPlayerController::OnAttackStart(const FInputActionValue& V)
 		if (Card != INDEX_NONE) Pick(Card);
 		return;
 	}
-	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
+	if (AArcHero* H = GetHero()) H->SetAttackHeld(!ArcConfort::Now().bToggle || !H->IsAttackHeld());
 }
 
 void AArcPlayerController::OnAttackStop(const FInputActionValue& V)
 {
+	if (ArcConfort::Now().bToggle) return; // un appui commence, le suivant arrête
 	if (AArcHero* H = GetHero()) H->SetAttackHeld(false);
 }
 
 void AArcPlayerController::OnPadAttackStart(const FInputActionValue& V)
 {
 	if (InIntro() || IsMyMenuOpen()) return; // on attaquait encore quand les cartes sont arrivées : ça ne choisit rien
-	if (AArcHero* H = GetHero()) H->SetAttackHeld(true);
+	if (AArcHero* H = GetHero()) H->SetAttackHeld(!ArcConfort::Now().bToggle || !H->IsAttackHeld());
 }
 
 void AArcPlayerController::OnGuardStart(const FInputActionValue& V)
@@ -499,6 +572,7 @@ void AArcPlayerController::MovePadCard(int32 Step)
 {
 	if (InIntro() || !IsMyMenuOpen()) return;
 	NotePad();
+	if (IsMyTreeOpen()) { GetSharedHUD()->MoveTree(Step, 0); return; }
 	const int32 N = GetSharedHUD()->NumCards();
 	if (N <= 0) return;
 	const AArcHUD* HUD = GetSharedHUD();
@@ -594,6 +668,7 @@ bool AArcPlayerController::StopTalk()
 
 bool AArcPlayerController::CloseSheet()
 {
+	if (IsMyTreeOpen()) { GetHero()->CloseTree(); return true; }
 	if (AArcHUD* HUD = GetSharedHUD(); HUD && HUD->CloseMap(GetHero())) return true;
 	if (!IsMySheetOpen()) return false;
 	GetSharedHUD()->CloseSheet(GetHero());
@@ -608,8 +683,48 @@ void AArcPlayerController::OnE()
 	else if (AArcHero* H = GetHero(); H && !InIntro() && GetSharedHUD() && GetSharedHUD()->IsMenuOpen() && !IsMyMenuOpen()) H->ReleaseClass();
 }
 
+bool AArcPlayerController::IsMyTreeOpen() const
+{
+	const AArcHero* H = GetHero();
+	return H && H->IsTreeOpen() && GetSharedHUD();
+}
+
+void AArcPlayerController::OnTree()
+{
+	AArcHero* H = GetHero();
+	if (!H || InIntro() || UArcMenu::IsOpen(this)) return;
+	if (H->IsTreeOpen()) { H->CloseTree(); return; }
+	if (!H->UsesTree() || IsMyMenuOpen() || AArcPeintreCine::Get(GetWorld())) return;
+	CloseSheet();
+	if (!H->OpenTree())
+	{
+		if (AArcHUD* HUD = GetSharedHUD()) HUD->AddWorldText(H->GetActorLocation() + FVector(0, 0, 160), TEXT("Après le combat"), FLinearColor(1.f, 0.85f, 0.4f), true);
+	}
+}
+
+void AArcPlayerController::OnPower()
+{
+	AArcHero* H = GetHero();
+	// à la manette, le clic du stick droit fait les deux : le pouvoir en combat, le téléphone le reste du temps
+	if (WasInputKeyJustPressed(EKeys::Gamepad_RightThumbstick) && UArcTelephone::TakesStick(this)) return;
+	if (H && !InIntro() && !GetWorld()->IsPaused() && !IsMyMenuOpen()) H->GetVoie()->Unleash();
+}
+
+void AArcPlayerController::PickKey(int32 Index)
+{
+	if (IsMyTreeOpen() && GetHero()->GetSwapIn().IsNone()) return;
+	Pick(Index);
+}
+
 void AArcPlayerController::OnPadUp()
 {
+	if (IsMyTreeOpen() || IsMySheetOpen())
+	{
+		NotePad();
+		if (IsMyTreeOpen()) GetSharedHUD()->MoveTree(0, 1);
+		else OnTree(); // dans la fiche, la croix vers le haut mène à l'arbre
+		return;
+	}
 	if (GetWorld()->IsPaused()) return;
 	if (!InIntro() && !IsMyMenuOpen()) Arc_Auto();
 }
@@ -642,6 +757,12 @@ void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 			bStickNav = true;
 			MovePadCard(S.X > 0.f ? 1 : -1);
 		}
+		if (FMath::Abs(S.Y) < 0.3f) bStickRise = false;
+		else if (FMath::Abs(S.Y) > 0.6f && FMath::Abs(S.Y) > FMath::Abs(S.X) && !bStickRise)
+		{
+			bStickRise = true;
+			if (IsMyTreeOpen()) GetSharedHUD()->MoveTree(0, S.Y > 0.f ? 1 : -1);
+		}
 	}
 	if (AArcHero* H = GetHero()) H->SetStickMove(FArcRoomView::StickToWorld(S));
 }
@@ -649,7 +770,7 @@ void AArcPlayerController::OnStickMove(const FInputActionValue& V)
 void AArcPlayerController::OnStickMoveStop(const FInputActionValue& V)
 {
 	bStickHeld = false;
-	bStickNav = false;
+	bStickNav = bStickRise = false;
 	if (AArcHero* H = GetHero()) H->SetStickMove(FVector2D::ZeroVector);
 }
 
@@ -686,6 +807,7 @@ void AArcPlayerController::OnDodge(const FInputActionValue& V)
 	if (UArcParole* Talk = UArcParole::Get(this); H && Talk && Talk->Press(*H)) return; // à côté de quelqu'un, le même bouton lui parle
 	if (H && AArcOuvrage::Press(*H)) return; // devant un tas de pâte, maintenu, il construit
 	if (H && AArcEtabli::Press(*H)) return; // devant un établi, il fabrique
+	if (UArcEmpreintes* Molds = UArcEmpreintes::Get(this); H && Molds && Molds->Press(*H)) return; // arrêté près d'un cactus, d'un piano... : sa pâte en prend l'empreinte
 	if (H && !H->GetRelics()->PressBuy()) H->TryDodge(); // devant une relique à vendre, le même bouton maintenu l'achète
 }
 
@@ -710,7 +832,8 @@ void AArcPlayerController::Pick(int32 Index)
 		if (!HUD->MenuReady() || !HUD->MenuIsFor(H)) return; // pas de choix par accident en plein combat, ni pendant le tour d'un autre
 		if (H->NeedsClassChoice() && HUD->CardTakenBy(Index)) return;
 	}
-	if (H->NeedsClassChoice()) H->ChooseClass(Index);
+	if (H->IsTreeOpen()) H->ChooseNode(Index);
+	else if (H->NeedsClassChoice()) H->ChooseClass(Index);
 	else H->ChooseOffer(Index);
 }
 
@@ -745,7 +868,7 @@ void AArcPlayerController::Arc_Aide()
 		TEXT("Arc_Parure belier+elan+feu : porter des améliorations et un élément, pour voir le modèle"),
 		TEXT("Arc_Couch : écran du couch coop (touche J) | Arc_CouchTest : ajoute un joueur qui se promène et se bat seul"),
 		TEXT("Arc_Auto : sorts automatiques à la manette, oui ou non (flèche du haut) | arc.AutoAim 0 : viser soi-même"),
-		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | Arc_Magasin : ouvrir le magasin, avec 1000 pièces | M ou Tab : grande carte"),
+		TEXT("Arc_Intro : revoir la cinématique | Arc_Etage : monter à l'étage suivant | Arc_Arbre : 9 points d'arbre et le grand pouvoir prêt (Ouest) | Arc_Magasin : ouvrir le magasin, avec 1000 pièces | M ou Tab : grande carte"),
 	};
 	for (const TCHAR* L : Lines)
 	{
@@ -787,6 +910,7 @@ void AArcPlayerController::Arc_Intro()
 }
 
 void AArcPlayerController::Arc_Etage() { Debug(TEXT("etage")); }
+void AArcPlayerController::Arc_Arbre() { Debug(TEXT("arbre")); }
 void AArcPlayerController::Arc_Magasin() { Debug(TEXT("magasin")); }
 void AArcPlayerController::Arc_Tempete(const FString& Which) { Debug(TEXT("tempete"), Which); } // moderee, grosse, stop
 

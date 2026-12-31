@@ -1,6 +1,7 @@
 // ATH en pâte à modeler : héros, sorts, cartes de choix. Images : Art/ath et Art/icones (Outils/ath.ps1).
 // Toutes les positions sont données pour un écran de 1080 de haut, puis multipliées par U.
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcForge.h"
 #include "ArcHero.h"
 #include "ArcCouch.h"
@@ -115,7 +116,9 @@ float AArcHUD::KeepInside(float Cx, float Half) const
 
 void AArcHUD::Piece(const TCHAR* Name, float X, float Y, float W, float H, const FLinearColor& C, float V0, float V1)
 {
-	UTexture2D* T = Tex(FName(*(FString(TEXT("T_Ath_")) + Name)));
+	// une centaine de pièces par image : ni texte fabriqué, ni nom cherché quand on la connaît déjà
+	UTexture2D*& T = PieceTextures.FindOrAdd(FCrc::StrCrc32(Name));
+	if (!T) T = Tex(FName(*(FString(TEXT("T_Ath_")) + Name)));
 	if (!T)
 	{
 		DrawRect(C * FLinearColor(0.5f, 0.5f, 0.5f, 0.8f), X, Y + H * V0, W, H * (V1 - V0)); // images pas encore importées
@@ -171,7 +174,7 @@ float AArcHUD::TextWidth(const FString& S, float Px) const
 {
 	if (S.IsEmpty() || !FSlateApplication::IsInitialized()) return 0.f;
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	return float(Measure->Measure(S, FSlateFontInfo(FontFile(false, bMenuFont), FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)))).X);
+	return float(Measure->Measure(S, FSlateFontInfo(FontFile(false, bMenuFont), FMath::Max(6.f, FMath::RoundToFloat(Grown(Px) * 0.75f)))).X);
 }
 
 FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const FLinearColor& C, float Align, bool bOutline, float MaxW, bool bLight)
@@ -180,7 +183,7 @@ FVector2D AArcHUD::Say(const FString& S, float X, float CenterY, float Px, const
 	// agrandi ou réduit par le joueur : la police change de corps, le texte reste net
 	X = Shift.X(X);
 	CenterY = Shift.Y(CenterY);
-	Px *= Shift.S;
+	Px = Grown(Px) * Shift.S;
 	MaxW *= Shift.S;
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	FSlateFontInfo Font(FontFile(bLight, bMenuFont), FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
@@ -206,7 +209,8 @@ float AArcHUD::Paragraph(const FString& S, float CenterX, float Y, float W, floa
 {
 	if (!FSlateApplication::IsInitialized()) return Y;
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	const FSlateFontInfo Font(FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Bold.ttf"), FMath::Max(6.f, FMath::RoundToFloat(Px * 0.75f)));
+	const float Big = Grown(Px); // Say agrandit lui-même : ici, seulement pour couper les lignes et les espacer
+	const FSlateFontInfo Font(FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Bold.ttf"), FMath::Max(6.f, FMath::RoundToFloat(Big * 0.75f)));
 	TArray<FString> Words, Lines;
 	S.ParseIntoArray(Words, TEXT(" "));
 	for (const FString& Word : Words)
@@ -219,7 +223,7 @@ float AArcHUD::Paragraph(const FString& S, float CenterX, float Y, float W, floa
 	for (const FString& L : Lines)
 	{
 		Say(L, CenterX, Y, Px, C, Align, false, W, true);
-		Y += Px * 1.2f;
+		Y += Big * 1.2f;
 	}
 	return Y;
 }
@@ -322,6 +326,14 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 		const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 		Key(PC && PC->IsUsingGamepad() ? TEXT(">") : TEXT("C"), 276.f * U, 176.f * U, 0.66f);
 		Say(TEXT("Ta fiche"), 297.f * U, 176.f * U, 19.f * U, UiSoft, 0.f, true);
+		if (Me->UsesTree())
+		{
+			// un point qui attend se voit, sans rien cacher du jeu
+			const bool bPoint = Me->GetTree().Points > 0, bStick = PC && PC->IsUsingGamepad();
+			const float Tx = 276.f * U + 21.f * U + TextWidth(TEXT("Ta fiche"), Grown(19.f * U)) + 40.f * U;
+			if (!bStick) Key(TEXT("K"), Tx, 176.f * U, 0.66f);
+			if (!bStick || bPoint) Say(bPoint ? TEXT("Un point à placer") : TEXT("Ton arbre"), Tx + (bStick ? -16.f : 21.f) * U, 176.f * U, 19.f * U, bPoint ? UiGold : UiSoft, 0.f, true);
+		}
 	}
 
 	// effets en cours : un logo et ses secondes, côte à côte
@@ -355,18 +367,24 @@ void AArcHUD::DrawHero(AArcHero* Me, float Dt)
 
 void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 {
-	const TCHAR* Keys[] = { TEXT("Clic"), TEXT("Q"), TEXT("W"), TEXT("E"), TEXT("D") };
 	const TCHAR* Pads[] = { TEXT("RT"), TEXT("X"), TEXT("Y"), TEXT("B"), TEXT("LB") };
-	static_assert(UE_ARRAY_COUNT(Keys) == ArcData::NumSlots, "une touche par emplacement");
+	static_assert(UE_ARRAY_COUNT(Pads) == ArcData::NumSlots, "une touche par emplacement");
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(PlayerOwner);
 	const bool bPad = PC && PC->IsUsingGamepad();
 	const FArcKit& K = Me->GetKit();
 	const bool bRelic = K.Abilities.IsValidIndex(ArcData::RelicSlot) && K.Abilities[ArcData::RelicSlot].IsValid();
 	const float Xs[] = { -221.f, -79.f, 71.f, 221.f, 371.f };
 	const float Mx = Canvas->ClipX * 0.5f, Cy = Canvas->ClipY - 98.f * U;
+	const double T = GetWorld()->GetTimeSeconds();
+	const bool bCalm = ArcConfort::Now().bCalm;
+	const uint32 Aimed = ArcConfort::Now().bGuide && !Me->IsDead() ? Me->GetAimedState() : 0u;
+	const float Won = FMath::Clamp(1.f - float(T - Me->RewardedAt) / 0.45f, 0.f, 1.f); // un combo ou une esquive parfaite vient de rendre du temps
+	const float No = Me->RefusedAt <= T ? FMath::Clamp(1.f - float(T - Me->RefusedAt) / 0.28f, 0.f, 1.f) : 0.f;
 
 	Piece(TEXT("barre_mana"), Mx - 195 * U, Cy - 96 * U, 390.f * U, 18.f * U);
 	Fill(Mx - 191 * U, Cy - 93 * U, 382.f * U, 12.f * U, Me->GetResource() / FMath::Max(1.f, Me->GetMaxResource()), UiMana);
+	// c'est la ressource qui manque : sa barre s'éclaire
+	if (No > 0.f && K.Abilities.IsValidIndex(Me->RefusedSlot) && !Me->CanPay(K.Abilities[Me->RefusedSlot])) Fill(Mx - 191 * U, Cy - 93 * U, 382.f * U, 12.f * U, 1.f, FLinearColor(1.f, 0.35f, 0.3f, 0.75f * No));
 
 	if (bPad)
 	{
@@ -386,7 +404,7 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 	WasReady.SetNumZeroed(ArcData::NumSlots);
 	for (int32 i = 0; i < ArcData::NumSlots; ++i)
 	{
-		const float Cx = Mx + Xs[i] * U;
+		const float Cx = Mx + Xs[i] * U + (No > 0.f && Me->RefusedSlot == i ? 8.f * U * No * FMath::Sin(No * 18.f) : 0.f); // pas prêt : la case dit non de la tête
 		const bool bHas = K.Abilities.IsValidIndex(i) && K.Abilities[i].IsValid();
 		if (!bHas)
 		{
@@ -408,6 +426,16 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 		const float R = (bBase ? 66.f : 74.f) * S;
 		const float Oy = bBase ? 2.f * U : 0.f;
 		const FLinearColor Back = bBase && A.Element == EArcElement::None ? FLinearColor(0.1f, 0.075f, 0.14f) : UiPlate(A.Color);
+		// ce sort fera un combo sur l'ennemi visé : il est cerclé d'or. Quand un combo vient d'aider les recharges, elles brillent un instant
+		const bool bCombo = !bBase && bReady && !bNoRes && ArcConfort::IsCombo(ArcConfort::Of(A.Element), A.bHeavy, Aimed);
+		const float Shine = bCombo ? (bCalm ? 1.f : 0.82f + 0.18f * FMath::Sin(float(T) * 6.f)) : !bBase && !bReady ? Won : 0.f;
+		if (Shine > 0.f)
+		{
+			// clair et large : la case de foudre est déjà jaune, un simple bord doré ne s'y voyait pas
+			const float Rim = R + (bCombo ? 15.f : 8.f) * U, Halo = Rim + 13.f * U;
+			if (bCombo) Piece(TEXT("voile"), Cx - Halo, Cy + Oy - Halo, 2 * Halo, 2 * Halo, FLinearColor(1.f, 0.62f, 0.1f, 0.5f * Shine));
+			Piece(TEXT("losange"), Cx - Rim, Cy + Oy - Rim, 2 * Rim, 2 * Rim, FLinearColor(4.5f, 3.3f, 1.1f, Shine));
+		}
 		Piece(bBase ? TEXT("pentagone") : TEXT("losange"), Cx - R, Cy + Oy - R, 2 * R, 2 * R, Back);
 		Icon(UArcForge::IconOf(A.Id), Cx, Cy + Oy + (bBase ? 4.f * S : 0.f), (bBase ? 96.f : 100.f) * S, A.Color, bNoRes ? 0.45f : 1.f);
 
@@ -430,6 +458,7 @@ void AArcHUD::DrawSlots(AArcHero* Me, float Dt)
 			const int32 At = E.IndexOfByPredicate([](const FArcEffectInfo& X) { return X.Icon != TEXT("Heal"); });
 			if (At != INDEX_NONE) Icon(E[At].Icon, Cx + 46 * U, Cy - 44 * U, 46.f * U, E[At].Color);
 		}
-		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(Keys[i]), Cx, Cy + 72.f * U);
+		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(ArcConfort::KeyOf(i)), Cx, Cy + 72.f * U);
 	}
+	DrawPower(Me, Mx + (bRelic ? 521.f : 371.f) * U, Cy, bPad);
 }

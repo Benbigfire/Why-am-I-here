@@ -511,9 +511,16 @@ namespace ArcUpgrades
 		// 1. une seule carte qui change la façon de jouer : variante, sort à échanger, amélioration ou élément
 		TArray<FName> Better, Variants, Hands = Spells;
 		Hands.Add(C.Abilities[0].Id); // le pistolero améliore aussi son attaque de base
-		for (const FArcUpgradeDef& U : C.Upgrades)
+		TArray<FArcUpgradeDef> All = C.Upgrades;
+		for (const FName& Spell : Spells)
 		{
-			if (CanOffer(U, C.Upgrades, Hands, Owned, bCoop)) (U.bVariant ? Variants : Better).Add(U.Id);
+			// un sort appris d'une autre classe garde ses propres améliorations
+			const FArcClassDef* Home = ArcData::HomeOf(Spell);
+			if (Home && Home->Id != C.Id) for (const FArcUpgradeDef& U : Home->Upgrades) if (U.For == Spell) All.Add(U);
+		}
+		for (const FArcUpgradeDef& U : All)
+		{
+			if (CanOffer(U, All, Hands, Owned, bCoop)) (U.bVariant ? Variants : Better).Add(U.Id);
 		}
 		const float Dice = FMath::FRand();
 		if (Dice < 0.35f && Variants.Num() > 0) Out.Add(Take(Variants));

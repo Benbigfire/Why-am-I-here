@@ -1,6 +1,7 @@
 // ATH du couch coop : un panneau compact par joueur, et l'écran où chacun prend sa manette.
 // Mêmes pièces en pâte à modeler que l'ATH solo (ArcHUDPate.cpp). Positions pour un écran de 1080 de haut.
 #include "ArcHUD.h"
+#include "ArcConfort.h"
 #include "ArcForge.h"
 #include "ArcCouch.h"
 #include "ArcGameState.h"
@@ -58,7 +59,6 @@ void AArcHUD::DrawHiddenHero(AArcHero* H)
 
 void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 {
-	const TCHAR* Keys[] = { TEXT("Clic"), TEXT("Q"), TEXT("W"), TEXT("E"), TEXT("D") };
 	const TCHAR* Pads[] = { TEXT("RT"), TEXT("X"), TEXT("Y"), TEXT("B"), TEXT("LB") };
 	const AArcPlayerController* PC = Cast<AArcPlayerController>(H->GetController());
 	const bool bPad = PC && PC->IsUsingGamepad();
@@ -132,7 +132,7 @@ void AArcHUD::DrawCouchPanel(AArcHero* H, float Cx)
 			Piece(i == 0 ? TEXT("voile_pentagone") : TEXT("voile"), Sx - R, Sy - R, 2 * R, 2 * R, FLinearColor(0.006f, 0.004f, 0.01f, 0.75f));
 			Say(FString::FromInt(FMath::CeilToInt32(Cd)), Sx, Sy, 27.f * U, CouchBone, 0.5f, true);
 		}
-		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(Keys[i]), Sx, Y + 164 * U, 0.6f);
+		Key(bPad ? ArcPad::Key(PC, Pads[i]) : FString(ArcConfort::KeyOf(i)), Sx, Y + 164 * U, 0.6f);
 	}
 }
 

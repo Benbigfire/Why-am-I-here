@@ -145,9 +145,60 @@ def creer_materiau(tex, nom="M_Argile", bd=None, racine=RACINE, habiller=None):
 VIRAGE = """
 float V = P.y - Foyer;
 float Loin = max(0.0, abs(V) - Plat);
+float Tour = Loin < 12000.0 ? 0.5 * Loin * Loin : 12000.0 * (Loin - 6000.0);
 float Retard = Virage * clamp(P.x, -1500.0, 6000.0) / 16000.0;
-return float3(0.5 * Virage * Loin * Loin / 5200.0, -V * Retard, 0.0);
+return float3(Virage * Tour / 5200.0, -V * Retard, 0.0);
 """
+
+
+def voiler(mat, avant, foyer):
+    """Fond la matière dans le ciel, loin du groupe : c'est derrière cette brume que les dalles du train se posent et s'enlèvent (ArcTrain::FReach, ArcTrainCore.h).
+    avant : la place du point sans la courbe ; foyer : le paramètre Foyer. Sans réglage (VoileAvant, VoileArriere), aucune brume."""
+    P = unreal.MaterialProperty
+    sys.path.insert(0, os.path.join(ART, "source"))
+    sys.modules.pop("ciel", None)
+    import ciel
+
+    def noeud(classe, x, y, **props):
+        n = MEL.create_material_expression(mat, classe, x, y)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
+
+    def lier(a, sortie, b, entree):
+        if not MEL.connect_material_expressions(a, sortie, b, entree):
+            raise RuntimeError("voile : liaison vers %s.%s" % (b.get_name(), entree))
+
+    def calcul(code, genre, entrees, x, y):
+        n = noeud(unreal.MaterialExpressionCustom, x, y, code=code, output_type=genre)
+        liste = []
+        for e in entrees:
+            i = unreal.CustomInput()
+            i.set_editor_property("input_name", e)
+            liste.append(i)
+        n.set_editor_property("inputs", liste)
+        for e, (a, sortie) in entrees.items():
+            lier(a, sortie, n, e)
+        return n
+
+    T = unreal.CustomMaterialOutputType
+    places = {}
+    for k, (e, classe) in enumerate((("P", unreal.MaterialExpressionWorldPosition), ("C", unreal.MaterialExpressionCameraPositionWS))):
+        places[e] = noeud(unreal.MaterialExpressionTruncateLWC, -900, 1700 + 150 * k), ""
+        lier(noeud(classe, -1100, 1700 + 150 * k), "", places[e][0], "")
+    places["Q"], places["Foyer"] = (avant, ""), (foyer, "")
+    for k, e in enumerate(("VoileAvant", "VoileArriere")):
+        places[e] = noeud(unreal.MaterialExpressionScalarParameter, -900, 2000 + 100 * k, parameter_name=e, default_value=1.0e9), ""
+    brume = calcul(ciel.voile(), T.CMOT_FLOAT4, places, -600, 1800)
+    for k, (prop, texte, genre) in enumerate(((P.MP_BASE_COLOR, "return X * (1.0 - B.a);", T.CMOT_FLOAT3), (P.MP_SPECULAR, "return X * (1.0 - B.a);", T.CMOT_FLOAT1), (P.MP_EMISSIVE_COLOR, "return lerp(X, B.rgb, B.a);", T.CMOT_FLOAT3))):
+        x = MEL.get_material_property_input_node(mat, prop)
+        if not x:
+            if prop == P.MP_SPECULAR:
+                continue  # l'ancienne pâte n'en a pas
+            raise RuntimeError("voile : propriété %s" % prop)
+        n = calcul(texte, genre, {"X": (x, MEL.get_material_property_input_node_output_name(mat, prop)), "B": (brume, "")}, -200, 1700 + 150 * k)
+        if not MEL.connect_material_property(n, "", prop):
+            raise RuntimeError("voile : sortie %s" % prop)
 
 
 def creer_materiau_desert(tex, nom="M_Desert", bd=None, racine=RACINE):
@@ -175,6 +226,7 @@ def creer_materiau_desert(tex, nom="M_Desert", bd=None, racine=RACINE):
             raise RuntimeError("M_Desert : liaison vers %s.%s" % (b.get_name(), entree))
     if not MEL.connect_material_property(code, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
         raise RuntimeError("M_Desert : déplacement des sommets")
+    voiler(mat, court, reglages["Foyer"])
     MEL.recompile_material(mat)
     EAL.save_loaded_asset(mat)
     return mat

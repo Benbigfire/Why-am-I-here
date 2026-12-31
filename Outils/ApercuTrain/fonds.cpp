@@ -3,6 +3,7 @@
 #include "ArcTrainCore.h"
 #include <cstdio>
 #include <initializer_list>
+#include <vector>
 using namespace ArcTrain;
 int main()
 {
@@ -33,6 +34,39 @@ int main()
 	}
 	printf("poussiere et cailloux : au plus haut %.0f cm (plancher a 0) ; fumee : a %.0f cm du milieu au plus pres, %.0f cm au plus bas\n", Top, Near, Under);
 	if (Top > 25.f || Near < HalfWide + 40.f) ++Bad;
+	// les bouts du paysage : la brume est pleine avant le dernier morceau de terre, où que l'on soit sur une dalle, et nulle dans un combat
+	for (const FReach& R : { ReachFar, ReachLight })
+	{
+		const float Front = R.Front() - VeilEdge, Rear = R.Rear() - VeilEdge;
+		float Least = 1.f;
+		for (double At = 0; At < 3 * Tile; At += 7.0)
+		{
+			const double First = std::floor(At / Tile + 0.5) - R.Behind;
+			Least = std::fmin(Least, std::fmin(Veil(float((First - 0.5) * Tile - At), Front, Rear), Veil(float((First + R.Slots - 0.5) * Tile - At), Front, Rear)));
+		}
+		printf("%d dalles : terre jusqu'a %.0f m devant, %.0f m derriere ; brume au bout %.2f, a 120 m %.2f\n", R.Slots, R.Front() / 100.f, R.Rear() / 100.f, Least, Veil(12000.f, Front, Rear));
+		if (Least < 1.f || Veil(12000.f, Front, Rear) > 0.f || Veil(-12000.f, Front, Rear) > 0.f || R.Slots > MaxSlots) ++Bad;
+	}
+	// rien ne naît ni ne meurt d'un coup dans les rangées : d'une image à l'autre, la taille change à peine
+	float Jump = 0.f;
+	for (int k = 0; k < 4; ++k)
+	{
+		const int Num = k == 0 ? NumPlumeWide : k == 1 ? NumPlume : k == 2 ? NumDust : NumGrit, Lane = k == 2 ? 2 : 1; // la poussière a deux rangées mêlées
+		const double Rate = k < 2 ? 1.0 : k == 2 ? 0.85 : 0.93, Gone = Speed / 60.0;
+		std::vector<FPuff> Was, Now(Num);
+		for (double D = 0; D < 6 * Tile; D += Gone, Was = Now)
+		{
+			for (int i = 0; i < Num; ++i) Now[i] = k < 2 ? Plume(i, D, 0.f, 1.f, Num) : k == 2 ? Dust(i, D, 0.f, 1.f) : Grit(i, D, 0.f, 1.f);
+			for (int i = 0; i < Num && !Was.empty(); ++i) // la même bouffée, une image plus tard, a reculé ; elle a pu changer de rang. Absente : sa taille compte pour zéro
+			{
+				float S = 0.f;
+				for (int j : { i - Lane, i }) if (j >= 0 && std::fabs(Now[j].Y + Rate * Gone - Was[i].Y) < 2.0) S = Now[j].Scale;
+				Jump = std::fmax(Jump, std::fabs(S - Was[i].Scale));
+			}
+		}
+	}
+	printf("plus grand saut de taille d'une image a l'autre : %.2f\n", Jump);
+	if (Jump > 0.3f) ++Bad; // la plus vive : une bouffée qui sort de la cheminée, en 11 images
 	printf("%d defaut(s)\n", Bad);
 	return Bad;
 }

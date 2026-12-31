@@ -150,14 +150,12 @@ namespace ArcTrain
 		const float E = 4.f * std::fmax(0.f, std::fmin(1.f, (47.f - U) / 19.f)), Step = std::floor(E); // quatre terrasses
 		return 26.f * Metre * std::fmin(1.f, (Step + std::fmax(0.f, std::fmin(1.f, (E - Step - 0.42f) / 0.34f))) / 4.f);
 	}
-	/** Ce qu'on traverse. Corniche : le canyon longe la voie, du côté du fond. */
+	/** Ce qu'on traverse. Corniche : le nom est resté, mais plus rien ne tombe : c'est la plaine ; seule règle, pas de gare ici. */
 	enum class EZone : unsigned char { Plaine, Cactus, Buttes, Corniche, Pont };
 	struct FZone { int From; EZone Zone; }; // jusqu'à la suivante
 	constexpr FZone Zones[] = { { 0, EZone::Plaine }, { 8, EZone::Cactus }, { 19, EZone::Corniche }, { 31, EZone::Buttes }, { CanyonAt, EZone::Pont }, { CanyonAt + CanyonLong, EZone::Plaine },
 		{ 60, EZone::Buttes }, { 68, EZone::Cactus }, { 81, EZone::Corniche }, { 91, EZone::Plaine }, { 107, EZone::Buttes }, { 117, EZone::Plaine } };
 	inline EZone ZoneOf(long long N) { const int K = Wrap(N); EZone Z = EZone::Plaine; for (const FZone& F : Zones) if (K >= F.From) Z = F.Zone; return Z; }
-	/** 0 : pas de corniche ; 1 : elle commence sur cette dalle ; 2 : elle continue ; 3 : elle finit. */
-	inline int Ledge(long long N) { return ZoneOf(N) != EZone::Corniche ? 0 : ZoneOf(N - 1) != EZone::Corniche ? 1 : ZoneOf(N + 1) != EZone::Corniche ? 3 : 2; }
 	/** Un cavalier ou un chariot a-t-il de la terre à côté du train, près de Focus (le Y du groupe), ici et sur les Ahead cm à venir ? */
 	inline bool HasLanes(double Dist, float Ahead, float Focus = 0.f)
 	{
@@ -239,24 +237,21 @@ namespace ArcTrain
 		Y -= V * Lag;
 	}
 
-	// ----- L'arrière-plan : la vallée au pied du plateau. Cinq images superposées qui se répètent (Art/source/fond.py), plates, sans éclairage à calculer -----
+	// ----- L'arrière-plan : la vallée au pied du plateau. Des images superposées qui se répètent (Art/source/fond.py), plates, sans éclairage à calculer -----
 	/** X : où elle est ; High, Low, Long : son haut, son bas et sa longueur avant répétition ; Rate : la part de la vitesse du train à laquelle elle défile. */
 	struct FFond { const char* Image; float X, High, Low, Long, Rate; };
 	constexpr float RimSize = 10.f * Size, RimZ = RailZ - 24.f * 100.f * RimSize; // l'anneau du ciel, assez loin pour que les montagnes passent devant
-	constexpr int NumFonds = 5;
-	constexpr FFond Fonds[NumFonds] = { { "T_Fond_nuages", 40000.f, 8900.f, -5600.f, 116000.f, 0.006f }, { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f }, { "T_Fond_mesas", 13500.f, 500.f, -4300.f, 48000.f, 0.07f },
-		{ "T_Fond_vallee", 9500.f, 600.f, -3800.f, 36000.f, 0.26f }, { "T_Fond_pres", 5400.f, 500.f, -4200.f, 23000.f, 0.7f } };
-	// Les deux premières (nuages, montagnes) font le tour de l'horizon, si loin que rien ne les croise. Vues du train, elles ont la taille qu'elles auraient posées à plat, à X.
-	// Les trois autres longent la voie et se courbent avec elle (la même courbe que la terre) : la vallée reste toujours du même côté du train.
-	constexpr int NumRings = 2, RingTurns = 2, RingSides = 64; // RingTurns : l'image se répète deux fois sur un tour
-	constexpr float RingAt[NumRings] = { 200000.f, 170000.f }, RingEyeX = -1806.f, RingEyeZ = 516.f;
-	constexpr float RingZ(int I, float Z) { return RingEyeZ + (Z - RingEyeZ) * RingAt[I] / (Fonds[I].X - RingEyeX); }
-	constexpr float FondEdge = 2000.f; // dans un virage vers la vallée, la terre rejoint les panneaux : ils s'arrêtent dedans, à cette distance de la voie, au lieu de ressortir de l'autre côté du train
-	// La plaine au pied des falaises : du sable plat, cache par les panneaux pendant un combat, qui remplit le vide entre eux et les montagnes dans les plans larges
-	constexpr float PlainFrom = 9600.f, PlainZ = -2000.f, PlainNear = 9000.f, PlainFar = 48000.f; // PlainNear, PlainFar : où sa brume commence, où elle est pleine et où la plaine finit
-	constexpr float PlainRate = 0.15f;
-	constexpr float FondStep = 600.f; // les panneaux qui se courbent sont faits de bandes de cette largeur
-	constexpr float FootHigh = -0.2f, FootLow = -4.f; // en degrés : entre les deux, le pied des montagnes se perd dans la brume ; c'est là que la terre finit
+	constexpr int NumFonds = 2, NumRings = 2;
+	constexpr FFond Fonds[NumFonds] = { { "T_Fond_nuages", 40000.f, 8900.f, -5600.f, 116000.f, 0.006f }, { "T_Fond_loin", 18500.f, 900.f, -4100.f, 62000.f, 0.012f } };
+	// Seuls les nuages et les montagnes de l'horizon sont peints : ils font le tour, si loin que rien ne les croise. Vus du train, ils ont la taille qu'ils auraient posés à plat, à X.
+	// Tout le reste du paysage est en vrais modèles posés sur la terre (Decor) : tout bouge ensemble, même dans un virage.
+	/** At : à quelle distance ; Turns : combien de fois l'image se répète sur un tour ; Drop : de combien elle est abaissée ; FootHigh à FootLow : où son pied se perd dans la plaine (en degrés du regard) ; Haze : sa part de brume partout. */
+	struct FRing { float At; int Turns; float Drop, FootHigh, FootLow, Haze; };
+	constexpr FRing Rings[NumRings] = { { 200000.f, 2, -3.4f, -1000.f, -1001.f, 0.f }, { 170000.f, 2, 0.f, -0.8f, -4.5f, 0.f } }; // les nuages, assez haut pour qu'une mesa perdue dans la brume ne les coupe pas
+	constexpr int RingSides = 64;
+	constexpr float RingEyeX = -1806.f, RingEyeZ = 516.f;
+	constexpr float RingZ(int I, float Z) { return RingEyeZ + Rings[I].At * ((Z - RingEyeZ) / (Fonds[I].X - RingEyeX) - Rings[I].Drop / 57.29578f); }
+	constexpr float PlainRate = 0.15f; // la plaine de sable, sous l'horizon, est peinte par la matière du ciel (Art/source/ciel.py) : la part de la vitesse du train à laquelle elle recule
 	// Le gros soleil couchant, peint dans le ciel (M_Ciel) : où il est à l'image, en degrés (à droite de l'axe de la vue, au-dessus de l'horizon), et son rayon.
 	// Il se couche derrière les montagnes : plus bas que l'horizon, parce que le train longe un plateau. FogEnd : au-delà, plus de brume, les images ont déjà la leur.
 	constexpr float SunSide = 13.f, SunUp = -1.7f, SunSize = 2.1f, SunSlide = 5.f, FogEnd = 7000.f;
@@ -306,15 +301,15 @@ namespace ArcTrain
 	constexpr int NumPlume = 30, NumPlumeWide = 124, NumDust = 72, NumGrit = 26;
 	/** Aux deux bouts d'une rangée, les bouffées naissent et meurent petites : rien ne surgit, même vu de loin. */
 	inline float RowEnd(float V, float Half, float Fade) { const float K = std::fmin(1.f, std::fmax(0.f, (Half - std::fabs(V)) / Fade)); return K * K * (3.f - 2.f * K); }
-	/** La fumée passe loin derrière le train, par paquets, avec des trous pour voir la vallée. Pace : 1 à la vitesse de croisière ; From : où est la cheminée (dans un virage, moins loin). */
+	/** La fumée passe loin derrière le train, plus loin que les poteaux (sinon elle semble posée dessus), par paquets, avec des trous pour voir la vallée. Pace : 1 à la vitesse de croisière ; From : où est la cheminée (dans un virage, moins loin). */
 	inline FPuff Plume(int I, double Dist, float Focus, float Pace, int Num = NumPlume, float From = PipeY)
 	{
 		FPuff P;
 		const long long N = InRow(I, Num, 270.f, Dist, Focus, P.Y);
 		const float Behind = From - P.Y, Grow = 1.f - std::exp(-std::fmax(0.f, Behind) / 2600.f), Wave = std::sin(float(N % 100003) * 0.33f), A = Chance(N, 1), B = Chance(N, 2);
 		const float On = std::fmax(0.f, std::fmin(1.f, (Pace - 0.15f) / 0.5f)) * std::fmax(0.f, std::fmin(1.f, Behind / 500.f)) * std::fmax(0.f, std::fmin(1.f, (Wave - 0.05f) / 0.6f));
-		P.X = 1500.f * Grow + 260.f * (A - 0.5f);
-		P.Z = PipeZ - 160.f * Grow + 130.f * (B - 0.5f) + 30.f * Wave;
+		P.X = 2500.f * Grow + 260.f * (A - 0.5f);
+		P.Z = PipeZ - 300.f * Grow + 130.f * (B - 0.5f) + 30.f * Wave;
 		P.Scale = On * (0.9f + 0.5f * Grow + 0.8f * A) * RowEnd(P.Y - Focus, 270.f * (Num / 2 - 1), 1500.f);
 		P.Yaw = 360.f * B + 0.05f * Behind;
 		return P;
@@ -361,10 +356,10 @@ namespace ArcTrain
 	 *  Les briques sont rares et presque enfouies : on doit pouvoir faire le voyage sans les remarquer. */
 	struct FLandmark { int Tile; const char* Model; float Along, Away, Up, Pitch, Yaw, Roll; float Scale; bool bOnGround; };
 	constexpr FLandmark Landmarks[] = {
-		{ 5, "desert_eolienne", 3.f, 19.f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 33.f, -25.2f, 68.f, 20.f, 12.f, 1.f, false },
-		{ 35, "desert_arche", 0.f, 20.5f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 20.f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 19.f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
-		{ 65, "desert_arche", 4.f, 20.5f, -0.4f, 0.f, 90.f, 0.f, 1.1f, true }, { 78, "brique_4x4", -5.f, 20.f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
-		{ 104, "desert_carcasse", 5.f, 18.f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 18.f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };
+		{ 5, "desert_eolienne", 3.f, 16.5f, 0.f, 0.f, -12.f, 0.f, 1.15f, true }, { 14, "brique_1x1", 5.2f, 13.6f, -0.62f, 24.f, 50.f, -14.f, 1.f, true }, { 25, "brique_4x8", 4.f, 33.f, -2.2f, 68.f, 20.f, 12.f, 1.f, false },
+		{ 35, "desert_arche", 0.f, 16.5f, -0.4f, 0.f, 90.f, 0.f, 1.f, true }, { 52, "desert_carcasse", -2.f, 16.5f, 0.f, 0.f, 100.f, 0.f, 1.2f, true }, { 53, "brique_2x2", -9.f, 16.5f, -0.75f, 30.f, 15.f, 8.f, 1.f, true },
+		{ 65, "desert_arche", 4.f, 16.5f, -0.4f, 0.f, 90.f, 0.f, 1.1f, true }, { 78, "brique_4x4", -5.f, 16.5f, -0.95f, -32.f, 65.f, 16.f, 1.f, true }, { 101, "desert_eolienne", -6.f, 15.f, 0.f, 0.f, 8.f, 0.f, 1.f, true },
+		{ 104, "desert_carcasse", 5.f, 16.5f, 0.f, 0.f, 60.f, 0.f, 1.5f, true }, { 112, "brique_1x1", -4.f, 16.5f, -0.55f, 14.f, -25.f, 28.f, 1.f, true } };
 
 	/** Hauteur de la terre au-dessus du rail, en mètres de modèle : la même formule que desert_sol (Art/source/train.py).
 	 *  Along : le long de la voie depuis le milieu d'une dalle ; Away : vers le fond. */
@@ -373,7 +368,81 @@ namespace ArcTrain
 		const float W = 2.f * 3.14159265f / 28.f, D = std::fmax(0.f, std::fabs(Away) - 3.2f), K = std::fmin(1.f, D / 9.f);
 		return -0.19f + 0.05f * std::sin(W * 3 * Along + Away * 1.3f) * std::fmin(1.f, D)
 			+ K * (0.28f * std::sin(W * 2 * Along + Away * 0.33f) + 0.2f * std::sin(W * Along - Away * 0.21f + 1) + 0.16f * std::sin(W * 4 * Along + Away * 0.5f))
-			+ 0.55f * K * K * (Away > 0 ? 1.f : 0.3f);
+			+ 0.55f * K * K * (Away > 0 ? 1.f : 0.3f) + (Away < -20.f ? -0.004f * std::pow(-Away - 20.f, 1.3f) : 0.f)
+			+ (Away > 43.f ? std::fmin(1.f, (Away - 43.f) / 40.f) * (0.4f * std::sin(W * Along + Away * 0.09f) * std::sin(Away * 0.13f) + 0.2f * std::sin(2 * W * Along - Away * 0.17f)) : 0.f);
+	}
+
+	// ----- Le relief et les plantes : de vrais modèles, sur la terre, des deux côtés -----
+	/** Up : au-dessus de la terre ; en mètres de modèle, comme Along et Away. */
+	struct FProp { const char* Model; float Along, Away, Up, Yaw, Scale; };
+	/** Combien de ce modèle au plus sur une dalle ; bShadow : porte-t-il une ombre ? */
+	struct FKind { const char* Model; int Most; bool bShadow; };
+	constexpr FKind Kinds[] = { { "desert_mesa_1", 2, false }, { "desert_mesa_2", 2, false }, { "desert_mesa_3", 2, false }, { "desert_colline_1", 2, false }, { "desert_colline_2", 2, false }, { "desert_colline_3", 2, false },
+		{ "desert_butte_1", 2, false }, { "desert_butte_2", 2, false }, { "desert_butte_3", 2, false }, { "desert_cactus_1", 5, true }, { "desert_cactus_2", 5, true }, { "desert_cactus_3", 5, true },
+		{ "desert_rocher_1", 6, false }, { "desert_rocher_2", 6, false }, { "desert_rocher_3", 6, false }, { "desert_arche", 1, false }, { "desert_carcasse", 1, false },
+		{ "western_eglise", 1, false }, { "western_ecurie", 1, false }, { "western_maison", 1, false }, { "western_chateau_eau", 1, false }, { "western_saloon", 1, false } };
+	// Le départ est une image composée : une grande arche seule à droite, un village au pied d'une mesa à gauche, du vide entre les deux.
+	struct FSetPiece { int Tile; FProp Prop; };
+	constexpr int SetFrom = 3, SetTo = 17;
+	constexpr FSetPiece SetPieces[] = {
+		{ 8, { "desert_arche", 8.f, -62.f, -4.5f, 122.f, 2.1f } }, { 8, { "desert_carcasse", 0.f, -36.f, 0.f, 40.f, 1.3f } },
+		{ 12, { "desert_mesa_2", 0.f, -108.f, -1.4f, 8.f, 1.5f } }, { 15, { "desert_mesa_3", 4.f, -100.f, -1.4f, -15.f, 1.6f } }, { 17, { "desert_mesa_1", 0.f, -92.f, -1.4f, 12.f, 1.5f } },
+		{ 7, { "western_eglise", 6.f, 58.f, 0.f, 255.f, 1.25f } }, { 7, { "western_ecurie", -10.f, 50.f, 0.f, 245.f, 1.2f } }, { 8, { "western_maison", 0.f, 47.f, 0.f, 265.f, 1.15f } },
+		{ 6, { "western_chateau_eau", 2.f, 62.f, 0.f, 180.f, 1.2f } }, { 8, { "western_saloon", 6.f, 66.f, 0.f, 250.f, 1.1f } },
+		{ 7, { "desert_mesa_1", -4.f, 118.f, -1.4f, 10.f, 2.1f } }, { 10, { "desert_mesa_3", 0.f, 112.f, -1.4f, 0.f, 1.9f } }, { 11, { "desert_mesa_2", 10.f, 84.f, -1.4f, -20.f, 1.25f } },
+		{ 15, { "desert_mesa_3", 0.f, 66.f, -1.4f, 10.f, 1.1f } }, { 10, { "desert_colline_2", 0.f, 70.f, -0.3f, 0.f, 1.f } }, { 17, { "desert_colline_1", 0.f, 58.f, -0.3f, 0.f, 1.2f } },
+		{ 6, { "desert_cactus_3", -6.f, 38.f, 0.f, 40.f, 1.1f } }, { 6, { "desert_cactus_1", -3.f, 41.f, 0.f, 150.f, 1.9f } } };
+	/** Appelle Put(FProp) pour chaque chose de la dalle N. Le grand relief reste le même à chaque voyage ; Plan change les plantes et les rochers. */
+	template <class T> void Decor(long long N, int Plan, T&& Put)
+	{
+		if (Canyon(N)) return;
+		const int Here = Wrap(N);
+		int Draw = 0;
+		long long Seed = Here * 37 + 11;
+		auto In = [&Draw, &Seed](float A, float B) { return A + (B - A) * Chance(Seed, ++Draw); };
+		auto Of = [&In](int Num) { const int K = int(In(0.f, float(Num))); return K < Num ? K : Num - 1; };
+		static const char* const Mesa[] = { "desert_mesa_1", "desert_mesa_2", "desert_mesa_3" };
+		static const char* const Hill[] = { "desert_colline_1", "desert_colline_2", "desert_colline_3" };
+		static const char* const Butte[] = { "desert_butte_1", "desert_butte_2", "desert_butte_3" };
+		if (Here >= SetFrom && Here <= SetTo) { for (const FSetPiece& S : SetPieces) if (S.Tile == Here) Put(S.Prop); }
+		else
+		{
+			// un motif de dix dalles (360 m), toujours un peu autre : des massifs, puis des trouées sur le ciel
+			const int K = Here % 10;
+			auto Big = [&](const char* Model, float A0, float A1, float Up, float Turn, float S0, float S1) { const float Along = In(-8.f, 8.f), Away = In(A0, A1), Yaw = In(-Turn, Turn); Put(FProp{ Model, Along, Away, Up, Yaw, In(S0, S1) }); };
+			// du côté du fond, derrière les combats
+			if (K == 0 || K == 5) Big(Mesa[K == 5 ? 2 : Of(2)], 112.f, 138.f, -1.5f, 22.f, 1.1f, 1.5f);
+			if (Here % 20 == 12) Big(Mesa[2], 66.f, 80.f, -1.2f, 22.f, 0.95f, 1.2f);
+			if (K == 7) Big(Hill[Of(3)], 74.f, 92.f, -0.8f, 30.f, 0.9f, 1.2f);
+			if (Here % 20 == 3) Big("desert_arche", 64.f, 76.f, -3.5f, 25.f, 1.5f, 1.9f);
+			if (K == 2 || K == 9) Big(Butte[Of(3)], 44.f, 70.f, -0.8f, 180.f, 0.8f, 1.3f);
+			// de l'autre côté, vu seulement dans les plans larges
+			if (K == 0 || K == 5) Big(Mesa[1], -102.f, -88.f, -1.5f, 22.f, 1.3f, 1.8f);
+			if (K == 2 || K == 7) Big(Mesa[0], -102.f, -88.f, -1.5f, 22.f, 1.3f, 1.8f);
+			if (K == 3 || K == 8) Big(Mesa[2], -102.f, -88.f, -1.5f, 22.f, 1.3f, 1.8f);
+			if (K == 1 || K == 6) Big(Mesa[2], -66.f, -58.f, -1.2f, 22.f, 0.7f, 0.9f);
+			if (K == 4) Big(Hill[Of(3)], -70.f, -52.f, -0.2f, 30.f, 0.8f, 1.2f);
+			if (K == 9) Big(Butte[Of(3)], -44.f, -34.f, -0.8f, 180.f, 0.7f, 1.f);
+		}
+		if (Here >= SetFrom && Here <= 10) return; // rien au hasard dans l'image du départ
+		// Des plantes et des rochers par petits groupes, tous différents, puis plus rien pendant longtemps : jamais une rangée
+		Seed = (Plan * 131LL + Here) * 37 + 23; Draw = 0;
+		auto Group = [&](const char* const* Models, int NumModels, int Num, float Small, float Large, float Spread)
+		{
+			const float Side = In(0.f, 3.f) < 2.f ? 1.f : -1.f, Deep = In(0.f, 1.f), A = In(-13.f, 13.f), D = Side * (14.f + 44.f * std::pow(Deep, 1.6f));
+			for (int I = 0; I < Num; ++I)
+			{
+				const float Turn = In(0.f, 6.2832f), Far = I ? Spread * In(0.35f, 1.6f) : 0.f, Along = A + Far * std::cos(Turn), Away = D + Far * std::sin(Turn), Yaw = In(0.f, 360.f);
+				const float Scale = I ? In(Small, Large * 0.8f) : Large * In(0.75f, 1.f);
+				const char* const Model = Models[Of(NumModels)];
+				if (std::fabs(Away) > 12.5f) Put(FProp{ Model, Along, Away, 0.f, Yaw, Scale });
+			}
+		};
+		static const char* const Cactus[] = { "desert_cactus_1", "desert_cactus_2", "desert_cactus_3" };
+		static const char* const Rock[] = { "desert_rocher_1", "desert_rocher_2", "desert_rocher_3" };
+		static const int Few[] = { 1, 1, 2, 3, 5 }, Some[] = { 1, 2, 4, 6 };
+		if (In(0.f, 1.f) < (ZoneOf(N) == EZone::Cactus ? 0.55f : 0.28f)) { const int Num = Few[Of(5)]; Group(Cactus, 3, Num, 0.45f, 1.9f, In(2.5f, 6.f)); }
+		if (In(0.f, 1.f) < 0.3f) { const int Num = Some[Of(4)]; Group(Rock, 3, Num, 0.2f, 1.9f, In(1.5f, 4.f)); }
 	}
 
 	// ----- Le plan d'ouverture : de loin, tout le train dans sa courbe, puis la caméra revient sur les héros -----

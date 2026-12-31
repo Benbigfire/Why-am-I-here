@@ -22,7 +22,7 @@ int main()
 		}
 		const double Far = (Fonds[i].X + 2100.0) / 100.0, Turn = Worst / Far * 57.3;
 		printf("%-14s %5.1f a %5.1f m/s, au plus %4.1f degres/s a l'image\n", Fonds[i].Image, Low, High, Turn);
-		if (i && (Fonds[i].X >= Fonds[i - 1].X || Fonds[i].Rate <= Fonds[i - 1].Rate)) { ++Bad; puts("  ordre des couches"); }
+		if (i && i != NumRings && ((i < NumRings ? Rings[i].At >= Rings[i - 1].At : Fonds[i].X >= Fonds[i - 1].X) || Fonds[i].Rate <= Fonds[i - 1].Rate)) { ++Bad; puts("  ordre des couches"); }
 		if (Turn > 30.0) { ++Bad; puts("  saut"); }
 	}
 	float Top = -1e9f, Near = 1e9f, Under = 1e9f;

@@ -187,8 +187,8 @@ def voiler(mat, avant, foyer):
         places[e] = noeud(unreal.MaterialExpressionTruncateLWC, -900, 1700 + 150 * k), ""
         lier(noeud(classe, -1100, 1700 + 150 * k), "", places[e][0], "")
     places["Q"], places["Foyer"] = (avant, ""), (foyer, "")
-    for k, e in enumerate(("VoileAvant", "VoileArriere")):
-        places[e] = noeud(unreal.MaterialExpressionScalarParameter, -900, 2000 + 100 * k, parameter_name=e, default_value=1.0e9), ""
+    for k, e in enumerate(("VoileAvant", "VoileArriere", "Derive")):
+        places[e] = noeud(unreal.MaterialExpressionScalarParameter, -900, 2000 + 100 * k, parameter_name=e, default_value=0.0 if e == "Derive" else 1.0e9), ""
     brume = calcul(ciel.voile(), T.CMOT_FLOAT4, places, -600, 1800)
     for k, (prop, texte, genre) in enumerate(((P.MP_BASE_COLOR, "return X * (1.0 - B.a);", T.CMOT_FLOAT3), (P.MP_SPECULAR, "return X * (1.0 - B.a);", T.CMOT_FLOAT1), (P.MP_EMISSIVE_COLOR, "return lerp(X, B.rgb, B.a);", T.CMOT_FLOAT3))):
         x = MEL.get_material_property_input_node(mat, prop)

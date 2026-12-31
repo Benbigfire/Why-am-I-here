@@ -1,6 +1,6 @@
-# La vallée derrière le train : cinq images qui se répètent, une matière plate, sans éclairage, qui les fait défiler, et le ciel avec son gros soleil.
+# La vallée derrière le train : six images qui se répètent, une matière plate, sans éclairage, qui les fait défiler, et le ciel avec son gros soleil.
 # Usage : UnrealEditor-Cmd.exe Arcanes.uproject -run=pythonscript -script="<chemin>/Art/importer_fonds.py" -nullrhi
-# Résultat : /Game/Arc/Fonds/M_Fond, M_Ciel, M_Plaine et T_Fond_*. Les couleurs du ciel : Art/source/ciel.py. Les images viennent de Art/source/fond.py ; ArcTrain::Fonds (ArcTrainCore.h) dit où elles sont et à quelle vitesse elles passent.
+# Résultat : /Game/Arc/Fonds/M_Fond, M_Ciel et T_Fond_*. Les couleurs du ciel : Art/source/ciel.py. Les images viennent de Art/source/fond.py ; ArcTrain::Fonds (ArcTrainCore.h) dit où elles sont et à quelle vitesse elles passent.
 import os
 import sys
 
@@ -19,7 +19,7 @@ RACINE = "/Game/Arc/Fonds"
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 OUTILS = unreal.AssetToolsHelpers.get_asset_tools()
-NOMS = ("nuages", "loin", "mesas", "vallee", "pres")
+NOMS = ("nuages", "loin")
 
 
 def image(nom):
@@ -90,7 +90,7 @@ def matiere(tex):
         lier(n, "", entrees[nom][0], "")
     # Rond : 0, un panneau le long de la voie ; sinon l'image fait le tour de l'horizon, répétée Rond fois
     for i, (nom, v) in enumerate((("Glisse", 0.0), ("Long", 23000.0), ("Haut", 500.0), ("Bas", -4200.0), ("Rond", 0.0), ("Foyer", 0.0), ("Virage", 0.0), ("Plat", 2987.0), ("Bord", -1.0e9),
-                                  ("VoileAvant", 1.0e9), ("VoileArriere", 1.0e9), ("PiedHaut", -1000.0), ("PiedBas", -1001.0), ("Eclat", 1.0))):
+                                  ("VoileAvant", 1.0e9), ("VoileArriere", 1.0e9), ("PiedHaut", -1000.0), ("PiedBas", -1001.0), ("Eclat", 1.0), ("Derive", 0.0), ("Fane", 0.0))):
         entrees[nom] = noeud(unreal.MaterialExpressionScalarParameter, -1250, 650 + 90 * i, parameter_name=nom, default_value=v), ""
     # où lire l'image : d'après la place dans le monde. Glisse avance avec le train ; le calcul ne revient jamais à zéro au milieu de l'image, donc aucun trait au raccord
     uv = calcul("float U = Rond > 0.5 ? atan2(P.y - Foyer, P.x) / 6.2831853 * Rond : P.y / Long;\nreturn float2(U + Glisse, (Haut - P.z) / (Haut - Bas));", T.CMOT_FLOAT2, ("P", "Foyer", "Rond", "Long", "Glisse", "Haut", "Bas"), -800, 0)
@@ -98,8 +98,7 @@ def matiere(tex):
     lier(uv, "", lue, "UVs")
     # au loin, la vallée se perd dans la même brume que la terre du train (ciel.voile) ; le pied des montagnes aussi, de PiedHaut à PiedBas (degrés)
     entrees["X"], entrees["A"], entrees["Q"] = (lue, "RGB"), (lue, "A"), entrees["P"]
-    code = ciel.voile().replace("P - C", "R - C").replace("return float4(K, ", "return lerp(X * Eclat, K, max(1.0 - smoothstep(PiedBas, PiedHaut, E), ").rstrip(";") + ");"
-    fondu = calcul(code, T.CMOT_FLOAT3, ("X", "Eclat", "R", "Q", "C", "Foyer", "VoileAvant", "VoileArriere", "PiedHaut", "PiedBas"), -200, 0)
+    fondu = calcul(ciel.fondu(), T.CMOT_FLOAT3, ("X", "Eclat", "R", "Q", "C", "Foyer", "VoileAvant", "VoileArriere", "PiedHaut", "PiedBas", "Derive", "Fane"), -200, 0)
     # la voie tourne vers la vallée : la terre rejoint le panneau, qui s'arrête dedans (Bord : ArcTrain::FondEdge) au lieu de ressortir de l'autre côté du train
     coupe = calcul("float V = Virage > 0.0 ? (P.y - Foyer) / (1.0 - Virage * Bord / 16000.0) : 0.0;\nfloat U = max(0.0, abs(V) - Plat);\nfloat Tour = U < 12000.0 ? 0.5 * U * U : 12000.0 * (U - 6000.0);\nreturn Rond > 0.5 || P.x > Bord + Virage * Tour / 5200.0 ? A : 0.0;",
                    T.CMOT_FLOAT1, ("A", "P", "Foyer", "Virage", "Plat", "Bord", "Rond"), -200, 350)
@@ -108,43 +107,6 @@ def matiere(tex):
     for n, vers in ((fondu, P.MP_EMISSIVE_COLOR), (coupe, P.MP_OPACITY_MASK), (suit, P.MP_WORLD_POSITION_OFFSET)):
         if not MEL.connect_material_property(n, "", vers):
             raise RuntimeError("M_Fond : sortie")
-    MEL.recompile_material(mat)
-    EAL.save_loaded_asset(mat)
-
-
-def matiere_plaine():
-    """Le sable plat entre les falaises et les montagnes (ArcTrain::Plain*) : deux teintes qui se mêlent en longues dunes, perdues au loin dans la brume."""
-    chemin = RACINE + "/M_Plaine"
-    if EAL.does_asset_exist(chemin):
-        mat = EAL.load_asset(chemin)
-        MEL.delete_all_material_expressions(mat)
-    else:
-        mat = OUTILS.create_asset("M_Plaine", RACINE, unreal.Material, unreal.MaterialFactoryNew())
-    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    mat.set_editor_property("two_sided", True)
-    c = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, -300, 0)
-    c.set_editor_property("code", ciel.plaine())
-    c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    noms = (("P", unreal.MaterialExpressionWorldPosition), ("C", unreal.MaterialExpressionCameraPositionWS), ("Foyer", 0.0), ("Glisse", 0.0), ("Pres", 9000.0), ("Loin", 48000.0))
-    liste = []
-    for e, _ in noms:
-        i = unreal.CustomInput()
-        i.set_editor_property("input_name", e)
-        liste.append(i)
-    c.set_editor_property("inputs", liste)
-    for k, (e, v) in enumerate(noms):
-        if isinstance(v, float):
-            n = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -700, 150 * k)
-            n.set_editor_property("parameter_name", e)
-            n.set_editor_property("default_value", v)
-        else:
-            n = MEL.create_material_expression(mat, unreal.MaterialExpressionTruncateLWC, -700, 150 * k)
-            if not MEL.connect_material_expressions(MEL.create_material_expression(mat, v, -950, 150 * k), "", n, ""):
-                raise RuntimeError("M_Plaine : liaison " + e)
-        if not MEL.connect_material_expressions(n, "", c, e):
-            raise RuntimeError("M_Plaine : liaison " + e)
-    if not MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
-        raise RuntimeError("M_Plaine : sortie")
     MEL.recompile_material(mat)
     EAL.save_loaded_asset(mat)
 
@@ -163,7 +125,7 @@ def matiere_ciel():
     c.set_editor_property("code", ciel.hlsl())
     c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     liste = []
-    for e in ("P", "C", "Soleil"):
+    for e in ("P", "C", "Soleil", "Derive"):
         i = unreal.CustomInput()
         i.set_editor_property("input_name", e)
         liste.append(i)
@@ -178,6 +140,10 @@ def matiere_ciel():
     s.set_editor_property("default_value", unreal.LinearColor(13.0, -1.7, 2.1, 0.0))
     if not MEL.connect_material_expressions(s, "", c, "Soleil"):
         raise RuntimeError("M_Ciel : liaison Soleil")
+    g = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -750, 450)  # la plaine recule avec le train
+    g.set_editor_property("parameter_name", "Derive")
+    if not MEL.connect_material_expressions(g, "", c, "Derive"):
+        raise RuntimeError("M_Ciel : liaison Derive")
     if not MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError("M_Ciel : sortie")
     MEL.recompile_material(mat)
@@ -198,9 +164,8 @@ try:
     images = [image(n) for n in NOMS]
     matiere(images[0])
     matiere_ciel()
-    matiere_plaine()
     matieres_desert()
-    unreal.log("ARC FONDS M_Fond, M_Ciel et M_Plaine prets")
+    unreal.log("ARC FONDS M_Fond et M_Ciel prets")
 except Exception as ex:
     unreal.log_error("ARC FONDS import echoue : %s" % ex)
     raise

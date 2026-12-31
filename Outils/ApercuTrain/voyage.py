@@ -68,12 +68,15 @@ def sol(x, y): # ArcTrain::Ground
     return -.19 + .05 * math.sin(w * 3 * x + y * 1.3) * min(1, d) + k * (.28 * math.sin(w * 2 * x + y * .33) + .2 * math.sin(w * x - y * .21 + 1) + .16 * math.sin(w * 4 * x + y * .5)) + .55 * k * k * (1 if y > 0 else .3) + (-.004 * (-y - 20) ** 1.3 if y < -20 else 0) + (min(1, (y - 43) / 40) * (.4 * math.sin(w * x + y * .09) * math.sin(y * .13) + .2 * math.sin(2 * w * x - y * .17)) if y > 43 else 0)
 # --------------------------------------------------------------- le paysage : comme LayTile (ArcTrain.cpp)
 GARE = float(os.environ['GARE']) if 'GARE' in os.environ else None # Y du milieu du quai
-DECOR = {}
+DECOR = {}; PRES = float(next(l for l in MES if l[0] == 'pres')[1]); FOYER = float(sys.argv[3]) if len(sys.argv) > 3 else 0.; TRIS = {}
+def version(mod, mid, aw): # ArcTrain::FarProp : de loin, la version allégée
+    f = abs(mid - FOYER) > PRES or abs(aw) * M > PRES; g = mod + '_loin' if f and os.path.exists(os.path.join(ART, 'decor', mod + '_loin.glb')) else mod
+    TRIS[g] = TRIS.get(g, 0) + len(charge(g)[1]) // 3; return g
 for l in MES:
     if l[0] == 'decor': DECOR.setdefault(int(l[1]), []).append((l[2], *map(float, l[3:]))) # ArcTrain::Decor
 for n, gorge, bord, zone in DALLES:
     h = n % LOOP; mid = (n - N0) * TILE; q = random.Random(n * 977 + 12); R = q.uniform; C_, B_ = zone == 1, zone == 2
-    put = lambda mod, al, aw, up, yaw=90., s=1., tilt=(0, 0): pose(mod, aw * M, mid + al * M, RAIL + up * M, yaw, 1.3 * s, tilt, True)
+    put = lambda mod, al, aw, up, yaw=90., s=1., tilt=(0, 0): pose(version(mod, mid, aw), aw * M, mid + al * M, RAIL + up * M, yaw, 1.3 * s, tilt, True)
     def st(mod, al, aw, up=0., *a):
         if (bord and aw > 10.9) or (GARE is not None and 3 < aw < 19 and abs(mid + al * M - GARE) < 2350): return
         put(mod, al, aw, sol(al, aw) + up, *a)
@@ -86,9 +89,10 @@ for n, gorge, bord, zone in DALLES:
     put('desert_avant', 0, 0, 0)
     for k in range(2): st('desert_poteau', -7 + 14 * k, 10.8, 0, 90 + R(-5, 5))
     if h % 7 == 1: st('desert_vautour', 7, 10.8, 5.27, 180, 1.3)
-    for i in range(12): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), (1 if i % 2 else -1) * R(4.8, 10), 0, R(0, 360), R(.1, .2))
+    for i in range(12 if abs(mid - FOYER) <= PRES else 0): st('desert_rocher_%d' % (i % 3 + 1), R(-13, 13), (1 if i % 2 else -1) * R(4.8, 10), 0, R(0, 360), R(.1, .2))
     if h % 9 == 3: st('desert_crane_vache', 4, -11.2, 0, 200, 1.5)
     if h % 4 == 2: st('desert_virevoltant', R(-8, 8), -11 if h % 8 == 2 else 10.9, 0, R(0, 360), 1.1)
+print('TRIANGLES du paysage', sum(TRIS.values()), sorted(TRIS.items(), key=lambda t: -t[1])[:8])
 for l in MES:
     if l[0] in ('fumee', 'poussiere', 'caillou'): x_, y_, z_, s_, a_ = map(float, l[1:]); pose({'fumee': 'train_volute', 'poussiere': 'train_volute', 'caillou': 'desert_rocher_1'}[l[0]], x_, y_, z_, a_, s_, teint={'fumee': (1.5, 1.35, 1.3), 'poussiere': (1.35, .72, .4), 'caillou': (1, 1, 1)}[l[0]])
 # --------------------------------------------------------------- le train

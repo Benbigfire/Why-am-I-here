@@ -313,29 +313,73 @@ UMaterialInstanceDynamic* UArcTrain::LandPaint(UObject* Outer)
 	return MID;
 }
 
-void UArcTrain::PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTransform& At, bool bShadow)
+UArcTrain::FLandLot* UArcTrain::LotOf(const FString& Model, int32 PerTile, bool bShadow)
 {
-	const FName Key(Model);
-	TObjectPtr<UInstancedStaticMeshComponent>& I = Lots.FindOrAdd(Key);
-	if (!I)
+	const FName Key(*Model);
+	if (FLandLot* Known = LotPlaces.Find(Key)) return Known;
+	if (NoLots.Contains(Key)) return nullptr;
+	UStaticMesh* Mesh = UArcModel::Mesh(Model, TEXT("corps"));
+	if (!Mesh) { NoLots.Add(Key); return nullptr; }
+	UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
+	if (bWide) WidenMesh(Mesh);
+	I->SetStaticMesh(Mesh);
+	I->SetMobility(EComponentMobility::Movable);
+	I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	I->SetCastShadow(bShadow && !UArcDeck::IsFast());
+	I->SetBoundsScale(1.6f); // la matière courbe le décor hors de ses bornes
+	UArcDeck::Simplify(I);
+	I->SetupAttachment(Land);
+	I->SetMaterial(0, LandPaint(I));
+	I->RegisterComponent();
+	Lots.Add(Key, I);
+	FLandLot& Lot = LotPlaces.Add(Key);
+	Lot.Places.SetNum(PerTile * Reach.Slots);
+	Lot.Taken.Init(false, PerTile * Reach.Slots);
+	return &Lot;
+}
+
+void UArcTrain::PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTransform* At, bool bShadow, bool bAfar)
+{
+	int32& N = Used.FindOrAdd(FName(Model));
+	if (N >= PerTile) return;
+	const int32 Place = Slot * PerTile + N++;
+	const FString Light = FString(Model) + TEXT("_loin");
+	const bool bLight = LotOf(Light, PerTile, false) != nullptr && At && bAfar; // pas encore importée : le modèle d'origine, comme avant
+	auto Set = [Place](FLandLot* Lot, const FTransform* To)
 	{
-		UStaticMesh* Mesh = UArcModel::Mesh(Model, TEXT("corps"));
-		if (!Mesh) { Lots.Remove(Key); return; }
-		I = NewObject<UInstancedStaticMeshComponent>(GetOwner());
-		if (bWide) WidenMesh(Mesh);
-		I->SetStaticMesh(Mesh);
-		I->SetMobility(EComponentMobility::Movable);
-		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		I->SetCastShadow(bShadow && !UArcDeck::IsFast());
-		I->SetBoundsScale(1.6f); // la matière courbe le décor hors de ses bornes
-		UArcDeck::Simplify(I);
-		I->SetupAttachment(Land);
-		I->SetMaterial(0, LandPaint(I));
-		for (int32 k = 0; k < PerTile * Reach.Slots; ++k) I->AddInstance(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector));
-		I->RegisterComponent();
+		if (!Lot || (!To && !Lot->Taken[Place])) return;
+		Lot->Taken[Place] = To != nullptr;
+		if (To) Lot->Places[Place] = *To;
+		Lot->bDirty = true;
+	};
+	// même une place vide crée son lot : tout est chargé au départ, rien ne se charge en route
+	Set(LotOf(Model, PerTile, bShadow), bLight ? nullptr : At);
+	Set(LotOf(Light, PerTile, false), bLight ? At : nullptr);
+}
+
+void UArcTrain::SendLots()
+{
+	TArray<FTransform> Shown;
+	for (auto& Pair : LotPlaces)
+	{
+		FLandLot& Lot = Pair.Value;
+		if (!Lot.bDirty) continue;
+		Lot.bDirty = false;
+		UInstancedStaticMeshComponent* I = Lots.FindRef(Pair.Key);
+		if (!I) continue;
+		Shown.Reset();
+		for (TConstSetBitIterator<> It(Lot.Taken); It; ++It) Shown.Add(Lot.Places[It.GetIndex()]);
+		// pas de place vide envoyée à la carte graphique : même réduite à un point, elle coûterait tous ses triangles
+		const int32 Had = I->GetInstanceCount();
+		if (Shown.Num() < Had)
+		{
+			TArray<int32> Out;
+			for (int32 k = Had - 1; k >= Shown.Num(); --k) Out.Add(k);
+			I->RemoveInstances(Out, true);
+		}
+		else for (int32 k = Had; k < Shown.Num(); ++k) I->AddInstance(Shown[k]);
+		if (Shown.Num() > 0) I->BatchUpdateInstancesTransforms(0, Shown, false, true, true);
 	}
-	int32& N = Used.FindOrAdd(Key);
-	if (N < PerTile) I->UpdateInstanceTransform(Slot * PerTile + N++, At, false, true, true);
 }
 
 void UArcTrain::WidenMesh(UStaticMesh* Mesh)
@@ -383,12 +427,12 @@ void UArcTrain::LayTile(int64 N, int32 Slot)
 	using namespace ArcTrain;
 	const float Mid = float(N - Epoch * Loop) * Tile;
 	const int32 Here = Wrap(N), Gorge = Canyon(N);
-	const FTransform Gone(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
 	Used.Reset();
 	// Along et Away : en mètres de modèle, depuis le milieu de la dalle ; les modèles regardent vers +Y
 	auto Put = [&](const TCHAR* Model, int32 PerTile, bool bThere, float Along, float Away, float Up, const FRotator& Turn, float Scale, bool bShadow)
 	{
-		PutLot(Model, PerTile, Slot, bThere ? FTransform(Turn + FRotator(0.f, -90.f, 0.f), FVector(Away * Metre, Mid + Along * Metre, Up * Metre), FVector(Size * Scale)) : Gone, bShadow);
+		const FTransform At(Turn + FRotator(0.f, -90.f, 0.f), FVector(Away * Metre, Mid + Along * Metre, Up * Metre), FVector(Size * Scale));
+		PutLot(Model, PerTile, Slot, bThere ? &At : nullptr, bShadow, FarProp(bAfarTile, Away, Reach));
 	};
 	const bool bStation = StationAt >= 0.0;
 	const FRotator Rail(0.f, 90.f, 0.f);
@@ -413,7 +457,7 @@ void UArcTrain::LayTile(int64 N, int32 Slot)
 	for (int32 k = 0; k < 2; ++k) Stand(TEXT("desert_poteau"), 2, bSand, -7.f + 14.f * k, 10.8f, 0.f, FRotator(0.f, 90.f + R.FRandRange(-5.f, 5.f), 0.f), 1.f, true);
 	Stand(TEXT("desert_vautour"), 1, bSand && Here % 7 == 1, 7.f, 10.8f, 5.27f, FRotator(0.f, 180.f + R.FRandRange(-30.f, 30.f), 0.f), 1.3f, true);
 	static const TCHAR* Rock[] = { TEXT("desert_rocher_1"), TEXT("desert_rocher_2"), TEXT("desert_rocher_3") };
-	for (int32 i = 0; i < 12; ++i) Stand(Rock[i % 3], 10, bSand, R.FRandRange(-13.f, 13.f), (i % 2 ? 1.f : -1.f) * R.FRandRange(4.8f, 10.f), 0.f, Yaw(), R.FRandRange(0.1f, 0.2f), false); // des cailloux : ce sont eux qui filent
+	for (int32 i = 0; i < 12; ++i) Stand(Rock[i % 3], 10, bSand && !bAfarTile, R.FRandRange(-13.f, 13.f), (i % 2 ? 1.f : -1.f) * R.FRandRange(4.8f, 10.f), 0.f, Yaw(), R.FRandRange(0.1f, 0.2f), false); // des cailloux : ce sont eux qui filent ; de loin, ils ne se voient pas
 	// le relief, les plantes et les rochers (ArcTrain::Decor) : chaque sorte a ses places sur la dalle ; celles qui restent vides sont effacées
 	TArray<FProp, TInlineAllocator<32>> Props;
 	Decor(N, Plan, [&Props](const FProp& P) { Props.Add(P); });
@@ -599,10 +643,14 @@ void UArcTrain::MoveLand(double Dist)
 	for (int64 N = First; N < First + Reach.Slots; ++N)
 	{
 		const int32 Slot = int32(((N % Reach.Slots) + Reach.Slots) % Reach.Slots);
-		if (Laid[Slot] == N) continue;
+		const float V = float(double(N) * Tile - Dist) - Focus;
+		const bool bWas = Laid[Slot] == N && Afar[Slot], bNow = FarTile(V, bWas, Reach);
+		if (Laid[Slot] == N && bWas == bNow) continue;
 		Laid[Slot] = N;
+		Afar[Slot] = bAfarTile = bNow;
 		LayTile(N, Slot);
 	}
+	SendLots();
 	Land->SetRelativeLocation(FVector(0, -(Dist - double(Epoch) * Tile * Loop), RailZ));
 
 	Way = Bend(Dist + Focus);

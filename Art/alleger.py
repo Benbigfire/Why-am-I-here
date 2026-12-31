@@ -22,6 +22,8 @@ def part(modele):
 
 
 def alleger(chemin, modele, seul):
+    if modele.endswith("_loin"):  # déjà léger : c'est la version lointaine du décor du train
+        return None
     if seul and modele not in seul:
         return None
     o = EAL.load_asset(chemin)

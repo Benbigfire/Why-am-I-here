@@ -271,12 +271,18 @@ namespace ArcTrain
 	struct FReach
 	{
 		int Behind, Slots;
+		/** Plus loin que cela du groupe, chaque chose prend sa version « _loin » (Art/source/train.py) : même silhouette, bien moins de triangles. */
+		float Near;
 		/** Distance du groupe, le long de la voie, où il y a toujours de la terre, où que l'on soit sur une dalle. */
 		constexpr float Rear() const { return float(Behind) * Tile; }
 		constexpr float Front() const { return float(Slots - Behind - 1) * Tile; }
 	};
-	constexpr FReach ReachFar = { 10, 28 }, ReachLight = { 6, 15 }; // bonne machine : plus de 600 m devant ; qualité « Légère » et Deck : 290 m, donc une brume plus proche
+	constexpr FReach ReachFar = { 10, 28, 9500.f }, ReachLight = { 6, 15, 6500.f }; // bonne machine : plus de 600 m devant ; qualité « Légère » et Deck : 290 m, donc une brume plus proche
 	constexpr int MaxSlots = 28;
+	/** Cette dalle est-elle vue de loin ? V : son milieu, depuis le groupe. bWas évite qu'elle change sans arrêt quand le groupe bouge un peu. */
+	constexpr bool FarTile(float V, bool bWas, const FReach& R) { return (V < 0.f ? -V : V) > R.Near - (bWas ? 600.f : 0.f); }
+	/** Une chose de cette dalle est-elle vue de loin ? Away : sa distance à la voie, en mètres de modèle. */
+	constexpr bool FarProp(bool bTile, float Away, const FReach& R) { return bTile || (Away < 0.f ? -Away : Away) * Metre > R.Near; }
 	constexpr float VeilEdge = 500.f, VeilFrom = 12500.f; // pleine 5 m avant le bout ; elle commence à 125 m : jamais dans un combat
 	/** Part de brume à V cm du groupe le long de la voie droite. Le même calcul que ciel.voile (Art/source/ciel.py). */
 	inline float Veil(float V, float Front, float Rear)

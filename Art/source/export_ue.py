@@ -103,7 +103,7 @@ def glb(path,nodes):
     g['buffers']=[{'byteLength':len(bn)}]; j=json.dumps(g,separators=(',',':')).encode(); j+=b' '*(-len(j)%4); bn+=b'\0'*(-len(bn)%4)
     open(path,'wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(bn))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(bn),0x004E4942)+bytes(bn))
 def export(name,fn,height,budget,sub):
-    zombie=name.startswith('zombie_'); entier=name; name=name.removeprefix('zombie_')  # un zombie suit les règles du modèle d'origine
+    zombie=name.startswith('zombie_'); entier=name; name=name.removeprefix('zombie_').removesuffix('_loin')  # un zombie suit les règles du modèle d'origine
     reset(); r=fn(); bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get()
     E={}   # empty -> nom
     for k,e in r.items():

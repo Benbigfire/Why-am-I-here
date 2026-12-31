@@ -19,7 +19,8 @@ int main(int C, char** V)
 	for (const FRise& R : Rises) printf("rampe %s %f %f %f %f %f\n", R.Model, R.X, R.TopY - R.Dir * R.Long / 2, R.Z0, R.Dir, R.TopY);
 	const long long A = (long long)std::floor(N0 + F / Tile + 0.5);
 	const char* Loin = std::getenv("PORTEE"); // PORTEE=avant : l'ancienne ; legere : petite machine ; sinon : bonne machine
-	const bool bOld = Loin && Loin[0] == 'a'; const FReach Go = bOld ? FReach{ 4, 12 } : Loin && Loin[0] == 'l' ? ReachLight : ReachFar;
+	const bool bOld = Loin && Loin[0] == 'a'; const FReach Go = bOld ? FReach{ 4, 12, 1e9f } : Loin && Loin[0] == 'l' ? ReachLight : ReachFar;
+	printf("pres %f\n", bOld || std::getenv("SANS_LOIN") ? 1e9f : Go.Near); // SANS_LOIN=1 : tout en version détaillée
 	printf("voile %f %f %d\n", Go.Front() - VeilEdge, Go.Rear() - VeilEdge, int(!bOld));
 	for (long long N = A - Go.Behind; N < A - Go.Behind + Go.Slots; ++N) { printf("dalle %lld %d 0 %d\n", N, Canyon(N), int(ZoneOf(N))); Decor(N, 0, [N](const FProp& P) { printf("decor %lld %s %f %f %f %f %f\n", N, P.Model, P.Along, P.Away, P.Up, P.Yaw, P.Scale); }); }
 	for (const FLandmark& L : Landmarks) printf("repere %d %s %f %f %f %f %f %f %f %d\n", L.Tile, L.Model, L.Along, L.Away, L.Up, L.Pitch, L.Yaw, L.Roll, L.Scale, L.bOnGround);

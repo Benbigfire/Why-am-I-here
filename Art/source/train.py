@@ -285,6 +285,12 @@ def voie():
     for y in(-ESSIEU,-1.1*GRANDE,1.1*GRANDE,ESSIEU): box((0,y,-.0),(4.0,.14,.09),mat('#6a6570',.35,.6,scale=3),b,bevel=.02); box((0,y,-.06),(4.0,.07,.1),fonte(),b,bevel=0)
     for i in range(48): s=q.uniform(.09,.2); x=q.uniform(-1.9,1.9); y=q.choice([-1,1])*q.uniform(.0,4.6); sph((x,y,-.2),(s*1.2,s,s*.7),mat(q.choice(['#6a4a40','#7a5648','#5a4040']),.95,scale=3),b,seg=8,rot=(0,0,q.uniform(0,180)))
     return r
+def voie_loin():
+    """la même voie vue de plus de 60 m : des traverses et des rails sans détail"""
+    r=base('voie'); b=r.body; q=random.Random(9)
+    for i in range(6): x=-2+(i+.5)*4/6; box((x,q.uniform(-.08,.08),-.14),(.36+q.uniform(-.03,.05),8.2+q.uniform(-.2,.35),.2),mat(q.choice(['#4a3428','#553c2c','#3f2e28']),.9,scale=3),b,rot=(0,0,q.uniform(-3,3)),bevel=0)
+    for y in(-ESSIEU,-1.1*GRANDE,1.1*GRANDE,ESSIEU): box((0,y,-.03),(4.0,.14,.15),mat('#6a6570',.35,.6,scale=3),b,bevel=0)
+    return r
 def cactus(v=0):
     """0 : mains en l'air, il a cru au hold-up ; 1 : colonne ; 2 : figuier rond en fleurs"""
     r=base('cactus'); b=r.body; q=random.Random(20+v); m=mat(CACTUS,.85,scale=2.5); m2=mat('#3f5a44',.85,scale=2.5); ep=mat('#d8c9a0',.7)
@@ -588,15 +594,23 @@ def levier():
     sph((0,-.01,1.02),(.13,.19,.115),N,m,seg=18,wob=.03); sph((0,-.13,1.18),(.095,.1,.095),N,m,seg=16,wob=.02); sph((0,-.245,1.165),(.05,.06,.022),mat('#a85a30',.75),m,seg=12); sph((0,.17,1.07),(.05,.07,.05),N,m,seg=10)
     [sph((k*.075,-.18,1.21),(.02,.014,.026),void(),m,seg=8) for k in(-1,1)]
     return r
-def desert_sol(L=28.,y0=-20.,y1=140.):
+def desert_sol(L=28.,loin=False):
     """Terre du désert : 28 m le long de la voie, se raccorde bout à bout. La voie passe à y=0, le fond est vers +y."""
     r=base('sol'); b=r.body; q=random.Random(8); w=2*pi/L
     def z(x,y):
         d=max(0.,abs(y)-3.2); k=min(1.,d/9); return -.19+.05*sin(w*3*x+y*1.3)*min(1,d)+k*(.28*sin(w*2*x+y*.33)+.2*sin(w*x-y*.21+1)+.16*sin(w*4*x+y*.5))+.55*k*k*(1 if y>0 else .3)+_loin(x,y)
-    nx=28; Y=[-20,-16,-13,-10.5,-8.5,-7,-5.8,-4.8,-4,-3.2,-2.4,-1.2,0,1.2,2.4,3.2,4,4.8,5.8,7,8.2,9.5,11,12.5,14,16,18,20,22,23.5,25,26.5,28,30.5,33,35.5,38,40.5,43,46,49,52,55.5,59,63,67,71,76,81,87,93,100,107,115,124,134,144,154,165]
+    nx=14 if loin else 28; Y=[-20,-16,-13,-10.5,-8.5,-7,-5.8,-4.8,-4,-3.2,-2.4,-1.2,0,1.2,2.4,3.2,4,4.8,5.8,7,8.2,9.5,11,12.5,14,16,18,20,22,23.5,25,26.5,28,30.5,33,35.5,38,40.5,43,46,49,52,55.5,59,63,67,71,76,81,87,93,100,107,115,124,134,144,154,165]
+    TOUS=Y
+    if loin: Y=[-20,-19,-16,-10.5,-5.8,-3.2,0,3.2,5.8,9.5,12.5,16,20,23.5,28,33,38,43,49,55.5,63,71,81,93,107,124,144,165]
     v=[(-L/2+L*i/nx,y,z(-L/2+L*i/nx,y)) for y in Y for i in range(nx+1)]; F=[]; N=nx+1; C=[]
     for j in range(len(Y)-1):
         for i in range(nx): F.append((j*N+i,j*N+i+1,j*N+N+i+1,j*N+N+i))
+    if loin: # les deux bords gardent tous les rangs de la dalle détaillée : posées l'une contre l'autre, elles tombent pile, sans fente
+        for c,X_ in((0,-L/2),(nx,L/2)):
+            for j in range(len(Y)-1):
+                k=[y for y in TOUS if Y[j]<y<Y[j+1]]; n0=len(v); v+=[(X_,y,z(X_,y)) for y in k]; e=list(range(n0,n0+len(k)))
+                if c==0: F[j*nx]=(j*N,j*N+1,j*N+N+1,j*N+N,*e[::-1])
+                else: F[j*nx+nx-1]=(j*N+nx-1,j*N+nx,*e,j*N+N+nx,j*N+N+nx-1)
     o=link(mesh(v,F),mat('#8a4a32',.95,scale=1.2),b)
     # taches et ornières de couleur, étirées le long de la marche : ce sont elles qui filent sous le train
     at=o.data.attributes.new('peint','FLOAT_COLOR','POINT'); A,B_,D_=[lin(c) for c in(*SABLE,'#96513a')]
@@ -605,7 +619,7 @@ def desert_sol(L=28.,y0=-20.,y1=140.):
         if abs(y)<3: c=[m*.8 for m in c]
         f=min(.06,max(0,y-30)/220); pale=lin('#c08a84'); c=[c[k]*(1-f)+pale[k]*f for k in range(3)] # le lointain pâlit, comme au canyon
         at.data[i].color=(*c,0.)
-    for i in range(22): # cailloux et touffes
+    for i in range(0 if loin else 22): # cailloux et touffes
         x=q.uniform(-L/2+.4,L/2-.4); y=q.choice([-1,1,1])*q.uniform(3.4,16 if i%3 else 9); s=q.uniform(.12,.42)
         if i%4: sph((x,y,z(x,y)+s*.2),(s*1.2,s,s*.7),mat(q.choice(TERRE),.95,scale=2),b,seg=8,rot=(0,0,q.uniform(0,180)))
         else: [tube([(x,y,z(x,y)-.05),(x+.16*cos(a),y+.16*sin(a),z(x,y)+.22),(x+.34*cos(a),y+.34*sin(a),z(x,y)+.3)],[.035,.028,.006],mat(q.choice(['#8a7a4a','#6d6a44','#a08a58']),.95),b,res=1) for a in[k*1.05+x for k in range(6)]]
@@ -866,6 +880,11 @@ OBJETS={'train_locomotive':(locomotive,14500),'train_tender':(tender,5000),'trai
  'train_galerie_1':(lambda:galerie(1),12500),'train_galerie_2':(lambda:galerie(2),12500),'train_wagon_betail':(wagon_betail,10500),'train_rampe_6':(lambda:rampe(120/130,85/130,False),1500),
  'gare_quai':(quai,9000),'gare_tapis':(tapis,5000),'gare_maison':(gare,9000),'gare_annonce':(annonce,2600),
  'desert_avant':(avant,400),'desert_arche':(arche,4200),'desert_eolienne':(eolienne,2600),'desert_carcasse':(carcasse,2600),
+ # vus de loin (ArcTrain::Near) : la même silhouette, bien moins de triangles
+ 'desert_sol_loin':(lambda:desert_sol(loin=True),7200),'train_voie_loin':(voie_loin,400),'train_pont_loin':(pont,520),'desert_poteau_loin':(poteau,130),
+ 'desert_cactus_1_loin':(lambda:cactus(0),900),'desert_cactus_2_loin':(lambda:cactus(1),800),'desert_cactus_3_loin':(lambda:cactus(2),600),'desert_rocher_2_loin':(lambda:rocher(1),160),'desert_rocher_3_loin':(lambda:rocher(2),200),
+ 'desert_butte_1_loin':(lambda:butte(0),1500),'desert_butte_2_loin':(lambda:butte(1),1500),'desert_butte_3_loin':(lambda:butte(2),1400),'desert_mesa_1_loin':(lambda:butte(3),2600),'desert_mesa_2_loin':(lambda:butte(4),2600),'desert_mesa_3_loin':(lambda:butte(5),2600),
+ 'desert_arche_loin':(arche,2800),'desert_eolienne_loin':(eolienne,700),'desert_carcasse_loin':(carcasse,600),
  'desert_virevoltant':(virevoltant,1500),'desert_poteau':(poteau,900),'desert_vautour':(vautour,1800),'faune_vautour':(vautour_vol,2600),'faune_scarabee':(scarabee,700),'faune_lezard':(lezard,700),'desert_crane_vache':(crane_vache,900),'train_volute':(volute,900)}
 def tourne(f):
     """le nez passe de +X à -Y, comme les autres modèles ; le miroir annule celui de l'export, pour que le côté ouvert reste à droite du sens de marche"""
@@ -878,4 +897,4 @@ if __name__=='__main__':
         if len(sys.argv)>1 and n not in sys.argv[1].split(','): continue
         FINI.clear() # les noms d'objets resservent d'un modèle à l'autre
         X.gather=(lambda o,dg,p,sc: (tenues.assemble(X,o,dg,p,sc),[])) if n.startswith(('desert_sol','desert_colline','desert_can','desert_cor','desert_avant','desert_ciel')) else fondre; X.MARBRURE=.12 if n.startswith(('desert_sol','desert_colline','desert_can','desert_cor','desert_avant','desert_ciel')) else 1.; X.TACHE=1.2 if 'butte' in n or n.startswith(('desert_sol','desert_colline','desert_can','desert_cor','desert_avant','desert_ciel')) else 3.
-        e=X.export(n,tourne(f) if n.startswith(('train_rampe','train_galerie','train_wagon','gare_','desert_canyon','desert_corniche','desert_avant','train_pont')) or n in('train_citerne','train_wagon_foin','train_wagon_prison','train_locomotive','train_tender','train_wagon_plat','train_voiture','train_voie','train_panneau_1','train_panneau_2','train_rampe','train_passerelle','desert_sol','train_voiture_fermee') else f,None,bud,'decor'); json.dump(e,open(f'/home/user/art/man_z_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],len(e['objets']),flush=True)
+        e=X.export(n,tourne(f) if n.startswith(('train_rampe','train_galerie','train_wagon','gare_','desert_canyon','desert_corniche','desert_avant','train_pont')) or n in('train_citerne','train_wagon_foin','train_wagon_prison','train_locomotive','train_tender','train_wagon_plat','train_voiture','train_voie','train_voie_loin','train_panneau_1','train_panneau_2','train_rampe','train_passerelle','desert_sol','desert_sol_loin','train_voiture_fermee') else f,None,bud,'decor'); json.dump(e,open(f'/home/user/art/man_z_{n}.json','w')); print('OK',n,e['triangles_affiches'],e['hauteur_totale_m'],len(e['objets']),flush=True)

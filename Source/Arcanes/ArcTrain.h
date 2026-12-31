@@ -104,7 +104,12 @@ private:
 	USceneComponent* Berth(float Y);
 	/** Le paysage : la dalle numéro N remplit l'emplacement Slot avec sa terre, sa voie et son décor. */
 	void LayTile(int64 N, int32 Slot);
-	void PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTransform& At, bool bShadow);
+	/** Place suivante de ce modèle sur la dalle ; At vide : rien ici. bAfar : sa version allégée, si elle existe. */
+	void PutLot(const TCHAR* Model, int32 PerTile, int32 Slot, const FTransform* At, bool bShadow, bool bAfar);
+	struct FLandLot;
+	FLandLot* LotOf(const FString& Model, int32 PerTile, bool bShadow);
+	/** Envoie à Unreal les lots qui ont changé. */
+	void SendLots();
 	/** Matière qui se courbe avec la voie. */
 	UMaterialInstanceDynamic* LandPaint(UObject* Outer);
 	void BuildCars();
@@ -202,9 +207,21 @@ private:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Rim;
 
-	/** Un lot par modèle ; chaque dalle y a ses places réservées, remplies à neuf quand elle arrive devant. */
+	/** Un lot par modèle, et un autre pour sa version vue de loin. */
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Lots;
+
+	/** Les places d'un lot : chaque dalle a les siennes, refaites quand elle arrive devant ou change de finesse. Unreal ne reçoit que celles qui servent. */
+	struct FLandLot
+	{
+		TArray<FTransform> Places;
+		TBitArray<> Taken;
+		bool bDirty = false;
+	};
+	TMap<FName, FLandLot> LotPlaces;
+	TSet<FName> NoLots;               // modèles absents : inutile de les chercher à chaque dalle
+	bool bAfarTile = false;           // la dalle qu'on remplit est vue de loin
+	bool Afar[ArcTrain::MaxSlots] = {};
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> LandPaints;

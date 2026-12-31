@@ -42,6 +42,8 @@ public:
 	bool IsUp(int32 Quarter) const { return Views.IsValidIndex(Quarter) && Views[Quarter].bDone; }
 
 	/** Le héros est-il dans ce bâtiment (sa place dans FMap::Houses) ? Cache-t-il quelqu'un ? Est-il aplati pour cela ? */
+	/** Une autre façade pour ce bâtiment (la tête du sage ouvre la bouche). */
+	void SetFront(int32 House, const TCHAR* Model);
 	bool IsInside(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].bInside; }
 	bool IsCovering(int32 House) const { return Homes.IsValidIndex(House) && Homes[House].Goal > 0.f; }
 	bool IsFlat(int32 House) const { return !Window && IsCovering(House); }

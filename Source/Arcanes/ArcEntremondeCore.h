@@ -12,14 +12,15 @@ namespace ArcEntremonde
 {
 	constexpr float Pi = 3.14159265f;
 
-	/** Les moments, dans l'ordre. Walk, Gather et Table se jouent ; les autres se regardent et se passent. */
-	enum class EStep { Aspire, Waves, Drift, Wake, Walk, Sleep, Dream, Rise, Gather, Table, Lift, Fall, Done };
+	/** Les moments, dans l'ordre. Gather et Table se jouent ; les autres se regardent et se passent.
+	    Il se couche une seule fois : il flotte, ses yeux se ferment, il rêve couché sur le galet, puis il se lève et le joueur commande (Benjamin, 30 décembre : « faut que ça soit uni »). */
+	enum class EStep { Aspire, Waves, Drift, Dream, Rise, Gather, Table, Lift, Fall, Done };
 	inline const char* Name(EStep S)
 	{
-		static const char* const N[] = { "aspire", "spirale", "nuit", "reveil", "marche", "sommeil", "reve", "lever", "recolte", "table", "couleurs", "chute", "fini" };
+		static const char* const N[] = { "aspire", "spirale", "nuit", "reve", "lever", "recolte", "table", "couleurs", "chute", "fini" };
 		return N[int(S)];
 	}
-	inline bool Playable(EStep S) { return S == EStep::Walk || S == EStep::Gather || S == EStep::Table; }
+	inline bool Playable(EStep S) { return S == EStep::Gather || S == EStep::Table; }
 	/** Dans l'entremonde lui-même ; avant, on est encore dans la tour, après, déjà dans le désert. */
 	inline bool Inside(EStep S) { return S > EStep::Aspire && S < EStep::Fall; }
 
@@ -43,18 +44,17 @@ namespace ArcEntremonde
 	/** Durée en secondes ; 0 : le moment finit quand le joueur a fait ce qu'il faut. */
 	inline float Length(EStep S)
 	{
-		static const float L[] = { 6.f, 12.f, 10.f, 6.f, 12.f, 3.f, 17.f, 3.6f, 0.f, 0.f, MusicBoom - LandAt, 8.8f, 0.f };
+		static const float L[] = { 6.f, 12.f, 10.f, 18.4f, 3.6f, 0.f, 0.f, MusicBoom - LandAt, 8.8f, 0.f };
 		return L[int(S)];
 	}
 	/** Où en est « couleurs » à ce moment, pour que le boum tombe pile quand il se pose, quelles que soient les durées. */
 	inline float MusicAt(EStep S, float T) { return std::max(0.f, MusicBoom - LandAt + T - (S == EStep::Fall ? 0.f : Length(EStep::Lift))); }
 	struct FVec { float X = 0, Y = 0, Z = 0; };
-	constexpr float WalkEnough = 900;	// distance parcourue, en cm, qui suffit à finir la première promenade
 	constexpr int PickCount = 5;		// boules à ramasser : autant que la table en accepte
 	constexpr float PickReach = 95;
 	constexpr float IslandR = 560;		// plateau où l'on marche
 	constexpr FVec TablePlace = { 430, 0, 0 };
-	constexpr FVec Spot = { 340, -230, 0 };	// page blanche : où il flotte quand les couleurs arrivent ; tout le décor est posé autour de ce point
+	constexpr FVec Spot = { 340, -230, 0 };	// page blanche : tout le décor est posé autour de ce point. Lui flotte là où il se trouve : rien ne le replace
 
 	// ------------------------------------------------------------------ petits outils
 	inline FVec operator+(FVec A, FVec B) { return { A.X + B.X, A.Y + B.Y, A.Z + B.Z }; }
@@ -98,12 +98,12 @@ namespace ArcEntremonde
 		const float A = 2 * Pi * U, D = TunnelDeep(V), R = 680 + 80 * std::sin(D * 0.22f + A);
 		return TunnelAxis(D) + FVec{ 0, R * std::cos(A), R * std::sin(A) };
 	}
-	/** Au bout, la nuit : une boule d'étoiles qui vient à lui et finit par tout remplir. */
+	/** Au bout, la nuit : une boule d'étoiles qui vient à lui et finit par tout remplir. Elle s'arrête juste devant la caméra : si la caméra y entrait, on reverrait la spirale d'un coup. */
 	constexpr float NightR = 900;
 	inline FVec NightBall(float T)
 	{
 		const float W = Smooth(6.5f, 12, T), K = W * W;
-		return TunnelAxis(Mix(66, 4.8f, K)) + FVec{ 0, 0, TunnelZ };
+		return TunnelAxis(Mix(66, 6.2f, K)) + FVec{ 0, 0, TunnelZ };
 	}
 	constexpr int NightStars = 26;
 	inline FVec NightStar(int I)
@@ -121,9 +121,8 @@ namespace ArcEntremonde
 		return FVec{ std::cos(A) * std::cos(H), std::sin(A) * std::cos(H), std::sin(H) } * 8200;
 	}
 	/** Force de la lumière de la rivière : elle baisse pendant le rêve, pour ne voir que la pâte. */
-	inline float Light(EStep S, float T)
+	inline float Light(EStep S)
 	{
-		if (S == EStep::Sleep) return 1 - 0.55f * Smooth(0.6f, 2.8f, T);
 		return S == EStep::Dream ? 0.45f : 1;
 	}
 
@@ -149,7 +148,7 @@ namespace ArcEntremonde
 		{ "desert_butte_2", 4, 74, 0, 10, 26, true }, { "desert_butte_3", -68, 60, 0, 80, 30, true }, { "desert_butte_2", 66, 58, 0, 120, 30, true }, { "western_chateau_eau", 7.5f, 30, 0.4f, 0, 9, true },
 		{ "desert_rocher_1", -4.6f, 5.2f, 0, 20, 1.8f, true }, { "desert_rocher_2", 6.2f, 4.2f, 0, 60, 1.6f, true }, { "desert_rocher_3", 11.5f, 8, 0, 60, 2.6f, true }, { "desert_cactus_3", 4.2f, 8.6f, 0, 0, 2.6f, true },
 		{ "desert_cactus_1", 14.5f, 19, 0.2f, 50, 4.4f, true }, { "desert_cactus_2", -10.5f, 7, 0, 0, 2.4f, true }, { "desert_crane_vache", -2.7f, 2.7f, 0, 30, 0.8f, true }, { "desert_poteau", -4.6f, 19, 0.1f, 0, 4.6f, true },
-		{ "desert_poteau", 2.2f, 24, 0.2f, 0, 4.8f, true }, { "western_tonneau", 3.4f, 1.9f, 0, 0, 0.9f, true }, { "desert_cactus_1", -20, 22, 0.2f, 90, 4.6f, true }, { "desert_cactus_3", -3.4f, -3.4f, 0, 0, 1.7f, true }, { "desert_rocher_1", 5, -2.6f, 0, 0, 1.3f, true },
+		{ "desert_poteau", 2.2f, 24, 0.2f, 0, 4.8f, true }, { "western_tonneau", 5.2f, 3.4f, 0, 0, 0.9f, true }, { "desert_cactus_1", -20, 22, 0.2f, 90, 4.6f, true }, { "desert_cactus_3", -3.4f, -3.4f, 0, 0, 1.7f, true }, { "desert_rocher_1", 5, -2.6f, 0, 0, 1.3f, true },
 		// des cailloux blancs autour de la place : ils disent où l'on marche
 		{ "desert_rocher_1", -3.8f, -6.6f, 0, 0, 1.1f, false }, { "desert_rocher_3", -4.8f, -2.7f, 0, 47, 0.8f, false }, { "desert_rocher_2", -3.7f, 0.8f, 0, 94, 1.2f, false }, { "desert_rocher_1", -0.8f, 2.7f, 0, 141, 0.7f, false }, { "desert_rocher_3", 1.4f, 3.6f, 0, 188, 1, false },
 		{ "desert_rocher_2", 4.9f, 3.4f, 0, 235, 0.8f, false }, { "desert_rocher_1", 7.5f, 1.1f, 0, 282, 1.2f, false }, { "desert_rocher_2", 9.3f, -2.2f, 0, 329, 0.8f, false }, { "desert_rocher_3", 9, -6.3f, 0, 16, 1.1f, false },
@@ -162,11 +161,11 @@ namespace ArcEntremonde
 		return -3 + 90 * K * (1 + std::sin(Y * 0.00074f + X * 0.00029f));
 	}
 	struct FPropPose { FVec Place; float Pitch = 0, Roll = 0, Wide = 1, High = 1; };
-	/** T : secondes depuis le début de l'envol, négatif avant. Clock : temps du flottement. */
-	inline FPropPose PropPose(int I, float T, float Clock)
+	/** T : secondes depuis le début de l'envol, négatif avant. Clock : temps du flottement. From : d'où part la couleur, sous lui. */
+	inline FPropPose PropPose(int I, float T, float Clock, FVec From = Spot)
 	{
 		const FProp& P = Props[I];
-		const float D = std::hypot(P.Side, P.Ahead), K = T - WaveAt(D);
+		const float D = std::hypot(P.Side, P.Ahead), K = T - WaveAt(std::hypot(P.Side + (Spot.Y - From.Y) / 100, P.Ahead + (Spot.X - From.X) / 100));
 		FPropPose O;
 		O.Place = { Spot.X + P.Ahead * 100, Spot.Y + P.Side * 100, P.Up * 100 };
 		O.Place.Z += PageGround(O.Place.X, O.Place.Y);
@@ -216,8 +215,6 @@ namespace ArcEntremonde
 			P.Off = { -160 + 50 * Sway(T, 12, 1), 60 + 90 * Sway(T, 17), 350 + 35 * Sway(T, 6) };
 			P.Yaw = 170 - 4 * T; P.Pitch = 74 + 6 * Sway(T, 7); P.Roll = 9 * Sway(T, 8.5f);
 			break;
-		case EStep::Wake:  P.Yaw = 180; P.Lying = 1 - Smooth(2.0f, 4.4f, T); break;
-		case EStep::Sleep: P.Yaw = 180; P.Lying = Smooth(0.2f, 2.0f, T); break;
 		case EStep::Dream: P.Yaw = 90; P.Lying = 1; break;
 		case EStep::Rise:  P.Yaw = 180; P.Lying = 1 - Smooth(0.8f, 2.9f, T); break;
 		case EStep::Lift: // il flotte, puis monte quand tout est en couleur
@@ -256,8 +253,6 @@ namespace ArcEntremonde
 	{
 		return { Mix(A.Eye, B.Eye, K), Mix(A.Look, B.Look, K), Mix(A.Roll, B.Roll, K), Mix(A.Fov, B.Fov, K), Mix(A.Blur, B.Blur, K) };
 	}
-	/** Au ras de la rivière, jusqu'à l'horizon. */
-	inline FView LowView() { return { { -760, 0, 310 }, { 300, 0, 235 }, 0, 88, 0 }; }
 	/** Calm : moins de roulis, de zoom et de flou, pour qui a vite mal au coeur. */
 	inline FView View(EStep S, float T, bool Calm)
 	{
@@ -287,8 +282,6 @@ namespace ArcEntremonde
 			V.Look = { 10, 30 * Sway(T, 18), RiverZ };
 			V.Fov = 82; V.Roll = Q * (6 + 3 * Sway(T, 15));
 			break;
-		case EStep::Wake: V = Mix(LowView(), GameView(), Smooth(3.4f, 6, T)); break;
-		case EStep::Sleep: V = Mix(GameView(), FView{ { -200, 0, 480 }, { 75, 0, 20 }, 0, 55, 0 }, Smooth(0.2f, 3, T)); break;
 		case EStep::Dream: V = { { -800, 0, 330 }, { 0, 0, 235 }, 3 * Q * std::sin(T * 0.4f), 56, 0 }; break;
 		case EStep::Rise: V = Mix(FView{ { -560, 90, 190 }, { 0, 10, 150 }, 0, 88, 0 }, GameView(), Smooth(1.2f, 3.6f, T)); break;
 		case EStep::Lift: // elle descend jusqu'à voir l'horizon, puis recule pendant que le monde se construit
@@ -311,14 +304,14 @@ namespace ArcEntremonde
 		return V;
 	}
 
+	/** L'intérieur des paupières ; un moment passé qui finit les yeux fermés se couvre de cette même couleur. */
+	constexpr FRgb LidColor = { 39, 22, 34 };
 	/** Paupières : 0 fermées, 1 ouvertes. */
 	inline float Eyes(EStep S, float T)
 	{
 		if (S == EStep::Drift) return 1 - Smooth(8.8f, 9.9f, T);
-		if (S == EStep::Wake) return T < 1.1f ? 0.4f * std::sin(Sat((T - 0.3f) / 0.8f) * Pi) : Smooth(1.3f, 2.6f, T); // un clignement, puis on ouvre
-		if (S == EStep::Sleep) return 1 - Smooth(1.8f, 2.9f, T);
-		if (S == EStep::Dream) return Smooth(0, 0.9f, T) * (1 - Smooth(16.2f, 17, T));
-		if (S == EStep::Rise) return Smooth(0, 0.9f, T);
+		if (S == EStep::Dream) return Smooth(0.1f, 1.5f, T) * (1 - Smooth(17.4f, 18.3f, T));
+		if (S == EStep::Rise) return Smooth(0.1f, 1.2f, T);
 		return 1;
 	}
 	/** Voile de couleur entre deux lieux : clair, sauf quand la nuit arrive. */
@@ -333,6 +326,31 @@ namespace ArcEntremonde
 		if (S == EStep::Fall) return { Paper, 1 - Smooth(0.1f, 1.3f, T) };
 		return { Paper, 0 };
 	}
+
+	/** Le lever et l'arrivée, quand on les passe, se finissent en accéléré ; les autres moments se couvrent d'abord d'un voile. */
+	inline bool Rushed(EStep S) { return S == EStep::Rise || S == EStep::Fall; }
+	/** Le voile à l'écran : celui du moment, mais il ne s'ouvre et ne change de couleur jamais d'un coup, même après une image très longue ou un moment passé. Couleur de 0 à 255. */
+	struct FCover
+	{
+		float R = 0, G = 0, B = 0, A = 0;
+		void Move(EStep S, float T, float Dt, bool bSkip)
+		{
+			Dt = std::min(Dt, 1 / 30.f);
+			const bool bClose = bSkip && !Rushed(S);
+			FVeil V = Veil(S, bClose ? Length(S) : T);
+			if (bClose && V.A < 0.5f) V.C = LidColor; // ce moment finit les yeux fermés
+			if (bClose || V.A > 0)
+			{
+				const float K = A <= 0.01f ? 1 : std::min(1.f, Dt * 14);
+				R = Mix(R, V.C.R, K); G = Mix(G, V.C.G, K); B = Mix(B, V.C.B, K);
+			}
+			bReady = std::abs(R - V.C.R) + std::abs(G - V.C.G) + std::abs(B - V.C.B) < 6;
+			A = bClose ? std::min(1.f, A + Dt / 0.4f) : std::max(V.A, A - Dt * 2);
+		}
+		/** Tout est couvert, de la bonne couleur : on peut passer à la suite. */
+		bool Full() const { return A >= 1 && bReady; }
+		bool bReady = false;
+	};
 
 	// ------------------------------------------------------------------ le dispositif dans le ciel
 	/** Il n'est montré que d'en dessous : un bord rond, des cercles qui s'enfoncent, des nuages devant. Jamais son dehors. */
@@ -375,9 +393,10 @@ namespace ArcEntremonde
 			return { { H.X - 30 + Out * std::sin(A), H.Y + Out * std::cos(A), H.Z + 40 + 130.f * ((I * 7) % 16) / 16 + 90 * K * K }, { R, R, R } };
 		}
 		static const float N[10][3] = { { -13, -7, 8 }, { -4, -10, 9 }, { 6, -9, 9.5f }, { 14, -5, 8 }, { -15, 3, 6 }, { 16, 4, 6.5f }, { -22, -6, 6 }, { 23, -7, 7 }, { 9, 1, 4.6f }, { -10, 0, 4.4f } };
+		const float Gone = std::max(0.f, T - 6.4f); // ils montent avec le pot : à la fin, plus rien n'est à l'image quand tout s'efface
 		const int J = I - Wraps; const float Q = S == EStep::Fall ? Smooth(LandAt, LandAt + 2, T) * N[J][2] * 100 : 0;
 		if (Q < 1) return {};
-		return { { 6000, 300 + N[J][0] * 100 + 35 * T, 4500 + N[J][1] * 100 + 30 * Sway(T, 6, float(J)) }, { Q, Q, Q * 0.66f } };
+		return { { 6000, 300 + N[J][0] * 100 + 35 * T, 4500 + N[J][1] * 100 + 30 * Sway(T, 6, float(J)) + 350 * Gone * Gone }, { Q, Q, Q * 0.66f } };
 	}
 
 	// ------------------------------------------------------------------ boules de pâte
@@ -423,7 +442,7 @@ namespace ArcEntremonde
 	}
 
 	constexpr int Dreams = 48;
-	constexpr float DreamAt[] = { 0.4f, 3.2f, 6.6f, 9.8f, 13.4f }; // vase, brisé, ramassé, pont, arme
+	constexpr float DreamAt[] = { 1.8f, 4.6f, 8, 11.2f, 14.8f }; // vase, brisé, ramassé, pont, arme
 	/** Place d'une boule dans une figure : Y à droite, Z en haut, X un peu devant le héros endormi. */
 	inline FBall Figure(int Fig, int I)
 	{
@@ -486,7 +505,7 @@ namespace ArcEntremonde
 			if (T > DreamAt[1] - 1.2f && T < DreamAt[2] - 0.2f) return ELine::Break;
 			if (T >= DreamAt[2] && T < DreamAt[3] - 0.2f) return ELine::PickUp;
 			if (T >= DreamAt[3] && T < DreamAt[4] - 0.2f) return ELine::Bridge;
-			if (T >= DreamAt[4] && T < 16.6f) return ELine::Weapon;
+			if (T >= DreamAt[4] && T < 17.6f) return ELine::Weapon;
 		}
 		if (S == EStep::Gather) return ELine::Pick;
 		if (S == EStep::Table) return ELine::GoTable;

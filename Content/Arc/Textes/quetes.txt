@@ -22,6 +22,8 @@
 #   déjà vaincus : perdue             ses ennemis battus avant : perdue (rien), comptée (ça compte), reviennent.
 #   rendre à : mineur                 celui qu'on revoit à la fin. Sans cette ligne : celui qui la donne. « personne » : finie tout de suite.
 #   récompense : 20 pièces, 1 niveau, 1 sort      « sort » : un sort de sa classe revient au héros
+#   secrète : oui                    ni « ! », ni « ? », ni flèche : seulement les indices, dans le carnet.
+#   indice : signal, texte            une énigme écrite dans le carnet sous l'étape, tant que ce signal n'est pas arrivé.
 #   note : pour Claude                le jeu ne la lit pas.
 #
 # Puis ce qu'on y dit, une ligne par bulle :
@@ -120,3 +122,34 @@ Mes bagages ! Et mon chapeau de rechange !
 Attends, bouge pas. On prend une photo.
 > ensuite
 La photo est floue. On la garde pareil.
+
+
+# ESSAI : la quête du sage caché. Ses autres phrases sont dans dialogues.txt, [sage_desert] et [sage].
+[sage] La tête de pierre
+donnée par : sage
+secrète : oui
+étape : Rendre à la tête ce qu'elle a perdu
+- signal : sage_ouvert
+indice : sage_oreille_pose, « Va où personne ne parle. C'est là qu'on écoute le mieux. »
+indice : sage_oeil_pose, « Cherche ce qui voit loin parce que ça a les pieds hauts. »
+indice : sage_bouche_pose, « Celui qui a la plus grande bouche du désert ne mange plus depuis longtemps. »
+étape : Entrer par la bouche
+- signal : sage_dedans
+étape : Montrer au sage quelque chose que tu as inventé
+- signal : sage_offert
+récompense : 1 sort
+
+> proposer
+Ah, moi, j'habite là.
+Je sais. La porte est fermée. C'est parce qu'elle n'a pas de bouche.
+Il lui manque aussi une oreille et un œil. Les morceaux sont en ville, cassés en deux.
+Tu les recolles sur ton tapis, et chacun a son socle. Moi, je garde la maison. De dehors.
+> rappel
+Écoute, regarde, parle. Dans l'ordre que tu veux.
+Moi, je fais ma part. Je ne bouge pas.
+> fini
+Tout ce que tu as posé, quelqu'un d'autre l'avait imaginé.
+Celui-là, il est à toi.
+Tiens. Tu avais oublié quelque chose, et moi, je me souviens de tout. Sauf de ce que je disais.
+> ensuite
+Le foin est à toi. La sagesse aussi, mais elle pique plus.

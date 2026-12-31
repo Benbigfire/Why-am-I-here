@@ -17,6 +17,7 @@
 #   .\Outils\essai_ath.ps1 -Classes quetes           les quetes et le sac : ramasser, vagues, trop tard, journal, reprise de la partie
 #   .\Outils\essai_ath.ps1 -Classes table            fabriquer et payer une arme, les treize formes en main, refondre, premiere arme, sauvegarde, reprise
 #   .\Outils\essai_ath.ps1 -Classes telephone        le telephone du sage : ouvrir, defiler, aimer, ranger, suivre une piste et creuser au X, reprise de la partie
+#   .\Outils\essai_ath.ps1 -Classes sage             la quete du sage cache : rencontre, moities, tapis, socles, tete qui s'ouvre, antre, reprise
 #   -Ensemble 2 : deux parties a la fois
 #   .\Outils\essai_ath.ps1 -Coop                      deux joueurs sur cette machine (pause partagee)
 param([string[]]$Classes = @('archer'), [switch]$Coop, [int]$Ensemble = 1, [int]$L = 1920, [int]$H = 1080, [int]$Fps = 60)

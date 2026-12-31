@@ -10,7 +10,7 @@ Ces deux outils lisent ces mêmes fichiers.
     python3 ../../Art/source/styliser.py neutre entre_ile entre_trou entre_pot nuage desert_ western_
     python3 image.py image.png nuit 6.2 1600 24   # fichier, moment, secondes, largeur, qualité
 
-Moments : aspire, spirale, nuit, reveil, marche, sommeil, reve, lever, recolte, table, couleurs, chute (la chute se joue dans le vrai désert : seuls le héros, les nuages et le pot sont dessinés).
+Moments : aspire, spirale, nuit, reve, lever, recolte, table, couleurs, chute (la chute se joue dans le vrai désert : seuls le héros, les nuages et le pot sont dessinés).
 
 Dans Unreal, après l'import (`Art/importer_unreal.py` puis `Art/importer_bd.py`, avec `ARC_SEUL=entre_pot,neutre,entre_ile,entre_trou` ; les quatre matières se créent toutes seules) :
 menu Debug, « L'entremonde », ou `Outils/essai_ath.ps1 -Classes entremonde`.

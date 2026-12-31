@@ -123,6 +123,8 @@ int main(int C, char** V)
 			const FPt In{ M.Vault.P.X + 230, M.Vault.P.Y };
 			Check(!M.Free(In.X, In.Y, 10), s, "la chambre forte fermee laisse passer");
 			M.Unseal(); Check(M.Free(In.X, In.Y, 60) && M.Free(M.Vault.P.X, M.Vault.P.Y, 78), s, "on n'entre pas dans la chambre forte ouverte");
+			for (float D = -440; D <= 440; D += 20) Check(!M.Free(M.Vault.P.X + 440, M.Vault.P.Y + D, 20), s, "un recoin a cote ou derriere les petits coffres");
+			for (const FWall& W : M.Inner) if (std::fabs(W.A.X - M.Vault.P.X - 460) < 1 && W.A.X == W.B.X) Check(W.H < ShotH, s, "le mur des petits coffres se grimpe");
 			for (const FPt& P : M.Safes)
 			{
 				Check(M.Free(P.X - 160, P.Y, 45), s, "petit coffre inaccessible");

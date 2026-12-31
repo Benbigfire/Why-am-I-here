@@ -406,3 +406,28 @@ Et un cheval.
 
 > murmure tombe
 Snif. Papi.
+
+
+# ----- LE SAGE CACHÉ (la quête : [sage] dans quetes.txt) -----
+
+[sage_desert] ???
+
+> rencontre
+Tu m'as vu. D'habitude, les gens passent tout droit.
+Ils cherchent quelque chose. Moi, j'ai arrêté de chercher, et c'est là que j'ai tout trouvé. Sauf mes clés.
+Si tu passes par le ravin, il y a une tête qui te regarde. Viens. Je serai rentré avant toi.
+
+> toujours
+Je pars bientôt. Mes racines ne sont pas encore au courant.
+
+
+[sage] Le sage
+
+> toujours
+Le vent sait où il va. Il ne demande jamais son chemin, et il arrive toujours en retard.
+
+> toujours
+Une porte, c'est un mur qui a changé d'avis.
+
+> toujours
+J'ai déjà été pressé, une fois. Un mardi.

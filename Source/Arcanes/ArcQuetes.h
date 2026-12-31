@@ -83,6 +83,7 @@ public:
 
 	// ----- Ce que le reste du jeu lui dit -----
 	void Signal(FName What);
+	bool HasSignal(FName What) const { return Signals.Contains(What); }
 	/** Cet objet vient d'être fabriqué. */
 	void Made(FName Form);
 	void CampCleared(const FString& Camp);

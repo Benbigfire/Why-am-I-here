@@ -439,6 +439,31 @@ namespace ArcVille
 		}
 	}
 
+	/** La quête du sage caché : la rencontre, la tête de pierre, les trois socles et les six moitiés (ArcSageQueteCore.h). Numéro 60 du ravin : la bouche. */
+	inline void Hidden(FPlanner& P)
+	{
+		ArcMap::FSage S{};
+		const auto Put = [&](EQuarter Q, float X, float Y) { P.Begin(Q); return FPt{ X + P.Ox, Y + P.Oy }; };
+		S.Meet = Put(Desert, 1000, -2950); P.Errant(ArcSageQuete::InDesert, 1000, -2950); // à 12 m des squelettes de l'éolienne, entre deux cactus
+		P.Solid("desert_cactus_1", 1130, -3190, 40, 55, 340); P.Solid("desert_cactus_2", 1170, -2720, 200, 55, 400, 0.9f);
+		// chaque socle a son lieu juste devant : secret, la carte n'en dit rien avant qu'on y soit
+		const auto Stand = [&](int k, EQuarter Q, float X, float Y, const char* Id, const char* Name)
+		{
+			S.Stands[k] = Put(Q, X, Y); P.Post(X, Y, ArcSageQuete::StandR, 105); P.Lieu(Id, Name, X - 280, Y); P.Secret(Id);
+		};
+		Stand(0, Church, 1740, 2440, "sage_socle_oreille", "Un socle, au cimetière"); Stand(1, Stables, 2500, -1300, "sage_socle_oeil", "Un socle, près de l'écurie"); Stand(2, Desert, -1700, 300, "sage_socle_bouche", "Un socle, sous la carcasse");
+		const auto Half = [&](int k, int i, EQuarter Q, float X, float Y, const char* Id) { S.Halves[k][i] = Put(Q, X, Y); P.Lieu(Id, "Un morceau de pierre", X, Y); };
+		Half(0, 0, Church, 2000, -300, "sage_morceau_1"); Half(0, 1, Church, 2100, -2400, "sage_morceau_2");
+		Half(1, 0, Stables, 2540, 1130, "sage_morceau_3"); Half(1, 1, LowStreet, 3100, -900, "sage_morceau_4");
+		Half(2, 0, Desert, 2700, -1500, "sage_morceau_5"); Half(2, 1, Ravine, -800, 1900, "sage_morceau_6");
+		// sa maison : la bouche reste murée tant que les trois morceaux ne sont pas posés
+		P.Begin(Ravine);
+		S.House = P.House("sage_tete", Skull, 1420, 2700, 180, 60, ArcSageQuete::Lay);
+		P.Secret("sage_tete"); P.Icone("sage_tete", "sage"); P.Lieu("sage_seuil", "La tête de pierre", 1000, 2700);
+		S.Home = Put(Ravine, 1130, 2990); P.Errant(ArcSageQuete::AtHome, 1130, 2990);
+		P.M.Sages.push_back(S);
+	}
+
 	/** Remplir : ce qui traîne contre les bâtiments, puis dans les vides, jamais dans la rue ni en travers d'une porte. */
 	inline void Fill(FPlanner& P)
 	{
@@ -452,7 +477,7 @@ namespace ArcVille
 		for (size_t h = 0; h < P.M.Houses.size(); ++h)
 		{
 			const FHouse H = P.M.Houses[h];
-			if (!std::strcmp(H.Front, Of[Cave].Front)) continue; // rien contre la roche : elle déborde
+			if (!std::strcmp(H.Front, Of[Cave].Front) || !std::strcmp(H.Front, Of[Skull].Front)) continue; // rien contre la roche : elle déborde
 			P.Q = H.Quarter; P.Ox = P.Oy = 0;
 			for (int k = 0; k < 9; ++k)
 			{
@@ -510,7 +535,7 @@ namespace ArcVille
 	{
 		auto Always = [&](const char* Name, float X, float Y, float Z, float Yaw, float Big, float High) { P.M.Items.push_back({ Name, X, Y, Z, Yaw, Big, Big, High, ETint::Blanc, ArcMap::Always }); };
 		Always("western_desert", 0, 0, -400, 90, 1.6f, 0.3f);
-		Always("desert_ciel", 0, 0, -2500, 90, 2.f, 1.6f); // plus loin que le coin le plus éloigné
+		Always("desert_ciel", 0, 0, ArcMap::SkyFoot, 90, ArcMap::SkyWide, ArcMap::SkyTall); // plus loin que le coin le plus éloigné
 		static const char* const Buttes[] = { "desert_butte_1", "desert_butte_2", "desert_butte_3" };
 		for (int k = 0; k < 7; ++k)
 		{
@@ -543,7 +568,7 @@ namespace ArcVille
 		P.Quarter(Heights, 2, 1, { 11200, 9200 }, 0);
 		P.Stream({ { 18300, 11900 }, { 16400, 12300 }, { 15200, 13500 }, { 13700, 13700 }, { 12500, 14600 }, { 11100, 14400 }, { 9900, 15400 }, { 9100, 15300 }, { 8500, 16500 }, { 8800, 18300 } }, 210);
 		Roads(P); Trails(P); Hills(P);
-		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); DigSite(P); HighLands(P); Creek(P); Farm(P); Rim(P); P.S += 5; Fill(P); // un tirage où rien ne coince (Outils/ApercuOuest, VerifPate)
+		Square(P); Barns(P); Hallows(P); Homes(P); Low(P); Sheds(P); Wild(P); Wagons(P); Canyon(P); DigSite(P); HighLands(P); Creek(P); Farm(P); Hidden(P); Rim(P); P.S += 5; Fill(P); // un tirage où rien ne coince (Outils/ApercuOuest, VerifPate)
 		Land(P);
 		// les caves des trois grands bâtiments : dans les coins vides de la carte, où l'on ne va que par leur trappe
 		P.Under("cave_saloon", "La cave du saloon", "saloon", 50, 548, 660, -16300, -16300, ArcInterieurs::SaloonCellar);

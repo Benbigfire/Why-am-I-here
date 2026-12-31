@@ -686,11 +686,7 @@ void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 {
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
 	FloorFade = 0.f; // les voiles et les paupières font déjà le passage : pas de noir en plus quand il arrive au désert
-	if (const ArcEntremonde::FVeil V = E.GetVeil(); V.A > 0.f)
-	{
-		FLinearColor C(FColor(V.C.R, V.C.G, V.C.B)); C.A = V.A;
-		DrawRect(C, 0, 0, W, H);
-	}
+	if (const FLinearColor Veil = E.GetVeil(); Veil.A > 0.f) DrawRect(Veil, 0, 0, W, H);
 	const bool bPage = ArcEntremonde::World(E.GetStep()) == ArcEntremonde::EWorld::Page; // sur le blanc, de l'encre
 	const FLinearColor Ink = bPage ? FLinearColor(0.03f, 0.02f, 0.05f) : Parchment;
 
@@ -698,7 +694,8 @@ void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 	if (const float Open = E.GetEyes(); Open < 0.995f)
 	{
 		constexpr int32 Strips = 64;
-		const FLinearColor Lid(0.02f, 0.008f, 0.016f, 1.f), Gone(0.02f, 0.008f, 0.016f, 0.f);
+		constexpr ArcEntremonde::FRgb Inside = ArcEntremonde::LidColor;
+		const FLinearColor Lid(FColor(Inside.R, Inside.G, Inside.B)), Gone = Lid.CopyWithNewOpacity(0.f);
 		const float Soft = 56.f * U * FMath::Min(1.f, Open * 6.f); // fermées, plus aucun jour entre les deux
 		const float Wide = 1.5f + FMath::Square(FMath::Square(Open)); // grandes ouvertes, même les coins sont dégagés : rien ne saute à la fin
 		const auto Half = [&](int32 I) { const float X = 2.f * I / Strips - 1.f; return Open * Wide * FMath::Sqrt(1.25f - X * X) * H * 0.5f; };
@@ -729,7 +726,7 @@ void AArcHUD::DrawEntremonde(const AArcEntremonde& E)
 	if (!Line.IsEmpty()) Say(Line, W * 0.5f, H - 120.f * U, 40.f * U, Ink, 0.5f, !bPage, W - 80.f * U);
 	if (AArcEntremonde::IsWatching(GetWorld()) && E.GetTime() > 1.f)
 	{
-		FLinearColor C = Ink; C.A = 0.6f;
+		FLinearColor C = Ink; C.A = 0.6f * ArcEntremonde::Smooth(1.f, 1.6f, E.GetTime()) * (1.f - E.GetVeil().A) * E.GetEyes(); // il s'efface avec l'image
 		Txt(TEXT("Espace / Échap / ") + ArcPad::Word(ArcPad::IsLastPlayStation(), TEXT("A")) + TEXT(" : passer"), W - 160 * U, H - 40 * U, C, SmallPx, 0.9f * U, true);
 	}
 }

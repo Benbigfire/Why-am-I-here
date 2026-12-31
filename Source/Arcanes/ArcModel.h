@@ -59,6 +59,10 @@ public:
 	/** Tourne ou déplace un morceau autour de son articulation, dans le repère du personnage (+X avant). */
 	void Pose(const TCHAR* Name, const FRotator& Rot, const FVector& Offset = FVector::ZeroVector, const FVector& Scale = FVector::OneVector);
 
+	/** La même chose dans le repère du maillage importé (+Y avant, +X à gauche), pour une animation calculée sur le modèle lui-même. */
+	void PoseMesh(const TCHAR* Name, const FQuat& Rot, const FVector& Offset = FVector::ZeroVector, const FVector& Scale = FVector::OneVector);
+	void SetFace(EArcFace F);
+
 	/** Matière commune à tout le corps, et matière de l'arme (teinte de l'élément). */
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> BodyMID;
@@ -67,7 +71,6 @@ public:
 	TObjectPtr<UMaterialInstanceDynamic> WeaponMID;
 
 private:
-	void SetFace(EArcFace F);
 	void PoseHero(float Dt);
 
 	UPROPERTY()

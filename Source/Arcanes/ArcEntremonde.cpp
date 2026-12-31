@@ -13,6 +13,7 @@
 #include "ArcTypes.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -120,6 +121,7 @@ AArcEntremonde* AArcEntremonde::Begin(AArcHero* InHero, EStep From)
 	}
 	if (const AArcGameState* G = W->GetGameState<AArcGameState>()) E->StartFloor = G->Floor;
 	E->Go(From);
+	E->Cover.Move(E->Step, 0.f, 0.f, false); // reprise au milieu : couvert dès la première image
 	return E;
 }
 
@@ -145,6 +147,8 @@ void AArcEntremonde::Go(EStep Next)
 	if (!GM || !Hero) { Finish(); return; }
 	Step = Next;
 	Time = 0.f;
+	bSkipping = false;
+	Fresh = World(Next) == EWorld::Page && Next != EStep::Rise ? 0 : 3;
 	StartYaw = float(Hero->GetActorRotation().Yaw);
 	if (Next == EStep::Waves)
 	{
@@ -158,7 +162,7 @@ void AArcEntremonde::Go(EStep Next)
 		GM->LeaveEntremonde();
 		if (!AArcArena::IsOuest()) { Finish(); return; }
 	}
-	const bool bFeet = Next == EStep::Aspire || Next == EStep::Waves || Next == EStep::Sleep || Next == EStep::Lift || Next == EStep::Fall;
+	const bool bFeet = Next == EStep::Aspire || Next == EStep::Waves || Next == EStep::Lift || Next == EStep::Fall;
 	if (bFeet)
 	{
 		const FVector At = Hero->GetActorLocation();
@@ -169,20 +173,18 @@ void AArcEntremonde::Go(EStep Next)
 	if (Playable(Next))
 	{
 		Hero->SetActorRotation(FRotator(0.f, Hero->GetActorRotation().Yaw, 0.f));
-		Last = Hero->GetActorLocation();
-		Walked = 0.f;
 	}
-	if (Next == EStep::Lift) LiftFrom = Base;
+	if (Next == EStep::Lift) PagePaint->SetVectorParameterValue(TEXT("Centre"), FLinearColor(float(Base.X), float(Base.Y), 0.f)); // la couleur part de sous lui
 	DrawWorld();
-	if (Next == EStep::Gather) PlaceClay();
+	if (Next == EStep::Rise || (Next == EStep::Gather && Picks.IsEmpty())) PlaceClay(); // les boules sont déjà là quand il ouvre les yeux
 	if (Next == EStep::Table) PlaceTable();
 
 	switch (Next)
 	{
 	case EStep::Aspire: if (!ArcSound::Cue2D(this, TEXT("entre_aspire"))) ArcSound::Play2D(this, EArcSfx::Wind, 1.f, 0.7f); break;
 	case EStep::Waves: if (!ArcSound::Cue2D(this, TEXT("entre_vague"))) ArcSound::Play2D(this, EArcSfx::Whoosh, 0.9f, 0.45f); break;
-	case EStep::Wake: case EStep::Rise: if (!ArcSound::Cue2D(this, TEXT("entre_reveil"))) ArcSound::Play2D(this, EArcSfx::Drip, 0.7f); break;
-	case EStep::Sleep: ArcSound::Cue2D(this, TEXT("entre_souffle")); break;
+	case EStep::Rise: if (!ArcSound::Cue2D(this, TEXT("entre_reveil"))) ArcSound::Play2D(this, EArcSfx::Drip, 0.7f); break;
+	case EStep::Dream: ArcSound::Cue2D(this, TEXT("entre_souffle")); break;
 	default: break;
 	}
 }
@@ -191,7 +193,8 @@ void AArcEntremonde::Skip()
 {
 	using namespace ArcEntreLook;
 	if (Playable(Step) || bOver) return;
-	Time = FMath::Max(Time, Length(Step) - 0.02f); // l'image suivante finit ce moment
+	// jamais d'un coup : le lever et l'arrivée se finissent en accéléré ; les autres se couvrent d'abord d'un voile
+	bSkipping = true;
 }
 
 void AArcEntremonde::Finish()
@@ -228,7 +231,13 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 	if (const AArcGameState* G = GetWorld()->GetGameState<AArcGameState>(); Step == EStep::Aspire && G && G->Floor != StartFloor) { Finish(); return; }
 
 	const float Before = Time;
-	Time += DeltaSeconds;
+	// un changement de lieu coûte une image très longue : ce temps-là ne compte pas, sinon le voile s'ouvrirait d'un coup
+	const bool bFresh = Fresh > 0;
+	if (bFresh) --Fresh;
+	const bool bRush = bSkipping && Rushed(Step);
+	Time += bFresh ? FMath::Min(DeltaSeconds, 1.f / 30.f) : DeltaSeconds * (bRush ? 4.f : 1.f);
+	Cover.Move(Step, Time, DeltaSeconds, bSkipping);
+	if (bSkipping && !bRush && Cover.Full()) Time = FMath::Max(Time, Length(Step) - 0.001f);
 	Clock += DeltaSeconds;
 	auto Passed = [&](float At) { return Before < At && Time >= At; };
 
@@ -253,13 +262,8 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 
 	// ----- Ce que fait le joueur -----
 	bool bNext = Length(Step) > 0.f && Time >= Length(Step);
-	if (Step == EStep::Walk)
-	{
-		Walked += FVector::Dist2D(Last, Hero->GetActorLocation());
-		Last = Hero->GetActorLocation();
-		bNext |= Walked > WalkEnough && Time > 3.f;
-	}
-	if (Step == EStep::Gather) { Picked = TakeClay(DeltaSeconds); bNext = Picked >= PickCount; }
+	if (Step == EStep::Gather) { Picked = TakeClay(DeltaSeconds); bNext = Picked >= PickCount && !Picks.ContainsByPredicate([](const TObjectPtr<UStaticMeshComponent>& P) { return P && P->IsVisible(); }); } // la dernière finit d'arriver dans sa main
+	if (Step == EStep::Table && !bArmed) GrowTable();
 	if (Step == EStep::Table && !bArmed && MakeWeapon(DeltaSeconds)) { bArmed = true; Time = 0.f; ArcSound::Play2D(this, EArcSfx::Anvil, 0.9f); }
 	if (Step == EStep::Table) bNext = bArmed && Time > 1.6f; // le temps de la voir dans sa main
 
@@ -276,6 +280,15 @@ void AArcEntremonde::Tick(float DeltaSeconds)
 		MoveHero(0.f);
 		MoveCamera(0.f);
 		Draw(0.f);
+		Cover.Move(Step, Time, 0.f, false);
+		// un autre lieu : la caméra y est dès cette image, et l'image d'avant ne laisse aucune trace. (Unreal a déjà placé la caméra avant nous : sans cela, une image montrerait
+		// le nouveau décor vu de l'ancien endroit.)
+		const bool bCut = Step == EStep::Waves || Step == EStep::Drift || Step == EStep::Dream || Step == EStep::Rise || Step == EStep::Fall;
+		if (const APlayerController* PC = Cast<APlayerController>(Hero->GetController()); bCut && PC && PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->UpdateCamera(0.f);
+			PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+		}
 	}
 }
 
@@ -287,13 +300,11 @@ void AArcEntremonde::MoveHero(float DeltaSeconds)
 	const float Half = Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	FRotator Turn(P.Pitch, P.Yaw, P.Roll);
 	// il finit de se tourner, au lieu de sauter d'une direction à l'autre
-	if (Step == EStep::Sleep) Turn.Yaw = FMath::FixedTurn(float(Hero->GetActorRotation().Yaw), P.Yaw, 260.f * DeltaSeconds);
 	if (Step == EStep::Aspire) Turn.Yaw += StartYaw;
 	if (Step == EStep::Lift)
 	{
-		// il glisse vers sa place, à côté de la table, et se tourne vers nous
+		// il flotte là où il est, et se tourne vers nous
 		Turn.Yaw = FMath::FixedTurn(float(Hero->GetActorRotation().Yaw), P.Yaw, 90.f * DeltaSeconds);
-		Base = FMath::Lerp(LiftFrom, Vec(Spot), Smooth(0.f, 3.4f, Time));
 	}
 	Hero->SetActorLocationAndRotation(Base + Vec(P.Off) + FVector(0, 0, Half + 2.f), Turn, false, nullptr, ETeleportType::TeleportPhysics);
 }
@@ -328,7 +339,12 @@ void AArcEntremonde::MoveCamera(float DeltaSeconds)
 	Lens->PostProcessSettings.MotionBlurMax = 6.f;
 	Lens->PostProcessSettings.bOverride_MotionBlurTargetFPS = true;
 	Lens->PostProcessSettings.MotionBlurTargetFPS = 30;
-	if (APlayerController* PC = Cast<APlayerController>(Hero->GetController())) if (PC->GetViewTarget() != Cam.Get()) PC->SetViewTarget(Cam.Get());
+	if (APlayerController* PC = Cast<APlayerController>(Hero->GetController())) if (PC->GetViewTarget() != Cam.Get())
+	{
+		// en haut de la tour, elle quitte la vue de jeu en glissant ; ailleurs, un voile couvre déjà l'image
+		if (Step == EStep::Aspire) PC->SetViewTargetWithBlend(Cam.Get(), 1.2f, VTBlend_Cubic);
+		else PC->SetViewTarget(Cam.Get());
+	}
 }
 
 UStaticMeshComponent* AArcEntremonde::AddModel(const TCHAR* Model, const TCHAR* Fallback, const FVector& At, const FVector& Scale, const FVector& FallbackScale, const FLinearColor& Color)
@@ -498,7 +514,7 @@ void AArcEntremonde::BuildWorld()
 		Arc::SetColor(MID, FLinearColor::White, 0.f);
 		Dome = AddSheet(144, 11, [](float U, float V)
 		{
-			constexpr float Rim = 17800.f * 1.3f, Top = 12000.f * 1.3f - 2500.f;
+			constexpr float Rim = 17800.f * ArcMap::SkyWide, Top = 12000.f * ArcMap::SkyTall + ArcMap::SkyFoot; // l'anneau, tel que la ville le pose
 			const float A = -2 * Pi * U, K = V * 11 - 1; // vu d'en dessous ; la première rangée descend un peu derrière l'anneau
 			const float R = K < 0 ? Rim * (1 - 0.004f * K) : Rim * FMath::Cos(K / 10 * Pi / 2), Z = K < 0 ? Top + 500 * K : Top + 9000 * FMath::Sin(K / 10 * Pi / 2);
 			return FVector(R * FMath::Cos(A), R * FMath::Sin(A), Z);
@@ -530,7 +546,7 @@ void AArcEntremonde::DrawWorld()
 	if (Now == EWorld::River)
 	{
 		RiverPaint->SetScalarParameterValue(TEXT("Temps"), Clock);
-		RiverPaint->SetScalarParameterValue(TEXT("Force"), Force * Light(Step, Time));
+		RiverPaint->SetScalarParameterValue(TEXT("Force"), Force * Light(Step));
 		SkyPaint->SetVectorParameterValue(TEXT("Couleur"), Tone({ 21, 18, 60 }));
 		SkyPaint->SetScalarParameterValue(TEXT("Part"), 0.f);
 		SkyPaint->SetScalarParameterValue(TEXT("Force"), Force);
@@ -545,7 +561,7 @@ void AArcEntremonde::DrawWorld()
 	}
 	for (int32 i = 0; i < PropMesh.Num(); ++i)
 	{
-		const FPropPose P = Now == EWorld::Page ? PropPose(i, Step == EStep::Lift ? Time : -100.f, Clock) : FPropPose();
+		const FPropPose P = Now == EWorld::Page ? PropPose(i, Step == EStep::Lift ? Time : -100.f, Clock, Step == EStep::Lift ? FVec{ float(Base.X), float(Base.Y), 0.f } : Spot) : FPropPose();
 		const bool bShown = Now == EWorld::Page && P.High > 0.01f;
 		Show(PropMesh[i], bShown);
 		if (!bShown) continue;

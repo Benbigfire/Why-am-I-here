@@ -222,7 +222,7 @@ if scene == 'suite_reve':
     tour([(.01, .02), (2.6, .02), (3.5, -.08), (3.9, -.5), (3.7, -1.1)], mat('#4a3aa8', .8, .15), sub=1)
     O = heros((-.75, -.6, .42), (-90, 0, 90), 'content'); O['racine'].rotation_euler = (Matrix.Rotation(math.radians(74), 3, 'Z') @ Matrix.Rotation(math.radians(-88), 3, 'X')).to_euler()
     import json, subprocess   # l'arme du rêve : les boules mêmes du jeu
-    for X, Y, Z, rr, *rgb in json.loads(subprocess.run(['/tmp/verif_entremonde', 'json', 'reve', '16'], capture_output=True, text=True).stdout)['boules']: boule((Y / 72 + .3, X / 100 + 1.6, Z / 72 - .1), rr / 72, mat('#%02x%02x%02x' % tuple(int(c) for c in rgb), .6, .3), seg=24)
+    for X, Y, Z, rr, *rgb in json.loads(subprocess.run(['/tmp/verif_entremonde', 'json', 'reve', '17.2'], capture_output=True, text=True).stdout)['boules']: boule((Y / 72 + .3, X / 100 + 1.6, Z / 72 - .1), rr / 72, mat('#%02x%02x%02x' % tuple(int(c) for c in rgb), .6, .3), seg=24)
     for i in range(70): boule((g.uniform(-55, 55), 75, g.uniform(8, 42)), g.uniform(.1, .32), mat('#fff6dc', .5, 1.), seg=12)
     camera((0, -7.6, 2.3), (0, 3, 2.35), 32); lampe((-5, -8, 8), (0, 0, .5), 800, 3, '#ffe9d0'); lampe((0, 0, 0), (.3, .8, -1), 1.1, .1, '#aeb6ff', 'SUN')
 if scene.startswith('fin'):

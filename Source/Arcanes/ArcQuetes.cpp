@@ -643,9 +643,10 @@ FString UArcQuetes::NameOf(FName Who) const
 
 UArcQuetes::EMark UArcQuetes::MarkOf(FName Who) const
 {
-	if (CueFor(Who, true).Quest) return EMark::Waits;
+	const ArcQuete::FCue Urgent = CueFor(Who, true);
+	if (Urgent.Quest) return Urgent.Quest->bSecret ? EMark::None : EMark::Waits;
 	const ArcQuete::FCue Cue = CueFor(Who, false);
-	return Cue.Quest && Cue.Moment == ArcQuete::EMoment::Proposer ? EMark::Offers : EMark::None;
+	return Cue.Quest && !Cue.Quest->bSecret && Cue.Moment == ArcQuete::EMoment::Proposer ? EMark::Offers : EMark::None;
 }
 
 const ArcQuete::FQuest* UArcQuetes::GetFollowed() const
@@ -663,7 +664,7 @@ void UArcQuetes::Follow(FName Quest)
 bool UArcQuetes::GetAim(FVector& Out) const
 {
 	const ArcQuete::FQuest* Q = GetFollowed();
-	return Q && Locate(ArcQuete::Aim(*Q, Board.Find(Q->Id)), Out);
+	return Q && !Q->bSecret && Locate(ArcQuete::Aim(*Q, Board.Find(Q->Id)), Out);
 }
 
 TArray<FVector> UArcQuetes::GetCrosses() const
@@ -696,6 +697,7 @@ TArray<FString> UArcQuetes::WaysOf(const ArcQuete::FQuest& Q) const
 		const FString Line = QuestText(ArcQuete::Describe(W, Book, AArcArena::Plan(), Talk->GetBook()));
 		if (!Line.IsEmpty()) Out.Add(Line);
 	}
+	if (E) for (const ArcQuete::FHint& H : E->Hints) if (!Signals.Contains(FName(*QuestText(H.Until)))) Out.Add(QuestText(H.Text));
 	return Out;
 }
 

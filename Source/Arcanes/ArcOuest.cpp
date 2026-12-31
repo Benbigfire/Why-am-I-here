@@ -204,6 +204,15 @@ void UArcOuest::BuildFronts()
 	}
 }
 
+void UArcOuest::SetFront(int32 House, const TCHAR* Model)
+{
+	UStaticMesh* Mesh = Fronts.IsValidIndex(House) && Fronts[House] ? UArcModel::Mesh(Model, TEXT("corps")) : nullptr;
+	if (!Mesh || Fronts[House]->GetStaticMesh() == Mesh) return;
+	UMaterialInterface* Now = Fronts[House]->GetMaterial(0); // la peinture commune, ou la matière percée
+	Fronts[House]->SetStaticMesh(Mesh);
+	Fronts[House]->SetMaterial(0, Now ? Now : Paint.Get());
+}
+
 void UArcOuest::BuildCellars()
 {
 	const ArcMap::FMap& M = AArcArena::Plan();

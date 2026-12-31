@@ -1,6 +1,6 @@
 """Une image d'un moment de l'entremonde, au style du jeu (BD avec empreintes), avec les caméras, le décor et le texte même des matières du jeu (Art/source/entre_*.hlsl).
 g++ -std=c++20 -O2 -I../../Source/Arcanes verif_entremonde.cpp -o /tmp/verif_entremonde
-python3 image.py sortie.png moment secondes [largeur] [qualité] [heros]      moments : aspire spirale nuit reveil marche sommeil reve lever recolte table couleurs
+python3 image.py sortie.png moment secondes [largeur] [qualité] [heros]      moments : aspire spirale nuit reve lever recolte table couleurs
 Demande bpy, numpy, pillow, OpenEXR et les modèles de Art/bd : voir LISEZMOI.md. L'éclairage n'est pas celui d'Unreal."""
 import os, sys, json, math, subprocess
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(ICI, '..', '..', 'Art', 'source', 'parodies'))

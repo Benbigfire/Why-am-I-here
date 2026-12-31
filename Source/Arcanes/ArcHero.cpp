@@ -38,6 +38,7 @@
 #include "ArcEntremonde.h"
 #include "ArcPrison.h"
 #include "ArcQuetes.h"
+#include "ArcSage.h"
 #include "ArcTrappe.h"
 #include "ArcIntro.h"
 #include "ArcPlayerController.h"
@@ -1152,6 +1153,7 @@ bool AArcHero::TryVillageAct()
 	if (!CanAct() || IsChoosing()) return false;
 	if (AArcTrappe::Press(*this)) return true; // une trappe, ou l'échelle d'une cave
 	if (AArcQueteObjet::Press(*this)) return true; // creuser au X d'une quête
+	if (UArcSage* Sage = UArcSage::Get(this); Sage && Sage->Press(*this)) return true; // un socle, ou le lit de son antre
 	if (AArcPrison::Press(*this)) return true; // la même chose, sur la grande carte
 	if (UArcOuest::AtTrail(*this)) // seul et hors ligne, comme toute la grande carte
 	{

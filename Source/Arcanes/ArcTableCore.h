@@ -160,9 +160,9 @@ namespace ArcTable
 
 	// ----- L'écran : le tapis étalé par terre, vu de dessus, avec toutes ses affaires -----
 
-	enum class EAct { None, Clay, Size, Handle, Mirror, Book, Undo, Name, Weapon, Press, Leave };
-	/** Ce que l'écran demande au jeu. Press : il prend l'arme et part. Leave : il part. Book : ouvrir le carnet. */
-	enum class EAsk { None, Press, Leave, Book };
+	enum class EAct { None, Clay, Size, Handle, Mirror, Book, Undo, Name, Weapon, Relic, Press, Leave };
+	/** Ce que l'écran demande au jeu. Press : il prend l'arme et part. Leave : il part. Book : ouvrir le carnet. Glue : deux moitiés trouvées viennent d'être assemblées. */
+	enum class EAsk { None, Press, Leave, Book, Glue };
 
 	struct FDraw
 	{
@@ -187,6 +187,11 @@ namespace ArcTable
 		/** Have : boules dans le sac, par couleur ; négatif : sans limite. Now : l'arme en main, -1 : aucune.
 		 *  InClosed : pourquoi on ne peut pas fabriquer ici ; vide : on peut. Le tapis se regarde quand même. */
 		void Open(const std::string& InClass, const std::vector<FWeapon>& InMine, const std::array<int, NumClay>& InHave, int Now, bool bInFirst, const std::string& InClosed = "");
+		/** Les morceaux de la tête du sage (ArcSageQueteCore.h), en haut à droite du tapis : oreille, œil, bouche. À appeler juste après Open. */
+		enum class ERelic : uint8_t { None, First, Second, Both, Whole };
+		static constexpr int Relics = 3;
+		void SetRelics(const std::array<ERelic, Relics>& In);
+		const std::array<ERelic, Relics>& GetRelics() const { return Relic; }
 		void Tick(double Dt);
 		/** Où l'on vise, en pixels de l'écran de 1080 de haut. */
 		void Point(double X, double Y);
@@ -258,6 +263,7 @@ namespace ArcTable
 		bool InFrame() const;
 		std::array<double, 2> Here() const;
 		void BuildMat();
+		void BuildRelics();
 		void BuildHeaps();
 		void BuildLive();
 		void BuildOver();
@@ -290,7 +296,10 @@ namespace ArcTable
 		double NoteLeft = 0;
 
 		std::vector<FObject> Objects;
-		FFront Mat, Heaps, Skin, Strings, Lifted, Live, Top;
+		std::array<ERelic, Relics> Relic{};
+		int Gluing = -1;     // celui dont les moitiés se rejoignent
+		double GlueT = 1;
+		FFront Bits, Mat, Heaps, Skin, Strings, Lifted, Live, Top;
 		std::array<FFront, Slots> Shelf;
 		std::array<std::array<double, 3>, Slots> ShelfAt{};
 		std::array<bool, Slots> ShelfOld{};

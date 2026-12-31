@@ -15,6 +15,7 @@
 #include "ArcPlayerController.h"
 #include "ArcQuetes.h"
 #include "ArcSac.h"
+#include "ArcSage.h"
 #include "ArcSound.h"
 #include "ArcTypes.h"
 #include "Components/BoxComponent.h"
@@ -162,6 +163,7 @@ bool UArcTable::Open(AArcPlayerController* PC, EArcTableMode Mode)
 	if (const UArcSac* Sac = UArcSac::Of(H)) for (int32 c = 0; c < ArcTable::NumClay; ++c) Have[size_t(c)] = Sac->Count(c);
 	const FArcClassDef* C = H->GetClassDef();
 	Table.Open(C ? std::string(TCHAR_TO_UTF8(*C->Id.ToString().ToLower())) : std::string(), Mine, Have, Forge->InHand(), bFirst, Closed);
+	if (const UArcSage* Sage = bFirst ? nullptr : UArcSage::Get(H)) Table.SetRelics(Sage->Relics());
 	bOpen = true;
 	UGameplayStatics::SetGamePaused(PC, true);
 	return true;
@@ -238,6 +240,7 @@ void UArcTable::Answer(ArcTable::EAsk What)
 {
 	if (!bOpen) return;
 	if (What == ArcTable::EAsk::Book) { if (AArcHUD* H = Hud.Get()) H->OpenBook(Who.Get()); bStickNav = true; }
+	else if (What == ArcTable::EAsk::Glue) { if (UArcSage* Sage = UArcSage::Get(Who.Get())) Sage->Glued(Table.GetRelics()); ArcSound::Play2D(this, EArcSfx::Anvil, 0.35f, 0.8f); }
 	else if (What != ArcTable::EAsk::None) Keep(What == ArcTable::EAsk::Press);
 }
 

@@ -90,6 +90,7 @@ void AArcEssaiAth::Tick(float DeltaSeconds)
 	else if (ClassName == TEXT("table")) Craft(PC, H);
 	else if (ClassName == TEXT("quetes")) Quests(PC, H);
 	else if (ClassName == TEXT("telephone")) Phone(PC, H);
+	else if (ClassName == TEXT("sage")) Sage(PC, H);
 	else if (ClassName.StartsWith(TEXT("choix"))) Choices(PC, H);
 	else if (ClassName.StartsWith(TEXT("heros"))) Picks(PC, H);
 	else if (ClassName.StartsWith(TEXT("fiche"))) Sheets(PC, H);

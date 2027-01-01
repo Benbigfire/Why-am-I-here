@@ -47,7 +47,7 @@ namespace
 	/** Ennemis d'un combat, pour un héros seul ; More : en plus, par héros supplémentaire. */
 	struct FVillageWave { int32 Revolvers, Rifles, Bombers, Bones, More; };
 	constexpr FVillageWave Ambush{ 4, 1, 0, 0, 2 }, LastAmbush{ 4, 3, 1, 0, 3 };
-	constexpr FVillageWave Inside[ArcMap::Rooms] = { Ambush, { 6, 3, 0, 0, 3 }, { 4, 2, 0, 0, 2 }, { 0, 0, 0, 9, 3 }, { 3, 1, 1, 0, 2 }, { 0, 0, 0, 0, 0 } };
+	constexpr FVillageWave VillageRoomWaves[ArcMap::Rooms] = { Ambush, { 6, 3, 0, 0, 3 }, { 4, 2, 0, 0, 2 }, { 0, 0, 0, 9, 3 }, { 3, 1, 1, 0, 2 }, { 0, 0, 0, 0, 0 } };
 
 	bool HasFight(int32 Room) { return Room > ArcVillage::Street && Room != ArcVillage::Store; }
 	bool IsDone(const AArcGameState& G, int32 Room) { return (G.VillageDone & (1 << Room)) != 0; }
@@ -338,7 +338,7 @@ void AArcGameMode::StartVillageFight()
 	using namespace ArcVillage;
 	AArcGameState* G = GS();
 	const bool bLast = G->Room == Street && G->VillageStep >= StepTrain;
-	const FVillageWave& V = bLast ? LastAmbush : Inside[FMath::Clamp(G->Room, 0, ArcMap::Rooms - 1)];
+	const FVillageWave& V = bLast ? LastAmbush : VillageRoomWaves[FMath::Clamp(G->Room, 0, ArcMap::Rooms - 1)];
 	bWaitingNext = false;
 	G->VillageScene = SceneNone;
 	BeerAt = 0.0;
